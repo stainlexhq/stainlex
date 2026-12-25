@@ -1,5 +1,7 @@
 package jsonview
 
+import "strings"
+
 // rawView shows a text over the whole screen, its lines wrapped. Lines are measured as the user gets to them.
 type rawView struct {
 	text   string
@@ -26,8 +28,11 @@ func (v *rawView) resize(width int) *rawView {
 func (v *rawView) hasLine(index int) bool {
 	for len(v.starts) <= index {
 		end := v.endOf(len(v.starts) - 1)
-		if end < len(v.text) && v.text[end] == '\n' {
-			end++
+		for _, lineEnd := range []string{"\n", "\r\n"} {
+			if strings.HasPrefix(v.text[end:], lineEnd) {
+				end += len(lineEnd)
+				break
+			}
 		}
 		if end >= len(v.text) {
 			return false

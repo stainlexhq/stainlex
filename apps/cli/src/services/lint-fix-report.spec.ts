@@ -35,7 +35,7 @@ describe('stainlex lint --fix report', () => {
   beforeEach(() => {
     workspace = mkdtempSync(join(tmpdir(), 'stainlex-lint-fix-report-spec-'));
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(configPath, replaceOnce(readFileSync(configPath, 'utf8'), readmeSection, ''));
   });
 

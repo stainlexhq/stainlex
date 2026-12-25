@@ -20,16 +20,20 @@ const goNameAffixes = /^go-|(?:-go|-golang|-sdk)+$/g;
 const goMajorVersion = /\/v\d+$/;
 /** The targets whose client needs a first environment with a fixed URL. */
 const targetsNeedingEnvironment: readonly string[] = ['go', 'python'];
+/** The URL guessed for a spec that names no server: a host reserved for examples (RFC 2606). */
+const exampleServerUrl = 'https://api.example.com';
 
 /**
- * Settles what an imported config must hold before stainlex can write its targets, and the source
- * never said (M19 design §4.2, appendix 2): a package name is guessed and noted, and a value nobody
- * can guess is an Error naming the key. So an import never passes and then fails `lint` on a key no
- * finding named.
+ * Settles what a config must hold before stainlex can write its targets, and nothing said: the source
+ * of an import (M19 design §4.2, appendix 2), or the spec `init` guesses from (task 738). A guess is
+ * noted, so neither passes and then fails `lint` on a key no finding named.
  *
  * @remarks
- * - Run for every source but Stainless, whose copy is lossless, after the config is merged, so a value
- *   any importer mapped is never touched.
+ * - {@link complete} runs for every source but Stainless, whose copy is lossless, after the config is
+ *   merged, so a value any importer mapped is never touched. A value nobody can guess is an Error
+ *   there, because the project has a real one.
+ * - {@link completeGuess} runs for a new project, which has none, so it guesses every key a target
+ *   needs and the config builds at once.
  * - A guess is `Import/Guessed` (Note): the Python import name from the distribution name, the Go
  *   package from the module path or repository, else from the organization.
  * - `Import/MissingValue` (Error): a Go module path, a Go target for the CLI, and a server URL. Each
@@ -46,32 +50,110 @@ export class ImportTargetCompletionService {
   ) {}
 
   /**
-   * Completes a planned config.
+   * Completes an import's planned config.
    *
    * @param configText - the planned `stainlex.yml`.
    * @param collector - receives one finding per key guessed or missing.
    * @returns the text with the guessed keys set; the same text when there are none.
    */
   public complete(configText: string, collector: DiagnosticCollector): string {
+    const config = this.readConfig(configText);
+    const targets = this.readObject(config, 'targets');
+    const guesses = this.guessNames(config, collector);
+    this.checkGoModule(targets, collector);
+    this.checkCliDependency(targets, collector);
+    this.checkEnvironment(config, targets, collector);
+    return this.writeGuesses(configText, guesses);
+  }
+
+  /**
+   * Completes the config `init` guessed for a new project, so it lints and builds (task 738).
+   *
+   * @param configText - the guessed `stainlex.yml`.
+   * @param collector - receives one Note per key guessed.
+   * @returns the text with the guessed keys set; the same text when its targets need none.
+   */
+  public completeGuess(configText: string, collector: DiagnosticCollector): string {
+    const config = this.readConfig(configText);
+    return this.writeGuesses(configText, [
+      ...this.guessNames(config, collector),
+      ...this.guessGoModule(config, collector),
+      ...this.guessEnvironment(config, collector),
+    ]);
+  }
+
+  /** The config's keys, empty when the text is not a mapping. */
+  private readConfig(configText: string): IJsonObject {
     const { data } = this.yamlSourceService.parse(
       stainlexConfigFileName,
       new TextEncoder().encode(configText),
     );
-    const config = isJsonValue(data) && isJsonObject(data) ? data : {};
-    const targets = this.readObject(config, 'targets');
-    const organization = this.readString(this.readObject(config, 'organization'), 'name') ?? 'sdk';
-    const guesses = [
-      ...this.guessPythonName(targets, organization, collector),
-      ...this.guessGoName(targets, organization, collector),
-    ];
-    this.checkGoModule(targets, collector);
-    this.checkCliDependency(targets, collector);
-    this.checkEnvironment(config, targets, collector);
+    return isJsonValue(data) && isJsonObject(data) ? data : {};
+  }
+
+  /** The text with each guess set. */
+  private writeGuesses(configText: string, guesses: readonly IConfigFragment[]): string {
     return guesses.length === 0
       ? configText
       : this.yamlEditService.setEachIn(
           configText,
           guesses.map(({ keyPath, value }) => ({ segments: keyPath, value })),
+        );
+  }
+
+  /** The package names Python and Go need. */
+  private guessNames(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const targets = this.readObject(config, 'targets');
+    const organization = this.readOrganization(config);
+    return [
+      ...this.guessPythonName(targets, organization, collector),
+      ...this.guessGoName(targets, organization, collector),
+    ];
+  }
+
+  /** `organization.name`, or a neutral name for a config that has none. */
+  private readOrganization(config: IJsonObject): string {
+    return this.readString(this.readObject(config, 'organization'), 'name') ?? 'sdk';
+  }
+
+  /**
+   * The Go module path of a new project. It is set as the override, not as `production_repo`, which
+   * would name a repository `build --integrate` and a release then look for.
+   */
+  private guessGoModule(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const { go } = this.readObject(config, 'targets');
+    if (!isJsonObject(go) || this.readGoModule(go) !== null) {
+      return [];
+    }
+    const name = this.toIdentifier(this.readOrganization(config), '-');
+    return this.guess(
+      ['targets', 'go', 'options', 'go_module_path_override'],
+      `github.com/${name}/${name}-go`,
+      'the path Go code imports, so set it to your repository before you publish',
+      collector,
+    );
+  }
+
+  /** The first environment, for a client that cannot be created without one. */
+  private guessEnvironment(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const targets = this.readObject(config, 'targets');
+    const isNeeded = targetsNeedingEnvironment.some((target) => targets[target] !== undefined);
+    return !isNeeded || config.environments !== undefined
+      ? []
+      : this.guess(
+          ['environments', 'production'],
+          exampleServerUrl,
+          'the URL the client calls, and the spec names no server, so set it to your API',
+          collector,
         );
   }
 
@@ -86,7 +168,12 @@ export class ImportTargetCompletionService {
       return [];
     }
     const name = this.toIdentifier(this.readString(python, 'project_name') ?? organization, '_');
-    return this.guess('python', name, 'the name Python code imports', collector);
+    return this.guess(
+      ['targets', 'python', 'package_name'],
+      name,
+      'the name Python code imports',
+      collector,
+    );
   }
 
   /** `targets.go.package_name`, the name Go code uses. */
@@ -102,25 +189,30 @@ export class ImportTargetCompletionService {
     const modulePath = this.readGoModule(go)?.replace(goMajorVersion, '');
     const lastPart = modulePath?.split('/').at(-1)?.replaceAll(goNameAffixes, '') ?? '';
     const name = this.toIdentifier(lastPart === '' ? organization : lastPart, '');
-    return this.guess('go', name, 'the package name Go code uses', collector);
+    return this.guess(
+      ['targets', 'go', 'package_name'],
+      name,
+      'the package name Go code uses',
+      collector,
+    );
   }
 
-  /** One guessed package name, with its Note. */
+  /** One guessed key, with its Note. */
   private guess(
-    target: string,
-    name: string,
+    keyPath: readonly string[],
+    value: string,
     meaning: string,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
-    const key = `targets.${target}.package_name`;
+    const key = keyPath.join('.');
     reportImportFinding(collector, {
       code: importDiagnosticCodes.guessed,
       severity: DiagnosticSeverity.note,
-      message: `${key} is \`${name}\`, a guess: the source does not name it.`,
+      message: `${key} is \`${value}\`, a guess: nothing in the project names it.`,
       fix: `Check ${key} in ${stainlexConfigFileName}: it is ${meaning}.`,
       reason: completionReason,
     });
-    return [{ keyPath: ['targets', target, 'package_name'], value: name }];
+    return [{ keyPath, value }];
   }
 
   /** A Go SDK cannot be written without its module path. */

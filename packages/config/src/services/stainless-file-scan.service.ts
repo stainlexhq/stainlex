@@ -39,6 +39,21 @@ export class StainlessFileScanService {
     return found.sort((left, right) => compareText(left.path, right.path));
   }
 
+  /**
+   * Says whether a file's name is one the catalogue lists, wherever the file sits.
+   *
+   * @param path - a file path, in either separator.
+   * @returns whether discovery treats the file as a Stainless config or workspace file.
+   */
+  isStainlessFileName(path: string): boolean {
+    const posixPath = toPosixPath(path);
+    return stainlessFileCatalogue.some((entry) =>
+      entry.name.startsWith(patternMarker)
+        ? posixPath.endsWith(entry.name.slice(patternMarker.length))
+        : posixPath === entry.name || posixPath.endsWith(`/${entry.name}`),
+    );
+  }
+
   /** The start directory and each parent, up to and including the first holding `.git`. */
   private listUpwardDirectories(startDirectory: string): string[] {
     const directories = [startDirectory];

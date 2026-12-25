@@ -21,7 +21,7 @@ export const honouredActionInputs: readonly IActionInputDefinition[] = [
       'URL of the OpenAPI spec that the sync mode fetches. Stainlex-only: the upload action has no such input.',
     defaultValue: null,
   },
-  { name: 'config_path', description: 'Path to the stainless.yml config.', defaultValue: null },
+  { name: 'config_path', description: 'Path to the stainlex.yml config.', defaultValue: null },
   {
     name: 'cli_path',
     description:

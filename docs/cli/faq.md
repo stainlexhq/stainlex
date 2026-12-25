@@ -35,11 +35,11 @@ Name the version in the command: `npx @stainlex/cli@<version> monitor run`, with
 
 ## Can I use it without Stainless?
 
-Yes. Write a `stainless.yml` and an OpenAPI spec, or run [`stainlex init`](commands/init.md) to guess a first config from the spec. You do not need a Stainless account or service.
+Yes. Run [`stainlex init`](commands/init.md) beside your OpenAPI spec to guess a first `stainlex.yml`. You do not need a Stainless account or service.
 
 ## Does stainlex change my `stainless.yml`?
 
-No. It reads your config as it is and never rewrites it. Your custom code is never lost either (principle P5). [`stainlex adopt`](commands/adopt.md) writes only in a scratch clone until you ask it to push. `migrate --write` is the one command that rewrites the config, and only when you pass the flag. See [`stainlex migrate`](commands/migrate.md).
+Once, when you ask it to. [`stainlex init`](commands/init.md) and `stainlex migrate --write` rename it to `stainlex.yml`, change the schema comment on its first line, and rename the old key `targets.node` to `targets.typescript`. They run only when git can restore the file, and they print the commands that undo it. No other command writes your config. Your custom code is never lost either: [`stainlex adopt`](commands/adopt.md) writes only in a scratch clone until you ask it to push.
 
 ## Where are reports written?
 

@@ -9,8 +9,7 @@ import type { YamlSourceService } from '@stainlex/source-positions';
 import { codeSampleLanguageNames } from '../constants/code-sample-language-names.constant.js';
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import type { IMintlifyProject } from '../interfaces/i-mintlify-project.js';
-import type { IMintlifySpecScan } from '../interfaces/i-mintlify-spec-scan.js';
-import { reportImportFinding, reportNotImported, reportPartialMapping } from './import-finding.js';
+import { reportImportFinding, reportNotImported } from './import-finding.js';
 import type { OverlayTransformService } from './overlay-transform.service.js';
 
 /** The operation keys of a Path Item. */
@@ -32,8 +31,8 @@ const mintlifyReference =
  * Mintlify sample switch, and the example languages (M19 task 1521, from Mintlify's map §1).
  *
  * @remarks
- * A hand-written `x-codeSamples` in the spec is `Import/PartialMapping` until the maintainer rules
- * whether it feeds generated snippets (open question, m8 challenge item 5); `x-mint` is docs-only.
+ * `x-mint` is docs-only. A hand-written `x-codeSamples` in the spec is the pipeline's to convert, as
+ * for every foreign source (`SpecCodeSamplesService`, user ruling N2).
  */
 export class MintlifyOpenapiSectionService {
   /**
@@ -133,23 +132,15 @@ export class MintlifyOpenapiSectionService {
     return entries.length === 0 ? null : Object.fromEntries(entries);
   }
 
-  /** Reports `x-mint` (docs-only Note) and hand-written `x-codeSamples` (`Import/PartialMapping`) on operations. */
+  /** Reports `x-mint` (docs-only Note) on operations. */
   private reportSpecExtensions(specData: IJsonObject, collector: DiagnosticCollector): void {
-    const scan = this.scanSpec(specData);
-    if (scan.mintOperations > 0) {
+    const mintOperationCount = this.countMintOperations(specData);
+    if (mintOperationCount > 0) {
       reportNotImported(
         collector,
-        `${String(scan.mintOperations)} operations carry x-mint page settings, which only change the Mintlify site.`,
+        `${String(mintOperationCount)} operations carry x-mint page settings, which only change the Mintlify site.`,
         'Nothing to do: they stay in the spec for Mintlify.',
         `${mintlifyReference}; x-mint is docs-only.`,
-      );
-    }
-    if (scan.codeSampleOperations > 0) {
-      reportPartialMapping(
-        collector,
-        `${String(scan.codeSampleOperations)} operations carry hand-written x-codeSamples, which stay in the spec; stainlex writes its own samples beside them.`,
-        'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
-        'UNCONFIRMED merge order (m8 challenge item 5).',
       );
     }
   }
@@ -166,21 +157,12 @@ export class MintlifyOpenapiSectionService {
     return isJsonValue(data) && isJsonObject(data) ? data : {};
   }
 
-  /** Counts the operations carrying each extension. */
-  private scanSpec(specData: IJsonObject): IMintlifySpecScan {
+  /** Counts the operations carrying `x-mint`. */
+  private countMintOperations(specData: IJsonObject): number {
     const paths = isJsonObject(specData.paths) ? specData.paths : {};
-    const operations = Object.values(paths)
+    return Object.values(paths)
       .filter(isJsonObject)
-      .flatMap((item) => verbs.map((verb) => item[verb]).filter(isJsonObject));
-    const carries =
-      (name: string) =>
-      (operation: IJsonObject): boolean =>
-        Object.hasOwn(operation, name);
-    return {
-      mintOperations: operations.filter(carries('x-mint')).length,
-      codeSampleOperations: operations.filter(
-        (operation) => carries('x-codeSamples')(operation) || carries('x-code-samples')(operation),
-      ).length,
-    };
+      .flatMap((item) => verbs.map((verb) => item[verb]).filter(isJsonObject))
+      .filter((operation) => Object.hasOwn(operation, 'x-mint')).length;
   }
 }

@@ -56,7 +56,7 @@ const isCi = environment.CI !== undefined;
  */
 async function buildSdk(name: string, options: string): Promise<readonly string[]> {
   const directory = copyFixture(fixtureDirectory, join(scratchRoot, name));
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   const target = 'typescript: { package_name: acme';
   const config = replaceOnce(readFileSync(configPath, 'utf8'), target, `${target}${options}`);
   writeFileSync(configPath, config);

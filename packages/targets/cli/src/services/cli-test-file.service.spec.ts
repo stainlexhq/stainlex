@@ -81,7 +81,9 @@ describe('CliTestFileService (M10 task 809)', () => {
     const test = readTest(model, 'order', 'TestOrdersCreate');
 
     expect(test).toContain('requestflag.CheckInnerFlags(ordersCreate)');
-    expect(test).toContain('"--address.city", "city",\n\t\t\t"--address.street", "street",\n');
+    expect(test).toContain(
+      '"--address.city", "city",\n\t\t\t"--address.lines", "lines",\n\t\t\t"--address.street", "street",\n',
+    );
   });
 
   it('sends a file the runtime writes', () => {

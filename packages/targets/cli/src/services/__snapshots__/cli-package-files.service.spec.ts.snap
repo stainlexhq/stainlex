@@ -7,24 +7,15 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-if [ -f "Brewfile" ] && [ "$(uname -s)" = "Darwin" ] && [ "\${SKIP_BREW:-}" != "1" ] && [ -t 0 ]; then
-  brew bundle check >/dev/null 2>&1 || {
-    echo -n "==> Install Homebrew dependencies? (y/N): "
-    read -r response
-    case "$response" in
-      [yY][eE][sS]|[yY])
-        brew bundle
-        ;;
-      *)
-        ;;
-    esac
-    echo
-  }
-fi
-
 echo "==> Installing Go dependencies…"
 
-go mod tidy -e
+if ! go mod tidy; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.invalid/acme-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
 "
 `;
 
@@ -93,13 +84,21 @@ if [ $# -eq 0 ]; then
   echo "Usage: ./scripts/link <path-or-module@version>"
   echo
   echo "A folder, from the root of this repository: ./scripts/link ../go-sdk"
-  echo "A version, a branch or a commit: ./scripts/link example.invalid/acme-go@main"
+  echo 'A version, a branch or a commit: ./scripts/link example.invalid/acme-go@main'
   exit 1
 fi
 
-echo "==> Linking example.invalid/acme-go to $1"
-go mod edit -replace "example.invalid/acme-go=$1"
-go mod tidy -e
+echo '==> Linking example.invalid/acme-go to' "$1"
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -replace example.invalid/acme-go="$1" "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
 "
 `;
 
@@ -205,8 +204,18 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-echo "==> Unlinking example.invalid/acme-go"
-go mod edit -dropreplace "example.invalid/acme-go"
-go mod tidy -e
+echo '==> Unlinking example.invalid/acme-go'
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -dropreplace example.invalid/acme-go "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.invalid/acme-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
 "
 `;

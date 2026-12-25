@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"stainlex.invalid/cli/internal/jsonview"
@@ -121,9 +122,7 @@ func ShowJSONStream(events iter.Seq2[gjson.Result, error], options DisplayOption
 // ShowText prints a text that is not JSON, such as an error message, and ends its line. On a terminal, what
 // the API put in it cannot control the terminal.
 func ShowText(output io.Writer, text string) error {
-	if describeScreen(output).isTerminal {
-		text = jsonview.EscapeControls(text)
-	}
+	text = describeScreen(output).protect(text)
 	return ignoreClosedReader(writeText(output, strings.TrimSuffix(text, "\n")+"\n"))
 }
 
@@ -192,7 +191,9 @@ func showItems(items iter.Seq2[gjson.Result, error], options DisplayOptions, tar
 			break
 		}
 	}
-	writer.finish()
+	if err := writer.finish(); err != nil {
+		return errors.Join(failure, err)
+	}
 	return failure
 }
 
@@ -221,6 +222,9 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	case "raw":
 		return target.protect(source) + "\n", nil
 	case "yaml":
+		if jsonview.IsTooDeep(source) {
+			return target.protect(toFlowYAML(source)) + "\n", nil
+		}
 		var text strings.Builder
 		if err := json2yaml.Convert(&text, strings.NewReader(source)); err != nil {
 			return "", fmt.Errorf("the response cannot be written as YAML: %w", err)
@@ -233,31 +237,51 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 	text := []byte(source)
 	switch format {
 	case "json":
-		text = pretty.Pretty(text)
+		text = []byte(jsonview.IndentJSON(source))
 	case "jsonl":
 		text = pretty.Ugly(text)
 	default:
 		return "", fmt.Errorf("format %q is not one of: %s", options.Format, strings.Join(OutputFormats, ", "))
 	}
-	text = []byte(target.protect(string(bytes.TrimSpace(text))))
-	if target.isColored {
-		text = pretty.Color(text, nil)
+	text = bytes.TrimSpace(text)
+	if !target.isColored {
+		return target.protect(string(text)) + "\n", nil
 	}
-	return string(text) + "\n", nil
+	// In JSON, an escape stands for the same character.
+	return string(pretty.Color([]byte(jsonview.EscapeControls(string(text))), nil)) + "\n", nil
+}
+
+// jsonEscape matches an escape in a JSON text: a pair that stands for one character, half of such a pair, or another.
+var jsonEscape = regexp.MustCompile(`\\(?:u[dD][89abAB][[:xdigit:]]{2}\\u[dD][c-fC-F][[:xdigit:]]{2}|u[dD][89a-fA-F][[:xdigit:]]{2}|.)`)
+
+// toFlowYAML writes JSON on one line of YAML. YAML reads JSON as it is, except for the escapes of half characters.
+func toFlowYAML(source string) string {
+	return jsonEscape.ReplaceAllStringFunc(string(pretty.Ugly([]byte(source))), func(escape string) string {
+		if len(escape) == len(`\u0000`) || len(escape) == len(`\u0000\u0000`) {
+			// gjson gives half a character the replacement character, as other readers do.
+			return gjson.Parse(`"` + escape + `"`).String()
+		}
+		return escape
+	})
 }
 
 // screen is what is known of the place output goes to.
 type screen struct {
 	isTerminal bool
-	isColored  bool
-	width      int // in columns, 0 when unknown
-	height     int // in lines, 0 when unknown
+	// isPipedTerminal tells that a pipe leads to a terminal, as in Git Bash's own window. It gets safe text as a
+	// terminal does, and otherwise what a pipe gets.
+	isPipedTerminal bool
+
+	isColored bool
+	width     int // in columns, 0 when unknown
+	height    int // in lines, 0 when unknown
 }
 
 // describeScreen finds out where an output goes.
 func describeScreen(output io.Writer) screen {
 	file, isFile := output.(*os.File)
 	target := screen{isTerminal: isFile && term.IsTerminal(file.Fd())}
+	target.isPipedTerminal = isFile && !target.isTerminal && isTerminalPipe(file)
 	if target.isTerminal {
 		if width, height, err := term.GetSize(file.Fd()); err == nil {
 			target.width, target.height = width, height
@@ -288,7 +312,8 @@ func (s screen) canExplore(options DisplayOptions) bool {
 	if !strings.EqualFold(options.Format, "explore") {
 		return false
 	}
-	if s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
+	// It always draws on stdout, which an error message does not go to.
+	if options.Output == io.Writer(os.Stdout) && s.isTerminal && term.IsTerminal(os.Stdin.Fd()) {
 		return true
 	}
 	if options.IsFormatExplicit {
@@ -299,7 +324,7 @@ func (s screen) canExplore(options DisplayOptions) bool {
 
 // protect returns text that is safe to print here. Text for a file or another program stays as it is.
 func (s screen) protect(text string) string {
-	if s.isTerminal || s.isColored {
+	if s.isTerminal || s.isPipedTerminal {
 		return jsonview.EscapeControls(text)
 	}
 	return text
@@ -352,11 +377,12 @@ func (w *pagedWriter) write(text string) error {
 	return writeText(w.output, text)
 }
 
-// finish waits until the user leaves the pager.
-func (w *pagedWriter) finish() {
-	if w.pager != nil {
-		w.pager.wait()
+// finish waits until the user leaves the pager, and returns an error when the pager failed.
+func (w *pagedWriter) finish() error {
+	if w.pager == nil {
+		return nil
 	}
+	return w.pager.wait()
 }
 
 // colorCode matches a code that sets a colour, which takes no room on the screen.
@@ -376,9 +402,9 @@ func countRows(text string, width int) int {
 
 // pager is a running pager.
 type pager struct {
-	command    *exec.Cmd
-	input      io.WriteCloser
-	interrupts chan os.Signal
+	input   io.WriteCloser
+	ended   chan struct{} // closed when the pager has ended
+	failure error         // why the pager failed, once it has ended
 }
 
 // startPager starts the pager PAGER names, `less` by default. It returns nil when PAGER is empty or the pager
@@ -413,15 +439,37 @@ func startPager(output io.Writer) *pager {
 		signal.Stop(interrupts)
 		return nil
 	}
-	return &pager{command: command, input: input, interrupts: interrupts}
+	started := &pager{input: input, ended: make(chan struct{})}
+	go func() {
+		defer close(started.ended)
+		err := command.Wait()
+		if err != nil && !isInterrupted(interrupts) {
+			started.failure = fmt.Errorf("the pager %q failed, so the list may be cut short: %w", setting, err)
+		}
+		// The user may leave it while the next items are on their way: from now on, Ctrl+C ends the command.
+		signal.Stop(interrupts)
+	}()
+	return started
 }
 
-// wait ends the pager's input and waits until the user closes it.
-func (p *pager) wait() {
+// interruptTime is how much later than the pager's end the Ctrl+C that ended it may arrive here.
+const interruptTime = 100 * time.Millisecond
+
+// isInterrupted tells whether the user has pressed Ctrl+C, which some pagers end by.
+func isInterrupted(interrupts <-chan os.Signal) bool {
+	select {
+	case <-interrupts:
+		return true
+	case <-time.After(interruptTime):
+		return false
+	}
+}
+
+// wait ends the pager's input and waits until the user closes it. It returns an error when the pager failed.
+func (p *pager) wait() error {
 	_ = p.input.Close()
-	// How the pager ends says nothing about the command.
-	_ = p.command.Wait()
-	signal.Stop(p.interrupts)
+	<-p.ended
+	return p.failure
 }
 
 // writeBinaryResponse writes a response's body to the file at path, or to stdout when path is `-`. Without a
@@ -433,24 +481,11 @@ func writeBinaryResponse(response *http.Response, stdout io.Writer, path string)
 		return saveBody(response.Body, path)
 	}
 	target := describeScreen(stdout)
-	if path == "-" || !target.isTerminal {
+	if path == "-" || !target.isTerminal && !target.isPipedTerminal {
 		_, err := io.Copy(stdout, response.Body)
 		return ignoreClosedReader(err)
 	}
 	return showBody(response.Body, stdout, target)
-}
-
-// saveBody writes a body to a file.
-func saveBody(body io.Reader, path string) error {
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(file, body)
-	if err := errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("%s is incomplete: %w", path, err)
-	}
-	return nil
 }
 
 // showBody prints a body on a terminal while it is text, and refuses one that is binary.
@@ -483,8 +518,11 @@ func showBody(body io.Reader, stdout io.Writer, target screen) error {
 }
 
 // lastWholeCharacter returns where the last character that a chunk may have split starts, or the chunk's
-// length.
+// length. The end of a Windows line counts as one.
 func lastWholeCharacter(chunk []byte) int {
+	if bytes.HasSuffix(chunk, []byte{'\r'}) {
+		return len(chunk) - 1
+	}
 	for index := len(chunk) - 1; index >= max(0, len(chunk)-utf8.UTFMax); index-- {
 		if utf8.RuneStart(chunk[index]) {
 			if !utf8.FullRune(chunk[index:]) {

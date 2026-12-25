@@ -28,7 +28,7 @@ export const releaseDependencyNames: readonly string[] = checkToolchainPackages.
 );
 /** The one-line description the published package carries on npm (release 0.1, R1.6). */
 export const releaseDescription =
-  'Open-source, Stainless-compatible SDK generator: reads an unchanged stainless.yml and adopts existing Stainless SDK repositories.';
+  'Open-source, Stainless-compatible SDK generator: imports a stainless.yml once and adopts existing Stainless SDK repositories.';
 
 /** The npm keywords the published package carries (release 0.1, R1.6). */
 export const releaseKeywords: readonly string[] = [

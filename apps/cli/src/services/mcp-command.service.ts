@@ -25,8 +25,8 @@ const transportErrorChars = 300;
  * beside it (F47, M11 design v2 §2.4).
  *
  * @remarks
- * - The session ends when the client closes stdin, and every live pipeline is killed at once, with no grace window
- *   (D217).
+ * - The session ends when the client closes stdin: every live pipeline is killed and the process exits at once, with no
+ *   grace window (D217).
  * - A crash ends the session: state after an uncaught fault cannot be trusted, so the client restarts the server
  *   (D210).
  * - While serving, only the transport writes stdout; a crash is reported on stderr.
@@ -103,6 +103,8 @@ export class McpCommandService {
         onClosed: () => {
           commandRun.killLiveCores();
           mcpToolCallService.close();
+          // At once: a call cut off here would carry on in this process, and could start another child.
+          hostProcess.exit(ExitCode.success);
         },
         onError: (error) => this.reportTransportError(error),
         interruptSignal: AbortSignal.any([interruptSignal, crash.signal]),

@@ -49,6 +49,11 @@ export const cliTargetRows = {
     'the Go module path is not set',
     ShapeEvidence.notApplicable,
   ),
+  goModulePathNotAllowed: toCliRow(
+    'the module path is written in `go.mod`, the imports and the scripts, so Go must allow it (go.dev/ref/mod)',
+    'the Go module path is not one Go allows',
+    ShapeEvidence.notApplicable,
+  ),
   binaryNameNotAllowed: toCliRow(
     'the binary name is the folder in `cmd/`, so an import path must allow it (go.dev/ref/mod)',
     'the binary name cannot name a Go command',
@@ -60,7 +65,7 @@ export const cliTargetRows = {
     ShapeEvidence.notApplicable,
   ),
   goVersionTooLow: toCliRow(
-    'a `go_language_version` lower than the modules the CLI requires declare (D202, R45)',
+    'a `go_language_version` lower than the modules the CLI requires, or its Go SDK, declare (D202, R45)',
     'the Go version is too low for the modules the CLI is built on',
     ShapeEvidence.notApplicable,
   ),

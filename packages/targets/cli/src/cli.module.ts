@@ -16,6 +16,7 @@ import { CliConformanceDriver } from './services/cli.conformance-driver.js';
 import { CliEntryPointService } from './services/cli-entry-point.service.js';
 import { CliFlagMapper } from './services/cli-flag-mapper.service.js';
 import { CliFlagTypeService } from './services/cli-flag-type.service.js';
+import { CliGoModuleShapeFinder } from './services/cli-go-module-shape-finder.service.js';
 import { CliHandlerRenderer } from './services/cli-handler-renderer.service.js';
 import { CliLanguageProfile } from './services/cli.language-profile.js';
 import { CliModuleIdentityService } from './services/cli-module-identity.service.js';
@@ -60,7 +61,7 @@ function createWriterParts(modelNamingService: ModelNamingService): ICliWriterPa
       cliSnippetService,
       new CliReadmeService(cliModuleIdentityService),
     ),
-    cliShapeFinder: new CliShapeFinder(cliModuleIdentityService),
+    cliShapeFinder: new CliShapeFinder(new CliGoModuleShapeFinder(cliModuleIdentityService)),
     cliWriteContextService: new CliWriteContextService(
       cliCommandTreeService,
       cliModuleIdentityService,

@@ -143,7 +143,8 @@ export class MigrateCommandService {
       isResuming: false,
     };
     if (run.match.source === ImportSource.stainless) {
-      return lintRequest;
+      // A preview reads the user's own Stainless files, which discovery otherwise stops on.
+      return run.applied === null ? { ...lintRequest, isHistoricalRevision: true } : lintRequest;
     }
     if (run.applied !== null) {
       return existsSync(run.plan.configPath) ? lintRequest : null;

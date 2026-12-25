@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { IGoTargetModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
+import { resolveFixtureConfigPath } from '../../../../../test/support/fixture-config-path.mjs';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import { createShapeWriter, writeShapeSdk } from '../test-support/go-shape-sdk.spec-support.js';
@@ -43,7 +44,7 @@ async function listRootGoFiles(fixture: string, surface: GoSurface): Promise<str
   try {
     const spec = readdirSync(source).find((name) => /^openapi\.(?:ya?ml|json)$/u.test(name)) ?? '';
     copyFileSync(join(source, spec), join(directory, 'openapi.yml'));
-    copyFileSync(join(source, 'stainless.yml'), join(directory, 'stainless.yml'));
+    copyFileSync(resolveFixtureConfigPath(source), join(directory, 'stainless.yml'));
     const model = await buildFixtureModel(directory, ['go']);
     const goTarget = model.goTarget ?? defaultGoTarget;
     const files = await writeShapeSdk(createShapeWriter(), {

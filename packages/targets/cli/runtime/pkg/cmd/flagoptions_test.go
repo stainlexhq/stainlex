@@ -639,3 +639,61 @@ func TestAQueryFlagReplacesWhatTheSDKSendsEmpty(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, request.Query["tags"])
 }
+
+func TestSendsANumberAsItIsTyped(t *testing.T) {
+	const text = "123456789012345678.10"
+	flags := func() []cli.Flag {
+		return []cli.Flag{
+			&requestflag.Flag[requestflag.NumberValue]{Name: "amount", BodyPath: "amount"},
+			&requestflag.Flag[*requestflag.NumberValue]{Name: "limit", BodyPath: "limit"},
+			&requestflag.Flag[[]requestflag.NumberValue]{Name: "rates", BodyPath: "rates"},
+			&requestflag.Flag[requestflag.NumberValue]{Name: "least", QueryPath: "least"},
+		}
+	}
+	args := []string{"create", "--amount", text, "--limit", text, "--rates", text, "--least", text}
+	sent := testCall{flags: flags(), kind: ApplicationJSON, args: args}.send(t)
+	assert.Equal(t, `{"amount":`+text+`,"limit":`+text+`,"rates":[`+text+`]}`, sent.body)
+	assert.Equal(t, text, sent.query.Get("least"))
+
+	form := testCall{flags: flags(), kind: FormURLEncoded, args: args}.send(t)
+	assert.Equal(t, "amount="+text+"&limit="+text+"&rates="+text, form.body)
+	multipart := testCall{flags: flags(), kind: MultipartFormEncoded, args: args}.send(t)
+	assert.Equal(t, 3, strings.Count(multipart.body, "\r\n"+text+"\r\n"))
+}
+
+func TestReadsTheFilesAnInnerListNames(t *testing.T) {
+	path := writeFile(t, "a.txt", "content")
+	flags := requestflag.WithInnerFlags(cli.Command{Flags: []cli.Flag{
+		&requestflag.Flag[map[string]any]{Name: "order", BodyPath: "order"},
+	}}, map[string][]requestflag.HasOuterFlag{
+		"order": {&requestflag.InnerFlag[[]string]{Name: "order.notes", InnerField: "notes"}},
+	}).Flags
+	args := []string{"create", "--order.notes", "a", "--order.notes", "@" + path, "--order.notes", `\@b`}
+	sent := testCall{flags: flags, kind: ApplicationJSON, args: args}.send(t)
+	assert.JSONEq(t, `{"order": {"notes": ["a", "content", "@b"]}}`, sent.body)
+}
+
+func TestAFileFlagTakesAPathWithAnAtBeforeIt(t *testing.T) {
+	folder := t.TempDir()
+	t.Chdir(folder)
+	for name, content := range map[string]string{"a.txt": "plain", "b.txt": "without", "@b.txt": "with"} {
+		require.NoError(t, os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600))
+	}
+	for path, want := range map[string]string{
+		"a.txt": "plain", "@a.txt": "plain", "@./a.txt": "plain", "@b.txt": "with",
+		"@" + filepath.Join(folder, "a.txt"): "plain",
+	} {
+		sent := testCall{flags: uploadFlags(), kind: MultipartFormEncoded, args: []string{"create", "--file", path}}.send(t)
+		assert.Contains(t, sent.body, "\r\n\r\n"+want+"\r\n", path)
+	}
+	missing := testCall{flags: uploadFlags(), kind: MultipartFormEncoded, args: []string{"create", "--file", "@no-such"}}
+	assert.Contains(t, missing.fail(t), "open no-such")
+}
+
+func TestSendsAJSONBodyAsTheMediaTypeOfTheSpec(t *testing.T) {
+	call := testCall{flags: itemFlags(), kind: ApplicationJSON, args: []string{"create", "--name", "n"}}
+	assert.Equal(t, "application/json", call.send(t).header.Get("Content-Type"))
+	call.flags = itemFlags()
+	call.metadata = map[string]any{bodyMediaType: "application/vnd.api+json"}
+	assert.Equal(t, "application/vnd.api+json", call.send(t).header.Get("Content-Type"))
+}

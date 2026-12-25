@@ -13,11 +13,13 @@ export enum CliShapeKind {
   commandNameCollision = 'commandNameCollision',
   /** No Go module path to import the SDK by. Stops the target. */
   goModuleUnresolved = 'goModuleUnresolved',
+  /** A module path Go does not allow, the CLI's or the Go SDK's. Stops the target. */
+  goModulePathNotAllowed = 'goModulePathNotAllowed',
   /** A binary name that cannot name its folder. Stops the target. */
   binaryNameNotAllowed = 'binaryNameNotAllowed',
   /** A Go SDK version its module path does not allow. Stops the target. */
   goSdkVersionMismatch = 'goSdkVersionMismatch',
-  /** A Go version the CLI's modules do not build with. Stops the target. */
+  /** A Go version the CLI's modules, or its Go SDK, do not build with. Stops the target. */
   goVersionTooLow = 'goVersionTooLow',
   /** `publish.homebrew` without a tap repository a cask can be pushed to. Stops the target. */
   homebrewTapInvalid = 'homebrewTapInvalid',

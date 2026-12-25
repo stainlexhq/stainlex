@@ -1,8 +1,8 @@
 # @stainlex/cli
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless. It reads an unchanged
-`stainless.yml` natively, and it adopts existing Stainless-generated SDK repositories with their custom code
-intact.
+Stainlex is an open-source SDK generator with the full functionality of Stainless. `stainlex init` turns an
+existing `stainless.yml` into `stainlex.yml` once, keeping every key, and `stainlex adopt` takes over existing
+Stainless-generated SDK repositories with their custom code intact.
 
 Source, docs and issues: <https://github.com/stainlexhq/stainlex>.
 

@@ -20,9 +20,9 @@ GitLab pipeline schedule (Build > Pipeline schedules, a cron you choose)
         │  CI_PIPELINE_SOURCE == "schedule"
         ▼
 job "stainlex-monitor" (image node:24-slim)
-  cache: .stainlex/  (the state file and Deno)
-  1. npx --yes @stainlex/cli monitor setup          (Deno for checks with scripts)
-  2. npx --yes @stainlex/cli monitor run --due ...  (only the checks that are due)
+  cache: .stainlex/monitor-state.json and .stainlex/cache (Deno)
+  1. npx --yes @stainlex/cli@<version> monitor setup          (Deno for checks with scripts)
+  2. npx --yes @stainlex/cli@<version> monitor run --due ...  (only the checks that are due)
         ├── your API: the requests in monitors/*.monitor.yml
         ├── Slack: one message when a check fails
         └── artifact: .stainlex/monitor-report.html, kept 7 days
@@ -66,7 +66,7 @@ Wrote stainlex-monitor.gitlab-ci.yml
 
 ## Step 2: a GitLab scheduled pipeline example job
 
-`stainlex-monitor.gitlab-ci.yml` as `init` wrote it, without its 12-line header comment. The header says to paste the job into `.gitlab-ci.yml`, create a schedule, set `STAINLEX_MONITOR_RUNNER_INTERVAL` to its interval, and define these CI/CD variables: `BOOKER_PASSWORD`, `BOOKER_USERNAME`, `HTTPBIN_PASSWORD`, `HTTPBIN_USER`, `SLACK_WEBHOOK_URL`.
+`stainlex-monitor.gitlab-ci.yml` as `init` wrote it, without its 12-line header comment. The header says to paste the job into `.gitlab-ci.yml`, create a schedule, set `STAINLEX_MONITOR_RUNNER_INTERVAL` to its interval, and define these CI/CD variables: `BOOKER_PASSWORD`, `BOOKER_USERNAME`, `HTTPBIN_PASSWORD`, `HTTPBIN_USER`, `SLACK_WEBHOOK_URL`. In your file, `<version>` is the version of the CLI that ran `init`.
 
 ```yaml
 stainlex-monitor:
@@ -81,12 +81,13 @@ stainlex-monitor:
   cache:
     key: stainlex-monitor-state
     paths:
-      - .stainlex/
+      - .stainlex/monitor-state.json
+      - .stainlex/cache
   script:
     # Scripted checks (Runscope scripts) need Deno and its library cache; stainlex never downloads either at run
     # time. `monitor setup` installs both once, before the monitors run; delete this line if no check has a script.
-    - npx --yes @stainlex/cli monitor setup
-    - npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+    - npx --yes @stainlex/cli@<version> monitor setup
+    - npx --yes @stainlex/cli@<version> monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
   artifacts:
     when: always
     paths:
@@ -98,7 +99,7 @@ What each part does:
 
 - **`rules: if: '$CI_PIPELINE_SOURCE == "schedule"'`.** The job runs only in pipelines a schedule starts, never on a push.
 - **`STAINLEX_MONITOR_RUNNER_INTERVAL: 5m`.** How often your schedule fires. `monitor run` uses it to judge missed runs, so it must equal the schedule's interval (step 5).
-- **`cache` on `.stainlex/`.** Keeps `monitor-state.json` (each check's last result) and Deno between pipelines, so a failure is reported once and a recovery is reported when the check passes again.
+- **`cache`.** Keeps `.stainlex/monitor-state.json` (each check's last result) and `.stainlex/cache` (Deno) between pipelines, so a failure is reported once and a recovery is reported when the check passes again.
 - **`monitor setup`.** Installs the pinned Deno for checks with `scripts:`. Delete the line if none of your checks has a script.
 - **`monitor run --due`.** Runs only the checks whose own schedule is due.
 - **`artifacts` with `when: always`.** Keeps each run's HTML report for 7 days, failed runs included.
@@ -153,13 +154,13 @@ On **Build** > **Pipeline schedules**, select **Run scheduled pipeline** (the pl
 The job log shows the two commands. This is the same `script` run in `node:24-slim`, with the cache empty (download lines shortened):
 
 ```sh
-$ npx --yes @stainlex/cli monitor setup
+$ npx --yes @stainlex/cli@<version> monitor setup
 fetching https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
 …
 fetching https://registry.npmjs.org/underscore/-/underscore-1.13.6.tgz
 Deno: /builds/project/.stainlex/cache/deno/2.9.8/linux-x64/deno
 Script libraries: /builds/project/.stainlex/cache/deno-dir
-$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli@<version> monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 PASS booking-lifecycle (18036 ms)
 PASS httpbin-features (16759 ms)
 PASS posts-contract (12516 ms)
@@ -168,10 +169,10 @@ PASS posts-contract (12516 ms)
 
 The three scheduled checks ran because none had run before. `booker-auth` has no schedule, so it runs only inside `booking-lifecycle`. The timings are slow because the container ran under Docker Desktop on Windows; expect different numbers on a GitLab runner.
 
-The next pipeline restores `.stainlex/` from the cache. With nothing due, `monitor setup` prints nothing and the run does nothing:
+The next pipeline restores both from the cache. With nothing due, `monitor setup` prints nothing and the run does nothing:
 
 ```sh
-$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli@<version> monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 0 of 0 checks passed, 0 failed, 0 skipped; Slack: 0 sent, 0 failed
 ```
 
@@ -182,7 +183,7 @@ To read a run's HTML report, open the job and browse or download its artifacts.
 Set `BOOKER_PASSWORD` to a wrong value and run the schedule again. The login step gets no token:
 
 ```sh
-$ npx --yes @stainlex/cli monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
+$ npx --yes @stainlex/cli@<version> monitor run --due --runner-interval "$STAINLEX_MONITOR_RUNNER_INTERVAL" --state .stainlex/monitor-state.json
 FAIL booking-lifecycle (4829 ms)
   booking-lifecycle failed at step 1 of 9: booker-auth / create auth token (attempt 2 of 2)
   • json $.token notEmpty: expected notEmpty, got missing

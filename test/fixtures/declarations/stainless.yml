@@ -1,0 +1,54 @@
+# The declaration fixture (M20 task 1570): every shape an SDKJSON declaration shows, built for TypeScript, Python and
+# Go: a body with nested inline objects, enums, a map and constraints; path and query parameters; a nullable,
+# a deprecated and a described field; a page; a dual-mode stream; and a sub-resource. The union model and the header
+# parameter are on what Go, then Python and Go, leave out, as they refuse them. Not a conformance or determinism fixture.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  accounts:
+    models:
+      account: Account
+      address: Address
+      status: Status
+    methods:
+      create: post /accounts
+      retrieve: get /accounts/{account_id}
+      update: patch /accounts/{account_id}
+      list: { endpoint: get /accounts, paginated: cursor_page }
+      delete: delete /accounts/{account_id}
+      summarize: get /accounts/{account_id}/summary
+      import: { endpoint: post /accounts/import, only: [typescript] }
+    subresources:
+      cards:
+        methods:
+          retrieve: get /accounts/{account_id}/cards/{card_id}
+  pets:
+    skip: [go]
+    models:
+      pet: { type: model, openapi_uri: '#/components/schemas/Pet', skip: [go] }
+      cat: { type: model, openapi_uri: '#/components/schemas/Cat', skip: [go] }
+      dog: { type: model, openapi_uri: '#/components/schemas/Dog', skip: [go] }
+    methods:
+      retrieve: get /pets/{pet_id}
+      adopt: post /pets
+  messages:
+    models: { message: Message }
+    methods:
+      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }
+  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go, enable_v2: true } }

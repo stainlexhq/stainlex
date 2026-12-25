@@ -20,6 +20,11 @@ export interface IMcpStdioSessionRequest {
   readonly env: Readonly<Record<string, string>>;
   /** How long the connection and each request may take before it fails. */
   readonly requestTimeoutMs: number;
+  /**
+   * The one protocol version the client accepts, such as `2026-07-28`; left out, it opens with the `initialize`
+   * handshake today's clients send, which offers `2025-11-25`.
+   */
+  readonly pinnedProtocolVersion?: string;
 }
 
 /** A connected session with one server process. */

@@ -23,7 +23,7 @@ const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
 const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
-const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8');
+const fixtureConfigText = readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8');
 
 interface IBuildOutcome {
   model: ISdkModel;

@@ -30,7 +30,7 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
 /** The fixture's config, which TypeScript writes in full since M1b task 37. */
-const fixtureConfigPath = join(fixtureDirectory, 'stainless.yml');
+const fixtureConfigPath = join(fixtureDirectory, 'stainlex.yml');
 const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);

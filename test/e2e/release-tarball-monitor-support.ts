@@ -48,7 +48,7 @@ const cardsFixture = join(repositoryRoot, 'test/fixtures/monitor/cards');
 /** The global options naming the cards fixture's config and spec, for `monitor generate` and `run`. */
 export const cardsSourceArguments: readonly string[] = [
   '--config',
-  join(cardsFixture, 'stainless.yml'),
+  join(cardsFixture, 'stainlex.yml'),
   '--spec',
   join(cardsFixture, 'openapi.yml'),
 ];

@@ -24,6 +24,7 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mjs';
 
 const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
 
@@ -76,6 +77,7 @@ describe('stainlex migrate', () => {
     counter += 1;
     const directory = join(temporaryRoot, `project-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
+    convertToStainlessLayout(directory);
     const configPath = join(directory, 'stainless.yml');
     const config = readFileSync(configPath, 'utf8').replace(
       '\ntargets:\n',
@@ -223,7 +225,7 @@ describe('stainlex migrate', () => {
   it('reports a run that stopped before the config was read: inputs and editions are null', async () => {
     const directory = prepareDirectory('');
     rmSync(join(directory, '.stainless'), { recursive: true, force: true });
-    cpSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
+    cpSync(join(directory, 'stainless.yml'), join(directory, 'other.stainless.yml'));
 
     const run = await runCli(directory, ['migrate', '--format', 'json']);
     const report = JSON.parse(run.stdout) as IMigrateJsonReport;
@@ -236,7 +238,6 @@ describe('stainlex migrate', () => {
     expect(report.editions).toBeNull();
     expect(report.findings).toEqual([
       expect.objectContaining({ code: 'Migration/AmbiguousConfigFile', severity: 'fatal' }),
-      expect.objectContaining({ code: 'Migration/LeftoverStainlessFile', severity: 'error' }),
     ]);
   });
 
@@ -449,9 +450,14 @@ describe('stainlex migrate', () => {
     const stainless = prepareDirectory('');
 
     const preview = await runCli(stainless, ['migrate']);
+    const failedPreview = await runCli(fern, ['migrate']);
     const failedWrite = await runCli(fern, ['migrate', '--write']);
 
     expect(preview.stdout).toContain('Apply the import with `stainlex migrate --write`');
+    expect(failedPreview.stdout).toContain(
+      'Apply the import with `stainlex migrate --write`, or `stainlex init`: it writes `stainlex.yml` with these findings open.',
+    );
+    expect(failedPreview.stdout).not.toContain('run `stainlex migrate` again');
     expect(failedWrite.stdout).toContain(
       'Resolve every Error and Fatal in `stainlex.yml`, then run `stainlex lint`.',
     );

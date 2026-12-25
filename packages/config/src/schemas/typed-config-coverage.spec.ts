@@ -150,7 +150,11 @@ const methodMcpMembers: MemberList<IMethodMcpConfig> = {
   tool_name: true,
   description: true,
 };
-const methodCliMembers: MemberList<IMethodCliConfig> = { enabled: true, filter: true, format: true };
+const methodCliMembers: MemberList<IMethodCliConfig> = {
+  enabled: true,
+  filter: true,
+  format: true,
+};
 
 /**
  * Finds the object form of a method entry: the shorthand-or-object node's object branch.

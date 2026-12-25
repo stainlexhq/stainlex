@@ -32,7 +32,13 @@ func TestTheCLIAsksTheTerminalNothing(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			output := runOnTerminal(t, os.Getenv("CLI_PROGRAM"), test.args, "", "NO_COLOR=1", "HOME="+t.TempDir())
+			environment := []string{"NO_COLOR=1", "HOME=" + t.TempDir()}
+			running := startProgram(t, os.Getenv("CLI_PROGRAM"), environment, nil, test.args...)
+			if err := running.finish(); err != nil {
+				t.Error(err)
+			}
+			output := running.written
+			expectNoQuestion(t, output)
 			if !strings.HasPrefix(output, test.start) || !strings.Contains(output, test.want) || test.want == "" && output != "" {
 				t.Errorf("got %q, want %q at its start and %q in it", output, test.start, test.want)
 			}

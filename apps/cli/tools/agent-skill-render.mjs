@@ -6,7 +6,7 @@ import { versionBlockEnd, versionBlockStart } from './mcp-docs-render.mjs';
 
 /** What an agent matches a task against, on one line: YAML with no quoting, so it holds no `: `. */
 const description =
-  'Generate SDKs from an OpenAPI spec with the stainlex command line. Use it to lint, explain, migrate, diff or build a project that has a stainless.yml or stainlex.yml, to move a project from Stainless to stainlex, or to run API checks and Postman collections from the same spec.';
+  'Generate SDKs from an OpenAPI spec with the stainlex command line. Use it to lint, explain, migrate, diff or build a project that has a stainlex.yml, to move a project from Stainless to stainlex, or to run API checks and Postman collections from the same spec.';
 
 /**
  * One line for a group: its name, then every command that runs something.
@@ -38,8 +38,8 @@ description: ${description}
 
 # stainlex
 
-stainlex is an open-source SDK generator. It reads an OpenAPI spec and an unchanged \`stainless.yml\`, or a
-\`stainlex.yml\`, and writes SDKs on this machine. It needs no account.
+stainlex is an open-source SDK generator. It reads an OpenAPI spec and a \`stainlex.yml\`, and writes
+SDKs on this machine. It needs no account. A project that still has a \`stainless.yml\` runs \`stainlex init\` once.
 
 **This file can be older than the CLI.** Trust \`stainlex <command> --help\` over it, and over MCP, trust the tools the
 server lists.

@@ -22,12 +22,15 @@ const anyType = 'any';
 /** The Go type of an object, read as YAML or JSON. */
 const objectType = 'map[string]any';
 
+/** The Go type of a number, which is sent with the digits it is typed with. */
+const numberType = 'requestflag.NumberValue';
+
 /** The Go type of each scalar; an unknown value has none of its own. */
 const scalarTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
   [PrimitiveKind.string, 'string'],
   [PrimitiveKind.file, 'string'],
   [PrimitiveKind.integer, 'int64'],
-  [PrimitiveKind.number, 'float64'],
+  [PrimitiveKind.number, numberType],
   [PrimitiveKind.boolean, 'bool'],
 ]);
 
@@ -42,7 +45,7 @@ const temporalTypes: ReadonlyMap<string, string> = new Map([
 const textTypes: readonly string[] = ['string', ...temporalTypes.values()];
 
 /** The types with a nullable, pointer form and a typed list form (`requestflag.FlagValue`). */
-const singleTypes: readonly string[] = [...textTypes, 'int64', 'float64', 'bool'];
+const singleTypes: readonly string[] = [...textTypes, 'int64', numberType, 'bool'];
 
 /**
  * Picks the Go type of a request flag from its schema (F30, M10 task 807; design §3.3), among those
@@ -71,6 +74,19 @@ export class CliFlagTypeService {
   }
 
   /**
+   * Picks the type of a path parameter's flag: that of the argument the Go SDK's method takes, so a number is
+   * a `float64`.
+   *
+   * @param type - the parameter's type.
+   * @param model - the SDK model.
+   * @returns the type argument of `requestflag.Flag`.
+   */
+  toPathFlagType(type: TypeReference, model: ISdkModel): string {
+    const goType = this.toFlagType(type, model);
+    return goType === numberType ? 'float64' : goType;
+  }
+
+  /**
    * Whether a type is a list that may itself be null, through the models it names and as a variant of a
    * union.
    *
@@ -90,7 +106,7 @@ export class CliFlagTypeService {
    */
   toConstantType(value: string | number | boolean): string {
     if (typeof value === 'number') {
-      return Number.isInteger(value) ? 'int64' : 'float64';
+      return Number.isInteger(value) ? 'int64' : numberType;
     }
     return typeof value === 'boolean' ? 'bool' : 'string';
   }

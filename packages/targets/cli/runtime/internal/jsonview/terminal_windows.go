@@ -4,9 +4,13 @@ package jsonview
 
 import (
 	"os"
+	"syscall"
 
 	"golang.org/x/sys/windows"
 )
+
+// resumeSignal is a signal that never comes: Windows does not stop programs.
+const resumeSignal = syscall.Signal(-1)
 
 // enableSequences asks a console to send and read escape sequences, which it does only on request.
 func enableSequences(input *os.File, output *os.File) error {

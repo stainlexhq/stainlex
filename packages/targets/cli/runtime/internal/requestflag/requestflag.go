@@ -24,10 +24,10 @@ import (
 // FlagValue lists the Go types a request flag can hold. A pointer type is a nullable value: unset
 // leaves it out of the request, the literal `null` sends JSON null, and anything else sends the value.
 type FlagValue interface {
-	[]any | []map[string]any | []DateTimeValue | []DateValue | []TimeValue | []string | []float64 |
+	[]any | []map[string]any | []DateTimeValue | []DateValue | []TimeValue | []string | []NumberValue |
 		[]int64 | []bool | any | map[string]any | DateTimeValue | DateValue | TimeValue | string |
-		float64 | int64 | bool | *string | *float64 | *int64 | *bool | *DateTimeValue | *DateValue |
-		*TimeValue
+		NumberValue | float64 | int64 | bool | *string | *NumberValue | *int64 | *bool | *DateTimeValue |
+		*DateValue | *TimeValue
 }
 
 // Flag is a urfave/cli flag whose value is placed in an API request. Exactly one of PathParam,
@@ -445,13 +445,30 @@ func (f *Flag[T]) SetInnerField(field string, fieldValue any, origin Origin) {
 		holder = &flagValue[T]{}
 		f.value = holder
 	}
-	holder.SetInnerField(field, fieldValue)
+	holder.setInnerField(field, fieldValue, false)
 	f.hasBeenSet = true
-	if held := reflect.ValueOf(holder.Get()); held.Kind() == reflect.Slice && held.Len() > 0 {
-		f.recordPartOrigin(origin, strconv.Itoa(held.Len()-1), field)
-	} else {
-		f.recordPartOrigin(origin, field)
+	f.recordPartOrigin(origin, holder.innerFieldPath(field)...)
+}
+
+// innerField returns a field of the flag's object, or of the last object of its list, and whether something
+// but the flag's default gave it.
+func (f *Flag[T]) innerField(field string) (any, bool) {
+	holder, ok := f.value.(*flagValue[T])
+	if !ok || !f.hasBeenSet {
+		return nil, false
 	}
+	object, _ := holder.lastObject().(map[string]any)
+	held, isHeld := object[field]
+	return held, isHeld
+}
+
+// growInnerList replaces the list a field of the flag's object, or of the last object of its list, holds with
+// one that has a further element at its end, and records the origin of that element.
+func (f *Flag[T]) growInnerList(field string, list any, origin Origin) {
+	holder := f.value.(*flagValue[T])
+	holder.setInnerField(field, list, true)
+	last := strconv.Itoa(reflect.ValueOf(list).Len() - 1)
+	f.recordPartOrigin(origin, append(holder.innerFieldPath(field), last)...)
 }
 
 // SeedInnerCollection makes an untyped flag that holds nothing ready to take inner fields, as an empty
@@ -474,6 +491,12 @@ func (f *Flag[T]) SeedInnerCollection(isArrayOfObjects bool) {
 // SettableInnerField is a flag whose object value an inner flag can set a field on.
 type SettableInnerField interface {
 	SetInnerField(field string, fieldValue any, origin Origin)
+}
+
+// innerListHolder is a flag whose object value holds a list an inner flag adds elements to.
+type innerListHolder interface {
+	innerField(field string) (any, bool)
+	growInnerList(field string, list any, origin Origin)
 }
 
 // InnerFieldSeeder is a flag that can prepare an untyped value before an inner field is set on it.
@@ -662,6 +685,10 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 		if moment, err := parseTemporal(reflect.Zero(target).Interface(), text); err != errNotScalar {
 			return moment, err
 		}
+	case number != nil && target == reflect.TypeFor[NumberValue]():
+		if encoded, err := json.Marshal(pipedValue); err == nil {
+			return NumberValue(encoded), nil
+		}
 	case number != nil && target == reflect.TypeFor[int64]():
 		if whole, accuracy := number.Int64(); accuracy == big.Exact {
 			return whole, nil
@@ -827,8 +854,8 @@ func parseElement(elementType reflect.Type, raw string) (any, error) {
 		return parseValue[string](raw)
 	case reflect.TypeFor[int64]():
 		return parseValue[int64](raw)
-	case reflect.TypeFor[float64]():
-		return parseValue[float64](raw)
+	case reflect.TypeFor[NumberValue]():
+		return parseValue[NumberValue](raw)
 	case reflect.TypeFor[bool]():
 		return parseValue[bool](raw)
 	case reflect.TypeFor[DateTimeValue]():
@@ -890,20 +917,41 @@ func renderYAMLLine(value any) (string, bool) {
 	return "", false
 }
 
-// SetInnerField sets one field of the held object, or of the last object of a held list; any other value
-// stays as it is. The object is copied first, so a flag's Default never changes.
-func (v *flagValue[T]) SetInnerField(field string, fieldValue any) {
+// lastObject returns the held value, or the last element of a held list, nil when it is empty.
+func (v *flagValue[T]) lastObject() any {
+	held := reflect.ValueOf(v.held)
+	if held.Kind() != reflect.Slice {
+		return v.held
+	}
+	if held.Len() == 0 {
+		return nil
+	}
+	return held.Index(held.Len() - 1).Interface()
+}
+
+// innerFieldPath returns the path of a field of the held object, or of the last object of a held list.
+func (v *flagValue[T]) innerFieldPath(field string) []string {
+	if held := reflect.ValueOf(v.held); held.Kind() == reflect.Slice && held.Len() > 0 {
+		return []string{strconv.Itoa(held.Len() - 1), field}
+	}
+	return []string{field}
+}
+
+// setInnerField sets one field of the held object, or of the last object of a held list; any other value
+// stays as it is. The object is copied first, so a flag's Default never changes. A field the last object
+// already has starts a new object, unless replaces is true.
+func (v *flagValue[T]) setInnerField(field string, fieldValue any, replaces bool) {
 	var updated any
 	switch held := any(v.held).(type) {
 	case map[string]any:
 		updated = withField(held, field, fieldValue)
 	case []map[string]any:
-		updated = withFieldOnLast(held, field, fieldValue)
+		updated = withFieldOnLast(held, field, fieldValue, replaces)
 	case []any:
 		if !holdsOnlyObjects(held) {
 			return
 		}
-		updated = withFieldOnLast(held, field, fieldValue)
+		updated = withFieldOnLast(held, field, fieldValue, replaces)
 	default:
 		return
 	}
@@ -921,12 +969,12 @@ func withField(object map[string]any, field string, fieldValue any) map[string]a
 }
 
 // withFieldOnLast returns a copy of a list of objects with a field set on its last object, or on a new
-// object at the end when there is no last object or it already has the field.
-func withFieldOnLast[E any](objects []E, field string, fieldValue any) []E {
+// object at the end when there is no last object, or it already has the field and replaces is false.
+func withFieldOnLast[E any](objects []E, field string, fieldValue any, replaces bool) []E {
 	copied := slices.Clone(objects)
 	if last := len(copied) - 1; last >= 0 {
 		object, _ := any(copied[last]).(map[string]any)
-		if _, taken := object[field]; object != nil && !taken {
+		if _, taken := object[field]; object != nil && (replaces || !taken) {
 			copied[last] = any(withField(object, field, fieldValue)).(E)
 			return copied
 		}
@@ -944,8 +992,8 @@ func holdsOnlyObjects(list []any) bool {
 	return true
 }
 
-// parseValue parses one command-line value as T. Numbers accept Go's prefixes (`0x`), dates and times
-// accept several layouts, and `null` is nil for a nullable or object value. Any other type is read as
+// parseValue parses one command-line value as T. Integers accept Go's prefixes (`0x`), other numbers are
+// written as in JSON, dates and times accept several layouts, and `null` is nil for a nullable or object value. Any other type is read as
 // relaxed YAML (a superset of JSON); text that is not YAML but reads as a plain word is kept as a string, and a value starting with `@` is kept for the file reader.
 func parseValue[T FlagValue](raw string) (T, error) {
 	var zero T
@@ -972,7 +1020,7 @@ func parseValue[T FlagValue](raw string) (T, error) {
 // acceptsNull tells whether `null` stands for nil in a value of this type.
 func acceptsNull(zero any) bool {
 	switch zero.(type) {
-	case *string, *int64, *float64, *bool, *DateValue, *DateTimeValue, *TimeValue, map[string]any:
+	case *string, *int64, *NumberValue, *bool, *DateValue, *DateTimeValue, *TimeValue, map[string]any:
 		return true
 	}
 	return false
@@ -999,16 +1047,48 @@ func parseScalar(zero any, raw string) (any, error) {
 		return strconv.ParseInt(raw, 0, 64)
 	case *int64:
 		return pointerTo(strconv.ParseInt(raw, 0, 64))
+	case NumberValue:
+		return parseNumber(raw)
+	case *NumberValue:
+		return pointerTo(parseNumber(raw))
 	case float64:
-		return strconv.ParseFloat(raw, 64)
-	case *float64:
-		return pointerTo(strconv.ParseFloat(raw, 64))
+		return parseFloat(raw)
 	case bool:
 		return strconv.ParseBool(raw)
 	case *bool:
 		return pointerTo(strconv.ParseBool(raw))
 	}
 	return parseTemporal(zero, raw)
+}
+
+// jsonNumber matches a number as JSON writes it.
+var jsonNumber = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?$`)
+
+// parseNumber returns the text of a JSON number as it is.
+func parseNumber(raw string) (NumberValue, error) {
+	if !jsonNumber.MatchString(raw) {
+		return "", errors.New("not a number: write it as in JSON, such as 12, -0.5 or 1e6")
+	}
+	return NumberValue(raw), nil
+}
+
+// parseFloat parses a JSON number for a parameter the SDK takes as a float64, such as a path parameter. It
+// refuses a number the float cannot hold.
+func parseFloat(raw string) (float64, error) {
+	if _, err := parseNumber(raw); err != nil {
+		return 0, err
+	}
+	float, err := strconv.ParseFloat(raw, 64)
+	if err != nil || significantDigits(raw) != significantDigits(strconv.FormatFloat(float, 'e', -1, 64)) {
+		return 0, fmt.Errorf("%s has too many digits for this parameter", raw)
+	}
+	return float, nil
+}
+
+// significantDigits returns the digits of a JSON number without its sign, exponent, and zeros at either end.
+func significantDigits(number string) string {
+	mantissa, _, _ := strings.Cut(strings.ToLower(number), "e")
+	return strings.Trim(strings.NewReplacer("-", "", ".", "").Replace(mantissa), "0")
 }
 
 // parseTemporal parses raw as the date, date-time or time type of zero, or its pointer.
@@ -1052,9 +1132,6 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 	if strings.HasPrefix(raw, "@") {
 		return raw, nil
 	}
-	if listType := reflect.TypeFor[T](); isSliceType(listType) && isMoment(listType.Elem()) {
-		return parseMoments(raw, listType)
-	}
 	var decoded T
 	err := DecodeYAML([]byte(raw), &decoded)
 	if err == nil {
@@ -1064,25 +1141,6 @@ func parseStructured[T FlagValue](raw string) (any, error) {
 		return raw, nil
 	}
 	return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
-}
-
-// isMoment tells whether a type is a date, a date-time or a time of day.
-func isMoment(valueType reflect.Type) bool {
-	_, err := parseTemporal(reflect.Zero(valueType).Interface(), "")
-	return err != errNotScalar
-}
-
-// parseMoments parses raw as a YAML list of dates or times, and checks each as a flag for one of them does.
-func parseMoments(raw string, listType reflect.Type) (any, error) {
-	var decoded any
-	if err := DecodeYAML([]byte(raw), &decoded); err != nil {
-		return nil, fmt.Errorf("not valid YAML or JSON: %w", err)
-	}
-	list, err := convertToType(decoded, listType)
-	if err != nil {
-		return nil, err
-	}
-	return list.Interface(), nil
 }
 
 // plainWord matches letters, digits, `_`, `-`, `.` and `=` alone.
@@ -1106,6 +1164,8 @@ func describeType(valueType reflect.Type) string {
 		return "date"
 	case reflect.TypeFor[TimeValue]():
 		return "time"
+	case reflect.TypeFor[NumberValue]():
+		return "float"
 	}
 	switch valueType.Kind() {
 	case reflect.Pointer, reflect.Slice:
@@ -1137,6 +1197,9 @@ func isSliceType(valueType reflect.Type) bool {
 func isKind(valueType reflect.Type, kind reflect.Kind) bool {
 	return valueType != nil && valueType.Kind() == kind
 }
+
+// NumberValue is a number flag value: the number exactly as it was typed, sent with all its digits.
+type NumberValue = json.Number
 
 // DateValue is a date flag value, normalised to `2006-01-02`.
 type DateValue string

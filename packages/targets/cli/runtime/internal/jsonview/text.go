@@ -10,15 +10,15 @@ import (
 )
 
 // EscapeControls writes each character that could control a terminal as its JSON escape, such as \u001b, so
-// that text from an API cannot move the cursor, change the window or reorder what is read. Line ends and tabs
-// stay.
+// that text from an API cannot move the cursor, change the window or reorder what is read. Tabs and line ends stay,
+// those of Windows too.
 func EscapeControls(text string) string {
 	if utf8.ValidString(text) && !strings.ContainsFunc(text, isControl) {
 		return text
 	}
 	var safe strings.Builder
-	for _, char := range text {
-		if isControl(char) {
+	for index, char := range text {
+		if isControl(char) && !strings.HasPrefix(text[index:], "\r\n") {
 			fmt.Fprintf(&safe, `\u%04x`, char)
 		} else {
 			// A byte that is not UTF-8 arrives here as the replacement character.
@@ -43,7 +43,7 @@ func measureLine(text string, width int) int {
 	for index, char := range text {
 		size := 1
 		switch {
-		case char == '\n':
+		case char == '\n', strings.HasPrefix(text[index:], "\r\n"):
 			return index
 		case char == '\t':
 			size = len(shownTab)

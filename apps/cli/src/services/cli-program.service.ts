@@ -322,7 +322,7 @@ export class CliProgramService {
    */
   private createProgram(version: string, reporter: DiagnosticsReporterService): Command {
     return new Command('stainlex')
-      .description('Generate SDKs from an OpenAPI spec and an unchanged stainless.yml.')
+      .description('Generate SDKs from an OpenAPI spec and a stainlex.yml.')
       .version(version)
       .addOption(
         new Option(
@@ -335,7 +335,7 @@ export class CliProgramService {
       .option('--allow-remote-refs', 'fetch remote $ref documents over HTTPS', false)
       .option(
         '--config <path>',
-        "the config file to read instead of the workspace file's or the stainlex.yml or stainless.yml in the working directory",
+        "the config file to read instead of the workspace file's or the stainlex.yml in the working directory",
       )
       .addOption(
         new Option(

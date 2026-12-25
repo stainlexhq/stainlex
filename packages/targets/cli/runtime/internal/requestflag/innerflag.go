@@ -24,6 +24,9 @@ type InnerFlag[T FlagValue] struct {
 	InnerField  string   // the API name of the field
 	DataAliases []string // other keys YAML or JSON, piped or typed, may use for the field
 
+	// Nullable lets a list be null, as Flag.Nullable does.
+	Nullable bool
+
 	// OuterIsArrayOfObjects tells an untyped (`Flag[any]`) outer flag to start as a list of objects
 	// rather than an object. A typed outer flag ignores it.
 	OuterIsArrayOfObjects bool
@@ -66,8 +69,11 @@ func (f *InnerFlag[T]) PreParse() error { return nil }
 func (f *InnerFlag[T]) PostParse() error { return nil }
 
 // Set parses raw and stores it as the flag's field of the outer flag's value, which marks the outer flag
-// set. On an error the outer flag is unchanged.
+// set. A list gains one element per call. On an error the outer flag is unchanged.
 func (f *InnerFlag[T]) Set(_ string, raw string) error {
+	if isSliceType(f.valueType()) {
+		return f.addElement(raw)
+	}
 	parsed, err := parseValue[T](raw)
 	if err != nil {
 		return err
@@ -75,14 +81,69 @@ func (f *InnerFlag[T]) Set(_ string, raw string) error {
 	return f.storeField(parsed, OriginCommandLine)
 }
 
+// addElement parses raw as one more element of the list the object holds, or of a new list.
+func (f *InnerFlag[T]) addElement(raw string) error {
+	holder, ok := f.OuterFlag.(innerListHolder)
+	if !ok {
+		return f.noObjectError()
+	}
+	held, isHeld := holder.innerField(f.InnerField)
+	isFirst := !isHeld || held != nil && !isSliceType(reflect.TypeOf(held))
+	var added flagValue[T]
+	if !isFirst && held != nil {
+		added.held = reflect.MakeSlice(f.valueType(), 0, 1).Interface().(T)
+	}
+	var err error
+	if f.Nullable {
+		err = setNullableList(&added, raw, isFirst)
+	} else {
+		err = added.Set(raw)
+	}
+	if err != nil {
+		return err
+	}
+	if isFirst {
+		return f.storeField(added.held, OriginCommandLine)
+	}
+	if f.Validator != nil {
+		if err := f.Validator(added.held); err != nil {
+			return err
+		}
+	}
+	holder.growInnerList(f.InnerField, joinLists(held, added.held), OriginCommandLine)
+	return nil
+}
+
+// joinLists returns the elements of a list, which may be nil, then those of a typed one: as the typed list
+// when both are of its type, else as a list of any values.
+func joinLists[T FlagValue](held any, added T) any {
+	if held == nil {
+		return added
+	}
+	addedElements := reflect.ValueOf(added)
+	if _, isTyped := held.(T); isTyped {
+		return reflect.AppendSlice(reflect.ValueOf(held), addedElements).Interface()
+	}
+	var joined []any
+	for _, elements := range []reflect.Value{reflect.ValueOf(held), addedElements} {
+		for index := range elements.Len() {
+			joined = append(joined, elements.Index(index).Interface())
+		}
+	}
+	return joined
+}
+
 // holdsNull tells whether the field can hold null.
-func (f *InnerFlag[T]) holdsNull() bool { return canHoldNull(f.valueType()) }
+func (f *InnerFlag[T]) holdsNull() bool { return f.Nullable || canHoldNull(f.valueType()) }
 
 // setPiped sets the field to a decoded piped value. On an error the outer flag is unchanged.
 func (f *InnerFlag[T]) setPiped(pipedValue any) error {
-	converted, err := convertPiped[T](pipedValue)
-	if err != nil {
-		return err
+	var converted T
+	if pipedValue != nil || !f.holdsNull() {
+		var err error
+		if converted, err = convertPiped[T](pipedValue); err != nil {
+			return err
+		}
 	}
 	return f.storeField(converted, OriginPiped)
 }
@@ -91,7 +152,7 @@ func (f *InnerFlag[T]) setPiped(pipedValue any) error {
 func (f *InnerFlag[T]) storeField(parsed T, origin Origin) error {
 	outer, ok := f.OuterFlag.(SettableInnerField)
 	if !ok {
-		return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
+		return f.noObjectError()
 	}
 	if f.Validator != nil {
 		if err := f.Validator(parsed); err != nil {
@@ -101,8 +162,17 @@ func (f *InnerFlag[T]) storeField(parsed T, origin Origin) error {
 	if seeder, ok := f.OuterFlag.(InnerFieldSeeder); ok {
 		seeder.SeedInnerCollection(f.OuterIsArrayOfObjects)
 	}
-	outer.SetInnerField(f.InnerField, parsed, origin)
+	var field any = parsed
+	if value := reflect.ValueOf(field); value.Kind() == reflect.Slice && value.IsNil() {
+		field = nil
+	}
+	outer.SetInnerField(f.InnerField, field, origin)
 	return nil
+}
+
+// noObjectError says the flag has no object to set a field on.
+func (f *InnerFlag[T]) noObjectError() error {
+	return fmt.Errorf("--%s cannot be used: its outer flag does not hold an object", f.Name)
 }
 
 // Get returns the zero value: the value lives on the outer flag.
@@ -135,8 +205,8 @@ func (f *InnerFlag[T]) GetEnvVars() []string { return nil }
 // IsDefaultVisible is always false: only the outer flag has a default.
 func (f *InnerFlag[T]) IsDefaultVisible() bool { return false }
 
-// IsMultiValueFlag is always false: each use sets one field.
-func (f *InnerFlag[T]) IsMultiValueFlag() bool { return false }
+// IsMultiValueFlag is true for a list, which each use adds an element to.
+func (f *InnerFlag[T]) IsMultiValueFlag() bool { return isSliceType(f.valueType()) }
 
 // TakesValue is false only for a plain boolean field.
 func (f *InnerFlag[T]) TakesValue() bool { return !f.IsBoolFlag() }
