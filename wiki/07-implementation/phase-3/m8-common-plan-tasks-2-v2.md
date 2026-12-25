@@ -125,7 +125,7 @@ contract split) is on the plan page, lane C.
 - **Files.** `core/src/services/dependency-target.service.ts` (create: a dependency's `excludedTargets` and skipped
   members cascade to the dependent's model copy before inspect, `targetDependencies` `cli → go`; dependencies are
   written first); `writer-kit/src/interfaces/i-check-config-context.ts` (`resolveDependencyOutputPath`),
-  `i-dependency-release.ts`, `i-target-writer-context.ts` (`dependencyReleases`: `version` from the dependency output's
+  `i-dependency-release.ts`, `i-target-writer-context.ts` (`dependencyReleases`: `version` from the dependency output's (2026-12-25, R35: `build` never reads the Go repo's release manifest, which G41 keeps out of the output; at build time `version` comes from `go_sdk_version` or the U-8 default, and M10 833 fills `version` and `goSumLines` at release.)
   release manifest, `goSumLines` empty in `build`; M10 833 fills them in action release mode).
 - **Tests.** `it('leaves out of the CLI a method the Go SDK skips')`; `it('resolves the Go output path for the CLI
   check')`; `it('gives the CLI the released Go SDK version')`; no change for a target without dependencies.

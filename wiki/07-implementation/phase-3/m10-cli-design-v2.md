@@ -275,7 +275,7 @@ The publisher (task 820) writes `.goreleaser.yml`, the workflows and `bin/check-
 - **Module path.** `go_module_path_override`, else `github.com/<repositorySlug>` of the resolved CLI repo (D209),
   with the major-version suffix rule the Go target uses (C `go.mod:1` `/v6`).
 - **SDK requirement.** `go_sdk_package`, else the Go SDK module path (`resolveModulePath`). The version is
-  `go_sdk_version`, else the Go SDK's latest released version, read from the Go repo's own manifest (seam S6, `dependencyReleases`, M8 733). L shows
+  `go_sdk_version`, else the Go SDK's latest released version, read from the Go repo's own manifest (seam S6, `dependencyReleases`, M8 733). (2026-12-25, R35: `build` never reads the Go repo's release manifest, which G41 keeps out of the output; at build time `version` comes from `go_sdk_version` or the U-8 default, and M10 833 fills `version` and `goSumLines` at release.) L shows
   CLI and SDK on the same version (`go.mod:13`, `v1.12.0`).
 - **`go` directive.** `go_language_version`, else the Go target's `defaultGoLanguageVersion`
   (`module-path.service.ts:105`). Pins carry `go 1.25` (C `go.mod:3`).

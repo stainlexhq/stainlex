@@ -324,6 +324,7 @@ union export list, which includes `IGoModuleRequirement` and `IGoModuleSum`.
 - **Behaviour.** Design §3.3:
   - Go flag type per schema; one location per flag; `Required`.
   - Inner flags one level deep; `FileInput` for `format: binary`.
+  - (2026-12-25, M8 733 review) Owns the skip cascade for properties and parameters the Go SDK skips (M8 733 cascades resources, methods and models only): `it('omits the flag of a property the Go SDK skips')`. <!-- R35-807 -->
   - Data aliases (S3); kebab names through the SDK model casing.
   - Order from `schema-property-order.constant.ts`.
 - **Tests.** `it('routes path, query, header and body flags to their locations')`; `it('orders flags as the shared
