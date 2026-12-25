@@ -20,10 +20,22 @@ const totalLimit = 20;
  * Reads the `.md` and `.mdx` files of a folder and of the folders in it, always in the same order.
  *
  * What it reads can reach an AI model, so it never leaves the folder: a link is skipped wherever it points, and
- * each file's real path must be inside the folder. Whatever is skipped is named once on stderr.
+ * each file's real path must be inside the folder. Whatever is skipped is named once on stderr, except the folders that
+ * hold no documentation of their own: `node_modules`, and those whose name starts with a dot.
+ *
+ * @throws Error when the folder cannot be read.
  */
 export async function readDocsFolder(directory: string): Promise<MarkdownFile[]> {
-  const root = await realpath(directory);
+  let root: string;
+  try {
+    root = await realpath(directory);
+    await readdir(root);
+  } catch (error) {
+    throw new Error(
+      `--docs-dir: cannot read ${JSON.stringify(directory)}. Give the path of a folder this server can read.`,
+      { cause: error },
+    );
+  }
   const files: MarkdownFile[] = [];
   let totalSize = 0;
   for await (const path of listMarkdownFiles(root, '')) {
@@ -61,6 +73,9 @@ async function* listMarkdownFiles(root: string, folder: string): AsyncGenerator<
     if (entry.isSymbolicLink()) {
       reportSkipped(path, 'it is a link');
     } else if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) {
+        continue;
+      }
       try {
         yield* listMarkdownFiles(root, path);
       } catch (error) {

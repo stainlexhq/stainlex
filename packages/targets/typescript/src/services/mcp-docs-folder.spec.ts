@@ -57,6 +57,27 @@ describe('the --docs-dir reader of the MCP server templates', () => {
     expect(notices).toEqual([]);
   });
 
+  it('leaves out packages and folders whose name starts with a dot', async () => {
+    for (const folder of ['node_modules/pkg', 'topics/node_modules', '.git', 'topics/.obsidian']) {
+      mkdirSync(join(docs, folder), { recursive: true });
+      writeFileSync(join(docs, folder, 'README.md'), 'no');
+    }
+    writeFileSync(join(docs, '.notes.md'), 'yes');
+
+    expect(await readDocsFolder(docs)).toEqual([{ path: '.notes.md', content: 'yes' }]);
+    expect(notices).toEqual([]);
+  });
+
+  it('names the flag when the folder is missing or is a file', async () => {
+    writeFileSync(join(scratch, 'page.md'), 'a');
+
+    for (const name of ['gone', 'page.md']) {
+      await expect(readDocsFolder(join(scratch, name))).rejects.toThrow(
+        new RegExp(`^--docs-dir: cannot read ".*${name}"\\. Give the path of a folder`, 'u'),
+      );
+    }
+  });
+
   it('skips a linked folder with one notice, inside or outside the folder', async () => {
     writeFileSync(join(docs, 'topics/a.md'), 'a');
     symlinkSync(join(scratch, 'docs-private'), join(docs, 'outside'), 'junction');
