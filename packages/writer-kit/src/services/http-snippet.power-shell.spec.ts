@@ -102,7 +102,7 @@ describe('HttpSnippetService.renderPowerShell (M20 task 1571)', () => {
     expect(snippet).toMatch(/ -Form \$form$/);
     // Windows ships PowerShell 5.1, which has no -Form; only an upload says so.
     expect(snippet).toMatch(/^# Needs PowerShell 6\.1 or later$/m);
-    expect(snippet?.startsWith('# Needs')).toBe(true);
+    expect(snippet.startsWith('# Needs')).toBe(true);
     expect(render('accounts', 'update')).not.toContain('# Needs');
   });
 
