@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 
 import { GoSurface } from '@stainlex/target-go/naming';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,6 +38,8 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     const received: IReceivedRequest[] = [];
     let server: Server;
     let origin: string;
+    let isStreamHeld = false;
+    let finishStream = (): void => undefined;
     let cli: ICompiledCli | undefined;
 
     /** The compiled CLI. */
@@ -68,6 +72,20 @@ describe.each([GoSurface.v1, GoSurface.v2])(
           }
           if (target.startsWith('GET /files/')) {
             response.end('file bytes');
+            return;
+          }
+          if (target.includes(' /messages')) {
+            response.setHeader('content-type', 'text/event-stream');
+            const toEvent = (text: string): string =>
+              `data: ${JSON.stringify(target.endsWith('/logs') ? text : { delta: text })}`;
+            response.write(`${toEvent('one')}\n\n`);
+            // The second event waits for the test that asks for it.
+            finishStream = (): void => {
+              response.end(`${toEvent('two')}\n\n`);
+            };
+            if (!isStreamHeld) {
+              finishStream();
+            }
             return;
           }
           response.setHeader('content-type', 'application/json');
@@ -219,6 +237,29 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 
       expect(received.at(-1)?.headers['content-type']).toContain('multipart/form-data');
       expect(received.at(-1)?.body).toContain('part bytes');
+    });
+
+    it.runIf(surface === GoSurface.v2)(
+      'prints each SSE event as one line as it arrives (M10 task 814)',
+      async () => {
+        isStreamHeld = true;
+        const child = spawn(requireCli().binary, [
+          ...['--base-url', origin, '--api-key', 'secret', 'messages', 'create', '--text', 't'],
+        ]);
+        child.stdin.end();
+        const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+
+        expect((await lines.next()).value).toBe('auto false {"delta":"one"}');
+        finishStream();
+        isStreamHeld = false;
+        expect((await lines.next()).value).toBe('auto false {"delta":"two"}');
+        expect((await lines.next()).done).toBe(true);
+        expect(JSON.parse(received.at(-1)?.body ?? '')).toEqual({ text: 't', stream: true });
+      },
+    );
+
+    it.runIf(surface === GoSurface.v2)('prints a plain text event as JSON text', async () => {
+      expect((await run('messages', 'logs')).stdout).toBe('auto false "one"\nauto false "two"\n');
     });
   },
 );

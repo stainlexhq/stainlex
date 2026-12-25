@@ -167,6 +167,11 @@ func ShowJSONIterator(items iter.Seq2[gjson.Result, error], maxItems int64, opti
 	return nil
 }
 
+// ShowJSONStream prints each event as it comes.
+func ShowJSONStream(events iter.Seq2[gjson.Result, error], options DisplayOptions) error {
+	return ShowJSONIterator(events, 0, options)
+}
+
 func writeBinaryResponse(response *http.Response, stdout io.Writer, path string) error {
 	if path == "" {
 		_, err := io.Copy(stdout, response.Body)

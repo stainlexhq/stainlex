@@ -35,13 +35,10 @@ const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
 
-/**
- * The resources left out on each surface: `messages` until task 814 writes streaming methods, and on v1
- * `v2_only`, whose methods the v1 Go SDK refuses.
- */
+/** The resources left out on each surface: those whose methods the v1 Go SDK refuses. */
 const leftOutResources: Readonly<Record<GoSurface, readonly string[]>> = {
   [GoSurface.v1]: ['v2_only', 'messages'],
-  [GoSurface.v2]: ['messages'],
+  [GoSurface.v2]: [],
 };
 
 /** How one run of the CLI ended. */
@@ -58,6 +55,8 @@ export interface ICliRun {
 export interface ICompiledCli {
   /** The directory it was built in, for a test's own files. */
   directory: string;
+  /** The program's path. */
+  binary: string;
   /** The Go files `gofmt` would change. */
   unformattedFiles: readonly string[];
   /** Runs it, with `input` piped, nothing by default. */
@@ -202,6 +201,7 @@ export async function compileCli(model: ISdkModel): Promise<ICompiledCli> {
   await runGoOffline(directory, ['build', '-o', binary, './cmd/acme'], moduleFlags);
   return {
     directory,
+    binary,
     unformattedFiles,
     run: (args, input = ''): Promise<ICliRun> => runBinary(binary, args, input),
     runGeneratedTests: (baseUrl): Promise<string> => {

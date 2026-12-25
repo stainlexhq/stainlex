@@ -14,6 +14,7 @@ export const sdkImportName = 'sdk';
 export const standardImports = {
   context: { name: null, path: 'context' },
   http: { name: null, path: 'net/http' },
+  json: { name: null, path: 'encoding/json' },
   os: { name: null, path: 'os' },
 } satisfies Record<string, ICliGoImport>;
 

@@ -11,6 +11,7 @@ import {
 } from '../constants/cli-resource-source.constant.js';
 import { CliFlagLocation } from '../enums/cli-flag-location.enum.js';
 import { CliHandlerKind } from '../enums/cli-handler-kind.enum.js';
+import type { ICliCommandLeaf } from '../interfaces/i-cli-command-leaf.js';
 import type { ICliCommandSource } from '../interfaces/i-cli-command-source.js';
 import type { ICliFlag } from '../interfaces/i-cli-flag.js';
 import type { ICliGoDeclaration } from '../interfaces/i-cli-go-declaration.js';
@@ -101,15 +102,14 @@ export class CliCommandRenderer {
   ): string[] {
     const { description, httpMethod, path, summary } = leaf.method;
     const usage = description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`;
-    const note = this.describeHiddenFlags(
-      flags,
-      `${identity.binaryName} <flag> ${typedCommand}`,
-      model,
-    );
+    const notes = [
+      ...this.describeStream(leaf),
+      ...this.describeHiddenFlags(flags, `${identity.binaryName} <flag> ${typedCommand}`, model),
+    ];
     return alignFields([
       `Name: ${toGoStringLiteral(leaf.name)},`,
       `Usage: ${toGoStringLiteral(usage)},`,
-      ...(note === null ? [] : [`Description: ${toGoStringLiteral(note)},`]),
+      ...(notes.length === 0 ? [] : [`Description: ${toGoStringLiteral(notes.join('\n\n'))},`]),
       'Suggest: true,',
       'HideHelpCommand: true,',
       `Action: ${toHandlerName(leaf.goVariable)},`,
@@ -123,20 +123,36 @@ export class CliCommandRenderer {
    * @param flags - the command's flags.
    * @param usage - the command line with the global flag in its place.
    * @param model - the SDK model, whose client options are global flags.
-   * @returns the text, or `null` when no parameter hides a global flag.
+   * @returns the text; none when no parameter hides a global flag.
    */
   private describeHiddenFlags(
     flags: readonly ICliFlag[],
     usage: string,
     model: ISdkModel,
-  ): string | null {
+  ): string[] {
     const globalNames = listGlobalFlagNames(model);
     const hiddenNames = flags
       .filter(({ name }) => globalNames.includes(name))
       .map(({ name }) => `--${name}`);
     return hiddenNames.length === 0
-      ? null
-      : `After this command, ${hiddenNames.join(', ')} sets a parameter of the request. To set the global flag of that name, put it before the resource: ${usage}`;
+      ? []
+      : [
+          `After this command, ${hiddenNames.join(', ')} sets a parameter of the request. To set the global flag of that name, put it before the resource: ${usage}`,
+        ];
+  }
+
+  /** Says how a streaming command prints, and that it always streams when a body field could choose. */
+  private describeStream({ handlerKind, method }: ICliCommandLeaf): string[] {
+    if (handlerKind !== CliHandlerKind.streaming) {
+      return [];
+    }
+    const text = 'Prints each event on a line of its own, as it arrives.';
+    const streamField = method.streaming?.paramDiscriminator ?? null;
+    return [
+      streamField === null
+        ? text
+        : `${text} This command always streams, so it has no flag for the body field ${streamField}.`,
+    ];
   }
 
   /** The command's flags: its parameters', then its own. */

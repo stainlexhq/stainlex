@@ -32,21 +32,20 @@ const service = new CliResourceFileService(
 let petstoreModel: ISdkModel;
 let commandsModel: ISdkModel;
 
-/** The model without the resources of this name, at the top level. */
-const withoutResource = (model: ISdkModel, name: string): ISdkModel => ({
-  ...model,
-  resources: model.resources.filter((resource) => resource.name !== name),
-});
-
 beforeAll(async () => {
   petstoreModel = withPetstoreCliModule(
     await buildFixtureModel(toFixturePath('openapi/petstore-v3'), ['go', 'cli'], 'openapi.json'),
   );
-  commandsModel = withoutResource(
-    await buildFixtureModel(toFixturePath('cli-commands'), ['go', 'cli']),
-    'messages',
-  );
+  commandsModel = await buildFixtureModel(toFixturePath('cli-commands'), ['go', 'cli']);
 });
+
+/** The model with its Go SDK on v1. */
+function toV1(model: ISdkModel): ISdkModel {
+  if (model.goTarget === null) {
+    throw new Error('the fixture has no Go target');
+  }
+  return { ...model, goTarget: { ...model.goTarget, enableV2: false } };
+}
 
 /** Writes a model's resource files. */
 const writeFiles = (model: ISdkModel): IOutputFile[] =>
@@ -96,11 +95,7 @@ describe('CliResourceFileService (M10 task 806)', () => {
   });
 
   it('reads an item’s JSON as its Go surface gives it', () => {
-    const { goTarget } = commandsModel;
-    if (goTarget === null) {
-      throw new Error('the fixture has no Go target');
-    }
-    const v1Model = { ...commandsModel, goTarget: { ...goTarget, enableV2: false } };
+    const v1Model = toV1(commandsModel);
 
     expect(buildCliWriteContext(v1Model).namingContext.surface).toBe(GoSurface.v1);
     expect(readFile(v1Model, 'order')).toContain('pager.Current().JSON.RawJSON()');
@@ -156,5 +151,38 @@ describe('CliResourceFileService (M10 task 806)', () => {
     expect(file.match(/newDisplayOptions\(cmd, "jsonl", ""\)/gu)).toHaveLength(2);
     expect(file).toContain('newDisplayOptions(cmd, "yaml", "id")');
     expect(file).toContain('newDisplayOptions(cmd, "", "")');
+  });
+
+  it('streams each event as its Go surface gives its JSON (M10 task 814, U-3)', () => {
+    const file = readFile(commandsModel, 'message');
+
+    expect(file).toContain(
+      '\tstream := client.Messages.NewStreaming(ctx, sdk.MessageNewParams{}, options...)\n\tdefer stream.Close()\n',
+    );
+    expect(file).toContain('yield(gjson.Parse(stream.Current().RawJSON()), nil)');
+    expect(file).toContain('\treturn ShowJSONStream(events, newDisplayOptions(cmd, "", ""))\n');
+  });
+
+  it('streams on v1 too, from its JSON metadata, though the v1 Go SDK refuses streams today', () => {
+    expect(readFile(toV1(commandsModel), 'message')).toContain(
+      'yield(gjson.Parse(stream.Current().JSON.RawJSON()), nil)',
+    );
+  });
+
+  it('writes a plain text event as JSON text', () => {
+    const file = readFile(commandsModel, 'message');
+
+    expect(file).toContain('client.Messages.LogsStreaming(ctx, options...)');
+    expect(file).toContain('event, err := json.Marshal(stream.Current())');
+    expect(file).toContain('\t"encoding/json"\n');
+  });
+
+  it('says that a command always streams, and has no flag for the field that asks for it (R46)', () => {
+    const file = readFile(commandsModel, 'message');
+
+    expect(file).toContain(
+      'Prints each event on a line of its own, as it arrives. This command always streams, so it has no flag for the body field stream.',
+    );
+    expect(file).not.toContain('"stream",');
   });
 });

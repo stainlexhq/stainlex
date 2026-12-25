@@ -1,7 +1,14 @@
-import { HttpMethod, type IMethodModel, type ISdkModel, ResponseKind } from '@stainlex/sdk-model';
+import {
+  HttpMethod,
+  type IMethodModel,
+  type ISdkModel,
+  ResponseKind,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import {
   findRawBody,
   goAutoPagingSuffix,
+  goStreamingMethodSuffix,
   type GoNamingService,
   type IGoNamingContext,
   listPathArguments,
@@ -43,7 +50,7 @@ const returnErrorLines: readonly string[] = ['\tif err != nil {', '\t\treturn er
  *   path parameter v2 keeps there, which the SDK checks before it sends anything.
  * - Only `rawJsonAccessors` differs between the two Go surfaces.
  * - A handler needs these names of package `cmd`'s fixed runtime: `getDefaultRequestOptions`,
- *   `flagOptions` and the body kinds (task 798); `ShowJSON`, `ShowJSONIterator` and
+ *   `flagOptions` and the body kinds (task 798); `ShowJSON`, `ShowJSONIterator`, `ShowJSONStream` and
  *   `writeBinaryResponse` (task 799). `takeArguments` and `newDisplayOptions` are in `cmd.go`.
  */
 export class CliHandlerRenderer {
@@ -58,7 +65,6 @@ export class CliHandlerRenderer {
    * @param source - the command.
    * @param context - what the CLI is written from.
    * @returns the function.
-   * @throws UnwritableSdkModelException for a streaming method, until M10 task 814 writes it.
    */
   renderHandler(source: ICliCommandSource, context: ICliWriteContext): ICliGoDeclaration {
     const { leaf, typedCommand } = source;
@@ -117,11 +123,7 @@ export class CliHandlerRenderer {
       case CliHandlerKind.binaryResponse:
         return this.renderFile(source, context);
       case CliHandlerKind.streaming:
-        throw new UnwritableSdkModelException(
-          cliTarget,
-          `the command ${source.typedCommand}`,
-          'a streaming method is written by M10 task 814',
-        );
+        return this.renderEvents(source, context);
     }
   }
 
@@ -161,16 +163,9 @@ export class CliHandlerRenderer {
         ...lines.map((line) => `\t${line}`),
         '\t}',
         `\tpager := ${this.toCall(source, context, goAutoPagingSuffix)}`,
-        '\titems := func(yield func(gjson.Result, error) bool) {',
-        '\t\tfor pager.Next() {',
-        `\t\t\tif !yield(gjson.Parse(pager.Current()${rawJson}), nil) {`,
-        '\t\t\t\treturn',
-        '\t\t\t}',
-        '\t\t}',
-        '\t\tif err := pager.Err(); err != nil {',
-        '\t\t\tyield(gjson.Result{}, err)',
-        '\t\t}',
-        '\t}',
+        ...this.renderSequence('items', 'pager', [
+          `\t\t\tif !yield(gjson.Parse(pager.Current()${rawJson}), nil) {`,
+        ]),
         `\treturn ShowJSONIterator(items, cmd.Int64("${maxItemsFlagName}"), display)`,
       ],
       imports,
@@ -187,6 +182,54 @@ export class CliHandlerRenderer {
     const jsonGetFormat = isJsonGet ? model.cliTarget?.defaultJsonGetFormat : undefined;
     const format = cli.format ?? jsonGetFormat ?? '';
     return `newDisplayOptions(cmd, ${toGoStringLiteral(format)}, ${toGoStringLiteral(cli.filter ?? '')})`;
+  }
+
+  /**
+   * Shows each event as it arrives, through `<Method>Streaming`. No pinned CLI has a streaming method, so
+   * the form is UNCONFIRMED (U-3); a method a body field makes stream always does (ruling R46).
+   */
+  private renderEvents(source: ICliCommandSource, context: ICliWriteContext): ICliGoDeclaration {
+    const { method } = source.leaf;
+    const { eventType } = method.streaming ?? method.unconfiguredEventStream ?? {};
+    const isTextEvent = eventType?.kind === TypeReferenceKind.primitive;
+    const rawJson = rawJsonAccessors[context.namingContext.surface];
+    const yieldLines = isTextEvent
+      ? [
+          '\t\t\tevent, err := json.Marshal(stream.Current())',
+          '\t\t\tif !yield(gjson.ParseBytes(event), err) {',
+        ]
+      : [`\t\t\tif !yield(gjson.Parse(stream.Current()${rawJson}), nil) {`];
+    return {
+      lines: [
+        `\tstream := ${this.toCall(source, context, goStreamingMethodSuffix)}`,
+        '\tdefer stream.Close()',
+        ...this.renderSequence('events', 'stream', yieldLines),
+        `\treturn ShowJSONStream(events, ${this.toDisplay(method, context.model)})`,
+      ],
+      imports: [libraryImports.gjson, ...(isTextEvent ? [standardImports.json] : [])],
+    };
+  }
+
+  /**
+   * Writes the Go sequence that reads an SDK pager or stream: each value, then the error that ended it.
+   *
+   * @param name - the variable that holds the sequence.
+   * @param reader - the variable of the pager or stream.
+   * @param yieldLines - the lines that yield the current value, ending in the `if` that stops.
+   */
+  private renderSequence(name: string, reader: string, yieldLines: readonly string[]): string[] {
+    return [
+      `\t${name} := func(yield func(gjson.Result, error) bool) {`,
+      `\t\tfor ${reader}.Next() {`,
+      ...yieldLines,
+      '\t\t\t\treturn',
+      '\t\t\t}',
+      '\t\t}',
+      `\t\tif err := ${reader}.Err(); err != nil {`,
+      '\t\t\tyield(gjson.Result{}, err)',
+      '\t\t}',
+      '\t}',
+    ];
   }
 
   /** Writes a file response where `--output` says. */
@@ -207,7 +250,7 @@ export class CliHandlerRenderer {
    *
    * @param source - the command.
    * @param context - what the CLI is written from.
-   * @param methodSuffix - what the method's name ends in: `AutoPaging`, or nothing.
+   * @param methodSuffix - what the method's name ends in: `AutoPaging`, `Streaming`, or nothing.
    * @returns the expression.
    */
   private toCall(
