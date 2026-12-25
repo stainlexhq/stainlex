@@ -1,14 +1,10 @@
 import pino from 'pino';
 
+import { createLineReader, type LogLine } from './log-redaction';
 import type { ServerOptions } from './options';
 
 /** The file descriptor of stderr. stdout carries the protocol under the stdio transport. */
 const standardError = 2;
-
-/** The words that mark the name of a field, a header or a parameter as a credential's. Too many match on purpose. */
-const secretWords = ['auth', 'cookie', 'key', 'token', 'secret', 'password', 'credential', 'envs'];
-
-const redacted = '[redacted]';
 
 /** What a logger is created with. */
 export interface LoggerOptions extends Pick<ServerOptions, 'isDebug' | 'logFormat'> {
@@ -36,48 +32,6 @@ export function createLogger(
   return pino({ level }, { write: (line) => destination.write(toText(readLine(line))) });
 }
 
-/** Creates the reader of a JSON log line, which takes the credentials out. */
-function createLineReader(credentialNames: readonly string[]): (line: string) => LogLine {
-  const words = [...secretWords, ...credentialNames]
-    .map((word) => word.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&'))
-    .join('|');
-  const secretName = new RegExp(words, 'i');
-  // A name, then `=` or `:`, then its value: a scheme and a token, a quoted text, or the text up to a separator.
-  const namedSecret = new RegExp(
-    `([\\w-]*(?:${words})[\\w-]*["']?\\s*[=:]\\s*)` +
-      `(?:(?:Bearer|Basic)\\s+[^\\s"',;&]+|"(?:[^"\\\\]|\\\\.)*"|'[^']*'|[^\\s"',;&]+)`,
-    'gi',
-  );
-  const cleanText = (text: string): string => {
-    // A JSON body is read as fields, so that a credential made of several values is taken out whole.
-    if (/^\s*[{[]/.test(text)) {
-      try {
-        return JSON.stringify(readJson(text));
-      } catch {
-        // It only looks like JSON, or was cut short.
-      }
-    }
-    return text.replace(namedSecret, `$1${redacted}`).replace(/\/\/[^/\s@]+@/g, `//${redacted}@`);
-  };
-  // Raw headers are one list, each name followed by its value.
-  const cleanList = (list: readonly unknown[]): unknown[] =>
-    list.map((item, index) => {
-      const name = index % 2 === 1 ? list[index - 1] : undefined;
-      return typeof name === 'string' && secretName.test(name) ? redacted : item;
-    });
-  const readJson = (text: string): unknown =>
-    JSON.parse(text, (name: string, value: unknown) => {
-      if (secretName.test(name)) {
-        return redacted;
-      }
-      if (typeof value === 'string') {
-        return cleanText(value);
-      }
-      return Array.isArray(value) ? cleanList(value) : value;
-    });
-  return (line) => readJson(line) as LogLine;
-}
-
 function toJsonLine(line: LogLine): string {
   return `${JSON.stringify(line)}\n`;
 }
@@ -87,13 +41,4 @@ function toReadableLine({ time, level, msg, pid: _pid, hostname: _hostname, ...f
   const label = (pino.levels.labels[level] ?? String(level)).toUpperCase();
   const details = Object.keys(fields).length === 0 ? '' : ` ${JSON.stringify(fields)}`;
   return `${new Date(time).toISOString()} ${label} ${msg ?? ''}${details}\n`;
-}
-
-/** What pino writes in a line, beside the fields a call adds. */
-interface LogLine {
-  time: number;
-  level: number;
-  msg?: string;
-  pid?: number;
-  hostname?: string;
 }

@@ -12,12 +12,14 @@ async function main(): Promise<void> {
   if (options.transport === 'http') {
     throw new Error('This version of the server does not serve HTTP. Use --transport=stdio.');
   }
-  const createServer = await prepareServer(options, createLogger({ ...options, credentialNames }));
-  await serveOverStdio(createServer());
+  const logger = createLogger({ ...options, credentialNames });
+  const createServer = await prepareServer(options, logger);
+  await serveOverStdio(createServer(), logger);
 }
 
 main().catch((error: unknown) => {
-  console.error('The MCP server could not start.', error);
+  // The message says what to change. The stack is about this program's code, so it would only hide that.
+  console.error(`The MCP server could not start. ${error instanceof Error ? error.message : String(error)}`);
   // Not process.exit(), which could cut off the message above before it is written.
   process.exitCode = 1;
 });
