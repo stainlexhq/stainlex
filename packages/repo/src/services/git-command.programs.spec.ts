@@ -110,6 +110,27 @@ describe('GitCommandService and the programs a repository configures', () => {
     });
   });
 
+  it.each([
+    ['mv', ['mv', '-f', '--', 'f.txt', 'g.txt']],
+    ['rm', ['rm', '-f', '--', 'f.txt']],
+  ])('starts no hook and no fsmonitor for %s, which only an import runs', async (_name, args) => {
+    const hook = join(repository, '.git', 'hooks', 'post-index-change');
+    writeFileSync(hook, `#!/bin/sh\n${record('post-index-change')}\n`, { mode: 0o755 });
+    git(repository, ['config', 'core.fsmonitor', `${record('fsmonitor')};:`]);
+    git(repository, ['update-index', '--refresh']);
+    // Git itself starts them, so an empty log below means they were stopped.
+    expect(readPrograms()).toContain('fsmonitor');
+    rmSync(log);
+
+    await new GitCommandService(new RecordingProcessRunner(), gitExecutable).runSucceeding(
+      repository,
+      args,
+      {},
+    );
+
+    expect(readPrograms()).toEqual([]);
+  });
+
   it('leaves a filter on when the offline command writes', async () => {
     git(repository, ['config', 'filter.recorded.clean', `${record('clean')};cat`]);
     writeFileSync(join(repository, '.git', 'info', 'attributes'), '*.txt filter=recorded\n');
