@@ -138,6 +138,7 @@ describe('SdkModelBuilderService', () => {
         isDefaultSent: false,
         paginationPurpose: null,
         excludedTargets: [],
+        cliDataAliases: [],
         example: null,
         deprecation: null,
         isSoftRequired: false,

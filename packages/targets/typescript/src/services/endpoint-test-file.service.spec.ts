@@ -127,6 +127,7 @@ function buildParameter(
     paginationPurpose: null,
     deprecation: null,
     excludedTargets: [],
+    cliDataAliases: [],
   };
 }
 

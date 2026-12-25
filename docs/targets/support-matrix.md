@@ -59,7 +59,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+11 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
@@ -72,6 +72,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
 | `unconfirmed.clientMethodCommand` | written, in an unconfirmed form: a `$client` method is a command at the root | No Stainless SDK shows this shape |
 | `unconfirmed.formatDefaults` | written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter` | No Stainless SDK shows this shape |
+| `unconfirmed.repeatedFlagName` | written, in an unconfirmed form: a parameter whose flag name is taken has its location before its name, as `--body-id` | No Stainless SDK shows this shape |
 | `unconfirmed.streamingCommand` | written, in an unconfirmed form: a streaming method prints one event per line | No Stainless SDK shows this shape |
 
 ### `cli`: Test value

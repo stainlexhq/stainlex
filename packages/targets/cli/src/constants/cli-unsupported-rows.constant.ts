@@ -52,7 +52,7 @@ export const cliTargetRows = {
 } satisfies Record<string, IUnwritableShapeRow>;
 
 /**
- * What the CLI writes in a form no pinned Stainless CLI shows (M10 appendix §B, U-1 to U-3): listed in
+ * What the CLI writes in a form no pinned Stainless CLI shows (M10 appendix §B, U-1 to U-3, and U-12): listed in
  * the support matrix as UNCONFIRMED, never refused.
  */
 export const cliUnconfirmedRows = {
@@ -64,6 +64,11 @@ export const cliUnconfirmedRows = {
   formatDefaults: toCliRow(
     'U-2: `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter`',
     'written, in an unconfirmed form: the default output formats and the method `cli.format` and `cli.filter`',
+    ShapeEvidence.unseen,
+  ),
+  repeatedFlagName: toCliRow(
+    'U-12: two parameters of one command with one flag name, one named like a flag the command has itself, or one named like a credential flag (ruling R46)',
+    'written, in an unconfirmed form: a parameter whose flag name is taken has its location before its name, as `--body-id`',
     ShapeEvidence.unseen,
   ),
   streamingCommand: toCliRow(

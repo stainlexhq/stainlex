@@ -329,6 +329,7 @@ export class MethodParameterService {
           this.locateDefault(parameter.schema, schemaPointer),
           context,
         ),
+        cliDataAliases: [],
       },
     ];
   }

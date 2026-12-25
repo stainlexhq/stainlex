@@ -233,6 +233,7 @@ export class BodyParameterService {
         specPointer,
         context,
       ),
+      cliDataAliases: [],
     };
     return {
       parameters: [parameter],
@@ -288,6 +289,7 @@ export class BodyParameterService {
       paginationPurpose: null,
       deprecation: null,
       excludedTargets: [],
+      cliDataAliases: [],
     };
     return {
       parameters: [parameter],
@@ -387,6 +389,7 @@ export class BodyParameterService {
         context,
         property.excludedTargets,
       ),
+      cliDataAliases: property.cliDataAliases,
     }));
     return {
       parameters,
