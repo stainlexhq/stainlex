@@ -7,9 +7,13 @@ import {
   goExampleResultName,
   goReadmeBlockSlots,
   goReadmeExampleSections,
-  goSnippetExampleName,
   todoContext,
 } from '../constants/go-readme-example.constant.js';
+import {
+  toGoSnippetOmissionWarnings,
+  toGoSnippetTarget,
+  toGoSnippetUncallableNote,
+} from '../constants/go-snippet.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoReadmeBlock, type GoReadmeOptionBlock } from '../enums/go-readme-block.enum.js';
@@ -18,7 +22,6 @@ import type { IGoExampleTestTarget } from '../interfaces/i-go-example-test-targe
 import type { IGoReadmeCallSource } from '../interfaces/i-go-readme-call-source.js';
 import type { IGoReadmeExampleParts } from '../interfaces/i-go-readme-example-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
 /** The catalogued Note for a README code block left out (stainlex-only, F34). */
 const readmeBlockOmittedCode = 'Unsupported/ReadmeBlockOmitted';
@@ -198,16 +201,17 @@ export class GoReadmeExampleService {
    *
    * @param parts - the method and its values.
    * @param context - the SDK.
-   * @returns the snippet without its trailing line end, or `null` when the method is the client's own
-   *   or only streams, or a path argument or required value cannot be written.
+   * @returns the snippet without its trailing line end; or, when the method is the client's own or
+   *   only streams, an `Unsupported/ReadmeBlockOmitted` Note, and when a path argument or required
+   *   value cannot be written, one `Test/ValueOmitted` each.
    */
-  renderSnippet(parts: ISnippetParts, context: IGoSdkContext): string | null {
+  renderSnippet(parts: ISnippetParts, context: IGoSdkContext): string | ITargetWarning[] {
     const { located, valueSource } = parts;
     const resource = listWrittenResources(context.model.resources).find(
       ({ resourcePath }) => resourcePath.join('.') === located.resourcePath.join('.'),
     );
     if (resource === undefined || isStreamOnly(located.method)) {
-      return null;
+      return [toGoSnippetUncallableNote(parts)];
     }
     const call = this.parts.goTestCallService.buildCall(
       resource,
@@ -215,10 +219,11 @@ export class GoReadmeExampleService {
       context,
       valueSource,
     );
-    if (call.unfilledArguments.length > 0 || call.blocking.length > 0) {
-      return null;
+    const omissions = [...call.unfilledArguments, ...call.blocking];
+    if (omissions.length > 0) {
+      return toGoSnippetOmissionWarnings(parts, omissions);
     }
-    const source = { target: this.toSnippetTarget(parts, resource), call };
+    const source = { target: toGoSnippetTarget(parts, resource), call };
     const lines = parts.isPaginated
       ? this.renderProgram(
           source,
@@ -228,33 +233,6 @@ export class GoReadmeExampleService {
         )
       : this.renderUsage(source, context);
     return lines.slice(0, -1).join('\n');
-  }
-
-  /**
-   * The target a snippet calls, with an example of no slot that only carries the method's
-   * `docs.response_property`, which the result's print reads.
-   */
-  private toSnippetTarget(
-    parts: ISnippetParts,
-    resource: IGoWrittenResource,
-  ): IGoExampleTestTarget {
-    const { method, resourcePath } = parts.located;
-    const property = method.docsResponseProperty;
-    return {
-      resource,
-      method,
-      example: {
-        name: goSnippetExampleName,
-        resourcePath,
-        methodName: method.name,
-        params: {},
-        responseProperty: typeof property === 'string' ? property : null,
-        assignTo: null,
-        fileParam: null,
-        filePath: null,
-        exampleProperties: null,
-      },
-    };
   }
 
   /**

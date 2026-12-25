@@ -36,7 +36,15 @@ function listFixtureDirectories(folder: string): string[] {
 
 /** Every fixture whose README and `api.md` are hashed: the determinism list's, the Python target's and the conformance ones. */
 const fixtureDirectories = [
-  ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30', 'determinism/python', 'determinism/go']
+  ...[
+    'acme/m0',
+    'acme/m1',
+    'readme',
+    'readme-targets',
+    'endpoints-30',
+    'determinism/python',
+    'determinism/go',
+  ]
     .map((name) => `test/fixtures/${name}`)
     .filter(isFixtureDirectory),
   ...listFixtureDirectories('test/fixtures/target-python'),

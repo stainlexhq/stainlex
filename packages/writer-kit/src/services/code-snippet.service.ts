@@ -16,13 +16,11 @@ import type { ISnippetValueSource } from '../interfaces/i-snippet-value-source.j
 import type { ISnippetValues } from '../interfaces/i-snippet-values.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
+import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { ITestValueEntry } from '../interfaces/i-test-value-entry.js';
 
 /** What a snippet left without its call is said to have had done to it, in `Test/ValueOmitted`. */
 const omissionConsequence = 'the snippet is not written';
-
-/** Why a file value stops a snippet, worded to follow `is`. */
-const fileValueReason = 'a file, which a generated snippet has no form for';
 
 /**
  * Renders one method's snippet per language: a whole program in the README's form (F36, D173,
@@ -33,8 +31,10 @@ const fileValueReason = 'a file, which a generated snippet has no form for';
  *   it) gives the values, as the README writes them; else each required parameter's value is derived
  *   by `TestValueDeriverService` from the type, required fields only, through the target's own type
  *   reader, and written by `TestValueLiteralService`. A required value no derivation gives, or a
- *   file, which no profile writes, leaves the snippet out with `Test/ValueOmitted`. A profile with
- *   its own call (Go) asks for each value itself, so only the shapes it writes are derived.
+ *   file, which no profile writes, leaves the snippet out with `Test/ValueOmitted`, as does a
+ *   required value a README example leaves out (its `file_param`). A profile with its own call
+ *   (`hasOwnSnippetCall`, Go) asks for each value itself, so only the shapes it writes are derived,
+ *   and returns its own findings when it cannot write the call.
  * - **Order.** Arguments follow the method's parameters, which the SDK model holds in the shared
  *   field order (`schema-property-order.constant.ts`).
  * - **Streams.** A method that streams only when asked is called with its discriminator set, as
@@ -68,17 +68,11 @@ export class CodeSnippetService {
       const customSnippets = this.listCustomSnippets(located.method, language);
       return { language, defaultSnippet: handWritten.code, customSnippets, warnings: [] };
     }
-    const example = this.parts.snippetValueService.findReadmeExample(model, located);
-    const isWrittenByShared = this.parts.languageProfile.renderReadmeSection === undefined;
-    const values = isWrittenByShared ? this.resolveValues(model, located, example) : null;
-    const blocking = values?.blocking ?? [];
-    const defaultSnippet =
-      blocking.length > 0 ? null : this.renderDefaultSnippet(model, located, example, values);
-    const warnings = blocking.map((cause) =>
-      this.parts.testValueFindingService.toOmissionWarning(cause, omissionConsequence),
-    );
+    const rendered = this.renderGeneratedSnippet(model, located);
     const customSnippets = this.listCustomSnippets(located.method, language);
-    return { language, defaultSnippet, customSnippets, warnings };
+    return typeof rendered === 'string'
+      ? { language, defaultSnippet: rendered, customSnippets, warnings: [] }
+      : { language, defaultSnippet: null, customSnippets, warnings: rendered };
   }
 
   /**
@@ -98,6 +92,26 @@ export class CodeSnippetService {
   }
 
   /**
+   * Writes the generated default snippet, or says why there is none: the values no snippet can
+   * send, as `Test/ValueOmitted`, or the profile's own findings.
+   */
+  private renderGeneratedSnippet(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+  ): string | readonly ITargetWarning[] {
+    const example = this.parts.snippetValueService.findReadmeExample(model, located);
+    const isWrittenByShared = !this.parts.languageProfile.hasOwnSnippetCall;
+    const values = isWrittenByShared ? this.resolveValues(model, located, example) : null;
+    const blocking = values?.blocking ?? [];
+    if (blocking.length > 0) {
+      return blocking.map((cause) =>
+        this.parts.testValueFindingService.toOmissionWarning(cause, omissionConsequence),
+      );
+    }
+    return this.renderDefaultSnippet(model, located, example, values);
+  }
+
+  /**
    * Whether a method gets a snippet: it is documented and the target writes it.
    *
    * @param method - the method.
@@ -113,14 +127,14 @@ export class CodeSnippetService {
    * Writes the generated snippet through the profile.
    *
    * @param values - the shared call's values, or `null` for a profile that writes its own call.
-   * @returns the snippet, or `null` when the target cannot write the call.
+   * @returns the snippet, or the warnings that say why the target cannot write the call.
    */
   private renderDefaultSnippet(
     model: ISdkModel,
     located: ILocatedResourceMethod,
     example: IReadmeExampleModel | undefined,
     values: ISnippetValues | null,
-  ): string | null {
+  ): string | readonly ITargetWarning[] {
     const { languageProfile, clientConstructionRenderService } = this.parts;
     return languageProfile.renderSnippet({
       model,
@@ -194,12 +208,16 @@ export class CodeSnippetService {
     located: ILocatedResourceMethod,
     example: IReadmeExampleModel | undefined,
   ): ISnippetValues {
-    if (example !== undefined) {
-      return { exampleValues: example.params, suppliedValues: {}, blocking: [] };
-    }
-    const values: ISnippetValues = { exampleValues: {}, suppliedValues: {}, blocking: [] };
     const context = this.buildValueContext(model, located);
     const { snippetValueService, languageProfile } = this.parts;
+    if (example !== undefined) {
+      const gaps = snippetValueService.listExampleGaps(located, example, languageProfile.target);
+      const blocking = gaps.map(({ wireName }) =>
+        snippetValueService.toUnsentValue(wireName, wireName === example.fileParam, context),
+      );
+      return { exampleValues: example.params, suppliedValues: {}, blocking };
+    }
+    const values: ISnippetValues = { exampleValues: {}, suppliedValues: {}, blocking: [] };
     const parameters = snippetValueService.listRequiredParameters(
       located.method,
       languageProfile.target,
@@ -225,13 +243,11 @@ export class CodeSnippetService {
     context: ITestValueContext,
     values: ISnippetValues,
   ): void {
-    const { testValueLiteralService, testValueFindingService } = this.parts;
+    const { testValueLiteralService } = this.parts;
     for (const { wireName, value } of entries) {
       const source = testValueLiteralService.render(value);
       if (source === null) {
-        values.blocking.push(
-          testValueFindingService.toOmittedValue(wireName, fileValueReason, context),
-        );
+        values.blocking.push(this.parts.snippetValueService.toUnsentValue(wireName, true, context));
       } else {
         values.suppliedValues[wireName] = source;
       }

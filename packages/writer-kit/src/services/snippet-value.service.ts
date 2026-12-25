@@ -6,6 +6,7 @@ import {
   isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
+  isSpreadBody,
   type ISdkModel,
   ParameterLocation,
 } from '@stainlex/sdk-model';
@@ -20,6 +21,12 @@ import type { ITestValueOutcome } from '../interfaces/i-test-value-outcome.js';
 import type { ITestValueTypeReader } from '../ports/test-value-type-reader.port.js';
 import type { TestValueDeriverService } from './test-value-deriver.service.js';
 import type { TestValueFindingService } from './test-value-finding.service.js';
+
+/** Why a file value stops a language snippet, worded to follow `is`. */
+const fileValueReason = 'a file, which a generated snippet has no form for';
+
+/** Why a required value a README example leaves out stops a snippet, worded to follow `is`. */
+const exampleGapReason = 'a required value the README example does not give';
 
 /**
  * Finds the values a snippet sends, for the language snippets and the curl snippet alike (F36,
@@ -99,6 +106,39 @@ export class SnippetValueService {
         isParameterRequiredInSignature(parameter) &&
         (target === null || !parameter.excludedTargets.includes(target)),
     );
+  }
+
+  /**
+   * Lists the required parameters a README example leaves out: its `file_param`, which the README
+   * section supplies itself, or any other the example does not set. A spread body is set through its
+   * variants' fields, so it is never one.
+   *
+   * @param located - the method and the resources that reach it.
+   * @param example - the method's README example.
+   * @param target - a target whose excluded parameters are left out, or `null` for none (curl).
+   */
+  listExampleGaps(
+    located: ILocatedResourceMethod,
+    example: IReadmeExampleModel,
+    target: string | null,
+  ): IParameterModel[] {
+    const { method } = located;
+    return this.listRequiredParameters(method, target).filter(
+      (parameter) =>
+        !isSpreadBody(method, parameter) && !Object.hasOwn(example.params, parameter.wireName),
+    );
+  }
+
+  /**
+   * Words a required value no snippet can send: a file, or one a README example leaves out.
+   *
+   * @param wireName - the parameter's wire name.
+   * @param isFile - whether the value is a file.
+   * @param context - the method's context, which names the subject.
+   */
+  toUnsentValue(wireName: string, isFile: boolean, context: ITestValueContext): ITestOmittedValue {
+    const reason = isFile ? fileValueReason : exampleGapReason;
+    return this.testValueFindingService.toOmittedValue(wireName, reason, context);
   }
 
   /**

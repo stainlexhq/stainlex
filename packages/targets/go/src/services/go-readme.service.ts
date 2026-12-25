@@ -1,5 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import { type ISnippetParts, ReadmeSectionKind } from '@stainlex/writer-kit';
+import { type ISnippetParts, type ITargetWarning, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
 import {
@@ -79,9 +79,9 @@ export class GoReadmeService {
    * (`GoReadmeExampleService.renderSnippet`).
    *
    * @param parts - the method and the values `CodeSnippetService` resolved.
-   * @returns the snippet, or `null` when the call cannot be written.
+   * @returns the snippet, or the findings that say why the call cannot be written.
    */
-  renderSnippet(parts: ISnippetParts): string | null {
+  renderSnippet(parts: ISnippetParts): string | ITargetWarning[] {
     const { model } = parts;
     const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
     return this.goReadmeExampleService.renderSnippet(parts, this.buildContext(model, identity));

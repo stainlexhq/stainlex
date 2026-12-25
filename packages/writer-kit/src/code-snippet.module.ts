@@ -2,6 +2,7 @@ import type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
 import type { ILanguageProfile } from './ports/language-profile.port.js';
 import { ClientConstructionRenderService } from './services/client-construction-render.service.js';
 import { CodeSnippetService } from './services/code-snippet.service.js';
+import { HttpSnippetService } from './services/http-snippet.service.js';
 import { MethodCallRenderService } from './services/method-call-render.service.js';
 import { SnippetValueService } from './services/snippet-value.service.js';
 import { TestValueLiteralService } from './services/test-value-literal.service.js';
@@ -36,4 +37,20 @@ export function createCodeSnippetService(
     testValueLiteralService: new TestValueLiteralService(languageProfile),
     createTypeReader,
   });
+}
+
+/** The name the curl snippet's test-value deriver gives its exception text: no target, the wire. */
+const httpSnippetTarget = 'http';
+
+/**
+ * Wires the target-neutral curl snippet renderer (F36, task 716): the test-value deriver over the
+ * wire's types, and the README-example and derived-value rules the language snippets share.
+ *
+ * @returns the renderer. It is stateless, so one instance serves the whole run.
+ */
+export function createHttpSnippetService(): HttpSnippetService {
+  const { parts, testValueDeriverService } = createTestValueModule(httpSnippetTarget);
+  return new HttpSnippetService(
+    new SnippetValueService(testValueDeriverService, parts.testValueFindingService),
+  );
 }

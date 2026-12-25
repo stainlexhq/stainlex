@@ -14,6 +14,7 @@ import type { IApiMdMethodOwner } from '../interfaces/i-api-md-method-owner.js';
 import type { IArtefactSupport } from '../interfaces/i-artefact-support.js';
 import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
 import type { ISnippetParts } from '../interfaces/i-snippet-parts.js';
+import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
 import type { ISdkJsonDeclarationWriter } from './sdk-json-declaration-writer.port.js';
 
@@ -346,15 +347,23 @@ export interface ILanguageProfile {
    */
   readonly snippetLanguage: string | null;
   /**
+   * Whether the profile writes a snippet's call and client construction itself, from
+   * `ISnippetParts.valueSource` (Go: the module's names and the surface's forms), instead of taking
+   * them from the shared renderers (`MethodCallRenderService`, `ClientConstructionRenderService`).
+   * `true` leaves `ISnippetParts.call` and `clientConstruction` `null` (F36, D173).
+   */
+  readonly hasOwnSnippetCall: boolean;
+  /**
    * Writes one method's snippet: a whole program in the README's form, its import, the client's
    * construction, the call and a use of the result (F36, D173, E-10).
    *
    * @param parts - the method, its values, and the call and construction in README form when the
    *   shared renderers write them.
-   * @returns the snippet, LF line ends, no trailing LF; or `null` when the target cannot write the
-   *   call with the values given.
+   * @returns the snippet, LF line ends, no trailing LF; or, when the target cannot write the call,
+   *   the findings that say why (`Test/ValueOmitted` for a value, the target's `Unsupported/*` code
+   *   otherwise), never empty.
    */
-  renderSnippet(parts: ISnippetParts): string | null;
+  renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[];
   /**
    * Writes the language's SDKJSON declarations, `decls[<snippetLanguage>]` (F45, D172); absent for a
    * profile that writes none, whose `decls` entry is `{}`.

@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url';
 
-import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IResourceModel,
+  type ISdkModel,
+  type TypeReference,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -116,6 +122,57 @@ describe('CodeSnippetService', () => {
   });
 
   it('raises Test/ValueOmitted with detail when a required value cannot be derived', () => {
+    const located = locate(snippetsModel, 'accounts', 'create');
+    const emptyUnion: TypeReference = {
+      kind: TypeReferenceKind.union,
+      variants: [],
+      discriminatorProperty: null,
+      isExclusive: true,
+      isNullable: false,
+      namingOverrides: [],
+    };
+    const method = {
+      ...located.method,
+      parameters: located.method.parameters.map((parameter) =>
+        parameter.wireName === 'name'
+          ? { ...parameter, type: emptyUnion, example: null }
+          : parameter,
+      ),
+    };
+    const snippets = codeSnippetService.renderMethodSnippets(
+      withMethod(snippetsModel, located, method),
+      { ...located, method },
+    );
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings).toEqual([
+      {
+        code: testValueOmittedCode,
+        specPointer: expect.any(String) as string,
+        description:
+          'method accounts.create: the snippet is not written, because name is a type with no finite value',
+      },
+    ]);
+  });
+
+  it('blocks a README example whose file the snippet cannot write', () => {
+    const snippets = codeSnippetService.renderMethodSnippets(
+      readmeModel,
+      locate(readmeModel, 'files', 'upload'),
+    );
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings).toEqual([
+      {
+        code: testValueOmittedCode,
+        specPointer: expect.any(String) as string,
+        description:
+          'method files.upload: the snippet is not written, because file is a file, which a generated snippet has no form for',
+      },
+    ]);
+  });
+
+  it('writes no file for a derived upload either', () => {
     const model = { ...readmeModel, readmeExamples: [] };
     const snippets = codeSnippetService.renderMethodSnippets(
       model,
