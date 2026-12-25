@@ -128,7 +128,10 @@ export class TypeScriptWriter implements ISdkTargetWriter {
 
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.unwritableShapeFinderService.inspect(this.toWrittenModel(model));
+    const writtenModel = this.toWrittenModel(model);
+    const inspection = this.parts.unwritableShapeFinderService.inspect(writtenModel);
+    const mcpWarnings = this.parts.mcpServerWriterService.listWarnings(writtenModel);
+    return { ...inspection, warnings: [...inspection.warnings, ...mcpWarnings] };
   }
 
   /**

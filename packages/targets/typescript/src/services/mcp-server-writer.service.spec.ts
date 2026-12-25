@@ -18,6 +18,7 @@ import {
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { createMcpServerWriterService } from '../typescript-mcp.module.js';
 import { FileHeaderService } from './file-header.service.js';
+import { McpExposureWarningService } from './mcp-exposure-warning.service.js';
 import { McpNamingService } from './mcp-naming.service.js';
 import { McpRuntimeFilesService } from './mcp-runtime-files.service.js';
 import { McpServerWriterService } from './mcp-server-writer.service.js';
@@ -137,6 +138,7 @@ describe('McpServerWriterService', () => {
       [rootBuilder],
       writerParts.fileHeaderService,
       writerParts.formatter,
+      new McpExposureWarningService(writerParts.resourceLayoutService),
     );
     const [writtenScript, writtenPaths] = await rootWriterService.write(mcpModel, context);
 

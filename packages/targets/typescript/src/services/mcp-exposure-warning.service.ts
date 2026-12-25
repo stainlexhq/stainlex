@@ -1,0 +1,82 @@
+import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import type { ITargetWarning } from '@stainlex/writer-kit';
+
+import type { IMcpMethodRequest } from '../interfaces/i-mcp-method-request.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
+
+/** One parameter of a path template, whatever its name. */
+const pathParameterPattern = /\{[^}]*\}/g;
+
+/**
+ * Warns of a method `mcp: false` hides whose request another, exposed method also sends (F31, R49).
+ *
+ * @remarks
+ * The generated server's gate judges requests, not names, because submitted code can send one without naming a method. So
+ * the hidden method's request stays allowed while the exposed method is, which the config's owner surely did not mean.
+ * Only an SDK whose MCP server has the code tool is judged: nothing else sends requests.
+ */
+export class McpExposureWarningService {
+  /**
+   * @param resourceLayoutService - lists the resources and methods the SDK has.
+   */
+  constructor(private readonly resourceLayoutService: ResourceLayoutService) {}
+
+  /**
+   * Lists the warnings.
+   *
+   * @param model - the SDK model, as the TypeScript writer writes it.
+   * @returns one `MCP/HiddenMethodReachable` per such hidden method, in the SDK's order, located at the method.
+   */
+  listWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    if (model.typescriptTarget?.mcpServer?.isCodeToolEnabled !== true) {
+      return [];
+    }
+    const calls = this.listRequests(model);
+    return calls
+      .filter(({ method }) => !method.mcp.isExposed)
+      .flatMap((hidden) => {
+        const senders = calls.filter(
+          ({ method, request }) => method.mcp.isExposed && request === hidden.request,
+        );
+        return senders.length === 0 ? [] : [this.toWarning(hidden, senders)];
+      });
+  }
+
+  /** Lists every method the SDK has, the client's own first, with its config name and the request it sends. */
+  private listRequests(model: ISdkModel): IMcpMethodRequest[] {
+    return [
+      ...this.toRequests(model.client.methods, []),
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ names, resource }) => this.toRequests(resource.methods, names)),
+    ];
+  }
+
+  private toRequests(
+    methods: readonly IMethodModel[],
+    resourceNames: readonly string[],
+  ): IMcpMethodRequest[] {
+    return this.resourceLayoutService.listWrittenMethods(methods).map((method) => ({
+      method,
+      name: [...resourceNames, method.name].join('.'),
+      request: `${method.httpMethod} ${method.path.replace(pathParameterPattern, '{}')}`,
+    }));
+  }
+
+  private toWarning(
+    { method, name }: IMcpMethodRequest,
+    senders: readonly IMcpMethodRequest[],
+  ): ITargetWarning {
+    const senderNames = senders.map((sender) => `\`${sender.name}\``).join(', ');
+    const request = `${method.httpMethod.toUpperCase()} ${method.path}`;
+    return {
+      code: 'MCP/HiddenMethodReachable',
+      specPointer: null,
+      configKeyPath: method.configKeyPath,
+      description: `\`${name}\` is hidden from the MCP server with \`mcp: false\`, but ${senderNames} ${
+        senders.length === 1 ? 'sends' : 'send'
+      } the same request (${request}), so code the server runs can still make it. Set \`mcp: false\` there too, or remove it here`,
+      detail: 'Owner: F31, phase 3 (R49).',
+    };
+  }
+}
