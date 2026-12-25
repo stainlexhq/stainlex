@@ -12,6 +12,10 @@ import {
   readmeCheckTsconfig,
   readmeCheckTsconfigFileName,
 } from '../constants/readme-check-tsconfig.constant.js';
+import {
+  snippetCheckTsconfig,
+  snippetCheckTsconfigFileName,
+} from '../constants/snippet-check-tsconfig.constant.js';
 import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
@@ -40,6 +44,7 @@ import { hasWrittenVerifiedWebhookMethod } from '../constants/webhook-method.con
 import type { ISdkExportConditions } from '../interfaces/i-sdk-package-exports.js';
 import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
 import type { FileHeaderService } from './file-header.service.js';
+import { toJson } from './to-json.function.js';
 import type { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
 
 /** The directories the SDK's sources and tests live in, relative to the package root. */
@@ -265,6 +270,16 @@ export class TypeScriptPackageFilesService {
   }
 
   /**
+   * Builds the config that type-checks the generated snippets against the SDK.
+   *
+   * @returns `tsconfig.snippets.json`, relative to the check-only directory, where it extends the
+   *   `tsconfig.json` `buildCheckConfigFiles` writes.
+   */
+  buildSnippetCheckConfigFile(): IOutputFile {
+    return { path: snippetCheckTsconfigFileName, content: toJson(snippetCheckTsconfig) };
+  }
+
+  /**
    * Writes `package.json`.
    *
    * @param model - the SDK model, for the client's name.
@@ -453,15 +468,6 @@ export default config;
       [`^${escapedName}/(.*)$`]: '<rootDir>/src/$1',
     };
   }
-}
-
-/**
- * Serialises a JSON file the way npm does: two-space indent and a final newline.
- *
- * @param value - the file's content.
- */
-function toJson(value: object): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
 }
 
 /**

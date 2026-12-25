@@ -164,6 +164,7 @@ function buildModel(
     pythonTarget: null,
     goTarget: null,
     cliTarget: null,
+    openapiPublication: null,
   };
 }
 

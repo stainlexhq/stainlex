@@ -1,6 +1,7 @@
 import {
   HttpMethod,
   type IMethodModel,
+  type IParameterModel,
   type IReadmeExampleModel,
   isSpreadBody,
   type ISdkModel,
@@ -33,6 +34,9 @@ const uploadPath = '/path/to/file';
 
 /** The characters curl reads as a URL glob (`{a,b}`, `[1-3]`), which `-g` turns off. */
 const curlGlobPattern = /[{}[\]]/u;
+
+/** The value that asks a dual-mode method for its stream. */
+const streamValue: TestValue = { kind: TestValueKind.scalar, value: true };
 
 /** A file value, the one every upload sends. */
 const fileValue: TestValue = { kind: TestValueKind.file };
@@ -172,15 +176,23 @@ export class HttpSnippetService {
       }
       values.push({ parameter, value: entry.value });
     }
-    return values;
+    const composed = snippetValueService.deriveComposedEntries(located.method, context);
+    return [
+      ...values,
+      ...composed.map(({ wireName, value }) => ({
+        parameter: { wireName, location: ParameterLocation.body },
+        value,
+      })),
+    ];
   }
 
   /**
    * Reads a README example's values by wire name, a spread body's variant fields as its body, and
-   * its `file_param` as the upload file, which the example never holds.
+   * the two values the README sections supply themselves: its `file_param` as the upload file, and a
+   * required stream discriminator as `true`.
    *
-   * @returns the values in parameter order, or `null` when the example leaves out a required value
-   *   that is no file.
+   * @returns the values in parameter order, or `null` when the example leaves out any other required
+   *   value, which the SDK model never lets through (`ReadmeExample/MissingParam`).
    */
   private readExampleValues(
     located: ILocatedResourceMethod,
@@ -188,12 +200,16 @@ export class HttpSnippetService {
   ): IHttpSnippetValue[] | null {
     const { method } = located;
     const gaps = this.snippetValueService.listExampleGaps(located, example, null);
-    if (gaps.some(({ wireName }) => wireName !== example.fileParam)) {
+    const discriminator = method.streaming?.paramDiscriminator;
+    const isSupplied = ({ wireName }: IParameterModel): boolean =>
+      wireName === example.fileParam || wireName === discriminator;
+    if (!gaps.every(isSupplied)) {
       return null;
     }
     return method.parameters.flatMap((parameter): IHttpSnippetValue[] => {
       if (gaps.includes(parameter)) {
-        return [{ parameter, value: fileValue }];
+        const isFile = parameter.wireName === example.fileParam;
+        return [{ parameter, value: isFile ? fileValue : streamValue }];
       }
       const wireNames = isSpreadBody(method, parameter) ? listSpreadBodyFieldNames(method) : null;
       const value = wireNames === null ? example.params[parameter.wireName] : example.params;

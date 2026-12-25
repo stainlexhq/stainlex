@@ -29,6 +29,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     findWrittenStreaming: ({ streaming }) => streaming,
     listWrittenResources: () => [],
     listWrittenMethods: (methods) => [...methods],
+    listCallParameters: ({ parameters }) => [...parameters],
     listWrittenWebhookMethods: ({ webhookUnwrapMethods }) => [...webhookUnwrapMethods],
     applyNamingOverrides: (model) => model,
     listWrittenModels: () => [],

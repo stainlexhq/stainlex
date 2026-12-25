@@ -1,0 +1,57 @@
+import { type IRuntimeProvenanceEntry, RuntimeAdmissionClause } from '@stainlex/writer-kit';
+
+/** C, courier-cli: the runtime llama-parse-cli and mercury-cli also ship (appendix A.11). */
+const courier = '@073a3ad';
+/** S, stainless-api-cli: the newest pin (D202). */
+const stainlessApi = '@7840ca6';
+/** L, llama-parse-cli: the second independent CLI. */
+const llamaParse = '@1053fc4';
+
+/**
+ * The CLI runtime provenance manifest: one entry per runtime file the CLI writer ships, with the
+ * reference file whose behaviour it follows and its row in the M10 design appendix, section A. The
+ * shipped files name no source themselves, as `goRuntimeProvenance` does for the Go target. The
+ * runtime files service (M10 task 803) checks the list against the shipped files. Sorted by path.
+ */
+export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
+  {
+    path: 'internal/apiform/encoder.go',
+    citation: `C internal/apiform/encoder.go:1-236${courier}; L internal/apiform/encoder.go${llamaParse} (A.16; the file name is cut with filepath.Base)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/apiform/form.go',
+    citation: `C internal/apiform/form.go:1-20${courier}; L internal/apiform/form.go${llamaParse} (A.16)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/apiquery/encoder.go',
+    citation: `C internal/apiquery/encoder.go:1-166${courier}; L internal/apiquery/encoder.go${llamaParse} (A.24; an unknown array format is an error)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/apiquery/query.go',
+    citation: `C internal/apiquery/query.go:1-53${courier}; L internal/apiquery/query.go${llamaParse} (A.24)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/binaryparam/binary_param.go',
+    citation: `C internal/binaryparam/binary_param.go:1-30${courier}; L internal/binaryparam/binary_param.go${llamaParse} (A.11, design §3.4)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/debugmiddleware/debug_middleware.go',
+    citation: `C internal/debugmiddleware/debug_middleware.go:1-132${courier}; S pkg/cmd/flagoptions.go:330${stainlessApi} (A.4; the API's own credential names and an unread event stream are stainlex additions)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/requestflag/innerflag.go',
+    citation: `C internal/requestflag/innerflag.go:1-289${courier}; C pkg/cmd/audience.go:65-88${courier}; S internal/requestflag/innerflag.go:1-289${stainlessApi} (A.9)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+  {
+    path: 'internal/requestflag/requestflag.go',
+    citation: `C internal/requestflag/requestflag.go:1-992${courier}; S internal/requestflag/requestflag.go:57,104-106${stainlessApi} (A.9, A.21; S adds Local, and a field set by flag wins over piped data, design §3.4)`,
+    clause: RuntimeAdmissionClause.a,
+  },
+];

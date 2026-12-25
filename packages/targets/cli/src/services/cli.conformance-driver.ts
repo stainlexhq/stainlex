@@ -1,6 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  defaultGoToolchain,
+  goSdkDirectoryName,
+  type ModulePathService,
+  resolveGoSeedEnvironment,
+} from '@stainlex/target-go/naming';
 import {
   goTarget,
   type IConformanceBuildVariant,
@@ -8,26 +16,53 @@ import {
   type IConformancePrepareCommand,
   type IOutputFile,
   type IToolCommand,
+  type IToolEnvironmentVariable,
+  singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import {
+  cliBuildModfileName,
+  cliBuiltBinaryName,
+  cliCommandMapFileName,
   cliDriverBinaryName,
   cliSdkDirectoryName,
   cliTarget,
 } from '../constants/cli-target.constant.js';
+import type { CliSkeletonService } from './cli-skeleton.service.js';
+
+/** This package's `conformance/` folder, which holds the driver program, from `src/services/` or `dist/services/`. */
+const templateDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
+
+/** The repository root, from `src/services/` or `dist/services/`: where the seed files and the module cache are. */
+const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
+
+/** The driver program's module path: it never leaves the fixture, so it names no real host. */
+const driverModulePath = 'stainlex.invalid/cli-conformance';
+
+/** A line break as Windows, old Mac or POSIX tools write it. */
+const lineBreakPattern = /\r\n?/g;
 
 /**
- * The CLI's conformance driver (F30; M8 task 713): the scaffold of M10 task 817's driver, with the
- * names that task fixes and no program yet.
+ * The CLI's conformance driver (F30; M8 task 728): a Go program that runs each scenario call through
+ * the built CLI, as a subprocess, and reports how it ended.
  *
  * @remarks
- * - The Go SDK is written beside the CLI (`dependencyTargets`, seam S7), and the driver runs as a
- *   built binary, as the Go driver does.
- * - It is not registered with the runner: it has no files and no prepare commands until M10 tasks
- *   817 and 818 write the driver program, its `cli-command-map.json` and its `v1`/`v2` variants.
- * - The Go toolchain and the repository folder are held for those prepare commands, as the Go
- *   driver holds them.
+ * - The Go SDK is written beside the CLI (`dependencyTargets`, seam S7), built with the Go variant of
+ *   the same name as this driver's own, `v2`: the driver's variants are the Go SDK's surfaces.
+ * - Its files, written into the fixture beside the SDKs, never into customer output (D177): the
+ *   command map `conformance/cli-command-map.json`, which the driver program embeds; the program
+ *   `conformance/main.go` and its `origin.go`; and `cli.go.mod`, the CLI's `go.mod` with the Go SDK
+ *   replaced by its sibling folder, passed to `go build` as `-modfile` so the customer's own `go.mod`
+ *   holds no local path.
+ * - Two prepare commands, each `go build` on the seeded module cache, offline: the CLI into
+ *   `build/cli`, then the driver into `build/driver`. Outside a stainlex source checkout there is no
+ *   seeded cache and the build uses the user's own Go environment, online; there is no `--offline`
+ *   handling, as the target is a preview.
+ * - The driver runs `await` calls only, by argv from the command map, with `--base-url` the scripted
+ *   server and `--format json`; any other mode is a driver fault, never skipped silently (P1). It
+ *   reports the CLI's default origin as the one requested, because it cannot see the origin a
+ *   subprocess would have asked for once `--base-url` replaces it. M10 task 818 writes the full driver.
  */
 export class CliConformanceDriver implements IConformanceDriver {
   readonly target = cliTarget;
@@ -37,31 +72,97 @@ export class CliConformanceDriver implements IConformanceDriver {
 
   readonly sdkDirectoryName = cliSdkDirectoryName;
 
-  readonly runVariants: readonly string[] = ['default'];
+  readonly runVariants: readonly string[] = singleConformanceRunVariants;
 
-  readonly buildVariants: readonly IConformanceBuildVariant[] = [
-    { name: 'default', targetOptions: {} },
-  ];
+  /** One variant, named as the Go SDK's `v2`, so the dependency builds on that surface. */
+  readonly buildVariants: readonly IConformanceBuildVariant[] = [{ name: 'v2', targetOptions: {} }];
 
   /**
-   * @param goToolchain - the `GOTOOLCHAIN` the driver will compile on, or `null` for the Go driver's
+   * @param goToolchain - the `GOTOOLCHAIN` the driver compiles on, or `null` for the Go driver's
    *   default.
    * @param repositoryDirectory - the folder holding `tools/seeds/` and `.cache/`, or `null` for the
    *   repository the driver ships in.
+   * @param cliSkeletonService - writes the CLI's `go.mod` and its command map.
+   * @param modulePathService - resolves the Go SDK's `go` version.
    */
   constructor(
     readonly goToolchain: string | null,
     readonly repositoryDirectory: string | null,
+    private readonly cliSkeletonService: CliSkeletonService,
+    private readonly modulePathService: ModulePathService,
   ) {}
 
-  /** {@inheritDoc IConformanceDriver.prepareCommands} None until M10 task 818's program. */
+  /**
+   * {@inheritDoc IConformanceDriver.prepareCommands}
+   *
+   * @remarks
+   * `go -C cli build -modfile=../cli.go.mod -o ../build/cli .`, then
+   * `go -C conformance build -o ../build/driver .`, in the fixture root.
+   */
   prepareCommands(): readonly IConformancePrepareCommand[] {
-    return [];
+    const env: IToolEnvironmentVariable[] = [
+      ...(resolveGoSeedEnvironment(this.repositoryDirectory ?? repositoryRoot) ?? []),
+      { name: 'GOTOOLCHAIN', value: this.goToolchain ?? defaultGoToolchain },
+    ];
+    return [
+      {
+        command: 'go',
+        toolchain: ToolchainKind.go,
+        args: [
+          '-C',
+          cliSdkDirectoryName,
+          'build',
+          `-modfile=../${cliBuildModfileName}`,
+          '-o',
+          `../build/${cliBuiltBinaryName}`,
+          '.',
+        ],
+        env,
+      },
+      {
+        command: 'go',
+        toolchain: ToolchainKind.go,
+        args: ['-C', 'conformance', 'build', '-o', `../build/${cliDriverBinaryName}`, '.'],
+        env,
+      },
+    ];
   }
 
-  /** {@inheritDoc IConformanceDriver.files} None until M10 task 817's command map. */
-  files(_model: ISdkModel): readonly IOutputFile[] {
-    return [];
+  /** {@inheritDoc IConformanceDriver.files} */
+  files(model: ISdkModel): readonly IOutputFile[] {
+    const { goVersion } = this.modulePathService.requireModuleIdentity(model.goTarget);
+    const [environment] = model.client.environments;
+    return [
+      {
+        path: `conformance/${cliCommandMapFileName}`,
+        content: `${JSON.stringify(this.cliSkeletonService.buildCommandMap(model), null, 2)}\n`,
+      },
+      {
+        path: cliBuildModfileName,
+        content: this.cliSkeletonService.buildGoMod(model, goSdkDirectoryName),
+      },
+      {
+        path: 'conformance/go.mod',
+        content: `module ${driverModulePath}\n\ngo ${goVersion}\n`,
+      },
+      {
+        path: 'conformance/main.go',
+        content: readFileSync(join(templateDirectory, 'main.go'), 'utf8').replace(
+          lineBreakPattern,
+          '\n',
+        ),
+      },
+      {
+        path: 'conformance/origin.go',
+        content: [
+          '// The origin the CLI requests when it is not given --base-url (M8 task 728).',
+          'package main',
+          '',
+          `const defaultOrigin = ${JSON.stringify(new URL(environment?.baseUrl ?? 'https://invalid').origin)}`,
+          '',
+        ].join('\n'),
+      },
+    ];
   }
 
   /** {@inheritDoc IConformanceDriver.runCommand} The driver program its prepare commands build. */

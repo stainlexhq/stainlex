@@ -1,0 +1,55 @@
+import {
+  type IRefusalRegistryEntry,
+  type IUnwritableShapeRow,
+  listRegistryEntries,
+  ShapeEvidence,
+  UnwritableShapeKind,
+} from '@stainlex/writer-kit';
+
+/**
+ * The docs site's refusal rows (M20 design appendix E): what the site does not render, or renders
+ * in a reduced form, each with its evidence.
+ *
+ * @remarks
+ * - Webhook events are not rendered. Stainless gives no event its own page, but gives the webhooks
+ *   resource an Events overview (appendix F, U-2, closed by task 1540:
+ *   `stl-starlight/plugin/sidebar-utils/sidebar-builder.ts:183-191`). A webhook unwrap method is still
+ *   listed on its resource page, as a method.
+ * - An example response that is not JSON is shown as plain text, with no tree, as Stainless shows a
+ *   response's content and content type (`docs-ui/src/components/snippets.tsx:185`).
+ * - One SDK version only (D228): Stainless's docs read only the first configured version
+ *   (docs-stainless research page, `loadPluginConfig.ts`); side-by-side versions are M21.
+ */
+const docsSiteRefusalRows: Readonly<Record<string, IUnwritableShapeRow>> = {
+  webhookEventPage: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase:
+      'webhook events get no reference page and no overview; their unwrap methods are listed as methods',
+    reason: 'webhook events are not rendered (U-2)',
+    owner: 'F45 (phase 3)',
+    evidence: ShapeEvidence.seen,
+  },
+  nonJsonExampleResponse: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase: 'an example response that is not JSON is shown as plain text, with no tree',
+    reason: 'a response tree is read from JSON only',
+    owner: 'F45 (M20)',
+    evidence: ShapeEvidence.seen,
+  },
+  secondSdkVersion: {
+    kind: UnwritableShapeKind.notYetWritten,
+    userPhrase: 'only one SDK version is documented; side-by-side versions are not supported yet',
+    reason: 'one version per site (D228)',
+    owner: 'F45 (M21)',
+    evidence: ShapeEvidence.unseen,
+  },
+};
+
+/**
+ * The docs refusal registry (M20 task 1546, design appendix E): every docs row with its stable id
+ * (`<table>.<key>`), in declaration order. The support matrix renders it.
+ */
+export const docsRefusalRegistry: readonly IRefusalRegistryEntry[] = listRegistryEntries(
+  'site',
+  docsSiteRefusalRows,
+);
