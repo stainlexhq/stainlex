@@ -16,6 +16,7 @@ import type { IAnnotationRule } from '../interfaces/i-annotation-rule.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import { AnnotatedNodeWalkService } from './annotated-node-walk.service.js';
 import { AnnotationFragmentMergeService } from './annotation-fragment-merge.service.js';
+import { AnnotationRuleKeyService } from './annotation-rule-key.service.js';
 import { SpecAnnotationConversionService } from './spec-annotation-conversion.service.js';
 
 const keyPathService = new KeyPathService();
@@ -33,46 +34,56 @@ function createEngine(
     annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
     annotationFragmentMergeService: new AnnotationFragmentMergeService(specPointerService),
     keyOwnershipRegistryService,
+    annotationRuleKeyService: new AnnotationRuleKeyService(keyPathService, configTargets),
     keyPathService,
     configTargets,
   });
 }
 
-/** A rule row whose converter is the given function. */
+/** A rule row that declares the keys given and whose converter is the given function. */
 function rule(
   extensionName: string,
   placement: AnnotationPlacement,
+  configKeys: readonly string[],
   convert: (value: JsonValue, pointer: string) => readonly IConfigFragment[],
 ): IAnnotationRule {
-  return { extensionName, placement, configKeys: [], convert };
+  return { extensionName, placement, configKeys, convert };
 }
 
 /** A fake source's rule table: group and method names, a cursor scheme, and document retries. */
 const fakeRules: readonly IAnnotationRule[] = [
-  rule('x-fake-group', AnnotationPlacement.operation, (value) => [
+  rule('x-fake-group', AnnotationPlacement.operation, ['$resource'], (value) => [
     { keyPath: ['$resource'], value },
   ]),
-  rule('x-fake-name', AnnotationPlacement.operation, (value) => [
+  rule('x-fake-name', AnnotationPlacement.operation, ['$method_name'], (value) => [
     { keyPath: ['$method_name'], value },
   ]),
-  rule('x-fake-pagination', AnnotationPlacement.operation, (value, pointer) => {
-    const name = `page${String(pointer.length)}`;
-    return [
-      {
-        keyPath: ['pagination'],
-        value: {
-          name,
-          type: 'cursor',
-          request: { cursor: { type: 'string' } },
-          response: { next: value },
+  rule(
+    'x-fake-pagination',
+    AnnotationPlacement.operation,
+    ['pagination', '$method.paginated'],
+    (value, pointer) => {
+      const name = `page${String(pointer.length)}`;
+      return [
+        {
+          keyPath: ['pagination'],
+          value: {
+            name,
+            type: 'cursor',
+            request: { cursor: { type: 'string' } },
+            response: { next: value },
+          },
         },
-      },
-      { keyPath: ['$method', 'paginated'], value: name },
-    ];
-  }),
-  rule('x-fake-retries', AnnotationPlacement.document, (value) => [
-    { keyPath: ['client_settings', 'default_retries'], value: { max_retries: value } },
-  ]),
+        { keyPath: ['$method', 'paginated'], value: name },
+      ];
+    },
+  ),
+  rule(
+    'x-fake-retries',
+    AnnotationPlacement.document,
+    ['client_settings.default_retries'],
+    (value) => [{ keyPath: ['client_settings', 'default_retries'], value: { max_retries: value } }],
+  ),
 ];
 
 /** A get answering 200, with the given extensions. */
@@ -170,28 +181,115 @@ describe('SpecAnnotationConversionService', () => {
     expect(collector.list()[0]?.message).toContain('get /a');
   });
 
-  it('a rule writing an undocumented key fails', () => {
-    const inventing = rule('x-fake-invented', AnnotationPlacement.document, () => [
-      { keyPath: ['client_settings', 'invented_knob'], value: true },
-    ]);
+  it('joins skipped operations with no method name into one unspecified_endpoints list', () => {
+    const ignore = rule(
+      'x-fake-ignore',
+      AnnotationPlacement.operation,
+      ['$method.skip'],
+      (value) => [{ keyPath: ['$method', 'skip'], value }],
+    );
+    const { fragments, collector } = convert(
+      {
+        paths: {
+          '/a': { get: operation({ 'x-fake-ignore': true, 'x-fake-group': 'pets' }) },
+          '/b': {
+            get: operation({ 'x-fake-ignore': true }),
+            post: operation({ 'x-fake-ignore': true, 'x-fake-name': 'create' }),
+          },
+        },
+      },
+      [...fakeRules, ignore],
+    );
 
-    expect(() => convert({ 'x-fake-invented': true }, [inventing])).toThrow(
-      AnnotationConfigKeyUndocumentedException,
-    );
-    expect(() => convert({ 'x-fake-invented': true }, [inventing])).toThrow(
-      'client_settings.invented_knob',
-    );
+    expect(collector.list()).toEqual([]);
+    expect(fragments).toEqual([
+      { keyPath: ['unspecified_endpoints'], value: ['get /a', 'get /b'] },
+      {
+        keyPath: ['resources', '$client', 'methods', 'create'],
+        value: { endpoint: 'post /b', skip: true },
+      },
+    ]);
   });
 
-  it('a method setting on an undocumented key fails', () => {
-    const inventing = rule('x-fake-invented', AnnotationPlacement.operation, () => [
-      { keyPath: ['$method_name'], value: 'list' },
-      { keyPath: ['$method', 'invented_knob'], value: true },
-    ]);
+  it('does not point a method at a scheme whose name a dropped duplicate took (reported instead)', () => {
+    const scheme = (name: string, next: string): IAnnotationRule =>
+      rule(`x-fake-scheme-${name}-${next}`, AnnotationPlacement.operation, ['pagination'], () => [
+        { keyPath: ['pagination'], value: { name, type: 'cursor', response: { next } } },
+      ]);
+    const rules = [scheme('x', 'a'), scheme('y', 'a'), scheme('y', 'b')];
+    const { fragments, collector } = convert(
+      {
+        paths: {
+          '/a': { get: operation({ 'x-fake-scheme-x-a': true }) },
+          '/b': { get: operation({ 'x-fake-scheme-y-a': true }) },
+          '/c': { get: operation({ 'x-fake-scheme-y-b': true }) },
+        },
+      },
+      rules,
+    );
 
+    expect(fragments).toEqual([
+      { keyPath: ['pagination'], value: [{ name: 'x', type: 'cursor', response: { next: 'a' } }] },
+    ]);
+    expect(collector.list().map(({ code }) => code)).toEqual(['Import/PartialMapping']);
+    expect(collector.list()[0]?.message).toContain('now pages with the first scheme');
+  });
+
+  it('a rule writing an undocumented key fails at construction', () => {
+    let isConverted = false;
+    const inventing = rule(
+      'x-fake-invented',
+      AnnotationPlacement.document,
+      ['client_settings.invented_knob'],
+      () => {
+        isConverted = true;
+        return [{ keyPath: ['client_settings', 'invented_knob'], value: true }];
+      },
+    );
+
+    expect(() => convert({ paths: {} }, [...fakeRules, inventing])).toThrow(
+      AnnotationConfigKeyUndocumentedException,
+    );
+    expect(() => convert({ paths: {} }, [inventing])).toThrow('client_settings.invented_knob');
+    expect(isConverted).toBe(false);
+  });
+
+  it('a method setting declared on an undocumented key fails before the walk', () => {
+    const inventing = rule(
+      'x-fake-invented',
+      AnnotationPlacement.operation,
+      ['$method_name', '$method.invented_knob'],
+      () => [],
+    );
+
+    expect(() => convert({}, [inventing])).toThrow('$method.invented_knob');
+  });
+
+  it('a fragment outside the declared keys of its rule fails when the rule returns it', () => {
+    const straying = rule(
+      'x-fake-straying',
+      AnnotationPlacement.document,
+      ['client_settings.default_headers'],
+      () => [{ keyPath: ['client_settings', 'default_retries'], value: { max_retries: 1 } }],
+    );
+    const strayingSetting = rule(
+      'x-fake-straying',
+      AnnotationPlacement.operation,
+      ['$method_name', '$method.skip'],
+      () => [
+        { keyPath: ['$method_name'], value: 'list' },
+        { keyPath: ['$method', 'paginated'], value: true },
+      ],
+    );
+
+    expect(() => convert({ 'x-fake-straying': true }, [straying])).toThrow(
+      'client_settings.default_retries',
+    );
     expect(() =>
-      convert({ paths: { '/a': { get: operation({ 'x-fake-invented': true }) } } }, [inventing]),
-    ).toThrow('resources.$client.methods.list.invented_knob');
+      convert({ paths: { '/a': { get: operation({ 'x-fake-straying': true }) } } }, [
+        strayingSetting,
+      ]),
+    ).toThrow('outside its declared configKeys');
   });
 
   it('an undocumented target fails at construction', () => {

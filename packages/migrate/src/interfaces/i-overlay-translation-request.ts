@@ -1,3 +1,4 @@
+import type { IJsonObject } from '@stainlex/config';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
 /**
@@ -11,4 +12,9 @@ export interface IOverlayTranslationRequest {
    * `.speakeasy/python-overlay.yaml`; every transform's `reason` names it.
    */
   displayPath: string;
+  /**
+   * The spec's data, as loaded, before any transform. An `update` target is evaluated against it to
+   * tell an array (Overlay appends) from an object (Overlay merges).
+   */
+  spec: IJsonObject;
 }
