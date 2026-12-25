@@ -4,6 +4,7 @@ import type { SpecLoaderService, TransformTargetService } from '@stainlex/openap
 import type { GitRepositoryService } from '@stainlex/repo';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
+import type { ISdkNameRules } from './i-sdk-name-rules.js';
 import type { IUndoShell } from '../ports/undo-shell.port.js';
 
 /**
@@ -36,4 +37,6 @@ export interface IImportPipelineWiringParts {
    * @returns `true` when the name is free.
    */
   isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
+  /** Which guessed organization and package names the writers accept. */
+  sdkNameRules: ISdkNameRules;
 }

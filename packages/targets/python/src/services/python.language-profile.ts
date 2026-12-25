@@ -1,12 +1,13 @@
-import type {
-  ICasingModel,
-  IMethodModel,
-  IMethodStreamingModel,
-  IModelDefinition,
-  IParameterModel,
-  ISdkModel,
-  IWebhookUnwrapMethodModel,
-  ModelNamingService,
+import {
+  defaultInitialisms,
+  type ICasingModel,
+  type IMethodModel,
+  type IMethodStreamingModel,
+  type IModelDefinition,
+  type IParameterModel,
+  type ISdkModel,
+  type IWebhookUnwrapMethodModel,
+  type ModelNamingService,
 } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
@@ -26,6 +27,8 @@ import {
 
 import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { reservedTypeNames } from '../constants/python-keywords.constant.js';
+import { takenTopLevelModuleNames } from '../constants/python-top-level-modules.constant.js';
 import { renderPythonContributingGuide } from '../constants/python-contributing.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
@@ -169,6 +172,20 @@ export class PythonLanguageProfile implements ILanguageProfile {
    */
   isClientOptionNameFree(optionName: string): boolean {
     return isWritablePythonName(optionName) && !takenClientMemberNames.includes(optionName);
+  }
+
+  /** {@inheritDoc ILanguageProfile.isClientNameWritable} */
+  isClientNameWritable(organizationName: string): boolean {
+    const className = this.toTypeName(organizationName, {
+      initialisms: defaultInitialisms,
+      overrides: [],
+    });
+    return /^[A-Z]/i.test(className) && !reservedTypeNames.includes(className);
+  }
+
+  /** {@inheritDoc ILanguageProfile.isPackageNameWritable} */
+  isPackageNameWritable(packageName: string): boolean {
+    return isWritablePythonName(packageName) && !takenTopLevelModuleNames.includes(packageName);
   }
 
   /** A dict key: always a string literal. */

@@ -76,6 +76,23 @@ export interface ILanguageProfile {
    */
   isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
   /**
+   * Whether the client's class can be named after an organization: a class name starts with a letter,
+   * and is no name the target reserves. `init` asks before it guesses `organization.name`.
+   *
+   * @param organizationName - the name as `organization.name` would hold it, cased with the default
+   *   casing a config with no `custom_casings` has.
+   * @returns `true` when the target can declare the class.
+   */
+  isClientNameWritable(organizationName: string): boolean;
+  /**
+   * Whether an SDK can have this package name: the target can import it, and it hides no module the
+   * SDK or its tests use. `init` asks before it guesses a package name.
+   *
+   * @param packageName - the package name as the target's `package_name` would hold it.
+   * @returns `true` when the name is usable.
+   */
+  isPackageNameWritable(packageName: string): boolean;
+  /**
    * Writes the key of a field in an object literal: as written when it is an identifier, quoted
    * otherwise.
    *

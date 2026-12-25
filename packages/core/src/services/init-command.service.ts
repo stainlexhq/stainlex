@@ -57,6 +57,9 @@ export class InitCommandService {
    * @throws TooManyWorkspaceSpecsException when more than one spec is named.
    * @throws InitConfigExistsException when a `stainlex.yml` appears while `init` runs.
    * @throws InitConfigInvalidException when the proposed config does not load, which is a bug.
+   * @throws PipelineStoppedException with `Migration/NotMigrated` when there is nothing to import here
+   *   and a folder below holds a Stainless config, so nothing is guessed.
+   * @throws ConfigFileNotFoundException when `--config` names a Stainless config that is not there.
    * @throws ImportWorkingTreeUnsafeException, ImportBackupExistsException,
    *   ImportApplyInterruptedException or ImportSourceNotFoundException from the import.
    */
@@ -66,10 +69,15 @@ export class InitCommandService {
     if (imported !== null) {
       return imported;
     }
-    const existingConfigPath = initImportService.findExistingConfig(
-      resolve(request.startDirectory),
+    const directory = resolve(request.startDirectory);
+    const { projectDirectory } = initImportService.resolveNamedProject(
+      directory,
+      request.configOverride,
+      request.from,
     );
+    const existingConfigPath = initImportService.findExistingConfig(directory, projectDirectory);
     if (existingConfigPath === null) {
+      await initImportService.assertNoStainlessConfigBelow(directory);
       return this.bootstrap(request);
     }
     const diagnostics = this.parts.initOptionReportService.report(request, existingConfigPath);
@@ -81,6 +89,7 @@ export class InitCommandService {
         request.failOn,
       ),
       existingConfigPath,
+      unnamedConfigPaths: projectDirectory === directory ? [] : [existingConfigPath],
     };
   }
 
@@ -123,6 +132,7 @@ export class InitCommandService {
       configPath: this.toRelativePath(directory, configPath),
       workspaceFilePath,
       existingConfigPath: null,
+      unnamedConfigPaths: [],
       import: null,
     };
   }
@@ -218,7 +228,10 @@ export class InitCommandService {
   ): string {
     const { document, positions } = spec;
     const bootstrap = this.parts.bootstrapModule;
-    const organizationName = request.org ?? document.info.title;
+    const organizationName = this.parts.importTargetCompletionService.guessOrganizationName(
+      request.org ?? document.info.title,
+      collector,
+    );
     const resourceGuess = bootstrap.resourceGuessService.guess(document, positions);
     const methods = bootstrap.methodGuessService.nameMethods(resourceGuess, collector);
     const text = bootstrap.initYamlEmitterService.emit({

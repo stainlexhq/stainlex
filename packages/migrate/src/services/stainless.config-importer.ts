@@ -87,7 +87,8 @@ export class StainlessConfigImporter implements IConfigImporter {
     collector: DiagnosticCollector,
   ): Promise<IImportPlan> {
     const startDirectory = resolve(context.startDirectory);
-    const draft = this.draftImport(startDirectory, collector);
+    const projectDirectory = resolve(context.projectDirectory ?? startDirectory);
+    const draft = this.draftImport(startDirectory, projectDirectory, collector);
     if (draft === null) {
       return this.toUnchangedPlan(join(match.rootDirectory, stainlexConfigFileName));
     }
@@ -101,28 +102,34 @@ export class StainlessConfigImporter implements IConfigImporter {
       retiredPaths: this.listRetiredPaths(draft),
       unnamedConfigPaths: draft.unnamedConfigPaths,
     });
-    return this.toPlan(draft, checklist);
+    return {
+      ...this.toPlan(draft, checklist),
+      unnamedConfigPaths: this.listUndiscoveredConfigs(draft, startDirectory, projectDirectory),
+    };
   }
 
   /**
    * Works out every file the import moves, writes and removes.
    *
-   * @param startDirectory - the directory the import runs in, absolute.
+   * @param startDirectory - the directory the import runs in, absolute; findings name files from here.
+   * @param projectDirectory - where the Stainless project is, absolute.
    * @param collector - the import's findings.
    * @returns the draft, or `null` when there is no source or no config (reported).
    */
   private draftImport(
     startDirectory: string,
+    projectDirectory: string,
     collector: DiagnosticCollector,
   ): IStainlessImportDraft | null {
     const { stainlessImportSourceService, stainlessConfigDerivationService } = this.parts;
-    const sources = stainlessImportSourceService.findSources(startDirectory);
+    const sources = stainlessImportSourceService.findSources(projectDirectory);
     if (sources === null) {
       return null;
     }
     const workspace =
       stainlessImportSourceService.readWorkspace(sources.workspaceFile) ??
-      stainlessImportSourceService.readStainlexWorkspace(sources.projectRoot);
+      stainlessImportSourceService.readStainlexWorkspace(sources.projectRoot) ??
+      this.readStartWorkspace(startDirectory, sources);
     const primaryPath = this.resolvePrimaryConfig(sources, workspace, collector);
     if (primaryPath === null) {
       return null;
@@ -134,14 +141,14 @@ export class StainlessConfigImporter implements IConfigImporter {
     );
     const configPath =
       moves.find((move) => move.sourcePath === primaryPath)?.destinationPath ?? primaryPath;
-    const isConfigNamed = this.isConfigNamed(workspace, moves, configPath, startDirectory);
+    const isConfigNamed = this.isConfigNamed(workspace, moves, configPath, projectDirectory);
     return {
       configPath,
       moves,
       workspacePlan: this.parts.stainlessWorkspaceRewriteService.planWorkspace(
         {
           workspace: this.selectRewrittenWorkspace(workspace, moves),
-          startDirectory,
+          startDirectory: projectDirectory,
           configPath,
           isPointerWanted: isConfigNamed && workspace === null,
         },
@@ -150,6 +157,45 @@ export class StainlessConfigImporter implements IConfigImporter {
       supersededWorkspacePaths: sources.supersededWorkspacePaths,
       unnamedConfigPaths: isConfigNamed ? [] : moves.map((move) => move.destinationPath),
     };
+  }
+
+  /**
+   * Reads the start directory's own workspace file when it names a config of the project, which sits in
+   * another folder, so the pointer follows the move.
+   *
+   * @param startDirectory - the directory the import runs in, absolute.
+   * @param sources - the files found.
+   * @returns the file, or `null` when there is none or it names no config of the project.
+   */
+  private readStartWorkspace(
+    startDirectory: string,
+    sources: IStainlessImportSources,
+  ): IStainlessWorkspaceSource | null {
+    const workspace = this.parts.stainlessImportSourceService.readStainlexWorkspace(startDirectory);
+    const pointedPath = workspace?.pointedConfigPath ?? null;
+    return pointedPath !== null && sources.configPaths.includes(pointedPath) ? workspace : null;
+  }
+
+  /**
+   * Lists the imported configs a later command has to name with `--config`: every one when there are
+   * several and nothing names one, and a config of another folder's project.
+   *
+   * @param draft - the draft.
+   * @param startDirectory - the directory the import runs in, absolute.
+   * @param projectDirectory - where the Stainless project is, absolute.
+   * @returns the configs, absolute; empty when discovery from the start directory finds the config.
+   */
+  private listUndiscoveredConfigs(
+    draft: IStainlessImportDraft,
+    startDirectory: string,
+    projectDirectory: string,
+  ): readonly string[] {
+    const isFoundFromStart =
+      projectDirectory === startDirectory ||
+      draft.workspacePlan?.path === join(startDirectory, stainlexWorkspaceFileName);
+    return isFoundFromStart || draft.unnamedConfigPaths.length > 0
+      ? draft.unnamedConfigPaths
+      : [draft.configPath];
   }
 
   /**
@@ -181,19 +227,19 @@ export class StainlessConfigImporter implements IConfigImporter {
    * @param workspace - the workspace file read, Stainless or stainlex, or `null`.
    * @param moves - the configs' renames.
    * @param configPath - the planned config.
-   * @param startDirectory - the directory the import runs in.
+   * @param projectDirectory - where the Stainless project is.
    * @returns whether the config is named.
    */
   private isConfigNamed(
     workspace: IStainlessWorkspaceSource | null,
     moves: readonly IStainlessConfigMove[],
     configPath: string,
-    startDirectory: string,
+    projectDirectory: string,
   ): boolean {
     return (
       workspace !== null ||
       moves.length <= 1 ||
-      configPath === join(startDirectory, stainlexConfigFileName)
+      configPath === join(projectDirectory, stainlexConfigFileName)
     );
   }
 
@@ -245,7 +291,7 @@ export class StainlessConfigImporter implements IConfigImporter {
   private findPointedConfig(pointedPath: string): string | null {
     return existsSync(pointedPath)
       ? pointedPath
-      : this.parts.stainlessConfigDerivationService.findImportedConfig(pointedPath);
+      : this.parts.stainlessFileScanService.findMovedConfig(pointedPath);
   }
 
   /**

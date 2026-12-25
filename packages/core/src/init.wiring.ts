@@ -1,8 +1,11 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
+import { StainlessFileScanService } from '@stainlex/config';
 import {
   createImportPipelineService,
   createImportTargetCompletionService,
   createReadmeSettingsConfigService,
+  type ImportTargetCompletionService,
+  type ISdkNameRules,
   PosixUndoShell,
   PowershellUndoShell,
   SpecCodeSamplesService,
@@ -10,7 +13,7 @@ import {
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
 import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
-import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
+import { type ISdkTargetWriter, isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
@@ -56,6 +59,7 @@ export function createSetupMethods(
     sdkModelModule.modelNamingService,
   );
   const sdkWriters = shippedWriters.filter(isSdkTargetWriter);
+  const sdkNameRules = createSdkNameRules(sdkWriters);
   const importPipelineService = createImportPipelineService({
     configModule,
     gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
@@ -68,9 +72,11 @@ export function createSetupMethods(
       sdkWriters.every(({ languageProfile }) =>
         languageProfile.isClientOptionNameFree(optionName, schemeNames),
       ),
+    sdkNameRules,
   });
   const initImportService = new InitImportService({
     importPipelineService,
+    stainlessFileScanService: new StainlessFileScanService(),
     configModule,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     buildService,
@@ -81,7 +87,7 @@ export function createSetupMethods(
       buildService,
       bootstrapModule,
       initImportService,
-      yamlSourceService,
+      createImportTargetCompletionService(yamlSourceService, sdkNameRules),
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
@@ -93,6 +99,26 @@ export function createSetupMethods(
 }
 
 /**
+ * Combines the shipped writers' checks of a guessed name, so a guess works whichever targets the
+ * config enables, now or later.
+ *
+ * @param sdkWriters - the shipped SDK writers.
+ * @returns the rules.
+ */
+function createSdkNameRules(sdkWriters: readonly ISdkTargetWriter[]): ISdkNameRules {
+  return {
+    isClientNameWritable: (organizationName) =>
+      sdkWriters.every(({ languageProfile }) =>
+        languageProfile.isClientNameWritable(organizationName),
+      ),
+    isPackageNameWritable: (target, packageName) =>
+      sdkWriters
+        .filter((writer) => writer.target === target)
+        .every(({ languageProfile }) => languageProfile.isPackageNameWritable(packageName)),
+  };
+}
+
+/**
  * Binds `init` to `InitCommandService`, over the bootstrap module's guesses and emitter and the
  * import pipeline.
  *
@@ -100,18 +126,18 @@ export function createSetupMethods(
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
  * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
- *   and the YAML parser.
+ *   and the service that guesses the names nothing gives.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, initImportService, yamlSourceService]: readonly [
+  [buildService, bootstrapModule, initImportService, importTargetCompletionService]: readonly [
     BuildService,
     IBootstrapModule,
     InitImportService,
-    YamlSourceService,
+    ImportTargetCompletionService,
   ],
 ): Pick<IStainlexCore, 'init'> {
   const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
@@ -125,7 +151,7 @@ function createInitMethod(
       openapiModule.specPointerService,
       new YamlEditService(),
     ),
-    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    importTargetCompletionService,
     initOptionReportService: new InitOptionReportService(configModule, diagnosticsModule),
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,

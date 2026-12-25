@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-import { type IStainlessConfig, toPosixPath } from '@stainlex/config';
+import { ConfigFileNotFoundException, type IStainlessConfig, toPosixPath } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -27,6 +27,7 @@ import type { IImportRun } from '../interfaces/i-import-run.js';
 import type { IInitImportParts } from '../interfaces/i-init-import-parts.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
+import type { INamedProject } from '../interfaces/i-named-project.js';
 
 /**
  * Runs an import for `init` and `migrate --write` (M19 design §3.1, §3.2, §4.2): plan through the
@@ -62,7 +63,7 @@ export class InitImportService {
     const run = await this.run(
       {
         startDirectory: directory,
-        from: request.from,
+        ...this.resolveNamedProject(directory, request.configOverride, request.from),
         apiName: request.apiName,
         targets: request.targets ?? [],
         org: request.org,
@@ -72,6 +73,44 @@ export class InitImportService {
       collector,
     );
     return run === null ? null : this.toInitOutcome(request, directory, run, collector);
+  }
+
+  /**
+   * Finds the project a `--config` naming a Stainless config asks to import: the config's folder,
+   * which need not be the one the command runs in.
+   *
+   * @param directory - the start directory, absolute.
+   * @param configOverride - the `--config` value, or `null`.
+   * @param from - the `--from` value, or `null`.
+   * @returns the project's directory and source; the start directory and `from` as given when
+   *   `--config` names no Stainless config, or `--from` names another source.
+   * @throws ConfigFileNotFoundException when `--config` names a Stainless config that is not there and
+   *   was not moved.
+   */
+  resolveNamedProject(
+    directory: string,
+    configOverride: string | null,
+    from: ImportSource | null,
+  ): INamedProject {
+    const { stainlessFileScanService } = this.parts;
+    const configPath = configOverride === null ? null : resolve(directory, configOverride);
+    const isStainless = from === null || from === ImportSource.stainless;
+    if (
+      configPath === null ||
+      !isStainless ||
+      !stainlessFileScanService.isStainlessConfigName(configPath)
+    ) {
+      return { projectDirectory: directory, from };
+    }
+    const isPresent = existsSync(configPath);
+    if (!isPresent && stainlessFileScanService.findMovedConfig(configPath) === null) {
+      throw new ConfigFileNotFoundException(toPosixPath(configPath));
+    }
+    return {
+      projectDirectory: stainlessFileScanService.findProjectDirectory(configPath),
+      // One that is gone was moved already, so there may be nothing left to import.
+      from: isPresent ? ImportSource.stainless : from,
+    };
   }
 
   /**
@@ -93,14 +132,43 @@ export class InitImportService {
   }
 
   /**
-   * Finds the config stainlex already has in the directory, with which `init` has nothing to do.
+   * Finds the config stainlex already has in the project, with which `init` has nothing to do.
    *
    * @param directory - the start directory, absolute.
-   * @returns the config, relative to it and POSIX, or `null`.
+   * @param projectDirectory - the project `--config` named, or the start directory again.
+   * @returns the config, relative to the start directory and POSIX, or `null`.
    */
-  findExistingConfig(directory: string): string | null {
-    const path = this.parts.importPipelineService.findStainlexConfig(directory);
+  findExistingConfig(directory: string, projectDirectory: string): string | null {
+    const path = this.parts.importPipelineService.findStainlexConfig(projectDirectory);
     return path === null ? null : this.toRelativePath(directory, path);
+  }
+
+  /**
+   * Refuses to guess a new config for a project that has a Stainless one in a folder below. A guess
+   * would name the organization, the options and the packages differently, so the next build would
+   * write another SDK.
+   *
+   * @param directory - the start directory, absolute.
+   * @throws PipelineStoppedException with a fatal `Migration/NotMigrated` naming each config below,
+   *   and the command that moves it.
+   */
+  async assertNoStainlessConfigBelow(directory: string): Promise<void> {
+    const configs = await this.parts.importPipelineService.findStainlessConfigsBelow(directory);
+    if (configs.length === 0) {
+      return;
+    }
+    const commands = configs.map((config) => `\`stainlex init --config ${config}\``);
+    const isOnlyOne = configs.length === 1;
+    const diagnostic: IDiagnostic = {
+      code: 'Migration/NotMigrated',
+      severity: DiagnosticSeverity.fatal,
+      message: `This project already has ${isOnlyOne ? 'a Stainless config' : 'Stainless configs'} in a folder below (${configs.join(', ')}), so init guesses no new one. Run ${commands.join(' and ')} to move ${isOnlyOne ? 'it' : 'them'}.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: `Run ${commands.join(' and ')}. For a new project of its own, run \`stainlex init\` in that project's folder.`,
+      detail: configs.join('\n'),
+    };
+    throw new PipelineStoppedException(diagnostic);
   }
 
   /**
@@ -285,16 +353,23 @@ export class InitImportService {
         configPath: null,
         workspaceFilePath: null,
         existingConfigPath: null,
+        unnamedConfigPaths: [],
         import: summary,
       };
     }
     const { plan } = run;
-    const lintOutcome = await this.parts.buildService.lint({
-      ...request,
-      startDirectory: directory,
-      configOverride: run.applied.isSourceRetired ? null : plan.configPath,
-      isTestStepSkipped: false,
-    });
+    const unnamedConfigPaths = plan.unnamedConfigPaths ?? [];
+    const isDiscovered = run.applied.isSourceRetired && unnamedConfigPaths.length === 0;
+    // Several configs are several projects: a lint of one of them would not judge the import.
+    const lintOutcome =
+      unnamedConfigPaths.length > 1
+        ? { ...noTargetsOutcome, diagnostics: [], isFailing: false }
+        : await this.parts.buildService.lint({
+            ...request,
+            startDirectory: directory,
+            configOverride: isDiscovered ? null : plan.configPath,
+            isTestStepSkipped: false,
+          });
     const diagnostics = this.mergeDiagnostics(directory, collector.list(), lintOutcome.diagnostics);
     return {
       ...lintOutcome,
@@ -308,6 +383,7 @@ export class InitImportService {
           ? null
           : this.findChangedPath(summary, this.toRelativePath(directory, plan.workspaceFilePath)),
       existingConfigPath: null,
+      unnamedConfigPaths: unnamedConfigPaths.map((path) => this.toRelativePath(directory, path)),
       import: summary,
     };
   }

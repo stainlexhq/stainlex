@@ -26,6 +26,7 @@ import {
 import { renderGoContributingGuide } from '../constants/go-contributing.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
+import { isGoPackageNameUsable } from '../constants/go-taken-package-names.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
@@ -180,6 +181,21 @@ export class GoLanguageProfile implements ILanguageProfile {
     const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
     const fieldName = this.goNamingService.toExportedName(optionName, this.toNamingContext(casing));
     return !isGoOptionNameTaken(fieldName);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientNameWritable}
+   *
+   * @remarks
+   * Go: always, as the client is `Client` whatever the organization.
+   */
+  isClientNameWritable(): boolean {
+    return true;
+  }
+
+  /** {@inheritDoc ILanguageProfile.isPackageNameWritable} */
+  isPackageNameWritable(packageName: string): boolean {
+    return isGoPackageNameUsable(packageName);
   }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */

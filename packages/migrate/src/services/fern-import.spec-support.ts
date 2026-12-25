@@ -97,6 +97,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
     specLoaderService,
     bootstrapModule,
     isClientOptionNameFree: () => true,
+    guessOrganizationName: (title) => title,
   }),
   importedConfigMergeService: new ImportedConfigMergeService(
     bootstrapModule.initYamlEmitterService,
