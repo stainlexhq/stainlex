@@ -74,8 +74,7 @@ const writingSubcommands: readonly string[] = [
 ];
 
 /**
- * Set on every command that only reads, and on every command of an offline run, so git starts no program the
- * repository's own config names: a hook, an fsmonitor, or the `gpg` a signature check runs. An agent's `diff` must not
+ * Set on every command that only reads, online or offline, so git starts no program the repository's own config names: a hook, an fsmonitor, or the `gpg` a signature check runs. An agent's `diff` must not
  * run someone else's code (M11 lane C, finding FR-1).
  *
  * @remarks
@@ -371,11 +370,11 @@ export class GitCommandService {
    * {@link noDiffProgramOptions}.
    *
    * @param gitArguments - the subcommand and its arguments.
-   * @returns the arguments; a writing command of an online run keeps its own.
+   * @returns the arguments; a writing command keeps its own, offline too: a `pre-push` hook is its owner's safety check.
    */
   private withoutPrograms(gitArguments: readonly string[]): readonly string[] {
     const subcommand = this.findSubcommand(gitArguments);
-    if (this.runner.isOffline !== true && writingSubcommands.includes(subcommand)) {
+    if (writingSubcommands.includes(subcommand)) {
       return gitArguments;
     }
     const afterSubcommand = gitArguments.indexOf(subcommand) + 1;
