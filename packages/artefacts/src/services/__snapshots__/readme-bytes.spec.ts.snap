@@ -5,7 +5,9 @@ exports[`README and api.md bytes across the call builder move (M8 task 714) > wr
   "go packages/conformance/fixtures/client-core": "c6152fd190a32682e1b697109fa8b3e2ec44040fcfb8efb4b48ad047a34ebf99 ebeb7145cedb4e0f98468552aa7c5747fef0dd30f15df2a0b5465094380ad1ad",
   "go packages/conformance/fixtures/client-core-static": "c6152fd190a32682e1b697109fa8b3e2ec44040fcfb8efb4b48ad047a34ebf99 ebeb7145cedb4e0f98468552aa7c5747fef0dd30f15df2a0b5465094380ad1ad",
   "go test/fixtures/determinism/go": "ad2f196f41a4792a273965873f60577e8a08189aef718253ec1895a777970acd f27fd257cd6d0cb31c1c4344e7cf7f884182107fe36b339c1f1a882dd9d920e0",
+  "go test/fixtures/readme-targets": "31c1e3ab6702cdb066eaa48558998586ce80fa12c11622d75c03d969e596bb4d 89d04b486db2c4dd5540561ab8f7826ea5e25a1bc398d443d60d995b53773377",
   "python test/fixtures/determinism/python": "c34a4cc928626c31c0a04388f3014d44d1f3f2cd4f006db0acf0af1b834b6420 b9a271671cee7a81b8c741b447854d3cad16fac0dfcd625f635a188f58cf76be",
+  "python test/fixtures/readme-targets": "ed4c3cea08b25f4821a0d2a1eaf8393f92c9d47e50383552380b492ec13e6408 8e5c981c310ae71f43e548857dd26b8964dda62663023fdb05c1e1879be27004",
   "python test/fixtures/target-python/client-core": "c34a4cc928626c31c0a04388f3014d44d1f3f2cd4f006db0acf0af1b834b6420 d52a1e4c505d12658b02e43176d973e2e1bc6b98c62b59fcda52a17da5350c87",
   "python test/fixtures/target-python/generated-tests": "c34a4cc928626c31c0a04388f3014d44d1f3f2cd4f006db0acf0af1b834b6420 19341f5c1f35a047f3e26b77840ca65416fa440d26f473c2d64b9467b4e5ceea",
   "python test/fixtures/target-python/hyphenated-subresources": "c34a4cc928626c31c0a04388f3014d44d1f3f2cd4f006db0acf0af1b834b6420 55542ae30ea6f24727453ab617776e53455abfed8ea6bd17b88f548477e83da6",
@@ -63,5 +65,6 @@ exports[`README and api.md bytes across the call builder move (M8 task 714) > wr
   "typescript packages/conformance/fixtures/websocket-header-key": "bc2a26a4a292a9cc8dffd906e54d8eef385f4c5eb6824f3d39e3ce6478538961 7638050c97d43f6ffa95453d533191eeb6c8df83388bf12300a33c3f56cb3e24",
   "typescript test/fixtures/acme/m0": "6a72a037831d829b03afac538b9cf573f7bc8c85d3e8035c3747a20a84b441ea 9c1f31d5c28b3aa32dd939dd0133e1a3fc7957b3fd5c12ec24bfb2f499233094",
   "typescript test/fixtures/readme": "71372d7c0c8075d611d42bf85e367fab6033afb76ab1649dc0a4be576a11b411 2d75b0223dc40d20cfdc6cc5e643593d9567422e0322aa62d8b61236eb266763",
+  "typescript test/fixtures/readme-targets": "71372d7c0c8075d611d42bf85e367fab6033afb76ab1649dc0a4be576a11b411 2d75b0223dc40d20cfdc6cc5e643593d9567422e0322aa62d8b61236eb266763",
 }
 `;
