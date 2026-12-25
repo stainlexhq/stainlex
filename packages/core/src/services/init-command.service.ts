@@ -2,6 +2,7 @@ import { rmSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 import {
+  type IStainlessConfig,
   SpecFileNotFoundException,
   TooManyWorkspaceSpecsException,
   toPosixPath,
@@ -9,6 +10,7 @@ import {
 } from '@stainlex/config';
 import {
   type DiagnosticCollector,
+  DiagnosticSeverity,
   type IDiagnostic,
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
@@ -69,9 +71,74 @@ export class InitCommandService {
     const existingConfigPath = initImportService.findExistingConfig(
       resolve(request.startDirectory),
     );
-    return existingConfigPath === null
-      ? this.bootstrap(request)
-      : { ...unwrittenOutcome, diagnostics: [], isFailing: false, existingConfigPath };
+    if (existingConfigPath === null) {
+      return this.bootstrap(request);
+    }
+    const diagnostics = this.reportUnappliedOptions(request, existingConfigPath);
+    return {
+      ...unwrittenOutcome,
+      diagnostics,
+      isFailing: this.parts.diagnosticsModule.failOnPolicyService.isFailing(
+        diagnostics,
+        request.failOn,
+      ),
+      existingConfigPath,
+    };
+  }
+
+  /**
+   * Says which options asked for something the existing config does not hold, because `init` never
+   * changes a config and would else ignore them without a word.
+   *
+   * @param request - the options.
+   * @param existingConfigPath - the config, relative to the start directory.
+   * @returns one `Init/OptionNotApplied` Warning naming them, or nothing when the config already has
+   *   what they ask for.
+   */
+  private reportUnappliedOptions(
+    request: IInitRequest,
+    existingConfigPath: string,
+  ): readonly IDiagnostic[] {
+    const config = this.readExistingConfig(
+      toPosixPath(resolve(request.startDirectory, existingConfigPath)),
+    );
+    const enabledTargets = Object.keys(config?.targets ?? {});
+    const options = [
+      ...(request.targets ?? [])
+        .filter((target) => !enabledTargets.includes(target))
+        .map((target) => `--target ${target}`),
+      ...(request.org === null || request.org === config?.organization.name
+        ? []
+        : [`--org ${request.org}`]),
+      ...(request.apiName === null ? [] : [`--api ${request.apiName}`]),
+    ];
+    if (options.length === 0) {
+      return [];
+    }
+    const collector = this.parts.diagnosticsModule.createCollector();
+    collector.add({
+      code: 'Init/OptionNotApplied',
+      severity: DiagnosticSeverity.warning,
+      message: `${options.join(', ')} not applied: ${existingConfigPath} is already the config, and init never changes one.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: `Make the change in ${existingConfigPath} by hand. A new target also needs an \`output_path\` in \`.stainlex/workspace.json\`.`,
+    });
+    return collector.list();
+  }
+
+  /** The config of a project already set up, or `null` when it does not load, which `lint` reports. */
+  private readExistingConfig(path: string): IStainlessConfig | null {
+    const { configLoaderService, configValidationService } = this.parts.configModule;
+    const collector = this.parts.diagnosticsModule.createCollector();
+    try {
+      return configValidationService.validate(configLoaderService.load(path, collector), collector);
+    } catch (error) {
+      if (error instanceof PipelineStoppedException) {
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**

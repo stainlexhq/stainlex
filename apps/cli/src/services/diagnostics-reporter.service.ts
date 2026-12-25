@@ -141,10 +141,14 @@ export class DiagnosticsReporterService {
       return;
     }
     this.writeOut(renderInitText(outcome));
-    if (outcome.existingConfigPath === null) {
-      this.reportOutcome(outcome, format, exitCode, display);
-      this.writeOut(renderNextStepText(outcome));
+    if (outcome.existingConfigPath !== null) {
+      if (outcome.diagnostics.length > 0) {
+        this.reportOutcome(outcome, format, exitCode, display);
+      }
+      return;
     }
+    this.reportOutcome(outcome, format, exitCode, display);
+    this.writeOut(renderNextStepText(outcome));
   }
 
   /**

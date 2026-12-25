@@ -143,6 +143,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Config/DuplicateKey` | Error | A mapping key appears twice in the config | [F2](f02-config-file.md) |
 | `Config/DefaultApplied` | Note | A missing `environments`, `resources` or `readme` is filled with its documented default ([D21](../06-decisions/decision-log-phase-1.md)) | [F2](f02-config-file.md) |
 | `Init/RelativeServerUrl` | Note | `init` read a spec from a file whose `servers` entry is a relative URL such as `/api/v3`, which it keeps as written under `environments` with a comment asking for an absolute URL; lint reports `Environment/InvalidURL` until it is made absolute | [F9](f09-config-bootstrap.md) |
+| `Init/OptionNotApplied` | Warning | `init` ran in a project that already has its `stainlex.yml` with an option (`--target`, `--org`, `--api`) asking for something the config does not hold; `init` never changes a config, so it names the option and the file to edit | [F9](f09-config-bootstrap.md) |
 | `Config/IgnoreWithoutReason` | Warning | A list-form `diagnostics.ignored` entry has no `reason` | [F4](f04-diagnostics.md) |
 | `Config/UnusedIgnore` | Note | A `diagnostics.ignored` entry matches nothing | [F4](f04-diagnostics.md) |
 | `Config/FatalNotSuppressible` | Error | A `diagnostics.ignored` entry names a Fatal code | [F4](f04-diagnostics.md) |

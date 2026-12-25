@@ -450,9 +450,14 @@ describe('stainlex migrate', () => {
     const stainless = prepareDirectory('');
 
     const preview = await runCli(stainless, ['migrate']);
+    const failedPreview = await runCli(fern, ['migrate']);
     const failedWrite = await runCli(fern, ['migrate', '--write']);
 
     expect(preview.stdout).toContain('Apply the import with `stainlex migrate --write`');
+    expect(failedPreview.stdout).toContain(
+      'Apply the import with `stainlex migrate --write`, or `stainlex init`: it writes `stainlex.yml` with these findings open.',
+    );
+    expect(failedPreview.stdout).not.toContain('run `stainlex migrate` again');
     expect(failedWrite.stdout).toContain(
       'Resolve every Error and Fatal in `stainlex.yml`, then run `stainlex lint`.',
     );
