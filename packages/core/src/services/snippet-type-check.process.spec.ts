@@ -28,6 +28,7 @@ import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { SnippetCheckService } from './snippet-check.service.js';
@@ -120,7 +121,11 @@ async function checkSdk(
   name: string,
 ): Promise<{ outcome: TargetCheckOutcome; diagnostics: readonly IDiagnostic[] }> {
   const sdkPath = join(scratchRoot, `${name}-sdk`);
-  for (const file of await writer.write(model, { generatorVersion: '0.0.0-test' })) {
+  for (const file of await writer.write(model, {
+    generatorVersion: '0.0.0-test',
+    sdkJson: null,
+    dependencyReleases: new Map(),
+  })) {
     mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
     writeFileSync(join(sdkPath, file.path), file.content);
   }
@@ -157,6 +162,7 @@ async function checkSdk(
       readmeContent: null,
       isTestStepSkipped: true,
       isOffline: false,
+      resolveDependencyOutputPath: refuseDependencyOutputPath,
     },
     collector,
   );

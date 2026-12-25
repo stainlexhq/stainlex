@@ -17,6 +17,7 @@ export {
   type ReadmeExampleTypeForm,
 } from './constants/readme-example-slots.constant.js';
 export { nodeTargetSynonyms, typescriptTarget } from './constants/node-target-synonyms.constant.js';
+export { targetDependencies } from './constants/target-dependencies.constant.js';
 export { defaultReleaseBranch, resolveReleaseBranch } from './constants/release-branch.constant.js';
 export {
   findTargetsNamingRepository,
@@ -64,6 +65,8 @@ export {
   stainlexPerProjectConfigSuffix,
   stainlexWorkspaceFileName,
 } from './constants/workspace-file-names.constant.js';
+export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
+export type { IWorkspaceTargetFile } from './interfaces/i-workspace-target-file.js';
 export { KeyOrigin } from './enums/key-origin.enum.js';
 export type { IKeyOwnershipEntry } from './interfaces/i-key-ownership-entry.js';
 export type { IKeyPositionIndex } from './interfaces/i-key-position-index.js';
@@ -147,7 +150,6 @@ export type { IBrowserConfig } from './interfaces/i-browser-config.js';
 export type { INodeMigrationConfig } from './interfaces/i-node-migration-config.js';
 export type { IDiscoveryRequest } from './interfaces/i-discovery-request.js';
 export type { IWorkspace } from './interfaces/i-workspace.js';
-export type { IWorkspaceFile } from './interfaces/i-workspace-file.js';
 export type { IWorkspaceInitRequest } from './interfaces/i-workspace-init-request.js';
 export { paginationTypes } from './schemas/client-runtime-config.schema.js';
 export { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';

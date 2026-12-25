@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: Mistral AI API
+  version: 1.0.0
+servers:
+  - url: https://api.mistral.ai
+paths:
+  /v1/models:
+    get:
+      operationId: list_models
+      responses:
+        '200':
+          description: The models.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+components:
+  schemas:
+    DeploymentWorkerSpecResponse:
+      type: object
+      properties:
+        backend_spec:
+          type: object
+          deprecated: true
+          properties:
+            name:
+              type: string

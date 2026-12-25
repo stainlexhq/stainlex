@@ -80,6 +80,7 @@ export class SnippetCheckService {
       configDirectory,
       resolvePackageDirectory: (packageName) =>
         this.checkCommandRunnerService.resolveInstalledPath(target, packageName),
+      resolveDependencyOutputPath: (dependency) => request.resolveDependencyOutputPath(dependency),
     });
     if (files.length === 0) {
       return;

@@ -97,6 +97,8 @@ describe('hyphenated resources and sub-resources, written with Python names and 
     model = await buildFixtureModel(hyphenatedFixtureDirectory, ['python']);
     files = await pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-hyphenated-'));
     writeFiles(join(root, 'sdk'), files);

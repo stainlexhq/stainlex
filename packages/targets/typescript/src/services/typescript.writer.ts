@@ -118,11 +118,12 @@ export class TypeScriptWriter implements ISdkTargetWriter {
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
    *
-   * @returns `false`: the TypeScript SDK reads no SDKJSON yet. M8 tasks 706 and 720 make it
-   *   `true` when `typescriptTarget.mcpServer` is set, for the MCP server's docs index (M9).
+   * @returns `true` only when the config sets `mcp_server` (`typescriptTarget.mcpServer`), whose
+   *   docs-search index (M9) is projected from SDKJSON (M8 task 720, D172); an SDK without it needs
+   *   none, so its build builds none.
    */
-  isSdkJsonNeeded(): boolean {
-    return false;
+  isSdkJsonNeeded(model: ISdkModel): boolean {
+    return (model.typescriptTarget?.mcpServer ?? null) !== null;
   }
 
   /** {@inheritDoc ITargetWriter.inspect} */

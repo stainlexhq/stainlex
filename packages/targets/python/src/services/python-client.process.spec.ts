@@ -165,10 +165,21 @@ describe('the written client, run offline under both Pydantic majors (M5a task 4
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-client-'));
     const { pythonWriter } = createTestPythonModule();
     const generatorVersion = '0.0.0-spec';
-    writeFiles(join(root, 'single'), await pythonWriter.write(model, { generatorVersion }));
+    writeFiles(
+      join(root, 'single'),
+      await pythonWriter.write(model, {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
+    );
     writeFiles(
       join(root, 'multiple'),
-      await pythonWriter.write(withSandboxEnvironment(model), { generatorVersion }),
+      await pythonWriter.write(withSandboxEnvironment(model), {
+        generatorVersion,
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
     );
     pythons = new Map([
       [2, await installPython(root, 2)],

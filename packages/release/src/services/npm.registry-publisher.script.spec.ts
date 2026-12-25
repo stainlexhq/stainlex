@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -128,5 +128,47 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(run.status).toBe(1);
     expect(run.stdout).toContain('NPM_TOKEN');
     expect(calls).toEqual([]);
+  });
+
+  it('publishes the root package, then the MCP server package from its own directory (task 725)', () => {
+    const multiPackageModel: ISdkModel = {
+      ...model,
+      targetPackages: [
+        ...model.targetPackages,
+        {
+          target: 'typescript',
+          releaseAssetPattern: null,
+          registries: model.targetPackages.flatMap(({ registries }) => registries),
+          packageName: '@acme/sdk-mcp',
+          directory: 'packages/mcp-server',
+        },
+      ],
+    };
+    const multiScript =
+      new NpmRegistryPublisher()
+        .listFiles(multiPackageModel)
+        .find(({ path }) => path === 'bin/publish-npm')?.content ?? '';
+    const scratch = createScratchSdk(multiScript, '1.0.0');
+    scratchDirectories.push(scratch);
+    const mcpDirectory = join(scratch, 'sdk/packages/mcp-server');
+    mkdirSync(mcpDirectory, { recursive: true });
+    writeFileSync(
+      join(mcpDirectory, 'package.json'),
+      JSON.stringify({ name: '@acme/sdk-mcp', version: '1.0.0' }),
+    );
+
+    const { run, calls } = runPublishScript(scratch, [], oidcCredentials);
+
+    expect(run.status).toBe(0);
+    expect(calls.filter((call) => call.startsWith('npm view @acme/sdk'))).toEqual([
+      'npm view @acme/sdk@1.0.0 version',
+      'npm view @acme/sdk version --json',
+      'npm view @acme/sdk-mcp@1.0.0 version',
+      'npm view @acme/sdk-mcp version --json',
+    ]);
+    expect(calls.filter((call) => call.startsWith('oidc-npm publish'))).toEqual([
+      'oidc-npm publish --tag latest',
+      'oidc-npm publish --tag latest',
+    ]);
   });
 });

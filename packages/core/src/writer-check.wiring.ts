@@ -4,6 +4,7 @@ import type { IScratchConfigBuilder, IScratchFile } from '@stainlex/surface';
 import { isSdkTargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
 
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
+import { refuseDependencyOutputPath } from './services/refuse-dependency-output-path.function.js';
 
 /**
  * Builds the check-only config files of a target's writer for one model, written where the baseline
@@ -33,6 +34,7 @@ export function createConfigBuilder(
         configDirectory,
         resolvePackageDirectory: (packageName) =>
           wiring.checkCommandRunnerService.resolveInstalledPath(target, packageName),
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       })
       .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') }));
 }

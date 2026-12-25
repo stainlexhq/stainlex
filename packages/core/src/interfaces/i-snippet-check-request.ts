@@ -15,6 +15,14 @@ export interface ISnippetCheckRequest {
   sdkPath: string;
   /** The check-only config directory the units and their configs are written to. */
   configDirectory: string;
+  /**
+   * Finds where a dependency target's output is written, for a writer whose check joins it (the
+   * CLI's `go.work`, M10).
+   *
+   * @param target - the dependency target.
+   * @returns its output directory.
+   */
+  resolveDependencyOutputPath(target: string): string;
   /** The target's check environment, absent when its commands need none. */
   checkEnvironment?: ICheckEnvironment;
 }

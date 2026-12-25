@@ -126,6 +126,7 @@ export class TargetCheckService {
             configDirectory,
             resolvePackageDirectory: (packageName) =>
               this.parts.checkCommandRunnerService.resolveInstalledPath(writer.target, packageName),
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
           })
         : [];
       for (const file of configFiles) {
@@ -135,7 +136,14 @@ export class TargetCheckService {
       const isPassed = await this.runChecks(request, workingDirectory, checkEnvironment, collector);
       if (isPassed && isSdkTargetWriter(writer)) {
         await this.parts.snippetCheckService.check(
-          { writer, model, sdkPath, configDirectory, checkEnvironment },
+          {
+            writer,
+            model,
+            sdkPath,
+            configDirectory,
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
+            checkEnvironment,
+          },
           collector,
         );
       }

@@ -87,7 +87,13 @@ describe('SnippetCheckService (F36, M8 task 717)', () => {
   /** Runs the check over the acme model's TypeScript snippets. */
   async function check(): Promise<void> {
     await service.check(
-      { writer: typeScriptWriter, model, sdkPath: join(temporaryRoot, 'sdk'), configDirectory },
+      {
+        writer: typeScriptWriter,
+        model,
+        sdkPath: join(temporaryRoot, 'sdk'),
+        configDirectory,
+        resolveDependencyOutputPath: (target) => join(temporaryRoot, target),
+      },
       collector,
     );
   }

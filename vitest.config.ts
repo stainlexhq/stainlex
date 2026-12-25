@@ -75,6 +75,10 @@ export default defineConfig({
   resolve: { conditions: ['source'] },
   ssr: { resolve: { conditions: ['source'] } },
   test: {
+    // The MCP SDK v2 client imports `eventsource`, whose `exports` has a `source` condition pointing at raw TypeScript.
+    // Externalised, Node would load that `.ts` from node_modules under the `source` condition above and refuse it, so
+    // both are inlined and Vite transforms them (M11 task 840, finding 5).
+    server: { deps: { inline: [/@modelcontextprotocol/, 'eventsource'] } },
     projects: [
       {
         extends: true,

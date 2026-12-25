@@ -316,6 +316,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 
 2026-12-25 (M19, task 1507): the eleven `Import/*` codes added, raised by the importers of `stainlex init` and `stainlex migrate` (M19 design appendix §6.2); `Import/ForeignAnnotationsUnread` is raised by `build`'s extension scan. Names to confirm on the M19 design appendix 2 §15 (`Import/*` or `Migration/Import*`).
 
+2026-12-25 (M11, task 844): each row's "Raised when" is also its code's meaning in the generated catalogue, which `stainlex explain <code>` prints; a blank cell fails `tools/generate-diagnostic-catalogue.mjs`. In the `Migration/HostedServiceKey` meaning, the action's API key input reads "the hosted API key", because the hosted-name guard bans its identifier in product source (phase 3 plan §10 row 26).
+
 **Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
 
 **Out of scope**

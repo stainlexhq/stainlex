@@ -40,10 +40,13 @@ async function loadCommandDocs() {
     sourceUrl('services/diagnostics-reporter.service.ts')
   );
   const { ExitCodeService } = await import(sourceUrl('services/exit-code.service.ts'));
+  const { processOutputStreams } = await import(
+    sourceUrl('constants/process-output-streams.constant.ts')
+  );
   const { diagnosticJsonService } = createDiagnosticsModule();
   const service = new CliProgramService(
     () => ({ version: '0.0.0' }),
-    new DiagnosticsReporterService(diagnosticJsonService, undefined),
+    new DiagnosticsReporterService(diagnosticJsonService, undefined, processOutputStreams),
     new ExitCodeService(),
     process,
   );

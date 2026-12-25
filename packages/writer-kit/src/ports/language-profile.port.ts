@@ -16,6 +16,7 @@ import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
 import type { ISnippetParts } from '../interfaces/i-snippet-parts.js';
 import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
+import type { ISdkJsonDeclarationWriter } from './sdk-json-declaration-writer.port.js';
 
 /**
  * What the files beside an SDK's source (the README and `api.md`) need to know of one target's
@@ -363,4 +364,13 @@ export interface ILanguageProfile {
    *   otherwise), never empty.
    */
   renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[];
+  /**
+   * Writes the language's SDKJSON declarations, `decls[<snippetLanguage>]` (F45, D172); absent for a
+   * profile that writes none, whose `decls` entry is `{}`.
+   *
+   * @remarks
+   * Optional so every shipped profile compiles unchanged: M8 ships none, M20 task 1570 adds the
+   * TypeScript, Python and Go writers.
+   */
+  readonly declarationWriter?: ISdkJsonDeclarationWriter;
 }

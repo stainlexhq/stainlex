@@ -1,6 +1,7 @@
 import {
   type IRegistryPublishingModel,
   type ISdkModel,
+  type ITargetPackageModel,
   npmRegistry,
   PackageManager,
   RegistryAuthMethod,
@@ -179,5 +180,53 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
 
     expect(scriptText.split('\n')).toContain(buildCommand);
     expect(scriptText.startsWith('#!/usr/bin/env bash\n')).toBe(true);
+  });
+
+  describe('multi-package publishing (F38, F39, D178, task 725)', () => {
+    const npmRegistries = [npmEntry(RegistryAuthMethod.oidc)];
+    const mcpServerPackage: ITargetPackageModel = {
+      target: 'typescript',
+      packageName: '@acme/sdk-mcp',
+      directory: 'packages/mcp-server',
+      releaseAssetPattern: null,
+      registries: npmRegistries,
+    };
+
+    /** The acme model with a root package and the given MCP server package, listed in that order. */
+    function withMcpServer(mcpPackage: ITargetPackageModel = mcpServerPackage): ISdkModel {
+      return {
+        ...acmeModel,
+        targetPackages: [mcpPackage, ...publishing(npmRegistries).targetPackages],
+      };
+    }
+
+    it('publishes . and packages/mcp-server', () => {
+      const scriptText = readFile(withMcpServer(), scriptPath);
+
+      expect(scriptText).toContain('for PACKAGE_DIRECTORY in . packages/mcp-server; do');
+      expect(readFile(publishing(npmRegistries), scriptPath).includes('PACKAGE_DIRECTORY')).toBe(
+        false,
+      );
+    });
+
+    it('lists only the packages published to npm', () => {
+      const unpublished = { ...mcpServerPackage, registries: [] };
+
+      expect(readFile(withMcpServer(unpublished), scriptPath)).not.toContain('PACKAGE_DIRECTORY');
+    });
+
+    it('keeps contents: read without a release asset', () => {
+      expect(parse(readFile(withMcpServer(), workflowPath))).toMatchObject({
+        jobs: { publish: { permissions: { contents: 'read' } } },
+      });
+    });
+
+    it('asks for contents: write when a package has a release asset', () => {
+      const withAsset = withMcpServer({ ...mcpServerPackage, releaseAssetPattern: '*.mcpb' });
+
+      expect(parse(readFile(withAsset, workflowPath))).toMatchObject({
+        jobs: { publish: { permissions: { contents: 'write' } } },
+      });
+    });
   });
 });
