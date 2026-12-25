@@ -1,8 +1,10 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
+import { ModulePathService } from '@stainlex/target-go/naming';
 
 import type { ICliModule } from './interfaces/i-cli-module.js';
 import { CliConformanceDriver } from './services/cli.conformance-driver.js';
 import { CliLanguageProfile } from './services/cli.language-profile.js';
+import { CliShapeFinder } from './services/cli-shape-finder.service.js';
 import { CliWriter } from './services/cli.writer.js';
 
 /**
@@ -24,7 +26,7 @@ export function createCliModule(
   repositoryDirectory?: string,
 ): ICliModule {
   return {
-    cliWriter: new CliWriter(new CliLanguageProfile()),
+    cliWriter: new CliWriter(new CliLanguageProfile(), new CliShapeFinder(new ModulePathService())),
     cliConformanceDriver: new CliConformanceDriver(
       goToolchain ?? null,
       repositoryDirectory ?? null,

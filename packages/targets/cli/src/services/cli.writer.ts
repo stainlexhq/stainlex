@@ -9,6 +9,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { cliTarget } from '../constants/cli-target.constant.js';
+import type { CliShapeFinder } from './cli-shape-finder.service.js';
 import type { CliLanguageProfile } from './cli.language-profile.js';
 
 /**
@@ -19,8 +20,7 @@ import type { CliLanguageProfile } from './cli.language-profile.js';
  * - `preview`: `build`, `lint` and `watch` leave the target as it was before the writer existed, one
  *   `Config/NotYetHonoured` Warning and nothing built (ruling ON-22). M10 moves it to `shipped` at its
  *   gate.
- * - It writes no file and refuses no shape yet: M10 writes the Go program (tasks 792 onward) and its
- *   shape finder (task 793). Core already gives it the Go SDK's skips (M8 task 733) and the Go SDK's
+ * - It writes no file yet: M10 writes the Go program (tasks 792 onward). Core already gives it the Go SDK's skips (M8 task 733) and the Go SDK's
  *   output path and release (`resolveDependencyOutputPath`, `dependencyReleases`).
  */
 export class CliWriter implements ISdkTargetWriter {
@@ -41,17 +41,21 @@ export class CliWriter implements ISdkTargetWriter {
 
   /**
    * @param languageProfile - the CLI's language profile, which writes its snippets.
+   * @param cliShapeFinder - finds what the CLI cannot write.
    */
-  constructor(readonly languageProfile: CliLanguageProfile) {}
+  constructor(
+    readonly languageProfile: CliLanguageProfile,
+    private readonly cliShapeFinder: CliShapeFinder,
+  ) {}
 
   /** {@inheritDoc ITargetWriter.isSdkJsonNeeded} The CLI reads no SDKJSON. */
   isSdkJsonNeeded(): boolean {
     return false;
   }
 
-  /** {@inheritDoc ITargetWriter.inspect} No shape is refused yet: M10 task 793 finds them. */
-  inspect(): ITargetInspection {
-    return { shapes: [], warnings: [] };
+  /** {@inheritDoc ITargetWriter.inspect} Through `CliShapeFinder` (M10 task 793). */
+  inspect(model: ISdkModel): ITargetInspection {
+    return this.cliShapeFinder.inspect(model);
   }
 
   /** {@inheritDoc ITargetWriter.write} No file yet: M10 writes the Go program. */

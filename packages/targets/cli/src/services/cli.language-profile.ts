@@ -17,7 +17,9 @@ import {
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
+import { toTypedCommand } from '../constants/cli-command-name.constant.js';
 import { cliShapeOwner, cliTarget } from '../constants/cli-target.constant.js';
+import { listCommandMethods } from '../constants/cli-written-scope.constant.js';
 
 /** A shell word that needs no quoting: letters, digits and the punctuation a shell leaves alone. */
 const bareShellWordPattern = /^[\w./:@%+=,-]+$/u;
@@ -82,17 +84,14 @@ export class CliLanguageProfile implements ILanguageProfile {
     const flags = located.method.parameters.flatMap((parameter) =>
       this.renderFlag(parameter, valueSource),
     );
-    return [
-      binaryName,
-      located.resourcePath.map((name) => this.toKebabCase(name)).join(':'),
-      this.toKebabCase(located.method.name),
-      ...flags,
-    ].join(' ');
+    return [binaryName, toTypedCommand(located.resourcePath, located.method.name), ...flags].join(
+      ' ',
+    );
   }
 
-  /** The methods the CLI writes: those not excluded for it, its Go SDK's skips cascaded in by core. */
+  /** The methods that become commands (`listCommandMethods`), so no other gets a snippet. */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
-    return methods.filter(({ excludedTargets }) => !excludedTargets.includes(cliTarget));
+    return listCommandMethods(methods);
   }
 
   /** No streamed command yet: M10 task 794's `streaming` handler writes one. */
@@ -253,7 +252,7 @@ export class CliLanguageProfile implements ILanguageProfile {
     return [`--${this.toKebabCase(parameter.name)} ${this.toScalarLiteral(value.value)}`];
   }
 
-  /** Writes a config or parameter name in kebab case: `account_id` becomes `account-id`. */
+  /** Writes a parameter name in kebab case: `account_id` becomes `account-id` (M10 task 807 replaces it). */
   private toKebabCase(name: string): string {
     return name.replaceAll('_', '-');
   }

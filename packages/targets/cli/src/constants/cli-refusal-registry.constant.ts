@@ -1,13 +1,23 @@
-import type { IRefusalRegistryEntry } from '@stainlex/writer-kit';
+import {
+  type IRefusalRegistryEntry,
+  listRegistryEntries,
+  testValueShapeRows,
+} from '@stainlex/writer-kit';
+
+import {
+  cliMethodRows,
+  cliTargetRows,
+  cliUnconfirmedRows,
+} from './cli-unsupported-rows.constant.js';
 
 /**
- * The CLI refusal registry (M10 appendix §C.1): every row a CLI refusal is built from, each with its
- * stable id, in declaration order, which the support matrix renders.
- *
- * @remarks
- * Empty while the target is a preview scaffold (M8 task 713): the support matrix needs one
- * `*RefusalRegistry` export per target, and M10 task 793 fills its rows (the three
- * `CLI/Unsupported*` kinds, the command-name collision, the unresolved Go module, the UNCONFIRMED
- * rows and the writer-kit test-value rows) with `listRegistryEntries`.
+ * The CLI refusal registry (M10 task 793, appendix §C.1): every row a CLI finding is built from, the
+ * UNCONFIRMED forms and the writer-kit test-value rows included, each with its stable id
+ * (`<table>.<key>`), in declaration order. The support matrix renders it.
  */
-export const cliRefusalRegistry: readonly IRefusalRegistryEntry[] = [];
+export const cliRefusalRegistry: readonly IRefusalRegistryEntry[] = [
+  ...listRegistryEntries('method', cliMethodRows),
+  ...listRegistryEntries('target', cliTargetRows),
+  ...listRegistryEntries('unconfirmed', cliUnconfirmedRows),
+  ...listRegistryEntries('testValue', testValueShapeRows),
+];

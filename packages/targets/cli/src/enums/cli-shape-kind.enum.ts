@@ -1,0 +1,18 @@
+/**
+ * What the CLI's shape finder finds in the SDK model before anything is written (F30, M10 design
+ * §3.9, §4.2). Each kind is raised as one diagnostic code (`cliShapeDiagnostics`).
+ */
+export enum CliShapeKind {
+  /** A method that is not an HTTP request: a webhook unwrap or a WebSocket. Left out with a Warning. */
+  unsupportedMethodType = 'unsupportedMethodType',
+  /** A method with a cookie parameter. Left out with a Warning. */
+  unsupportedCookie = 'unsupportedCookie',
+  /** A method whose request body is of a type no command can send. Left out with a Warning. */
+  unsupportedContentType = 'unsupportedContentType',
+  /** Two commands, or two command groups, of one name. Stops the target. */
+  commandNameCollision = 'commandNameCollision',
+  /** No Go module path to import the SDK by. Stops the target. */
+  goModuleUnresolved = 'goModuleUnresolved',
+  /** A repository or binary name that was derived, not set. A Note, on every run (D209). */
+  derivedName = 'derivedName',
+}
