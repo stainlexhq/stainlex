@@ -1,7 +1,8 @@
 import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
 import type { ICredentialOption } from '../interfaces/i-credential-option.js';
-import { mcpBundleExtension, mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
+import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
+import { mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
 
 /** What separates the words of an npm package name: its scope's `@` and `/`, and any punctuation. */
 const packageNameSeparatorPattern = /[^a-z0-9]+/i;
@@ -32,16 +33,6 @@ export class McpNamingService {
    */
   toClaudeName(mcpPackageName: string): string {
     return this.toApiName(mcpPackageName);
-  }
-
-  /**
-   * Names the MCP bundle attached to a release (E-37).
-   *
-   * @param sdkPackageName - the TypeScript SDK's npm package name.
-   * @returns the server's name with `.mcpb`.
-   */
-  toBundleFileName(sdkPackageName: string): string {
-    return `${this.toServerName(sdkPackageName)}${mcpBundleExtension}`;
   }
 
   /**
@@ -77,6 +68,57 @@ export class McpNamingService {
         ? []
         : [{ ...option, environmentVariable: option.environmentVariable }],
     );
+  }
+
+  /**
+   * Lists what a user is asked for when installing the server: every credential, and whatever else the API
+   * client cannot be created without.
+   *
+   * @param client - the client model.
+   * @returns the settings in client-option order, then the base URL when the API states none; each variable once.
+   */
+  listSettings(client: IClientModel): readonly IMcpServerSetting[] {
+    const settings = client.options.flatMap((option): IMcpServerSetting[] => {
+      const { name, description, environmentVariable } = option;
+      const isCredential = option.credentialRole !== null;
+      const isRequired = option.isRequired && option.defaultValue === null;
+      return environmentVariable === null || !(isCredential || isRequired)
+        ? []
+        : [{ name, description, environmentVariable, isCredential, isRequired }];
+    });
+    const baseUrl: IMcpServerSetting = {
+      name: 'base_url',
+      description: 'The URL of the API, which has no default.',
+      environmentVariable: this.toBaseUrlVariable(client),
+      isCredential: false,
+      isRequired: true,
+    };
+    const all = client.environments.length === 0 ? [...settings, baseUrl] : settings;
+    return all
+      .filter(
+        ({ environmentVariable }, index) =>
+          all.findIndex((other) => other.environmentVariable === environmentVariable) === index,
+      )
+      .map((setting) => {
+        const sharers = all.filter(
+          ({ environmentVariable }) => environmentVariable === setting.environmentVariable,
+        );
+        return {
+          ...setting,
+          isCredential: sharers.some(({ isCredential }) => isCredential),
+          isRequired: sharers.some(({ isRequired }) => isRequired),
+        };
+      });
+  }
+
+  /**
+   * Names the variable the SDK's client reads its base URL from (`ClientClassService`).
+   *
+   * @param client - the client model, for its environment-variable prefix.
+   * @returns the variable, such as `ACME_BASE_URL`.
+   */
+  toBaseUrlVariable({ environmentVariablePrefix }: IClientModel): string {
+    return `${environmentVariablePrefix}_BASE_URL`;
   }
 
   /**

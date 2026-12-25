@@ -82,3 +82,24 @@ export function withCredentialOptions(
   }));
   return { ...model, client: { ...model.client, options } };
 }
+
+/**
+ * Adds what a server can need besides its credentials: a required option that is none, one with a default, and a base
+ * URL that the API does not state.
+ *
+ * @param model - the model to start from, whose client has an option.
+ * @returns the model with `org_id` (`ACME_ORG_ID`) and `region` (`ACME_REGION`), and no environment.
+ */
+export function withRequiredSettings(model: ISdkModel): ISdkModel {
+  const [option] = model.client.options;
+  if (option === undefined) {
+    throw new Error('the model has no option to copy');
+  }
+  const plain = { ...option, securitySchemeName: null, credentialRole: null, isRequired: true };
+  const options = [
+    ...model.client.options,
+    { ...plain, name: 'org_id', environmentVariable: 'ACME_ORG_ID' },
+    { ...plain, name: 'region', environmentVariable: 'ACME_REGION', defaultValue: 'eu' },
+  ];
+  return { ...model, client: { ...model.client, options, environments: [] } };
+}

@@ -1,6 +1,6 @@
 /** One value the user is asked for when installing the bundle (MCPB manifest 0.3, `user_config`). */
 export interface IMcpbUserConfigField {
-  /** `string` for a credential, `file` for the Deno path. */
+  /** `string` for a setting, `file` for the Deno path. */
   type: 'string' | 'file';
   /** What the installer labels the field. */
   title: string;
@@ -8,6 +8,8 @@ export interface IMcpbUserConfigField {
   description: string;
   /** Whether the installer refuses to continue without a value. */
   required: boolean;
+  /** What the host passes when the user leaves the field empty. */
+  default?: string;
   /** Whether the installer masks the value and stores it securely. */
   sensitive: boolean;
 }

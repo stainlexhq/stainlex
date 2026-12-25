@@ -1,18 +1,16 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { mcpServerTemplates } from '../constants/mcp-server-templates.constant.js';
 import type { IMcpbManifest } from '../interfaces/i-mcpb-manifest.js';
 import {
   buildMcpFileRequest,
   withCredentialOptions,
+  withRequiredSettings,
 } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { McpBundleManifestService } from './mcp-bundle-manifest.service.js';
 import { McpNamingService } from './mcp-naming.service.js';
-import { McpRuntimeFilesService } from './mcp-runtime-files.service.js';
 
-const runtimeFiles = new McpRuntimeFilesService(mcpServerTemplates, new McpNamingService());
 const manifestService = new McpBundleManifestService(new McpNamingService());
 const hostileName = `tok"en</script>\n\${x}`;
 const hostileDescription = `Key "with" \`quotes\` \\ and \${user_config.OTHER}\nnewline`;
@@ -66,23 +64,40 @@ describe('McpBundleManifestService (F31, D197, M9 task 754)', () => {
     expect(manifest.user_config.ACME_PLAIN?.description).toBe('noDescription');
   });
 
+  // What a host does with a field left empty: it passes the default, or the reference itself when there is none.
+  it('gives every optional field an empty default, and no required one', async () => {
+    const [first, ...others] = model.client.options;
+    if (first === undefined) {
+      throw new Error('the fixture has no option');
+    }
+    const options = [{ ...first, isRequired: false }, ...others];
+    const { user_config: fields } = await buildManifest({
+      ...model,
+      client: { ...model.client, options: options.slice(0, 2) },
+    });
+
+    expect(fields.ACME_API_KEY).toMatchObject({ required: false, default: '' });
+    expect(fields.DENO_PATH).toMatchObject({ required: false, default: '' });
+    expect(fields.ACME_HOSTILE).not.toHaveProperty('default');
+  });
+
+  it('asks for what else the server needs, unmasked', async () => {
+    const manifest = await buildManifest(withRequiredSettings(model));
+
+    expect(manifest.user_config).toMatchObject({
+      ACME_API_KEY: { sensitive: true, required: true },
+      ACME_ORG_ID: { title: 'org_id', sensitive: false, required: true },
+      ACME_BASE_URL: { sensitive: false, required: true },
+    });
+    expect(manifest.server.mcp_config.env.ACME_ORG_ID).toBe(`\${user_config.ACME_ORG_ID}`);
+  });
+
   it('asks for DENO_PATH', async () => {
     const manifest = await buildManifest(model);
 
     expect(manifest.user_config.DENO_PATH).toMatchObject({ type: 'file', required: false });
     expect(manifest.server.mcp_config.env.DENO_PATH).toBe(`\${user_config.DENO_PATH}`);
     expect(manifest.server).toMatchObject({ type: 'node', entry_point: 'dist/index.js' });
-  });
-
-  it('packs the bundle by its manifest name and signs it self-signed', async () => {
-    const files = await runtimeFiles.buildFiles(buildMcpFileRequest(model));
-    const packScript =
-      files.find(({ path }) => path.endsWith('scripts/pack-bundle'))?.content ?? '';
-
-    expect(packScript).toContain("require('./manifest.json').name");
-    expect(packScript.indexOf('mcpb pack')).toBeGreaterThan(-1);
-    expect(packScript.indexOf('mcpb sign')).toBeGreaterThan(packScript.indexOf('mcpb pack'));
-    expect(packScript).toContain('--self-signed');
   });
 
   it('names the bundle after the server', async () => {

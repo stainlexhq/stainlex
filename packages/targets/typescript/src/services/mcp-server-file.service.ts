@@ -26,7 +26,7 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
 export class McpServerFileService implements IMcpServerFileBuilder {
   /**
    * @param typeScriptNamingService - cases the option names.
-   * @param mcpNamingService - lists the variables that hold a credential.
+   * @param mcpNamingService - lists the variables that hold a credential, and those the server needs.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
@@ -82,18 +82,15 @@ export const credentialNames: readonly string[] = ${JSON.stringify(this.listCred
     const variables = client.options.flatMap(
       ({ environmentVariable }) => environmentVariable ?? [],
     );
-    return [...new Set([...variables, this.toBaseUrlVariable(client)])];
+    return [...new Set([...variables, this.mcpNamingService.toBaseUrlVariable(client)])];
   }
 
   /** Lists the variables of the options that must resolve to a value, and the base URL's when no environment has one. */
   private listRequiredVariables(client: IClientModel): string[] {
-    const variables = client.options.flatMap(({ environmentVariable, isRequired, defaultValue }) =>
-      isRequired && defaultValue === null ? (environmentVariable ?? []) : [],
-    );
-    const isBaseUrlRequired = client.environments.length === 0;
-    return [
-      ...new Set([...variables, ...(isBaseUrlRequired ? [this.toBaseUrlVariable(client)] : [])]),
-    ];
+    return this.mcpNamingService
+      .listSettings(client)
+      .filter(({ isRequired }) => isRequired)
+      .map(({ environmentVariable }) => environmentVariable);
   }
 
   /** Lists the options that must resolve to a value and have neither a variable nor a default, as the SDK spells them. */
@@ -118,10 +115,5 @@ export const credentialNames: readonly string[] = ${JSON.stringify(this.listCred
         ...client.securitySchemes.flatMap(({ apiKeyName }) => apiKeyName ?? []),
       ]),
     ];
-  }
-
-  /** Names the variable the SDK's client reads its base URL from (`ClientClassService`). */
-  private toBaseUrlVariable({ environmentVariablePrefix }: IClientModel): string {
-    return `${environmentVariablePrefix}_BASE_URL`;
   }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCallPolicy,
   describeSharedRequests,
+  describeUncallableMethods,
   describeUnmatchedPatterns,
   mergePermissions,
   type McpMethod,
@@ -452,6 +453,31 @@ describe('describeSharedRequests', () => {
     expect(describeSharedRequests([list, hidden], { blockedMethods: ['list'] })).toEqual([]);
     expect(
       describeSharedRequests([list, alias], { allowedMethods: ['list'], blockedMethods: ['list'] }),
+    ).toEqual([]);
+  });
+});
+
+describe('describeUncallableMethods', () => {
+  const exportUsers = { ...toMethod('users.export', 'get'), httpPath: '/users/export' };
+  const exportAll = { ...toMethod('users.exportAll', 'get'), httpPath: '/users/export/' };
+  const retrieve = { ...toMethod('users.retrieve', 'get'), httpPath: '/users/{user_id}' };
+  const table = [list, retrieve, exportUsers, exportAll];
+
+  it.each([
+    ['blocked', table, { blockedMethods: ['exportAll'] }],
+    ['hidden', [list, retrieve, exportUsers, { ...exportAll, isExposed: false }], {}],
+  ])('names a method whose path with a final slash is %s', (_, all, permissions) => {
+    const [notice, ...others] = describeUncallableMethods(createCallPolicy(all, permissions));
+
+    expect(others).toEqual([]);
+    expect(notice).toContain('not allowed: users.export. ');
+    expect(notice).not.toMatch(/\n|users\.retrieve|users\.list/u);
+  });
+
+  it('says nothing when every allowed method can be called', () => {
+    expect(describeUncallableMethods(createCallPolicy(table, {}))).toEqual([]);
+    expect(
+      describeUncallableMethods(createCallPolicy(table, { blockedMethods: ['export'] })),
     ).toEqual([]);
   });
 });

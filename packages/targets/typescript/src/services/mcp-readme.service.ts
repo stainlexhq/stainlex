@@ -3,9 +3,11 @@ import {
   type ISdkModel,
   mcpServerPackageDirectory,
 } from '@stainlex/sdk-model';
-import { type IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import {
+  bundleDenoStatement,
+  bundleStatement,
   codeToolDescription,
   docsToolDescription,
   mcpReadmeSectionPlan,
@@ -13,6 +15,7 @@ import {
   publicDeploymentChecklist,
   remoteIntroduction,
 } from '../constants/mcp-readme-sections.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
@@ -25,15 +28,15 @@ import { toShellWord } from './to-shell-word.function.js';
  * Writes the MCP package's `README.md` for a reader who has never used an MCP server (F31, D197, M9 task 755).
  *
  * @remarks
- * The first section is one line to copy for each client. Every name, header and description that comes from the
+ * The first section is one text to copy for each client. Every name, header and description that comes from the
  * API is escaped for where it lands: a code span or an escaped cell in Markdown, JSON or a percent-encoded link in
  * the install lines. The sections for the Docker image and the Cloudflare Worker are slots in
  * `mcpReadmeSectionPlan` that write nothing until their tasks (758, 759) do.
  */
 export class McpReadmeService implements IMcpServerFileBuilder {
   /**
-   * @param mcpInstallLinkService - builds the install lines and buttons.
-   * @param mcpNamingService - names the header of each credential option.
+   * @param mcpInstallLinkService - builds the install lines and the button.
+   * @param mcpNamingService - names the server, and the header of each credential option.
    */
   constructor(
     private readonly mcpInstallLinkService: McpInstallLinkService,
@@ -46,7 +49,7 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     const className = toMarkdownText(model.client.className);
     const head = [
       `# ${className} MCP server`,
-      this.mcpInstallLinkService.buildInstallButtons(mcpServer, model),
+      this.mcpInstallLinkService.buildInstallButton(mcpServer, model),
       `The MCP server for the ${className} API: it lets an AI assistant look up the API and call it for you.`,
     ];
     const sections = mcpReadmeSectionPlan
@@ -57,7 +60,7 @@ export class McpReadmeService implements IMcpServerFileBuilder {
   }
 
   /**
-   * Writes the SDK README's "MCP Server" section: the two install buttons and a link to the package (task 756).
+   * Writes the SDK README's "MCP Server" section: the install button and a link to the package (task 756).
    *
    * @param mcpServer - the server's options.
    * @param model - the SDK model.
@@ -67,8 +70,8 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     const packageLink = `https://www.npmjs.com/package/${encodeURIComponent(mcpServer.packageName).replaceAll('(', '%28').replaceAll(')', '%29')}`;
     return [
       '## MCP Server',
-      `Use the ${toMarkdownText(model.client.className)} API from an AI assistant with [\`${mcpServer.packageName.replaceAll('`', '')}\`](${packageLink}), its MCP server. One click installs it:`,
-      this.mcpInstallLinkService.buildInstallButtons(mcpServer, model),
+      `Use the ${toMarkdownText(model.client.className)} API from an AI assistant with [\`${mcpServer.packageName.replaceAll('`', '')}\`](${packageLink}), its MCP server. The package's page has the setup for each client, and one click adds it to VS Code:`,
+      this.mcpInstallLinkService.buildInstallButton(mcpServer, model),
     ].join('\n\n');
   }
 
@@ -89,22 +92,27 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     return builders[kind]();
   }
 
-  /** Writes the install section: one copy-paste line per client. */
+  /** Writes the install section: one text to copy per client. */
   private buildInstall({ mcpServer, model }: IMcpServerFileRequest): string {
     const links = this.mcpInstallLinkService;
+    const variables = Object.keys(links.buildLaunchConfig(mcpServer, model).env).map(toCodeSpan);
     return [
       '## Install',
-      'Pick your client and copy one line. Each one starts the server from npm, with a placeholder (`your-...`) for every credential: put your own in its place.',
-      '### Any client that runs a command',
-      toCodeBlock('sh', `npx -y ${toShellWord(mcpServer.packageName)}`),
+      `Pick your client. Each way starts the server from npm.${variables.length === 0 ? '' : ' Put your own value in place of each placeholder (`your-...`).'}`,
       '### Clients with an `mcpServers` setting',
+      'Cursor (`~/.cursor/mcp.json`), Claude Desktop (`claude_desktop_config.json`) and most others:',
       toCodeBlock('json', links.buildMcpServersJson(mcpServer, model)),
-      '### Cursor',
-      `[Add to Cursor](${links.buildCursorLink(mcpServer, model)})`,
       '### VS Code',
       `[Install in VS Code](${links.buildVsCodeLink(mcpServer, model)})`,
       '### Claude Code',
       toCodeBlock('sh', links.buildClaudeCommand(mcpServer, model)),
+      '### Any client that runs a command',
+      ...(variables.length === 0
+        ? []
+        : [`Set these in the environment of the server: ${variables.join(', ')}.`]),
+      toCodeBlock('sh', `npx -y ${toShellWord(mcpServer.packageName)}`),
+      '### Hosts that install MCP bundles',
+      `The build also packs the server as an MCP bundle, \`${this.mcpNamingService.toServerName(requirePackageName(model, typescriptTarget))}.mcpb\`. ${bundleStatement}${mcpServer.isCodeToolEnabled ? ` ${bundleDenoStatement}` : ''}`,
     ].join('\n\n');
   }
 

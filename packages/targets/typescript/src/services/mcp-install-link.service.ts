@@ -4,14 +4,10 @@ import { requirePackageName } from '@stainlex/writer-kit';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpLaunchConfig, IVsCodeInstallPayload } from '../interfaces/i-mcp-launch-config.js';
 import type { McpNamingService } from './mcp-naming.service.js';
-import { toCanonicalJson } from './to-canonical-json.function.js';
 import { toShellWord } from './to-shell-word.function.js';
 
-/** The `cursor://` address Cursor installs an MCP server from. */
-const cursorInstallAddress = 'cursor://anysphere.cursor-deeplink/mcp/install';
-
-/** Cursor's own install button, which Cursor documents for exactly this link. */
-const cursorButtonImage = 'https://cursor.com/deeplink/mcp-install-dark.svg';
+/** The `https://` page that opens a `vscode:` link, which VS Code documents for a page that allows no other scheme. */
+const vsCodeRedirectAddress = 'https://vscode.dev/redirect?url=';
 
 /** The badge the VS Code button shows. */
 const vsCodeButtonImage =
@@ -31,17 +27,18 @@ function encodeLinkPart(part: string): string {
 }
 
 /**
- * Builds the one-line installs of the generated MCP server for each client: the `mcpServers` JSON, the Cursor
- * and VS Code links, the `claude mcp add` command, and the two buttons both READMEs show (F31, D197).
+ * Builds the one-line installs of the generated MCP server for each client: the `mcpServers` JSON, the
+ * VS Code link, the `claude mcp add` command, and the button both READMEs show (F31, D197).
  *
  * @remarks
- * A link's configuration carries a placeholder for each credential, which the user replaces after the client
- * adds the server. Every value is encoded for where it lands: JSON for the config, base64 of canonical JSON in
- * Cursor's link, a percent-encoded JSON object in VS Code's, a quoted word in the shell command.
+ * Each configuration carries a placeholder for each setting, which the user replaces. Every value is encoded for
+ * where it lands: JSON for the config, a percent-encoded JSON object in VS Code's link, a quoted word in the shell
+ * command. A link is `https://`, because GitHub and npm take any other scheme out of a README (R67). Cursor
+ * documents only `cursor://` links, so it gets the JSON and no button.
  */
 export class McpInstallLinkService {
   /**
-   * @param mcpNamingService - names the server for each client, and lists the credential options.
+   * @param mcpNamingService - names the server for each client, and lists what it is told at start.
    */
   constructor(private readonly mcpNamingService: McpNamingService) {}
 
@@ -49,11 +46,13 @@ export class McpInstallLinkService {
    * Builds how a client starts the server from npm.
    *
    * @param mcpServer - the server's options, for its package name.
-   * @param model - the SDK model, for the credential variables.
-   * @returns `npx -y <package>` with a placeholder for each credential variable.
+   * @param model - the SDK model, for the settings.
+   * @returns `npx -y <package>` with a placeholder for the variable of each setting.
    */
   buildLaunchConfig(mcpServer: IMcpServerModel, model: ISdkModel): IMcpLaunchConfig {
-    const variables = this.mcpNamingService.listCredentialVariables(model.client);
+    const variables = this.mcpNamingService
+      .listSettings(model.client)
+      .map(({ environmentVariable }) => environmentVariable);
     return {
       command: 'npx',
       args: ['-y', mcpServer.packageName],
@@ -78,26 +77,11 @@ export class McpInstallLinkService {
   }
 
   /**
-   * Builds the link that adds the server to Cursor.
+   * Builds the link that adds the server to VS Code.
    *
    * @param mcpServer - the server's options.
    * @param model - the SDK model.
-   * @returns the `cursor://` link: the name, and the launch config as base64 of its canonical JSON.
-   */
-  buildCursorLink(mcpServer: IMcpServerModel, model: ISdkModel): string {
-    const name = this.mcpNamingService.toServerName(requirePackageName(model, typescriptTarget));
-    const config = Buffer.from(toCanonicalJson(this.buildLaunchConfig(mcpServer, model))).toString(
-      'base64',
-    );
-    return `${cursorInstallAddress}?name=${encodeLinkPart(name)}&config=${encodeLinkPart(config)}`;
-  }
-
-  /**
-   * Builds the link that adds the server to VS Code, directly and not through a redirector.
-   *
-   * @param mcpServer - the server's options.
-   * @param model - the SDK model.
-   * @returns the `vscode:mcp/install?` link, the payload as percent-encoded JSON.
+   * @returns the `vscode:mcp/install?` link, whose payload is percent-encoded JSON, behind VS Code's own redirect.
    */
   buildVsCodeLink(mcpServer: IMcpServerModel, model: ISdkModel): string {
     const name = this.mcpNamingService.toServerName(requirePackageName(model, typescriptTarget));
@@ -106,7 +90,8 @@ export class McpInstallLinkService {
       type: 'stdio',
       ...this.buildLaunchConfig(mcpServer, model),
     };
-    return `vscode:mcp/install?${encodeLinkPart(JSON.stringify(payload))}`;
+    const link = `vscode:mcp/install?${encodeURIComponent(JSON.stringify(payload))}`;
+    return `${vsCodeRedirectAddress}${encodeLinkPart(link)}`;
   }
 
   /**
@@ -114,8 +99,8 @@ export class McpInstallLinkService {
    *
    * @param mcpServer - the server's options.
    * @param model - the SDK model.
-   * @returns `claude mcp add`, named as `McpNamingService.toClaudeName` names it, with each credential variable
-   *   and the launch command; every word is quoted for the shell.
+   * @returns `claude mcp add`, named as `McpNamingService.toClaudeName` names it, with the variable of
+   *   each setting and the launch command; every word is quoted for the shell.
    */
   buildClaudeCommand(mcpServer: IMcpServerModel, model: ISdkModel): string {
     const { command, args, env } = this.buildLaunchConfig(mcpServer, model);
@@ -134,15 +119,13 @@ export class McpInstallLinkService {
   }
 
   /**
-   * Builds the two install buttons.
+   * Builds the install button.
    *
    * @param mcpServer - the server's options.
    * @param model - the SDK model.
-   * @returns Markdown for the Cursor and VS Code buttons, on one line.
+   * @returns Markdown for the VS Code button.
    */
-  buildInstallButtons(mcpServer: IMcpServerModel, model: ISdkModel): string {
-    const cursor = `[![Add to Cursor](${cursorButtonImage})](${this.buildCursorLink(mcpServer, model)})`;
-    const vsCode = `[![Install in VS Code](${vsCodeButtonImage})](${this.buildVsCodeLink(mcpServer, model)})`;
-    return `${cursor} ${vsCode}`;
+  buildInstallButton(mcpServer: IMcpServerModel, model: ISdkModel): string {
+    return `[![Install in VS Code](${vsCodeButtonImage})](${this.buildVsCodeLink(mcpServer, model)})`;
   }
 }

@@ -3,7 +3,7 @@
  *
  * @remarks
  * `minimum` is the major and minor version of the monitor's `denoPins`, which `tools/seed-deno.mjs` seeds and the
- * specs of the sandbox run on; `mcp-deno-version.constant.spec.ts` keeps the two together. The npm package `deno` has
+ * specs of the sandbox run on; `test/support/mcp-deno-version.spec.ts` keeps the two together. The npm package `deno` has
  * no release 2.9.8, the pinned one: 2.9.9 is the next, so that is what the optional dependency installs.
  */
 export const mcpDenoVersions = {

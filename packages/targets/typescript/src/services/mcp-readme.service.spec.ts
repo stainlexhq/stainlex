@@ -5,6 +5,7 @@ import {
   buildMcpFileRequest,
   defaultMcpServer,
   withCredentialOptions,
+  withRequiredSettings,
 } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { McpInstallLinkService } from './mcp-install-link.service.js';
@@ -40,34 +41,59 @@ beforeAll(async () => {
 });
 
 describe('McpReadmeService (F31, D197, M9 task 755)', () => {
-  it('encodes the Cursor config from canonical JSON', async () => {
-    const link = findLink(
-      await buildReadme(model),
-      'cursor://anysphere.cursor-deeplink/mcp/install?',
-    );
-    const params = new URL(link).searchParams;
+  it('gives Cursor the configuration, and no link that a README may not hold', async () => {
+    const readme = await buildReadme(model);
+    const [, json = ''] = /```json\n([\s\S]*?)\n```/u.exec(readme) ?? [];
 
-    expect(params.get('name')).toBe('acme_api');
-    expect(Buffer.from(params.get('config') ?? '', 'base64').toString('utf8')).toBe(
-      '{"args":["-y","acme-mcp"],"command":"npx","env":{"ACME_API_KEY":"your-ACME_API_KEY","ACME_HOSTILE":"your-ACME_HOSTILE"}}',
-    );
+    expect(JSON.parse(json)).toEqual({
+      mcpServers: {
+        acme_api: {
+          command: 'npx',
+          args: ['-y', 'acme-mcp'],
+          env: { ACME_API_KEY: 'your-ACME_API_KEY', ACME_HOSTILE: 'your-ACME_HOSTILE' },
+        },
+      },
+    });
+    const [install = ''] = readme.split('## What it does');
+    const links = [...install.matchAll(/\]\(([^)]*)\)/gu)].map(([, link = '']) => link);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((link) => !link.startsWith('https://'))).toEqual([]);
   });
 
-  it('links VS Code directly', async () => {
-    const readme = await buildReadme(model);
-    const link = findLink(readme, 'vscode:mcp/install?');
-    const payload: unknown = JSON.parse(
-      decodeURIComponent(link.slice('vscode:mcp/install?'.length)),
-    );
+  it('links VS Code through its documented https redirect', async () => {
+    const link = findLink(await buildReadme(model), 'https://vscode.dev/redirect?');
+    const target = new URL(link).searchParams.get('url') ?? '';
 
-    expect(payload).toEqual({
+    expect(target.startsWith('vscode:mcp/install?')).toBe(true);
+    expect(JSON.parse(decodeURIComponent(target.slice('vscode:mcp/install?'.length)))).toEqual({
       name: 'acme_api',
       type: 'stdio',
       command: 'npx',
       args: ['-y', 'acme-mcp'],
       env: { ACME_API_KEY: 'your-ACME_API_KEY', ACME_HOSTILE: 'your-ACME_HOSTILE' },
     });
-    expect(readme).not.toContain('insiders.vscode.dev');
+  });
+
+  it('names every setting the server needs, in each way to install it', async () => {
+    const readme = await buildReadme(withRequiredSettings(model));
+    const [install = ''] = readme.split('## What it does');
+    const link = findLink(install, 'https://vscode.dev/redirect?');
+
+    expect(install).toContain('"ACME_ORG_ID": "your-ACME_ORG_ID"');
+    expect(install).toContain('"ACME_BASE_URL": "your-ACME_BASE_URL"');
+    expect(install).toContain('--env ACME_ORG_ID=your-ACME_ORG_ID --env ACME_BASE_URL=');
+    expect(install).toContain('`ACME_API_KEY`, `ACME_HOSTILE`, `ACME_ORG_ID`, `ACME_BASE_URL`.');
+    expect(decodeURIComponent(decodeURIComponent(link))).toContain('ACME_ORG_ID');
+    // It has a default, so nobody has to set it.
+    expect(install).not.toContain('ACME_REGION');
+  });
+
+  it('says what the bundle is, and that Deno comes with npm but not with the bundle', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain('`acme_api.mcpb`. It is self-signed');
+    expect(readme).toContain('It does not hold Deno');
+    expect(readme).toContain('npm installs Deno with the server');
   });
 
   it('adds the server to Claude Code under its Claude name', async () => {

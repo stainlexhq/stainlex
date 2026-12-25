@@ -26,8 +26,9 @@ describe('the SDK README (F31, M9 task 756)', () => {
     const withoutMcp = readmeFileService.build(model).content;
 
     expect(withMcp).toContain('## MCP Server');
-    expect(withMcp).toContain('cursor://anysphere.cursor-deeplink/mcp/install?');
-    expect(withMcp).toContain('(vscode:mcp/install?');
+    expect(withMcp).toContain('(https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F');
+    // GitHub and npm take links of any other scheme out of a README.
+    expect(withMcp).not.toMatch(/\]\((?:cursor|vscode):/u);
     expect(withMcp).toContain('https://www.npmjs.com/package/%40acme%2F%24%26-mcp');
     expect(withMcp.indexOf('## MCP Server')).toBeLessThan(withMcp.indexOf('## Installation'));
     expect(withoutMcp).not.toMatch(/mcp/iu);

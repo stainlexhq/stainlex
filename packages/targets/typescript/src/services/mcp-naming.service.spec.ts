@@ -71,12 +71,6 @@ describe('McpNamingService (F31, M9 task 742)', () => {
     );
   });
 
-  it('names the bundle after the server', () => {
-    expect(mcpNamingService.toBundleFileName('@stainless-api/sdk')).toBe(
-      'stainless_api_sdk_api.mcpb',
-    );
-  });
-
   it('lists each credential variable once, in client-option order', () => {
     const client = buildClient([
       ['token_secret', 'MUX_TOKEN_SECRET', CredentialRole.password],
@@ -90,6 +84,26 @@ describe('McpNamingService (F31, M9 task 742)', () => {
       'MUX_TOKEN_SECRET',
       'MUX_TOKEN_ID',
     ]);
+  });
+});
+
+describe('McpNamingService settings', () => {
+  it('lists each credential, what else is required and the base URL without a default, once', () => {
+    const client = buildClient([
+      ['token_id', 'MUX_TOKEN_ID', CredentialRole.username],
+      ['org_id', 'MUX_ORG_ID', null],
+      ['legacy_id', 'MUX_TOKEN_ID', CredentialRole.value],
+      ['region', null, null],
+    ]);
+    const listVariables = (source: typeof client): string[] =>
+      mcpNamingService.listSettings(source).map(({ environmentVariable }) => environmentVariable);
+
+    expect(
+      listVariables({ ...client, environments: [], environmentVariablePrefix: 'MUX' }),
+    ).toEqual(['MUX_TOKEN_ID', 'MUX_ORG_ID', 'MUX_BASE_URL']);
+    const options = client.options.map((option) => ({ ...option, isRequired: false }));
+    expect(listVariables({ ...client, options })).not.toContain('MUX_ORG_ID');
+    expect(listVariables({ ...client, options })).toContain('MUX_TOKEN_ID');
   });
 });
 

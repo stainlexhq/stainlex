@@ -18,7 +18,15 @@ export const docsToolDescription =
 
 /** The code tool's line in the README. */
 export const codeToolDescription =
-  '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox: install Deno, or point `DENO_PATH` at your own binary.';
+  '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.';
+
+/** What a host may say of the bundle's signature. */
+export const bundleStatement =
+  'It is self-signed: it proves no publisher, and a host or `mcpb verify` may call it not signed.';
+
+/** What the bundle leaves out. */
+export const bundleDenoStatement =
+  'It does not hold Deno, which the `execute` tool needs: install that too.';
 
 /** The text above the table of headers in the README's remote section. */
 export const remoteIntroduction =

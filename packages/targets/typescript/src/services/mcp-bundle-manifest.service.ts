@@ -2,10 +2,10 @@ import { mcpServerPackageDirectory } from '@stainlex/sdk-model';
 import { initialSdkVersion, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
-import type { ICredentialOption } from '../interfaces/i-credential-option.js';
 import type { IMcpbManifest, IMcpbUserConfigField } from '../interfaces/i-mcpb-manifest.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
 import type { McpNamingService } from './mcp-naming.service.js';
 import { toJson } from './to-json.function.js';
 
@@ -17,8 +17,9 @@ const denoPathField: IMcpbUserConfigField = {
   type: 'file',
   title: 'Deno path',
   description:
-    'The Deno binary that runs the code tool. Leave it empty to use the Deno installed with the server.',
+    'The Deno program that runs the code tool. Leave it empty to use the one this computer finds on its PATH.',
   required: false,
+  default: '',
   sensitive: false,
 };
 
@@ -28,14 +29,15 @@ const denoPathField: IMcpbUserConfigField = {
  * @remarks
  * The fields follow the public MCPB manifest specification, version 0.3 (`manifest_version`, `name`, `version`,
  * `description`, `author.name`, `server.{type,entry_point,mcp_config}`, and `user_config` with `type`, `title`,
- * `description`, `required` and `sensitive`). The server name comes from {@link McpNamingService}, so the bundle
- * is called what the client sees. Every credential variable is asked for once, whatever number of options reads it,
- * and the API's text is only ever a JSON value, which `JSON.stringify` escapes. The `build` script packs and signs
+ * `description`, `required`, `default` and `sensitive`). The server name comes from {@link McpNamingService}, so the bundle
+ * is called what the client sees. The user is asked for every credential and for what else the server needs
+ * (`McpNamingService.listSettings`). An optional field has an empty default, because a host otherwise passes the
+ * reference itself, `${user_config.X}`, as the value. The API's text is only ever a JSON value, which `JSON.stringify` escapes. The `build` script packs and signs
  * the bundle from this file.
  */
 export class McpBundleManifestService implements IMcpServerFileBuilder {
   /**
-   * @param mcpNamingService - names the server, and lists the credential options.
+   * @param mcpNamingService - names the server, and lists what it is told at start.
    */
   constructor(private readonly mcpNamingService: McpNamingService) {}
 
@@ -48,14 +50,9 @@ export class McpBundleManifestService implements IMcpServerFileBuilder {
   /** Builds the manifest. */
   private buildManifest({ model }: IMcpServerFileRequest): IMcpbManifest {
     const sdkPackageName = requirePackageName(model, typescriptTarget);
-    const credentialOptions = this.mcpNamingService
-      .listCredentialOptions(model.client)
-      .filter(
-        ({ environmentVariable }, index, all) =>
-          all.findIndex((other) => other.environmentVariable === environmentVariable) === index,
-      );
+    const settings = this.mcpNamingService.listSettings(model.client);
     const variables = [
-      ...credentialOptions.map(({ environmentVariable }) => environmentVariable),
+      ...settings.map(({ environmentVariable }) => environmentVariable),
       denoPathVariable,
     ];
     return {
@@ -77,24 +74,23 @@ export class McpBundleManifestService implements IMcpServerFileBuilder {
       },
       user_config: {
         ...Object.fromEntries(
-          credentialOptions.map((option) => [
-            option.environmentVariable,
-            this.toCredentialField(option),
-          ]),
+          settings.map((setting) => [setting.environmentVariable, this.toConfigField(setting)]),
         ),
         [denoPathVariable]: denoPathField,
       },
     };
   }
 
-  /** Maps a credential option to what the installer asks: its name, its description, masked. */
-  private toCredentialField(option: ICredentialOption): IMcpbUserConfigField {
+  /** Maps a setting to what the installer asks: its name and its description, masked for a credential. */
+  private toConfigField(setting: IMcpServerSetting): IMcpbUserConfigField {
+    const { name, description, isCredential, isRequired } = setting;
     return {
       type: 'string',
-      title: option.name,
-      description: option.description ?? option.name,
-      required: option.isRequired,
-      sensitive: true,
+      title: name,
+      description: description ?? name,
+      required: isRequired,
+      ...(isRequired ? {} : { default: '' }),
+      sensitive: isCredential,
     };
   }
 }

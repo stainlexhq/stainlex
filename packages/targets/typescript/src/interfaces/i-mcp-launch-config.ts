@@ -4,7 +4,7 @@ export interface IMcpLaunchConfig {
   command: string;
   /** Its arguments: `-y` and the package. */
   args: readonly string[];
-  /** The credential variables, each with a placeholder the user replaces. */
+  /** The variables of the server's settings, each with a placeholder the user replaces. */
   env: Readonly<Record<string, string>>;
 }
 
