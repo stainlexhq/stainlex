@@ -93,6 +93,22 @@ describe('McpNamingService (F31, M9 task 742)', () => {
   });
 });
 
+describe('McpNamingService credential headers', () => {
+  it.each([
+    ['MUX', 'token_id', 'x-mux-token-id'],
+    ['MY_API', 'api_key', 'x-my-api-api-key'],
+  ])('names the header of %s %s after the client prefix and the option', (prefix, name, header) => {
+    const client = {
+      // The variable does not start with the prefix, so the header is not taken from it.
+      ...buildClient([[name, 'OTHER_VARIABLE', CredentialRole.value]]),
+      environmentVariablePrefix: prefix,
+    };
+    const [option] = client.options;
+
+    expect(option && mcpNamingService.toCredentialHeader(client, option)).toBe(header);
+  });
+});
+
 describe('McpRuntimeFilesService', () => {
   it('writes the server name of the SDK package in place of its placeholder', async () => {
     const runtimeDirectory = mkdtempSync(join(tmpdir(), 'stainlex-mcp-name-'));

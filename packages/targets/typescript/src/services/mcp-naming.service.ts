@@ -1,4 +1,4 @@
-import type { IClientModel } from '@stainlex/sdk-model';
+import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
 import { mcpBundleExtension, mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
 
@@ -55,6 +55,23 @@ export class McpNamingService {
       credentialRole === null || environmentVariable === null ? [] : [environmentVariable],
     );
     return [...new Set(variables)];
+  }
+
+  /**
+   * Names the HTTP header a client sends one credential option in, for a server reached over HTTP (E-26).
+   *
+   * @param client - the client model, for its environment-variable prefix.
+   * @param option - the credential option.
+   * @returns `x-`, the prefix and the option's name, in kebab-case: `x-mux-token-id`.
+   * @remarks
+   * UNCONFIRMED: that the middle part is the client's prefix. E-26's one example would also fit the organisation's
+   * name or the option's own variable, `MUX_TOKEN_ID`.
+   */
+  toCredentialHeader(client: IClientModel, option: IClientOptionModel): string {
+    return ['x', client.environmentVariablePrefix, option.name]
+      .join('-')
+      .replaceAll('_', '-')
+      .toLowerCase();
   }
 
   /** Joins a package name's words with `_`, in lower case, and adds the suffix. */
