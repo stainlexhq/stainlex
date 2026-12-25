@@ -24,6 +24,7 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { convertToStainlessLayout } from '../../../../test/support/stainless-layout-of-acme.mjs';
 
 const importFixtures = fileURLToPath(new URL('../../../../test/fixtures/import/', import.meta.url));
 
@@ -76,14 +77,7 @@ describe('stainlex migrate', () => {
     counter += 1;
     const directory = join(temporaryRoot, `project-${String(counter)}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    // `migrate` previews a Stainless project, so the copy takes the Stainless names.
-    renameSync(join(directory, 'stainlex.yml'), join(directory, 'stainless.yml'));
-    renameSync(join(directory, '.stainlex'), join(directory, '.stainless'));
-    const workspacePath = join(directory, '.stainless', 'workspace.json');
-    writeFileSync(
-      workspacePath,
-      readFileSync(workspacePath, 'utf8').replace('../stainlex.yml', '../stainless.yml'),
-    );
+    convertToStainlessLayout(directory);
     const configPath = join(directory, 'stainless.yml');
     const config = readFileSync(configPath, 'utf8').replace(
       '\ntargets:\n',
