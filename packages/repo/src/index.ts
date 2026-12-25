@@ -122,3 +122,5 @@ export {
   hostedStainlessBotName,
   hostedStainlessIdentifiers,
 } from './constants/hosted-stainless-identifiers.constant.js';
+export type { IScaffoldCommit } from './interfaces/i-scaffold-commit.js';
+export { UserScaffoldService } from './services/user-scaffold.service.js';

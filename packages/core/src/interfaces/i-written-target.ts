@@ -1,3 +1,5 @@
+import type { IOwnedTargetOutput } from './i-owned-target-output.js';
+
 /**
  * One target the build wrote: its lint and test steps passed, or it declares none, and its files
  * replaced its output path.
@@ -25,12 +27,10 @@ export interface IWrittenTarget {
    */
   uncheckedReason: string | null;
   /**
-   * The scaffold files its writer produces (M20 D222), written now or kept because they or an
-   * equivalent exist, POSIX and relative to its output path, in path order. Under `--integrate`
-   * the generated commit protects each one after its first commit (M20 task 1543). Empty for an SDK
-   * target.
+   * What it wrote into the user's own tree, for a target with owned paths, so the generated commit
+   * protects the scaffold (M20 task 1543); `null` for an SDK target.
    */
-  scaffoldPaths: readonly string[];
+  ownedOutput: IOwnedTargetOutput | null;
   /**
    * Under `--integrate`, the branch its build was committed onto: `generated`, or `codegen/<B>`
    * under `--config-branch` (569-W). Absent for a target written to its output path.

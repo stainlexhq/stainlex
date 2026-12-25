@@ -7,6 +7,7 @@ import type {
 } from '@stainlex/repo';
 
 import type { IntegratedTreeCheckService } from '../services/integrated-tree-check.service.js';
+import type { ScaffoldCommitService } from '../services/scaffold-commit.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
 
 /**
@@ -20,6 +21,8 @@ export interface IIntegrationParts {
   productionCloneService: ProductionCloneService;
   /** Commits a built tree onto `generated`. */
   generatedCommitService: GeneratedCommitService;
+  /** Decides what a target's generated commit leaves to the user (M20 task 1552). */
+  scaffoldCommitService: ScaffoldCommitService;
   /**
    * Makes the merge chain that finds each clone's integrated branch and carries the generated
    * commits onto it (F37), with the conflict review on the given forge, or on the local host when

@@ -28,6 +28,7 @@ import { PythonCheckEnvironmentService } from './python-check-environment.servic
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
 import { TargetBuildService } from './target-build.service.js';
@@ -82,6 +83,7 @@ function createNonSdkTargetBuildService(
         checkCommandRunnerService,
         1_000,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(processes).mockServer,
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: processes,
@@ -184,7 +186,7 @@ describe('TargetBuildService with a target writer that has no language profile',
     expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
   });
 
-  it('names every scaffold file, written or kept, for the generated commit to protect', async () => {
+  it('names the owned paths and the scaffold files it wrote, for the generated commit', async () => {
     const outputPath = join(root, 'out', 'scaffolded');
     mkdirSync(outputPath, { recursive: true });
     writeFileSync(join(outputPath, 'site.config.ts'), 'mine\n');
@@ -219,8 +221,13 @@ describe('TargetBuildService with a target writer that has no language profile',
       new DiagnosticCollector(diagnosticCatalogue),
     );
 
-    expect(outcome.writtenTargets.map(({ scaffoldPaths }) => scaffoldPaths)).toEqual([
-      ['site.config.mjs', 'tsconfig.json'],
+    expect(outcome.writtenTargets.map(({ ownedOutput }) => ownedOutput)).toEqual([
+      {
+        ownedPaths: ['src/x/'],
+        scaffoldFiles: [
+          { path: 'tsconfig.json', content: '{}\n', scaffold: { presentWhenAnyOf: [] } },
+        ],
+      },
     ]);
     expect(existsSync(join(outputPath, 'site.config.mjs'))).toBe(false);
   });
