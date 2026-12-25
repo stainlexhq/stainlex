@@ -1,5 +1,6 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import { toPropertySnakeName } from '@stainlex/sdk-model';
 
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { FernAnnotationFindingService } from './fern-annotation-finding.service.js';
@@ -16,6 +17,9 @@ const idempotencyExtension = 'x-fern-idempotency-headers';
  * option is. One idempotency header is expressible, so the others are reported (P1).
  */
 export class FernClientRuleService {
+  /**
+   * @param findingService - raises the findings about Fern annotations.
+   */
   public constructor(private readonly findingService: FernAnnotationFindingService) {}
 
   /** `x-fern-global-headers`: each header is a string client option sent in that header. */
@@ -44,7 +48,7 @@ export class FernClientRuleService {
           ? { default: entry['x-fern-default'] }
           : {}),
       };
-      return [{ keyPath: ['client_settings', 'opts', this.toSnakeCase(name)], value: option }];
+      return [{ keyPath: ['client_settings', 'opts', toPropertySnakeName(name)], value: option }];
     });
   }
 
@@ -85,15 +89,7 @@ export class FernClientRuleService {
         ...(typeof settings['x-fern-env'] === 'string' ? { read_env: settings['x-fern-env'] } : {}),
         send_as_path_param: name,
       };
-      return { keyPath: ['client_settings', 'opts', this.toSnakeCase(name)], value: option };
+      return { keyPath: ['client_settings', 'opts', toPropertySnakeName(name)], value: option };
     });
-  }
-
-  /** `warehouseId` and `X-API-Version` as the snake_case option names client settings use. */
-  private toSnakeCase(name: string): string {
-    return name
-      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-      .replace(/[^A-Za-z0-9]+/g, '_')
-      .toLowerCase();
   }
 }

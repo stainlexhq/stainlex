@@ -49,6 +49,7 @@ export class FernAnnotationRulesService {
     this.rules = fernAnnotationSources.map((source) => this.toRule(source));
   }
 
+  /** One table row as the engine's rule, with its converter. */
   private toRule(source: IFernAnnotationSource): IAnnotationRule {
     const converter = this.converters.get(`${source.placement}:${source.extensionName}`);
     if (converter === undefined) {
@@ -62,6 +63,7 @@ export class FernAnnotationRulesService {
     };
   }
 
+  /** The converters of the rows on an operation. */
   private listOperationConverters(): readonly FernConverterEntry[] {
     const { operationRuleService, paginationRuleService } = this.parts;
     return [
@@ -90,6 +92,7 @@ export class FernAnnotationRulesService {
     ];
   }
 
+  /** The converters of the rows on the document that write client settings. */
   private listClientConverters(): readonly FernConverterEntry[] {
     const { clientRuleService } = this.parts;
     return [

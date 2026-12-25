@@ -4,7 +4,8 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IFernPaginationFields } from '../interfaces/i-fern-pagination-fields.js';
 import type { IFernPaginationShape } from '../interfaces/i-fern-pagination-shape.js';
-import type { ImportFindingService } from './import-finding.service.js';
+import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
+import { reportNoEquivalent, reportPartialMapping } from './import-finding.js';
 
 const paginationProperty = 'x-stainless-pagination-property';
 const paginationSource =
@@ -28,8 +29,6 @@ const fieldPath = /^\$(request|response)\.([A-Za-z0-9_-]+)$/;
  *   engine's shape dedup keeps one scheme (task 1514).
  */
 export class FernPaginationRuleService {
-  public constructor(private readonly findingService: ImportFindingService) {}
-
   /**
    * Converts one operation's `x-fern-pagination`.
    *
@@ -98,11 +97,13 @@ export class FernPaginationRuleService {
     return fields;
   }
 
+  /** The property name of a single-segment `$request.<name>` or `$response.<name>` path, or `null`. */
   private toProperty(path: string, side: 'request' | 'response'): string | null {
     const match = fieldPath.exec(path);
     return match !== null && match[1] === side ? (match[2] ?? null) : null;
   }
 
+  /** The scheme the fields make, or `null` (with the finding) when they make none. */
   private toScheme(
     fields: IFernPaginationFields,
     pointer: string,
@@ -175,40 +176,33 @@ export class FernPaginationRuleService {
     return null;
   }
 
+  /** Warns that the page size parameter has no F13 purpose. */
   private reportStep(step: string, pointer: string, collector: DiagnosticCollector): void {
-    this.findingService.partialMapping(
-      {
-        message: `The page size parameter \`${step}\` (\`step\`) has no F13 purpose and is not carried`,
-        file: null,
-        line: null,
-        specPointer: pointer,
-        source: paginationSource,
-        fix: null,
-      },
+    reportPartialMapping(
       collector,
+      `The page size parameter \`${step}\` (\`step\`) has no F13 purpose and is not carried (spec ${pointer})`,
+      importStandardFixes.partialMapping,
+      paginationSource,
     );
   }
 
+  /** The scheme, named from its type and fields so equal shapes share a name. */
   private build(type: string, request: IJsonObject, response: IJsonObject): IJsonObject {
     const names = Object.keys(request).concat(Object.keys(response));
     return { name: `fern_${type}_${names.join('_')}`, type, request, response };
   }
 
+  /** A schema fragment of a field with its pagination purpose. */
   private fragment(type: string, purpose: string): IJsonObject {
     return { type, [paginationProperty]: { purpose } };
   }
 
+  /** Reports that the pagination cannot be imported. */
   private refuse(why: string, pointer: string, collector: DiagnosticCollector): void {
-    this.findingService.noEquivalent(
-      {
-        message: `The pagination cannot be imported: ${why}, so the method is not paginated`,
-        file: null,
-        line: null,
-        specPointer: pointer,
-        source: paginationSource,
-        fix: 'Add a pagination scheme and `paginated` by hand (F13).',
-      },
-      collector,
-    );
+    reportNoEquivalent(collector, {
+      message: `The pagination cannot be imported: ${why}, so the method is not paginated (spec ${pointer})`,
+      fix: 'Add a pagination scheme and `paginated` by hand (F13).',
+      reason: paginationSource,
+    });
   }
 }

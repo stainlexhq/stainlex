@@ -3,7 +3,8 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IFernFragmentRequest } from '../interfaces/i-fern-fragment-request.js';
 import type { IFernTarget } from '../interfaces/i-fern-target.js';
-import type { ImportFindingService } from './import-finding.service.js';
+import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
+import { reportMissingValue, reportNoEquivalent } from './import-finding.js';
 
 const typescriptTarget = 'typescript';
 const pythonTarget = 'python';
@@ -23,8 +24,6 @@ const fernDocsSource =
  * on any other target has no key and is `Import/NoEquivalent`.
  */
 export class FernConfigFragmentService {
-  public constructor(private readonly findingService: ImportFindingService) {}
-
   /**
    * Builds the fragments.
    *
@@ -55,6 +54,7 @@ export class FernConfigFragmentService {
     ];
   }
 
+  /** One target's package name, repository, binary name and `keep_files`. */
   private toTargetFragments(
     target: IFernTarget,
     keepFiles: readonly string[],
@@ -76,36 +76,34 @@ export class FernConfigFragmentService {
     ];
   }
 
+  /** Reports a package name with no key, and a Python target with no import name. */
   private checkPackageName(
     target: IFernTarget,
     hasNameKey: boolean,
     configFile: string,
     collector: DiagnosticCollector,
   ): void {
-    const request = {
-      file: configFile,
-      line: null,
-      specPointer: null,
-      source: fernDocsSource,
-      fix: null,
-    };
+    const site = { file: configFile, line: null };
     if (target.packageName !== null && !hasNameKey) {
-      this.findingService.noEquivalent(
-        {
-          ...request,
-          message: `The ${target.target} package name \`${target.packageName}\` has no stainlex key and is not imported`,
-        },
+      reportNoEquivalent(
         collector,
+        {
+          message: `The ${target.target} package name \`${target.packageName}\` has no stainlex key and is not imported`,
+          fix: importStandardFixes.noEquivalent,
+          reason: fernDocsSource,
+        },
+        site,
       );
     }
     if (target.packageName === null && target.target === pythonTarget) {
-      this.findingService.missingValue(
-        {
-          ...request,
-          message: 'The python target names no package, and the spec cannot supply one',
-          fix: 'Add `targets.python.project_name` (the pip name) to stainlex.yml.',
-        },
+      reportMissingValue(
         collector,
+        {
+          message: 'The python target names no package, and the spec cannot supply the import name',
+          fix: 'Add `targets.python.package_name` (the import name) to stainlex.yml; Fern never names it.',
+          reason: fernDocsSource,
+        },
+        site,
       );
     }
   }

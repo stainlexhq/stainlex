@@ -1,17 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import {
-  type IJsonObject,
-  isJsonObject,
-  isJsonValue,
-  type ITransformConfig,
-  type IWorkspaceFile,
-  stainlexWorkspaceFileName,
-  toPosixPath,
-} from '@stainlex/config';
+import { type IWorkspaceFile, stainlexWorkspaceFileName, toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
-import type { IParsedYaml } from '@stainlex/source-positions';
 
 import {
   apisDirectoryName,
@@ -23,19 +14,19 @@ import {
   stainlexConfigFileName,
 } from '../constants/fern-project.constant.js';
 import { ImportSource } from '../enums/import-source.enum.js';
+import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { IFernConfigImporterParts } from '../interfaces/i-fern-config-importer-parts.js';
 import type { IFernLoadedSpec } from '../interfaces/i-fern-loaded-spec.js';
-import type { IFernOverlayRequest } from '../interfaces/i-fern-overlay-request.js';
 import type { IFernPlanInputs } from '../interfaces/i-fern-plan-inputs.js';
 import type { IFernSpecLoadRequest } from '../interfaces/i-fern-spec-load-request.js';
 import type { IFernProject } from '../interfaces/i-fern-project.js';
-import type { IFernSpecSource } from '../interfaces/i-fern-spec-source.js';
 import type { IImportChecklistItem } from '../interfaces/i-import-checklist-item.js';
 import type { IImportContext } from '../interfaces/i-import-context.js';
 import type { IImportDetectRequest } from '../interfaces/i-import-detect-request.js';
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
 import type { IConfigImporter } from '../ports/config-importer.port.js';
+import { reportPartialMappingAt } from './import-finding.js';
 
 /**
  * Imports a Fern project into `stainlex.yml` (M19 task 1517, from-fern �1��3).
@@ -57,6 +48,9 @@ export class FernConfigImporter implements IConfigImporter {
   /** The source this adapter imports. */
   public readonly source = ImportSource.fern;
 
+  /**
+   * @param parts - the readers, mappers, engine and translators the import runs through.
+   */
   public constructor(private readonly parts: IFernConfigImporterParts) {}
 
   /** @inheritdoc */
@@ -105,23 +99,39 @@ export class FernConfigImporter implements IConfigImporter {
     if (loadedSpec === null) {
       return this.toEmptyPlan(configPath);
     }
-    const { loaded, transforms } = loadedSpec;
+    const fragments = await this.toFragments(project, context, loadedSpec, collector);
+    return this.toPlan(
+      match,
+      project,
+      { specPath, configPath, fragments, guess: loadedSpec.guess },
+      collector,
+    );
+  }
+
+  /** The keys mapped from Fern: the annotations, then the config files and the ignore files. */
+  private async toFragments(
+    project: IFernProject,
+    context: IImportContext,
+    loadedSpec: IFernLoadedSpec,
+    collector: DiagnosticCollector,
+  ): Promise<readonly IConfigFragment[]> {
+    this.reportOrganization(project, context, collector);
+    const { spec, transforms } = loadedSpec;
     const annotations = this.parts.specAnnotationConversionService.convert(
       {
-        document: loaded.spec.bundledDocument,
-        positions: loaded.spec.positions,
+        document: spec.bundledDocument,
+        positions: spec.positions,
         rules: this.parts.annotationRules,
       },
       collector,
     );
-    const fragments = [
+    return [
       ...annotations,
       ...this.parts.fernConfigFragmentService.toFragments(
         { project, transforms, keepFilesByTarget: await this.readKeepFiles(project, collector) },
         collector,
       ),
     ];
-    return this.toPlan(match, project, { specPath, configPath, fragments, loaded }, collector);
   }
 
   /** The spec loaded through the project's overrides and overlays, with the transforms they became; `null` when it did not load. */
@@ -130,36 +140,58 @@ export class FernConfigImporter implements IConfigImporter {
     collector: DiagnosticCollector,
   ): Promise<IFernLoadedSpec | null> {
     const { project, context } = request;
-    const overrides = this.readOverrides(request.specSource, request.rootDirectory, collector);
-    const overridden = await this.parts.importSpecGuessService.loadSpec(
-      {
-        specPath: request.specPath,
-        transforms: overrides.map((transform) => this.toTransformConfig(transform)),
-      },
+    const overrides = this.parts.fernSpecTransformService.readOverrides(
+      request.specSource,
+      request.rootDirectory,
       collector,
     );
+    const { importSpecGuessService } = this.parts;
+    const overridden = await importSpecGuessService.load(request.specPath, overrides, collector);
     if (overridden === null) {
       return null;
     }
-    const overlays = this.readOverlays(
+    const overlays = this.parts.fernSpecTransformService.readOverlays(
       { specSource: request.specSource, rootDirectory: request.rootDirectory },
       overridden.bundledDocument,
       collector,
     );
     const transforms = [...overrides, ...overlays];
-    const loaded = await this.parts.importSpecGuessService.guess(
+    const spec = await importSpecGuessService.load(request.specPath, transforms, collector);
+    if (spec === null) {
+      return null;
+    }
+    const guess = importSpecGuessService.guess(
       {
-        specPath: request.specPath,
+        spec,
         organizationName: context.org ?? project.organization,
         targets:
           project.targets.length > 0
             ? project.targets.map(({ target }) => target)
             : context.targets,
-        transforms: transforms.map((transform) => this.toTransformConfig(transform)),
       },
       collector,
     );
-    return loaded === null ? null : { loaded, transforms };
+    return { spec, guess, transforms };
+  }
+
+  /** `organization.name` copies Fern's slug, which may differ from the display name (from-fern �2). */
+  private reportOrganization(
+    project: IFernProject,
+    context: IImportContext,
+    collector: DiagnosticCollector,
+  ): void {
+    if (project.organization !== null && context.org === null) {
+      reportPartialMappingAt(
+        collector,
+        {
+          message: `organization.name is Fern's organization slug \`${project.organization}\`, which may differ from the display name`,
+          fix: 'Check organization.name in stainlex.yml, or pass `--org`.',
+          reason:
+            'Fern fern.config.json (https://buildwithfern.com/learn/sdks/current/overview/project-structure, retrieved 2026-12-24)',
+        },
+        { file: project.configFile, line: null },
+      );
+    }
   }
 
   /** The plan of an import that stopped on a finding: it writes nothing. */
@@ -171,82 +203,6 @@ export class FernConfigImporter implements IConfigImporter {
       workspaceFilePath: null,
       fileChanges: [],
       checklist: [],
-    };
-  }
-
-  /** The spec's override files, as `merge` transforms at `$`, in the order Fern applies them. */
-  private readOverrides(
-    spec: IFernSpecSource | undefined,
-    rootDirectory: string,
-    collector: DiagnosticCollector,
-  ): readonly IJsonObject[] {
-    return (spec?.overrides ?? []).flatMap((path) => {
-      const override = this.parseFile(path, collector);
-      const displayPath = toPosixPath(relative(rootDirectory, path));
-      const value = override !== null && isJsonValue(override.data) ? override.data : null;
-      return value === null || !isJsonObject(value)
-        ? []
-        : [{ command: 'merge', reason: displayPath, args: { target: '$', value } }];
-    });
-  }
-
-  /**
-   * The spec's overlay files, as transforms; Fern applies them after the overrides
-   * (https://buildwithfern.com/learn/api-definitions/openapi/overlays, retrieved 2026-12-24), so
-   * their targets are read against the spec with the overrides applied.
-   */
-  private readOverlays(
-    request: IFernOverlayRequest,
-    spec: IJsonObject,
-    collector: DiagnosticCollector,
-  ): readonly IJsonObject[] {
-    return (request.specSource?.overlays ?? []).flatMap((path) => {
-      const overlay = this.parseFile(path, collector);
-      return overlay === null
-        ? []
-        : this.parts.overlayTransformService.translate(
-            {
-              overlay,
-              displayPath: toPosixPath(relative(request.rootDirectory, path)),
-              spec,
-            },
-            collector,
-          );
-    });
-  }
-
-  /** A YAML or JSON file parsed with positions, or `null` (with `Import/MissingValue`) when it is absent. */
-  private parseFile(path: string, collector: DiagnosticCollector): IParsedYaml | null {
-    if (!existsSync(path)) {
-      this.parts.importFindingService.missingValue(
-        {
-          message: `The override or overlay file ${path} does not exist`,
-          file: path,
-          line: null,
-          specPointer: null,
-          source:
-            'Fern overrides and overlays (https://buildwithfern.com/learn/api-definitions/openapi/overrides, retrieved 2026-12-24)',
-          fix: 'Restore the file, or remove it from the Fern config, and re-run.',
-        },
-        collector,
-      );
-      return null;
-    }
-    return this.parts.yamlSourceService.parse(
-      path,
-      new TextEncoder().encode(readFileSync(path, 'utf8')),
-    );
-  }
-
-  /** The loader's typed form of a transform entry this importer wrote or translated. */
-  private toTransformConfig(entry: IJsonObject): ITransformConfig {
-    const { command, reason, args } = entry;
-    return {
-      command: typeof command === 'string' ? command : undefined,
-      reason: typeof reason === 'string' ? reason : undefined,
-      args: isJsonObject(args)
-        ? { target: typeof args.target === 'string' ? args.target : undefined, value: args.value }
-        : undefined,
     };
   }
 
@@ -275,15 +231,16 @@ export class FernConfigImporter implements IConfigImporter {
     return new Map(entries);
   }
 
+  /** The plan: `stainlex.yml` merged over the guess, the workspace file and the checklist. */
   private toPlan(
     match: IImportSourceMatch,
     project: IFernProject,
     inputs: IFernPlanInputs,
     collector: DiagnosticCollector,
   ): IImportPlan {
-    const { configPath, specPath, fragments, loaded } = inputs;
+    const { configPath, specPath, fragments, guess } = inputs;
     const text = this.parts.importedConfigMergeService.merge(
-      { guess: loaded.guess, mappedFragments: fragments, specPath },
+      { guess, mappedFragments: fragments, specPath },
       collector,
     );
     const workspaceFilePath = toPosixPath(join(match.rootDirectory, stainlexWorkspaceFileName));

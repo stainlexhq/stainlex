@@ -21,8 +21,15 @@ import type { IFernFileLocation } from '../interfaces/i-fern-file-location.js';
 import type { IFernProject } from '../interfaces/i-fern-project.js';
 import type { IFernProjectReadParts } from '../interfaces/i-fern-project-read-parts.js';
 import type { IImportContext } from '../interfaces/i-import-context.js';
-import type { IImportFindingRequest } from '../interfaces/i-import-finding-request.js';
 import type { IImportSourceMatch } from '../interfaces/i-import-source-match.js';
+import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
+import {
+  reportMissingValue,
+  reportMultipleApis,
+  reportNoEquivalent,
+  reportNotImportedAt,
+  reportUnsupportedSourceFormat,
+} from './import-finding.js';
 
 const fernProjectSource =
   'Fern project structure (https://buildwithfern.com/learn/sdks/current/overview/project-structure, retrieved 2026-12-24)';
@@ -38,6 +45,9 @@ const fernProjectSource =
  *   are findings, never keys (P1). The files are never changed.
  */
 export class FernProjectReaderService {
+  /**
+   * @param parts - the file readers, the mapper and the YAML parser.
+   */
   public constructor(private readonly parts: IFernProjectReadParts) {}
 
   /**
@@ -73,14 +83,14 @@ export class FernProjectReaderService {
       parts.project.specs.length === 0 &&
       existsSync(join(configDirectory, definitionDirectoryName))
     ) {
-      this.parts.importFindingService.unsupportedSourceFormat(
-        this.at(
-          parts.file,
-          `The API is a Fern Definition (\`${definitionDirectoryName}/\`), not OpenAPI`,
-          fernProjectSource,
-          `Run \`${fernExportCommand}\`, then re-run with \`--spec\`.`,
-        ),
+      reportUnsupportedSourceFormat(
         collector,
+        {
+          message: `The API is a Fern Definition (\`${definitionDirectoryName}/\`), not OpenAPI`,
+          fix: `Run \`${fernExportCommand}\`, then re-run with \`--spec\`.`,
+          reason: fernProjectSource,
+        },
+        { file: parts.file, line: null },
       );
     }
     return { ...parts.project, organization: configJson.organization };
@@ -96,32 +106,33 @@ export class FernProjectReaderService {
     const names = match.apiNames;
     const named = context.apiName;
     if (named !== null && !names.includes(named)) {
-      this.parts.importFindingService.multipleApis(
-        this.at(
-          file,
-          `The project has no API named \`${named}\` (it has ${names.length === 0 ? 'none' : names.join(', ')})`,
-          fernProjectSource,
-          null,
-        ),
+      reportMultipleApis(
         collector,
+        {
+          message: `The project has no API named \`${named}\` (it has ${names.length === 0 ? 'none' : names.join(', ')})`,
+          fix: importStandardFixes.multipleApis,
+          reason: fernProjectSource,
+        },
+        { file, line: null },
       );
       return undefined;
     }
     if (named === null && names.length > 1) {
-      this.parts.importFindingService.multipleApis(
-        this.at(
-          file,
-          `The project holds ${String(names.length)} APIs (${names.join(', ')})`,
-          fernProjectSource,
-          null,
-        ),
+      reportMultipleApis(
         collector,
+        {
+          message: `The project holds ${String(names.length)} APIs (${names.join(', ')})`,
+          fix: importStandardFixes.multipleApis,
+          reason: fernProjectSource,
+        },
+        { file, line: null },
       );
       return undefined;
     }
     return named ?? names[0] ?? null;
   }
 
+  /** Notes the CLI version pin and `docs.yml`. */
   private reportRootFiles(
     fernDirectory: string,
     configJsonPath: string,
@@ -129,26 +140,27 @@ export class FernProjectReaderService {
     collector: DiagnosticCollector,
   ): void {
     if (version !== null) {
-      this.parts.importFindingService.notImported(
-        this.at(
-          configJsonPath,
-          `The pinned Fern CLI version ${version} pins Fern, not stainlex; stainlex pins its own generator version in the workspace file`,
-          fernProjectSource,
-          null,
-        ),
+      reportNotImportedAt(
         collector,
+        {
+          message: `The pinned Fern CLI version ${version} pins Fern, not stainlex; stainlex pins its own generator version in the workspace file`,
+          fix: importStandardFixes.notImported,
+          reason: fernProjectSource,
+        },
+        { file: configJsonPath, line: null },
       );
     }
     const docsPath = join(fernDirectory, fernDocsFileName);
     if (existsSync(docsPath)) {
-      this.parts.importFindingService.notImported(
-        this.at(
-          toPosixPath(docsPath),
-          'docs.yml and the pages it lists are a Fern docs site, which belongs to the docs track (F45)',
-          fernProjectSource,
-          null,
-        ),
+      reportNotImportedAt(
         collector,
+        {
+          message:
+            'docs.yml and the pages it lists are a Fern docs site, which belongs to the docs track (F45)',
+          fix: importStandardFixes.notImported,
+          reason: fernProjectSource,
+        },
+        { file: toPosixPath(docsPath), line: null },
       );
     }
   }
@@ -164,14 +176,14 @@ export class FernProjectReaderService {
     const path = isSdkConfig ? sdkConfigPath : generatorsPath;
     const file = toPosixPath(path);
     if (!existsSync(path)) {
-      this.parts.importFindingService.missingValue(
-        this.at(
-          toPosixPath(configDirectory),
-          `The directory has neither ${sdkConfigFileName} nor ${generatorsFileName}`,
-          fernProjectSource,
-          `Add a ${generatorsFileName} naming the spec and the generators.`,
-        ),
+      reportMissingValue(
         collector,
+        {
+          message: `The directory has neither ${sdkConfigFileName} nor ${generatorsFileName}`,
+          fix: `Add a ${generatorsFileName} naming the spec and the generators.`,
+          reason: fernProjectSource,
+        },
+        { file: toPosixPath(configDirectory), line: null },
       );
       return null;
     }
@@ -192,6 +204,7 @@ export class FernProjectReaderService {
     };
   }
 
+  /** Reports the top-level keys of the config file that no stainlex key holds. */
   private reportUnreadKeys(
     root: IJsonObject,
     isSdkConfig: boolean,
@@ -201,27 +214,28 @@ export class FernProjectReaderService {
     const present = (key: string): boolean => Object.hasOwn(root, key);
     const notImported = isSdkConfig ? sdkConfigKeysNotImported : generatorsKeysNotImported;
     for (const [key, why] of notImported.filter(([key]) => present(key))) {
-      this.parts.importFindingService.notImported(
-        this.at(file, `\`${key}\` is not imported: ${why}`, fernProjectSource, null),
+      reportNotImportedAt(
         collector,
+        {
+          message: `\`${key}\` is not imported: ${why}`,
+          fix: importStandardFixes.notImported,
+          reason: fernProjectSource,
+        },
+        { file, line: null },
       );
     }
     for (const [key, why] of (isSdkConfig ? [] : generatorsKeysNoEquivalent).filter(([key]) =>
       present(key),
     )) {
-      this.parts.importFindingService.noEquivalent(
-        this.at(file, `\`${key}\`: ${why}`, fernProjectSource, null),
+      reportNoEquivalent(
         collector,
+        {
+          message: `\`${key}\`: ${why}`,
+          fix: importStandardFixes.noEquivalent,
+          reason: fernProjectSource,
+        },
+        { file, line: null },
       );
     }
-  }
-
-  private at(
-    file: string,
-    message: string,
-    source: string,
-    fix: string | null,
-  ): IImportFindingRequest {
-    return { message, file, line: null, specPointer: null, source, fix };
   }
 }

@@ -4,6 +4,7 @@ import { toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import {
+  cliBinaryNameKey,
   fernExportCommand,
   sdkConfigOpenapiTypes,
   sdkConfigTargetLanguages,
@@ -18,15 +19,23 @@ import type { IFernSdkConfigSpec } from '../interfaces/i-fern-sdk-config-spec.js
 import type { IFernSdkConfigTarget } from '../interfaces/i-fern-sdk-config-target.js';
 import type { IFernSpecSource } from '../interfaces/i-fern-spec-source.js';
 import type { IFernTarget } from '../interfaces/i-fern-target.js';
-import type { IImportFindingRequest } from '../interfaces/i-import-finding-request.js';
 import type { FernGeneratorMapperService } from './fern-generator-mapper.service.js';
-import type { ImportFindingService } from './import-finding.service.js';
+import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
+import {
+  reportMultipleApis,
+  reportNoEquivalent,
+  reportPartialMappingAt,
+  reportSpecNotLocal,
+  reportUnsupportedSourceFormat,
+} from './import-finding.js';
 
 const generatorsReference =
   'Fern generators.yml reference (https://buildwithfern.com/learn/sdks/legacy/reference/generators-yml, retrieved 2026-12-24)';
 const sdkConfigReference =
   'Fern sdk-config reference (https://buildwithfern.com/learn/sdks/reference/sdk-config, retrieved 2026-12-24)';
 const cliTarget = 'cli';
+const cliGeneratorReference =
+  'Fern CLI generator quickstart (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25)';
 
 /**
  * Maps the content of `generators.yml` or `sdk-config.yml` to specs, targets and reviewers (M19
@@ -41,10 +50,10 @@ const cliTarget = 'cli';
  *   name, a repository, a CLI binary name and the release reviewers.
  */
 export class FernProjectMapperService {
-  public constructor(
-    private readonly findingService: ImportFindingService,
-    private readonly generatorMapperService: FernGeneratorMapperService,
-  ) {}
+  /**
+   * @param generatorMapperService - maps the generators of `generators.yml`.
+   */
+  public constructor(private readonly generatorMapperService: FernGeneratorMapperService) {}
 
   /**
    * Maps `generators.yml`.
@@ -101,50 +110,40 @@ export class FernProjectMapperService {
     };
   }
 
-  private request(
-    message: string,
-    location: IFernFileLocation,
-    line: number | null,
-    source: string,
-  ): IImportFindingRequest {
-    return { message, file: location.file, line, specPointer: null, source, fix: null };
-  }
-
+  /** One `api.specs[]` entry as a spec source, or none with the finding. */
   private toGeneratorsSpec(
     spec: IFernGeneratorsSpec,
     location: IFernFileLocation,
     collector: DiagnosticCollector,
   ): readonly IFernSpecSource[] {
     if (spec.unsupportedKey !== null) {
-      this.findingService.unsupportedSourceFormat(
-        {
-          ...this.request(
-            `A \`${spec.unsupportedKey}\` spec is not OpenAPI, and stainlex reads OpenAPI only`,
-            location,
-            null,
-            generatorsReference,
-          ),
-          fix: `Export the API to OpenAPI (for a Fern Definition: \`${fernExportCommand}\`) and re-run.`,
-        },
+      reportUnsupportedSourceFormat(
         collector,
+        {
+          message: `A \`${spec.unsupportedKey}\` spec is not OpenAPI, and stainlex reads OpenAPI only`,
+          fix: `Export the API to OpenAPI (for a Fern Definition: \`${fernExportCommand}\`) and re-run.`,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: null },
       );
       return [];
     }
     if (spec.isOpenapiRemote || spec.openapi === null) {
-      this.findingService.specNotLocal(
-        this.request(
-          'The spec is a `git` source, not a local file',
-          location,
-          null,
-          generatorsReference,
-        ),
+      reportSpecNotLocal(
         collector,
+        {
+          message: 'The spec is a `git` source, not a local file',
+          fix: importStandardFixes.specNotLocal,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: null },
       );
       return [];
     }
     return [this.toSpecSource(spec.openapi, spec.overrides, spec.overlays, location)];
   }
 
+  /** One `source.specs[]` entry as a spec source, or none with the finding. */
   private toSdkConfigSpec(
     spec: IFernSdkConfigSpec,
     location: IFernFileLocation,
@@ -152,35 +151,33 @@ export class FernProjectMapperService {
   ): readonly IFernSpecSource[] {
     const isOpenapi = spec.type !== null && sdkConfigOpenapiTypes.includes(spec.type);
     if (!isOpenapi) {
-      this.findingService.unsupportedSourceFormat(
-        {
-          ...this.request(
-            `A \`${spec.type ?? 'typeless'}\` spec is not OpenAPI, and stainlex reads OpenAPI only`,
-            location,
-            null,
-            sdkConfigReference,
-          ),
-          fix: `Export the API to OpenAPI (for a Fern Definition: \`${fernExportCommand}\`) and re-run.`,
-        },
+      reportUnsupportedSourceFormat(
         collector,
+        {
+          message: `A \`${spec.type ?? 'typeless'}\` spec is not OpenAPI, and stainlex reads OpenAPI only`,
+          fix: `Export the API to OpenAPI (for a Fern Definition: \`${fernExportCommand}\`) and re-run.`,
+          reason: sdkConfigReference,
+        },
+        { file: location.file, line: null },
       );
       return [];
     }
     if (spec.path === null) {
-      this.findingService.specNotLocal(
-        this.request(
-          `The spec is hosted at ${spec.url ?? 'an unnamed url'}`,
-          location,
-          null,
-          sdkConfigReference,
-        ),
+      reportSpecNotLocal(
         collector,
+        {
+          message: `The spec is hosted at ${spec.url ?? 'an unnamed url'}`,
+          fix: importStandardFixes.specNotLocal,
+          reason: sdkConfigReference,
+        },
+        { file: location.file, line: null },
       );
       return [];
     }
     return [this.toSpecSource(spec.path, spec.overrides, spec.overlays, location)];
   }
 
+  /** A spec and its override and overlay files, resolved against the file's directory. */
   private toSpecSource(
     path: string,
     overrides: readonly string[],
@@ -203,14 +200,14 @@ export class FernProjectMapperService {
     collector: DiagnosticCollector,
   ): readonly IFernSpecSource[] {
     for (const extra of specs.slice(1)) {
-      this.findingService.multipleApis(
-        this.request(
-          `The file lists more than one spec, and \`${extra.path ?? ''}\` is not imported`,
-          location,
-          null,
-          'Fern combined SDKs (from-fern §2 "Cannot map")',
-        ),
+      reportMultipleApis(
         collector,
+        {
+          message: `The file lists more than one spec, and \`${extra.path ?? ''}\` is not imported`,
+          fix: importStandardFixes.multipleApis,
+          reason: 'Fern combined SDKs (from-fern §2 "Cannot map")',
+        },
+        { file: location.file, line: null },
       );
     }
     return specs.slice(0, 1);
@@ -225,14 +222,14 @@ export class FernProjectMapperService {
     const kept: IFernTarget[] = [];
     for (const target of targets) {
       if (kept.some(({ target: name }) => name === target.target)) {
-        this.findingService.partialMapping(
-          this.request(
-            `A second ${target.target} generator is not imported; a config holds one ${target.target} target`,
-            location,
-            null,
-            generatorsReference,
-          ),
+        reportPartialMappingAt(
           collector,
+          {
+            message: `A second ${target.target} generator is not imported; a config holds one ${target.target} target`,
+            fix: importStandardFixes.partialMapping,
+            reason: generatorsReference,
+          },
+          { file: location.file, line: null },
         );
       } else {
         kept.push(target);
@@ -244,37 +241,29 @@ export class FernProjectMapperService {
   /** Why a target language has no stainlex target; the MCP server is a TypeScript option. */
   private describeUnmappedLanguage(language: string): string {
     const mcpNote =
-      language === 'mcp'
-        ? '; the MCP server is targets.typescript.options.mcp_server, and its tool settings (`mergedTools`, `customTools`) have no stainlex key'
-        : '';
+      language === 'mcp' ? '; the MCP server is targets.typescript.options.mcp_server' : '';
     return `The \`${language}\` target has no stainlex target${mcpNote}`;
   }
 
+  /** One `targets[]` entry as a target, or none with the finding. */
   private toSdkConfigTarget(
     target: IFernSdkConfigTarget,
     file: IFernSdkConfigFile,
     location: IFernFileLocation,
     collector: DiagnosticCollector,
   ): readonly IFernTarget[] {
+    this.reportGeneration(target, location, collector);
     if (!sdkConfigTargetLanguages.includes(target.language)) {
-      this.findingService.noEquivalent(
-        this.request(
-          this.describeUnmappedLanguage(target.language),
-          location,
-          target.line,
-          sdkConfigReference,
-        ),
+      reportNoEquivalent(
         collector,
+        {
+          message: this.describeUnmappedLanguage(target.language),
+          fix: importStandardFixes.noEquivalent,
+          reason: sdkConfigReference,
+        },
+        { file: location.file, line: target.line },
       );
       return [];
-    }
-    if (target.language === cliTarget) {
-      this.generatorMapperService.reportRustCli(
-        location,
-        target.line,
-        sdkConfigReference,
-        collector,
-      );
     }
     const output = target.output ?? file.output;
     return [
@@ -284,9 +273,53 @@ export class FernProjectMapperService {
         registry: null,
         outputPath: this.toFilesPath(output, location),
         productionRepo: output?.githubRepository ?? null,
-        binaryName: null,
+        binaryName: this.readBinaryName(target),
       },
     ];
+  }
+
+  /** A CLI target's `generation.binaryName`; no other target has one. */
+  private readBinaryName(target: IFernSdkConfigTarget): string | null {
+    const binaryName = target.generation[cliBinaryNameKey];
+    return target.language === cliTarget && typeof binaryName === 'string' && binaryName !== ''
+      ? binaryName
+      : null;
+  }
+
+  /**
+   * The findings about a target's `generation` block: its keys have no stainlex key (the CLI's
+   * `binaryName` apart), and a CLI target writes a Rust project where stainlex generates Go.
+   */
+  private reportGeneration(
+    target: IFernSdkConfigTarget,
+    location: IFernFileLocation,
+    collector: DiagnosticCollector,
+  ): void {
+    const site = { file: location.file, line: target.line };
+    const unmapped = Object.keys(target.generation).filter((key) => key !== cliBinaryNameKey);
+    if (unmapped.length > 0) {
+      reportNoEquivalent(
+        collector,
+        {
+          message: `The ${target.language} target's generation keys ${unmapped.map((key) => `\`${key}\``).join(', ')} have no stainlex key`,
+          fix: importStandardFixes.noEquivalent,
+          reason: sdkConfigReference,
+        },
+        site,
+      );
+    }
+    if (target.language === cliTarget) {
+      reportNoEquivalent(
+        collector,
+        {
+          message:
+            "Fern's CLI generator writes a Rust project; the stainlex CLI target generates Go, so the CLI becomes Go",
+          fix: importStandardFixes.noEquivalent,
+          reason: cliGeneratorReference,
+        },
+        site,
+      );
+    }
   }
 
   /** Where `delivery: files` writes the SDK on this machine, absolute and POSIX, or `null`. */

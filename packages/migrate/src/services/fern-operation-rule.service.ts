@@ -22,6 +22,9 @@ const exampleDroppedKeys = ['headers', 'response', 'code-samples'];
  * is reported, never written (P1).
  */
 export class FernOperationRuleService {
+  /**
+   * @param findingService - raises the findings about Fern annotations.
+   */
   public constructor(private readonly findingService: FernAnnotationFindingService) {}
 
   /** `x-fern-streaming`: `true` is JSON lines; an object is SSE or JSON switched by `stream-condition`. */
@@ -55,18 +58,40 @@ export class FernOperationRuleService {
   }
 
   /** `x-fern-ignore: true` on an operation leaves the endpoint out of the SDK (F6 `unspecified_endpoints`). */
-  public convertIgnore(value: JsonValue, pointer: string): readonly IConfigFragment[] {
+  public convertIgnore(
+    value: JsonValue,
+    pointer: string,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
     const endpoint = this.toEndpoint(pointer);
-    return value === true && endpoint !== null
-      ? [{ keyPath: ['unspecified_endpoints'], value: [endpoint] }]
-      : [];
+    if (value !== true) {
+      if (value !== false) {
+        this.findingService.partialMapping(
+          '`x-fern-ignore` is not `true` or `false`, so the endpoint is not left out',
+          { extension: 'x-fern-ignore', pointer },
+          collector,
+        );
+      }
+      return [];
+    }
+    return endpoint === null ? [] : [{ keyPath: ['unspecified_endpoints'], value: [endpoint] }];
   }
 
   /** `x-fern-retries: {disabled: true}` sets the method's retries to 0. */
-  public convertRetries(value: JsonValue): readonly IConfigFragment[] {
-    return isJsonObject(value) && value.disabled === true
-      ? [this.method('default_request_options', { max_retries: 0 })]
-      : [];
+  public convertRetries(
+    value: JsonValue,
+    pointer: string,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    if (isJsonObject(value) && value.disabled === true) {
+      return [this.method('default_request_options', { max_retries: 0 })];
+    }
+    this.findingService.partialMapping(
+      '`x-fern-retries` without `disabled: true` has no retry key to write and is not carried',
+      { extension: 'x-fern-retries', pointer },
+      collector,
+    );
+    return [];
   }
 
   /** `deprecated` carries over, with its message; the other availabilities are docs badges. */
@@ -85,13 +110,14 @@ export class FernOperationRuleService {
         ),
       ];
     }
-    if (typeof status === 'string' && fernBadgeAvailabilities.includes(status)) {
-      this.findingService.notImported(
-        `The availability \`${status}\` is a docs badge with no stainlex meaning`,
-        { extension: 'x-fern-availability', pointer },
-        collector,
-      );
-    }
+    const isBadge = typeof status === 'string' && fernBadgeAvailabilities.includes(status);
+    this.findingService[isBadge ? 'notImported' : 'partialMapping'](
+      isBadge
+        ? `The availability \`${String(status)}\` is a docs badge with no stainlex meaning`
+        : 'The availability is not one Fern documents, so it is not carried',
+      { extension: 'x-fern-availability', pointer },
+      collector,
+    );
     return [];
   }
 
@@ -137,6 +163,7 @@ export class FernOperationRuleService {
     return this.convertMcp('description', value);
   }
 
+  /** One MCP setting of the method. */
   private convertMcp(key: string, value: JsonValue): readonly IConfigFragment[] {
     return typeof value === 'string' && value !== '' ? [this.method('mcp', { [key]: value })] : [];
   }
@@ -150,6 +177,7 @@ export class FernOperationRuleService {
     return { ...part('path-parameters'), ...part('query-parameters'), ...part('request') };
   }
 
+  /** A fragment for a setting of the operation's method. */
   private method(setting: string, value: JsonValue): IConfigFragment {
     return { keyPath: ['$method', setting], value };
   }

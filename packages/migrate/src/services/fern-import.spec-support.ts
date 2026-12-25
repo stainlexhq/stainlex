@@ -24,12 +24,12 @@ import { FernConfigFragmentService } from './fern-config-fragment.service.js';
 import { FernGeneratorMapperService } from './fern-generator-mapper.service.js';
 import { FernOperationRuleService } from './fern-operation-rule.service.js';
 import { FernPaginationRuleService } from './fern-pagination-rule.service.js';
+import { FernSpecTransformService } from './fern-spec-transform.service.js';
 import { FernProjectMapperService } from './fern-project-mapper.service.js';
 import { FernProjectReaderService } from './fern-project-reader.service.js';
 import { FernConfigImporter } from './fern.config-importer.js';
 import { IgnoreFileService } from './ignore-file.service.js';
 import { ImportedConfigMergeService } from './imported-config-merge.service.js';
-import { ImportFindingService } from './import-finding.service.js';
 import { ImportSpecGuessService } from './import-spec-guess.service.js';
 import { OverlayTransformService } from './overlay-transform.service.js';
 import { SpecAnnotationConversionService } from './spec-annotation-conversion.service.js';
@@ -48,7 +48,6 @@ const bootstrapModule = createBootstrapModule(
   new ModelNamingService(),
 );
 const keyPathService = new KeyPathService();
-const importFindingService = new ImportFindingService();
 
 /** A lister that reports no tracked files, so a glob in an ignore file keeps nothing. */
 const noTrackedFiles: ITrackedFileLister = { list: () => Promise.resolve([]) };
@@ -63,37 +62,35 @@ export const annotationEngine = new SpecAnnotationConversionService({
   configTargets: annotationConfigTargets,
 });
 
-const fernAnnotationFindingService = new FernAnnotationFindingService(importFindingService);
+const fernAnnotationFindingService = new FernAnnotationFindingService();
 
 /** The Fern rule table, built the way the composition root builds it. */
 export const fernAnnotationRulesService = new FernAnnotationRulesService({
   findingService: fernAnnotationFindingService,
-  paginationRuleService: new FernPaginationRuleService(importFindingService),
+  paginationRuleService: new FernPaginationRuleService(),
   operationRuleService: new FernOperationRuleService(fernAnnotationFindingService),
   clientRuleService: new FernClientRuleService(fernAnnotationFindingService),
 });
 
 /** The collaborators of the Fern importer, wired as `migrate.module.ts` wires them. */
 export const fernImporterParts: IFernConfigImporterParts = {
-  yamlSourceService,
   fernProjectReaderService: new FernProjectReaderService({
     yamlSourceService,
     fernConfigFileReaderService: new FernConfigFileReaderService(),
-    fernProjectMapperService: new FernProjectMapperService(
-      importFindingService,
-      new FernGeneratorMapperService(importFindingService),
-    ),
-    importFindingService,
+    fernProjectMapperService: new FernProjectMapperService(new FernGeneratorMapperService()),
   }),
-  fernConfigFragmentService: new FernConfigFragmentService(importFindingService),
+  fernConfigFragmentService: new FernConfigFragmentService(),
   annotationRules: fernAnnotationRulesService.rules,
   specAnnotationConversionService: annotationEngine,
-  overlayTransformService: new OverlayTransformService(transformTargetService, specPointerService),
+  fernSpecTransformService: new FernSpecTransformService(
+    yamlSourceService,
+    new OverlayTransformService(transformTargetService, specPointerService),
+  ),
   ignoreFileService: new IgnoreFileService(),
   importSpecGuessService: new ImportSpecGuessService({
     specLoaderService,
     bootstrapModule,
-    writers: [],
+    isClientOptionNameFree: () => true,
   }),
   importedConfigMergeService: new ImportedConfigMergeService(
     bootstrapModule.initYamlEmitterService,
@@ -101,7 +98,6 @@ export const fernImporterParts: IFernConfigImporterParts = {
     yamlSourceService,
     keyPathService,
   ),
-  importFindingService,
   trackedFileLister: noTrackedFiles,
 };
 

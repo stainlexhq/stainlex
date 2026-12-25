@@ -1,5 +1,7 @@
 import type { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import type { IImportFindingSite } from './i-import-finding-site.js';
+
 /**
  * One `Import/*` finding an importer or annotation rule reports with no source position.
  */
@@ -14,4 +16,6 @@ export interface IImportFindingRequest {
   fix: string;
   /** The vendor doc or open ruling behind the finding, for `detail`. */
   reason: string;
+  /** Where in a source file the item is, or absent for a finding with no file position. */
+  site?: IImportFindingSite;
 }

@@ -90,6 +90,12 @@ describe('FernConfigImporter', () => {
       const codes = codesOf(collector);
 
       expect(codes.filter((code) => code === 'Import/MissingValue')).toHaveLength(1);
+      expect(
+        collector.list().find(({ code }) => code === 'Import/MissingValue')?.message,
+      ).toContain('import name');
+      expect(collector.list().find(({ code }) => code === 'Import/MissingValue')?.fix).toContain(
+        'targets.python.package_name',
+      );
       expect(codes.filter((code) => code === 'Import/NotImported')).toHaveLength(4);
       expect(codes).toContain('Import/Guessed');
       expect(result.configText).toContain('name: privategpt');
@@ -164,9 +170,9 @@ describe('FernConfigImporter', () => {
     expect(result.configText).toBeNull();
   });
 
-  it('maps the CLI generator: its binary name is binary_name, and its Rust output is reported', async () => {
+  it('maps the CLI target: generation.binaryName is binary_name, and its Rust output is reported', async () => {
     const { result, collector } = await plan(join(fixtures, 'cli-generator'));
-    expect(result.configText).toMatch(/cli:\s+(?:[^\n]*\n\s+)*binary_name: plants/);
+    expect(result.configText).toContain('binary_name: plants');
     const messages = collector
       .list()
       .filter(({ code }) => code === 'Import/NoEquivalent')
@@ -174,10 +180,10 @@ describe('FernConfigImporter', () => {
     expect(messages).toEqual(
       expect.arrayContaining([
         expect.stringContaining('Rust project; the stainlex CLI target generates Go'),
-        expect.stringContaining('`rootGroup`'),
+        expect.stringContaining('`wireTests`'),
       ]),
     );
-    expect(messages.join('\n')).not.toContain('binaryName');
+    expect(messages.join(' ')).not.toContain('binaryName');
   });
 
   it('turns overrides and overlays into transforms, in the order Fern applies them', async () => {

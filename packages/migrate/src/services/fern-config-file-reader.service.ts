@@ -81,6 +81,7 @@ export class FernConfigFileReaderService {
     return this.object(isJsonValue(parsed.data) ? parsed.data : null);
   }
 
+  /** Parses JSON text; an empty object when it is not a JSON object. */
   private parseJson(text: string): IJsonObject {
     try {
       const data: unknown = JSON.parse(text);
@@ -90,6 +91,7 @@ export class FernConfigFileReaderService {
     }
   }
 
+  /** One `api.specs[]` entry. */
   private toGeneratorsSpec(value: JsonValue): IFernGeneratorsSpec {
     const spec = this.object(value);
     const { openapi } = spec;
@@ -102,6 +104,7 @@ export class FernConfigFileReaderService {
     };
   }
 
+  /** One generator group with its generators. */
   private toGroup(
     name: string,
     value: JsonValue | undefined,
@@ -114,6 +117,7 @@ export class FernConfigFileReaderService {
     return { name, generators };
   }
 
+  /** One generator; none when it names no `name`. */
   private toGenerator(value: JsonValue, line: number): readonly IFernGenerator[] {
     const generator = this.object(value);
     const name = this.text(generator, 'name');
@@ -136,6 +140,7 @@ export class FernConfigFileReaderService {
     ];
   }
 
+  /** A generator's `output` block. */
   private toOutput(output: IJsonObject): IFernGeneratorOutput {
     return {
       location: this.text(output, 'location'),
@@ -144,6 +149,7 @@ export class FernConfigFileReaderService {
     };
   }
 
+  /** The user and team names of a `reviewers` block. */
   private toReviewers(value: JsonValue | undefined): IFernReviewers {
     const reviewers = this.object(value);
     const names = (entries: JsonValue | undefined): readonly string[] =>
@@ -154,6 +160,7 @@ export class FernConfigFileReaderService {
     return { users: names(reviewers.users), teams: names(reviewers.teams) };
   }
 
+  /** One `source.specs[]` entry. */
   private toSdkConfigSpec(value: JsonValue): IFernSdkConfigSpec {
     const spec = this.object(value);
     return {
@@ -165,6 +172,7 @@ export class FernConfigFileReaderService {
     };
   }
 
+  /** An `output` block of `sdk-config.yml`. */
   private toSdkConfigOutput(value: JsonValue): IFernSdkConfigOutput {
     const output = this.object(value);
     return {
@@ -174,6 +182,7 @@ export class FernConfigFileReaderService {
     };
   }
 
+  /** One `targets[]` entry; none when it names no `language`. */
   private toSdkConfigTarget(value: JsonValue, line: number): readonly IFernSdkConfigTarget[] {
     const target = this.object(value);
     const language = this.text(target, 'language');
@@ -184,16 +193,19 @@ export class FernConfigFileReaderService {
       {
         language,
         packageName: this.text(this.object(target.package), 'packageName'),
+        generation: this.object(target.generation),
         output: target.output === undefined ? null : this.toSdkConfigOutput(target.output),
         line,
       },
     ];
   }
 
+  /** The value as an object; empty when it is not one. */
   private object(value: JsonValue | undefined): IJsonObject {
     return value !== undefined && isJsonObject(value) ? value : emptyObject;
   }
 
+  /** The value as a list; empty when it is not one. */
   private list(value: JsonValue | undefined): readonly JsonValue[] {
     return value !== undefined && isJsonArray(value) ? value : [];
   }

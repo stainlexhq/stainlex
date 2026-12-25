@@ -30,15 +30,15 @@ export const fernExportCommand = 'fern export path/to/openapi.yml';
 /**
  * The generators Fern documents, by name without the optional `fernapi/` prefix, and the stainlex
  * target each becomes (https://buildwithfern.com/learn/sdks/legacy/reference/generators-yml lists the
- * four SDK names; the CLI generator is `fern-cli-generator`,
- * https://buildwithfern.com/learn/cli-generator/get-started/quickstart).
+
+ * four SDK names). The CLI is not here: Fern configures it only as an `sdk-config.yml` target
+ * (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25).
  */
 export const fernGeneratorTargets: Readonly<Record<string, string>> = {
   'fern-typescript-sdk': 'typescript',
   'fern-python-sdk': 'python',
   'fern-go-sdk': 'go',
   'fern-php-sdk': 'php',
-  'fern-cli-generator': 'cli',
 };
 
 /** The `fernapi/` prefix Fern's own generator images carry. */
@@ -100,7 +100,7 @@ export const generatorsKeysNoEquivalent: ReadonlyArray<readonly [key: string, wh
   ],
 ];
 
-/** The Fern CLI generator's `config` key that holds the binary name (the CLI generator quickstart). */
+/** The key of an `sdk-config.yml` target's `generation` block that holds the CLI binary name (the CLI generator quickstart). */
 export const cliBinaryNameKey = 'binaryName';
 
 /** The config file an import writes, next to the directory `init` runs in. */

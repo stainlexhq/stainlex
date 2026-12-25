@@ -1,15 +1,22 @@
 import type { IBootstrapModule } from '@stainlex/bootstrap';
 import type { SpecLoaderService } from '@stainlex/openapi';
-import type { ITargetWriter } from '@stainlex/writer-kit';
 
 /**
- * The collaborators of `ImportSpecGuessService` (M19 design §4.2 step 3).
+ * The collaborators of `ImportSpecGuessService`.
  */
 export interface IImportSpecGuessParts {
-  /** Reads the spec, applying the transforms. */
+  /** Loads the spec, with the import's transforms applied. */
   specLoaderService: SpecLoaderService;
-  /** The guesses `init` makes: resources, methods, models, pagination and auth. */
+  /** The bootstrap's guesses, as `init` makes them. */
   bootstrapModule: IBootstrapModule;
-  /** The registered writers, whose profiles refuse the option names their clients use. */
-  writers: readonly ITargetWriter[];
+  /**
+   * Whether a client option of this name can be written in every target the import enables: the
+   * writers' `ILanguageProfile.isClientOptionNameFree`, combined by the composition root, so this
+   * package stays target-agnostic.
+   *
+   * @param optionName - the option's snake_case name.
+   * @param schemeNames - the names of every security scheme in the spec.
+   * @returns `true` when the name is free.
+   */
+  isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
 }

@@ -82,7 +82,8 @@ paths:
         - name: Create a cactus
           request:
             name: Cactus
-      # https://buildwithfern.com/learn/mcp-generator/get-started/quickstart
+      # https://buildwithfern.com/learn/mcp-generator/get-started/quickstart names these two
+      # extensions but shows no value, so the string values here are UNCONFIRMED (stainlex's own reading).
       x-fern-mcp-name: add_plant
       x-fern-mcp-description: Adds a plant to the store.
       requestBody:
@@ -136,6 +137,16 @@ paths:
     get:
       operationId: internal_health
       x-fern-ignore: true
+      responses:
+        '200':
+          description: ok
+  /odd:
+    get:
+      operationId: odd_values
+      x-fern-retries:
+        disabled: false
+      x-fern-availability: experimental
+      x-fern-ignore: maybe
       responses:
         '200':
           description: ok

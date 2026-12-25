@@ -10,15 +10,15 @@ import type { IFernGenerator } from '../interfaces/i-fern-generator.js';
 import type { IFernGeneratorOutput } from '../interfaces/i-fern-generator-output.js';
 import type { IFernGeneratorsFile } from '../interfaces/i-fern-generators-file.js';
 import type { IFernTarget } from '../interfaces/i-fern-target.js';
-import type { IImportFindingRequest } from '../interfaces/i-import-finding-request.js';
-import type { ImportFindingService } from './import-finding.service.js';
+import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
+import {
+  reportNoEquivalent,
+  reportNotImportedAt,
+  reportPartialMappingAt,
+} from './import-finding.js';
 
 const generatorsReference =
   'Fern generators.yml reference (https://buildwithfern.com/learn/sdks/legacy/reference/generators-yml, retrieved 2026-12-24)';
-const cliGeneratorReference =
-  'Fern CLI generator quickstart (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25)';
-const cliTarget = 'cli';
-const cliBinaryNameKey = 'binaryName';
 /** The registry whose package name a target's config holds: npm for TypeScript, PyPI for Python. */
 const heldRegistries: Readonly<Record<string, string>> = { typescript: 'npm', python: 'pypi' };
 /** The output of a generator that names none. */
@@ -33,8 +33,6 @@ const noOutput: IFernGeneratorOutput = { location: null, packageName: null, path
  * Rust CLI are findings, never keys (P1).
  */
 export class FernGeneratorMapperService {
-  public constructor(private readonly findingService: ImportFindingService) {}
-
   /**
    * Maps every generator of every group.
    *
@@ -61,15 +59,7 @@ export class FernGeneratorMapperService {
     );
   }
 
-  private request(
-    message: string,
-    location: IFernFileLocation,
-    line: number | null,
-    source: string,
-  ): IImportFindingRequest {
-    return { message, file: location.file, line, specPointer: null, source, fix: null };
-  }
-
+  /** Notes the group names: every generator in them becomes a target. */
   private reportGroups(
     file: IFernGeneratorsFile,
     location: IFernFileLocation,
@@ -79,31 +69,32 @@ export class FernGeneratorMapperService {
       return;
     }
     const names = file.groups.map(({ name }) => name).join(', ');
-    this.findingService.notImported(
-      this.request(
-        `The generator groups (${names}) are Fern CLI grouping, so every generator in them becomes a target`,
-        location,
-        null,
-        generatorsReference,
-      ),
+    reportNotImportedAt(
       collector,
+      {
+        message: `The generator groups (${names}) are Fern CLI grouping, so every generator in them becomes a target`,
+        fix: importStandardFixes.notImported,
+        reason: generatorsReference,
+      },
+      { file: location.file, line: null },
     );
   }
 
+  /** Warns that reviewer teams are not carried. */
   private reportTeams(
     teams: readonly string[],
     location: IFernFileLocation,
     collector: DiagnosticCollector,
   ): void {
     if (teams.length > 0) {
-      this.findingService.partialMapping(
-        this.request(
-          `The reviewer teams (${[...new Set(teams)].join(', ')}) are not carried; codeflow.reviewers takes users`,
-          location,
-          null,
-          generatorsReference,
-        ),
+      reportPartialMappingAt(
         collector,
+        {
+          message: `The reviewer teams (${[...new Set(teams)].join(', ')}) are not carried; codeflow.reviewers takes users`,
+          fix: importStandardFixes.partialMapping,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: null },
       );
     }
   }
@@ -119,14 +110,14 @@ export class FernGeneratorMapperService {
       : generator.name;
     const target = fernGeneratorTargets[baseName];
     if (target === undefined) {
-      this.findingService.noEquivalent(
-        this.request(
-          `The generator \`${generator.name}\` has no stainlex target, so no SDK is generated for it`,
-          location,
-          generator.line,
-          generatorsReference,
-        ),
+      reportNoEquivalent(
         collector,
+        {
+          message: `The generator \`${generator.name}\` has no stainlex target, so no SDK is generated for it`,
+          fix: importStandardFixes.noEquivalent,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: generator.line },
       );
       return [];
     }
@@ -135,6 +126,7 @@ export class FernGeneratorMapperService {
     return [this.toTarget(context)];
   }
 
+  /** The target a generator maps to. */
   private toTarget({ generator, target, location }: IFernGeneratorContext): IFernTarget {
     const output = generator.output ?? noOutput;
     const isLocal = output.location === 'local-file-system' && output.path !== null;
@@ -144,85 +136,61 @@ export class FernGeneratorMapperService {
       registry: output.location,
       outputPath: isLocal ? toPosixPath(resolve(location.directory, output.path ?? '')) : null,
       productionRepo: generator.githubRepository,
-      binaryName: target === cliTarget ? this.readBinaryName(generator.config) : null,
+      binaryName: null,
     };
-  }
-
-  private readBinaryName(config: IFernGenerator['config']): string | null {
-    const binaryName = config[cliBinaryNameKey];
-    return typeof binaryName === 'string' && binaryName !== '' ? binaryName : null;
   }
 
   /** The findings about a generator that are not keys: its version, config, publishing and mode. */
   private reportDetails(context: IFernGeneratorContext, collector: DiagnosticCollector): void {
-    const { generator, target, location } = context;
+    const { generator, location } = context;
     if (generator.version !== null) {
-      this.findingService.notImported(
-        this.request(
-          `The generator version ${generator.version} pins Fern's \`${context.baseName}\`; stainlex pins its own generator version in the workspace file`,
-          location,
-          generator.line,
-          generatorsReference,
-        ),
+      reportNotImportedAt(
         collector,
+        {
+          message: `The generator version ${generator.version} pins Fern's \`${context.baseName}\`; stainlex pins its own generator version in the workspace file`,
+          fix: importStandardFixes.notImported,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: generator.line },
       );
     }
     this.reportConfigKeys(context, collector);
-    if (target === cliTarget) {
-      this.reportRustCli(location, generator.line, cliGeneratorReference, collector);
-    }
     this.reportRegistry(context, collector);
     this.reportMode(context, collector);
   }
 
+  /** Warns about generator `config` keys that have no stainlex key. */
   private reportConfigKeys(context: IFernGeneratorContext, collector: DiagnosticCollector): void {
     const { generator, location } = context;
-    const unmappedKeys = Object.keys(generator.config).filter((key) => key !== cliBinaryNameKey);
+    const unmappedKeys = Object.keys(generator.config);
     if (unmappedKeys.length > 0) {
-      this.findingService.noEquivalent(
-        this.request(
-          `The \`${generator.name}\` config keys ${unmappedKeys.map((key) => `\`${key}\``).join(', ')} have no stainlex key`,
-          location,
-          generator.line,
-          generatorsReference,
-        ),
+      reportNoEquivalent(
         collector,
+        {
+          message: `The \`${generator.name}\` config keys ${unmappedKeys.map((key) => `\`${key}\``).join(', ')} have no stainlex key`,
+          fix: importStandardFixes.noEquivalent,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: generator.line },
       );
     }
   }
 
+  /** Warns about a GitHub mode other than a pull request. */
   private reportMode(context: IFernGeneratorContext, collector: DiagnosticCollector): void {
     const { generator, location } = context;
     const mode = generator.githubMode;
     if (mode !== null && mode !== 'pull-request') {
-      this.findingService.noEquivalent(
-        this.request(
-          `The GitHub mode \`${mode}\` becomes stainlex's release pull request flow (F38)`,
-          location,
-          generator.line,
-          generatorsReference,
-        ),
+      reportNoEquivalent(
         collector,
+        {
+          message: `The GitHub mode \`${mode}\` becomes stainlex's release pull request flow (F38)`,
+          fix: importStandardFixes.noEquivalent,
+          reason: generatorsReference,
+        },
+        { file: location.file, line: generator.line },
       );
     }
-  }
-
-  /** The CLI generator writes a Rust project; the stainlex CLI target is a Go program (M10). */
-  public reportRustCli(
-    location: IFernFileLocation,
-    line: number,
-    source: string,
-    collector: DiagnosticCollector,
-  ): void {
-    this.findingService.noEquivalent(
-      this.request(
-        "Fern's CLI generator writes a Rust project; the stainlex CLI target generates Go, so the CLI becomes Go",
-        location,
-        line,
-        source,
-      ),
-      collector,
-    );
   }
 
   /** A registry with no mapped key is reported: only npm for TypeScript and PyPI for Python have one. */
@@ -237,14 +205,14 @@ export class FernGeneratorMapperService {
       return;
     }
     const aboutPostman = registry === 'postman' ? ' (a Postman collection is stainlex F49)' : '';
-    this.findingService.noEquivalent(
-      this.request(
-        `Publishing the ${target} SDK to \`${registry}\` is not imported${aboutPostman}; set targets.${target}.publish by hand`,
-        location,
-        generator.line,
-        generatorsReference,
-      ),
+    reportNoEquivalent(
       collector,
+      {
+        message: `Publishing the ${target} SDK to \`${registry}\` is not imported${aboutPostman}; set targets.${target}.publish by hand`,
+        fix: importStandardFixes.noEquivalent,
+        reason: generatorsReference,
+      },
+      { file: location.file, line: generator.line },
     );
   }
 }

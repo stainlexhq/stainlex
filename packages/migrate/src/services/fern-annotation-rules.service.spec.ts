@@ -173,6 +173,12 @@ describe('FernAnnotationRulesService', () => {
     }
   });
 
+  it('reports a value it cannot carry instead of dropping it', () => {
+    expect(findings('Import/PartialMapping', '`x-fern-retries` without `disabled: true`')).toBe(1);
+    expect(findings('Import/PartialMapping', 'not one Fern documents')).toBe(1);
+    expect(findings('Import/PartialMapping', '`x-fern-ignore` is not `true` or `false`')).toBe(1);
+  });
+
   it('a Cannot-map extension is a finding, never a key', () => {
     const audience = collector
       .list()

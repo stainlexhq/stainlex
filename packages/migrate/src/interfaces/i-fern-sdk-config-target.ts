@@ -1,3 +1,5 @@
+import type { IJsonObject } from '@stainlex/config';
+
 import type { IFernSdkConfigOutput } from './i-fern-sdk-config-output.js';
 
 /**
@@ -9,6 +11,11 @@ export interface IFernSdkConfigTarget {
   language: string;
   /** `package.packageName`, the registry package name. */
   packageName: string | null;
+  /**
+   * `generation`: the target's generation settings; a CLI target's `binaryName` is here
+   * (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25).
+   */
+  generation: IJsonObject;
   /** The target's `output`, which replaces the top-level one entirely, or `null` to inherit it. */
   output: IFernSdkConfigOutput | null;
   /** The 1-based line of the entry, so a finding points at it. */
