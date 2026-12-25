@@ -107,6 +107,7 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       mcpServerWriterService: createMcpServerWriterService({
         fileHeaderService: writerParts.fileHeaderService,
         formatter: prettierFormatter,
+        resourceLayoutService: writerParts.resourceLayoutService,
         typeScriptNamingService,
       }),
     },

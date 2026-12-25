@@ -22,12 +22,15 @@ import { McpNamingService } from './mcp-naming.service.js';
 import { McpRuntimeFilesService } from './mcp-runtime-files.service.js';
 import { McpServerWriterService } from './mcp-server-writer.service.js';
 import { PrettierFormatter } from './prettier.formatter.js';
+import { ResourceLayoutService } from './resource-layout.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 const writerParts = {
   fileHeaderService: new FileHeaderService(),
   formatter: new PrettierFormatter(),
-  typeScriptNamingService: new TypeScriptNamingService(new ModelNamingService()),
+  resourceLayoutService: new ResourceLayoutService(typeScriptNamingService),
+  typeScriptNamingService,
 };
 const writerService = createMcpServerWriterService(writerParts);
 const mcpNamingService = new McpNamingService();
@@ -76,8 +79,10 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
       'packages/mcp-server/src/index.ts',
+      'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
+      'packages/mcp-server/src/methods.ts',
       'packages/mcp-server/src/docs-index.json',
     ]);
   });
