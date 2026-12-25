@@ -13,6 +13,7 @@ import { renderCurlCredentials } from '../constants/curl-credentials.constant.js
 import { renderJsonText } from '../constants/json-text.constant.js';
 import { quoteForShell } from '../constants/shell-quote.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
+import type { ICurlCredentials } from '../interfaces/i-curl-credentials.js';
 import type { ICurlQueryCredential } from '../interfaces/i-curl-query-credential.js';
 import type { ICurlSnippetOutcome } from '../interfaces/i-curl-snippet-outcome.js';
 import type { IHttpSnippetValue } from '../interfaces/i-http-snippet-value.js';
@@ -30,6 +31,9 @@ const bodyIndent = '        ';
 /** The file a curl snippet uploads (UNCONFIRMED: no source shows Stainless's placeholder path). */
 const uploadPath = '/path/to/file';
 
+/** The characters curl reads as a URL glob (`{a,b}`, `[1-3]`), which `-g` turns off. */
+const curlGlobPattern = /[{}[\]]/u;
+
 /** A file value, the one every upload sends. */
 const fileValue: TestValue = { kind: TestValueKind.file };
 
@@ -42,7 +46,8 @@ const fileValue: TestValue = { kind: TestValueKind.file };
  *   variable sits in double quotes, and only when it is a shell variable name (`renderCurlCredentials`),
  *   so no config or spec string can expand or run in a reader's shell.
  * - **URL.** The default environment's base URL, the path with its values filled, the query in the
- *   URL; always quoted. An API key read in the query follows as `'&name='"$VAR"`.
+ *   URL; always quoted, and with `-g` when it holds a brace or a bracket (a `{region}` server
+ *   template), so curl does not glob it. An API key read in the query follows as `'&name='"$VAR"`.
  * - **Values.** The method's README example, its `file_param` sent as the upload file; else each
  *   required parameter's value derived as the generated tests derive it, by wire name
  *   (`WireNameTestValueTypeReader`). A required value with no valid derivation, or one the example
@@ -85,21 +90,38 @@ export class HttpSnippetService {
   renderCurlSnippet(model: ISdkModel, located: ILocatedResourceMethod): ICurlSnippetOutcome {
     const environment = model.client.environments[0];
     const { method } = located;
-    const values = this.resolveValues(model, located);
+    if (environment === undefined || !method.isDocumented) {
+      return { snippet: null, warnings: [] };
+    }
     const credentials = renderCurlCredentials(model, located);
     if (credentials.warnings.length > 0) {
       return { snippet: null, warnings: credentials.warnings };
     }
-    if (environment === undefined || !method.isDocumented || values === null) {
-      return { snippet: null, warnings: [] };
-    }
+    const values = this.resolveValues(model, located);
+    const snippet =
+      values === null ? null : this.assembleCurl(environment.baseUrl, method, values, credentials);
+    return { snippet, warnings: [] };
+  }
+
+  /**
+   * Assembles the snippet from its values and credentials: the URL, the headers and credentials,
+   * then the body.
+   *
+   * @returns the snippet, or `null` when a path value or the body has no curl form here.
+   */
+  private assembleCurl(
+    baseUrl: string,
+    method: IMethodModel,
+    values: readonly IHttpSnippetValue[],
+    credentials: ICurlCredentials,
+  ): string | null {
     const bodyLines = this.renderBody(method, values);
-    const url = this.buildUrl(environment.baseUrl, method.path, values, credentials.queryPairs);
+    const url = this.buildUrl(baseUrl, method.path, values, credentials.queryPairs);
     if (bodyLines === null || url === null) {
-      return { snippet: null, warnings: [] };
+      return null;
     }
     const optionLines = [...this.renderHeaderOptions(values), ...credentials.optionLines];
-    return { snippet: this.joinOptions(url, method, optionLines, bodyLines), warnings: [] };
+    return this.joinOptions(url, method, optionLines, bodyLines);
   }
 
   /**
@@ -112,8 +134,10 @@ export class HttpSnippetService {
     optionLines: readonly string[],
     bodyLines: readonly string[],
   ): string {
+    const globOff = curlGlobPattern.test(url) ? ['-g'] : [];
     return [
       `curl ${url}`,
+      ...globOff,
       ...this.renderMethodOption(method, bodyLines.length > 0),
       ...optionLines,
       ...bodyLines,

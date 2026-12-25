@@ -1,5 +1,10 @@
 import { hasPaginatedMethod, type IMethodModel } from '@stainlex/sdk-model';
-import { DiagnosticSeverity, type ISnippetParts, type ITargetWarning } from '@stainlex/writer-kit';
+import {
+  DiagnosticSeverity,
+  type ISnippetParts,
+  type ITargetWarning,
+  readmeBlockOmittedCode,
+} from '@stainlex/writer-kit';
 
 import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import {
@@ -22,9 +27,6 @@ import type { IGoExampleTestTarget } from '../interfaces/i-go-example-test-targe
 import type { IGoReadmeCallSource } from '../interfaces/i-go-readme-call-source.js';
 import type { IGoReadmeExampleParts } from '../interfaces/i-go-readme-example-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-
-/** The catalogued Note for a README code block left out (stainlex-only, F34). */
-const readmeBlockOmittedCode = 'Unsupported/ReadmeBlockOmitted';
 
 /** What an example does with an error it does not handle (L README.md:60-62@0.116.0). */
 const panicLines: readonly string[] = ['\tif err != nil {', '\t\tpanic(err.Error())', '\t}'];

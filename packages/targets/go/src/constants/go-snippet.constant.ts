@@ -2,6 +2,7 @@ import {
   DiagnosticSeverity,
   type ISnippetParts,
   type ITargetWarning,
+  readmeBlockOmittedCode,
   testValueOmittedCode,
 } from '@stainlex/writer-kit';
 
@@ -9,9 +10,6 @@ import type { IGoExampleTestTarget } from '../interfaces/i-go-example-test-targe
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 import { goSnippetExampleName } from './go-readme-example.constant.js';
-
-/** The catalogued Note for a code example left out, the README's own (stainlex-only, F34, F36). */
-const exampleOmittedCode = 'Unsupported/ReadmeBlockOmitted';
 
 /**
  * Builds the target a snippet calls, with an example of no slot that only carries the method's
@@ -75,7 +73,7 @@ export function toGoSnippetOmissionWarnings(
 export function toGoSnippetUncallableNote(parts: ISnippetParts): ITargetWarning {
   const { method, resourcePath } = parts.located;
   return {
-    code: exampleOmittedCode,
+    code: readmeBlockOmittedCode,
     severity: DiagnosticSeverity.note,
     specPointer: method.specPointer,
     configKeyPath: null,

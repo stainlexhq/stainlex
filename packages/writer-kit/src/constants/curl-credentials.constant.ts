@@ -10,10 +10,8 @@ import {
 
 import type { ICurlCredentials } from '../interfaces/i-curl-credentials.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
+import { readmeBlockOmittedCode } from './readme-block-omitted-code.constant.js';
 import { quoteForShell, shellVariablePattern } from './shell-quote.constant.js';
-
-/** The catalogued Note for a code example left out, the README's own (stainlex-only, F34, F36). */
-const exampleOmittedCode = 'Unsupported/ReadmeBlockOmitted';
 
 /**
  * Writes the credentials of a method's first security alternative for a curl snippet (F36, task
@@ -55,14 +53,24 @@ function addCredential(
   credentials: ICurlCredentials,
 ): void {
   const [token] = options;
-  const tokenRead = token === undefined ? null : readEnvironment(token, located, credentials);
   if (scheme.kind === SecuritySchemeKind.basic) {
     addBasicCredential(options, located, credentials);
-  } else if (tokenRead !== null && scheme.kind === SecuritySchemeKind.bearer) {
+  } else if (token !== undefined && scheme.kind === SecuritySchemeKind.bearer) {
+    addBearerCredential(scheme, readEnvironment(token, located, credentials), credentials);
+  } else if (token !== undefined && scheme.kind === SecuritySchemeKind.apiKey) {
+    addApiKey(scheme, token, located, credentials);
+  }
+}
+
+/** Adds a bearer token as `-H 'Authorization: Bearer '"$VARIABLE"`, or the scheme's own keyword. */
+function addBearerCredential(
+  scheme: ISecuritySchemeModel,
+  tokenRead: string | null,
+  credentials: ICurlCredentials,
+): void {
+  if (tokenRead !== null) {
     const keyword = scheme.authKeyword ?? 'Bearer';
     credentials.optionLines.push(`-H ${quoteForShell(`Authorization: ${keyword} `)}${tokenRead}`);
-  } else if (tokenRead !== null && scheme.kind === SecuritySchemeKind.apiKey) {
-    addApiKey(scheme, tokenRead, credentials);
   }
 }
 
@@ -85,16 +93,22 @@ function addBasicCredential(
   }
 }
 
-/** Adds an API key where its scheme sends it: a header or the query. */
+/** Adds an API key where its scheme sends it: a header or the query; a cookie key, none and no read. */
 function addApiKey(
   scheme: ISecuritySchemeModel,
-  read: string,
+  token: IClientOptionModel,
+  located: ILocatedResourceMethod,
   credentials: ICurlCredentials,
 ): void {
   const apiKeyName = scheme.apiKeyName ?? '';
-  if (scheme.apiKeyLocation === ParameterLocation.query) {
+  const isQuery = scheme.apiKeyLocation === ParameterLocation.query;
+  if (!isQuery && scheme.apiKeyLocation !== ParameterLocation.header) {
+    return;
+  }
+  const read = readEnvironment(token, located, credentials);
+  if (read !== null && isQuery) {
     credentials.queryPairs.push({ name: encodeURIComponent(apiKeyName), read });
-  } else if (scheme.apiKeyLocation === ParameterLocation.header) {
+  } else if (read !== null) {
     credentials.optionLines.push(`-H ${quoteForShell(`${apiKeyName}: `)}${read}`);
   }
 }
@@ -117,7 +131,7 @@ function readEnvironment(
   }
   const { method, resourcePath } = located;
   credentials.warnings.push({
-    code: exampleOmittedCode,
+    code: readmeBlockOmittedCode,
     severity: DiagnosticSeverity.note,
     specPointer: method.specPointer,
     configKeyPath: `client_settings.opts.${option.name}`,
