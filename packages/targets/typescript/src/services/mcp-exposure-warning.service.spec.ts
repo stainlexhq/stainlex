@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { createCallPolicy, type McpMethod } from '../../runtime/mcp-server/src/methods-resolver.js';
 import { defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import {
   buildAcmeFixtureModel,
@@ -106,6 +107,38 @@ describe('MCP/HiddenMethodReachable', () => {
         methods: [create, { ...copyAs(retrieve, 'list', false), path: create.path }],
       }),
     ).toEqual([]);
+  });
+
+  it.each([
+    ['/users/{id}', '/users/{user_id}'],
+    ['/users/export', '/users/{id}'],
+    ['/users/{id}', '/users/export'],
+    ['/users/{id}', '/users/{id}?beta=true'],
+    ['/files/{name}.json', '/files/list.{kind}'],
+    ['/files/{name}.json', '/files/{id}.json'],
+    ['/users', '/accounts'],
+  ])('agrees with the server on whether %s, hidden, is reachable through %s', (hidden, exposed) => {
+    const toRoute = (name: string, httpPath: string, isExposed: boolean): McpMethod => ({
+      callName: `client.${name}`,
+      name,
+      httpMethod: retrieve.httpMethod,
+      httpPath,
+      isExposed,
+    });
+    const policy = createCallPolicy(
+      [toRoute('hidden', hidden, false), toRoute('exposed', exposed, true)],
+      {},
+    );
+    // `list` fills both file templates, the one pair neither of which is narrower.
+    const request = hidden.replace(/\{[^}]*\}/gu, 'list');
+    const findings = listFindings({
+      methods: [
+        { ...copyAs(retrieve, 'hidden', false), path: hidden },
+        { ...copyAs(retrieve, 'exposed', true), path: exposed },
+      ],
+    });
+
+    expect(findings.length > 0).toBe(policy.mayRun(retrieve.httpMethod, request));
   });
 
   it('says nothing without an MCP server, or without its code tool', () => {
