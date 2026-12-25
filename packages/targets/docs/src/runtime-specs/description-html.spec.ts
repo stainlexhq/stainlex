@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import process from 'node:process';
 
-import { renderDescription } from '../../runtime/lib/description-html.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { renderDescription as renderAt } from '../../runtime/lib/description-html.js';
 import { listHtmlElements } from '../test-support/html-elements.spec-support.js';
 
+const renderDescription = (description: string): string => renderAt(description, 'pets', '/');
+
 const listTags = (html: string): string[] => listHtmlElements(html).map(({ tag }) => tag);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('renderDescription (M20 task 1549)', () => {
   it('renders Markdown: emphasis, code, links, lists and a table', () => {
@@ -109,6 +117,59 @@ describe('renderDescription (M20 task 1549)', () => {
       '<h3>One</h3>\n<h4>Two</h4>\n<h6>Six</h6>',
     );
     expect(renderDescription('## Only\n\n<h3>Raw</h3>')).toBe('<h3>Only</h3>\n<h4>Raw</h4>');
+  });
+
+  it.each([
+    [
+      'Send to /accounts/<id>/cards; Array<Foo>',
+      '<p>Send to /accounts/&#x3C;id>/cards; Array&#x3C;Foo></p>',
+    ],
+    ['list<string> of a', '<p>list&#x3C;string> of a</p>'],
+    ['Set <token> to **x**', '<p>Set &#x3C;token> to <strong>x</strong></p>'],
+    ['<id>5</id>', '<p>&#x3C;id>5&#x3C;/id></p>'],
+    ['<div>\nBearer <token>\n</div>', '<div>\nBearer &#x3C;token>\n</div>'],
+  ])('keeps a placeholder in angle brackets as text: %j', (description, html) => {
+    expect(renderDescription(description)).toBe(html);
+  });
+
+  it.each([
+    ['Get /files/<a> or /files/<b>/c', '<p>Get /files/&#x3C;a> or /files/&#x3C;b>/c</p>'],
+    ['Get /books/<title>/pages', '<p>Get /books/&#x3C;title>/pages</p>'],
+    ['Set the <address> of it', '<p>Set the &#x3C;address> of it</p>'],
+    ['Get ?name=<input>&all', '<p>Get ?name=&#x3C;input>&#x26;all</p>'],
+    ['one/<br>two', '<p>one/<br>two</p>'],
+    ['either/<b>or</b>', '<p>either/<b>or</b></p>'],
+    ['a <b>bold word', '<p>a <b>bold word</b></p>'],
+  ])('keeps an HTML name that is a placeholder as text, and markup as markup: %j', (text, html) => {
+    expect(renderDescription(text)).toBe(html);
+  });
+
+  it('keeps a site link inside a site with a base path', () => {
+    const description =
+      '[a](/guide/) [b](/docs/guide/) [c](//other.example/) [d](guide/) ![e](/pet.png) <a href="/raw">f</a>';
+    const targets = listHtmlElements(renderAt(description, 'pets', '/docs/')).flatMap(
+      ({ attributes }) => [attributes.href ?? attributes.src ?? []].flat(),
+    );
+    expect(targets).toEqual([
+      '/docs/guide/',
+      '/docs/guide/',
+      '//other.example/',
+      'guide/',
+      '/docs/pet.png',
+      '/docs/raw',
+    ]);
+  });
+
+  it('shows a description it cannot render as plain text, and names its owner', () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockReturnValue();
+    const description = `${'<b>'.repeat(20_000)}<script>alert(1)</script>`;
+    const html = renderAt(description, 'POST /pets', '/');
+    expect(listTags(html)).toEqual(['p']);
+    expect(listHtmlElements(html)[0]?.text).toBe(description);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/POST \/pets.*plain text/u),
+      { code: 'Docs/DescriptionNotRendered' },
+    );
   });
 
   it('gives an empty text for a description that holds nothing', () => {

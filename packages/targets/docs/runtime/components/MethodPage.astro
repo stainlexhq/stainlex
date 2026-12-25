@@ -18,6 +18,7 @@ interface Props {
 }
 
 const { page, language } = Astro.props;
+const owner = `${page.endpoint.verb} ${page.endpoint.path}`;
 ---
 
 <p><Endpoint endpoint={page.endpoint} /></p>
@@ -32,7 +33,7 @@ const { page, language } = Astro.props;
   page.description !== undefined && (
     <>
       <h2 class="sr-only">Description</h2>
-      <Description text={page.description} />
+      <Description text={page.description} owner={owner} />
     </>
   )
 }
@@ -83,7 +84,7 @@ const { page, language } = Astro.props;
   page.parameters.length > 0 && (
     <>
       <SectionHeading section={methodSections.parameters} />
-      <DeclarationTree nodes={page.parameters} isInput />
+      <DeclarationTree nodes={page.parameters} owner={owner} isInput />
     </>
   )
 }
@@ -91,7 +92,7 @@ const { page, language } = Astro.props;
   page.responses.length > 0 && (
     <>
       <SectionHeading section={methodSections.responses} />
-      <DeclarationTree nodes={page.responses} isInput={false} />
+      <DeclarationTree nodes={page.responses} owner={owner} isInput={false} />
     </>
   )
 }
