@@ -62,4 +62,27 @@ export interface IFileSystem {
    *   code-unit order so the result is the same on every machine.
    */
   listEntries(path: string): Promise<readonly IFileSystemEntry[]>;
+  /**
+   * Reads a file as UTF-8.
+   *
+   * @param path - the file to read. It must exist.
+   * @returns its text.
+   */
+  readFile(path: string): Promise<string>;
+  /**
+   * Copies a file's bytes, replacing any file at the destination. Works across volumes, where a
+   * rename does not.
+   *
+   * @param from - the file to copy. It must exist.
+   * @param to - the destination. Its directory must exist.
+   */
+  copyFile(from: string, to: string): Promise<void>;
+  /**
+   * Creates a new, uniquely named directory in the operating system's temp directory, never under
+   * an output path.
+   *
+   * @param prefix - the start of the directory's name, such as `stainlex-stage-`.
+   * @returns the absolute path of the new directory.
+   */
+  createTemporaryDirectory(prefix: string): Promise<string>;
 }

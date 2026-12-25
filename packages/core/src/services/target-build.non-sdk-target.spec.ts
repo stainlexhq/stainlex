@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -13,8 +13,9 @@ import {
   type ITargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
+import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
@@ -109,6 +110,10 @@ describe('TargetBuildService with a target writer that has no language profile',
     rmSync(root, { recursive: true, force: true });
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('builds a writer with no language profile through build', async () => {
     const outputPath = join(root, 'out', 'stub');
     const targetBuildService = createNonSdkTargetBuildService(stubWriter, join(root, 'cache'));
@@ -140,5 +145,34 @@ describe('TargetBuildService with a target writer that has no language profile',
       ),
     ).toEqual([]);
     expect(collector.list()).toEqual([]);
+  });
+
+  it('commits a target with owned paths first and checks it in place, keeping it when a check fails', async () => {
+    const outputPath = join(root, 'out', 'owned');
+    const pagePath = join(outputPath, 'src', 'x', 'page.txt');
+    const checkedPaths: string[] = [];
+    vi.spyOn(TargetCheckService.prototype, 'check').mockImplementation((request) => {
+      checkedPaths.push(request.sdkPath);
+      expect(existsSync(pagePath)).toBe(true);
+      return Promise.resolve({ outcome: TargetCheckOutcome.failed, uncheckedReason: null });
+    });
+    const targetBuildService = createNonSdkTargetBuildService(stubWriter, join(root, 'cache'));
+    const acmeInputs = await buildAcmeTargetInputs();
+
+    const outcome = await targetBuildService.buildTargets(
+      {
+        ...acmeInputs,
+        enabledTargets: ['stub'],
+        blockedTargets: [],
+        targetModels: [],
+        targetOutputPaths: [{ target: 'stub', outputPath }],
+        isTestStepSkipped: false,
+      },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(checkedPaths).toEqual([resolve(outputPath)]);
+    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['stub'], error: null });
+    expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
   });
 });

@@ -1,4 +1,16 @@
-import { access, chmod, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  access,
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
@@ -67,5 +79,17 @@ export class NodeFileSystem implements IFileSystem {
         }
         return left.path < right.path ? -1 : 1;
       });
+  }
+
+  async readFile(path: string): Promise<string> {
+    return readFile(path, 'utf8');
+  }
+
+  async copyFile(from: string, to: string): Promise<void> {
+    await copyFile(from, to);
+  }
+
+  async createTemporaryDirectory(prefix: string): Promise<string> {
+    return mkdtemp(join(tmpdir(), prefix));
   }
 }

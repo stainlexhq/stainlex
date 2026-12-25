@@ -111,6 +111,7 @@ export type { IOutputFile } from './interfaces/i-output-file.js';
 export type { ISurfacePosition } from './interfaces/i-surface-position.js';
 export type { IPackageManagerCommands } from './interfaces/i-package-manager-commands.js';
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
+export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
 export type { IMethodCall } from './interfaces/i-method-call.js';
 export type { IMethodCallTarget } from './interfaces/i-method-call-target.js';

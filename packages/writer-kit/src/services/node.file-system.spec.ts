@@ -82,4 +82,21 @@ describe('NodeFileSystem', () => {
 
     await expect(fileSystem.makeExecutable(path)).resolves.toBeUndefined();
   });
+
+  it('reads a file, copies it, and creates a unique directory in the temp directory', async () => {
+    const source = join(workDirectory, 'source.txt');
+    await fileSystem.writeFile(source, 'bytes\n');
+    await fileSystem.copyFile(source, join(workDirectory, 'copy.txt'));
+
+    const first = await fileSystem.createTemporaryDirectory('stainlex-node-fs-test-');
+    const second = await fileSystem.createTemporaryDirectory('stainlex-node-fs-test-');
+    try {
+      expect(await fileSystem.readFile(join(workDirectory, 'copy.txt'))).toBe('bytes\n');
+      expect(first).not.toBe(second);
+      expect(first.startsWith(join(tmpdir(), 'stainlex-node-fs-test-'))).toBe(true);
+      expect((await stat(first)).isDirectory()).toBe(true);
+    } finally {
+      await Promise.all([first, second].map((path) => rm(path, { recursive: true, force: true })));
+    }
+  });
 });

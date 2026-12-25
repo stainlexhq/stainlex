@@ -18,7 +18,9 @@ import {
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { IPreparedTarget } from '../interfaces/i-prepared-target.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
+import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
@@ -298,57 +300,26 @@ export class TargetBuildService {
   }
 
   /**
-   * Prepares one target, checks it, and commits it only when its checks pass. Its files are the
-   * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
-   * 579 and 582).
+   * Prepares one target, checks it, and commits it only when its checks pass.
    *
-   * @returns the written target, or `null` when its checks failed and nothing was written.
+   * @returns the written target, or `null` when its checks failed: nothing was written, except for
+   *   a writer with owned paths, whose files stay (M20 D226).
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
-    const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
-    const { outputFileWriterService } = this.parts;
-    const sourceFiles = await writer.write(inputs.model, {
-      generatorVersion: this.parts.generatorVersion,
-    });
-    // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
-    const mockSpecFile =
-      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
-    const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
-    const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
-    const prepared = await outputFileWriterService.prepare(outputPath, [
-      ...sourceFiles,
-      ...artefactFiles,
-      ...publishFiles,
-    ]);
-    const checkResult = await this.parts.targetCheckService
-      .check(
-        {
-          selectedTarget,
-          model: inputs.model,
-          sdkPath: prepared.temporaryPath,
-          mockSpecPath:
-            mockSpecFile === null ? null : join(prepared.temporaryPath, mockSpecFile.path),
-          readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
-          isTestStepSkipped: inputs.isTestStepSkipped,
-          isOffline: inputs.isOffline,
-        },
-        collector,
-      )
-      .catch(async (error: unknown) => {
-        // The check's own failure is what the user must see. A temporary directory that cannot be
-        // deleted on top of it has a fresh random name, so no later run trips over it.
-        await outputFileWriterService.discard(prepared).catch(() => undefined);
-        throw error;
-      });
+    const { writer, outputPath } = selectedTarget;
+    const preparedTarget = await this.prepareTarget(selectedTarget, inputs, collector);
+    const { prepared } = preparedTarget;
+    const checkResult =
+      prepared.ownedPaths === null
+        ? await this.checkThenCommit(preparedTarget, collector)
+        : await this.commitThenCheck(preparedTarget, collector);
     if (checkResult.outcome === TargetCheckOutcome.failed) {
-      await outputFileWriterService.discard(prepared);
       return null;
     }
-    await outputFileWriterService.commit(prepared);
     if (inputs.isTestStepSkipped) {
       this.raiseTestsSkippedNote(writer.target, collector);
     }
@@ -360,6 +331,88 @@ export class TargetBuildService {
         writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
       uncheckedReason: checkResult.uncheckedReason,
     };
+  }
+
+  /**
+   * Writes one target's files into staging. Its files are the writer's, the artefacts, each of its
+   * registry publishers' and the release doctor's (F39, tasks 579 and 582).
+   *
+   * @returns the staged files and the request that checks them.
+   */
+  private async prepareTarget(
+    selectedTarget: ISelectedTarget,
+    inputs: ITargetBuildInputs,
+    collector: DiagnosticCollector,
+  ): Promise<IPreparedTarget> {
+    const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
+    const sourceFiles = await writer.write(inputs.model, {
+      generatorVersion: this.parts.generatorVersion,
+    });
+    // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
+    const mockSpecFile =
+      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
+    const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
+    const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
+    const prepared = await this.parts.outputFileWriterService.prepare(
+      outputPath,
+      [...sourceFiles, ...artefactFiles, ...publishFiles],
+      writer.ownedPaths,
+    );
+    const sdkPath = prepared.ownedPaths === null ? prepared.temporaryPath : prepared.rootPath;
+    return {
+      prepared,
+      checkRequest: {
+        selectedTarget,
+        model: inputs.model,
+        sdkPath,
+        mockSpecPath: mockSpecFile === null ? null : join(sdkPath, mockSpecFile.path),
+        readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
+        isTestStepSkipped: inputs.isTestStepSkipped,
+        isOffline: inputs.isOffline,
+      },
+    };
+  }
+
+  /**
+   * Checks a target in its staging directory and commits it unless a check failed, so a failing
+   * target leaves its output path as it was.
+   *
+   * @returns the checks' result.
+   */
+  private async checkThenCommit(
+    { prepared, checkRequest }: IPreparedTarget,
+    collector: DiagnosticCollector,
+  ): Promise<ITargetCheckResult> {
+    const { outputFileWriterService, targetCheckService } = this.parts;
+    const checkResult = await targetCheckService
+      .check(checkRequest, collector)
+      .catch(async (error: unknown) => {
+        // The check's own failure is what the user must see. A temporary directory that cannot be
+        // deleted on top of it has a fresh random name, so no later run trips over it.
+        await outputFileWriterService.discard(prepared).catch(() => undefined);
+        throw error;
+      });
+    if (checkResult.outcome === TargetCheckOutcome.failed) {
+      await outputFileWriterService.discard(prepared);
+    } else {
+      await outputFileWriterService.commit(prepared);
+    }
+    return checkResult;
+  }
+
+  /**
+   * Commits a target with owned paths, then checks it in its output path, because its checks build
+   * the user's whole site around the owned files (M20 D222, D226). The files stay when a check
+   * fails.
+   *
+   * @returns the checks' result.
+   */
+  private async commitThenCheck(
+    { prepared, checkRequest }: IPreparedTarget,
+    collector: DiagnosticCollector,
+  ): Promise<ITargetCheckResult> {
+    await this.parts.outputFileWriterService.commit(prepared);
+    return this.parts.targetCheckService.check(checkRequest, collector);
   }
 
   /**
