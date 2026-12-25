@@ -142,6 +142,7 @@ describe('McpMethodsFileService (F31, M9 task 743)', () => {
       description: null,
       summary: null,
       excludedTargets: [],
+      cli: { isEnabled: true },
       configKeyPath: 'resources.accounts.methods.connect_live',
       securityAlternatives: [],
     };
