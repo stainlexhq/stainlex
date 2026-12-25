@@ -32,6 +32,7 @@ import { IgnoreFileService } from './ignore-file.service.js';
 import { ImportedConfigMergeService } from './imported-config-merge.service.js';
 import { ImportSpecGuessService } from './import-spec-guess.service.js';
 import { OverlayTransformService } from './overlay-transform.service.js';
+import { RootMergeTransformService } from './root-merge-transform.service.js';
 import { SpeakeasyFindingService } from './speakeasy-finding.service.js';
 import { SpeakeasyGenMappingService } from './speakeasy-gen-mapping.service.js';
 import { SpeakeasyImportFilesService } from './speakeasy-import-files.service.js';
@@ -79,7 +80,11 @@ export function createSpeakeasyImporter(
     speakeasyGenMappingService: new SpeakeasyGenMappingService(findingService),
     speakeasyOverlayService: new SpeakeasyOverlayService(
       yamlSourceService,
-      new OverlayTransformService(transformTargetService, specPointerService),
+      new OverlayTransformService(
+        transformTargetService,
+        specPointerService,
+        new RootMergeTransformService(),
+      ),
       findingService,
     ),
     speakeasyImportChecklistService: new SpeakeasyImportChecklistService(),

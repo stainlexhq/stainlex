@@ -33,6 +33,7 @@ import { MintlifyConfigImporter } from './services/mintlify.config-importer.js';
 import { MintlifyConfigReaderService } from './services/mintlify-config-reader.service.js';
 import { MintlifyOpenapiSectionService } from './services/mintlify-openapi-section.service.js';
 import { OverlayTransformService } from './services/overlay-transform.service.js';
+import { RootMergeTransformService } from './services/root-merge-transform.service.js';
 import { SpeakeasyFindingService } from './services/speakeasy-finding.service.js';
 import { SpeakeasyGenMappingService } from './services/speakeasy-gen-mapping.service.js';
 import { SpeakeasyImportChecklistService } from './services/speakeasy-import-checklist.service.js';
@@ -114,6 +115,7 @@ export function createConfigImporters(
   const overlayTransformService = new OverlayTransformService(
     new TransformTargetService(specPointerService),
     specPointerService,
+    new RootMergeTransformService(),
   );
   const yamlEditService = new YamlEditService();
   return [
@@ -179,6 +181,7 @@ function createFernImporter(
     fernSpecTransformService: new FernSpecTransformService(
       yamlSourceService,
       overlayTransformService,
+      new RootMergeTransformService(),
     ),
     ignoreFileService: new IgnoreFileService(),
     trackedFileLister: {
