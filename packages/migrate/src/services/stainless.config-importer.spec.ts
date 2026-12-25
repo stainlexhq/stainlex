@@ -20,8 +20,10 @@ const everyKeyText = readFileSync(
   new URL('../../../../test/fixtures/config/every-key/stainless.yml', import.meta.url),
   'utf8',
 );
-const stainlessModeline = '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json';
-const stainlexModeline = '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
+const stainlessModeline =
+  '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json';
+const stainlexModeline =
+  '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
 const config = `${stainlessModeline}\norganization:\n  name: acme\n`;
 const importedConfig = `${stainlexModeline}\norganization:\n  name: acme\n`;
 let repositoryCount = 0;
@@ -84,6 +86,43 @@ describe('StainlessConfigImporter', () => {
     );
     expect(listFindings(collector)).toEqual([`${DiagnosticSeverity.note} Import/NotImported`]);
     expect(collector.list()[0]?.message).toContain('node.2025-10-08');
+  });
+
+  it('replaces the Stainless modeline behind a byte-order mark and keeps the mark', async () => {
+    const root = repository([['stainless.yml', `\uFEFF${config}`]]);
+
+    const { plan } = await planStainlessImport(root);
+
+    expect(plan.configText).toBe(`\uFEFF${importedConfig}`);
+  });
+
+  it('renames on a CRLF config and keeps CRLF', async () => {
+    const root = repository([
+      [
+        'stainless.yml',
+        `${stainlessModeline}\r\ntargets:\r\n  node:\r\n    package_name: acme\r\n`,
+      ],
+    ]);
+
+    const { plan } = await planStainlessImport(root);
+
+    expect(plan.configText).toBe(
+      `${stainlexModeline}\r\ntargets:\r\n  typescript:\r\n    package_name: acme\r\n`,
+    );
+  });
+
+  it('keeps every line ending of a mixed file and leaves targets.node with a Warning', async () => {
+    const mixed = `${stainlessModeline}\r\ntargets:\n  node:\r\n    package_name: acme\n`;
+    const root = repository([['stainless.yml', mixed]]);
+
+    const { plan, collector } = await planStainlessImport(root);
+
+    expect(plan.configText).toBe(
+      `${stainlexModeline}\r\ntargets:\n  node:\r\n    package_name: acme\n`,
+    );
+    expect(listFindings(collector)).toEqual([
+      `${DiagnosticSeverity.warning} Import/PartialMapping`,
+    ]);
   });
 
   it('imports one per-project config as stainlex.yml', async () => {
@@ -189,6 +228,51 @@ describe('StainlessConfigImporter', () => {
     expect(describeChanges(root, plan)).toEqual([
       'move stainless/stainless.yml -> stainless/stainlex.yml',
     ]);
+  });
+
+  it('repoints an existing .stainlex/workspace.json that names stainless.yml', async () => {
+    const root = repository([
+      ['stainless.yml', config],
+      [
+        '.stainlex/workspace.json',
+        '{\n  "openapi_spec": "../openapi.yml",\n  "stainless_config": "../stainless.yml"\n}\n',
+      ],
+    ]);
+
+    const { plan } = await applyStainlessImport(root);
+
+    expect(plan.workspaceFilePath).toBe(join(root, '.stainlex', 'workspace.json'));
+    expect(describeChanges(root, plan)).toEqual(['move stainless.yml -> stainlex.yml']);
+    expect(readFileSync(join(root, '.stainlex', 'workspace.json'), 'utf8')).toBe(
+      '{\n  "openapi_spec": "../openapi.yml",\n  "stainless_config": "../stainlex.yml"\n}\n',
+    );
+  });
+
+  it('leaves an existing .stainlex/workspace.json alone when it names no moved config', async () => {
+    const root = repository([
+      ['stainless.yml', config],
+      ['acme.yml', importedConfig],
+      ['.stainlex/workspace.json', '{"stainless_config": "../acme.yml"}\n'],
+    ]);
+
+    const { plan } = await planStainlessImport(root);
+
+    expect(plan.configPath).toBe(join(root, 'acme.yml'));
+    expect(plan.workspaceFile).toBeNull();
+    expect(describeChanges(root, plan)).toEqual(['move stainless.yml -> stainlex.yml']);
+  });
+
+  it('reports a stainless_config that is not a path before replacing it', async () => {
+    const root = repository([
+      ['stainless.yml', config],
+      ['.stainless/workspace.json', '{\n  "stainless_config": 5\n}\n'],
+    ]);
+
+    const { plan, collector } = await planStainlessImport(root);
+
+    expect(plan.workspaceFile).toBe('{\n  "stainless_config": "../stainlex.yml"\n}\n');
+    expect(listFindings(collector)).toEqual([`${DiagnosticSeverity.note} Import/NotImported`]);
+    expect(collector.list()[0]?.message).toContain('stainless_config (5)');
   });
 
   it('moves only the workspace file of a stainlex 0.3.0 init', async () => {

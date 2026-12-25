@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import {
   type IFoundStainlessFile,
@@ -9,6 +9,7 @@ import {
   stainlessFileCatalogue,
   type StainlessFileScanService,
   StainlessSearchScope,
+  stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
 
@@ -74,17 +75,40 @@ export class StainlessImportSourceService {
    * @throws ImportSourceUnreadableException when the file is not a JSON object.
    */
   readWorkspace(file: IFoundStainlessFile | null): IStainlessWorkspaceSource | null {
-    if (file === null) {
-      return null;
-    }
-    const content = this.parseObject(file.path);
+    return file === null
+      ? null
+      : this.readWorkspaceAt(resolve(file.path), this.toProjectRoot(file));
+  }
+
+  /**
+   * Reads the project's own `.stainlex/workspace.json`, which the import repoints when it names a
+   * config the import moves (a `workspace init --config stainless.yml` pointer, design §2.3).
+   *
+   * @param projectRoot - the project directory, absolute.
+   * @returns the file read, or `null` when there is none.
+   * @throws ImportSourceUnreadableException when the file is not a JSON object.
+   */
+  readStainlexWorkspace(projectRoot: string): IStainlessWorkspaceSource | null {
+    const path = join(projectRoot, stainlexWorkspaceFileName);
+    return existsSync(path) ? this.readWorkspaceAt(path, projectRoot) : null;
+  }
+
+  /**
+   * Reads one workspace file.
+   *
+   * @param path - the file, absolute.
+   * @param projectRoot - the project it describes.
+   * @returns its keys and the config its `stainless_config` names.
+   * @throws ImportSourceUnreadableException when the file is not a JSON object.
+   */
+  private readWorkspaceAt(path: string, projectRoot: string): IStainlessWorkspaceSource {
+    const content = this.parseObject(path);
     const pointer = content.stainless_config;
     return {
-      file,
-      projectRoot: this.toProjectRoot(file),
+      path,
+      projectRoot,
       content,
-      pointedConfigPath:
-        typeof pointer === 'string' ? resolve(dirname(resolve(file.path)), pointer) : null,
+      pointedConfigPath: typeof pointer === 'string' ? resolve(dirname(path), pointer) : null,
     };
   }
 
@@ -125,9 +149,7 @@ export class StainlessImportSourceService {
    * @returns the directory, absolute.
    */
   private toProjectRoot(file: IFoundStainlessFile): string {
-    return file.entry.name
-      .split('/')
-      .reduce((directory) => dirname(directory), resolve(file.path));
+    return file.entry.name.split('/').reduce((directory) => dirname(directory), resolve(file.path));
   }
 
   /**

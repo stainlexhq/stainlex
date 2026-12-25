@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 
 import {
@@ -8,10 +8,20 @@ import {
   stainlexPerProjectConfigSuffix,
   toPosixPath,
 } from '@stainlex/config';
-import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 
 import type { IStainlessConfigMove } from '../interfaces/i-stainless-config-move.js';
 import type { MigrationRewriteService } from './migration-rewrite.service.js';
+
+/** The byte-order mark a file saved on Windows may start with; kept in front of line 1. */
+const byteOrderMark = '\uFEFF';
+
+/** A line feed with no carriage return before it: an LF line ending. */
+const lineFeedOnlyPattern = /(?:^|[^\r])\n/;
 
 /**
  * Derives each Stainless config's stainlex name and text (M19 design appendix §5.2, C1, C2, C6).
@@ -54,9 +64,32 @@ export class StainlessConfigDerivationService {
         sourcePath,
         destinationPath: this.toDestination(sourcePath, isOnlyInDirectory),
         sourceText,
-        text: this.deriveText(toPosixPath(relative(startDirectory, sourcePath)), sourceText, collector),
+        text: this.deriveText(
+          toPosixPath(relative(startDirectory, sourcePath)),
+          sourceText,
+          collector,
+        ),
       };
     });
+  }
+
+  /**
+   * Finds the stainlex file an earlier, stopped import already moved a Stainless config to.
+   *
+   * @param sourcePath - the Stainless config, which is gone.
+   * @returns its stainlex name in the same directory (`stainlex.yml`, or `<name>.stainlex.yml` for a
+   *   per-project config) when that file exists; `null` otherwise, or for a name that is not a
+   *   Stainless name.
+   */
+  findImportedConfig(sourcePath: string): string | null {
+    if (!this.isStainlessNamed(sourcePath)) {
+      return null;
+    }
+    const candidates = [
+      this.toDestination(sourcePath, true),
+      this.toDestination(sourcePath, false),
+    ];
+    return candidates.find((path) => existsSync(path)) ?? null;
   }
 
   /**
@@ -87,12 +120,12 @@ export class StainlessConfigDerivationService {
   }
 
   /**
-   * Derives a config's stainlex text: the node rename, then the modeline, on LF text, with the
-   * file's CRLF line endings put back.
+   * Derives a config's stainlex text: the node rename, then the modeline, with a leading byte-order
+   * mark and every line ending kept.
    *
    * @param shownPath - the config as findings name it.
    * @param sourceText - its text.
-   * @param collector - where an edition the rename drops is reported.
+   * @param collector - where an edition the rename drops, or a rename left undone, is reported.
    * @returns the text.
    */
   private deriveText(
@@ -100,19 +133,74 @@ export class StainlessConfigDerivationService {
     sourceText: string,
     collector: DiagnosticCollector,
   ): string {
-    const isCrlf = sourceText.includes('\r\n');
-    const rewrite = this.migrationRewriteService.rewrite(sourceText.replaceAll('\r\n', '\n'));
-    if (rewrite.droppedEdition !== null) {
-      collector.add({
-        code: 'Import/NotImported',
-        severity: DiagnosticSeverity.note,
-        message: `targets.node.edition (${rewrite.droppedEdition}) in ${shownPath} is not imported: targets.node becomes targets.typescript, and a node edition is no typescript edition.`,
-        location: { spec: null, config: null, surface: null },
-        target: 'typescript',
-        fix: 'Set targets.typescript.edition if the SDK needs one; stainlex reads the node edition the same way, dropping it at the rename.',
-      });
-    }
-    const text = this.migrationRewriteService.rewriteModeline(rewrite.text);
-    return isCrlf ? text.replaceAll('\n', '\r\n') : text;
+    const byteOrderMarkPrefix = sourceText.startsWith(byteOrderMark) ? byteOrderMark : '';
+    const body = sourceText.slice(byteOrderMarkPrefix.length);
+    const renamed = this.renameNodeTarget(shownPath, body, collector);
+    return `${byteOrderMarkPrefix}${this.migrationRewriteService.rewriteModeline(renamed)}`;
   }
+
+  /**
+   * Applies the `targets.node` rename (C1) where it applies.
+   *
+   * @param shownPath - the config as findings name it.
+   * @param body - its text, without a byte-order mark.
+   * @param collector - where a dropped edition or an undone rename is reported.
+   * @returns the text: unchanged when no rename applies; renamed on LF text with CRLF put back when
+   *   every line ended in CRLF; unchanged, with `Import/PartialMapping`, when the endings are mixed,
+   *   as the edit could not keep each line's own ending.
+   */
+  private renameNodeTarget(
+    shownPath: string,
+    body: string,
+    collector: DiagnosticCollector,
+  ): string {
+    const hasCrlf = body.includes('\r\n');
+    const rewrite = this.migrationRewriteService.rewrite(body.replaceAll('\r\n', '\n'));
+    if (rewrite.applied.length === 0) {
+      return body;
+    }
+    if (hasCrlf && lineFeedOnlyPattern.test(body)) {
+      collector.add(toUndoneRenameFinding(shownPath));
+      return body;
+    }
+    if (rewrite.droppedEdition !== null) {
+      collector.add(toDroppedEditionFinding(shownPath, rewrite.droppedEdition));
+    }
+    return hasCrlf ? rewrite.text.replaceAll('\n', '\r\n') : rewrite.text;
+  }
+}
+
+/**
+ * The Note for the node edition the rename drops.
+ *
+ * @param shownPath - the config as findings name it.
+ * @param droppedEdition - the edition.
+ * @returns the finding.
+ */
+function toDroppedEditionFinding(shownPath: string, droppedEdition: string): IDiagnostic {
+  return {
+    code: 'Import/NotImported',
+    severity: DiagnosticSeverity.note,
+    message: `targets.node.edition (${droppedEdition}) in ${shownPath} is not imported: targets.node becomes targets.typescript, and a node edition is no typescript edition.`,
+    location: { spec: null, config: null, surface: null },
+    target: 'typescript',
+    fix: 'Set targets.typescript.edition if the SDK needs one; stainlex reads the node edition the same way, dropping it at the rename.',
+  };
+}
+
+/**
+ * The Warning for a rename left undone because the file mixes line endings.
+ *
+ * @param shownPath - the config as findings name it.
+ * @returns the finding.
+ */
+function toUndoneRenameFinding(shownPath: string): IDiagnostic {
+  return {
+    code: 'Import/PartialMapping',
+    severity: DiagnosticSeverity.warning,
+    message: `${shownPath} mixes LF and CRLF line endings, so targets.node is kept as written rather than renamed targets.typescript; stainlex still reads it, through the same rename.`,
+    location: { spec: null, config: null, surface: null },
+    target: 'typescript',
+    fix: 'Give the file one kind of line ending and run the import again to rename targets.node, or rename it by hand.',
+  };
 }

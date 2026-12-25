@@ -2,20 +2,32 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { createScriptedRepository, git, snapshotTree, writeFiles } from './import-working-tree.spec-support.js';
+import {
+  createScriptedRepository,
+  git,
+  snapshotTree,
+  writeFiles,
+} from './import-working-tree.spec-support.js';
 import {
   applyStainlessImport,
   importPlanApplyService,
   planStainlessImport,
   stainlessImporter,
 } from './stainless-importer.spec-support.js';
+import { ImportDetectionService } from './import-detection.service.js';
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainless-config-importer-resume-'));
-const stainlessModeline = '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json';
-const stainlexModeline = '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
+const stainlessModeline =
+  '# yaml-language-server: $schema=https://app.stainless.com/config.schema.json';
+const stainlexModeline =
+  '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json';
 const config = `${stainlessModeline}\norganization:\n  name: acme\n`;
 const importedConfig = `${stainlexModeline}\norganization:\n  name: acme\n`;
 const workspaceFile = '{\n  "stainless_config": "../stainless.yml"\n}\n';
@@ -73,12 +85,31 @@ describe('StainlessConfigImporter, with stainlex.yml present', () => {
     expect(snapshotTree(root)).toEqual(treeBefore);
   });
 
+  it('finishes a run stopped after it moved the config', async () => {
+    const root = stainlessRepository();
+    git(root, 'mv', 'stainless.yml', 'stainlex.yml');
+    writeFiles(root, [['stainlex.yml', importedConfig]]);
+
+    const { plan, collector } = await applyStainlessImport(root);
+
+    expect(collector.list()).toEqual([]);
+    expect(plan.configPath).toBe(join(root, 'stainlex.yml'));
+    expect(readFileSync(join(root, '.stainlex/workspace.json'), 'utf8')).toBe(
+      importedWorkspaceFile,
+    );
+    expect(stainlessImporter.detect({ startDirectory: root })).toBeNull();
+  });
+
   it('changes nothing on a second init', async () => {
     const root = stainlessRepository();
     await applyStainlessImport(root);
-    const treeAfterFirst = snapshotTree(root);
+    const detection = new ImportDetectionService([stainlessImporter]);
 
-    expect(stainlessImporter.detect({ startDirectory: root })).toBeNull();
-    expect(snapshotTree(root)).toEqual(treeAfterFirst);
+    expect(
+      detection.detect(
+        { startDirectory: root, from: null, isStainlexConfigPresent: true },
+        new DiagnosticCollector(diagnosticCatalogue),
+      ),
+    ).toBeNull();
   });
 });

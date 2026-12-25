@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { stainlexConfigFileName, toPosixPath } from '@stainlex/config';
+import { stainlexConfigFileName, stainlexWorkspaceFileName, toPosixPath } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import { ImportFileChangeKind } from '../enums/import-file-change-kind.enum.js';
@@ -117,7 +117,9 @@ export class StainlessConfigImporter implements IConfigImporter {
     if (sources === null) {
       return null;
     }
-    const workspace = stainlessImportSourceService.readWorkspace(sources.workspaceFile);
+    const workspace =
+      stainlessImportSourceService.readWorkspace(sources.workspaceFile) ??
+      stainlessImportSourceService.readStainlexWorkspace(sources.projectRoot);
     const primaryPath = this.resolvePrimaryConfig(sources, workspace, collector);
     if (primaryPath === null) {
       return null;
@@ -134,7 +136,12 @@ export class StainlessConfigImporter implements IConfigImporter {
       configPath,
       moves,
       workspacePlan: this.parts.stainlessWorkspaceRewriteService.planWorkspace(
-        { workspace, startDirectory, configPath, isPointerWanted: isConfigNamed },
+        {
+          workspace: this.selectRewrittenWorkspace(workspace, moves),
+          startDirectory,
+          configPath,
+          isPointerWanted: isConfigNamed && workspace === null,
+        },
         collector,
       ),
       supersededWorkspacePaths: sources.supersededWorkspacePaths,
@@ -143,10 +150,32 @@ export class StainlessConfigImporter implements IConfigImporter {
   }
 
   /**
+   * Picks the workspace file the import writes: a Stainless one always moves; the project's own
+   * `.stainlex/workspace.json` is rewritten only when it names a config the import moves, so
+   * discovery never follows a pointer to a file that is gone (design §4.2 step 5).
+   *
+   * @param workspace - the workspace file read, or `null`.
+   * @param moves - the configs' renames.
+   * @returns the file to move or rewrite, or `null` to leave any as it is.
+   */
+  private selectRewrittenWorkspace(
+    workspace: IStainlessWorkspaceSource | null,
+    moves: readonly IStainlessConfigMove[],
+  ): IStainlessWorkspaceSource | null {
+    if (workspace === null) {
+      return null;
+    }
+    const isStainlexFile =
+      workspace.path === join(workspace.projectRoot, stainlexWorkspaceFileName);
+    const isPointerMoved = moves.some((move) => move.sourcePath === workspace.pointedConfigPath);
+    return !isStainlexFile || isPointerMoved ? workspace : null;
+  }
+
+  /**
    * Tells whether discovery can find the planned config, or a pointer may be written for it: true
    * unless several per-project configs were imported with no workspace file naming one (C2).
    *
-   * @param workspace - the Stainless workspace file read, or `null`.
+   * @param workspace - the workspace file read, Stainless or stainlex, or `null`.
    * @param moves - the configs' renames.
    * @param configPath - the planned config.
    * @param startDirectory - the directory the import runs in.
@@ -169,6 +198,10 @@ export class StainlessConfigImporter implements IConfigImporter {
    * Picks the config discovery must find after the import: the workspace pointer's, the
    * catalogue's first, or a `stainlex.yml` at the project root.
    *
+   * A pointer naming a Stainless config that is gone, while its stainlex name exists, is a run
+   * stopped part way through retiring the sources: the stainlex file is taken, so a re-run
+   * finishes the import.
+   *
    * @param sources - the files found.
    * @param workspace - the workspace file read, or `null`.
    * @param collector - where a missing config is reported.
@@ -180,14 +213,36 @@ export class StainlessConfigImporter implements IConfigImporter {
     collector: DiagnosticCollector,
   ): string | null {
     const pointedPath = workspace?.pointedConfigPath ?? null;
-    const rootConfigPath = join(sources.projectRoot, stainlexConfigFileName);
     const candidate =
-      pointedPath ?? sources.configPaths[0] ?? (existsSync(rootConfigPath) ? rootConfigPath : null);
-    if (candidate !== null && existsSync(candidate)) {
+      pointedPath === null ? this.findScannedConfig(sources) : this.findPointedConfig(pointedPath);
+    if (candidate !== null) {
       return candidate;
     }
     this.reportMissingConfig(sources, pointedPath, collector);
     return null;
+  }
+
+  /**
+   * The config with no pointer: the catalogue's first, or a `stainlex.yml` at the project root.
+   *
+   * @param sources - the files found.
+   * @returns the config, absolute, or `null` when there is none.
+   */
+  private findScannedConfig(sources: IStainlessImportSources): string | null {
+    const rootConfigPath = join(sources.projectRoot, stainlexConfigFileName);
+    return sources.configPaths[0] ?? (existsSync(rootConfigPath) ? rootConfigPath : null);
+  }
+
+  /**
+   * The config a pointer names, or its stainlex name when a stopped run already moved it.
+   *
+   * @param pointedPath - the config the pointer names, absolute.
+   * @returns the config, absolute, or `null` when neither exists.
+   */
+  private findPointedConfig(pointedPath: string): string | null {
+    return existsSync(pointedPath)
+      ? pointedPath
+      : this.parts.stainlessConfigDerivationService.findImportedConfig(pointedPath);
   }
 
   /**
@@ -226,7 +281,9 @@ export class StainlessConfigImporter implements IConfigImporter {
   private findDivergedPaths(draft: IStainlessImportDraft): readonly string[] {
     const plannedWrites = [
       ...draft.moves.map((move) => ({ path: move.destinationPath, text: move.text })),
-      ...(draft.workspacePlan === null ? [] : [draft.workspacePlan]),
+      ...(draft.workspacePlan === null || draft.workspacePlan.isInPlace
+        ? []
+        : [draft.workspacePlan]),
     ];
     return plannedWrites
       .filter(({ path, text }) => existsSync(path) && !this.holdsText(path, text))

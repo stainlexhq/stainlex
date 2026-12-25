@@ -5,7 +5,7 @@ import {
   isJsonObject,
   type JsonValue,
   stainlexConfigFileName,
-  stainlexDirectoryName,
+  stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
@@ -13,9 +13,6 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import type { IStainlessWorkspacePlan } from '../interfaces/i-stainless-workspace-plan.js';
 import type { IStainlessWorkspaceRequest } from '../interfaces/i-stainless-workspace-request.js';
 import type { IStainlessWorkspaceSource } from '../interfaces/i-stainless-workspace-source.js';
-
-/** The workspace file's name inside `.stainlex/` (M19 design §2.3a). */
-const workspaceFileName = 'workspace.json';
 
 /** A path with a URL scheme (`https://…`) is not a file path and is never re-based. */
 const urlSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -30,7 +27,9 @@ const urlSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i;
  *   `stainless_config` keeps its name and is pointed at the imported config, added when it was
  *   absent (C5); `openapi_spec` and each `targets.*.output_path` are re-based when the file's
  *   directory changes. Every other key is kept, in the file's order.
- * - With no Stainless workspace file, a pointer is written only when discovery from the start
+ * - An existing `.stainlex/workspace.json` handed in (one naming a config the import moves) is
+ *   rewritten in place the same way, so its pointer follows the move.
+ * - With no workspace file to rewrite, a pointer is written only when discovery from the start
  *   directory would not find the config (a config in the `stainless/` folder): the discovery
  *   invariant.
  * - The text is two-space JSON with a final LF, as `workspace init` writes it (P3).
@@ -51,9 +50,15 @@ export class StainlessWorkspaceRewriteService {
     if (workspace === null) {
       return this.planPointer(request);
     }
-    const path = join(workspace.projectRoot, stainlexDirectoryName, workspaceFileName);
+    const path = join(workspace.projectRoot, stainlexWorkspaceFileName);
     const content = this.rewriteContent(workspace, dirname(path), request.configPath, collector);
-    return { sourcePath: resolve(workspace.file.path), path, text: this.toText(content) };
+    const isInPlace = workspace.path === path;
+    return {
+      sourcePath: isInPlace ? null : workspace.path,
+      isInPlace,
+      path,
+      text: this.toText(content),
+    };
   }
 
   /**
@@ -68,11 +73,11 @@ export class StainlessWorkspaceRewriteService {
     if (isFoundByDiscovery || !request.isPointerWanted) {
       return null;
     }
-    const path = join(request.startDirectory, stainlexDirectoryName, workspaceFileName);
+    const path = join(request.startDirectory, stainlexWorkspaceFileName);
     const content: IJsonObject = {
       stainless_config: toPosixPath(relative(dirname(path), request.configPath)),
     };
-    return { sourcePath: null, path, text: this.toText(content) };
+    return { sourcePath: null, isInPlace: false, path, text: this.toText(content) };
   }
 
   /**
@@ -90,10 +95,13 @@ export class StainlessWorkspaceRewriteService {
     configPath: string,
     collector: DiagnosticCollector,
   ): IJsonObject {
-    const oldDirectory = dirname(resolve(workspace.file.path));
-    const project = workspace.content.project;
+    const oldDirectory = dirname(workspace.path);
+    const { project, stainless_config: pointer } = workspace.content;
     if (project !== undefined) {
       this.reportProject(workspace, project, collector);
+    }
+    if (pointer !== undefined && typeof pointer !== 'string') {
+      this.reportReplacedPointer(workspace, pointer, collector);
     }
     const kept = Object.entries(workspace.content)
       .filter(([key]) => key !== 'project')
@@ -170,10 +178,32 @@ export class StainlessWorkspaceRewriteService {
     collector.add({
       code: 'Import/NotImported',
       severity: DiagnosticSeverity.note,
-      message: `project (${JSON.stringify(project)}) in ${toPosixPath(relative(workspace.projectRoot, workspace.file.path))} names a Stainless cloud project, which only the hosted service read; stainlex has no projects (P8), so it is not imported.`,
+      message: `project (${JSON.stringify(project)}) in ${toPosixPath(relative(workspace.projectRoot, workspace.path))} names a Stainless cloud project, which only the hosted service read; stainlex has no projects (P8), so it is not imported.`,
       location: { spec: null, config: null, surface: null },
       target: null,
       fix: 'Nothing to do: stainlex builds from the files in this repository.',
+    });
+  }
+
+  /**
+   * Reports a `stainless_config` that is not a path, which the import replaces.
+   *
+   * @param workspace - the file it was in.
+   * @param pointer - its value.
+   * @param collector - the import's findings.
+   */
+  private reportReplacedPointer(
+    workspace: IStainlessWorkspaceSource,
+    pointer: JsonValue,
+    collector: DiagnosticCollector,
+  ): void {
+    collector.add({
+      code: 'Import/NotImported',
+      severity: DiagnosticSeverity.note,
+      message: `stainless_config (${JSON.stringify(pointer)}) in ${toPosixPath(relative(workspace.projectRoot, workspace.path))} is not a path, so it is not imported: the import writes the path of the imported config in its place.`,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: 'Nothing to do, unless the value meant another config: then point stainless_config at it.',
     });
   }
 
