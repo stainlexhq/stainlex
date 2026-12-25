@@ -6,7 +6,8 @@ export interface ICliCommandGroup {
   name: string;
   /**
    * The name of its file in `pkg/cmd`, without `.go`: the Go SDK's file name for the resource
-   * (`accountcardprogram`), with a trailing `_` when the fixed runtime has a file of that name.
+   * (`accountcardprogram`), with a `_` suffix when the fixed runtime or an earlier
+   * resource has a file of that name. Unique in the tree.
    */
   fileStem: string;
   /** The config names that reach the resource, from the top-level one down. */
