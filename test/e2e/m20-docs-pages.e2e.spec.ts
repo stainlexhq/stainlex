@@ -104,6 +104,14 @@ function hasSearchFilter(name: string, values: readonly string[]): boolean {
   });
 }
 
+/** Reads the scripts the site ships, without the search index's own files. */
+function readClientScripts(): string[] {
+  const directory = join(siteRoot ?? '', 'dist');
+  return readdirSync(directory, { recursive: true, encoding: 'utf8' })
+    .filter((path) => /\.m?js$/u.test(path) && !path.startsWith('pagefind'))
+    .map((path) => readFileSync(join(directory, path), 'utf8'));
+}
+
 /** Lists the texts of a page's elements with one tag. */
 function listTexts(path: string, tag: string): string[] {
   return listMainElements(path)
@@ -165,6 +173,28 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
       'Authentication',
       'Example',
     ]);
+  });
+
+  it('says which resource a method belongs to, in the heading and the browser tab', () => {
+    const path = 'api/python/resources/accounts/methods/create';
+    const [heading = ''] = listTexts(path, 'h1');
+    expect(heading).toMatch(/^Accounts: create \(Python\)/iu);
+    expect(readPage(path)).toContain(`<title>${heading}`);
+  });
+
+  it('opens a model in the body on every SDK page, with its required fields', () => {
+    for (const language of ['typescript', 'go', 'python']) {
+      const names = listMainElements(`api/${language}/resources/accounts/methods/create`)
+        .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
+        .map(({ text }) => text.toLowerCase());
+      expect(names, language).toEqual(expect.arrayContaining(['address', 'city', 'lines']));
+    }
+  });
+
+  it('lists the models of a resource in its table of contents', () => {
+    expect(readPage('api/python/resources/accounts')).toMatch(
+      /<starlight-toc[\s\S]*href="#model-address"[\s\S]*<\/starlight-toc>/u,
+    );
   });
 
   it('switches language on the same stainlessPath', () => {
@@ -242,7 +272,12 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
         ),
       );
     }
-    expect(readPage('guide')).not.toContain('data-pagefind-filter');
+    const guideLanguages = [
+      ...readPage('guide').matchAll(
+        /<meta data-pagefind-filter="language\[content\]" content="([^"]+)"/gu,
+      ),
+    ].map(([, language]) => language);
+    expect(guideLanguages).toEqual(languages);
     expect(hasSearchFilter('kind', ['method', 'overview', 'resource'])).toBe(true);
     expect(hasSearchFilter('language', languages)).toBe(true);
   });
@@ -282,8 +317,13 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
       /<stainlex-search-language[^>]* data-language="go"/u,
     );
     expect(readPage('guide')).not.toContain('stainlex-search-language');
-    // The filter needs the search of a production build.
+    // The filter needs the search of a production build, and that Pagefind's own script names its checkboxes.
     expect(readPage('api/go/resources/accounts')).toContain('id="starlight__search"');
+    expect(
+      readClientScripts().some((source) =>
+        /"type",\s*"checkbox"\)[^{}]{0,80}"name"/u.test(source.replaceAll('`', '"')),
+      ),
+    ).toBe(true);
   });
 
   it.each([
@@ -321,18 +361,12 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
   }, 300_000);
 
   it('ships no part of the description renderer to the browser', () => {
-    const directory = join(siteRoot ?? '', 'dist');
-    const scripts = readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter(
-      (path) => /\.m?js$/u.test(path) && !path.includes('pagefind'),
-    );
+    const scripts = readClientScripts();
     expect(scripts.length).toBeGreaterThan(0);
     const inlineScripts = [...pages.values()].flatMap((html) =>
       [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gu)].map(([, code = '']) => code),
     );
-    const sources = [
-      ...scripts.map((path) => readFileSync(join(directory, path), 'utf8')),
-      ...inlineScripts,
-    ];
+    const sources = [...scripts, ...inlineScripts];
     for (const marker of buildOnlyMarkers) {
       expect(sources.filter((source) => source.includes(marker))).toEqual([]);
     }

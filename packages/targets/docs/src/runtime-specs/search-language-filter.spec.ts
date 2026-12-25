@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { preselectSearchLanguage } from '../../runtime/lib/search-language-filter.js';
 
+/** The selector of the language filter's checkboxes, as Pagefind draws them: any other finds nothing here. */
+const languageCheckboxSelector = 'input[name="language"]';
+
 /** One filter checkbox, as Pagefind draws it. */
 interface IFilterOption {
   readonly value: string;
@@ -30,9 +33,13 @@ function buildOption(value: string): IFilterOption {
 function stubBrowser(hasSearch: boolean): { options: IFilterOption[]; draw: () => void } {
   const options: IFilterOption[] = [];
   let observe: (() => void) | undefined;
-  const search = { querySelectorAll: (): IFilterOption[] => options };
+  const search = {
+    querySelectorAll: (selector: string): IFilterOption[] =>
+      selector === languageCheckboxSelector ? options : [],
+  };
   vi.stubGlobal('document', {
-    querySelector: (): typeof search | null => (hasSearch ? search : null),
+    querySelector: (selector: string): typeof search | null =>
+      hasSearch && selector === '#starlight__search' ? search : null,
   });
   vi.stubGlobal(
     'MutationObserver',
