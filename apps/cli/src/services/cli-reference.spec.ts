@@ -416,7 +416,7 @@ describe('the CLI reference', () => {
     }
   });
 
-  it('fails when any registered option is unclassified', () => {
+  it('fails when any documented option is unclassified (a hidden one is in no tool)', () => {
     expect(findUnclassifiedOptions(commands, cliCommandGroups)).toEqual([]);
     const lint = commands.find((command) => command.path === 'lint');
     const withExtraOption = commands.map((command) =>
