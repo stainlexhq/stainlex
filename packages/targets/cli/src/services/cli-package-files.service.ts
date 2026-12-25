@@ -1,0 +1,98 @@
+import { compareOrdinal } from '@stainlex/sdk-model';
+import {
+  brewBootstrapLines,
+  buildShellScript,
+  type IDependencyRelease,
+  type IOutputFile,
+  goTarget,
+  renderMockScriptLines,
+  renderMockTestPreludeLines,
+  renderValidatorFlags,
+  stampScriptFileHeader,
+} from '@stainlex/writer-kit';
+
+import { allCliRequirements, listCliGoSumLines } from '../constants/cli-go-sum.constant.js';
+import {
+  cliBootstrapLines,
+  cliFormatLines,
+  cliLintLines,
+  cliTestRunLines,
+  toCliBuildLines,
+  toCliLinkLines,
+  toCliRunLines,
+  toCliUnlinkLines,
+} from '../constants/cli-scripts.constant.js';
+import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js';
+import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
+
+/**
+ * Writes a CLI repository's package files: `go.mod`, `go.sum` and `scripts/` (F30, M10 task 810; design
+ * §2 and §4.4).
+ *
+ * @remarks
+ * - `go.mod` requires the Go SDK at its version and never replaces it, or `go install` of the CLI would
+ *   fail (D200). The local SDK is `go.work`'s, outside the repository (M10 task 815).
+ * - `go.sum` holds the Go SDK's own lines only once the SDK is released; `scripts/bootstrap` completes it.
+ * - `.stats.yml` is the artefacts package's, as for every target (`ArtefactKind.stats`).
+ */
+export class CliPackageFilesService {
+  /**
+   * Lists the files.
+   *
+   * @param context - what the CLI is written from.
+   * @param dependencyReleases - what the Go SDK has released: empty in `build` (ruling R35).
+   * @returns the files, in path order.
+   */
+  listFiles(
+    context: ICliWriteContext,
+    dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
+  ): IOutputFile[] {
+    const sdkLines = dependencyReleases.get(goTarget)?.goSumLines ?? [];
+    return [
+      { path: 'go.mod', content: this.renderGoMod(context.identity) },
+      { path: 'go.sum', content: `${listCliGoSumLines(sdkLines).join('\n')}\n` },
+      ...this.listScripts(context),
+    ];
+  }
+
+  /** `go.mod`: its direct requirements, then the indirect ones, as `go mod tidy` lays them out. */
+  private renderGoMod({
+    goVersion,
+    modulePath,
+    sdkModulePath,
+    sdkVersion,
+  }: ICliModuleIdentity): string {
+    const requirements = [
+      { path: sdkModulePath, version: sdkVersion, isIndirect: false },
+      ...allCliRequirements,
+    ].sort((first, second) => compareOrdinal(first.path, second.path));
+    const blocks = [false, true].map((isIndirect) =>
+      requirements
+        .filter((requirement) => requirement.isIndirect === isIndirect)
+        .map(({ path, version }) => `\t${path} ${version}${isIndirect ? ' // indirect' : ''}`)
+        .join('\n'),
+    );
+    const requires = blocks.map((block) => `require (\n${block}\n)\n`).join('\n');
+    return `module ${modulePath}\n\ngo ${goVersion}\n\n${requires}`;
+  }
+
+  /** The scripts, each headed by `settings.file_header`. */
+  private listScripts({ identity, model }: ICliWriteContext): IOutputFile[] {
+    const { arrayFormat, nestedFormat } = model.querySettings;
+    const validatorFlags = renderValidatorFlags(arrayFormat, nestedFormat);
+    return [
+      buildShellScript('scripts/bootstrap', [...brewBootstrapLines, ...cliBootstrapLines]),
+      buildShellScript('scripts/build', toCliBuildLines(identity)),
+      buildShellScript('scripts/format', cliFormatLines),
+      buildShellScript('scripts/link', toCliLinkLines(identity)),
+      buildShellScript('scripts/lint', cliLintLines),
+      buildShellScript('scripts/mock', renderMockScriptLines(validatorFlags)),
+      buildShellScript('scripts/run', toCliRunLines(identity)),
+      buildShellScript('scripts/test', [
+        ...renderMockTestPreludeLines(validatorFlags),
+        ...cliTestRunLines,
+      ]),
+      buildShellScript('scripts/unlink', toCliUnlinkLines(identity)),
+    ].map((file) => stampScriptFileHeader(file, model.client.fileHeader));
+  }
+}

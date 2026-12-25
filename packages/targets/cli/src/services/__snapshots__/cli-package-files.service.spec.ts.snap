@@ -1,0 +1,234 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > bootstrap 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+if [ -f "Brewfile" ] && [ "$(uname -s)" = "Darwin" ] && [ "\${SKIP_BREW:-}" != "1" ] && [ -t 0 ]; then
+  brew bundle check >/dev/null 2>&1 || {
+    echo -n "==> Install Homebrew dependencies? (y/N): "
+    read -r response
+    case "$response" in
+      [yY][eE][sS]|[yY])
+        brew bundle
+        ;;
+      *)
+        ;;
+    esac
+    echo
+  }
+fi
+
+echo "==> Installing Go dependencies…"
+
+go mod tidy -e
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > build 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Building ./acme"
+go build ./cmd/acme
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > format 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running gofmt -s -w"
+gofmt -s -w .
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > go.mod 1`] = `
+"module example.invalid/acme-cli
+
+go 1.24.4
+
+require (
+	example.invalid/acme-go v0.1.0-alpha.1
+	github.com/charmbracelet/bubbles v0.21.1-0.20250623103423-23b8fd6302d7
+	github.com/charmbracelet/bubbletea v1.3.10
+	github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
+	github.com/charmbracelet/x/term v0.2.2
+	github.com/goccy/go-yaml v1.19.2
+	github.com/itchyny/json2yaml v0.1.4
+	github.com/muesli/reflow v0.3.0
+	github.com/stretchr/testify v1.11.1
+	github.com/tidwall/gjson v1.18.0
+	github.com/tidwall/pretty v1.2.1
+	github.com/urfave/cli-docs/v3 v3.1.0
+	github.com/urfave/cli/v3 v3.6.2
+	golang.org/x/sys v0.40.0
+)
+
+require (
+	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
+	github.com/charmbracelet/colorprofile v0.4.1 // indirect
+	github.com/charmbracelet/x/ansi v0.11.4 // indirect
+	github.com/charmbracelet/x/cellbuf v0.0.14 // indirect
+	github.com/clipperhouse/displaywidth v0.8.0 // indirect
+	github.com/clipperhouse/stringish v0.1.1 // indirect
+	github.com/clipperhouse/uax29/v2 v2.4.0 // indirect
+	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
+	github.com/davecgh/go-spew v1.1.1 // indirect
+	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect
+	github.com/lucasb-eyer/go-colorful v1.3.0 // indirect
+	github.com/mattn/go-isatty v0.0.20 // indirect
+	github.com/mattn/go-localereader v0.0.1 // indirect
+	github.com/mattn/go-runewidth v0.0.19 // indirect
+	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
+	github.com/muesli/cancelreader v0.2.2 // indirect
+	github.com/muesli/termenv v0.16.0 // indirect
+	github.com/pmezard/go-difflib v1.0.0 // indirect
+	github.com/rivo/uniseg v0.4.7 // indirect
+	github.com/russross/blackfriday/v2 v2.1.0 // indirect
+	github.com/tidwall/match v1.2.0 // indirect
+	github.com/tidwall/sjson v1.2.5 // indirect
+	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
+	golang.org/x/text v0.33.0 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
+)
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > link 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+if [ $# -eq 0 ]; then
+  echo "Usage: ./scripts/link <path-or-module@version>"
+  echo
+  echo "A folder, from the root of this repository: ./scripts/link ../go-sdk"
+  echo "A version, a branch or a commit: ./scripts/link example.invalid/acme-go@main"
+  exit 1
+fi
+
+echo "==> Linking example.invalid/acme-go to $1"
+go mod edit -replace "example.invalid/acme-go=$1"
+go mod tidy -e
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > lint 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running Go build"
+go build ./...
+
+echo "==> Checking tests compile"
+go test -run=^$ ./...
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > run 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+go run ./cmd/acme "$@"
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > test 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+RED='\\033[0;31m'
+GREEN='\\033[0;32m'
+YELLOW='\\033[0;33m'
+NC='\\033[0m' # No Color
+
+MOCK_PORT="\${STAINLESS_MOCK_PORT:-4010}"
+
+function steady_is_running() {
+  curl --silent "http://127.0.0.1:$MOCK_PORT/_x-steady/health" >/dev/null 2>&1
+}
+
+kill_server_on_port() {
+  pids=$(lsof -t -i tcp:"$1" || echo "")
+  if [ "$pids" != "" ]; then
+    kill "$pids"
+    echo "Stopped $pids."
+  fi
+}
+
+function is_overriding_api_base_url() {
+  [ -n "$TEST_API_BASE_URL" ]
+}
+
+if ! is_overriding_api_base_url && ! steady_is_running ; then
+  # When this script exits, make sure the background mock server process is killed
+  trap 'kill_server_on_port "$MOCK_PORT"' EXIT
+
+  # Start the mock server
+  ./scripts/mock --daemon
+fi
+
+if is_overriding_api_base_url ; then
+  echo -e "\${GREEN}✔ Running tests against \${TEST_API_BASE_URL}\${NC}"
+  echo
+elif ! steady_is_running ; then
+  echo -e "\${RED}ERROR:\${NC} The test suite will not run without a mock Steady server"
+  echo -e "running against your OpenAPI spec."
+  echo
+  echo -e "To run the server, pass in the path or url of your OpenAPI"
+  echo -e "spec to the steady command:"
+  echo
+  echo -e "  \\$ \${YELLOW}npm exec --package=@stdy/cli@0.22.1 -- steady path/to/your.openapi.yml --host 127.0.0.1 -p $MOCK_PORT --validator-query-array-format=repeat --validator-form-array-format=repeat --validator-query-object-format=dots --validator-form-object-format=dots\${NC}"
+  echo
+
+  exit 1
+else
+  echo -e "\${GREEN}✔ Mock steady server is running with your OpenAPI spec\${NC}"
+  echo
+fi
+
+if [ -n "\${STAINLESS_MOCK_PORT:-}" ] && ! is_overriding_api_base_url ; then
+  export TEST_API_BASE_URL="http://127.0.0.1:$MOCK_PORT"
+fi
+
+echo "==> Running tests"
+go test ./... "$@"
+
+echo "==> Checking tests compile on Windows"
+GOOS=windows GOARCH=amd64 go test -c -o /dev/null ./...
+"
+`;
+
+exports[`CliPackageFilesService (M10 task 810) > writes the go.mod and the scripts of the fixture > unlink 1`] = `
+"#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Unlinking example.invalid/acme-go"
+go mod edit -dropreplace "example.invalid/acme-go"
+go mod tidy -e
+"
+`;

@@ -6,6 +6,7 @@ export {
   defaultGoToolchain,
   goSdkDirectoryName,
 } from './constants/go-conformance-driver.constant.js';
+export { goModuleRequirements, goModuleSums } from './constants/go-module-requirements.constant.js';
 export { goAutoPagingSuffix } from './constants/go-pagination.constant.js';
 export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.constant.js';
 export { toGoStringLiteral } from './constants/go-string-literal.constant.js';
