@@ -21,6 +21,19 @@ describe('resolveDocsOptions', () => {
   });
 });
 
+describe('resolveDocsOptions refuses a base path that cannot hold the reference', () => {
+  it.each(['', '/', '//', 'a b', '/api?x', '/a#b', '/../x', '/a/./b', '/a//b', 'a\\b'])(
+    '%j',
+    (basePath) => {
+      expect(() => resolveDocsOptions({ basePath })).toThrow('Docs/InvalidBasePath');
+    },
+  );
+
+  it('accepts a nested path', () => {
+    expect(resolveDocsOptions({ basePath: '/reference/rest/' }).basePath).toBe('/reference/rest');
+  });
+});
+
 describe('assertStarlightVersion', () => {
   it('names the same minimum the docs site pins', () => {
     expect(minimumStarlightVersion).toBe(docsSiteDependencies.starlight);

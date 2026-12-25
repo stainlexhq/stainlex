@@ -13,6 +13,13 @@ import { buildPetstoreSdkJson } from '../test-support/docs-sdk-json.spec-support
 
 const sdk = buildPetstoreSdkJson();
 
+/** Lists every link target of a sidebar tree. */
+function collectHrefs(entries: readonly SidebarRouteEntry[]): string[] {
+  return entries.flatMap((entry) =>
+    entry.type === 'link' ? [entry.href] : collectHrefs(entry.entries),
+  );
+}
+
 describe('placeApiSidebarGroup', () => {
   const group = buildApiSidebarGroup(sdk, '/api');
 
@@ -39,9 +46,9 @@ describe('placeApiSidebarGroup', () => {
 
   it('links each language from the group, http at the base path', () => {
     expect(group.items).toEqual([
-      { label: 'TypeScript', link: '/api/typescript/' },
-      { label: 'Python', link: '/api/python/' },
-      { label: 'HTTP', link: '/api/' },
+      { label: 'TypeScript', link: '/api/typescript/', attrs: { 'data-stainlex-api': '' } },
+      { label: 'Python', link: '/api/python/', attrs: { 'data-stainlex-api': '' } },
+      { label: 'HTTP', link: '/api/', attrs: { 'data-stainlex-api': '' } },
     ]);
   });
 });
@@ -55,12 +62,7 @@ describe('buildLanguageSidebar', () => {
       '/docs',
       '/docs/api/python/resources/pets/methods/create',
     );
-    const hrefs: string[] = [];
-    const walk = (list: typeof entries): void =>
-      list.forEach((entry) =>
-        entry.type === 'link' ? hrefs.push(entry.href) : walk(entry.entries),
-      );
-    walk(entries);
+    const hrefs = collectHrefs(entries);
     expect(hrefs.length).toBeGreaterThan(4);
     expect(hrefs.every((href) => href.startsWith('/docs/api/python'))).toBe(true);
   });
@@ -107,12 +109,21 @@ describe('applyApiSidebar', () => {
     badge: undefined,
     attrs: {},
   };
-  const languageGroup: SidebarRouteEntry = {
+  const languageGroup = {
     type: 'group',
     label: apiReferenceLabel,
     collapsed: false,
     badge: undefined,
-    entries: [],
+    entries: [
+      {
+        type: 'link',
+        label: 'HTTP',
+        href: '/docs/api/',
+        isCurrent: false,
+        badge: undefined,
+        attrs: { 'data-stainlex-api': '' },
+      },
+    ],
   };
 
   it('adds the group first when Starlight generated the sidebar, and keeps the guides', () => {
@@ -149,5 +160,44 @@ describe('applyApiSidebar', () => {
   it('leaves the sidebar and pagination alone outside the reference', () => {
     const { pagination } = applyApiSidebar([guide], sdk, '/api', '/docs/', '/docs/intro/');
     expect(pagination).toBeUndefined();
+  });
+});
+
+describe('placing the group', () => {
+  const group = buildApiSidebarGroup(sdk, '/api');
+
+  it('finds the placeholder inside a user group', () => {
+    const sidebar = placeApiSidebarGroup(
+      [{ label: 'Guides', items: [{ label: apiPlaceholderLabel, link: '/' }, 'intro'] }],
+      group,
+    );
+    expect(sidebar?.[0]).toEqual({ label: 'Guides', items: [group, 'intro'] });
+  });
+
+  it('leaves a user group called API reference alone and adds its own', () => {
+    const userGroup = {
+      type: 'group',
+      label: apiReferenceLabel,
+      collapsed: false,
+      badge: undefined,
+      entries: [],
+    };
+    const { sidebar } = applyApiSidebar([userGroup], sdk, '/api', '/docs/', '/docs/intro/');
+    expect(sidebar).toHaveLength(2);
+    expect(sidebar[1]).toBe(userGroup);
+  });
+
+  it('writes links without a trailing slash when trailingSlash is never', () => {
+    const entries = buildLanguageSidebar(
+      sdk,
+      'http',
+      '/api',
+      '/docs',
+      '/docs/api/resources/pets',
+      false,
+    );
+    const hrefs = collectHrefs(entries);
+    expect(hrefs).toContain('/docs/api/resources/pets/methods/create');
+    expect(hrefs.some((href) => href.endsWith('/'))).toBe(false);
   });
 });

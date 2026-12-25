@@ -11,6 +11,12 @@ import { buildRoutePath, hasReferencePage } from './routes.js';
 /** The label of the API reference group. The route middleware finds the group by it. */
 export const apiReferenceLabel = 'API reference';
 
+/**
+ * The attribute on each language link of the API group. The route middleware finds the group by it, not by its label,
+ * so a user's own group called `API reference` is left alone.
+ */
+export const apiGroupMarkerAttribute = 'data-stainlex-api';
+
 /** The label a user's sidebar entry carries to say where the API reference group goes. */
 export const apiPlaceholderLabel = 'stainlex:api';
 
@@ -28,6 +34,7 @@ export function buildApiSidebarGroup(sdk: IDocsSdkJson, basePath: string): IApiS
     items: sdk.docs.languages.map((language) => ({
       label: resolveLanguageLabel(language),
       link: `${buildRoutePath(basePath, language, [])}/`,
+      attrs: { [apiGroupMarkerAttribute]: '' },
     })),
   };
 }
@@ -47,15 +54,57 @@ export function placeApiSidebarGroup<TItem>(
   if (userSidebar === undefined) {
     return undefined;
   }
-  const isPlaceholder = (entry: unknown): boolean =>
+  const placed = replacePlaceholder(userSidebar, group);
+  return placed ?? [group, ...userSidebar];
+}
+
+/**
+ * Says whether a config entry is the `stainlex:api` placeholder.
+ *
+ * @param entry - a sidebar config entry.
+ * @returns `true` for an object labelled `stainlex:api`.
+ */
+function isPlaceholder(entry: unknown): boolean {
+  return (
     typeof entry === 'object' &&
     entry !== null &&
     'label' in entry &&
-    entry.label === apiPlaceholderLabel;
-  if (!userSidebar.some(isPlaceholder)) {
-    return [group, ...userSidebar];
-  }
-  return userSidebar.map((entry) => (isPlaceholder(entry) ? group : entry));
+    entry.label === apiPlaceholderLabel
+  );
+}
+
+/**
+ * Replaces the placeholder with the group, at any depth of the config sidebar.
+ *
+ * @param items - the entries of one level.
+ * @param group - the group.
+ * @returns the new entries, or `undefined` when the placeholder is not in them or below them.
+ */
+function replacePlaceholder<TItem>(
+  items: readonly TItem[],
+  group: IApiSidebarGroup,
+): (TItem | IApiSidebarGroup)[] | undefined {
+  let found = false;
+  const replaced = items.map((entry): TItem | IApiSidebarGroup => {
+    if (isPlaceholder(entry)) {
+      found = true;
+      return group;
+    }
+    if (
+      typeof entry === 'object' &&
+      entry !== null &&
+      'items' in entry &&
+      Array.isArray(entry.items)
+    ) {
+      const nested = replacePlaceholder(entry.items, group);
+      if (nested !== undefined) {
+        found = true;
+        return { ...entry, items: nested };
+      }
+    }
+    return entry;
+  });
+  return found ? replaced : undefined;
 }
 
 /** What a sidebar builder needs about the page being rendered. */
@@ -64,6 +113,8 @@ interface ISidebarScope {
   readonly language: string;
   /** `BASE_URL` without a trailing slash. */
   readonly baseUrl: string;
+  /** Whether links end in `/`: not when Astro's `trailingSlash` is `never`. */
+  readonly trailingSlash: boolean;
   /** The current page's path as rendered, with `baseUrl`, without a trailing slash. */
   readonly currentPath: string;
 }
@@ -77,7 +128,7 @@ interface ISidebarScope {
  * @returns the entry.
  */
 function toLink(scope: ISidebarScope, label: string, path: string): SidebarRouteEntry {
-  const href = `${scope.baseUrl}${path}/`;
+  const href = `${scope.baseUrl}${path}${scope.trailingSlash ? '/' : ''}`;
   return {
     type: 'link',
     label,
@@ -149,6 +200,7 @@ function toResourceEntry(
  * @param basePath - where the reference lives.
  * @param baseUrl - `import.meta.env.BASE_URL`; a trailing slash is ignored.
  * @param currentPath - the current page's pathname as rendered, with `baseUrl`.
+ * @param trailingSlash - whether links end in `/`.
  * @returns the entries, every `href` prefixed with `baseUrl`.
  */
 export function buildLanguageSidebar(
@@ -157,11 +209,13 @@ export function buildLanguageSidebar(
   basePath: string,
   baseUrl: string,
   currentPath: string,
+  trailingSlash = true,
 ): SidebarRouteEntry[] {
   const scope: ISidebarScope = {
     basePath,
     language,
     baseUrl: baseUrl.replace(/\/$/u, ''),
+    trailingSlash,
     currentPath: currentPath.replace(/\/$/u, ''),
   };
   return [
@@ -193,10 +247,10 @@ function resolveReferenceLanguage(
 }
 
 /**
- * Says whether a sidebar entry is the API reference group.
+ * Says whether a sidebar entry is the API reference group: a group with a link that carries the marker attribute.
  *
  * @param entry - an entry of Starlight's sidebar.
- * @returns `true` for the group labelled `API reference`.
+ * @returns `true` for the group `stainlexDocs()` put in the config.
  */
 function isApiReferenceGroup(entry: unknown): boolean {
   return (
@@ -204,8 +258,17 @@ function isApiReferenceGroup(entry: unknown): boolean {
     entry !== null &&
     'type' in entry &&
     entry.type === 'group' &&
-    'label' in entry &&
-    entry.label === apiReferenceLabel
+    'entries' in entry &&
+    Array.isArray(entry.entries) &&
+    entry.entries.some(
+      (child: unknown) =>
+        typeof child === 'object' &&
+        child !== null &&
+        'attrs' in child &&
+        typeof child.attrs === 'object' &&
+        child.attrs !== null &&
+        apiGroupMarkerAttribute in child.attrs,
+    )
   );
 }
 
@@ -231,6 +294,7 @@ function flattenLinks(entries: readonly SidebarRouteEntry[]): ISidebarLinkEntry[
  * @param basePath - where the reference lives.
  * @param baseUrl - `import.meta.env.BASE_URL`.
  * @param pathname - the page's pathname as rendered, with `baseUrl`.
+ * @param trailingSlash - whether links end in `/`.
  * @returns the sidebar and, inside the reference, the pagination.
  */
 export function applyApiSidebar<TEntry>(
@@ -239,6 +303,7 @@ export function applyApiSidebar<TEntry>(
   basePath: string,
   baseUrl: string,
   pathname: string,
+  trailingSlash = true,
 ): IApiSidebarOutcome<TEntry> {
   const trimmedBase = baseUrl.replace(/\/$/u, '');
   const pagePath = pathname.slice(trimmedBase.length).replace(/\/$/u, '');
@@ -247,10 +312,16 @@ export function applyApiSidebar<TEntry>(
   const tree =
     language === undefined
       ? undefined
-      : buildLanguageSidebar(sdk, language, basePath, trimmedBase, pathname);
+      : buildLanguageSidebar(sdk, language, basePath, trimmedBase, pathname, trailingSlash);
   const languageLinks: SidebarRouteEntry[] = sdk.docs.languages.map((key) =>
     toLink(
-      { basePath, language: key, baseUrl: trimmedBase, currentPath: pathname.replace(/\/$/u, '') },
+      {
+        basePath,
+        language: key,
+        baseUrl: trimmedBase,
+        trailingSlash,
+        currentPath: pathname.replace(/\/$/u, ''),
+      },
       resolveLanguageLabel(key),
       buildRoutePath(basePath, key, []),
     ),

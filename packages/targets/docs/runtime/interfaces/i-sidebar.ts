@@ -29,7 +29,7 @@ export type SidebarRouteEntry = ISidebarLinkEntry | ISidebarGroupEntry;
 /** The API reference group as Starlight's config takes it: one link per language. */
 export interface IApiSidebarGroup {
   label: string;
-  items: { label: string; link: string }[];
+  items: { label: string; link: string; attrs: Record<string, string> }[];
 }
 
 /** The previous and next links of a page. */

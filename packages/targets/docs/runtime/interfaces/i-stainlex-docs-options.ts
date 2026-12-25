@@ -18,6 +18,8 @@ export interface IResolvedDocsOptions {
 export interface IRuntimeDocsOptions extends IResolvedDocsOptions {
   /** The site title, for `llms.txt`. */
   readonly siteTitle: string;
-  /** The locale codes other than the root locale, whose guides `llms.txt` and the twins leave out. */
+  /** Astro's `trailingSlash`: the reference's links end in `/` unless it is `never`. */
+  readonly trailingSlash: 'always' | 'never' | 'ignore';
+  /** The locale codes other than the root locale, whose guides `llms.txt` leaves out (their twins are written like any page's). */
   readonly nonRootLocales: readonly string[];
 }

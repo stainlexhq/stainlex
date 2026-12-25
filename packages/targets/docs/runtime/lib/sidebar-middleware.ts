@@ -16,6 +16,7 @@ export const onRequest = defineRouteMiddleware((context) => {
     options.basePath,
     import.meta.env.BASE_URL,
     context.url.pathname,
+    options.trailingSlash !== 'never',
   );
   route.sidebar = outcome.sidebar;
   if (outcome.pagination !== undefined) {

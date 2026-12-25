@@ -10,8 +10,8 @@ import { sdk } from '../lib/sdk.js';
  * Serves `/llms.txt` (the guides and the reference) and `<basePath>/llms.txt` (the reference only, for
  * `starlight-llms-txt`'s `optionalLinks`).
  */
-export const GET: APIRoute = async ({ url, site }) => {
-  const includeGuides = !url.pathname.endsWith(`${options.basePath}/llms.txt`);
+export const GET: APIRoute = async ({ routePattern, site }) => {
+  const includeGuides = routePattern !== `${options.basePath}/llms.txt`;
   const entries = includeGuides ? await getCollection('docs') : [];
   const guides: IGuideEntry[] = entries
     .filter((entry) => entry.data.draft !== true)
