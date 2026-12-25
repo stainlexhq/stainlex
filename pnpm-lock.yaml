@@ -344,6 +344,9 @@ importers:
       '@stainlex/target-go':
         specifier: workspace:*
         version: link:../targets/go
+      '@stainlex/target-openapi':
+        specifier: workspace:*
+        version: link:../targets/openapi
       '@stainlex/target-python':
         specifier: workspace:*
         version: link:../targets/python
@@ -730,6 +733,18 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../../source-positions
+
+  packages/targets/openapi:
+    dependencies:
+      '@stainlex/sdk-model':
+        specifier: workspace:*
+        version: link:../../sdk-model
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../../writer-kit
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/targets/python:
     dependencies:

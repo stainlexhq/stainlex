@@ -36,6 +36,7 @@
     "@stainlex/target-cli": "workspace:*",
     "@stainlex/target-docs": "workspace:*",
     "@stainlex/target-go": "workspace:*",
+    "@stainlex/target-openapi": "workspace:*",
     "@stainlex/target-python": "workspace:*",
     "@stainlex/target-typescript": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",

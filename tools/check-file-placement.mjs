@@ -150,7 +150,7 @@ const targetNamingSubpathPattern = /^@stainlex\/target-[a-z]+\/naming$/u;
  * The target packages with no language profile (M20 R56): they render from the SDK model and SDKJSON
  * alone, so they may not import even another target's naming subpath.
  */
-const nonLanguageTargetPackagePaths = ['packages/targets/docs'];
+const nonLanguageTargetPackagePaths = ['packages/targets/docs', 'packages/targets/openapi'];
 
 /** The scope every stainlex package is published under. */
 const generatorPackageScope = '@stainlex/';
