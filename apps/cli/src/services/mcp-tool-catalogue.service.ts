@@ -1,6 +1,7 @@
+import { defaultMcpToolsets } from '../constants/default-mcp-toolsets.constant.js';
 import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
 import { CommandEffect } from '../enums/command-effect.enum.js';
-import type { McpAccess } from '../enums/mcp-access.enum.js';
+import { McpAccess } from '../enums/mcp-access.enum.js';
 import { McpToolsetUnknownException } from '../exceptions/mcp-toolset-unknown.exception.js';
 import type { ICliArgumentDoc } from '../interfaces/i-cli-argument-doc.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
@@ -8,6 +9,7 @@ import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import type { ICliOptionDoc } from '../interfaces/i-cli-option-doc.js';
 import type { ICliOptionEffect } from '../interfaces/i-cli-option-effect.js';
+import type { IMcpCommandAccess } from '../interfaces/i-mcp-command-access.js';
 import type { IMcpServedOptions } from '../interfaces/i-mcp-served-options.js';
 import type { IMcpToolDefinition } from '../interfaces/i-mcp-tool-definition.js';
 import type { IMcpToolInputSchema } from '../interfaces/i-mcp-tool-input-schema.js';
@@ -98,6 +100,49 @@ export class McpToolCatalogueService {
       return entry === undefined
         ? []
         : this.toServedTools(command, entry, servedGlobals, accessEffect);
+    });
+  }
+
+  /**
+   * How each command is served, for the generated docs: its toolset, the lowest level that lists it, and what is
+   * forced on it there.
+   *
+   * @param commands - every registered command.
+   * @param globalOptions - the program's global flags.
+   * @param groups - every command group, with its effects.
+   * @returns one record per grouped command, in registry order.
+   */
+  describeAccess(
+    commands: readonly ICliCommandDoc[],
+    globalOptions: readonly ICliOptionDoc[],
+    groups: readonly ICliCommandGroup[],
+  ): readonly IMcpCommandAccess[] {
+    const toolsByLevel = Object.values(McpAccess).map((access) => ({
+      access,
+      tools: this.listTools(commands, globalOptions, access, groups),
+    }));
+    return commands.flatMap(({ path }) => {
+      const group = groups.find(({ commands: entries }) =>
+        entries.some((entry) => entry.path === path),
+      );
+      if (group === undefined) {
+        return [];
+      }
+      const toolset = this.toToolsetSlug(group);
+      const [lowest] = toolsByLevel.flatMap(({ access, tools }) =>
+        tools.filter((tool) => tool.commandPath === path).map((tool) => ({ access, tool })),
+      );
+      return [
+        {
+          path,
+          toolset,
+          isDefaultToolset: defaultMcpToolsets.includes(toolset),
+          isGroup: group.commands.some((entry) => entry.path === path && entry.effect === null),
+          toolName: lowest?.tool.name ?? null,
+          access: lowest?.access ?? null,
+          forcedArguments: lowest?.tool.forcedArguments ?? [],
+        },
+      ];
     });
   }
 

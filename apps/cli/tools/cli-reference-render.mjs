@@ -10,6 +10,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
+import { renderAgentAccessLine, renderInstallLines, renderToolTable } from './mcp-docs-render.mjs';
+
 /** Opens the generated block of a page. */
 export const generatedStart = '<!-- generated:start -->';
 /** Closes the generated block of a page. */
@@ -236,19 +238,45 @@ function renderCommandBody() {
 }
 
 /**
+ * What a command page says about `stainlex mcp`: the command's agent access and, on the `mcp` page, the tools and the
+ * install lines.
+ *
+ * @param {string} path the command's full path
+ * @param {import('../src/interfaces/i-cli-mcp-docs.js').ICliMcpDocs} mcpDocs
+ * @returns {string} the text after the command's own block, ending in a newline
+ * @throws {Error} when the command has no access record.
+ */
+function renderMcpBlock(path, mcpDocs) {
+  const access = mcpDocs.accesses.find((candidate) => candidate.path === path);
+  if (access === undefined) {
+    throw new Error(`${path} has no agent access record.`);
+  }
+  const mcpPageLines = [
+    '',
+    ...renderToolTable(mcpDocs.accesses, toPageFileName),
+    '',
+    ...renderInstallLines(mcpDocs.version),
+  ];
+  return ['', renderAgentAccessLine(access), ...(path === 'mcp' ? mcpPageLines : []), ''].join(
+    '\n',
+  );
+}
+
+/**
  * Every page the generator owns a block of, with the block and a skeleton for a missing page.
  *
  * @param {readonly import('../src/interfaces/i-cli-command-doc.js').ICliCommandDoc[]} commands
  * @param {readonly import('../src/interfaces/i-cli-option-doc.js').ICliOptionDoc[]} globalOptions
  * @param {readonly import('../src/interfaces/i-cli-command-group.js').ICliCommandGroup[]} groups
+ * @param {import('../src/interfaces/i-cli-mcp-docs.js').ICliMcpDocs} mcpDocs what the pages say about `stainlex mcp`
  * @returns {{ relativePath: string, block: string, skeleton: string, frontMatter?: Record<string, string | number> }[]} the pages, POSIX paths under the repository; a command page also carries the front-matter keys the generator owns
  * @throws {Error} when a command has no group or a group names no command.
  */
-export function planPages(commands, globalOptions, groups) {
+export function planPages(commands, globalOptions, groups, mcpDocs) {
   assertGroupsCoverCommands(commands, groups);
   const commandsByPath = new Map(commands.map((command) => [command.path, command]));
   const commandPages = commands.map((command) => {
-    const block = renderCommandBlock(command, globalOptions, commandsByPath);
+    const block = `${renderCommandBlock(command, globalOptions, commandsByPath)}${renderMcpBlock(command.path, mcpDocs)}`;
     const group = groups.find((candidate) =>
       candidate.commands.some((entry) => entry.path === command.path),
     );

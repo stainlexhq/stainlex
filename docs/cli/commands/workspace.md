@@ -24,6 +24,8 @@ stainlex workspace <command>
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it only groups its subcommands.
 <!-- generated:end -->
 
 ## Rules

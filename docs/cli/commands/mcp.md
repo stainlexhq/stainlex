@@ -35,6 +35,91 @@ stainlex mcp [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it runs until it is stopped.
+
+**Tools**
+
+| Tool | Command | Toolset | Lowest `--allow` |
+|---|---|---|---|
+| `build` | [`stainlex build`](build.md) | `build-and-release` | `write` |
+| `lint` | [`stainlex lint`](lint.md) | `get-started` | `read` |
+| `schema` | [`stainlex schema`](schema.md) | `get-started` | `read` |
+| `spec` | [`stainlex spec`](spec.md) | `get-started` | `read` |
+| `explain` | [`stainlex explain`](explain.md) | `get-started` | `read` |
+| `init` | [`stainlex init`](init.md) | `get-started` | `write` |
+| `diff` | [`stainlex diff`](diff.md) | `build-and-release` | `read` |
+| `migrate` | [`stainlex migrate`](migrate.md) | `migrate` | `read` |
+| `preview` | [`stainlex preview`](preview.md) | `build-and-release` | `remote` |
+| `adopt` | [`stainlex adopt`](adopt.md) | `migrate` | `remote` |
+| `release_status` | [`stainlex release status`](release-status.md) | `build-and-release` | `read` |
+| `conformance` | [`stainlex conformance`](conformance.md) | `test` | `write` |
+| `workspace_init` | [`stainlex workspace init`](workspace-init.md) | `migrate` | `write` |
+| `workspace_status` | [`stainlex workspace status`](workspace-status.md) | `migrate` | `read` |
+| `monitor_run` | [`stainlex monitor run`](monitor-run.md) | `monitor` | `remote` |
+| `monitor_init` | [`stainlex monitor init`](monitor-init.md) | `monitor` | `write` |
+| `monitor_import_runscope` | [`stainlex monitor import runscope`](monitor-import-runscope.md) | `monitor` | `write` |
+| `monitor_generate` | [`stainlex monitor generate`](monitor-generate.md) | `monitor` | `write` |
+| `monitor_bundle` | [`stainlex monitor bundle`](monitor-bundle.md) | `monitor` | `write` |
+| `monitor_setup` | [`stainlex monitor setup`](monitor-setup.md) | `monitor` | `remote` |
+| `monitor_explain` | [`stainlex monitor explain`](monitor-explain.md) | `monitor` | `read` |
+| `monitor_schema` | [`stainlex monitor schema`](monitor-schema.md) | `monitor` | `read` |
+| `monitor_dashboard` | [`stainlex monitor dashboard`](monitor-dashboard.md) | `monitor` | `remote` |
+| `postman_setup` | [`stainlex postman setup`](postman-setup.md) | `postman` | `remote` |
+| `postman_generate` | [`stainlex postman generate`](postman-generate.md) | `postman` | `write` |
+| `postman_push` | [`stainlex postman push`](postman-push.md) | `postman` | `remote` |
+
+**Install**
+
+Add `--allow` or `--toolsets` after `mcp` to widen what the agent gets.
+
+<!-- x-release-please-start-version -->
+Claude Code, for everyone who works on the repository:
+
+```sh
+claude mcp add --transport stdio --scope project stainlex -- npx -y @stainlex/cli@0.2.0 mcp
+```
+
+VS Code, for your user profile:
+
+```sh
+code --add-mcp '{"name":"stainlex","type":"stdio","command":"npx","args":["-y","@stainlex/cli@0.2.0","mcp"]}'
+```
+
+The same from PowerShell:
+
+```powershell
+code --add-mcp '{\"name\":\"stainlex\",\"type\":\"stdio\",\"command\":\"npx\",\"args\":[\"-y\",\"@stainlex/cli@0.2.0\",\"mcp\"]}'
+```
+
+Any client that reads `.mcp.json` in the repository:
+
+```json
+{
+  "mcpServers": {
+    "stainlex": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@stainlex/cli@0.2.0", "mcp"]
+    }
+  }
+}
+```
+
+Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "stainlex": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@stainlex/cli@0.2.0", "mcp", "--cwd", "${workspaceFolder}"]
+    }
+  }
+}
+```
+<!-- x-release-please-end -->
 <!-- generated:end -->
 
 ## Rules

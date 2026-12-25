@@ -29,6 +29,8 @@ stainlex monitor generate [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_generate` tool of [`stainlex mcp`](mcp.md), served with `--allow write --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

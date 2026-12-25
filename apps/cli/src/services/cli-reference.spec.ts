@@ -12,21 +12,35 @@ import {
   replaceGeneratedBlock,
   toPageFileName,
 } from '../../tools/cli-reference-render.mjs';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
 import { globalOptionEffects } from '../constants/global-option-effects.constant.js';
 import type { ICliCommandDoc } from '../interfaces/i-cli-command-doc.js';
 import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+import { stainlexVersion } from '../../../../packages/core/src/constants/stainlex-version.constant.js';
+import {
+  ExtraFilesUpdaterService,
+  ReleaseJsonService,
+} from '../../../../packages/release/src/index.js';
+import { YamlSourceService } from '../../../../packages/source-positions/src/index.js';
+import type { ICliMcpDocs } from '../interfaces/i-cli-mcp-docs.js';
 import {
   CapturingReporter,
   createCliProgramServiceOverUncalledCore,
 } from './cli-program.spec-support.js';
+import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const cliDocsDirectory = join(repositoryRoot, 'docs', 'cli');
 const program = createCliProgramServiceOverUncalledCore(new CapturingReporter());
 const commands = program.describeCommands();
 const globalOptions = program.describeGlobalOptions();
+const mcpDocs: ICliMcpDocs = {
+  version: stainlexVersion,
+  accesses: new McpToolCatalogueService().describeAccess(commands, globalOptions, cliCommandGroups),
+};
+const mcpPagePath = 'docs/cli/commands/mcp.md';
 const commandsByPath = new Map(commands.map((command) => [command.path, command]));
 const globalFlagNames = new Set(globalOptions.map((option) => option.long));
 const flagPattern = /(?<![\w-])--[a-z][\w-]*/gu;
@@ -294,6 +308,12 @@ function resolveEffects(): ICliCommandEntry[] {
   ];
 }
 
+/** The generated block of one page, at a stainlex version. */
+function renderBlock(relativePath: string, version = stainlexVersion): string {
+  const pages = planPages(commands, globalOptions, cliCommandGroups, { ...mcpDocs, version });
+  return pages.find((page) => page.relativePath === relativePath)?.block ?? '';
+}
+
 describe('the CLI reference', () => {
   it('has a page for every registered command', () => {
     expect(commands.length).toBeGreaterThan(0);
@@ -313,7 +333,7 @@ describe('the CLI reference', () => {
   });
 
   it('keeps every generated block current (run pnpm docs:cli)', () => {
-    for (const page of planPages(commands, globalOptions, cliCommandGroups)) {
+    for (const page of planPages(commands, globalOptions, cliCommandGroups, mcpDocs)) {
       const file = join(repositoryRoot, ...page.relativePath.split('/'));
       const text = readFileSync(file, 'utf8');
 
@@ -345,7 +365,7 @@ describe('the CLI reference', () => {
 
     expect(block(null)).not.toContain('default:');
     expect(block(undefined)).not.toContain('default:');
-    for (const page of planPages(commands, globalOptions, cliCommandGroups)) {
+    for (const page of planPages(commands, globalOptions, cliCommandGroups, mcpDocs)) {
       expect(page.block, page.relativePath).not.toMatch(/default: `?(null|undefined)/u);
     }
   });
@@ -487,5 +507,82 @@ describe('the CLI reference', () => {
         heading,
       );
     }
+  });
+
+  it('renders the agent access line from the effect table', () => {
+    const lines: ReadonlyArray<readonly [string, string]> = [
+      ['lint', 'the `lint` tool of [`stainlex mcp`](mcp.md), served by default.'],
+      [
+        'build',
+        'the `build` tool of [`stainlex mcp`](mcp.md), served with `--allow write`. Below `--allow remote` it always runs with `--offline`.',
+      ],
+      [
+        'diff',
+        'the `diff` tool of [`stainlex mcp`](mcp.md), served by default. Below `--allow remote` it always runs with `--offline`.',
+      ],
+      [
+        'monitor explain',
+        'the `monitor_explain` tool of [`stainlex mcp`](mcp.md), served with `--toolsets monitor`.',
+      ],
+      [
+        'monitor dashboard',
+        'the `monitor_dashboard` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets monitor`.',
+      ],
+      ['monitor', 'not served over MCP, because it only groups its subcommands.'],
+      ['monitor daemon', 'not served over MCP, because it runs until it is stopped.'],
+      ['mcp', 'not served over MCP, because it runs until it is stopped.'],
+    ];
+    for (const [path, line] of lines) {
+      expect(renderBlock(`docs/cli/commands/${toPageFileName(path)}`), path).toContain(
+        `\n**Agent access:** ${line}\n`,
+      );
+    }
+  });
+
+  it('lists every tool on the mcp page and nothing that is not served', () => {
+    const rows = [...renderBlock(mcpPagePath).matchAll(/^\| `(\w+)` \|/gmu)].map(
+      ([, name]) => name,
+    );
+
+    expect(rows).toHaveLength(26);
+    expect(rows).toContain('release_status');
+    expect(rows).not.toContain('monitor_daemon');
+    expect(renderBlock(mcpPagePath)).toContain(
+      '| `build` | [`stainlex build`](build.md) | `build-and-release` | `write` |\n',
+    );
+  });
+
+  it('renders the pinned install lines between release-please markers', () => {
+    const block = renderBlock(mcpPagePath, '9.8.7');
+    const start = block.indexOf('<!-- x-release-please-start-version -->');
+    const end = block.indexOf('<!-- x-release-please-end -->');
+    const installLines = block.slice(start, end);
+
+    expect(start).toBeGreaterThan(-1);
+    expect(installLines).toContain(
+      'claude mcp add --transport stdio --scope project stainlex -- npx -y @stainlex/cli@9.8.7 mcp\n',
+    );
+    expect(installLines).toContain('code --add-mcp ');
+    expect(installLines).toContain('{workspaceFolder}"');
+    expect(block.replace(installLines, '')).not.toContain('@stainlex/cli@');
+    for (const [, json = ''] of installLines.matchAll(/```json\n([\s\S]*?)```/gu)) {
+      expect(json).toContain('"@stainlex/cli@9.8.7"');
+      expect(() => JSON.parse(json) as unknown).not.toThrow();
+    }
+  });
+
+  it('keeps --check green after release-please bumps the version', () => {
+    const config = readFileSync(join(repositoryRoot, 'release-please-config.json'), 'utf8');
+    const page = readFileSync(join(repositoryRoot, mcpPagePath), 'utf8');
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const updater = new ExtraFilesUpdaterService(new ReleaseJsonService(), new YamlSourceService());
+    const bumped = updater.update(mcpPagePath, page, '9.8.7', collector);
+
+    expect(config).toContain(`"${mcpPagePath}"`);
+    expect(collector.list()).toEqual([]);
+    expect(bumped).not.toBe(page);
+    expect(replaceGeneratedBlock(bumped, renderBlock(mcpPagePath, '9.8.7'), mcpPagePath)).toBe(
+      bumped,
+    );
   });
 });

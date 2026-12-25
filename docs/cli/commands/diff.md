@@ -38,6 +38,8 @@ stainlex diff <base> [head] [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `diff` tool of [`stainlex mcp`](mcp.md), served by default. Below `--allow remote` it always runs with `--offline`.
 <!-- generated:end -->
 
 ## Rules

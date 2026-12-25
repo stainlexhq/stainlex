@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { type Command, Option } from 'commander';
 
 import { cliCommandGroups } from '../constants/cli-command-groups.constant.js';
+import { defaultMcpToolsets } from '../constants/default-mcp-toolsets.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { McpAccess } from '../enums/mcp-access.enum.js';
 import { McpCwdInvalidException } from '../exceptions/mcp-cwd-invalid.exception.js';
@@ -15,9 +16,6 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
 import { McpServerService } from './mcp-server.service.js';
 import { McpToolCallService } from './mcp-tool-call.service.js';
 import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
-
-/** The toolsets served when `--toolsets` is left out. */
-const defaultToolsets = 'get-started,build-and-release,migrate';
 
 /**
  * Adds `stainlex mcp` to the program: stainlex's own MCP server over stdio, whose tools are the commands registered
@@ -67,7 +65,7 @@ export class McpCommandService {
       .option(
         '--toolsets <slugs>',
         'the command groups to serve, comma-separated, or all',
-        defaultToolsets,
+        defaultMcpToolsets.join(','),
       )
       .action(async (options: IMcpCommandOptions, command: Command) => {
         this.refuseGlobalFlags(program, command);

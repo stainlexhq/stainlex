@@ -72,8 +72,8 @@ describe('the release-please configuration', () => {
     expect(manifest['.']).toBe(stainlexVersion);
   });
 
-  it('updates the one version constant through extra-files', () => {
-    expect(rootPackage?.['extra-files']).toEqual([versionConstantPath]);
+  it('updates the one version constant and the pinned install lines through extra-files', () => {
+    expect(rootPackage?.['extra-files']).toEqual([versionConstantPath, 'docs/cli/commands/mcp.md']);
     const markerLines = readRepositoryFile(versionConstantPath)
       .split('\n')
       .filter((line) => line.startsWith('export ') && line.includes('x-release-please-version'));

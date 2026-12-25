@@ -19,6 +19,8 @@ stainlex release status [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `release_status` tool of [`stainlex mcp`](mcp.md), served by default.
 <!-- generated:end -->
 
 ## Rules
