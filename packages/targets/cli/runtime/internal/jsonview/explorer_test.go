@@ -173,6 +173,11 @@ func TestRaw(t *testing.T) {
 	}
 }
 
+func TestRawWithWindowsLines(t *testing.T) {
+	model := press(t, open(t, "{\r\n\"a\": 12345,\r\n\r\n\"b\": 1\r\n}", 10, 8), "r")
+	expectRows(t, model, "{", `"a": 12345`, ",", "", `"b": 1`, "}")
+}
+
 func TestPrintAndQuit(t *testing.T) {
 	for _, keys := range [][]string{{"q"}, {"esc"}, {"ctrl+c"}, {"/", "ctrl+c"}, {"r", "q"}, {"p"}} {
 		if model := press(t, open(t, pet, 40, 10), keys...); !model.isDone {

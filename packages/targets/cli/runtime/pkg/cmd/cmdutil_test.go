@@ -441,6 +441,21 @@ func TestATerminalGetsTextButNoBinaryData(t *testing.T) {
 	var output bytes.Buffer
 	require.NoError(t, showBody(strings.NewReader(text), &output, terminal))
 	assert.Equal(t, strings.Repeat("a", 32<<10-1)+"\u00e9\\u001b[2J", output.String())
+	// So does the end of a Windows line.
+	text = strings.Repeat("a", 32<<10-1) + "\r\nb\rc\r"
+	output.Reset()
+	require.NoError(t, showBody(strings.NewReader(text), &output, terminal))
+	assert.Equal(t, strings.Repeat("a", 32<<10-1)+"\r\nb\\u000dc\\u000d", output.String())
+}
+
+// TestAGitBashWindowOnlyGetsSafeText has the output of a terminal's window that looks like a pipe to a program.
+func TestAGitBashWindowOnlyGetsSafeText(t *testing.T) {
+	window := screen{isPipedTerminal: true}
+	assert.Equal(t, "\\u001b[2J", window.protect("\x1b[2J"))
+	assert.False(t, window.canExplore(DisplayOptions{Format: "explore", Output: os.Stdout}))
+	text, err := formatValue(gjson.Parse(`"\u001b[2J"`), DisplayOptions{RawOutput: true}, window)
+	require.NoError(t, err)
+	assert.Equal(t, "\\u001b[2J\n", text)
 }
 
 func TestValidateBaseURL(t *testing.T) {

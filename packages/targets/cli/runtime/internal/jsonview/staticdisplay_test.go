@@ -25,7 +25,8 @@ func TestRenderPretty(t *testing.T) {
 		"a long text":      {`{"text":"some words that go on and on"}`, 22, "text:\n  some words that go\n  on and on\n"},
 		"a long word":      {`["` + strings.Repeat("x", 30) + `"]`, 22, "- " + strings.Repeat("x", 20) + "\n  " + strings.Repeat("x", 10) + "\n"},
 		"no width":         {`{"text":"` + strings.Repeat("word ", 50) + `"}`, 0, "text: " + strings.Repeat("word ", 50) + "\n"},
-		"a key with lines": {`{"a\nb":1}`, 80, `a\nb: 1` + "\n"},
+		"a key with lines": {`{"a\nb\r\nc":1}`, 80, `a\nb\r\nc: 1` + "\n"},
+		"Windows lines":    {`{"text":"some words that go\r\non"}`, 22, "text:\n  some words that go\r\n  on\n"},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -60,6 +61,7 @@ func TestEscapeControls(t *testing.T) {
 		"h\u00e9 \u4e16\n\t": "h\u00e9 \u4e16\n\t",
 		"a\x9bb":             "a\ufffdb",
 		"\x1b[2J\r\u202e":    `\u001b[2J\u000d\u202e`,
+		"a\r\nb\r\r\nc\r":    "a\r\nb" + `\u000d` + "\r\nc" + `\u000d`,
 	}
 	for text, want := range tests {
 		if got := EscapeControls(text); got != want {

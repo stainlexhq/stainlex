@@ -121,9 +121,7 @@ func ShowJSONStream(events iter.Seq2[gjson.Result, error], options DisplayOption
 // ShowText prints a text that is not JSON, such as an error message, and ends its line. On a terminal, what
 // the API put in it cannot control the terminal.
 func ShowText(output io.Writer, text string) error {
-	if describeScreen(output).isTerminal {
-		text = jsonview.EscapeControls(text)
-	}
+	text = describeScreen(output).protect(text)
 	return ignoreClosedReader(writeText(output, strings.TrimSuffix(text, "\n")+"\n"))
 }
 
@@ -250,15 +248,20 @@ func formatValue(value gjson.Result, options DisplayOptions, target screen) (str
 // screen is what is known of the place output goes to.
 type screen struct {
 	isTerminal bool
-	isColored  bool
-	width      int // in columns, 0 when unknown
-	height     int // in lines, 0 when unknown
+	// isPipedTerminal tells that a pipe leads to a terminal, as in Git Bash's own window. It gets safe text as a
+	// terminal does, and otherwise what a pipe gets.
+	isPipedTerminal bool
+
+	isColored bool
+	width     int // in columns, 0 when unknown
+	height    int // in lines, 0 when unknown
 }
 
 // describeScreen finds out where an output goes.
 func describeScreen(output io.Writer) screen {
 	file, isFile := output.(*os.File)
 	target := screen{isTerminal: isFile && term.IsTerminal(file.Fd())}
+	target.isPipedTerminal = isFile && !target.isTerminal && isTerminalPipe(file)
 	if target.isTerminal {
 		if width, height, err := term.GetSize(file.Fd()); err == nil {
 			target.width, target.height = width, height
@@ -301,7 +304,7 @@ func (s screen) canExplore(options DisplayOptions) bool {
 
 // protect returns text that is safe to print here. Text for a file or another program stays as it is.
 func (s screen) protect(text string) string {
-	if s.isTerminal {
+	if s.isTerminal || s.isPipedTerminal {
 		return jsonview.EscapeControls(text)
 	}
 	return text
@@ -440,7 +443,7 @@ func writeBinaryResponse(response *http.Response, stdout io.Writer, path string)
 		return saveBody(response.Body, path)
 	}
 	target := describeScreen(stdout)
-	if path == "-" || !target.isTerminal {
+	if path == "-" || !target.isTerminal && !target.isPipedTerminal {
 		_, err := io.Copy(stdout, response.Body)
 		return ignoreClosedReader(err)
 	}
@@ -490,8 +493,11 @@ func showBody(body io.Reader, stdout io.Writer, target screen) error {
 }
 
 // lastWholeCharacter returns where the last character that a chunk may have split starts, or the chunk's
-// length.
+// length. The end of a Windows line counts as one.
 func lastWholeCharacter(chunk []byte) int {
+	if bytes.HasSuffix(chunk, []byte{'\r'}) {
+		return len(chunk) - 1
+	}
 	for index := len(chunk) - 1; index >= max(0, len(chunk)-utf8.UTFMax); index-- {
 		if utf8.RuneStart(chunk[index]) {
 			if !utf8.FullRune(chunk[index:]) {
