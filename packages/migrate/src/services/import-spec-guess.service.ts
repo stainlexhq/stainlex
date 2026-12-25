@@ -1,10 +1,5 @@
 import type { IInitEmitInput } from '@stainlex/bootstrap';
-import {
-  type IJsonObject,
-  isJsonObject,
-  isJsonValue,
-  type ITransformConfig,
-} from '@stainlex/config';
+import { type IJsonObject, isJsonObject, type ITransformConfig } from '@stainlex/config';
 import { type DiagnosticCollector, PipelineStoppedException } from '@stainlex/diagnostics';
 import type { ISpecDocument } from '@stainlex/openapi';
 
