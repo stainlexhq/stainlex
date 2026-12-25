@@ -1,6 +1,13 @@
 import { fileURLToPath } from 'node:url';
 
-import { CliOutputFormat, type IClientOptionModel, type ISdkModel } from '@stainlex/sdk-model';
+import {
+  CliOutputFormat,
+  type IClientOptionModel,
+  type ISdkModel,
+  OptionTransportLocation,
+  ParameterLocation,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
@@ -61,7 +68,7 @@ describe('CliRootCommandService (M10 task 804)', () => {
     });
 
     expect(content).toContain(
-      '\t"github.com/urfave/cli/v3"\n\t"go.petstore.example/cli/internal/autocomplete"\n)',
+      '\t"github.com/urfave/cli/v3"\n\t"go.petstore.example/cli/internal/autocomplete"\n\t"go.petstore.example/cli/internal/debugmiddleware"\n)',
     );
   });
 
@@ -126,6 +133,36 @@ describe('CliRootCommandService (M10 task 804)', () => {
       'webhook-secret',
       'environment',
     ]);
+  });
+
+  it('names every credential once, for the debug log and the error messages alike', () => {
+    const [scheme] = acmeModel.client.securitySchemes;
+    const [option, ...others] = acmeModel.client.options;
+    if (scheme === undefined || option === undefined) {
+      throw new Error('the CLI fixture has no credential');
+    }
+    const apiKey = { ...scheme, kind: SecuritySchemeKind.apiKey };
+    const queryTransport = { location: OptionTransportLocation.query, name: 'api_key' };
+    const file = writeCommandFile({
+      ...acmeModel,
+      client: {
+        ...acmeModel.client,
+        securitySchemes: [
+          scheme,
+          { ...apiKey, apiKeyName: 'api_key', apiKeyLocation: ParameterLocation.query },
+          { ...apiKey, apiKeyName: 'X-Api-Key', apiKeyLocation: ParameterLocation.header },
+        ],
+        options: [
+          { ...option, transport: { ...queryTransport, name: 'token' } },
+          ...others.map((other) => ({ ...other, transport: queryTransport })),
+        ],
+      },
+    });
+
+    expect(file).toContain(
+      '\tHeaders:     []string{"Authorization", "X-Api-Key"},\n\tQueryParams: []string{"api_key", "token"},\n',
+    );
+    expect(file.match(/"api_key"/gu)).toHaveLength(1);
   });
 
   it('takes the default formats from the config', () => {

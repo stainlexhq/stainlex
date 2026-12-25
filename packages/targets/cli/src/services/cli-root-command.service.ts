@@ -2,6 +2,7 @@ import { CliOutputFormat, type IClientOptionModel } from '@stainlex/sdk-model';
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { listCredentialNames } from '../constants/cli-credential-names.constant.js';
 import {
   listSelectableEnvironments,
   toClientFlagName,
@@ -12,6 +13,8 @@ import {
   completionCommandLines,
   formatValidatorLines,
   manpageCommandLines,
+  redactionLines,
+  toCredentialLines,
   toManpageFunctionLines,
 } from '../constants/cli-root-command.constant.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
@@ -24,7 +27,9 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
  *
  * @remarks
  * - The file needs these names of the fixed runtime: `OutputFormats` and `ValidateBaseURL` in
- *   package `cmd` (task 799), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
+ *   package `cmd` (task 799), `Credentials` in `internal/debugmiddleware` (task 797), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
+ * - `credentials` is the one list of the names credentials travel under: `main.go` redacts its messages by
+ *   it, and task 798 hands the same variable to the debug middleware (ruling R45).
  * - The root command is built in `init`, so `generateManpages` can read it without an initialisation
  *   cycle.
  * - The man page and the scripts come from the command tree alone, with no clock, and a gzip header
@@ -46,7 +51,9 @@ export class CliRootCommandService {
       'import (',
       '\t"compress/gzip"',
       '\t"context"',
+      '\t"errors"',
       '\t"fmt"',
+      '\t"net/url"',
       '\t"os"',
       '\t"path/filepath"',
       '\t"slices"',
@@ -54,6 +61,7 @@ export class CliRootCommandService {
       '',
       ...toImportLines([
         { name: null, path: `${identity.modulePath}/internal/autocomplete` },
+        { name: null, path: `${identity.modulePath}/internal/debugmiddleware` },
         { name: 'docs', path: 'github.com/urfave/cli-docs/v3' },
         { name: null, path: 'github.com/urfave/cli/v3' },
       ]),
@@ -61,6 +69,8 @@ export class CliRootCommandService {
       '',
       `// Command is the root command of ${identity.binaryName}.`,
       'var Command *cli.Command',
+      '',
+      ...toCredentialLines(listCredentialNames(context.model)),
       '',
       ...this.buildEnvironmentLines(environmentNames),
       'func init() {',
@@ -80,6 +90,8 @@ export class CliRootCommandService {
       '}',
       '',
       ...formatValidatorLines,
+      '',
+      ...redactionLines,
       '',
       ...toManpageFunctionLines(identity.binaryName),
     ];

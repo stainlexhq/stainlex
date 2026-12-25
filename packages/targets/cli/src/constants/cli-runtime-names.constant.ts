@@ -21,6 +21,7 @@ export const reservedGoVariables: readonly string[] = [
   'generateManpages',
   'getDefaultRequestOptions',
   'isInputPiped',
+  'redactedValue',
   'validateEnvironment',
   'validateFormat',
   'writeBinaryResponse',

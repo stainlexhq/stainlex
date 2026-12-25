@@ -54,6 +54,13 @@ describe('CliEntryPointService (M10 task 805)', () => {
     );
   });
 
+  it('prints no address and no error but redacted', () => {
+    const { content } = service.buildMainFile(buildCliWriteContext(model));
+
+    expect(content).toContain('apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status');
+    expect(content).toContain('fmt.Fprintln(os.Stderr, cmd.RedactError(err))');
+  });
+
   it('reads an API error’s body as each Go surface gives it', () => {
     const v1 = service.buildMainFile(buildCliWriteContext(model)).content;
     const v2 = service.buildMainFile(

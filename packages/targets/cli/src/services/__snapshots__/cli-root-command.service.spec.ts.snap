@@ -8,19 +8,28 @@ package cmd
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"example.com/petstore-cli/internal/autocomplete"
+	"example.com/petstore-cli/internal/debugmiddleware"
 	docs "github.com/urfave/cli-docs/v3"
 	"github.com/urfave/cli/v3"
 )
 
 // Command is the root command of petstore.
 var Command *cli.Command
+
+// credentials names what the debug log and the error messages leave the values of out.
+var credentials = debugmiddleware.Credentials{
+	Headers:     []string{"api_key", "Authorization"},
+	QueryParams: []string{},
+}
 
 func init() {
 	Command = &cli.Command{
@@ -171,6 +180,46 @@ func validateFormat(format string) error {
 	}
 	return nil
 }
+
+// RedactURL returns an address without its user, its password or the value of a query parameter that
+// holds a credential; the rest stays as sent.
+func RedactURL(address *url.URL) string {
+	redacted := *address
+	if redacted.User != nil {
+		redacted.User = url.User(redactedValue)
+	}
+	parameters := strings.Split(redacted.RawQuery, "&")
+	for index, parameter := range parameters {
+		escaped, _, hasValue := strings.Cut(parameter, "=")
+		name, err := url.QueryUnescape(escaped)
+		if err != nil {
+			name = escaped
+		}
+		if hasValue && slices.Contains(credentials.QueryParams, name) {
+			parameters[index] = escaped + "=" + redactedValue
+		}
+	}
+	redacted.RawQuery = strings.Join(parameters, "&")
+	return redacted.String()
+}
+
+// RedactError returns an error's message with the address of a request that failed redacted, as
+// [RedactURL] does.
+func RedactError(err error) string {
+	message := err.Error()
+	var requestErr *url.Error
+	if !errors.As(err, &requestErr) || requestErr.URL == "" {
+		return message
+	}
+	redacted := redactedValue
+	if address, parseErr := url.Parse(requestErr.URL); parseErr == nil {
+		redacted = RedactURL(address)
+	}
+	return strings.ReplaceAll(message, requestErr.URL, redacted)
+}
+
+// redactedValue stands for a credential.
+const redactedValue = "REDACTED"
 
 // generateManpages writes the CLI's man page, from its commands alone.
 func generateManpages(_ context.Context, cmd *cli.Command) error {

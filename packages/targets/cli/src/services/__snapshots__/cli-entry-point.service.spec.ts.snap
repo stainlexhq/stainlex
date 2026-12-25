@@ -71,7 +71,7 @@ func printError(app *cli.Command, err error, usage []byte) {
 	case len(usage) > 0:
 		os.Stderr.Write(usage)
 	case err.Error() != "":
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, cmd.RedactError(err))
 	}
 }
 
@@ -79,7 +79,7 @@ func printError(app *cli.Command, err error, usage []byte) {
 // not JSON.
 func printAPIError(app *cli.Command, apiErr *petstore.Error) {
 	status := apiErr.StatusCode
-	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, apiErr.Request.URL, status, http.StatusText(status))
+	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
 	body := apiErr.JSON.RawJSON()
 	if !gjson.Valid(body) {
 		if body != "" {

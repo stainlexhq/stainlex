@@ -1,5 +1,7 @@
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
+import type { ICliCredentialNames } from '../interfaces/i-cli-credential-names.js';
+
 /** The check of `--format` and `--format-error`. */
 export const formatValidatorLines: readonly string[] = [
   '// validateFormat refuses a format that is not one of OutputFormats.',
@@ -9,6 +11,64 @@ export const formatValidatorLines: readonly string[] = [
   '\t}',
   '\treturn nil',
   '}',
+];
+
+/**
+ * Writes the one list of the names credentials travel under, which the debug log and the error
+ * messages are both given (ruling R45).
+ *
+ * @param names - the names.
+ * @returns the variable's lines.
+ */
+export const toCredentialLines = ({ headers, queryParams }: ICliCredentialNames): string[] => [
+  '// credentials names what the debug log and the error messages leave the values of out.',
+  'var credentials = debugmiddleware.Credentials{',
+  `\tHeaders:     []string{${headers.map(toGoStringLiteral).join(', ')}},`,
+  `\tQueryParams: []string{${queryParams.map(toGoStringLiteral).join(', ')}},`,
+  '}',
+];
+
+/** The functions that keep credentials out of what `main.go` prints (ruling R45). */
+export const redactionLines: readonly string[] = [
+  '// RedactURL returns an address without its user, its password or the value of a query parameter that',
+  '// holds a credential; the rest stays as sent.',
+  'func RedactURL(address *url.URL) string {',
+  '\tredacted := *address',
+  '\tif redacted.User != nil {',
+  '\t\tredacted.User = url.User(redactedValue)',
+  '\t}',
+  '\tparameters := strings.Split(redacted.RawQuery, "&")',
+  '\tfor index, parameter := range parameters {',
+  '\t\tescaped, _, hasValue := strings.Cut(parameter, "=")',
+  '\t\tname, err := url.QueryUnescape(escaped)',
+  '\t\tif err != nil {',
+  '\t\t\tname = escaped',
+  '\t\t}',
+  '\t\tif hasValue && slices.Contains(credentials.QueryParams, name) {',
+  '\t\t\tparameters[index] = escaped + "=" + redactedValue',
+  '\t\t}',
+  '\t}',
+  '\tredacted.RawQuery = strings.Join(parameters, "&")',
+  '\treturn redacted.String()',
+  '}',
+  '',
+  "// RedactError returns an error's message with the address of a request that failed redacted, as",
+  '// [RedactURL] does.',
+  'func RedactError(err error) string {',
+  '\tmessage := err.Error()',
+  '\tvar requestErr *url.Error',
+  '\tif !errors.As(err, &requestErr) || requestErr.URL == "" {',
+  '\t\treturn message',
+  '\t}',
+  '\tredacted := redactedValue',
+  '\tif address, parseErr := url.Parse(requestErr.URL); parseErr == nil {',
+  '\t\tredacted = RedactURL(address)',
+  '\t}',
+  '\treturn strings.ReplaceAll(message, requestErr.URL, redacted)',
+  '}',
+  '',
+  '// redactedValue stands for a credential.',
+  'const redactedValue = "REDACTED"',
 ];
 
 /** The hidden command that writes the man page (M10 design §3.8, appendix A.8). */
