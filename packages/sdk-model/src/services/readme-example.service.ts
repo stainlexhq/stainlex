@@ -8,6 +8,7 @@ import {
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { listComposedBodyFieldNames } from '../constants/composed-body.constant.js';
 import {
   isParameterFilledBySdk,
   isParameterRequiredInSignature,
@@ -133,10 +134,10 @@ export class ReadmeExampleService {
     }
     const fit = this.readmeExampleFitService;
     fit.reportSlotFit(slot, target, scope);
-    const fileParam = fit.resolveFileParam(slot, request, target.method, scope.context);
+    const fileParam = fit.resolveFileParam(slot, request, target.method, scope);
     const params = this.dropReadOnlyFields(
       slot,
-      this.keepKnownParams(slot, request, target.method, scope.context),
+      this.keepKnownParams(slot, request, target.method, scope),
       target,
       scope,
     );
@@ -333,13 +334,14 @@ export class ReadmeExampleService {
   /**
    * Keeps the params the method takes, reporting each other one. A body that spreads into its
    * variants (`IMethodModel.isBodySpread`) is taken as its variants' fields
-   * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for.
+   * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for;
+   * one that composes declared models takes their fields too (`listComposedBodyFieldNames`).
    */
   private keepKnownParams(
     slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
-    context: IModelDeclarationContext,
+    { context, models }: IReadmeExampleScope,
   ): IJsonObject {
     const known = new Set([
       ...method.parameters
@@ -350,6 +352,7 @@ export class ReadmeExampleService {
         )
         .map(({ wireName }) => wireName),
       ...listSpreadBodyFieldNames(method),
+      ...listComposedBodyFieldNames(method, models),
     ]);
     const filled = new Set(
       method.parameters.filter(isParameterFilledBySdk).map(({ wireName }) => wireName),
