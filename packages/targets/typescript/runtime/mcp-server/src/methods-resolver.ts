@@ -198,7 +198,7 @@ function findNearestName(pattern: string, methods: readonly McpMethod[]): string
 }
 
 /** Counts the letters to add, drop or change to turn one text into another (the Levenshtein distance). */
-function countEdits(from: string, to: string): number {
+export function countEdits(from: string, to: string): number {
   let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
   for (const [row, fromLetter] of [...from].entries()) {
     const current = [row + 1];

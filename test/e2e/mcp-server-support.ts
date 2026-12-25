@@ -29,6 +29,13 @@ const isStoreSeeded = Object.keys(environment).some(
   (name) => name.toLowerCase() === 'pnpm_config_store_dir',
 );
 
+/** The Deno that `pnpm seed:deno` puts in the checkout. */
+export const seededDeno = join(
+  repositoryRoot,
+  '.cache/deno',
+  process.platform === 'win32' ? 'deno.exe' : 'deno',
+);
+
 /**
  * Whether the suites that install the server skip: a local run without the seeded store does (seed it with
  * `node tools/seed-sdk-store.mjs` and set `pnpm_config_store_dir`). In CI a missing store fails them instead.
@@ -76,6 +83,7 @@ export async function installMcpServer(serverDirectory: string): Promise<void> {
     join(serverDirectory, '../..'),
   );
   requireSuccess('tsc of the SDK', compileSdk);
+  leaveOutDeno(join(serverDirectory, 'package.json'));
   writeFileSync(join(serverDirectory, 'pnpm-lock.yaml'), buildLockfile());
   const isWindows = process.platform === 'win32';
   const installArgs = ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'];
@@ -92,6 +100,13 @@ export async function installMcpServer(serverDirectory: string): Promise<void> {
     serverDirectory,
   );
   requireSuccess('tsc of the server', compile);
+}
+
+/** Takes out the optional Deno, which the seed does not hold: the suites name the seeded one in `DENO_PATH`. */
+function leaveOutDeno(manifestPath: string): void {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, object>;
+  delete manifest.optionalDependencies;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 }
 
 /** The seed's lockfile, with the range the package declares and its link to the SDK it is generated with. */

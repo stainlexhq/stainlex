@@ -80,12 +80,19 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/package.json',
       'packages/mcp-server/tsconfig.json',
       'packages/mcp-server/src/api-client.ts',
+      'packages/mcp-server/src/code-environment.ts',
+      'packages/mcp-server/src/code-gate.ts',
       'packages/mcp-server/src/code-limits.ts',
+      'packages/mcp-server/src/code-tool-runner.ts',
+      'packages/mcp-server/src/code-tool-types.ts',
       'packages/mcp-server/src/code-tool.ts',
+      'packages/mcp-server/src/code-worker.cts',
+      'packages/mcp-server/src/deno-path.ts',
       'packages/mcp-server/src/docs-folder.ts',
       'packages/mcp-server/src/docs-markdown.ts',
       'packages/mcp-server/src/docs-search-index.ts',
       'packages/mcp-server/src/docs-search-tool.ts',
+      'packages/mcp-server/src/gate-fetch.ts',
       'packages/mcp-server/src/index.ts',
       'packages/mcp-server/src/instructions.ts',
       'packages/mcp-server/src/log-redaction.ts',
@@ -94,8 +101,10 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/options.ts',
       'packages/mcp-server/src/request-templates.ts',
+      'packages/mcp-server/src/secret-mask.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
+      'packages/mcp-server/src/code-settings.ts',
       'packages/mcp-server/src/server-settings.ts',
       'packages/mcp-server/src/methods.ts',
       'packages/mcp-server/src/docs-index.json',
@@ -134,8 +143,22 @@ describe('McpServerWriterService', () => {
       // The docs search reads its index and READMEs from `src/` at run time.
       files: ['dist', 'src/docs-index.json', 'src/readmes'],
       dependencies: { acme: 'link:../..', ...mcpServerDependencies.server },
+      optionalDependencies: { deno: '2.9.9' },
       devDependencies: mcpServerDependencies.serverDevelopment,
     });
+  });
+
+  it('brings Deno along only for a server that runs code', async () => {
+    const docsOnly = { ...defaultMcpServer, isCodeToolEnabled: false };
+    const files = await writerService.write(
+      {
+        ...mcpModel,
+        typescriptTarget: { target: 'typescript', packageName: 'acme', mcpServer: docsOnly },
+      },
+      context,
+    );
+
+    expect(files.find(({ path }) => path.endsWith('/package.json'))?.content).not.toContain('deno');
   });
 
   it('writes a builder file at the SDK root, and formats .cts as it does .ts', async () => {

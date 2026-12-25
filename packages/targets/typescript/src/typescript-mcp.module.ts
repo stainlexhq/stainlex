@@ -2,6 +2,7 @@ import { DocsSearchService } from '@stainlex/writer-kit';
 
 import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
+import { McpCodeToolFileService } from './services/mcp-code-tool-file.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
 import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
@@ -25,6 +26,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     [
       new McpPackageFilesService(),
       new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
+      new McpCodeToolFileService(parts.typeScriptNamingService),
       new McpServerFileService(parts.typeScriptNamingService, mcpNamingService),
       new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
       new McpDocsSearchFileService(new DocsSearchService()),

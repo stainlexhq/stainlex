@@ -11,6 +11,7 @@ import {
   mcpSdkOutputPath,
   mcpServerPath,
   openMcpSession,
+  seededDeno,
 } from './mcp-server-support.js';
 import type { IMcpStdioSession } from '../support/interfaces/i-mcp-stdio-session.ts';
 import { listFiles } from '../support/tree-manifest.mts';
@@ -66,6 +67,7 @@ const toServerArguments = (preloadPath: string | null): string[] => [
 function openSession(preloadPath: string | null = null): Promise<IMcpStdioSession> {
   return openMcpSession(serverDirectory, toServerArguments(preloadPath), {
     ACME_API_KEY: 'test-key',
+    DENO_PATH: seededDeno,
   });
 }
 
@@ -157,7 +159,9 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
         try {
           expect(await session.callTool('execute', { code: '' })).toMatchObject({
             isError: true,
-            content: [{ type: 'text', text: expect.stringMatching(/not implemented/iu) as string }],
+            content: [
+              { type: 'text', text: expect.stringMatching(/no function named run/iu) as string },
+            ],
           });
           // Invalid params, as the MCP specification has it for an unknown tool.
           await expect(session.callTool('missing', {})).rejects.toMatchObject({ code: -32602 });
@@ -184,7 +188,7 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
           fault: 'lists a wrong tool',
           name: 'wrong-tool',
           script: `const write = process.stdout.write.bind(process.stdout);
-          process.stdout.write = (chunk, ...rest) => write(String(chunk).replace('search_docs', 'search_doc'), ...rest);`,
+          process.stdout.write = (chunk, ...rest) => write(String(chunk).replace('"name":"search_docs"', '"name":"search_doc"'), ...rest);`,
           reason: 'search_doc',
         },
         {
