@@ -1,51 +1,24 @@
-import { execFile } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
-import { EnvService } from '@stainlex/core';
-
 import { planDocsSiteSeed, writeDocsSiteInstallFiles } from '../../tools/seed-docs-site-cache.mjs';
+import {
+  buildEnvironment,
+  environment,
+  isCi,
+  readTextTree,
+  repositoryRoot,
+  runFile,
+  storeDirectory,
+} from './docs-site-e2e-support.ts';
 
-const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 const spikeDirectory = join(repositoryRoot, 'test/fixtures/docs/spike');
-const environment = new EnvService().resolveProcessEnvironment();
-// The copy of the environment is case-sensitive, and Windows reports its variable names in any case.
-const storeDirectory = Object.entries(environment).find(
-  ([name]) => name.toLowerCase() === 'pnpm_config_store_dir',
-)?.[1];
 
-const isCi = environment.CI !== undefined;
-
-const run = promisify(execFile);
-
-/**
- * The variables Vitest sets in its own process (`BASE_URL` is `/`). A child build must not inherit them: Astro
- * reads `BASE_URL` before its `base` option, so the spike would build under `/` instead of `/docs`.
- */
-const vitestVariableNames = ['BASE_URL', 'DEV', 'MODE', 'PROD', 'SSR'];
-const buildEnvironment = Object.fromEntries(
-  Object.entries(environment).filter(([name]) => !vitestVariableNames.includes(name)),
-);
-
-/** Reads every file below a directory, as text, keyed by its path relative to it. */
-function readTextTree(directory: string, prefix = ''): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const entry of readdirSync(join(directory, prefix), { withFileTypes: true })) {
-    const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) {
-      readTextTree(directory, relative).forEach((text, path) => files.set(path, text));
-    } else if (/\.(html|json)$/u.test(entry.name)) {
-      files.set(relative, readFileSync(join(directory, relative), 'utf8'));
-    }
-  }
-  return files;
-}
+const run = runFile;
 
 describe('the spike docs site (M20 task 1541)', () => {
   // A local run without the seeded store skips (seed it with `node tools/seed-docs-site-cache.mjs` and set
