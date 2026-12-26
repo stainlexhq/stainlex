@@ -149,10 +149,12 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   raised since task 740.
 - **`build` checks the package (task 765, 2026-12-27).** It compiles the SDK and then the server with the server's own
   `tsconfig.json`, starts it over stdio and lists its tools. On petstore-v3 that adds about 6 s, and 12 s more the first time, for npm (one
-  Windows machine, 2026-12-27). A failure is an Error, and the SDK is written. It does not
+  Windows machine, 2026-12-27). A failure is an Error, and the SDK is written. A check
+  that cannot run, for want of npm, the network or a cache folder, is a Warning (R93). The Worker's package is not checked. It does not
   run the code tool: the sandbox's acceptance checks (tasks 749 and 779) stay open, awaiting a review by a person.
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
-- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
+- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. (F39's
+  `publish.docker` keeps `Config/NotYetHonoured` until task 758.) A
   `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
   (Warning) naming the SDK's value. `publish.github.release_assets` are attached to the SDK's release, by paths from the
   repository's root (UNCONFIRMED against Stainless). `enable_all_resources` is in `stainlex_keys` because public Stainless

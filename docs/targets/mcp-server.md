@@ -368,7 +368,7 @@ For what else moves with an SDK, see the
 
 | What you see | What to do |
 |---|---|
-| `The MCP server of the typescript SDK was written but not checked` | The packages for the check could not be installed. Build once with access to the npm registry. The SDK and the server are written |
+| `The MCP server of the typescript SDK was written but not checked` | The message says why: often the packages for the check could not be installed. Build once with access to the npm registry and to a cache folder it can write to (`STAINLEX_CACHE_DIR`). The SDK and the server are written |
 | The build reports `The typescript MCP server lint step failed` | The server does not compile. The SDK is written and works without it. Please report it to stainlex |
 | `The API client needs BOOKSHOP_API_KEY` | Set the variable under `env` in the client's settings, and restart the server |
 | `Running code needs Deno, which was not found` | Install the server with its optional packages, or install Deno, or set `DENO_PATH` to the full path of the program |

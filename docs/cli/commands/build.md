@@ -71,7 +71,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - An SDK with an [MCP server](../../targets/mcp-server.md) (`mcp_server`) has that package checked too: the server is
   compiled, then started and asked for its tools. The packages it needs are installed with npm into the stainlex cache
   directory, once and online. `--skip-tests` leaves out the start. What the check finds is an Error, and the SDK is still
-  written. A build of other targets runs none of it.
+  written. A build of other targets runs none of it. The package of a Cloudflare Worker (`generate_cloudflare_worker`) is
+  not checked.
 - The [docs site](../../guides/docs-site/index.md) of `targets.docs` is checked too: its packages are installed in its folder,
   then the site is built and its pages and HTTP samples are checked. The first install needs the network and about 200 MB,
   and writes a lockfile when there is none.

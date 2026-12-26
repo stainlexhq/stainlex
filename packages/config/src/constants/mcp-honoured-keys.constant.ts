@@ -3,9 +3,9 @@
  * size, as `pythonHonouredKeys` is.
  *
  * `McpServerKeyReportService` says what each key with no effect of its own does instead: the removed agentic-help tool,
- * Stainless hosting, and a release setting that differs from the SDK's. `instructions`, `oauth_resource_metadata` and
- * `publish.docker` are listed with the target's other options (`typescriptOptionHonouredKeys`), each by the task that
- * wrote what it sets.
+ * Stainless hosting, and a release setting that differs from the SDK's. `instructions` and `oauth_resource_metadata`
+ * are listed with the target's other options (`typescriptOptionHonouredKeys`), each by the task that wrote what it sets.
+ * `publish.docker` is not honoured until the image is written (M9 task 758).
  */
 export const mcpHonouredKeys: readonly string[] = [
   'targets.node.options.mcp_server',

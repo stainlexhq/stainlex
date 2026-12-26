@@ -53,13 +53,14 @@ Up to 0.3, `targets.typescript.options.mcp_server` (or the same key under `targe
 - **The SDK gains a folder,** `packages/mcp-server`. Its README, `jest.config.ts` and two of its scripts change with it. The
   code in `src/` stays the same.
 - **The error is gone,** so a build that had no other error now exits 0. If you ignore `Config/NotYetHonoured` for this key
-  under `diagnostics.ignored`, delete that entry.
+  under `diagnostics.ignored`, delete that entry. One setting is not built yet and still raises it: `publish.docker`.
 - **A setting that cannot work is an error.** With both tools off, the build raises `MCP/NoToolsEnabled`. With
   `oauth_resource_metadata` and an API that takes no bearer token, it raises `MCP/OAuthWithoutBearer`. With a Cloudflare
   Worker and an `oauth_authorization_flow` nobody could sign in with, it raises `MCP/OAuthFlowUnusable`. The SDK is still
-  written.
+  written, and the build exits 1. That is also so for a config that ignored `Config/NotYetHonoured` and exited 0 before.
 - **The build checks the server.** The first time, it downloads npm packages into the stainlex cache. Where it cannot, as with
-  `--offline`, it prints a warning, and the SDK is written.
+  `--offline` or a cache folder it may not write to, it prints a warning that the server was not checked, and the SDK is
+  written.
 - **Files in `mcp_server.publish.github.release_assets`** are attached to the SDK's release.
 
 To keep the SDK as it was, set `mcp_server: false` or delete the key.
