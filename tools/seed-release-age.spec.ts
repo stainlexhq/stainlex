@@ -1,4 +1,4 @@
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile, type ExecFileOptions, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
@@ -19,6 +19,7 @@ import { EnvService } from '@stainlex/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IFakeNpmVersion } from '../test/support/interfaces/i-registry-fakes.ts';
+import { findNpmCli } from './lib/npm-cli.mjs';
 import {
   listUndatedMetadata,
   openSeed,
@@ -28,7 +29,7 @@ import {
 } from './lib/seed-release-age.mjs';
 
 /**
- * Real pnpm, a registry on this machine and packages that exist nowhere else (R86). Nothing here reaches npm.
+ * Real pnpm and npm, a registry on this machine and packages that exist nowhere else (R86). Nothing here reaches npm.
  */
 
 const checkScript = fileURLToPath(new URL('check-seeded-metadata.mjs', import.meta.url));
@@ -47,11 +48,33 @@ const publishTimes: Readonly<Record<string, string>> = {
   '1.1.0': new Date(seedDay.getTime() - hourMs).toISOString(),
 };
 
-/** How long one test may take: several runs of pnpm, on a busy machine. */
-const pnpmTimeoutMs = 240_000;
+/** An invented package of one old version that depends on any 1.x of the other. */
+const parentName = 'stainlex-spec-parent';
+const parentPublishTimes: Readonly<Record<string, string>> = {
+  '1.0.0': publishTimes['1.0.0'] ?? '',
+};
 
-/** How a run of pnpm ended. */
-interface IPnpmRun {
+/** How long one test may take: several runs of pnpm, on a busy machine. */
+const installTimeoutMs = 240_000;
+
+/** One package of the registry. */
+interface ISpecPackage {
+  readonly name: string;
+  readonly publishTimes: Readonly<Record<string, string>>;
+  readonly dependencies: Readonly<Record<string, string>>;
+}
+
+const specPackages: readonly ISpecPackage[] = [
+  { name: packageName, publishTimes, dependencies: {} },
+  {
+    name: parentName,
+    publishTimes: parentPublishTimes,
+    dependencies: { [packageName]: '^1.0.0' },
+  },
+];
+
+/** How a run of a package manager or of the check ended. */
+interface IInstallRun {
   readonly isPassed: boolean;
   readonly output: string;
 }
@@ -68,19 +91,25 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
   beforeAll(async () => {
     packages = mkdtempSync(join(tmpdir(), 'stainlex-release-age-registry-'));
     const tarballs = new Map(
-      Object.keys(publishTimes).map((version) => [version, packTarball(version)]),
+      specPackages.flatMap((specPackage) =>
+        Object.keys(specPackage.publishTimes).map((version): [string, Buffer] => [
+          `${specPackage.name}-${version}.tgz`,
+          packTarball(specPackage, version),
+        ]),
+      ),
     );
     registry = createServer((request, response) => {
       const path = decodeURIComponent(request.url ?? '');
-      const version = /-(\d+\.\d+\.\d+)\.tgz$/u.exec(path)?.[1];
-      if (version !== undefined) {
-        response.end(tarballs.get(version));
-      } else if (path === `/${packageName}`) {
+      const tarball = tarballs.get(path.split('/').at(-1) ?? '');
+      const specPackage = specPackages.find(({ name }) => path === `/${name}`);
+      if (tarball !== undefined) {
+        response.end(tarball);
+      } else if (specPackage !== undefined) {
         // As npm does: the publish times only in the full form.
         const isShort = request.headers.accept?.includes('application/vnd.npm.install-v1') === true;
         const form = isShort ? 'application/vnd.npm.install-v1+json' : 'application/json';
         response.setHeader('content-type', form);
-        response.end(JSON.stringify(buildMetadata(tarballs, isShort)));
+        response.end(JSON.stringify(buildMetadata(specPackage, tarballs, isShort)));
       } else {
         response.statusCode = 404;
         response.end('{}');
@@ -105,6 +134,9 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
     );
     environment = {
       ...Object.fromEntries(inherited),
+      npm_config_registry: `${origin}/`,
+      npm_config_cache: join(root, 'npm-cache'),
+      npm_config_userconfig: join(root, 'no-npmrc'),
       pnpm_config_registry: `${origin}/`,
       pnpm_config_store_dir: join(root, 'store'),
       pnpm_config_cache_dir: cacheDirectory,
@@ -115,73 +147,84 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   });
 
-  /** Packs one version of the package. */
-  function packTarball(version: string): Buffer {
-    const directory = join(packages, version);
+  /** Packs one version of a package. */
+  function packTarball({ name, dependencies }: ISpecPackage, version: string): Buffer {
+    const directory = join(packages, name, version);
     mkdirSync(join(directory, 'package'), { recursive: true });
     writeFileSync(
       join(directory, 'package/package.json'),
-      JSON.stringify({ name: packageName, version }),
+      JSON.stringify({ name, version, dependencies }),
     );
     const packed = spawnSync('tar', ['-czf', 'package.tgz', 'package'], { cwd: directory });
     expect(packed.status).toBe(0);
     return readFileSync(join(directory, 'package.tgz'));
   }
 
-  /** Builds the registry's answer for the package, with its publish times only in the full form. */
-  function buildMetadata(tarballs: ReadonlyMap<string, Buffer>, isShort: boolean): object {
+  /** Builds the registry's answer for a package, with its publish times only in the full form. */
+  function buildMetadata(
+    { name, publishTimes: times, dependencies }: ISpecPackage,
+    tarballs: ReadonlyMap<string, Buffer>,
+    isShort: boolean,
+  ): object {
     const versions = Object.fromEntries(
-      [...tarballs].map(([version, tarball]) => [
+      Object.keys(times).map((version) => [
         version,
         {
-          name: packageName,
+          name,
           version,
+          dependencies,
           dist: {
-            tarball: `${origin}/${packageName}/-/${packageName}-${version}.tgz`,
-            integrity: `sha512-${createHash('sha512').update(tarball).digest('base64')}`,
+            tarball: `${origin}/${name}/-/${name}-${version}.tgz`,
+            integrity: `sha512-${createHash('sha512')
+              .update(tarballs.get(`${name}-${version}.tgz`) ?? '')
+              .digest('base64')}`,
           },
         },
       ]),
     );
-    const modified = publishTimes['1.1.0'];
+    const [latest = '', modified] = Object.entries(times).at(-1) ?? [];
     return {
-      name: packageName,
-      'dist-tags': { latest: '1.1.0' },
+      name,
+      'dist-tags': { latest },
       versions,
-      ...(isShort ? { modified } : { time: { ...publishTimes, modified } }),
+      ...(isShort ? { modified } : { time: { ...times, modified } }),
     };
   }
 
   /** Creates a project that depends on the package, by default on any 1.x. */
-  function createProject(name: string, range = '^1.0.0'): string {
+  function createProject(name: string, range = '^1.0.0', dependency = packageName): string {
     const directory = join(root, name);
     mkdirSync(directory);
     writeFileSync(
       join(directory, 'package.json'),
-      JSON.stringify({ name, private: true, dependencies: { [packageName]: range } }),
+      JSON.stringify({ name, private: true, dependencies: { [dependency]: range } }),
     );
     return directory;
   }
 
+  /** Runs a package manager without blocking this process, which is the registry. */
+  function runInstaller(
+    file: string,
+    args: readonly string[],
+    options: ExecFileOptions,
+  ): Promise<IInstallRun> {
+    return new Promise((resolve) => {
+      execFile(file, args, options, (error, stdout, stderr) => {
+        resolve({ isPassed: error === null, output: `${String(stdout)}${String(stderr)}` });
+      });
+    });
+  }
+
   /** Runs `pnpm install` in a project. */
-  async function install(
+  function install(
     directory: string,
     variables: Readonly<Record<string, string>>,
     args: readonly string[] = [],
-  ): Promise<IPnpmRun> {
-    return new Promise((resolve) => {
-      execFile(
-        'pnpm',
-        ['install', '--ignore-workspace', ...args],
-        {
-          cwd: directory,
-          env: { ...environment, ...variables },
-          shell: process.platform === 'win32',
-        },
-        (error, stdout, stderr) => {
-          resolve({ isPassed: error === null, output: `${stdout}${stderr}` });
-        },
-      );
+  ): Promise<IInstallRun> {
+    return runInstaller('pnpm', ['install', '--ignore-workspace', ...args], {
+      cwd: directory,
+      env: { ...environment, ...variables },
+      shell: process.platform === 'win32',
     });
   }
 
@@ -194,7 +237,7 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
   }
 
   /** Runs the check that ends CI's seeding. */
-  function checkSeed(): IPnpmRun {
+  function checkSeed(): IInstallRun {
     const run = spawnSync(process.execPath, [checkScript, cacheDirectory], { encoding: 'utf8' });
     return { isPassed: run.status === 0, output: `${run.stdout}${run.stderr}` };
   }
@@ -230,7 +273,7 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
       expect(control.isPassed).toBe(false);
       expect(control.output).toContain('ERR_PNPM_NO_OFFLINE_TARBALL');
     },
-    pnpmTimeoutMs,
+    installTimeoutMs,
   );
 
   it(
@@ -268,7 +311,41 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
       expect(run.isPassed).toBe(false);
       expect(run.output).toContain('ERR_PNPM_MISSING_TIME');
     },
-    pnpmTimeoutMs,
+    installTimeoutMs,
+  );
+
+  it(
+    'gives npm the same cutoff, for a package and for the dependency of a dependency',
+    async () => {
+      const npmInstall = async (
+        directory: string,
+        variables: Readonly<Record<string, string>>,
+      ): Promise<void> => {
+        const run = await runInstaller(
+          process.execPath,
+          [findNpmCli(), 'install', '--no-audit', '--no-fund'],
+          { cwd: directory, env: { ...environment, ...variables } },
+        );
+        expect(run.isPassed, run.output).toBe(true);
+      };
+      openSeed(environment, seedDay);
+      const variables = resolveReleaseAgeEnvironment(environment, today);
+      for (const dependency of [packageName, parentName]) {
+        const seeded = createProject(`npm-${dependency}`, '^1.0.0', dependency);
+        await npmInstall(seeded, openSeed(environment, today));
+        expect(readInstalledVersion(seeded), dependency).toBe('1.0.0');
+
+        const later = createProject(`npm-later-${dependency}`, '^1.0.0', dependency);
+        await npmInstall(later, { ...variables, npm_config_offline: 'true' });
+        expect(readInstalledVersion(later), dependency).toBe('1.0.0');
+
+        // Control: without the cutoff npm takes the younger version.
+        const control = createProject(`npm-control-${dependency}`, '^1.0.0', dependency);
+        await npmInstall(control, {});
+        expect(readInstalledVersion(control), dependency).toBe('1.1.0');
+      }
+    },
+    installTimeoutMs,
   );
 
   it('passes metadata without publish times only when the package has not changed since the cutoff', () => {
@@ -298,6 +375,7 @@ describe('the release age of a seeded pnpm cache (R86)', () => {
 
     expect(readSeedCutoff(cacheDirectory)?.getTime()).toBe(seedDay.getTime() - dayMs);
     expect(resolveReleaseAgeEnvironment(environment, today)).toEqual({
+      npm_config_before: new Date(seedDay.getTime() - dayMs).toISOString(),
       pnpm_config_minimum_release_age: String(8 * 24 * 60),
       pnpm_config_minimum_release_age_ignore_missing_time: 'false',
     });
