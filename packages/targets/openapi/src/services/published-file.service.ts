@@ -1,5 +1,5 @@
 import type { IOpenApiPublicationModel, IOpenApiPublishedFileModel } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { DiagnosticSeverity, type IOutputFile, type ITargetWarning } from '@stainlex/writer-kit';
 import type { Document } from 'yaml';
 
 import {
@@ -47,8 +47,34 @@ export class PublishedFileService {
     );
   }
 
-  /** Lists the files, each with what is applied to it: the custom ones, else the default ones. */
-  private listFiles(
+  /**
+   * Says what the files do not hold as the user wrote it.
+   *
+   * @param publication - what the target publishes.
+   * @returns a Note when the spec was read from several files; else nothing.
+   */
+  listFindings({ sourceDocument }: IOpenApiPublicationModel): ITargetWarning[] {
+    return sourceDocument === null
+      ? [
+          {
+            code: 'Docs/SpecBundled',
+            severity: DiagnosticSeverity.note,
+            specPointer: null,
+            description:
+              'the spec is made of several files, so it is published bundled into one, without their comments and layout',
+          },
+        ]
+      : [];
+  }
+
+  /**
+   * Lists the files.
+   *
+   * @param publication - what the target publishes.
+   * @param hasSamples - whether there are code samples to write.
+   * @returns the files, each with what is applied to it: the custom ones, else the default ones.
+   */
+  listFiles(
     publication: IOpenApiPublicationModel,
     hasSamples: boolean,
   ): readonly IOpenApiPublishedFileModel[] {

@@ -23,7 +23,11 @@ function modelWith(providers: readonly string[]): ISdkModel {
     hasTransforms: false,
     codeSamples: { providers, languages: [] },
   };
-  return { openapiPublication } as unknown as ISdkModel;
+  return {
+    openapiPublication,
+    client: { methods: [] },
+    resources: [],
+  } as unknown as ISdkModel;
 }
 
 describe('OpenApiWriter (F32, F36; M20 tasks 1556 and 1557)', () => {
@@ -45,6 +49,20 @@ describe('OpenApiWriter (F32, F36; M20 tasks 1556 and 1557)', () => {
       shapes: [],
       warnings: [{ code: 'Docs/CodeSamplesNotWritten', severity: 'note' }],
     });
+  });
+
+  it('says that a spec of several files is published as one', () => {
+    const model = modelWith(['mintlify']);
+    const { openapiPublication } = model;
+    const severalFiles = {
+      ...model,
+      openapiPublication: openapiPublication && { ...openapiPublication, sourceDocument: null },
+    };
+
+    expect(openApiWriter.inspect(model).warnings).toEqual([]);
+    expect(openApiWriter.inspect(severalFiles).warnings).toMatchObject([
+      { code: 'Docs/SpecBundled', severity: 'note' },
+    ]);
   });
 
   it('refuses to run without what core must give it', () => {

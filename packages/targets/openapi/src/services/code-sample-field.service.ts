@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import { type IJsonObject } from '@stainlex/sdk-model';
 import {
   type Document,
   isMap,
@@ -22,7 +23,7 @@ import {
 } from '../constants/code-sample-fields.constant.js';
 import { resolveSampleLanguage } from '../constants/code-sample-language.constant.js';
 import { toKeyText } from '../constants/document-key.constant.js';
-import { listEffectivePairs } from '../constants/merge-key.constant.js';
+import { listEffectivePairs, mergeKeyText } from '../constants/merge-key.constant.js';
 import { CodeSampleProvider } from '../enums/code-sample-provider.enum.js';
 import type { ICodeSample } from '../interfaces/i-code-sample.js';
 
@@ -61,6 +62,69 @@ export class CodeSampleFieldService {
         this.addSnippets(document, operation, samples);
         break;
     }
+  }
+
+  /**
+   * Tells whether an operation can hold samples already, so that only such a one is read node by node.
+   *
+   * @param operation - the operation as plain data.
+   * @returns `true` when it has a field a docs tool reads samples from, or a merge key.
+   */
+  hasSampleField(operation: IJsonObject): boolean {
+    return [
+      codeSamplesField,
+      hyphenatedCodeSamplesField,
+      readmeField,
+      snippetsField,
+      mergeKeyText,
+    ].some((name) => Object.hasOwn(operation, name));
+  }
+
+  /**
+   * Lists the samples an operation has in a docs tool's field before any is added.
+   *
+   * @param operation - the operation.
+   * @param provider - whose field to read.
+   * @returns the samples, or `null` when the field has a shape nothing can be added to.
+   */
+  listWrittenSamples(
+    operation: YAMLMap,
+    provider: CodeSampleProvider,
+  ): readonly ICodeSample[] | null {
+    if (provider === CodeSampleProvider.stainless) {
+      const snippets = this.findValue(operation, snippetsField);
+      return snippets === undefined || isMap(snippets) ? [] : null;
+    }
+    if (provider === CodeSampleProvider.xCodeSamples) {
+      const field = this.findValue(operation, codeSamplesField);
+      return field === undefined || isSeq(field)
+        ? [field, this.findHyphenatedSamples(operation)].flatMap((list) =>
+            this.toSamples(list, 'lang', 'source'),
+          )
+        : null;
+    }
+    const extension = this.findValue(operation, readmeField);
+    const field = isMap(extension) ? this.findValue(extension, readmeSamplesField) : undefined;
+    const isUsable =
+      (extension === undefined || isMap(extension)) && (field === undefined || isSeq(field));
+    return isUsable
+      ? this.toSamples(field ?? this.findReadmeShapedSamples(operation), 'language', 'code')
+      : null;
+  }
+
+  /** Reads a list's entries as samples: the language each names, and its code. */
+  private toSamples(
+    list: Node | null | undefined,
+    languageKey: string,
+    codeKey: string,
+  ): ICodeSample[] {
+    return (isSeq(list) ? list.items : []).flatMap((item) => {
+      const name: unknown = isMap(item) ? item.get(languageKey) : undefined;
+      const code: unknown = isMap(item) ? item.get(codeKey) : undefined;
+      return typeof name === 'string'
+        ? [{ language: resolveSampleLanguage(name).language, source: String(code) }]
+        : [];
+    });
   }
 
   /** Writes `x-codeSamples`: a list of `{lang, source}`. */

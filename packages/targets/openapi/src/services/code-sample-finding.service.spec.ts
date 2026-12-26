@@ -2,8 +2,9 @@ import type { IOpenApiPublicationModel, ISdkModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { CodeSampleFindingService } from './code-sample-finding.service.js';
+import { CodeSampleSettingsService } from './code-sample-settings.service.js';
 
-const service = new CodeSampleFindingService();
+const service = new CodeSampleFindingService(new CodeSampleSettingsService());
 
 /** A publication whose config names these providers and languages. */
 function publicationWith(

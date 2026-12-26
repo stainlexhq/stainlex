@@ -73,6 +73,7 @@ function decorate(text: string, overrides: Partial<ICodeSampleSettings> = {}): D
       providers: [CodeSampleProvider.xCodeSamples],
       languages: ['typescript', 'python'],
       endpointsWithoutHttp: new Set(),
+      skippedMethodPaths: new Set(),
       ...overrides,
     },
   });
@@ -300,17 +301,10 @@ describe('CodeSampleService (F36, M20 task 1557)', () => {
     ).toEqual(operationWith({ 'x-codeSamples': [pythonSample] }));
   });
 
-  it('decorates the operation a path item reference reaches', () => {
-    const document = decorate(
-      "paths: {/pets: {$ref: '#/components/pathItems/Pets'}}\ncomponents: {pathItems: {Pets: {get: {}}}}\n",
+  it('leaves out a method that skips the target', () => {
+    expect(decorateOperation('{summary: x}', { skippedMethodPaths: new Set(['pets.m0']) })).toEqual(
+      operationWith({ summary: 'x' }),
     );
-
-    expect(document.toJS()).toEqual({
-      paths: { '/pets': { $ref: '#/components/pathItems/Pets' } },
-      components: {
-        pathItems: { Pets: { get: { 'x-codeSamples': [typescriptSample, pythonSample] } } },
-      },
-    });
   });
 
   it('writes the samples as readable blocks and changes no other line', () => {
@@ -335,6 +329,7 @@ describe('CodeSampleService (F36, M20 task 1557)', () => {
           providers: [CodeSampleProvider.xCodeSamples],
           languages: ['typescript', 'python'],
           endpointsWithoutHttp: new Set<string>(),
+          skippedMethodPaths: new Set<string>(),
         },
       };
       const startedAt = performance.now();

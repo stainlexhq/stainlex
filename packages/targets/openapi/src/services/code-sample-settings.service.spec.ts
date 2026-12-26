@@ -2,6 +2,7 @@ import {
   HttpMethod,
   type IMethodModel,
   type IOpenApiPublicationModel,
+  type IResourceModel,
   type ISdkModel,
 } from '@stainlex/sdk-model';
 import type { ISdkJson } from '@stainlex/writer-kit';
@@ -36,7 +37,10 @@ function publicationWith(
 
 /** The parts of a model the settings read: its methods, on the client. */
 function modelWith(methods: ReadonlyArray<Partial<IMethodModel>>): ISdkModel {
-  return { client: { methods }, resources: [] } as unknown as ISdkModel;
+  return {
+    client: { methods: methods.map((method) => ({ isDocumented: true, ...method })) },
+    resources: [],
+  } as unknown as ISdkModel;
 }
 
 const sdkJson = {
@@ -97,5 +101,22 @@ describe('CodeSampleSettingsService (F36, M20 task 1557)', () => {
     expect(
       service.resolveSettings(model, publicationWith(['readme']), sdkJson).endpointsWithoutHttp,
     ).toEqual(new Set(['get /a']));
+  });
+
+  it('names the methods that skip the target by their resources', () => {
+    const list = { name: 'list', excludedTargets: ['openapi'], isDocumented: true };
+    const toResource = (
+      name: string,
+      subresources: ReadonlyArray<Partial<IResourceModel>>,
+    ): Partial<IResourceModel> =>
+      ({ name, isDocumented: true, methods: [list], subresources }) as Partial<IResourceModel>;
+    const model = {
+      client: { methods: [list, { ...list, name: 'kept', excludedTargets: ['http'] }] },
+      resources: [toResource('pets', [toResource('toys', [])])],
+    } as unknown as ISdkModel;
+
+    expect(
+      service.resolveSettings(model, publicationWith(['readme']), sdkJson).skippedMethodPaths,
+    ).toEqual(new Set(['$client.list', 'pets.list', 'pets.toys.list']));
   });
 });

@@ -11,4 +11,6 @@ export interface ICodeSampleSettings {
    * them is left out of `http` by its `skip` or `only`.
    */
   endpointsWithoutHttp: ReadonlySet<string>;
+  /** The methods whose `skip` or `only` leaves this target out, by `ISampledMethod.methodPath`. */
+  skippedMethodPaths: ReadonlySet<string>;
 }

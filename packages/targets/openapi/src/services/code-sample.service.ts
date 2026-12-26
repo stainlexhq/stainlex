@@ -1,5 +1,5 @@
 import type { ISdkJson, ISdkJsonResource } from '@stainlex/writer-kit';
-import { type Document, isMap, type Pair } from 'yaml';
+import { type Document, isMap } from 'yaml';
 
 import { httpSampleLanguages } from '../constants/code-sample-language.constant.js';
 import { toKeyText } from '../constants/document-key.constant.js';
@@ -19,6 +19,7 @@ import type { CodeSampleSettingsService } from './code-sample-settings.service.j
  *   credentials, or the user's own `x-stainless-snippets` text.
  * - An operation several methods call gets, for each language, the snippet of the first method that
  *   has one, in SDKJSON's order.
+ * - A method that skips the `openapi` target gives none (R72).
  * - The operations are indexed once, so the work grows with their number.
  */
 export class CodeSampleService {
@@ -41,7 +42,7 @@ export class CodeSampleService {
     const samplesByEndpoint = this.indexSamples(sdkJson, settings);
     const paths = document.get('paths', true);
     for (const { key: path, value: pathItem } of isMap(paths) ? paths.items : []) {
-      for (const { key: httpMethod, value: operation } of this.listOperations(document, pathItem)) {
+      for (const { key: httpMethod, value: operation } of isMap(pathItem) ? pathItem.items : []) {
         const samples = samplesByEndpoint.get(`${toKeyText(httpMethod)} ${toKeyText(path)}`) ?? [];
         this.addSamples(document, operation, settings.providers, samples);
       }
@@ -68,8 +69,8 @@ export class CodeSampleService {
     settings: ICodeSampleSettings,
   ): ReadonlyMap<string, readonly ICodeSample[]> {
     const methodPathsByEndpoint = new Map<string, string[]>();
-    for (const resource of Object.values(sdkJson.resources)) {
-      this.addMethodPaths(resource, methodPathsByEndpoint);
+    for (const [name, resource] of Object.entries(sdkJson.resources)) {
+      this.addMethodPaths(resource, name, settings.skippedMethodPaths, methodPathsByEndpoint);
     }
     return new Map(
       [...methodPathsByEndpoint].map(([endpoint, methodPaths]) => {
@@ -87,9 +88,14 @@ export class CodeSampleService {
 
   private addMethodPaths(
     resource: ISdkJsonResource,
+    resourcePath: string,
+    skippedMethodPaths: ReadonlySet<string>,
     methodPathsByEndpoint: Map<string, string[]>,
   ): void {
-    for (const { endpoint, stainlessPath } of Object.values(resource.methods)) {
+    for (const { endpoint, name, stainlessPath } of Object.values(resource.methods)) {
+      if (skippedMethodPaths.has(`${resourcePath}.${name}`)) {
+        continue;
+      }
       const methodPaths = methodPathsByEndpoint.get(endpoint);
       if (methodPaths === undefined) {
         methodPathsByEndpoint.set(endpoint, [stainlessPath]);
@@ -97,8 +103,13 @@ export class CodeSampleService {
         methodPaths.push(stainlessPath);
       }
     }
-    for (const subresource of Object.values(resource.subresources)) {
-      this.addMethodPaths(subresource, methodPathsByEndpoint);
+    for (const [name, subresource] of Object.entries(resource.subresources)) {
+      this.addMethodPaths(
+        subresource,
+        `${resourcePath}.${name}`,
+        skippedMethodPaths,
+        methodPathsByEndpoint,
+      );
     }
   }
 
@@ -112,22 +123,5 @@ export class CodeSampleService {
     const methodPath = methodPaths.find((path) => snippets?.[path] !== undefined);
     const source = methodPath === undefined ? undefined : snippets?.[methodPath]?.default.content;
     return source === undefined ? [] : [{ language, source }];
-  }
-
-  /** The entries of the mapping that holds a path's operations: its own, or the one its `$ref` names. */
-  private listOperations(document: Document, pathItem: unknown): readonly Pair[] {
-    if (!isMap(pathItem)) {
-      return [];
-    }
-    const reference = pathItem.get('$ref');
-    if (typeof reference !== 'string' || !reference.startsWith('#/')) {
-      return pathItem.items;
-    }
-    const segments = reference
-      .slice(2)
-      .split('/')
-      .map((segment) => segment.replaceAll('~1', '/').replaceAll('~0', '~'));
-    const target = document.getIn(segments, true);
-    return isMap(target) ? target.items : [];
   }
 }

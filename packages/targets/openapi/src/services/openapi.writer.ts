@@ -57,16 +57,21 @@ export class OpenApiWriter implements ITargetWriter {
   /**
    * {@inheritDoc ITargetWriter.inspect}
    *
-   * @returns no shape, as every spec the loader accepts can be published, and the code sample
-   *   settings that write nothing.
+   * @returns no shape, as every spec the loader accepts can be published; a Note when several files
+   *   are published as one; and the code samples that are not written, by setting and by method.
    */
   inspect(model: ISdkModel): ITargetInspection {
+    const publication = this.requirePublication(model);
+    const { codeSampleFindingService, methodSampleFindingService, publishedFileService } =
+      this.parts;
+    const files = publishedFileService.listFiles(publication, this.isSdkJsonNeeded(model));
     return {
       shapes: [],
-      warnings: this.parts.codeSampleFindingService.listFindings(
-        model,
-        this.requirePublication(model),
-      ),
+      warnings: [
+        ...publishedFileService.listFindings(publication),
+        ...codeSampleFindingService.listFindings(model, publication),
+        ...methodSampleFindingService.listFindings(model, publication, files),
+      ],
     };
   }
 

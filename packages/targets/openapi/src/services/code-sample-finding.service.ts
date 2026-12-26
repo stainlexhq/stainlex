@@ -2,24 +2,27 @@ import type { IOpenApiPublicationModel, ISdkModel } from '@stainlex/sdk-model';
 import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
 import {
+  codeSampleLanguagesKeyPath,
+  codeSamplesKeyPath,
+  publishedFilesKeyPath,
+  samplesNotWrittenCode,
+} from '../constants/code-sample-finding.constant.js';
+import {
   httpLanguageGroup,
-  httpSampleLanguages,
   resolveSampleLanguage,
 } from '../constants/code-sample-language.constant.js';
 import { codeSampleProvidersByName } from '../constants/code-sample-provider.constant.js';
-
-/** The code of every setting that gives no code samples. */
-const samplesNotWrittenCode = 'Docs/CodeSamplesNotWritten';
-
-/** The config keys the findings are located at. */
-const codeSamplesKeyPath = 'openapi.code_samples';
-const languagesKeyPath = 'openapi.code_sample_languages';
-const filesKeyPath = 'targets.openapi.options.files';
+import type { CodeSampleSettingsService } from './code-sample-settings.service.js';
 
 /**
  * Finds the code sample settings that write nothing, so that none is ignored without a word (P1, F36).
  */
 export class CodeSampleFindingService {
+  /**
+   * @param codeSampleSettingsService - says which languages the enabled targets have snippets in.
+   */
+  constructor(private readonly codeSampleSettingsService: CodeSampleSettingsService) {}
+
   /**
    * Lists the findings.
    *
@@ -49,7 +52,7 @@ export class CodeSampleFindingService {
       ...(codeSamples === null ? files.filter(({ hasCodeSamples }) => hasCodeSamples) : []).map(
         ({ fileName }) =>
           this.toWarning(
-            filesKeyPath,
+            publishedFilesKeyPath,
             `the file '${fileName}' asks for code-samples, but openapi.code_samples names no docs tool, so it has none`,
           ),
       ),
@@ -69,14 +72,11 @@ export class CodeSampleFindingService {
   }
 
   private listUnwrittenLanguages(
-    { typescriptTarget, pythonTarget, goTarget }: ISdkModel,
+    model: ISdkModel,
     { codeSamples }: IOpenApiPublicationModel,
   ): ITargetWarning[] {
     const writtenLanguages = [
-      ...Object.entries({ typescript: typescriptTarget, python: pythonTarget, go: goTarget })
-        .filter(([, target]) => target !== null)
-        .map(([language]) => language),
-      ...httpSampleLanguages,
+      ...this.codeSampleSettingsService.listAvailableLanguages(model),
       httpLanguageGroup,
     ];
     return (codeSamples?.languages ?? [])
@@ -86,7 +86,7 @@ export class CodeSampleFindingService {
       )
       .map(({ language }) =>
         this.toWarning(
-          `${languagesKeyPath}.${language}`,
+          `${codeSampleLanguagesKeyPath}.${language}`,
           `openapi.code_sample_languages turns '${language}' on, but the config enables no SDK target that writes samples in it`,
         ),
       );

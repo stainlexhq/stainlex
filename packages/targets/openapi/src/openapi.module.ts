@@ -3,6 +3,7 @@ import { CodeSampleService } from './services/code-sample.service.js';
 import { CodeSampleFieldService } from './services/code-sample-field.service.js';
 import { CodeSampleFindingService } from './services/code-sample-finding.service.js';
 import { CodeSampleSettingsService } from './services/code-sample-settings.service.js';
+import { MethodSampleFindingService } from './services/method-sample-finding.service.js';
 import { OpenApiWriter } from './services/openapi.writer.js';
 import { PublishedFileService } from './services/published-file.service.js';
 import { SpecDocumentService } from './services/spec-document.service.js';
@@ -18,16 +19,18 @@ import { SpecTextService } from './services/spec-text.service.js';
  */
 export function createOpenApiModule(): IOpenApiModule {
   const codeSampleSettingsService = new CodeSampleSettingsService();
+  const codeSampleFieldService = new CodeSampleFieldService();
   const specDocumentService = new SpecDocumentService(new SpecLayoutService());
   return {
     openApiWriter: new OpenApiWriter({
-      codeSampleFindingService: new CodeSampleFindingService(),
+      codeSampleFindingService: new CodeSampleFindingService(codeSampleSettingsService),
+      methodSampleFindingService: new MethodSampleFindingService(
+        codeSampleSettingsService,
+        codeSampleFieldService,
+      ),
       codeSampleSettingsService,
       publishedFileService: new PublishedFileService({
-        codeSampleService: new CodeSampleService(
-          codeSampleSettingsService,
-          new CodeSampleFieldService(),
-        ),
+        codeSampleService: new CodeSampleService(codeSampleSettingsService, codeSampleFieldService),
         specDocumentService,
         specDocumentUpdateService: new SpecDocumentUpdateService(specDocumentService),
         specTextService: new SpecTextService(),

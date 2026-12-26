@@ -1,8 +1,9 @@
-import type {
-  IMethodModel,
-  IOpenApiPublicationModel,
-  IResourceModel,
-  ISdkModel,
+import {
+  clientResourceName,
+  type IMethodModel,
+  type IOpenApiPublicationModel,
+  type IResourceModel,
+  type ISdkModel,
 } from '@stainlex/sdk-model';
 import {
   type ISdkJson,
@@ -17,8 +18,10 @@ import {
   resolveSampleLanguage,
 } from '../constants/code-sample-language.constant.js';
 import { codeSampleProvidersByName } from '../constants/code-sample-provider.constant.js';
+import { openApiTarget } from '../constants/openapi-target.constant.js';
 import type { CodeSampleProvider } from '../enums/code-sample-provider.enum.js';
 import type { ICodeSampleSettings } from '../interfaces/i-code-sample-settings.js';
+import type { ISampledMethod } from '../interfaces/i-sampled-method.js';
 
 /**
  * Reads `openapi.code_samples` and `openapi.code_sample_languages`, with their defaults (F36).
@@ -56,22 +59,104 @@ export class CodeSampleSettingsService {
     publication: IOpenApiPublicationModel,
     sdkJson: ISdkJson,
   ): ICodeSampleSettings {
+    const methods = this.listMethods(model);
+    return {
+      providers: this.listProviders(publication),
+      languages: this.listEnabledLanguages(
+        publication,
+        [...sdkJson.docs.languages, ...httpSampleLanguages].filter(
+          (language) => this.toSnippetKey(language) in sdkJson.snippets,
+        ),
+      ),
+      endpointsWithoutHttp: this.listEndpointsWithoutHttp(methods),
+      skippedMethodPaths: new Set(
+        methods
+          .filter(({ method }) => this.isMethodSkipped(method))
+          .map(({ methodPath }) => methodPath),
+      ),
+    };
+  }
+
+  /**
+   * Lists the languages the config's enabled targets have snippets in.
+   *
+   * @param model - the SDK model.
+   * @returns the SDK languages, then curl and PowerShell.
+   */
+  listAvailableLanguages({ typescriptTarget, pythonTarget, goTarget }: ISdkModel): string[] {
+    const targets = { typescript: typescriptTarget, python: pythonTarget, go: goTarget };
+    return [
+      ...Object.entries(targets)
+        .filter(([, target]) => target !== null)
+        .map(([language]) => language),
+      ...httpSampleLanguages,
+    ];
+  }
+
+  /**
+   * Keeps the languages the config does not turn off.
+   *
+   * @param publication - what the target publishes.
+   * @param languages - the languages there are snippets in.
+   * @returns those that are on, in the same order.
+   */
+  listEnabledLanguages(
+    { codeSamples }: IOpenApiPublicationModel,
+    languages: readonly string[],
+  ): string[] {
     const flags = new Map(
-      (publication.codeSamples?.languages ?? []).map(({ language, isEnabled }) => [
+      (codeSamples?.languages ?? []).map(({ language, isEnabled }) => [
         language === httpLanguageGroup ? language : resolveSampleLanguage(language).language,
         isEnabled,
       ]),
     );
-    const isEnabled = (language: string): boolean =>
-      flags.get(language) ??
-      (!httpSampleLanguages.includes(language) || flags.get(httpLanguageGroup) === true);
-    return {
-      providers: this.listProviders(publication),
-      languages: [...sdkJson.docs.languages, ...httpSampleLanguages].filter(
-        (language) => this.toSnippetKey(language) in sdkJson.snippets && isEnabled(language),
-      ),
-      endpointsWithoutHttp: this.listEndpointsWithoutHttp(model),
-    };
+    return languages.filter(
+      (language) =>
+        flags.get(language) ??
+        (!httpSampleLanguages.includes(language) || flags.get(httpLanguageGroup) === true),
+    );
+  }
+
+  /**
+   * Lists the methods SDKJSON has snippets of.
+   *
+   * @param model - the SDK model.
+   * @returns the documented methods of the client, then of each documented resource, depth first.
+   */
+  listMethods(model: ISdkModel): readonly ISampledMethod[] {
+    return [
+      ...this.toSampledMethods(clientResourceName, model.client.methods),
+      ...model.resources.flatMap((resource) => this.listResourceMethods(resource, [])),
+    ];
+  }
+
+  /**
+   * Tells whether a method's `skip` or `only`, or its resource's, leaves this target out (R72).
+   *
+   * @param method - the method.
+   * @returns `true` when it gets no samples.
+   */
+  isMethodSkipped({ excludedTargets }: IMethodModel): boolean {
+    return excludedTargets.includes(openApiTarget);
+  }
+
+  /**
+   * Keeps the languages a method has samples in.
+   *
+   * @param method - the method.
+   * @param languages - the languages that are on.
+   * @returns those its `skip` or `only` does not leave out.
+   */
+  listMethodLanguages(
+    { excludedTargets }: IMethodModel,
+    languages: readonly string[],
+  ): readonly string[] {
+    return languages.filter(
+      (language) =>
+        !excludedTargets.includes(
+          httpSampleLanguages.includes(language) ? httpLanguageGroup : language,
+        ),
+    );
   }
 
   /**
@@ -92,23 +177,40 @@ export class CodeSampleSettingsService {
   }
 
   /** The endpoints every one of whose methods skips `http`. */
-  private listEndpointsWithoutHttp(model: ISdkModel): ReadonlySet<string> {
+  private listEndpointsWithoutHttp(methods: readonly ISampledMethod[]): ReadonlySet<string> {
     const withHttp = new Set<string>();
     const withoutHttp = new Set<string>();
-    for (const { httpMethod, path, excludedTargets } of [
-      ...model.client.methods,
-      ...model.resources.flatMap((resource) => this.listMethods(resource)),
-    ]) {
+    for (const {
+      method: { httpMethod, path, excludedTargets },
+    } of methods) {
       const endpoints = excludedTargets.includes(httpLanguageGroup) ? withoutHttp : withHttp;
       endpoints.add(`${httpMethod} ${path}`);
     }
     return new Set([...withoutHttp].filter((endpoint) => !withHttp.has(endpoint)));
   }
 
-  private listMethods(resource: IResourceModel): readonly IMethodModel[] {
+  private listResourceMethods(
+    resource: IResourceModel,
+    parentPath: readonly string[],
+  ): readonly ISampledMethod[] {
+    if (!resource.isDocumented) {
+      return [];
+    }
+    const resourcePath = [...parentPath, resource.name];
     return [
-      ...resource.methods,
-      ...resource.subresources.flatMap((subresource) => this.listMethods(subresource)),
+      ...this.toSampledMethods(resourcePath.join('.'), resource.methods),
+      ...resource.subresources.flatMap((subresource) =>
+        this.listResourceMethods(subresource, resourcePath),
+      ),
     ];
+  }
+
+  private toSampledMethods(
+    resourcePath: string,
+    methods: readonly IMethodModel[],
+  ): readonly ISampledMethod[] {
+    return methods
+      .filter(({ isDocumented }) => isDocumented)
+      .map((method) => ({ methodPath: `${resourcePath}.${method.name}`, method }));
   }
 }
