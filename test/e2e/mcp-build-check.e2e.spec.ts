@@ -89,7 +89,7 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(readdirSync(serverPath)).not.toContain('node_modules');
     });
 
-    it('reports a server that offers no tool as failing, and still writes the SDK (R92)', async () => {
+    it('raises MCP/NoToolsEnabled alone for a server with both tools off, and writes the SDK', async () => {
       const run = await build(
         stageFixture(
           'no-tools',
@@ -98,9 +98,7 @@ describe.skipIf(isMcpInstallSkipped)(
         '--offline',
       );
 
-      expect(listCheckFindings(run)).toEqual([
-        expect.stringMatching(/^TestCommandError: The typescript MCP server test step failed/u),
-      ]);
+      expect(listCheckFindings(run)).toEqual([]);
       expect(run.result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
       expect(run.outcome.exitCode).toBe(1);
     });

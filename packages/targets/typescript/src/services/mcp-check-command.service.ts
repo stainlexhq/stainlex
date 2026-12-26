@@ -35,6 +35,7 @@ const yargsTypesPackage = '@types/yargs';
  * - The server is compiled with its own `tsconfig.json`, which is what its `build` script runs. The rest of that
  *   script, which fills `publish/` and packs the bundle, is for a release and installs packages again: it is not run.
  * - The compiler is the one the server declares, not stainlex's.
+ * - A server with both tools off is not started: it could not, and the build says so itself (`MCP/NoToolsEnabled`).
  * - `deno` and the bundler are not installed: nothing here runs code or packs.
  */
 export class McpCheckCommandService {
@@ -55,12 +56,20 @@ export class McpCheckCommandService {
    * @returns the commands, which share one workspace; none when the config sets no `mcp_server`.
    */
   listCheckCommands(model: ISdkModel): readonly ITargetCheckCommand[] {
-    if ((model.typescriptTarget?.mcpServer ?? null) === null) {
+    const mcpServer = model.typescriptTarget?.mcpServer ?? null;
+    if (mcpServer === null) {
       return [];
     }
     const sdkFolder = `node_modules/${requirePackageName(model, typescriptTarget)}`;
     const workspace = this.buildWorkspace(model, sdkFolder);
     const compiler = { command: typescriptCompilerCommand, toolchain: ToolchainKind.nodePackage };
+    const startCommand: ITargetCheckCommand = {
+      step: TargetCheckStep.test,
+      command: mcpCheckScriptName,
+      toolchain: ToolchainKind.nodePackage,
+      args: [],
+      workspace,
+    };
     return [
       {
         ...compiler,
@@ -79,13 +88,7 @@ export class McpCheckCommandService {
         args: ['-p', `${mcpCheckPackageFolder}/tsconfig.json`],
         workspace,
       },
-      {
-        step: TargetCheckStep.test,
-        command: mcpCheckScriptName,
-        toolchain: ToolchainKind.nodePackage,
-        args: [],
-        workspace,
-      },
+      ...(mcpServer.isCodeToolEnabled || mcpServer.isDocsToolEnabled ? [startCommand] : []),
     ];
   }
 

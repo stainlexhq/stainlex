@@ -61,6 +61,16 @@ describe('McpCheckCommandService (F31, M9 task 765)', () => {
     expect(Object.keys(packages)).not.toEqual(expect.arrayContaining(['@anthropic-ai/mcpb']));
   });
 
+  it('does not start a server with both tools off, which the build refuses with MCP/NoToolsEnabled', () => {
+    const mcpServer = { ...defaultMcpServer, isCodeToolEnabled: false, isDocsToolEnabled: false };
+    const commands = typeScriptWriter.resolveCheckCommands({
+      ...model,
+      typescriptTarget: { target: 'typescript', packageName: 'acme', mcpServer },
+    });
+
+    expect(commands.slice(2).map(({ step }) => step)).toEqual(['lint', 'lint']);
+  });
+
   it('has only the commands of the SDK without mcp_server', () => {
     const commands = typeScriptWriter.resolveCheckCommands(model);
 
