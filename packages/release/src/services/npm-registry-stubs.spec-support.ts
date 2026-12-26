@@ -51,7 +51,7 @@ echo "$(basename "$0") $*" >> "$STUB_LOG"
 `;
 
 /**
- * The `jq` stub, for a machine without jq: covers the five filters `bin/publish-npm` uses, with
+ * The `jq` stub, for a machine without jq: covers the filters `bin/publish-npm` uses, with
  * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`), on a file or on stdin.
  */
 const jqProgram = `
@@ -70,6 +70,7 @@ const filters = {
   '.': () => input,
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
+  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.error.code == "E404"': () => (isObject ? input.error?.code === 'E404' : process.exit(5)),
 };

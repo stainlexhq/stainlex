@@ -1,0 +1,13 @@
+/** The fields npm reads to publish a package, as the SDK's `package.json` holds them. */
+export interface INpmPackageFields {
+  /** The licence's name. */
+  readonly license: string;
+  /** How npm publishes the package. */
+  readonly publishConfig: INpmPublishConfig;
+}
+
+/** How npm publishes a package. */
+export interface INpmPublishConfig {
+  /** Who may see a new package. */
+  readonly access: 'public';
+}

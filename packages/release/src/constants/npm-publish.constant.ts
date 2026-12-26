@@ -30,6 +30,9 @@ export const publishNpmVersion = '11.6.2';
  * - a version already on the registry is not published again (`npm view <name>@<version>`), so a
  *   re-run succeeds (F39 "idempotent publishing"; §5.4 observes no such check);
  * - that npm publishes for every package manager, where `hy-ts` runs `pnpm publish --npm-path`;
+ * - `publishConfig.access: public` takes effect for a new package only (`--no-access` otherwise): npm's documentation of
+ *   `access` says that naming a level "will change the access for an existing package"
+ *   (https://docs.npmjs.com/cli/v11/using-npm/config, read 2026-12-26), which would open a private one;
  * - the token is never printed or written to disk: tracing is off while it is handled, and the npm
  *   config holds the literal reference `${NPM_TOKEN}`, which npm expands when it reads the file.
  *   `hy-ts :3-6` traces the block under `set -eux` and writes the token itself;
@@ -44,11 +47,14 @@ set -euxo pipefail
 # needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
 # is never printed, and the npm config holds a reference that npm expands, never the token itself.
 set +x
+LOGIN="token"
 if [[ -n "\${${npmTokenVariable}:-}" ]]; then
   npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
 elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
   echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
   exit 1
+else
+  LOGIN="oidc"
 fi
 set -x
 
@@ -86,8 +92,15 @@ if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
   fi
 fi
 
+# Naming an access level changes the level of a package npm has, so "public" is for a new package only: a private one
+# stays private. Trusted publishing cannot create a package, so there npm has it, also when it does not show it.
+ACCESS_OPTION=""
+if [[ -n "$LAST_VERSION" || "$LOGIN" == "oidc" ]] && [[ "$(jq -r '.publishConfig.access' ./package.json)" == "public" ]]; then
+  ACCESS_OPTION="--no-access"
+fi
+
 # Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
 npm install --prefix ../oidc/ npm@${publishNpmVersion}
-"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG"
+"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG" \${ACCESS_OPTION:+"$ACCESS_OPTION"}
 `;
 }

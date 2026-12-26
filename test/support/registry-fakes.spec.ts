@@ -77,6 +77,26 @@ describe('fake npm registry', () => {
   });
 });
 
+describe('fake npm registry access levels', () => {
+  it('refuses a new package with a scope that npm was not told to publish publicly', async () => {
+    const registry = await startFakeNpmRegistry();
+    const put = async (name: string, access: string | null): Promise<number> => {
+      const body = { name, access, versions: { '1.0.0': { name, version: '1.0.0' } } };
+      const address = `${registry.origin}/${encodeURIComponent(name)}`;
+      return (await fetch(address, { method: 'PUT', body: JSON.stringify(body) })).status;
+    };
+
+    try {
+      expect(await put('@acme/private', null)).toBe(402);
+      expect(await put('@acme/open', 'public')).toBe(200);
+      expect(await put('plain', null)).toBe(200);
+      expect(registry.readPackument('@acme/private')).toBeUndefined();
+    } finally {
+      await registry.stop();
+    }
+  });
+});
+
 describe('fake npm registry shrinkwrap flag', () => {
   it('marks a published version `_hasShrinkwrap` only when its tarball holds npm-shrinkwrap.json', async () => {
     const registry = track(await startFakeNpmRegistry());

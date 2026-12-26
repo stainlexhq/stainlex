@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -98,6 +98,19 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
   describe('f39-acceptance-3: bin/publish-npm against the fake npm registry', () => {
     let registry: IFakeNpmRegistry;
 
+    /** Publishes a version of the SDK with its own script and its own `package.json`. */
+    const publishSdk = (version: string): ReturnType<typeof runPublishScriptAgainstFake> => {
+      const releasePath = join(scratchRoot, `release-${version}`);
+      mkdirSync(releasePath);
+      const manifest = JSON.parse(readFileSync(join(tokenSdk, 'package.json'), 'utf8')) as object;
+      writeFileSync(
+        join(releasePath, 'package.json'),
+        JSON.stringify({ ...manifest, name: packageName, version }),
+      );
+      const script = readFileSync(join(tokenSdk, publishNpmPath), 'utf8');
+      return runPublishScriptAgainstFake(script, version, registry, releasePath);
+    };
+
     beforeAll(async () => {
       registry = await startFakeNpmRegistry();
     });
@@ -109,21 +122,35 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
     it(
       'tags beta while a stable version exists, then latest for the stable release',
       async () => {
-        const script = readFileSync(join(tokenSdk, publishNpmPath), 'utf8');
         const distTags = (): IFakeNpmPackument['dist-tags'] | undefined =>
           registry.readPackument(packageName)?.['dist-tags'];
 
-        const stable = await runPublishScriptAgainstFake(script, '1.1.0', registry);
+        const stable = await publishSdk('1.1.0');
         expect(stable.exitCode, stable.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.1.0' });
 
-        const beta = await runPublishScriptAgainstFake(script, '1.2.0-beta.1', registry);
+        const beta = await publishSdk('1.2.0-beta.1');
         expect(beta.exitCode, beta.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.1.0', beta: '1.2.0-beta.1' });
 
-        const release = await runPublishScriptAgainstFake(script, '1.2.0', registry);
+        const release = await publishSdk('1.2.0');
         expect(release.exitCode, release.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.2.0', beta: '1.2.0-beta.1' });
+        expect(registry.readPackument(packageName)?.access).toBe('public');
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'leaves a package that its owner made private as it is',
+      async () => {
+        registry.restrictPackage(packageName);
+
+        const release = await publishSdk('1.3.0');
+
+        expect(release.exitCode, release.output).toBe(0);
+        expect(registry.readPackument(packageName)?.['dist-tags'].latest).toBe('1.3.0');
+        expect(registry.readPackument(packageName)?.access).toBe('restricted');
       },
       testTimeoutMs,
     );
