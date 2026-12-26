@@ -246,6 +246,44 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
     expect(listFindings()).toEqual([['Toolchain/EnvironmentUnavailable', 'warning']]);
   });
 
+  /** Finds the one folder the packages were installed into. */
+  function findInstalledFolder(): string {
+    const [key = ''] = readdirSync(join(cacheDirectory, 'check-packages'));
+    return join(cacheDirectory, 'check-packages', key);
+  }
+
+  it('installs again, once, when a file of the packages is gone (R93)', async () => {
+    await check();
+    rmSync(join(findInstalledFolder(), 'node_modules/zod'), { recursive: true });
+    await check();
+    await check();
+
+    expect(installs).toHaveLength(2);
+    expect(existsSync(join(findInstalledFolder(), 'node_modules/zod/package.json'))).toBe(true);
+    expect(readdirSync(join(cacheDirectory, 'check-packages'))).toHaveLength(1);
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('warns with --offline and a damaged cache, and runs nothing (R93)', async () => {
+    await check();
+    started = [];
+    rmSync(join(findInstalledFolder(), 'node_modules/zod'), { recursive: true });
+    await check({ isOffline: true });
+
+    expect(installs).toHaveLength(1);
+    expect(started).toEqual([]);
+    expect(listFindings()).toEqual([['Toolchain/EnvironmentUnavailable', 'warning']]);
+  });
+
+  it('warns when a command is still missing after the install, and names the folder to delete (R93)', async () => {
+    missingCommand = 'compile';
+    await check();
+
+    expect(listStarted()).toEqual(['compile']);
+    expect(listFindings()).toEqual([['Toolchain/EnvironmentUnavailable', 'warning']]);
+    expect(collector.list()[0]?.message).toContain(`delete ${findInstalledFolder()}`);
+  });
+
   it('does nothing for a target without a workspace, or when the check is skipped', async () => {
     await check({}, [sdkCommand]);
     await check({ isWorkspaceCheckSkipped: true });

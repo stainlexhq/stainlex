@@ -5,6 +5,7 @@ import { ToolchainKind } from '@stainlex/writer-kit';
 
 import type { ICheckWorkspaceParts } from '../interfaces/i-check-workspace-parts.js';
 import type { INpmInstallRequest } from '../interfaces/i-npm-install-request.js';
+import { isInstallComplete, recordInstall } from './npm-install-state.function.js';
 import { runInstallStep } from './run-install-step.function.js';
 
 /**
@@ -16,8 +17,9 @@ import { runInstallStep } from './run-install-step.function.js';
  * @throws ToolchainNotFoundException when npm is not found.
  * @throws CheckEnvironmentUnavailableException when npm fails.
  * @remarks
- * A build that raced this one may have renamed its own install into place first: that one is kept, and this one's
- * staging directory is deleted.
+ * - A build that raced this one may have renamed its own install into place first: that one is kept, and this one's
+ *   staging directory is deleted.
+ * - An install that has lost files since (`isInstallComplete`) is replaced.
  */
 export async function installNpmPackages(
   parts: Pick<ICheckWorkspaceParts, 'processRunner' | 'timeoutMs' | 'toolchainService'>,
@@ -45,6 +47,10 @@ export async function installNpmPackages(
       ],
       cwd: staging,
     });
+    await recordInstall(staging);
+    if (!(await isInstallComplete(directory))) {
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
     await rename(staging, directory).catch(() => undefined);
   } finally {
     await rm(staging, { recursive: true, force: true }).catch(() => undefined);

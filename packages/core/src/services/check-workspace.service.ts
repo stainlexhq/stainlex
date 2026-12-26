@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -15,11 +14,13 @@ import {
   checkEnvironmentKeyLength,
   checkEnvironmentOfflineHint,
 } from '../constants/python-check-environment.constant.js';
+import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import type { ICheckWorkspaceParts } from '../interfaces/i-check-workspace-parts.js';
 import type { ICheckWorkspaceRun } from '../interfaces/i-check-workspace-run.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import { installNpmPackages } from './install-npm-packages.function.js';
+import { isInstallComplete } from './npm-install-state.function.js';
 import { toUncheckedCause } from './unchecked-cause.function.js';
 
 /** The folder, under the stainlex cache directory, with one install for each set of packages. */
@@ -37,7 +38,7 @@ const workspacePackagesFolder = 'check-packages';
  *   written, as for a README block: it passed its own checks, and until 0.4 a config with `mcp_server` had its SDK
  *   written (R92).
  * - A check that cannot run is a Warning, and the package is written unchecked: no npm, a failed install, a cold cache
- *   under `--offline`, or a cache folder that cannot be written (R93). A cold cache is no Error here, unlike Python's, because the SDK itself was checked.
+ *   under `--offline`, or a cache folder that cannot be written (R93). A cache that has lost files is filled again. A cold cache is no Error here, unlike Python's, because the SDK itself was checked.
  */
 export class CheckWorkspaceService {
   /**
@@ -94,13 +95,21 @@ export class CheckWorkspaceService {
     try {
       await this.fillWorkspace(directory, request.sdkPath, workspace);
       await this.runCommands(request, { directory, packagesDirectory }, commands, collector);
+    } catch (error) {
+      if (!(error instanceof CheckCommandUnavailableException)) {
+        throw error;
+      }
+      throw new CheckEnvironmentUnavailableException(
+        `the packages in the cache lack a program it needs; delete ${packagesDirectory} and build again`,
+        false,
+      );
     } finally {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
   /**
-   * Installs the packages unless they are in the cache.
+   * Installs the packages unless they are all in the cache: a folder that has lost some is filled again.
    *
    * @returns the folder that holds their `node_modules`.
    * @throws ToolchainNotFoundException when npm is not found.
@@ -119,19 +128,19 @@ export class CheckWorkspaceService {
       workspacePackagesFolder,
       key.slice(0, checkEnvironmentKeyLength),
     );
-    if (existsSync(directory)) {
+    if (await isInstallComplete(directory)) {
       return directory;
     }
     if (isOffline) {
       throw new CheckEnvironmentUnavailableException(
-        `the packages it needs are not in the cache, ${checkEnvironmentOfflineHint}`,
+        `the packages it needs are not all in ${directory}, ${checkEnvironmentOfflineHint}`,
         true,
       );
     }
     await installNpmPackages(this.parts, { directory, packages: specifiers });
-    if (!existsSync(directory)) {
+    if (!(await isInstallComplete(directory))) {
       throw new CheckEnvironmentUnavailableException(
-        `${checkEnvironmentInstallFailedReason}: ${directory} could not be written`,
+        `${checkEnvironmentInstallFailedReason}: delete ${directory} and build again`,
         false,
       );
     }
