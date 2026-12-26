@@ -8,7 +8,7 @@ name: CI
 # Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
 #
 # Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
-# Stage 2: `build-and-unit`. Stage 3: `e2e` in four shards, and `determinism` (the Linux build
+# Stage 2: `build-and-unit`. Stage 3: `e2e` in shards, and `determinism` (the Linux build
 # manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
 
 # Branch model (D141): feature and fix branches open PRs into `develop`; `release/x.y` is cut from `develop` at code
@@ -507,6 +507,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: Install Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 'v2.9.8'
       - run: pnpm build
       - name: Run the runtime matrix
         run: pnpm test:e2e m2-typescript-target -t "the runtime matrix on the dual ESM/CJS build"
