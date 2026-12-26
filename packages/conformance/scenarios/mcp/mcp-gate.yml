@@ -1,0 +1,24 @@
+fixture: mcp
+description: Of two methods that send a GET, the one --code-allowed-methods names works and the other is refused with a message.
+client:
+  env: { CONFORMANCE_API_KEY: test-key }
+  mcpServerOptions: [--code-allow-http-gets=false, '--code-allowed-methods=^accounts\.list$']
+routes:
+  - method: GET
+    path: /accounts
+    responses: [{ action: respond, status: 200, body: [{ id: acc_1, name: Jane }] }]
+calls:
+  - { target: accounts.list, mode: await }
+  - { target: accounts.retrieve, args: { account_id: acc_1 }, mode: await }
+expect:
+  requests:
+    - method: GET
+      path: /accounts
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes:
+    - result: [{ id: acc_1, name: Jane }]
+    - error:
+        kind: client
+        message: { pattern: 'does not let code call client\.accounts\.retrieve\b' }
+divergences: []

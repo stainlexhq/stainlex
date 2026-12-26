@@ -1,0 +1,20 @@
+fixture: mcp
+description: A client configuration that asks for Stainless's hosted sandbox still works, and the server says that code runs locally.
+client:
+  env: { CONFORMANCE_API_KEY: test-key }
+  captureLogs: true
+  mcpServerOptions: [--code-execution-mode=stainless-sandbox]
+routes:
+  - method: GET
+    path: /accounts
+    responses: [{ action: respond, status: 200, body: [{ id: acc_1, name: Jane }] }]
+calls: [{ target: accounts.list, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes: [{ result: [{ id: acc_1, name: Jane }] }]
+  logs: { present: ['Code runs locally.', 'conformance: the server started deno'] }
+divergences: []
