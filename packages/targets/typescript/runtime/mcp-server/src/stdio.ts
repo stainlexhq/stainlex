@@ -1,16 +1,23 @@
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { Logger } from 'pino';
 
 /**
  * Serves an MCP server to the client that started this process, over stdin and stdout.
  *
- * stdout carries protocol messages only, so write anything else to stderr, with `console.error`.
+ * stdout carries protocol messages only, so write anything else to stderr, with the logger.
  *
- * The process ends by itself once the client has closed stdin and every request is answered.
+ * The client leaves by closing stdin. That closes the server, which aborts the signal of every call still running, and
+ * the process ends by itself once those calls have stopped what they started.
  */
-export async function serveOverStdio(server: Server): Promise<void> {
-  server.onerror = (error): void => {
-    console.error('MCP connection error:', error);
+export async function serveOverStdio(server: Server, logger: Logger): Promise<void> {
+  const logError = (error: unknown): void => {
+    // Only its kind: its message can quote what the client sent, which may be a credential.
+    logger.error({ kind: error instanceof Error ? error.name : typeof error }, 'MCP connection error');
   };
+  server.onerror = logError;
+  process.stdin.once('end', () => {
+    server.close().catch(logError);
+  });
   await server.connect(new StdioServerTransport());
 }

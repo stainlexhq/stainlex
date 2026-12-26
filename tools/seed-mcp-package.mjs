@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+// Seeds what a generated SDK with an MCP server installs, for `mcp-package.e2e.spec.ts` to run its scripts offline.
+//
+// That suite runs the generated `scripts/bootstrap` and `scripts/build-all` as they are, with each package manager, and
+// installs the published server. Each manager reads a cache of its own, and the bundle and the published server are
+// installed with npm whatever the SDK uses. So this script does the same once, online: it builds the SDK for each
+// manager, runs its two scripts and keeps what they fetched.
+//
+// THIS SCRIPT USES THE NETWORK. It is for CI and a developer's deliberate run, never for a test. The caches of npm and
+// Yarn go beside pnpm's store (`pnpm_config_store_dir`), so CI caches one folder.
+//
+// The optional `deno` package is about 100 MB, and the suite runs the code tool on the Deno of `tools/seed-deno.mjs`. So
+// it is left out for pnpm and npm, which pass over an optional package they cannot find offline. Yarn stops, so its cache
+// has it.
+//
+// Usage: node tools/seed-mcp-package.mjs [manager...]     (after `pnpm build`; needs pnpm, npm and Yarn 1)
+
+import { execFile, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { EnvService } from '@stainlex/core';
+
+/** The package managers a generated SDK can use (`options.package_manager`). */
+export const mcpPackageManagers = ['pnpm', 'npm', 'yarn'];
+
+/** The line of the acme M0 fixture's config that names the TypeScript package. */
+const fixtureTargetLine = 'typescript: { package_name: acme }';
+
+/**
+ * Names the caches of npm and Yarn, beside pnpm's store.
+ *
+ * @param {Readonly<Record<string, string | undefined>>} environment - the process's environment.
+ * @returns {Record<string, string>} the variables npm and Yarn read them from; none when pnpm's store is not named.
+ */
+export function resolvePackageCaches(environment) {
+  // The copy of the environment is case-sensitive, and Windows reports its variable names in any case.
+  const store = Object.entries(environment).find(
+    ([name]) => name.toLowerCase() === 'pnpm_config_store_dir',
+  )?.[1];
+  return store === undefined
+    ? {}
+    : {
+        npm_config_cache: join(dirname(store), 'npm-cache'),
+        YARN_CACHE_FOLDER: join(dirname(store), 'yarn-cache'),
+      };
+}
+
+/**
+ * Builds the acme M0 fixture's SDK, `@acme/sdk`, with an MCP server, `@acme/sdk-mcp`.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout, with the CLI built.
+ * @param {string} directory - an existing directory outside the checkout, so that no manager finds a workspace above.
+ * @param {string} packageManager - the SDK's package manager.
+ * @returns {Promise<string>} the SDK's directory.
+ * @throws {Error} with the CLI's output when it wrote no server.
+ */
+export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
+  const fixturePath = join(directory, 'fixture');
+  cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), fixturePath, { recursive: true });
+  const configPath = join(fixturePath, 'stainlex.yml');
+  const target = `typescript: { package_name: '@acme/sdk', options: { mcp_server: true, package_manager: ${packageManager} } }`;
+  writeFileSync(
+    configPath,
+    readFileSync(configPath, 'utf8').replace(fixtureTargetLine, () => target),
+  );
+  // Not `spawnSync`: the spec's worker must go on answering Vitest while the CLI runs, or the run fails.
+  const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
+  const output = await new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [cliPath, 'build', '--skip-tests'],
+      { cwd: fixturePath },
+      (_error, stdout, stderr) => {
+        resolve(`${stdout}${stderr}`);
+      },
+    );
+  });
+  // Not its exit status: until M9 task 740 a build with `mcp_server` writes the SDK and then fails.
+  const sdkPath = join(directory, 'sdk');
+  const outputPath = join(fixturePath, 'out/typescript');
+  if (!existsSync(join(outputPath, 'packages/mcp-server/package.json'))) {
+    throw new Error(`The build wrote no MCP server:\n${output}`);
+  }
+  cpSync(outputPath, sdkPath, { recursive: true });
+  return sdkPath;
+}
+
+/**
+ * Takes the optional Deno out of the server's manifest.
+ *
+ * @param {string} manifestPath - its `package.json`.
+ */
+function leaveOutDeno(manifestPath) {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  delete manifest.optionalDependencies;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+}
+
+/**
+ * Bootstraps and builds the SDK with one package manager, online.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {string} packageManager - the manager.
+ * @throws {Error} when a script does not exit 0.
+ */
+export async function seedMcpPackage(repositoryRoot, packageManager) {
+  const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-seed-mcp-'));
+  const environment = new EnvService().resolveProcessEnvironment();
+  try {
+    const sdkPath = await buildMcpSdk(repositoryRoot, scratchRoot, packageManager);
+    if (packageManager !== 'yarn') {
+      leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
+    }
+    for (const script of ['scripts/bootstrap', 'scripts/build-all']) {
+      const run = spawnSync('bash', [script], {
+        cwd: sdkPath,
+        stdio: 'inherit',
+        env: { ...environment, ...resolvePackageCaches(environment) },
+      });
+      if (run.status !== 0) {
+        throw new Error(`${script} with ${packageManager} exited ${String(run.status)}`);
+      }
+    }
+  } finally {
+    rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const named = process.argv.slice(2);
+  for (const packageManager of named.length === 0 ? mcpPackageManagers : named) {
+    await seedMcpPackage(fileURLToPath(new URL('..', import.meta.url)), packageManager);
+  }
+}

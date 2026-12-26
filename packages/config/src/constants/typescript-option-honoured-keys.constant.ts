@@ -1,0 +1,15 @@
+/**
+ * The honoured keys of `targets.typescript.options`, which `honouredKeys` includes and documents. Kept apart for the
+ * file's size, as `pythonHonouredKeys` is.
+ */
+export const typescriptOptionHonouredKeys: readonly string[] = [
+  'targets.typescript.options.package_manager',
+  'targets.typescript.options.browser',
+  'targets.typescript.options.browser.state',
+  'targets.typescript.options.browser.message',
+  'targets.typescript.options.browser.headers',
+  'targets.typescript.options.node_migration',
+  'targets.typescript.options.node_migration.previous_version',
+  'targets.typescript.options.node_migration.migrated_version',
+  'targets.typescript.options.mcp_server.instructions',
+];

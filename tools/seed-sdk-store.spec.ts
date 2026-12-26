@@ -19,7 +19,7 @@ import { EnvService } from '@stainlex/core';
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
-import type { IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
+import type { IPnpmLockedDependency, IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -54,9 +54,11 @@ describe('planSeed', () => {
       ...mcpServerDependencies.server,
       '@modelcontextprotocol/sdk': '1.32.3',
     });
-    expect(Object.values(manifest.dependencies ?? {}).some((range) => /^[\^~]/u.test(range))).toBe(
-      false,
+    expect(manifest.devDependencies).toEqual(mcpServerDependencies.serverDevelopment);
+    const ranges = [manifest.dependencies, manifest.devDependencies].flatMap((group) =>
+      Object.values(group ?? {}),
     );
+    expect(ranges.filter((range) => /^[\^~]/u.test(range))).toEqual([]);
     expect(plan.mcpServerInstallCommand.args).toContain('--frozen-lockfile');
     expect(plan.mcpServerPackageJson.endsWith('}\n')).toBe(true);
     expect(plan.mcpServerInstallCommand.cwd).toBe(plan.mcpServerPath);
@@ -77,13 +79,12 @@ describe('mcpServerDependencies', () => {
     const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
     const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
     const lockfile = parse(readFileSync(plan.mcpServerLockfile, 'utf8')) as IPnpmLockfile;
-    const specifiers = Object.fromEntries(
-      Object.entries(lockfile.importers['.']?.dependencies ?? {}).map(([name, locked]) => [
-        name,
-        locked.specifier,
-      ]),
-    );
-    expect(specifiers).toEqual(manifest.dependencies);
+    const { dependencies, devDependencies } = lockfile.importers['.'] ?? { dependencies: {} };
+    const specifiersOf = (group: Readonly<Record<string, IPnpmLockedDependency>> = {}): object =>
+      Object.fromEntries(Object.entries(group).map(([name, { specifier }]) => [name, specifier]));
+
+    expect(specifiersOf(dependencies)).toEqual(manifest.dependencies);
+    expect(specifiersOf(devDependencies)).toEqual(manifest.devDependencies);
   });
 
   it('pins the v1 MCP SDK as a caret range and drops the Deno worker library', () => {

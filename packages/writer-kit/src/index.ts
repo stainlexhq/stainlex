@@ -7,7 +7,9 @@ export {
   singleConformanceBuildVariants,
   singleConformanceRunVariants,
 } from './constants/conformance-variants.constant.js';
+export { denoPinnedVersion } from './constants/deno-pinned-version.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { toVersionedGoModulePath } from './constants/versioned-go-module-path.constant.js';
 export {
   buildSurfacePositionsFile,
   surfacePositionsFilePath,
@@ -33,6 +35,10 @@ export {
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
+export {
+  renderCliJobSetupLines,
+  renderGoreleaserStepLines,
+} from './constants/cli-workflow-steps.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export {
   brewBootstrapLines,
@@ -40,6 +46,7 @@ export {
   scriptOpeningLines,
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
+export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,
   renderMockTestPreludeLines,
@@ -125,6 +132,7 @@ export type { IConformanceNameMap } from './interfaces/i-conformance-name-map.js
 export type { IConformanceNamePair } from './interfaces/i-conformance-name-pair.js';
 export type { IConformanceWebSocketEntry } from './interfaces/i-conformance-web-socket-entry.js';
 export type { IDiscriminatorSetting } from './interfaces/i-discriminator-setting.js';
+export type { IDocsSearchExample } from './interfaces/i-docs-search-example.js';
 export type { IDocsSearchLanguageEntry } from './interfaces/i-docs-search-language-entry.js';
 export type { IDocsSearchMethodEntry } from './interfaces/i-docs-search-method-entry.js';
 export type { IDocsSearchReadmeEntry } from './interfaces/i-docs-search-readme-entry.js';

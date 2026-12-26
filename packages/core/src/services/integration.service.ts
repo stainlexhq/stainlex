@@ -60,7 +60,7 @@ export class IntegrationService {
   /**
    * Builds and checks the targets in a scratch directory and commits each onto `generated`.
    *
-   * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
+   * @param buildInputs - the write-targets stage's inputs, whose output paths are the clones.
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
    *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
    *   forge that holds the conflict review, else the local host; and what supplies the text each
@@ -76,7 +76,7 @@ export class IntegrationService {
    * @throws Error for an internal fault, which is not a deliberate failure.
    */
   async integrate(
-    inputs: ITargetBuildInputs,
+    buildInputs: ITargetBuildInputs,
     flags: Pick<
       IBuildRequest,
       | 'isPushing'
@@ -92,11 +92,12 @@ export class IntegrationService {
     try {
       const integrationChainService = this.parts.createIntegrationChainService(flags.reviewHost);
       const clones = await this.prepareClones(
-        inputs,
+        buildInputs,
         scratchRoot.replaceAll('\\', '/'),
         integrationChainService,
         flags,
       );
+      const inputs = await this.parts.dependencyReleaseService.applyReleases(buildInputs, clones);
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
         collector,

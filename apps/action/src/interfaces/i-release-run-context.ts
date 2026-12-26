@@ -11,6 +11,8 @@ export interface IReleaseRunContext {
   readonly repositoryUrl: string;
   /** The repository's release settings. */
   readonly target: IReleaseTarget;
+  /** The checkout of the CLI's repository, from `cli_path`, or `null` (M10 task 833). */
+  readonly cliPath: string | null;
   /** The forge that holds the release PR and the release. */
   readonly host: IReleaseForgeHost;
   /** Receives every finding of the run. */

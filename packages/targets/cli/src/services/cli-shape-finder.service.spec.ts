@@ -36,6 +36,19 @@ function mapMethods(change: (method: IMethodModel) => IMethodModel): ISdkModel {
   };
 }
 
+/** The fixture's model with `publish.homebrew` set, and the tap it names. */
+function withHomebrewTap(homebrewTapRepo: string | null): ISdkModel {
+  const publish = model.cliTarget?.publish ?? null;
+  if (model.cliTarget === null || publish === null) {
+    throw new Error('the CLI fixture publishes no CLI');
+  }
+  const homebrew = { homepage: null, description: null };
+  return {
+    ...model,
+    cliTarget: { ...model.cliTarget, homebrewTapRepo, publish: { ...publish, homebrew } },
+  };
+}
+
 /** The fixture's model with a binary name set. */
 function withBinaryName(binaryName: string): ISdkModel {
   if (model.cliTarget === null) {
@@ -45,6 +58,49 @@ function withBinaryName(binaryName: string): ISdkModel {
 }
 
 describe('the CLI shape finder (M10 task 793)', () => {
+  it.each([null, 'tools', 'acme/homebrew-tools#main', 'https://github.com/acme/homebrew-tools'])(
+    'refuses a Homebrew cask with the tap %j (M10 task 820)',
+    (tap) => {
+      const [finding, ...others] = listFindings(withHomebrewTap(tap), 'CLI/HomebrewTapInvalid');
+
+      expect(others).toEqual([]);
+      expect(finding).toMatchObject({
+        configKeyPath: 'targets.cli.publish.homebrew.tap_repo',
+        severity: DiagnosticSeverity.error,
+      });
+      expect(cliWriter.inspect(withHomebrewTap(tap)).shapes).not.toEqual([]);
+    },
+  );
+
+  it('takes owner/repository as the Homebrew tap', () => {
+    const tapped = withHomebrewTap('acme/homebrew-tools');
+
+    expect(listFindings(tapped, 'CLI/HomebrewTapInvalid')).toEqual([]);
+  });
+
+  it.each([true, false])(
+    'notes a Homebrew cask whose macOS program is not signed, with publish.macos %j',
+    (isMacosNotarized) => {
+      const tapped = withHomebrewTap('acme/homebrew-tools');
+      const { cliTarget } = tapped;
+      const publish = cliTarget?.publish ?? null;
+      if (cliTarget === null || publish === null) {
+        throw new Error('the CLI fixture publishes no CLI');
+      }
+      const notarized = {
+        ...tapped,
+        cliTarget: { ...cliTarget, publish: { ...publish, isMacosNotarized } },
+      };
+
+      const findings = listFindings(notarized, 'CLI/HomebrewNotSigned');
+
+      expect(findings.map(({ configKeyPath, severity }) => `${configKeyPath} ${severity}`)).toEqual(
+        isMacosNotarized ? [] : ['targets.cli.publish.macos note'],
+      );
+      expect(cliWriter.inspect(notarized).shapes).toEqual(cliWriter.inspect(model).shapes);
+    },
+  );
+
   it('warns CLI/UnsupportedCookie and omits the method', () => {
     const [finding, ...others] = listFindings(model, 'CLI/UnsupportedCookie');
 

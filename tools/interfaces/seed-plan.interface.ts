@@ -52,6 +52,8 @@ export interface IPnpmLockedDependency {
 export interface IPnpmLockImporter {
   /** The locked dependencies by package name. */
   readonly dependencies: Readonly<Record<string, IPnpmLockedDependency>>;
+  /** The locked development dependencies by package name, when there are any. */
+  readonly devDependencies?: Readonly<Record<string, IPnpmLockedDependency>>;
 }
 
 /** One locked package: how pnpm fetches it. */

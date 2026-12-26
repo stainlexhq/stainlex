@@ -1,4 +1,9 @@
 import {
+  GoModuleFilesService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+} from '@stainlex/release';
+import {
   ConfigBranchService,
   ConflictResolutionService,
   ConflictReviewService,
@@ -16,9 +21,11 @@ import {
   ProductionCloneService,
   UserScaffoldService,
 } from '@stainlex/repo';
+import { ModulePathService } from '@stainlex/target-go/naming';
 
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
+import { DependencyReleaseService } from './services/dependency-release.service.js';
 import { EnvService } from './services/env.service.js';
 import { IntegratedTreeCheckService } from './services/integrated-tree-check.service.js';
 import { IntegrationService } from './services/integration.service.js';
@@ -62,6 +69,13 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
   });
   return new IntegrationService({
+    dependencyReleaseService: new DependencyReleaseService({
+      gitBranchService,
+      history: gitRepositoryService.history,
+      modulePathService: new ModulePathService(),
+      goModuleFilesService: new GoModuleFilesService(),
+      releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
+    }),
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
       gitRepositoryService,

@@ -1,9 +1,15 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { IFormatter, IOutputFile, ITargetWriterContext } from '@stainlex/writer-kit';
+import type {
+  IFormatter,
+  IOutputFile,
+  ITargetWarning,
+  ITargetWriterContext,
+} from '@stainlex/writer-kit';
 
 import { MissingSdkJsonException } from '../exceptions/missing-sdk-json.exception.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { FileHeaderService } from './file-header.service.js';
+import type { McpExposureWarningService } from './mcp-exposure-warning.service.js';
 
 /** The TypeScript files, which carry the header and are formatted; any other file ships as built. */
 const typeScriptFilePattern = /\.c?ts$/;
@@ -25,12 +31,24 @@ export class McpServerWriterService {
    * @param fileBuilders - what builds the files, in output order.
    * @param fileHeaderService - renders the generated-file header.
    * @param formatter - formats the TypeScript files.
+   * @param mcpExposureWarningService - finds hidden methods that stay reachable.
    */
   constructor(
     private readonly fileBuilders: readonly IMcpServerFileBuilder[],
     private readonly fileHeaderService: FileHeaderService,
     private readonly formatter: IFormatter,
+    private readonly mcpExposureWarningService: McpExposureWarningService,
   ) {}
+
+  /**
+   * Lists what the config's owner should know of the server before it is written.
+   *
+   * @param model - the SDK model, as the TypeScript writer writes it.
+   * @returns the warnings; none when the config sets no `mcp_server`.
+   */
+  listWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    return this.mcpExposureWarningService.listWarnings(model);
+  }
 
   /**
    * Writes the server's files.

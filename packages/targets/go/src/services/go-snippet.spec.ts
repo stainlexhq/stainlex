@@ -5,7 +5,9 @@ import type { ICodeSnippetSet } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
+import { buildShapeModel, toShapeGoTarget } from '../test-support/go-shape-sdk.spec-support.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/snippets/', import.meta.url),
@@ -72,6 +74,36 @@ describe('the Go snippets (M8 task 715)', () => {
       expect(program).not.toContain('/option"');
     }
     expect(programsOf(model).every((program) => program.includes('/option"'))).toBe(true);
+  });
+
+  it('writes no call of a method v2 has only as a stream, though no streaming block names it', async () => {
+    const spec = `openapi: 3.0.3
+info: { title: Petstore, version: 1.0.0 }
+paths:
+  /builds/{id}/events:
+    get:
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } }
+`;
+    const config = `organization: { name: petstore }
+environments: { production: https://api.petstore.example }
+resources:
+  builds:
+    methods:
+      events: get /builds/{id}/events
+`;
+    const buildsModel = await buildShapeModel(spec, `${config}${toShapeGoTarget(GoSurface.v2)}`);
+
+    const snippets = (buildsModel.resources[0]?.methods ?? []).map((method) =>
+      codeSnippetService.renderMethodSnippets(buildsModel, { resourcePath: ['builds'], method }),
+    );
+
+    expect(snippets).toHaveLength(1);
+    expect(snippets[0]?.defaultSnippet).toBeNull();
+    expect(snippets[0]?.warnings.map(({ code }) => code)).toEqual([
+      'Unsupported/ReadmeBlockOmitted',
+    ]);
   });
 
   it('writes the same snippets on a second run (P3)', () => {

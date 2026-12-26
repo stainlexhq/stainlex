@@ -63,7 +63,7 @@ describe('CliWriter (M10 task 816)', () => {
     const paths = (await writeCli(model, GoSurface.v2)).map(({ path }) => path);
     const binaryName = model.cliTarget?.binaryName ?? '';
 
-    // Design §2, less the documents (artefacts) and the release files (tasks 820 and 821).
+    // Design §2, less the documents (artefacts) and the release files (tasks 820 and 821). `ci.yml` is the CLI's own.
     expect(paths).toEqual(
       expect.arrayContaining([
         `cmd/${binaryName}/main.go`,
@@ -88,7 +88,9 @@ describe('CliWriter (M10 task 816)', () => {
           .map(toFolder),
       ),
     );
-    expect(paths.filter((path) => /upload-artifact|\.github/u.test(path))).toEqual([]);
+    expect(paths.filter((path) => /upload-artifact|\.github/u.test(path))).toEqual([
+      '.github/workflows/ci.yml',
+    ]);
     expect(new Set(paths).size).toBe(paths.length);
   });
 
