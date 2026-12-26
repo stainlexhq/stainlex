@@ -32,6 +32,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It writes `src/stainlex/` again after every settled change to the config, the workspace file or a spec file. It never changes your guides or your site's config; Astro reloads those itself.
 - A change with errors leaves the last good site in place. Fix it and save.
 - The site is not checked, as `build` checks it. The page in the browser shows what is wrong with it.
+- When you change the `output_path` of `targets.docs`, stop the command and start it again: until then it serves the old folder.
 - It starts Astro directly, so a `dev` script of your own in `package.json` is not used.
 - It runs until you press Ctrl+C or close the terminal, and stops the dev server with it.
 - Without `targets.docs` it exits 2 and shows the line to add.
