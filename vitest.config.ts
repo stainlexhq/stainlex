@@ -114,7 +114,8 @@ export default defineConfig({
             'packages/targets/*/conformance/mcp/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],
-          exclude: [...configDefaults.exclude, ...processSpecs],
+          // A build's output can hold copies of specs (the packed action does); Vitest 4 no longer skips these folders itself.
+          exclude: [...configDefaults.exclude, '**/dist/**', '**/.cache/**', ...processSpecs],
         },
       },
       {
