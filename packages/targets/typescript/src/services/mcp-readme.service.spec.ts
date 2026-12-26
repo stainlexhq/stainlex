@@ -114,6 +114,53 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     expect(rows[0]).toContain(`\`${namingService.toCredentialHeader(model.client, firstOption)}\``);
   });
 
+  it('says how a caller over HTTP is told apart, and what it can set', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain("**A caller that sends none uses the server's**");
+    expect(readme).toContain('`x-stainless-mcp-client-permissions` takes `allow_http_gets`');
+    expect(readme).toContain('It listens on this machine only, unless `--host`');
+    expect(readme).toContain('`--public-url=https://mcp.example.com`');
+    expect(readme).toContain('`--allowed-origins`');
+  });
+
+  it('says of HTTP what is true with each OAuth setting', async () => {
+    const buildWith = async (parts: Partial<typeof defaultMcpServer>): Promise<string> => {
+      const mcpServer = { ...defaultMcpServer, ...parts };
+      const [file] = await readmeService.buildFiles({ ...buildMcpFileRequest(model), mcpServer });
+      return file?.content ?? '';
+    };
+    const signedIn = await buildWith({
+      oauthResourceMetadata: { authorizationServers: ['https://a.example'], scopesSupported: null },
+    });
+    expect(signedIn).toContain('`/.well-known/oauth-protected-resource`');
+    expect(signedIn).not.toContain("uses the server's");
+    expect(signedIn).toContain('--port=3000 --public-url=https://mcp.example.com\n');
+    expect(signedIn).toContain('passes it on to the API, which must check it');
+    expect(signedIn).toContain('`/.well-known/oauth-protected-resource/mcp`');
+
+    const flow = await buildWith({
+      oauthAuthorizationFlow: { tokenUrl: null, authorizationUrl: null, scopes: [] },
+    });
+    expect(flow).toContain('Cloudflare Worker');
+    expect(flow).not.toMatch(/--port=3000|x-acme-api-key/u);
+    const plain = await buildWith({});
+    expect(plain).not.toMatch(/OAuth|well-known/u);
+    expect(plain).toContain('--transport=http --port=3000\n');
+  });
+
+  it('says what is true of names, variables and paths, and has no table without a credential', async () => {
+    const readme = await buildReadme(model);
+    expect(readme).toContain('except `localhost` and IP addresses');
+    expect(readme).toContain('a request that sets one is refused');
+    expect(readme).toContain('stay in use');
+    expect(readme).toContain('--max-code-runs');
+
+    const open = await buildReadme(withCredentialOptions(model, []));
+    expect(open).toContain('## Running it remotely');
+    expect(open).not.toMatch(/\| Header \||headers below/u);
+  });
+
   it('states what the permissions do and do not protect', async () => {
     const readme = await buildReadme(model);
 

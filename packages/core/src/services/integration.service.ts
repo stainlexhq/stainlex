@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import {
   type ISkippableTargetConfig,
-  type ITargetsConfig,
   resolveProductionRepo,
   resolveReleaseBranch,
 } from '@stainlex/config';
@@ -14,6 +13,7 @@ import {
   generatedBranch,
   type IConfigBranchNames,
   type IConfigBranchRequest,
+  type IIntegratedTreeCheck,
   type IntegrationChainService,
   type IProductionCloneRequest,
 } from '@stainlex/repo';
@@ -27,6 +27,7 @@ import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js'
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { IOwnedTargetOutput } from '../interfaces/i-owned-target-output.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+import { readTargetBlock } from './target-block.function.js';
 
 /**
  * `build --integrate` (F37): builds each target into a scratch directory, commits the result onto
@@ -137,6 +138,7 @@ export class IntegrationService {
    * @returns each one's clone, scratch path, `production_repo`, `keep_files`, integrated branch and
    *   config branch. A target without an output path is left out: the build stage reports it as a
    *   missing output path.
+   * @throws DependencyOutputMissingException when a target is built on one the run leaves out.
    * @throws IntegrateRepoInvalidException when a clone or its integrated branch is unusable.
    * @throws ConfigBranchRefusedException when the config branch's name is refused, or a config
    *   branch build was asked to push or resume.
@@ -148,8 +150,11 @@ export class IntegrationService {
     flags: Pick<IBuildRequest, 'configBranch' | 'isPushing' | 'isResuming'>,
   ): Promise<IIntegrationClone[]> {
     const clones: IIntegrationClone[] = [];
-    for (const { target, outputPath } of this.listTargets(inputs)) {
-      const targetBlock = this.readTargetBlock(inputs.config.targets ?? {}, target);
+    const targets = this.parts.dependencyTargetService.requireDependencies(
+      this.listTargets(inputs),
+    );
+    for (const { target, outputPath } of targets) {
+      const targetBlock = readTargetBlock(inputs.config.targets ?? {}, target);
       const cloneRequest: IProductionCloneRequest = {
         target,
         outputPath,
@@ -221,20 +226,6 @@ export class IntegrationService {
   }
 
   /**
-   * Reads one target's block from the config's `targets` section.
-   *
-   * @param targets - the config's `targets` section.
-   * @param target - the target's name.
-   * @returns its block, or `undefined` when the config does not list it.
-   */
-  private readTargetBlock(
-    targets: ITargetsConfig,
-    target: string,
-  ): ISkippableTargetConfig | undefined {
-    return this.isListedTarget(targets, target) ? targets[target] : undefined;
-  }
-
-  /**
    * Reads the repository the clone check compares `origin` with (F37).
    *
    * @param targetBlock - the target's block, if the config lists it.
@@ -248,17 +239,6 @@ export class IntegrationService {
   ): string | null {
     const productionRepo = targetBlock?.production_repo;
     return resolveProductionRepo(productionRepo, githubOrg) ?? productionRepo ?? null;
-  }
-
-  /**
-   * Tells whether the `targets` section holds a block under a name.
-   *
-   * @param targets - the config's `targets` section.
-   * @param name - a target name.
-   * @returns whether it is one of the section's keys, which narrows the name to them.
-   */
-  private isListedTarget(targets: ITargetsConfig, name: string): name is keyof ITargetsConfig {
-    return Object.hasOwn(targets, name);
   }
 
   /**
@@ -406,11 +386,7 @@ export class IntegrationService {
     if (clone.configBranch !== null) {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
-    const treeCheck = this.parts.integratedTreeCheckService.bindModel(
-      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
-      run.inputs.isOffline,
-      run.collector,
-    );
+    const treeCheck = this.bindTreeCheck(clone, run);
     const isHeld = await run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
@@ -439,6 +415,22 @@ export class IntegrationService {
   }
 
   /**
+   * Binds the target's type check to this run: its model, and the output this run built of a target it is built on.
+   *
+   * @param clone - the target.
+   * @param run - the build's inputs, the clones with their scratch folders, and the collector.
+   * @returns the check.
+   */
+  private bindTreeCheck(clone: IIntegrationClone, run: IIntegrationRun): IIntegratedTreeCheck {
+    return this.parts.integratedTreeCheckService.bindModel(
+      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
+      run.inputs.isOffline,
+      run.collector,
+      (dependency) => this.findClone(run, dependency).scratchPath,
+    );
+  }
+
+  /**
    * Carries what one build committed on `codegen/<B>` onto `integrated/<B>` (569-W), vetted with
    * the target's type check as the integrated branch is.
    *
@@ -463,11 +455,7 @@ export class IntegrationService {
         parentBranch: clone.integratedBranch,
       },
       committedCodegen,
-      this.parts.integratedTreeCheckService.bindModel(
-        this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
-        run.inputs.isOffline,
-        run.collector,
-      ),
+      this.bindTreeCheck(clone, run),
       run.collector,
     );
   }

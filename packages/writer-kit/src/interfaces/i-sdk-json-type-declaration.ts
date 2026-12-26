@@ -47,4 +47,9 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
   childrenParentSchema?: string;
   /** The path of the model it is typed by, whose children it shares; absent when it names none. */
   modelPath?: string;
+  /**
+   * In `decls.http`, the path of the declaration whose children it shares, when that is a schema with no page of its
+   * own; absent beside `modelPath` (R76). Stainlex's own field.
+   */
+  schemaPath?: string;
 }

@@ -12,9 +12,10 @@ export interface IResponseEnvelopeOutcome {
   /** The unwrapped property's type, else the success response's; `null` when it has no JSON body. */
   responseType: TypeReference | null;
   /**
-   * The envelope's own type, when a property is unwrapped from it; `null` when the response is returned as it is.
+   * The JSON pointer of the envelope's schema, when a property is unwrapped from it; `null` when the response is
+   * returned as it is.
    */
-  responseEnvelopeType: TypeReference | null;
+  responseEnvelopePointer: string | null;
   /** The envelope property unwrapped, or `null` when the response is returned as it is. */
   responseEnvelopeProperty: string | null;
   /** Whether the envelope lists the unwrapped property under `required`; `false` when none is. */

@@ -124,6 +124,30 @@ next to the SDK at the same version.
 - **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).
 - **The docs dependency on F45.** "Built from the SDK's SDKJSON" is replaced by the minimal local docs index F31 owns ([D131](../06-decisions/decision-log-phase-3.md), proposed): `packages/docs-index` builds it from the SDK model, core writes it into the package, and F45 later builds SDKJSON on the same records. The `depends_on` change is made by the phase renumber (M8 task 713).
 
+**2026-12-26 (M9 task 767, rulings D190–D199): what the built server does.** Where this note and the text above differ, the
+note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp-server.md).
+- **Part of the TypeScript target (D190),** not a target package of its own.
+- **Local only (D191).** Code and documentation search run on the user's machine. The hosted values of
+  `--code-execution-mode` and `--docs-search-mode`, and the other flags of older servers, are accepted, and a line says that
+  they have no effect (D193).
+- **The code tool (D192).** One Deno process for each call, over stdin and stdout, with no write, subprocess or environment
+  access beyond the names it needs. It reaches no host but the server's own gate.
+- **Permissions are enforced on requests (D195),** which replaces "static analysis" above. A gate outside the sandbox judges
+  every request by method and path, then adds the credential, so code never holds the key. A block wins over an allow. It
+  still is not a security boundary around the API: whoever holds the key can call the API without the server. The
+  sandbox's security test is open.
+- **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.
+- **Over HTTP, a caller's headers can only narrow what the operator allows (D196).** The OAuth flow is the Worker's; the Node
+  server publishes only the resource metadata. In progress: tasks 751, 752 and 759.
+- **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; Docker in progress (758).
+- **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
+  `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
+  allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three wait for
+  task 740: today a build reports `mcp_server` as a whole, and `enable_all_resources` as `Config/UndocumentedKey`.
+- **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
+- **Preview until task 740.** `mcp_server` raises `Config/NotYetHonoured` as an Error, and the build writes the server and
+  exits 1.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),

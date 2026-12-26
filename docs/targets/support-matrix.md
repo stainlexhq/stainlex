@@ -10,7 +10,7 @@ order: 2
 
 Everything not listed on this page is written.
 
-A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind.
+A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind, and apart from them the shapes a target only leaves out.
 
 ## Targets
 
@@ -65,15 +65,12 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-12 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+9 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
 | Row | Not supported | Evidence |
 |---|---|---|
-| `method.unsupportedContentType` | a request body of this type is not supported | No Stainless SDK shows this shape |
-| `method.unsupportedCookie` | cookie parameters are not supported | No Stainless SDK shows this shape |
-| `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
 | `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
 | `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
 | `target.goModulePathNotAllowed` | the Go module path is not one Go allows | A mistake in the spec or settings, not an SDK shape |
@@ -93,6 +90,16 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## cli: left out with a Warning
+
+The cli target is written without these 3 shapes, and a Warning names each method left out. They never stop it.
+
+| Row | Left out | Evidence |
+|---|---|---|
+| `method.unsupportedContentType` | a request body of this type is not supported | No Stainless SDK shows this shape |
+| `method.unsupportedCookie` | cookie parameters are not supported | No Stainless SDK shows this shape |
+| `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
 
 ## cli: written in an unconfirmed form
 

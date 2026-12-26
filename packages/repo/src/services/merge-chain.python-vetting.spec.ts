@@ -152,6 +152,7 @@ class ScriptedPyrightCheck implements IIntegratedTreeCheck {
       errors: errors.sort(),
       unresolvedModuleErrors: unresolvedModuleErrors.sort(),
       isUnresolvedImportCascading: true,
+      isCheckedAgainstDependency: false,
       treeModuleNames: listTreeModuleNames(treeDirectory),
     });
   }

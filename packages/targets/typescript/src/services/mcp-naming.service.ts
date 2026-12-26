@@ -2,7 +2,9 @@ import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
 
 import type { ICredentialOption } from '../interfaces/i-credential-option.js';
 import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
+import type { IMcpSettingsHeaders } from '../interfaces/i-mcp-settings-headers.js';
 import { mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
+import { mcpSettingsHeaders } from '../constants/mcp-settings-headers.constant.js';
 
 /** What separates the words of an npm package name: its scope's `@` and `/`, and any punctuation. */
 const packageNameSeparatorPattern = /[^a-z0-9]+/i;
@@ -15,6 +17,9 @@ const packageNameSeparatorPattern = /[^a-z0-9]+/i;
  * the server `stainless_api_sdk_api` (M9 design appendix E-7).
  */
 export class McpNamingService {
+  /** The headers in which a caller gives settings over HTTP (M9 task 751). */
+  readonly settingsHeaders: IMcpSettingsHeaders = mcpSettingsHeaders;
+
   /**
    * Names the server, as it introduces itself to a client.
    *

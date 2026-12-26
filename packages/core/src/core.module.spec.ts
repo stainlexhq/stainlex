@@ -839,11 +839,11 @@ describe('createStainlexCore().describeConfigKey (M11 task 845)', () => {
     });
   });
 
-  it('describes targets.cli.binary_name as not yet honoured by F30', () => {
-    expect(core.describeConfigKey('targets.cli.binary_name')).toMatchObject({
-      keyPath: 'targets.cli.binary_name',
+  it('describes openapi.code_samples as not yet honoured by F36', () => {
+    expect(core.describeConfigKey('openapi.code_samples')).toMatchObject({
+      keyPath: 'openapi.code_samples',
       status: MigrationKeyStatus.notYetHonoured,
-      owner: 'F30',
+      owner: 'F36',
       diagnosticCode: 'Config/NotYetHonoured',
       nearestDocumentedKey: null,
     });

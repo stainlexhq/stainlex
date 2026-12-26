@@ -15,22 +15,28 @@ const toCliRow = (
   evidence,
 });
 
+/** Declares one row of a method that is left out with a Warning. */
+const toLeftOutRow = (...texts: Parameters<typeof toCliRow>): IUnwritableShapeRow => ({
+  ...toCliRow(...texts),
+  isLeftOutWithWarning: true,
+});
+
 /**
  * The methods the CLI leaves out with a Warning, as Stainless does (cli.md, unsupported cases; M10
  * design §3.9). They stay in the Go SDK and never stop the target.
  */
 export const cliMethodRows = {
-  unsupportedMethodType: toCliRow(
+  unsupportedMethodType: toLeftOutRow(
     'not an HTTP request, left out with a Warning (cli.md, unsupported cases; design §3.9)',
     'webhook and WebSocket methods have no command',
     ShapeEvidence.unseen,
   ),
-  unsupportedCookie: toCliRow(
+  unsupportedCookie: toLeftOutRow(
     'a cookie parameter, left out with a Warning (cli.md, unsupported cases; design §3.9)',
     'cookie parameters are not supported',
     ShapeEvidence.unseen,
   ),
-  unsupportedContentType: toCliRow(
+  unsupportedContentType: toLeftOutRow(
     'a request body other than JSON, multipart, form or octet-stream, left out with a Warning (cli.md, unsupported cases; design §3.9)',
     'a request body of this type is not supported',
     ShapeEvidence.unseen,

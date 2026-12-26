@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
   CallToolRequestSchema,
@@ -10,6 +13,7 @@ import type { Logger } from 'pino';
 
 import { ApiClientSource } from './api-client';
 import { requestLimitSeconds, runLimitSeconds } from './code-limits';
+import { CodeRunPlaces, type TakePlace } from './code-run-places';
 import { createCodeTool } from './code-tool';
 import { createDocsSearchTool } from './docs-search-tool';
 import { readInstructions } from './instructions';
@@ -21,9 +25,34 @@ import {
   describeUncallableMethods,
   describeUnmatchedPatterns,
   mergePermissions,
+  narrowPolicy,
+  type CallPolicy,
+  type MethodPermissions,
 } from './methods-resolver';
-import type { ServerOptions } from './options';
+import type { ServerOptions, ToolKind } from './options';
 import { apiName, configuredInstructions, generatedTools } from './server-settings';
+import type { TokenWatch } from './token-watch';
+
+/** The version of this package. It is read at start, because a release changes it after the server was generated. */
+const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
+  version: string;
+};
+
+/** What one HTTP request may use of what the server offers, and what its caller gave. */
+export interface RequestScope {
+  tools: readonly ToolKind[];
+  /** What the caller limits itself to, if it does. */
+  permissions: MethodPermissions | undefined;
+  /** The options of the API client that the caller gave, by name. */
+  callerOptions: ReadonlyMap<string, string>;
+  /** Tells the caller from others. */
+  caller: string;
+  /** Told how the API answers, when the caller sent a token of its own. */
+  tokenWatch: TokenWatch | undefined;
+}
+
+/** Creates the server of one connection, or of one HTTP request within its scope. */
+export type CreateServer = (scope?: RequestScope) => Promise<Server>;
 
 /**
  * Loads what every connection shares, such as the documentation, and gives the function that creates the server of one
@@ -31,7 +60,7 @@ import { apiName, configuredInstructions, generatedTools } from './server-settin
  *
  * @throws Error when the options leave no tool to offer.
  */
-export async function prepareServer(options: ServerOptions, logger: Logger): Promise<() => Server> {
+export async function prepareServer(options: ServerOptions, logger: Logger): Promise<CreateServer> {
   // The options can take away a tool the server was generated with, and never add one.
   const toolKinds = generatedTools.filter((kind) => options.tools.includes(kind));
   if (toolKinds.length === 0) {
@@ -52,25 +81,41 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   }
   const docsSearchTool = toolKinds.includes('docs') ? await createDocsSearchTool(options.docsDir) : undefined;
 
-  const instructions = await readInstructions({
-    apiName,
-    toolKinds,
-    canCallMethods: policy.allowedMethods.length > 0,
-    requestLimitSeconds,
-    runLimitSeconds,
-    configuredInstructions,
-    customInstructionsPath: options.customInstructionsPath,
-  });
+  const { customInstructionsPath } = options;
+  const describe = (kinds: readonly ToolKind[], { allowedMethods }: CallPolicy): Promise<string> =>
+    readInstructions({
+      apiName,
+      toolKinds: kinds,
+      canCallMethods: allowedMethods.length > 0,
+      requestLimitSeconds,
+      runLimitSeconds,
+      configuredInstructions,
+      customInstructionsPath,
+    });
+  const instructions = await describe(toolKinds, policy);
 
-  return () => {
-    const clientSource = new ApiClientSource(logger, options.isDebug);
+  // One for the whole process, however many connections it has.
+  const places = new CodeRunPlaces(options.maxCodeRuns);
+  return async (scope) => {
+    const clientSource = new ApiClientSource(
+      logger,
+      options.isDebug,
+      scope?.callerOptions,
+      scope?.tokenWatch,
+    );
+    const takePlace: TakePlace = (signal) => places.take(scope?.caller, signal);
+    const kinds = scope === undefined ? toolKinds : toolKinds.filter((kind) => scope.tools.includes(kind));
+    const ownPolicy =
+      scope?.permissions === undefined ? policy : narrowPolicy(policy, mcpMethods, scope.permissions);
+    // A file of instructions is read once, at the start, and says the same to everyone.
+    const isShared = scope === undefined || customInstructionsPath !== undefined;
     return createServer(
       [
-        ...(toolKinds.includes('code') ? [createCodeTool(policy, clientSource)] : []),
-        ...(docsSearchTool === undefined ? [] : [docsSearchTool]),
+        ...(kinds.includes('code') ? [createCodeTool(ownPolicy, clientSource, takePlace)] : []),
+        ...(docsSearchTool !== undefined && kinds.includes('docs') ? [docsSearchTool] : []),
       ],
       clientSource,
-      instructions,
+      isShared ? instructions : await describe(kinds, ownPolicy),
     );
   };
 }
@@ -87,7 +132,7 @@ function createServer(
   instructions: string,
 ): Server {
   const server = new Server(
-    { name: 'stainlex-mcp-server', version: '0.0.0-stainlex' },
+    { name: 'stainlex-mcp-server', version },
     { capabilities: { logging: {}, tools: {} }, instructions },
   );
 
@@ -95,14 +140,15 @@ function createServer(
     tools: tools.map(({ definition }) => definition),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, ({ params }, { signal }) => {
+  server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
     const tool = tools.find(({ definition }) => definition.name === params.name);
     if (tool === undefined) {
       // A wrong tool name is the client's mistake, so it fails the request. A tool that cannot do its work
       // returns a result with `isError` instead, which the model can read and react to.
       throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
     }
-    return tool.call(params.arguments ?? {}, signal);
+    const result = await tool.call(params.arguments ?? {}, signal);
+    return clientSource.tokenWatch?.finish(result) ?? result;
   });
 
   server.setRequestHandler(SetLevelRequestSchema, ({ params }) => {

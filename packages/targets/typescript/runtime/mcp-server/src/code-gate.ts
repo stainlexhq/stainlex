@@ -17,6 +17,7 @@ import { hostFolder, securityHeader } from './code-tool-types';
 import type { CallPolicy } from './methods-resolver';
 import type { SecretMask } from './secret-mask';
 import { clientHeaders, type ApiClient } from './server-settings';
+import type { TokenWatch } from './token-watch';
 
 /** What the gate of one code call needs. */
 export interface GateOptions {
@@ -26,6 +27,10 @@ export interface GateOptions {
   policy: CallPolicy;
   /** Told every credential that is sent, and hides them in what comes back. */
   mask: SecretMask;
+  /** Further headers that only the server's client may set, because an HTTP caller gave their values. */
+  callerHeaders?: readonly string[];
+  /** Told how the API answers, when an HTTP caller sent a token of its own. */
+  tokenWatch?: TokenWatch | undefined;
 }
 
 /** The only way out of the sandbox: a listener on this machine that sends the calls it lets through to the API. */
@@ -91,7 +96,10 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
       if (isClosed || response.destroyed) {
         return;
       }
+      const { authorization } = outgoing.headers;
+      const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
       const call = send(outgoing, target, { request, response, mask: options.mask });
+      call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
     };
@@ -203,11 +211,11 @@ interface OutgoingCall {
 async function buildOutgoing(
   request: IncomingMessage,
   { basePath, path, query, httpMethod }: GateTarget,
-  { client, mask }: GateOptions,
+  { client, mask, callerHeaders = [] }: GateOptions,
 ): Promise<OutgoingCall> {
   const own = await buildOwnRequest(client, { httpMethod, path, headers: request.headers });
   const ownHeaders = Object.fromEntries(own.headers);
-  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders)]);
+  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders), ...callerHeaders]);
   for (const [name, value] of Object.entries(ownHeaders)) {
     if (/^(?:authorization|cookie)$/.test(name) || matchNames(credentialHeaders)(name)) {
       mask.add(value);

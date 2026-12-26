@@ -1,3 +1,4 @@
+import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
 import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
@@ -179,7 +180,8 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * `targets.typescript` twin once the node target is renamed (task 103).
  *
  * `targets.typescript.options.mcp_server.instructions` is F31's (M9 task 746): the generated MCP server gives its text to
- * the model after its own. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
+ * the model after its own. So is `oauth_resource_metadata` with its two keys (M9 task 752): over HTTP the server tells
+ * clients where to sign in. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
  *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
@@ -483,6 +485,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
   ...pythonHonouredKeys,
+  ...cliHonouredKeys,
   'targets.node',
   'targets.node.package_name',
   'edition',

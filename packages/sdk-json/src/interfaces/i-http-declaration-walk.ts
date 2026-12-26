@@ -1,4 +1,4 @@
-import type { IModelDefinition } from '@stainlex/sdk-model';
+import type { IDocumentedSchemas, IModelDefinition } from '@stainlex/sdk-model';
 import type { ISdkJsonTypeDeclaration } from '@stainlex/writer-kit';
 
 /**
@@ -7,10 +7,12 @@ import type { ISdkJsonTypeDeclaration } from '@stainlex/writer-kit';
 export interface IHttpDeclarationWalk {
   /** The path of each model SDKJSON holds, by its type name. */
   modelPaths: ReadonlyMap<string, string>;
-  /** Every declared model, by its type name: one SDKJSON does not hold is written out where it is used. */
+  /** Every declared model, by its type name. */
   definitions: ReadonlyMap<string, IModelDefinition>;
+  /** The schemas only the documentation shows: error bodies and envelopes, and what they refer to. */
+  documentedSchemas: IDocumentedSchemas;
   /** Every type, field and value declared so far, by path, in the order declared. */
   types: Map<string, ISdkJsonTypeDeclaration>;
-  /** Each declaration typed by a model, with the path whose children it shares. */
+  /** Each declaration typed by a model or a schema declared once, with the path whose children it shares. */
   sharedChildren: Map<string, string>;
 }
