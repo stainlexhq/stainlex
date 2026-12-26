@@ -191,8 +191,15 @@ export const openapiSchema: SchemaObject = group('Spec transforms and code-sampl
     items: transformSchema,
     description: 'Deprecated: the old name of transforms.',
   },
-  code_samples: either(['string', 'object'], 'Writes SDK snippets into the output spec.', {
-    properties: codeSampleFlags,
-  }),
-  code_sample_languages: mapOf(flag('Whether the language is included.'), 'Languages in samples.'),
+  code_samples: either(
+    ['string', 'object'],
+    'Writes SDK snippets into the output spec. Needs the openapi target: add `openapi: {}` under `targets`.',
+    {
+      properties: codeSampleFlags,
+    },
+  ),
+  code_sample_languages: mapOf(
+    flag('Whether the language is included.'),
+    'Languages in samples. Needs the openapi target: add `openapi: {}` under `targets`.',
+  ),
 });

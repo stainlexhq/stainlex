@@ -12,4 +12,9 @@ export interface IProjectCheckResult {
   readonly findings: readonly IProjectCheckFinding[];
   /** Why the project was not checked, such as `Bun is not supported`; `null` when it was. */
   readonly uncheckedReason: string | null;
+  /**
+   * What was looked at, such as `the site was built and checked`: the end of the target's line in the build summary.
+   * Absent when the check stopped early or did not run.
+   */
+  readonly checkedSummary?: string;
 }

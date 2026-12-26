@@ -28,7 +28,7 @@ import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
 import { stageFixture } from '../test/support/stage-fixture.mts';
 import {
@@ -43,15 +43,6 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 /** The CLI's JSON document for a fixture is a few KB; this is generous, never silently truncating. */
 const cliOutputLimitBytes = 64 * 1024 * 1024;
 const cliTimeoutMs = 240_000;
-
-/**
- * The targets `stainlex build` leaves out until M20 task 1568. The repository's own build gets a preload that
- * switches them on; a packed CLI cannot, so with `--cli` their fixtures are left out.
- */
-const previewTargets = ['docs', 'openapi'];
-const previewTargetsPreload = pathToFileURL(
-  join(repositoryRoot, 'test/support/preview-targets-shipped.mts'),
-).href;
 
 /**
  * Reads one `--flag value` pair from the command line.
@@ -78,11 +69,10 @@ function readFlag(flag, fallback) {
  *
  * @param {string[]} cliArguments the arguments after `main.js`
  * @param {string} workingDirectory the directory to run in
- * @param {string[]} nodeArguments the arguments before `main.js`
  * @returns {import('node:child_process').SpawnSyncReturns<string>} the finished process
  */
-function runCli(cliArguments, workingDirectory, nodeArguments = []) {
-  return spawnSync(process.execPath, [...nodeArguments, cliPath, ...cliArguments], {
+function runCli(cliArguments, workingDirectory) {
+  return spawnSync(process.execPath, [cliPath, ...cliArguments], {
     cwd: workingDirectory,
     // Python and Go builds check their SDKs offline on the seeded caches (the determinism job seeds them), so no
     // check reaches the network; a job with no uv writes Python "not checked". The written bytes are the same
@@ -143,7 +133,6 @@ ${init.stdout}${init.stderr}`);
       'json',
     ],
     workingDirectory,
-    previewTargets.includes(fixture.target) ? ['--import', previewTargetsPreload] : [],
   );
   const outputPath = requireWrittenOutputPath(fixture.name, targets, {
     status: run.status,
@@ -165,10 +154,7 @@ try {
   const fixtures = {};
   const sources = listDeterminismFixtures(repositoryRoot);
   requireExpectedFixtures(sources.map((source) => source.name));
-  const isRepositoryCli = !process.argv.includes('--cli');
-  for (const fixture of sources.filter(
-    ({ target }) => isRepositoryCli || !previewTargets.includes(target),
-  )) {
+  for (const fixture of sources) {
     fixtures[fixture.name] = buildFixture(fixture, scratchRoot);
   }
   mkdirSync(outDirectory, { recursive: true });

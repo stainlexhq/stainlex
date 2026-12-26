@@ -74,4 +74,14 @@ describe('toWrittenTarget', () => {
   ])('says --skip-tests skipped the tests of a target with %s: %s', (_, checks, expected) => {
     expect(toWrittenTarget(buildRequest(checks), prepared, passed).areTestsSkipped).toBe(expected);
   });
+
+  it('carries what a check of its own looked at', () => {
+    const checkedSummary = 'the stub was read';
+    const request = buildRequest({ resolveCheckCommands: listNothing, projectCheck });
+
+    expect(toWrittenTarget(request, prepared, { ...passed, checkedSummary })).toMatchObject({
+      checkedSummary,
+    });
+    expect(toWrittenTarget(request, prepared, passed)).not.toHaveProperty('checkedSummary');
+  });
 });

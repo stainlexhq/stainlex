@@ -31,6 +31,9 @@ export function toWrittenTarget(
     ...(isTestStepSkipped && hasCommands && checkResult.outcome === TargetCheckOutcome.passed
       ? { areTestsSkipped: true }
       : {}),
+    ...(checkResult.checkedSummary === undefined
+      ? {}
+      : { checkedSummary: checkResult.checkedSummary }),
     ownedOutput:
       prepared.ownedPaths === null
         ? null

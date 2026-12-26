@@ -49,3 +49,13 @@ export const docsOutputTailLines = 20;
 
 /** How many missing pages or bad samples a finding names; the rest are counted. */
 export const docsListedProblems = 10;
+
+/** What the check looked at, as the end of the target's line in the build summary. */
+export const docsCheckedSummaries = {
+  /** The site was installed, built and verified. */
+  site: 'the site was built and checked',
+  /** The site was built to a folder of the user's own choice. */
+  siteElsewhere: 'the site was built, but its pages were not checked',
+  /** Under `--skip-tests`. */
+  samplesOnly: 'the site was not built; only its HTTP samples were checked',
+} as const;

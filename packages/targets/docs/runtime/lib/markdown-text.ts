@@ -97,6 +97,9 @@ export function toFencedBlock(info: string, content: string): string {
   return `${fence}${info.replace(/[^A-Za-z0-9+#._-]/gu, '')}\n${stripControlCharacters(content)}\n${fence}`;
 }
 
+/** What follows a deprecated method's link in a list, on the resource's twin and in `llms.txt`. */
+export const deprecatedMark = ' (deprecated)';
+
 /**
  * Says whether a body is JSON, for the highlighter; any other body is shown as plain text.
  *

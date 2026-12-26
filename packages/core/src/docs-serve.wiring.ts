@@ -1,6 +1,6 @@
 import type { IConfigModule } from '@stainlex/config';
-import { createDocsModule, docsTarget } from '@stainlex/target-docs';
-import { type ITargetWriter, NodeFileSystem, TargetReleaseState } from '@stainlex/writer-kit';
+import { createDocsModule } from '@stainlex/target-docs';
+import { type ITargetWriter, NodeFileSystem } from '@stainlex/writer-kit';
 
 import { createBuildPipeline } from './build-pipeline.wiring.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -11,29 +11,22 @@ import { DocsServeService } from './services/docs-serve.service.js';
 import { LintWatchService } from './services/lint-watch.service.js';
 
 /**
- * Binds `serveDocs` (M20 task 1555): a build pipeline of its own, which writes the docs target while it is
- * still a preview (ruling R61), the lint watch's loop over it, and the one child-process service.
+ * Binds `serveDocs` (M20 task 1555): a build pipeline of its own, the lint watch's loop over it, and the one
+ * child-process service.
  *
  * @param pipelineParts - what every pipeline shares.
- * @param writers - every registered writer.
+ * @param shippedWriters - the writers `build` runs.
  * @returns the pipeline method.
  */
 export function createDocsServeMethod(
   pipelineParts: IPipelineParts,
-  writers: readonly ITargetWriter[],
+  shippedWriters: readonly ITargetWriter[],
 ): Pick<IStainlexCore, 'serveDocs'> {
   const { childProcessService } = pipelineParts;
   const configModule: IConfigModule = pipelineParts.configModule;
   return {
     serveDocs: (request, listener, signal): Promise<void> => {
-      const { buildService } = createBuildPipeline(
-        pipelineParts,
-        writers.filter(
-          ({ target, releaseState }) =>
-            target === docsTarget || releaseState === TargetReleaseState.shipped,
-        ),
-      );
-      const docsWriter = writers.find(({ target }) => target === docsTarget);
+      const { buildService } = createBuildPipeline(pipelineParts, shippedWriters);
       return new DocsServeService({
         build: (buildRequest) => buildService.buildCollectingInputs(buildRequest),
         createWatch: (run) =>
@@ -50,7 +43,6 @@ export function createDocsServeMethod(
             projectPath: sitePath,
             fileSystem: new NodeFileSystem(),
           }),
-        isPreview: docsWriter?.releaseState === TargetReleaseState.preview,
       }).serve(request, listener, signal);
     },
   };

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -42,7 +42,8 @@ export function assertStarlightVersion(installedVersion: string): void {
 }
 
 /**
- * Finds a guide in the docs collection that lies where the reference routes are injected.
+ * Finds a guide in the docs collection that lies where the reference routes are injected: in the folder of the base
+ * path, or beside it with the address of the reference's own overview, such as `api.md`.
  *
  * @param srcDir - the site's `src` directory.
  * @param basePath - where the reference lives, for example `/api`.
@@ -50,6 +51,12 @@ export function assertStarlightVersion(installedVersion: string): void {
  */
 export function findGuideCollision(srcDir: string, basePath: string): string | undefined {
   const guideRoot = join(srcDir, 'content/docs', basePath);
+  const overviewGuide = guideExtensions
+    .map((extension) => `${guideRoot}${extension}`)
+    .find((path) => existsSync(path));
+  if (overviewGuide !== undefined) {
+    return overviewGuide;
+  }
   let entries: string[];
   try {
     entries = readdirSync(guideRoot, { recursive: true, encoding: 'utf8' }).sort();
