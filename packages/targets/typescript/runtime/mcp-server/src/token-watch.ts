@@ -18,11 +18,11 @@ export class TokenWatch {
   private writeCount = 0;
 
   /**
-   * @param token the caller's own.
+   * @param token the caller's own, or `null` when every credential that is sent is the caller's.
    * @param askForSignIn answers the HTTP request with 401; gives `false` when its answer has already begun.
    */
   constructor(
-    private readonly token: string,
+    private readonly token: string | null,
     private readonly askForSignIn: () => boolean,
   ) {}
 
@@ -40,7 +40,7 @@ export class TokenWatch {
         return;
       }
       this.writeCount -= isWrite ? 1 : 0;
-      this.isTokenRefused ||= authorization === `Bearer ${this.token}`;
+      this.isTokenRefused ||= this.token === null || authorization === `Bearer ${this.token}`;
     };
   }
 

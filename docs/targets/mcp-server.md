@@ -192,6 +192,8 @@ In `stainlex.yml`, `mcp_server` is `true` or a group of settings:
 | `enable_docs_tool` | `true` | `false` leaves out `search_docs` |
 | `enable_code_tool` | `true` | `false` leaves out `execute` |
 | `code_exec_permissions` | no limit | See [above](#what-an-agent-may-do-and-how-to-limit-it) |
+| `generate_cloudflare_worker` | `false` | `true` adds the server [as a Cloudflare Worker](#as-a-cloudflare-worker) |
+| `oauth_authorization_flow` | none | How users of the Worker sign in at [your own OAuth server](#as-a-cloudflare-worker) |
 
 Leave at least one tool on: a server with none does not start.
 
@@ -222,17 +224,74 @@ an assistant may call it unsigned.
 
 ## Run it remotely
 
-<!-- pending: HTTP transport (M9 tasks 751, 752), Docker (758), Cloudflare Worker (759), endpoint tools (`--tools=all`). Write each part when its branch lands, from the code. -->
+<!-- pending: HTTP transport (M9 tasks 751, 752), Docker (758), endpoint tools (`--tools=all`). Write each part when its branch lands, from the code. -->
 
-**Not available yet.** Today the server talks to one client on the same machine, over standard input and output.
+**On Cloudflare Workers it works today;** see [below](#as-a-cloudflare-worker). The rest is **not available yet.** The
+server itself talks to one client on the same machine, over standard input and output.
 `--transport=http` stops with a message that says so. These parts are being built, and this page will describe each one
 when it works:
 
 - the server over HTTP, with each caller's own credential, and OAuth;
-- a Docker image, and a Cloudflare Worker;
+- a Docker image;
 - one tool for each endpoint, with `--tools=all`.
 
 The generated `README.md` already has a section about running it remotely. It does not apply yet.
+
+### As a Cloudflare Worker
+
+A [Worker](https://developers.cloudflare.com/workers/) is for people who should install nothing. They add its address to
+their assistant and sign in on a web page. You need a Cloudflare account.
+
+**1. Turn it on** in `stainlex.yml`, and build as [above](#write-and-connect-your-first-server):
+
+```yaml
+mcp_server:
+  generate_cloudflare_worker: true
+```
+
+**2. Deploy it.** The Worker is in `packages/mcp-server/cloudflare-worker`. After `./scripts/bootstrap` and
+`./scripts/build-all` in the SDK:
+
+```sh
+cd packages/mcp-server/cloudflare-worker
+npm install
+npx wrangler kv namespace create OAUTH_KV
+```
+
+The last command prints an id. Put it into `wrangler.jsonc`, in place of `<your-kv-namespace-id>`. Then:
+
+```sh
+npm run deploy
+```
+
+**3. Connect.** The command prints the address of the Worker. Add it to your assistant with `/mcp` at its end.
+
+What to know before you do:
+
+- **No `execute`.** A Worker cannot start the program that runs the agent's code. It has `search_docs`.
+- **Each user signs in with their own credentials.** The Worker's page asks for them. The assistant gets a token that the
+  Worker makes, which is good for this Worker alone, and never the credentials. They are stored encrypted in your
+  Cloudflare account, and a sign-in ends after 30 days without use.
+- **Put no key of yours into the Worker.** Anyone can open its sign-in page.
+- **Cloudflare's free plan gives each request 10 ms of processor time**
+  ([limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-26). A large API can need more for
+  its first search.
+
+**When your API has an OAuth server of its own,** let users sign in there instead of typing a key:
+
+```yaml
+mcp_server:
+  generate_cloudflare_worker: true
+  oauth_authorization_flow:
+    authorization_url: https://auth.bookshop.example/authorize
+    token_url: https://auth.bookshop.example/token
+    scopes: [books:read]
+```
+
+Register an app at that server, with the redirect address `https://<your-worker>/callback`. Give the Worker the app's id
+and secret with `npx wrangler secret put OAUTH_CLIENT_ID` and `npx wrangler secret put OAUTH_CLIENT_SECRET`. The Worker
+keeps the token of your API to itself and renews it. This needs a bearer token scheme in your spec. Only the Worker runs
+this flow: with the setting, the server itself does not start over HTTP.
 
 ## Move from a Stainless MCP server
 
@@ -247,7 +306,7 @@ The config is the same. `mcp_server` and its settings keep their names, and `tar
 | Search asks Stainless's API, or runs on the user's machine | It always runs on the user's machine. `--docs-search-mode=stainless-api` is accepted and has no effect |
 | `--stainless-api-key`, `--client`, `--capability`, `--tools=dynamic` | Accepted with no effect, each with a line that says so |
 | The filters `--resource`, `--operation`, `--tag` and `--tool` | No effect, with a line that says **they restrict nothing**. Use the `--code-` flags |
-| Hosting at `*.stlmcp.com` | No counterpart. stainlex hosts nothing |
+| Hosting at `*.stlmcp.com` | stainlex hosts nothing. Deploy the [Cloudflare Worker](#as-a-cloudflare-worker) to your own account |
 | The get-agentic-help tool | No counterpart. Stainless removed it as well |
 
 For what else moves with an SDK, see the

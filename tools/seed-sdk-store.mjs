@@ -22,6 +22,10 @@
 // `mcp_server: true` yet: until M9 honours the key (M8 task 727 writes the module), a build with it fails
 // with `Config/NotYetHonoured`. M9 task 753 reads the same constant, so the two stay one list.
 //
+// The packages of the server's Cloudflare Worker (M9 task 759) are seeded the same way, from
+// `tools/seeds/mcp-worker-pnpm-lock.yaml`. They include the Workers runtime, which the e2e suite runs the Worker in.
+// Their install scripts only check or speed up a program that is there already, so none is run.
+//
 // Usage: node tools/seed-sdk-store.mjs      (after `pnpm build`)
 
 import { spawnSync } from 'node:child_process';
@@ -45,6 +49,7 @@ export const seedCacheKeyInputs = [
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
   'tools/seeds/mcp-server-pnpm-lock.yaml',
+  'tools/seeds/mcp-worker-pnpm-lock.yaml',
   // It fills the caches of npm and Yarn beside the store, in the same cache entry.
   'tools/seed-mcp-package.mjs',
   // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
@@ -79,14 +84,19 @@ function pinRanges(dependencies) {
  *   mcpServerPackageJson: string,
  *   mcpServerLockfile: string,
  *   mcpServerInstallCommand: { command: string, args: string[], cwd: string },
+ *   mcpWorkerPath: string,
+ *   mcpWorkerPackageJson: string,
+ *   mcpWorkerLockfile: string,
+ *   mcpWorkerInstallCommand: { command: string, args: string[], cwd: string },
  * }} the plan: the fixture to copy, the output it builds, the SDK copy to install in, the two commands,
- *   and the MCP server's directory, its exact-version `package.json`, its committed lockfile and its install
- *   command.
+ *   and, for the MCP server and for its Worker, the directory, the exact-version `package.json`, the committed
+ *   lockfile and the install command.
  */
 export function planSeed(repositoryRoot, scratchRoot) {
   const fixtureCopyPath = join(scratchRoot, 'fixture');
   const sdkPath = join(scratchRoot, 'acme-typescript');
   const mcpServerPath = join(scratchRoot, 'acme-mcp-server');
+  const mcpWorkerPath = join(scratchRoot, 'acme-mcp-worker');
   return {
     fixtureDirectory: join(repositoryRoot, 'test/fixtures/readme'),
     generatedOutputPath: join(fixtureCopyPath, 'out/typescript'),
@@ -114,6 +124,25 @@ export function planSeed(repositoryRoot, scratchRoot) {
       command: 'pnpm',
       args: ['install', '--ignore-workspace', '--frozen-lockfile'],
       cwd: mcpServerPath,
+    },
+    mcpWorkerPath,
+    mcpWorkerPackageJson: `${JSON.stringify(
+      {
+        name: 'acme-mcp-worker',
+        version: '0.0.0',
+        private: true,
+        dependencies: mcpServerDependencies.worker,
+        devDependencies: mcpServerDependencies.workerDevelopment,
+      },
+      null,
+      2,
+    )}
+`,
+    mcpWorkerLockfile: join(repositoryRoot, 'tools/seeds/mcp-worker-pnpm-lock.yaml'),
+    mcpWorkerInstallCommand: {
+      command: 'pnpm',
+      args: ['install', '--ignore-workspace', '--frozen-lockfile', '--ignore-scripts'],
+      cwd: mcpWorkerPath,
     },
   };
 }
@@ -154,6 +183,10 @@ export function seedSdkStore(repositoryRoot) {
     writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
     copyFileSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));
     runStep(plan.mcpServerInstallCommand);
+    mkdirSync(plan.mcpWorkerPath, { recursive: true });
+    writeFileSync(join(plan.mcpWorkerPath, 'package.json'), plan.mcpWorkerPackageJson);
+    copyFileSync(plan.mcpWorkerLockfile, join(plan.mcpWorkerPath, 'pnpm-lock.yaml'));
+    runStep(plan.mcpWorkerInstallCommand);
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });
   }
