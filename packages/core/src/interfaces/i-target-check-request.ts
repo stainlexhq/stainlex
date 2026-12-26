@@ -23,11 +23,18 @@ export interface ITargetCheckRequest {
   isTestStepSkipped: boolean;
   /** Whether a target's own project check is skipped (`ITargetBuildInputs.isProjectCheckSkipped`). */
   isProjectCheckSkipped?: boolean;
+  /** Whether the package beside the SDK is not checked (`ITargetBuildInputs.isWorkspaceCheckSkipped`). */
+  isWorkspaceCheckSkipped?: boolean;
   /**
    * Whether `build --offline` is on: a check environment is taken only from the cache, and a cold one
    * fails the target (M18 task 1350).
    */
   isOffline: boolean;
+  /**
+   * The targets it is built on that this run does not build, so its checks read the output of an earlier
+   * run; absent when there is none.
+   */
+  earlierDependencies?: readonly string[];
   /**
    * Finds the output path of a target this one is built on, for its check-only configs (M8 task
    * 733): `ICheckConfigContext.resolveDependencyOutputPath`.

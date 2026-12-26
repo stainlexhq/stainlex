@@ -1,4 +1,5 @@
 import { DomainException } from '@stainlex/diagnostics';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import { describe, expect, it } from 'vitest';
 
 import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-writer.exception.js';
@@ -13,7 +14,7 @@ const typescriptWriter: ISdkTargetWriter = {
   target: 'typescript',
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: ['Array', 'Record'],
-  checkCommands: [
+  resolveCheckCommands: () => [
     {
       step: TargetCheckStep.lint,
       command: 'tsc',
@@ -53,7 +54,7 @@ describe('TargetWriterRegistryService', () => {
   });
 
   it("exposes the registered writer's check commands", () => {
-    expect(registry.find('typescript')?.checkCommands).toEqual([
+    expect(registry.find('typescript')?.resolveCheckCommands({} as ISdkModel)).toEqual([
       {
         step: TargetCheckStep.lint,
         command: 'tsc',

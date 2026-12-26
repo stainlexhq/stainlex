@@ -1,7 +1,7 @@
 ---
 id: F45
 title: Docs site and API reference
-status: specified
+status: built
 area: platform
 phase: 3
 depends_on: [F8, F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F34, F36]
@@ -11,7 +11,7 @@ stainlex_keys: [targets.docs]
 
 # F45 — Docs site and API reference
 
-**Area: platform · Phase 5 · Stainless parity: partial (reference, guides, search, Markdown pages; no hosted AI chat)**
+**Area: platform · Phase 3 · Stainless parity: partial (reference, guides, search, Markdown pages; no hosted AI chat)**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature generates a **documentation site** for the API: an API reference with every
@@ -81,7 +81,9 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   declared once at `(schema) <name>`; its uses name it in `schemaPath` (R76).
 - In `decls.http`, a body and a response carry `mediaType`, a response its `status`, a field `readOnly` or `writeOnly`,
   and a parameter `parameterStyle` when its `style` and `explode` are not the default. `defaultJson` is a string default
-  in quotes, in every language. A body the SDK model cannot describe has a row that says so, and no snippet.
+  in quotes, in every language. Every `2xx` and `3xx` response has a row of its own, in spec order after the one the SDKs
+  return, and a body that can be sent in several ways names the others in `otherMediaTypes`; an error names one. A body the SDK
+  model cannot describe has a row that says so, after its own description, and no snippet.
 - A method or model a target cannot write yet is missing from that language alone. One `Unsupported/Skipped` Warning per
   language names them and why (R80).
 
@@ -125,9 +127,12 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   acceptance 2 holds below that number.
 - **Live development is `stainlex docs`** (D226), not `stainlex preview --watch`. The guides are in the site's own
   `src/content/docs/`, which the user owns.
-- **Preview until task 1568.** `stainlex build` leaves the target out (R61).
-- **A whole language can be missing.** An SDK target that cannot be written, because of one unsupported shape, is left out of
-  the site, and `stainlex docs` reports nothing. Found while writing the guide; open.
+- **Shipped by task 1568.** `stainlex build` writes and checks the site.
+- **What a language can miss (R80).** A method a target cannot write yet is left out of that language alone. The whole
+  language is missing only when the target cannot write its client or its package. Each has its `Unsupported/Skipped` Warning.
+- **The command-line tool is not a language of the site yet.** A project with `targets.cli` gets no page or sample of its
+  commands, so "every enabled language" in acceptance 1 means the SDK languages. SDKJSON needs the CLI's snippet source and a
+  declaration writer first (the plan's note on task 1570). Open.
 - User guides: [docs site](../../docs/guides/docs-site/index.md), [hosting](../../docs/guides/docs-site/hosting.md),
   [from Stainless docs](../../docs/guides/docs-site/from-stainless-docs.md).
 

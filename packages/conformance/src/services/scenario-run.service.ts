@@ -371,6 +371,9 @@ export class ScenarioRunService {
         calls,
         ...(client.captureLogs === undefined ? {} : { captureLogs: client.captureLogs }),
         ...(client.browserLike === undefined ? {} : { browserLike: client.browserLike }),
+        ...(client.mcpServerOptions === undefined
+          ? {}
+          : { mcpServerOptions: client.mcpServerOptions }),
       },
       environment: client.env ?? {},
     };

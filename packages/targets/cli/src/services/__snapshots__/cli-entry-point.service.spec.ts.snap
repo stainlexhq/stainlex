@@ -47,6 +47,11 @@ func run(args []string) int {
 		os.Stderr.Write(messages.Bytes())
 		return 0
 	}
+	if unknown := cmd.FindUnknownCommand(app); unknown != nil {
+		// The flags after it are unknown only because it is.
+		err = unknown
+		messages.Reset()
+	}
 	printError(app, err, messages.Bytes())
 	var exitErr cli.ExitCoder
 	if errors.As(err, &exitErr) {

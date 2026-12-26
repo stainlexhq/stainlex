@@ -36,6 +36,7 @@ import { ToolchainService } from './toolchain.service.js';
 
 import { devLock, FakeProcessRunner } from './python-check-environment.spec-support.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
@@ -95,6 +96,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
       1_000,
     );
     const targetCheckService = new TargetCheckService({
+      checkWorkspaceService: createUnusedCheckWorkspaceService(),
       projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: checkRunner,
       readmeBlockCheckService: new ReadmeBlockCheckService(

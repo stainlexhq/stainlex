@@ -182,7 +182,8 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  *
  * `targets.typescript.options.mcp_server.instructions` is F31's (M9 task 746): the generated MCP server gives its text to
  * the model after its own. So is `oauth_resource_metadata` with its two keys (M9 task 752): over HTTP the server tells
- * clients where to sign in. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
+ * clients where to sign in. The rest of `mcp_server` is too (M9 task 740, D198): `McpServerKeyReportService` says what a key
+ * with no effect of its own does instead.
  *
  * The `mcp` keys of a resource and of a method are F31's (M9 tasks 743 and 770): `mcp: false` hides a method from the
  * generated MCP server, and `tool_name`, `description` and `tags` are those of its endpoint tool.

@@ -24,4 +24,6 @@ export interface IDriverInput {
    * client's `browserLike` (M2c task 117).
    */
   browserLike?: true;
+  /** The MCP server's command line besides the transport; only the `mcp` driver reads it. */
+  mcpServerOptions?: string[];
 }

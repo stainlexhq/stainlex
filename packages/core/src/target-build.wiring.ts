@@ -33,6 +33,7 @@ import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import type { ITargetModules } from './interfaces/i-target-modules.js';
 import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-publisher.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import { CheckWorkspaceService } from './services/check-workspace.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { DependencyTargetService } from './services/dependency-target.service.js';
 import { EnvService } from './services/env.service.js';
@@ -57,8 +58,9 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @returns the writers, the shipped ones among them, the conformance drivers and the snippet sources
  *   SDKJSON is built from (M8 task 720), in registry order:
  *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers,
- *   then the CLI writer, a preview (M8 task 713) whose conformance driver is registered (task 728), then the docs
- *   site's (M20 task 1546) and the OpenAPI document's (task 1556), previews with no conformance driver.
+ *   then the CLI writer (M8 task 713, shipped by M10 task 831), whose conformance driver is registered (task 728) with
+ *   that of the MCP server the TypeScript writer writes, keyed `mcp` (M9 task 762), then the docs
+ *   site's (M20 task 1546) and the OpenAPI document's (task 1556), shipped by task 1568, with no conformance driver.
  *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
  *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
  *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.
@@ -73,7 +75,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
   const goToolchain = resolveGoToolchain(new EnvService().resolveProcessEnvironment());
   const goModule = createGoModule(modelNamingService, goToolchain);
   const cliModule = createCliModule(modelNamingService, goToolchain);
-  // Typed as the port, so the filter below keeps the preview CLI writer out of the shipped ones. The
+  // Typed as the port, so the filter below keeps the preview writers out of the shipped ones. The
   // CLI follows Go: a dependency is written and skipped before its dependent (M8 task 733).
   const writers: ITargetWriter[] = [
     typescriptModule.typeScriptWriter,
@@ -93,6 +95,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
       pythonModule.pythonConformanceDriver,
       goModule.goConformanceDriver,
       cliModule.cliConformanceDriver,
+      typescriptModule.mcpConformanceDriver,
     ],
     snippetSources: [
       {
@@ -154,6 +157,13 @@ export function createTargetBuildWiring(
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
       pythonCheckEnvironmentService,
+      checkWorkspaceService: new CheckWorkspaceService({
+        checkCommandRunnerService,
+        processRunner: childProcessService,
+        toolchainService,
+        cacheDirectory: envService.resolveCacheDirectory(),
+        timeoutMs: checkCommandTimeoutMs,
+      }),
       projectCheckService: new ProjectCheckService({
         processRunner: childProcessService,
         toolchain: toolchainService,
@@ -189,6 +199,7 @@ function createTargetBuildService(
     childProcessService,
     resolveToolchainModulesDirectory,
     pythonCheckEnvironmentService,
+    checkWorkspaceService,
     projectCheckService,
   } = checkWiring;
   const registryPublishers = createRegistryPublishers();
@@ -232,6 +243,7 @@ function createTargetBuildService(
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,
+      checkWorkspaceService,
       projectCheckService,
     }),
   });

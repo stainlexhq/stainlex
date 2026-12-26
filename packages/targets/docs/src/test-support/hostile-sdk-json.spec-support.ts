@@ -27,6 +27,7 @@ const hostileField: IDocsDeclaration = {
   key: hostileText,
   typeText: hostileText,
   mediaType: hostileText,
+  otherMediaTypes: [hostileText],
   status: hostileText,
   deprecated: hostileText,
   docstring: hostileText,

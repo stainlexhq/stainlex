@@ -13,7 +13,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
-import { repositoryRoot, testTimeoutMs } from './e2e-support.js';
+import { repositoryRoot, testTimeoutMs, withoutMcpRow } from './e2e-support.js';
 
 /**
  * The CLI end to end (F30; M8 task 728, on the real CLI since M10 task 816): `targets.cli` on the `basic`
@@ -139,13 +139,14 @@ describe.each([
     }
     const core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
     try {
-      report = await core.runConformance({
+      const fullReport = await core.runConformance({
         target: 'cli',
         scenarioPatterns: null,
         runtime: null,
         isIsolated: true,
         buildVariant: expected.variant,
       });
+      report = withoutMcpRow(fullReport);
     } finally {
       await core.stop();
     }

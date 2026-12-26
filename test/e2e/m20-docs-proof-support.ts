@@ -12,7 +12,6 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import type { IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
@@ -28,17 +27,13 @@ import { planDocsSiteSeed } from '../../tools/seed-docs-site-cache.mjs';
 import { buildEnvironment, repositoryRoot } from './docs-site-e2e-support.ts';
 import { parseCliReport } from './e2e-support.js';
 
-/** The docs fixtures of task 1562: a real spec each, with its three SDKs, the docs site and the published spec. */
-export const docsFixtureNames = ['petstore-v3', 'spotify', 'honcho'];
+export { docsFixtureNames } from '../support/determinism-fixtures.mts';
 
 /** The SDK languages of every docs fixture. */
 export const sdkLanguages = ['typescript', 'python', 'go'];
 
-/** The built CLI, and the preload that lets it build the targets that are previews until task 1568. */
+/** The built CLI. */
 const cliPath = join(repositoryRoot, 'apps/cli/dist/main.js');
-const previewTargetsPreload = pathToFileURL(
-  join(repositoryRoot, 'test/support/preview-targets-shipped.mts'),
-).href;
 
 /** A `build` of a real API with its checks: installs, compilers and the site. */
 const cliTimeoutMs = 1_200_000;
@@ -126,12 +121,12 @@ export function addSeedLockfile(sitePath: string): void {
 }
 
 /**
- * Lists the Node arguments that run the built CLI with the docs and OpenAPI targets switched on.
+ * Lists the Node arguments that run the built CLI.
  *
  * @param args - the command line after `stainlex`.
  */
 export function toCliArguments(args: readonly string[]): string[] {
-  return ['--import', previewTargetsPreload, cliPath, ...args];
+  return [cliPath, ...args];
 }
 
 /**

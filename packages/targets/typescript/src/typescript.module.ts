@@ -21,6 +21,7 @@ import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { FileHeaderService } from './services/file-header.service.js';
+import { McpCheckCommandService } from './services/mcp-check-command.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
@@ -44,11 +45,11 @@ import { TypeScriptExportsMapService } from './services/typescript-exports-map.s
 import { TypeScriptNamingService } from './services/typescript-naming.service.js';
 import { TypeScriptPackageFilesService } from './services/typescript-package-files.service.js';
 import type { TypeShapeService } from './services/type-shape.service.js';
-import { TypeScriptConformanceDriver } from './services/typescript.conformance-driver.js';
 import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.service.js';
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { createConformanceDrivers } from './typescript-conformance.module.js';
 import { createMcpReadmeService, createMcpServerWriterService } from './typescript-mcp.module.js';
 import { createDeclarationWriter } from './typescript-declaration.module.js';
 import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
@@ -61,7 +62,7 @@ import { createTypeServices } from './typescript-type.module.js';
  *
  * @param modelNamingService - the model naming service the writer's TypeScript naming service
  *   wraps, so type names and the names the writer writes never disagree.
- * @returns the TypeScript writer, its formatter, its naming service and its conformance driver,
+ * @returns the TypeScript writer, its formatter, its naming service, its conformance driver and the MCP server's,
  *   which maps names with the writer's own layout and naming services. Every service is stateless
  *   apart from the formatter's cached Prettier configuration and the writer's model memos, so one
  *   instance serves the whole run.
@@ -99,15 +100,17 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     typeScriptLanguageProfile,
     typeServices,
   );
+  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
+    writerParts.fileHeaderService,
+    new TypeScriptExportsMapService(),
+  );
   const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
       snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
-      typeScriptPackageFilesService: new TypeScriptPackageFilesService(
-        writerParts.fileHeaderService,
-        new TypeScriptExportsMapService(),
-      ),
+      typeScriptPackageFilesService,
+      mcpCheckCommandService: new McpCheckCommandService(typeScriptPackageFilesService),
       mcpNamingService: new McpNamingService(),
       mcpServerWriterService: createMcpServerWriterService({
         fileHeaderService: writerParts.fileHeaderService,
@@ -122,18 +125,14 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
-    typeScriptConformanceDriver: new TypeScriptConformanceDriver(
-      typeScriptNamingService,
-      writerParts.resourceLayoutService,
-      writerParts.memberExclusionService,
-    ),
+    ...createConformanceDrivers(typeScriptNamingService, writerParts),
     codeSnippetService,
   };
 }
 
 /**
  * Wires every service the writer is built from except its formatter, its package files service and
- * its MCP server writer: the resource services, which it builds around the type services the module
+ * its MCP server's writer and check: the resource services, which it builds around the type services the module
  * has already built.
  *
  * @param typeScriptNamingService - cases the names every writer service uses.

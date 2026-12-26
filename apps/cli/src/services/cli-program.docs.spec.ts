@@ -138,7 +138,6 @@ describe('stainlex docs', () => {
       expect(await running).toBe(expectedCode);
       await vi.waitUntil(() => !pids.some(isRunning), patience);
       expect(reporter.stdout).toContain('ready on http://localhost:4321/');
-      expect(reporter.stdout).toContain('The docs target is a preview');
       expect(hostProcess.listenerCount('SIGHUP')).toBe(0);
     },
     300_000,

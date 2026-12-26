@@ -72,19 +72,21 @@ Where stainlex excels. The detail, with evidence and limits, is in
 
 ## How complete it is
 
-As of December 2026, counted from the 46 features in the [specification](wiki/02-spec/index.md):
+As of December 2026, counted from the 49 features in the [specification](wiki/02-spec/index.md):
 
 | Measure | Done |
 |---|---|
-| Features built (every acceptance criterion passes) | **52%** (24 of 46) |
-| Features working, including 8 with named phase 3 follow-ups | **70%** (32 of 46) |
+| Features built (every acceptance criterion passes) | **61%** (30 of 49) |
+| Features working, including 8 with named phase 3 follow-ups | **78%** (38 of 49) |
 | SDK languages | **3 of 8**: TypeScript, Python, Go |
-| Roadmap phases | **2 of 5** |
+| Roadmap phases | **2 of 6** |
 
 **Next:**
-- **Phase 3:** a self-hosted Studio and a VS Code language server.
-- **Phase 4:** Java, Kotlin, Ruby, PHP and C#.
-- **Phase 5:** Terraform, a CLI, an MCP server and a docs site.
+- **Phase 3, in progress:** the command-line tool, the docs site, code samples, the published OpenAPI spec and Postman
+  collections are built. The MCP servers and the API monitor are not finished.
+- **Phase 4:** a self-hosted Studio and a VS Code language server.
+- **Phase 5:** Java, Kotlin, Ruby, PHP and C#.
+- **Phase 6:** Terraform and SQL.
 
 ## Compared with alternatives
 
@@ -95,7 +97,7 @@ we found no statement either way. Corrections are welcome as an issue with a lin
 
 | Tool | Reads `stainless.yml` | Adopts repos, keeps custom code | Licence and hosting | Languages |
 |---|---|---|---|---|
-| **stainlex** | **Yes, unchanged** | **Yes** | AGPL-3.0, self-hosted; SDKs under your licence | TypeScript, Python, Go; more planned |
+| **stainlex** | **Yes, unchanged** | **Yes** | AGPL-3.0, self-hosted; SDKs under your licence | TypeScript, Python, Go and a CLI; more planned |
 | Stainless | The original format | Yes | Hosted; wound down 2026-05-18 | Many |
 | Speakeasy | No (its own `gen.yaml`) | Not documented | Generator AGPL-3.0 since 2026-09; output AGPL-3.0 or a commercial licence | Many, including Terraform, CLI, MCP |
 | Fern (Postman) | No | Not documented | Apache-2.0 repo, open core | TypeScript, Python, Go, Java, Ruby, C#, PHP |
@@ -108,11 +110,11 @@ we found no statement either way. Corrections are welcome as an issue with a lin
 
 **Where others lead today:**
 - **Language count:** OpenAPI Generator and the commercial tools support far more languages.
-- **Terraform, CLI and MCP output:** Speakeasy and Forge ship these.
+- **Terraform and MCP output:** Speakeasy ships both, and Forge ships MCP.
 - **Hosted dashboards and docs portals:** the hosted tools have them.
 - **Paid support:** the commercial vendors offer it.
 
-Stainlex closes the first three in phases 3 to 5.
+Stainlex closes the first three in phases 3 to 6.
 
 ## Targets
 
@@ -121,9 +123,10 @@ Stainlex closes the first three in phases 3 to 5.
 | TypeScript | Built ([F21](wiki/02-spec/f21-typescript.md)) |
 | Python | Built ([F22](wiki/02-spec/f22-python.md)) |
 | Go (v1 and v2 surfaces) | Built ([F23](wiki/02-spec/f23-go.md)) |
-| MCP server | Preview ([guide](docs/targets/mcp-server.md)) |
-| API docs site | Preview ([guide](docs/guides/docs-site/index.md)) |
-| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
+| Command-line tool, on the Go SDK | Built ([guide](docs/targets/cli.md)) |
+| MCP server | Built; the security test of its sandbox is open ([guide](docs/targets/mcp-server.md)) |
+| API docs site | Built ([guide](docs/guides/docs-site/index.md)) |
+| Java, Kotlin, Ruby, PHP, C#, Terraform | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
 
 ## Quick start
 
@@ -209,7 +212,7 @@ a Compose file. Check the image signature first with [Verify a release](#verify-
 | `release` | Show the release state of the repository ([F38](wiki/02-spec/f38-versioning-and-release.md)) |
 | `conformance` | Run the runtime conformance scenarios against a target |
 | `explain <subject>` | Explain a diagnostic code or a config key |
-| `docs` | Write an API docs site and serve it while you write. Preview ([guide](docs/guides/docs-site/index.md)) |
+| `docs` | Write an API docs site and serve it while you write ([guide](docs/guides/docs-site/index.md)) |
 | `mcp` | Serve these commands to a coding agent as MCP tools, read-only and offline by default ([guide](docs/agents/stainlex-mcp.md)) |
 | `schema`, `spec`, `workspace` | Print the config JSON schema, print the transformed spec, create or show the workspace file |
 

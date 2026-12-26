@@ -67,6 +67,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--spec` and `--config` go together, both from the export, or neither.
 - `--config-repo` and `--transformed-spec` must name paths that exist.
 - `--resume` and `--rollback` need a recorded adoption: run `stainlex adopt` from the directory the adoption ran in.
+- A repository of the `cli` target cannot be adopted yet: the run ends with the error `Adoption/PublicSurfaceDrift`, which says that the two versions cannot be compared.
 - A dirty repository, lost commits, or a scratch clone that already exists or would lie inside the repository also exit 2.
 
 ## Examples

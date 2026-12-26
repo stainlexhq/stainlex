@@ -47,7 +47,7 @@ describe('DocsServeService', () => {
     };
   }
 
-  function createService(isPreview = false): DocsServeService {
+  function createService(): DocsServeService {
     const fileWatcher: IFileWatcher = {
       watch: (_paths, onChange): IFileWatchHandle => {
         changeSpec = onChange;
@@ -55,7 +55,6 @@ describe('DocsServeService', () => {
       },
     };
     return new DocsServeService({
-      isPreview,
       explainMissingAstro: (sitePath) => Promise.resolve(`List ${sitePath} first.`),
       build: (request): Promise<ILintWithInputs> => {
         builds.push(request);
@@ -212,24 +211,6 @@ describe('DocsServeService', () => {
     });
 
     expect(launched).toHaveLength(1);
-  });
-
-  it('says that the target is a preview, once', async () => {
-    installAstro(root);
-
-    await serve(createService(true), (count) => {
-      if (count === 2) {
-        controller.abort();
-      } else {
-        changeSpec();
-      }
-    });
-
-    expect(reported.map(({ diagnostics }) => diagnostics.map(({ severity }) => severity))).toEqual([
-      ['note'],
-      [],
-    ]);
-    expect(reported[0]?.diagnostics[0]?.message).toContain('`stainlex build` leaves it out');
   });
 
   async function failureOf(error: DomainException | null): Promise<DomainException> {

@@ -32,7 +32,7 @@ export class ConformanceReporterService {
    * @param exitCode - the exit code the run ends with; the JSON result's `isFailing` is whether it
    *   is `1`.
    * @remarks
-   * The pretty summary is `N passed, M failed; rows covered k/12`, where `k` counts the audited
+   * The pretty summary is `N passed, M failed; rows covered k/13`, where `k` counts the audited
    * rows with a passing result in this run. The `UNCOVERED <row>` lines, which name the rows an
    * unfiltered run fails on, are not pinned by the plan (unconfirmed form).
    */
@@ -84,7 +84,7 @@ export class ConformanceReporterService {
   }
 
   /**
-   * `N passed, M failed; rows covered k/12`, where a `divergence` counts as passed and `k` counts the
+   * `N passed, M failed; rows covered k/13`, where a `divergence` counts as passed and `k` counts the
    * audited rows with a passing result; `, E excepted` follows `M failed` only when a result is
    * `notApplicable` or `notWritten`.
    */

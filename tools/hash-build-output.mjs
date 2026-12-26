@@ -24,9 +24,9 @@
 //          in this repository; a relative path is resolved from the current directory)
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
@@ -113,14 +113,28 @@ ${init.stdout}${init.stderr}`);
     }
   }
 
+  if (fixture.specDirectory !== undefined) {
+    const specName = basename(fixture.specDirectory);
+    cpSync(fixture.specDirectory, join(workingDirectory, '../../openapi', specName), {
+      recursive: true,
+    });
+  }
+
   if (fixture.target === 'postman') {
     return buildTreeManifest(generatePostmanFixture(cliPath, fixture, workingDirectory));
   }
+  const targets = [...fixture.dependencyTargets, fixture.target];
   const run = runCli(
-    ['build', '--target', fixture.target, '--skip-tests', '--format', 'json'],
+    [
+      'build',
+      ...targets.flatMap((target) => ['--target', target]),
+      '--skip-tests',
+      '--format',
+      'json',
+    ],
     workingDirectory,
   );
-  const outputPath = requireWrittenOutputPath(fixture.name, {
+  const outputPath = requireWrittenOutputPath(fixture.name, targets, {
     status: run.status,
     signal: run.signal,
     errorMessage: run.error?.message ?? null,

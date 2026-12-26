@@ -38,24 +38,43 @@ export function renderBuildOutcomeLines(outcome: IBuildOutcome): string[] {
 /**
  * One written target. Only a target whose lint and test steps passed is written; a target whose
  * checks could not run says why (`not checked (uv was not found)`, H-17 (a)), and one whose writer
- * declares no check command says that none ran, never that they passed. A target committed under
+ * declares no check command says that none ran, never that they passed. Under `--skip-tests` only lint passed. A target with
+ * a check of its own, such as the docs site, says what that looked at. A target committed under
  * `build --integrate` names the branch it was committed onto.
  *
  * @param writtenTarget - the target written.
  * @returns its line.
  */
 function renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-  const { uncheckedReason } = writtenTarget;
+  const { checkedSummary, uncheckedReason } = writtenTarget;
   let checks = 'no lint or test command was run for this target';
   if (uncheckedReason !== null) {
     checks = `not checked (${uncheckedReason})`;
+  } else if (checkedSummary !== undefined) {
+    checks = checkedSummary;
   } else if (writtenTarget.hasCheckCommands) {
-    checks = 'lint and tests passed';
+    checks = renderPassedSteps(writtenTarget);
   }
   if (writtenTarget.committedBranch !== undefined) {
     return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
   }
   return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
+}
+
+/**
+ * Says which steps of a checked target passed. When the check of the package beside the SDK, such as the MCP server, did
+ * not pass, the line says so and claims the steps for the SDK alone (R93).
+ *
+ * @param writtenTarget - the target, whose check commands ran.
+ * @returns the text, without a full stop.
+ */
+function renderPassedSteps({ areTestsSkipped, packageCheckNote }: IWrittenTarget): string {
+  if (packageCheckNote === undefined) {
+    return areTestsSkipped === true ? 'lint passed, tests not run' : 'lint and tests passed';
+  }
+  return areTestsSkipped === true
+    ? `the SDK passed its lint, its tests were not run, and ${packageCheckNote}`
+    : `the SDK passed its lint and its tests, but ${packageCheckNote}`;
 }
 
 /**

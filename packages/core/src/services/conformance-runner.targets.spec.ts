@@ -13,6 +13,7 @@ import { type IConformanceDriver, singleConformanceBuildVariants } from '@stainl
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
+import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -197,6 +198,35 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
 
     expect(report.results.map(({ outcome }) => outcome)).toEqual([ScenarioOutcomeKind.notWritten]);
     expect(report.isFailing).toBe(false);
+  });
+
+  it('a NotYetHonoured error on mcp_server fails the fixture, as on any key (M9 task 740)', async () => {
+    const { parts } = createParts([mcpDriver]);
+    const diagnostic: IDiagnostic = {
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: 'not honoured yet',
+      location: {
+        spec: null,
+        config: {
+          file: 'stainlex.yml',
+          line: 1,
+          column: 1,
+          keyPath: 'targets.typescript.options.mcp_server',
+        },
+        surface: null,
+      },
+      target: null,
+      fix: null,
+    };
+    const outcome = { ...passingOutcome, isFailing: true, diagnostics: [diagnostic] };
+    const run = new ConformanceRunnerService({
+      ...parts,
+      buildWithModel: (): ReturnType<IConformanceRunnerParts['buildWithModel']> =>
+        Promise.resolve({ outcome, model }),
+    }).run({ ...request, scenarioPatterns: ['*'], target: 'mcp' });
+
+    await expect(run).rejects.toBeInstanceOf(ConformanceFixtureBuildException);
   });
 
   it('refuses an unknown dependency variant', async () => {

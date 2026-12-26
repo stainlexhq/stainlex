@@ -1,0 +1,18 @@
+organization: { name: conformance }
+environments: { production: https://api.conformance.invalid }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: CONFORMANCE_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      list: get /accounts
+targets:
+  typescript:
+    package_name: conformance-mcp-oauth
+    options:
+      mcp_server:
+        oauth_resource_metadata:
+          authorization_servers: [https://auth.conformance.invalid]
+          scopes_supported: [accounts:read]

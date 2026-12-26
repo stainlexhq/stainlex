@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 import {
   type IConfigDocument,
   type IConfigModule,
+  type IGithubPublishConfig,
   type IReleaseAssetConfig,
   type ISkippableTargetConfig,
   findTargetsNamingRepository,
@@ -111,15 +112,38 @@ export class ReleaseTargetService {
     config: IStainlessConfig,
   ): Omit<IReleaseTarget, 'suppressionRules'> {
     const { release = {}, github = {} } = target.publish ?? {};
-    const { release_assets: assets = [] } = github;
     return {
       name,
       releaseBranch: resolveReleaseBranch(config.targets, name, config.organization.github_org),
       prerelease: release.prerelease ?? false,
-      assets: assets.map((entry) => this.toAssetSource(entry)),
+      assets: this.listAssets(name, github.release_assets, config),
       reviewers: config.codeflow?.reviewers ?? [],
       ...this.readCliSettings(name, config),
     };
+  }
+
+  /**
+   * Lists the files to attach: the target's own, then those its MCP server's `publish.github.release_assets` names
+   * (F31, D198), because one release ships both packages. A name the target already uses is attached once.
+   */
+  private listAssets(
+    name: string,
+    entries: IGithubPublishConfig['release_assets'] = [],
+    config: IStainlessConfig,
+  ): IReleaseAssetSource[] {
+    const mcpEntries = name === 'typescript' ? this.listMcpAssetEntries(config) : [];
+    const assets = [...entries, ...mcpEntries].map((entry) => this.toAssetSource(entry));
+    return assets.filter(
+      (asset, index) => assets.findIndex((other) => other.name === asset.name) === index,
+    );
+  }
+
+  /** The entries under the MCP server's own `publish.github.release_assets`. */
+  private listMcpAssetEntries({
+    targets,
+  }: IStainlessConfig): ReadonlyArray<string | IReleaseAssetConfig> {
+    const mcpServer = targets?.typescript?.options?.mcp_server;
+    return typeof mcpServer === 'object' ? (mcpServer.publish?.github?.release_assets ?? []) : [];
   }
 
   /** What only a CLI's release and its Go SDK's read (M10 task 833). */

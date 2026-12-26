@@ -39,6 +39,7 @@ import { fillCheckPaths } from './fill-check-paths.function.js';
 import { readGoImportPath } from './go-import-path.function.js';
 import type { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { listSdkCheckCommands } from './list-sdk-check-commands.function.js';
 import { listTreeModuleNames } from './tree-module-names.function.js';
 
 /** The name prefix of the directory a vetting check's check-only configs are written to. */
@@ -173,7 +174,8 @@ export class IntegratedTreeCheckService {
           return notTypeCheckedOutcome;
         }
         const vettingCheck =
-          checksByTarget.get(writer.target) ?? this.selectCheck(writer, isOffline, collector);
+          checksByTarget.get(writer.target) ??
+          this.selectCheck(writer, model, isOffline, collector);
         checksByTarget.set(writer.target, vettingCheck);
         return this.runCheck(
           { model, writer, resolveDependencyOutputPath },
@@ -383,6 +385,7 @@ export class IntegratedTreeCheckService {
    * so a verdict never depends on the machine), else its writer's lint step.
    *
    * @param writer - the target's writer.
+   * @param model - the SDK model the run built.
    * @param isOffline - whether the pinned pyright may not be installed.
    * @param collector - receives the Warning of a pinned pyright that could not be installed online.
    * @returns the check.
@@ -392,11 +395,12 @@ export class IntegratedTreeCheckService {
    */
   private async selectCheck(
     writer: ISdkTargetWriter,
+    model: ISdkModel,
     isOffline: boolean,
     collector: DiagnosticCollector,
   ): Promise<IVettingCheck> {
     const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
-    const lintCommand = writer.checkCommands.find(({ step }) => step === TargetCheckStep.lint);
+    const [lintCommand] = listSdkCheckCommands(writer, model, TargetCheckStep.lint);
     if (lintCommand !== undefined && commands.length === 0) {
       return { command: lintCommand, isRunInTree: false };
     }

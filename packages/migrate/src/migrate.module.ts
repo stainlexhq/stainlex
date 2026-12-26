@@ -44,6 +44,7 @@ import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { PreMigrationConfigService } from './services/pre-migration-config.service.js';
 import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
+import { NewTargetSetupService } from './services/new-target-setup.service.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
@@ -141,6 +142,7 @@ function createPinningService(
       new StainlessConfigDerivationService(
         new MigrationRewriteService(new YamlEditService()),
         new StainlessFileScanService(),
+        new NewTargetSetupService(new YamlSourceService(), new YamlEditService()),
       ),
     ),
   });

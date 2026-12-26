@@ -295,6 +295,41 @@ describe('ConformanceRunnerService, per-target exceptions (M5 task 401)', () => 
     expect(report.isFailing).toBe(false);
   });
 
+  it('an unfiltered run whose every scenario is excepted has checked nothing, so no row is excused and it fails', async () => {
+    const parts = createParts(
+      auditedContractRows.map((row) =>
+        createExceptedScenario(`${row}-1`, 'basic', TargetExceptionKind.notApplicable, row),
+      ),
+    );
+
+    const report = await new ConformanceRunnerService(parts).run(unfilteredRequest);
+
+    expect(report.exceptedRows).toEqual([]);
+    expect(report.uncoveredRows).toEqual(auditedContractRows);
+    expect(report.isFailing).toBe(true);
+  });
+
+  it('a target that runs one row alone passes while that row does, and fails without its scenarios', async () => {
+    const otherRows = auditedContractRows.filter((row) => row !== ContractRow.mcp);
+    const others = otherRows.map((row) =>
+      createExceptedScenario(`${row}-1`, 'basic', TargetExceptionKind.notApplicable, row),
+    );
+    const own = createLoadedScenario('mcp-1', 'basic', ContractRow.mcp);
+
+    const covered = await new ConformanceRunnerService(createParts([...others, own])).run(
+      unfilteredRequest,
+    );
+    const missing = await new ConformanceRunnerService(createParts(others)).run(unfilteredRequest);
+
+    expect(covered).toMatchObject({
+      uncoveredRows: [],
+      exceptedRows: otherRows,
+      isFailing: false,
+    });
+    expect(missing.uncoveredRows).toContain(ContractRow.mcp);
+    expect(missing.isFailing).toBe(true);
+  });
+
   it('buildVariant exception applies to that variant only', async () => {
     const runScenario = vi.fn((loaded: ILoadedScenario) => Promise.resolve(toPassedResult(loaded)));
     const v1Only = createExceptedScenario(

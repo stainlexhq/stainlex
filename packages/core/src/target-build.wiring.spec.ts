@@ -2,16 +2,19 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { isSdkTargetWriter, TargetReleaseState } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { buildAcmeSdkModel } from './services/acme-model.spec-support.js';
 import { createTargetModules } from './target-build.wiring.js';
 
 /**
- * The composition root's target registry: the docs site joins it as a preview target with no
- * language profile (M20 task 1546).
+ * The composition root's target registry: the docs site and the OpenAPI document are shipped targets with no
+ * language profile (M20 tasks 1546, 1556 and 1568).
  */
+const model = await buildAcmeSdkModel();
+
 describe('createTargetModules', () => {
   const { writers, shippedWriters, drivers } = createTargetModules(new ModelNamingService());
 
-  it('registers the docs target as preview', () => {
+  it('ships the docs target', () => {
     const docsWriter = writers.find(({ target }) => target === 'docs');
 
     expect(writers.map(({ target }) => target)).toEqual([
@@ -23,25 +26,31 @@ describe('createTargetModules', () => {
       'openapi',
     ]);
     expect(docsWriter).toMatchObject({
-      releaseState: TargetReleaseState.preview,
+      releaseState: TargetReleaseState.shipped,
       ownedPaths: ['src/stainlex/'],
-      checkCommands: [],
     });
+    expect(docsWriter?.resolveCheckCommands(model)).toEqual([]);
     expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
-    expect(shippedWriters.map(({ target }) => target)).not.toContain('docs');
-    expect(drivers).toHaveLength(4);
+    expect(shippedWriters.map(({ target }) => target)).toContain('docs');
+    expect(drivers.map(({ target }) => target)).toEqual([
+      'typescript',
+      'python',
+      'go',
+      'cli',
+      'mcp',
+    ]);
   });
 
-  it('registers the openapi target as preview, owning its whole output', () => {
+  it('ships the openapi target, owning its whole output', () => {
     const openApiWriter = writers.find(({ target }) => target === 'openapi');
 
     expect(openApiWriter).toMatchObject({
-      releaseState: TargetReleaseState.preview,
+      releaseState: TargetReleaseState.shipped,
       ownedPaths: null,
-      checkCommands: [],
     });
+    expect(openApiWriter?.resolveCheckCommands(model)).toEqual([]);
     expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
-    expect(shippedWriters.map(({ target }) => target)).not.toContain('openapi');
+    expect(shippedWriters.map(({ target }) => target)).toContain('openapi');
   });
 
   it.each(writers.filter(isSdkTargetWriter).map((writer) => [writer.target, writer] as const))(

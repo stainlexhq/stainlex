@@ -13,6 +13,8 @@ export interface IStainlessWorkspaceRequest {
   startDirectory: string;
   /** Where the config discovery must find ends up, absolute. */
   configPath: string;
+  /** That config's text after the import, whose targets the file gives output paths. */
+  configText: string;
   /**
    * Whether a new pointer may be written when there is no Stainless workspace file and discovery
    * would not find the config. `false` for several per-project configs, which, as with Stainless,

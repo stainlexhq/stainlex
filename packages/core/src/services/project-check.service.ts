@@ -4,7 +4,7 @@ import {
   type IProjectCheck,
   type IProjectCheckResult,
   type IProjectCommand,
-  ToolchainKind,
+  type ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import { projectCheckEnvironment } from '../constants/project-check.constant.js';
@@ -13,13 +13,10 @@ import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.ex
 import type { IProjectCheckParts } from '../interfaces/i-project-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
-import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
+import { resolveToolInvocation } from './resolve-tool-invocation.function.js';
 
 /** How much of a command's output is kept: far above any build log. */
 const outputLimitChars = 8_000_000;
-
-/** A program that is a Node script, as npm's CLI and a package manager's own entry file are. */
-const nodeScriptPattern = /\.[cm]?js$/i;
 
 /**
  * Runs the check of a target that is part of the user's own project (`ITargetWriter.projectCheck`, M20
@@ -63,6 +60,7 @@ export class ProjectCheckService {
     return {
       outcome: isFailed ? TargetCheckOutcome.failed : TargetCheckOutcome.passed,
       uncheckedReason: null,
+      ...(result.checkedSummary === undefined ? {} : { checkedSummary: result.checkedSummary }),
     };
   }
 
@@ -108,24 +106,13 @@ export class ProjectCheckService {
     { toolchain, args, environment }: IProjectCommand,
   ): Promise<IChildProcessOutcome> {
     return this.parts.processRunner.run({
-      ...this.resolveInvocation(toolchain, args),
+      ...resolveToolInvocation(this.parts.toolchain, toolchain, args),
       cwd: projectPath,
       environment: { ...projectCheckEnvironment, ...environment },
       timeoutMs: this.parts.timeoutMs,
       outputLimitChars,
       isEnvironmentIsolated: false,
     });
-  }
-
-  /** Works out what to start: Node with the script for a Node script, else the program itself. */
-  private resolveInvocation(kind: ToolchainKind, args: readonly string[]): IToolInvocation {
-    const program = this.parts.toolchain.resolve(kind);
-    return nodeScriptPattern.test(program)
-      ? {
-          command: this.parts.toolchain.resolve(ToolchainKind.nodePackage),
-          args: [program, ...args],
-        }
-      : { command: program, args };
   }
 
   private findToolchain(kind: ToolchainKind): string | null {

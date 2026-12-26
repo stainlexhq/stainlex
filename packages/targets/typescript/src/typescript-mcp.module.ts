@@ -1,6 +1,9 @@
 import { DocsSearchService } from '@stainlex/writer-kit';
 
-import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js';
+import {
+  mcpServerTemplates,
+  mcpWorkerTemplates,
+} from './constants/mcp-server-templates.constant.js';
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
 import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpCallerSettingsService } from './services/mcp-caller-settings.service.js';
@@ -19,6 +22,9 @@ import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js'
 import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
 import { McpToolNamingService } from './services/mcp-tool-naming.service.js';
+import { McpWorkerFilesService } from './services/mcp-worker-files.service.js';
+import { McpWorkerReadmeService } from './services/mcp-worker-readme.service.js';
+import { McpWorkerSettingsService } from './services/mcp-worker-settings.service.js';
 
 /**
  * Builds the service that writes the MCP package's README and the SDK README's MCP section (F31, D197).
@@ -44,14 +50,15 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     parts.typeScriptNamingService,
     mcpNamingService,
   );
+  const mcpServerFileService = new McpServerFileService(
+    parts.typeScriptNamingService,
+    mcpNamingService,
+    mcpCallerSettingsService,
+  );
   const sourceFiles = [
     new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
     new McpCodeToolFileService(parts.typeScriptNamingService),
-    new McpServerFileService(
-      parts.typeScriptNamingService,
-      mcpNamingService,
-      mcpCallerSettingsService,
-    ),
+    mcpServerFileService,
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
   const endpointToolsFileService = new McpEndpointToolsFileService(
@@ -60,6 +67,11 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     new McpToolNamingService(),
     new McpInputSchemaService(),
   );
+  const docsSearchFileService = new McpDocsSearchFileService(new DocsSearchService());
+  const mcpWorkerSettingsService = new McpWorkerSettingsService(
+    parts.typeScriptNamingService,
+    mcpCallerSettingsService,
+  );
   return new McpServerWriterService(
     [
       new McpPackageFilesService(sourceFiles, mcpNamingService),
@@ -67,15 +79,23 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
       new McpRegistryFileService(mcpNamingService),
       createMcpReadmeService(),
       ...sourceFiles,
-      new McpDocsSearchFileService(new DocsSearchService()),
+      docsSearchFileService,
       endpointToolsFileService,
+      new McpWorkerFilesService(
+        new McpRuntimeFilesService(mcpWorkerTemplates, mcpNamingService),
+        docsSearchFileService,
+        mcpWorkerSettingsService,
+        new McpWorkerReadmeService(mcpWorkerSettingsService, mcpNamingService),
+      ),
     ],
     parts.fileHeaderService,
     parts.formatter,
     [
+      mcpServerFileService,
       mcpCallerSettingsService,
       new McpExposureWarningService(parts.resourceLayoutService),
       endpointToolsFileService,
+      mcpWorkerSettingsService,
     ],
   );
 }

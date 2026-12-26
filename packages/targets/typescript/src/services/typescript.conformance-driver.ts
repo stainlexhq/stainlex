@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -47,23 +46,12 @@ import type { IBuildPackageJson } from '../interfaces/i-build-package-json.js';
 import type { IDriverTsconfig } from '../interfaces/i-driver-tsconfig.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { MemberExclusionService } from './member-exclusion.service.js';
+import { readConformanceTemplate } from './read-conformance-template.function.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** `conformance/src/`, the driver template, resolved the same way from `src/services/` and `dist/services/`. */
 const defaultTemplateDirectory = fileURLToPath(new URL('../../conformance/src/', import.meta.url));
-
-/** The template's sources: only TypeScript files ship, so no stray config or note reaches a fixture. */
-const templateSourceSuffix = '.ts';
-
-/** The template's own unit tests. They test the template here and never ship. */
-const templateSpecSuffix = '.spec.ts';
-
-/**
- * The template's type drift check against the generator packages, with its own tsconfig. It runs in
- * this repository only and never ships.
- */
-const mirroredTypesDirectory = 'mirrored-types/';
 
 /** The SDK source folder a WebSocket entry's module path is relative to, stripped from the file path. */
 const sdkSourcePrefixPattern = /^src\//;
@@ -229,8 +217,17 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       { path: 'build/package.json', content: this.toJson(buildPackageJson) },
       { path: 'conformance/name-map.json', content: this.toJson(this.buildNameMap(model)) },
       { path: driverTsconfigPath, content: this.toJson(driverTsconfig) },
-      ...this.readTemplateFiles(),
+      ...this.listTemplateFiles(),
     ].sort((first, second) => (first.path < second.path ? -1 : 1));
+  }
+
+  /**
+   * Lists the driver template's shipped files, which the MCP driver's template builds on (M9 task 762).
+   *
+   * @returns the files at `conformance/src/<path inside the template>`, LF only.
+   */
+  listTemplateFiles(): readonly IOutputFile[] {
+    return readConformanceTemplate(this.templateDirectory, 'conformance/src');
   }
 
   /** {@inheritDoc IConformanceDriver.runCommand} */
@@ -389,30 +386,6 @@ export class TypeScriptConformanceDriver implements IConformanceDriver {
       webSocketEntry: null,
       browserWebSocketEntry: null,
     };
-  }
-
-  /**
-   * Reads the driver template's shipped files: every `.ts` file under the template directory except
-   * its specs and `mirrored-types/`.
-   *
-   * @returns the files at `conformance/src/<path inside the template>`, LF only.
-   */
-  private readTemplateFiles(): IOutputFile[] {
-    return readdirSync(this.templateDirectory, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) =>
-        relative(this.templateDirectory, join(entry.parentPath, entry.name)).split(sep).join('/'),
-      )
-      .filter(
-        (path) =>
-          path.endsWith(templateSourceSuffix) &&
-          !path.endsWith(templateSpecSuffix) &&
-          !path.startsWith(mirroredTypesDirectory),
-      )
-      .map((path) => ({
-        path: `conformance/src/${path}`,
-        content: readFileSync(join(this.templateDirectory, path), 'utf8').replace(/\r\n/g, '\n'),
-      }));
   }
 
   /**

@@ -25,7 +25,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- The docs target is a preview: `build` leaves it out for now, and this command builds no other target.
+- It builds the docs target only. `build` writes and checks the site together with your other targets.
 - It needs two entries: `docs: {}` under `targets` in the config, and `targets.docs.output_path` in the workspace file, `.stainlex/workspace.json`. It writes the site there and serves it with the site's own Astro.
 - The first run writes a whole Astro project. After that, only `src/stainlex/` is written again; every other file is yours.
 - The site's packages must be installed once. When they are not, the command writes the site, says what to run, and exits 1. It never installs anything and never uses the network itself.
@@ -37,7 +37,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It starts Astro directly, so a `dev` script of your own in `package.json` is not used.
 - It runs until you press Ctrl+C or close the terminal, and stops the dev server with it.
 - When a file in `src/stainlex/` was edited, it refuses to start, exits 2 and names the file.
-- A method that an SDK leaves out with `skip` keeps its page, which says so. An SDK target that stainlex cannot write has no pages, and this command does not say so: run `stainlex lint` to see why.
+- A method that an SDK leaves out with `skip` keeps its page, which says so. A method that stainlex cannot write in one language yet is left out of that language alone. Only an SDK whose client or package cannot be written has no pages. One `Unsupported/Skipped` Warning per language says what is missing.
 - Without `targets.docs`, or without its `output_path`, it exits 2 and shows what to add.
 - It refuses `--format json`.
 

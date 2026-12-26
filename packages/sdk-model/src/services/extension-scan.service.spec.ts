@@ -9,7 +9,6 @@ import {
   KeyOwnershipRegistryService,
   keyOwnership,
   KeyPathService,
-  partlyHonouredKeys,
   publishedSpecKeys,
   undocumentedEffectKeys,
   UnhonouredKeyReportService,
@@ -50,7 +49,6 @@ const unhonouredKeyReportService = new UnhonouredKeyReportService(
   keyPathService,
   {
     honouredKeys,
-    partlyHonouredKeys,
     undocumentedEffectKeys,
     publishedSpecKeys,
     documentedDefaultKeys,

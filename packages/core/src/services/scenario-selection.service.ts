@@ -79,10 +79,18 @@ export class ScenarioSelectionService {
    * The audited rows whose every result is excepted for the target, in `ContractRow` order (M5 task
    * 401): they have at least one result, and each is `notApplicable` or `notWritten`.
    *
+   * @remarks
+   * None when no audited row is covered: a run that checked nothing excuses nothing, so an exception that is too wide
+   * cannot make it pass.
+   *
    * @param results - the run's results.
    * @returns those rows of `auditedContractRows`.
    */
   listExceptedRows(results: readonly IScenarioResult[]): ContractRow[] {
+    const coveredRows = this.listCoveredRows(results);
+    if (!auditedContractRows.some((row) => coveredRows.has(row))) {
+      return [];
+    }
     return auditedContractRows.filter((row) => {
       const rowResults = results.filter((result) => result.row === row);
       return (

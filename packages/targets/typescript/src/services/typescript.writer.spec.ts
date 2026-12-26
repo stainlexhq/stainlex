@@ -287,7 +287,7 @@ describe('TypeScriptWriter', () => {
   });
 
   it('declares tsc as the lint step and jest as the test step, as package bin specifiers, with jest held to its default worker count, capped at 4', () => {
-    expect(typeScriptWriter.checkCommands).toEqual([
+    expect(typeScriptWriter.resolveCheckCommands(model)).toEqual([
       {
         step: TargetCheckStep.lint,
         command: 'typescript/bin/tsc',

@@ -11,7 +11,6 @@ import {
   checkEnvironmentKeyLength,
   checkEnvironmentMarkerName,
   checkEnvironmentOfflineHint,
-  checkEnvironmentOutputLimitChars,
   checkVenvFolder,
   checkVenvPythonPath,
   conformanceLinkName,
@@ -19,6 +18,7 @@ import {
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
 import { acquireCheckEnvironmentLock } from './check-environment-lock.function.js';
+import { runInstallStep } from './run-install-step.function.js';
 import { parseUvPythonList } from './uv-python-list.function.js';
 
 /** A `requirements-dev.lock` pin line: a normalised name, then `==`. */
@@ -300,24 +300,6 @@ export class PythonVenvService {
     args: readonly string[],
     cwd: string,
   ): Promise<IChildProcessOutcome> {
-    const outcome = await this.parts.processRunner.run({
-      command,
-      args,
-      cwd,
-      environment: {},
-      timeoutMs: this.parts.timeoutMs,
-      outputLimitChars: checkEnvironmentOutputLimitChars,
-      isEnvironmentIsolated: false,
-    });
-    if (outcome.exitCode === 0 && !outcome.timedOut) {
-      return outcome;
-    }
-    const ending =
-      outcome.spawnError ??
-      (outcome.timedOut ? 'timed out' : `exited with code ${String(outcome.exitCode)}`);
-    throw new CheckEnvironmentUnavailableException(
-      `${checkEnvironmentInstallFailedReason}: ${label} ${ending}\n${outcome.output.replace(/\r\n?/gu, '\n').trim()}`,
-      false,
-    );
+    return runInstallStep(this.parts, { label, command, args, cwd });
   }
 }

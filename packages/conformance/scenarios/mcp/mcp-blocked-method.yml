@@ -1,0 +1,16 @@
+fixture: mcp
+description: Code that names a method --code-blocked-methods matches is refused by that name, before any program is started.
+client:
+  env: { CONFORMANCE_API_KEY: test-key }
+  captureLogs: true
+  mcpServerOptions: ['--code-blocked-methods=^accounts\.create$']
+routes: []
+calls: [{ target: accounts.create, args: { name: Jane }, mode: await }]
+expect:
+  requests: []
+  outcomes:
+    - error:
+        kind: client
+        message: { pattern: 'was not run.*does not let code call client\.accounts\.create\b' }
+  logs: { absent: ['conformance: the server started'] }
+divergences: []

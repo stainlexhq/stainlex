@@ -28,11 +28,16 @@ export interface ITargetWriter {
    * `build`, `lint` and `watch`; a preview one is built only for its own conformance run.
    */
   readonly releaseState: TargetReleaseState;
-  /** The commands that lint and test this target's output, run by the check runner in order. */
-  readonly checkCommands: readonly ITargetCheckCommand[];
+  /**
+   * Lists the commands that lint and test this target's output, run by the check runner in order.
+   *
+   * @param model - the SDK model the output was written from, because what there is to check can depend on it.
+   * @returns the commands; none for a target with a `projectCheck` or nothing to check.
+   */
+  resolveCheckCommands(model: ISdkModel): readonly ITargetCheckCommand[];
   /**
    * The check of a target that is part of the user's own project, whose commands depend on it (M20 task
-   * 1553). It replaces `checkCommands`. Absent for every other target.
+   * 1553). It replaces `resolveCheckCommands`. Absent for every other target.
    */
   readonly projectCheck?: IProjectCheck;
   /**

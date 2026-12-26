@@ -24,8 +24,14 @@ export interface IDiffSurfaceParts {
   pythonCheckEnvironmentService: Pick<PythonCheckEnvironmentService, 'prepare'>;
   /** The registered writers, whose check commands say which target needs a check environment. */
   writers: readonly ITargetWriter[];
-  /** Each target's type-check commands for the baseline compile check. */
-  checkCommandsByTarget: ReadonlyMap<string, readonly IToolCommand[]>;
+  /**
+   * Lists a target's type-check commands for the baseline compile check.
+   *
+   * @param target - the target.
+   * @param model - the head build's SDK model.
+   * @returns the commands; none for a target that has none.
+   */
+  resolveCheckCommands(target: string, model: ISdkModel): readonly IToolCommand[];
   /**
    * Builds a target's check-only config files for one side's model, or returns `null` when the
    * target has no writer: what the baseline check's type check reads to find its toolchain. Called

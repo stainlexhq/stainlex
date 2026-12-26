@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+
 import type { ITargetOutputPath } from '@stainlex/config';
 import {
   clientResourceName,
@@ -9,6 +11,8 @@ import {
 import { DependencyOutputMissingException } from '../exceptions/dependency-output-missing.exception.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IExcludedMembers } from '../interfaces/i-excluded-members.js';
+import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
+import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import type { ITargetModel } from '../interfaces/i-target-model.js';
 
 /**
@@ -65,7 +69,7 @@ export class DependencyTargetService {
 
   /**
    * Refuses a run that would integrate a target without the one it is built on: the merged CLI is checked against
-   * the Go SDK of the same run.
+   * the Go SDK, which the same run integrates first.
    *
    * @param targets - the targets the run builds.
    * @returns the targets.
@@ -84,20 +88,61 @@ export class DependencyTargetService {
   }
 
   /**
+   * Lists the targets a target is built on.
+   *
+   * @param target - the target.
+   * @returns their names; empty for most targets.
+   */
+  listDependencies(target: string): readonly string[] {
+    return this.targetDependencies.get(target) ?? [];
+  }
+
+  /**
+   * Describes the targets a target is built on, for its checks.
+   *
+   * @param target - the target that is checked.
+   * @param inputs - the targets the run builds, and each target's output path.
+   * @returns the ones this run does not build, whose output is from an earlier run, and how to find the
+   *   output path of any.
+   */
+  describeDependencies(
+    target: string,
+    {
+      enabledTargets,
+      targetOutputPaths,
+    }: Pick<ITargetBuildInputs, 'enabledTargets' | 'targetOutputPaths'>,
+  ): Pick<ITargetCheckRequest, 'earlierDependencies' | 'resolveDependencyOutputPath'> {
+    return {
+      earlierDependencies: this.listDependencies(target).filter(
+        (dependency) => !enabledTargets.includes(dependency),
+      ),
+      resolveDependencyOutputPath: (dependency) =>
+        this.resolveDependencyOutputPath(target, dependency, targetOutputPaths),
+    };
+  }
+
+  /**
    * Finds a dependency's output path, for its dependent's check-only configs.
    *
+   * @param target - the target that is checked, for example `cli`.
    * @param dependency - the dependency's target, for example `go`.
    * @param targetOutputPaths - each target's output path.
    * @returns the dependency's output path.
    * @throws MissingOutputPathException when the dependency has none.
+   * @throws DependencyOutputMissingException when nothing is there, or an empty folder: no run has
+   *   built the dependency yet.
    */
   resolveDependencyOutputPath(
+    target: string,
     dependency: string,
     targetOutputPaths: readonly ITargetOutputPath[],
   ): string {
-    const outputPath = targetOutputPaths.find(({ target }) => target === dependency)?.outputPath;
+    const outputPath = targetOutputPaths.find((path) => path.target === dependency)?.outputPath;
     if (outputPath === undefined) {
       throw new MissingOutputPathException(dependency);
+    }
+    if (!existsSync(outputPath) || readdirSync(outputPath).length === 0) {
+      throw new DependencyOutputMissingException(target, dependency);
     }
     return outputPath;
   }

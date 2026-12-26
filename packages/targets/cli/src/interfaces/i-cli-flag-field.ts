@@ -8,6 +8,7 @@ export type ICliFlagField = Pick<
   IParameterModel,
   | 'cliDataAliases'
   | 'contentMediaType'
+  | 'deprecation'
   | 'description'
   | 'isRequired'
   | 'isSoftRequired'

@@ -30,6 +30,9 @@ const clientLogLevels: Record<LoggingLevel, ClientLogLevel> = {
   emergency: 'error',
 };
 
+/** Where an HTTP caller gives its credentials: in the headers of each request, or on the page of a sign-in. */
+export type CredentialPlace = 'headers' | 'page';
+
 /** Says that the API client cannot be created, and what to do about it. Its message never holds a variable's value. */
 export class ApiClientError extends Error {}
 
@@ -43,12 +46,14 @@ export class ApiClientSource {
    * @param isDebug whether the client logs everything. Otherwise its own environment variable or default decides.
    * @param given the options an HTTP caller gave, by name. They go to this client and nowhere else.
    * @param tokenWatch told how the API answers, when that caller sent a token of its own.
+   * @param credentialPlace where that caller gives its credentials.
    */
   constructor(
     private readonly logger: Logger,
     isDebug: boolean,
     private readonly given?: ReadonlyMap<string, string>,
     readonly tokenWatch?: TokenWatch,
+    private readonly credentialPlace: CredentialPlace = 'headers',
   ) {
     this.logLevel = isDebug ? 'debug' : undefined;
   }
@@ -85,7 +90,8 @@ export class ApiClientSource {
       ({ name, isCredential, variable }) =>
         isSigned && isCredential && !given.has(name) && variable !== null && isSet(variable),
     );
-    checkOptions({ given, withheld, isOverHttp: this.given !== undefined });
+    const place = this.given === undefined ? 'environment' : this.credentialPlace;
+    checkOptions({ given, withheld, place });
     // The client decides what it logs, so this logger lets every line through.
     const logger = this.logger.child({}, { level: 'debug' });
     try {
@@ -124,11 +130,15 @@ interface OptionSources {
   given: ReadonlyMap<string, string>;
   /** The credentials it did not give, which are not taken from the environment either. */
   withheld: readonly ClientOption[];
-  isOverHttp: boolean;
+  /** Where whoever calls gives its credentials. */
+  place: CredentialPlace | 'environment';
 }
 
 /** Refuses options that lack what the client needs, before the client does so in terms of its own code. */
-function checkOptions({ given, withheld, isOverHttp }: OptionSources): void {
+function checkOptions({ given, withheld, place }: OptionSources): void {
+  if (place === 'page') {
+    checkSignIn(given);
+  }
   const ungiven = withheld.flatMap(({ callerHeader, isRequired }) =>
     isRequired ? (callerHeader ?? []) : [],
   );
@@ -146,7 +156,7 @@ function checkOptions({ given, withheld, isOverHttp }: OptionSources): void {
   });
   if (missing.length > 0) {
     throw new ApiClientError(
-      `The API client needs ${missing.join(' and ')}, which this server's environment does not set. ${describeRemedy(missing, isOverHttp)}`,
+      `The API client needs ${missing.join(' and ')}, which this server's environment does not set. ${describeRemedy(missing, place)}`,
     );
   }
   const unsupplied = unsuppliedOptions.filter((name) => !isSettled(name));
@@ -157,12 +167,34 @@ function checkOptions({ given, withheld, isOverHttp }: OptionSources): void {
   }
 }
 
+/** Refuses a sign-in without a credential that the client needs. One that the server's environment has is not used for it. */
+function checkSignIn(given: ReadonlyMap<string, string>): void {
+  const missing = clientOptions
+    .filter(({ name, variable, callerHeader, isRequired }) => {
+      const isNeeded =
+        variable === null ?
+          unsuppliedOptions.includes(name)
+          // One with a default is needed only when the environment sets it, because that value is withheld.
+        : requiredVariables.includes(variable) || isSet(variable);
+      return isRequired && callerHeader !== null && isNeeded && !given.has(name);
+    })
+    .map(({ name }) => name);
+  if (missing.length > 0) {
+    throw new ApiClientError(
+      `The API client needs ${missing.join(' and ')}, which was not given at the sign-in. Remove this server from your assistant, add it again, and fill that in when you sign in again.`,
+    );
+  }
+}
+
 /** Says how the variables that are missing can be given. */
-function describeRemedy(missing: readonly string[], isOverHttp: boolean): string {
+function describeRemedy(missing: readonly string[], place: OptionSources['place']): string {
+  if (place === 'page') {
+    return 'Ask whoever runs the server to set it.';
+  }
   const headers = clientOptions.flatMap(({ variable, callerHeader }) =>
     variable !== null && missing.includes(variable) ? (callerHeader ?? []) : [],
   );
-  if (!isOverHttp) {
+  if (place === 'environment') {
     return 'Set it where the server is configured, usually under "env" in the MCP client\'s settings, then restart the server.';
   }
   return headers.length === 0 ?

@@ -19,8 +19,6 @@ import type { IOpenApiWriterParts } from '../interfaces/i-openapi-writer-parts.j
  * the spec itself, unchanged and decorated.
  *
  * @remarks
- * - Preview until the proof (task 1568), so `build`, `lint` and `watch` do not build it yet
- *   (ruling ON-22).
  * - It reads the spec and the settings from `ISdkModel.openapiPublication`, never the config (R56).
  */
 export class OpenApiWriter implements ITargetWriter {
@@ -28,10 +26,7 @@ export class OpenApiWriter implements ITargetWriter {
   readonly target = openApiTarget;
 
   /** {@inheritDoc ITargetWriter.releaseState} */
-  readonly releaseState = TargetReleaseState.preview;
-
-  /** {@inheritDoc ITargetWriter.checkCommands} None: a published spec has no toolchain. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly releaseState = TargetReleaseState.shipped;
 
   /** {@inheritDoc ITargetWriter.ownedPaths} The whole output path. */
   readonly ownedPaths: readonly string[] | null = null;
@@ -52,6 +47,11 @@ export class OpenApiWriter implements ITargetWriter {
       openapiPublication !== null &&
       this.parts.codeSampleSettingsService.listProviders(openapiPublication).length > 0
     );
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} None: a published spec has no toolchain. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return [];
   }
 
   /**

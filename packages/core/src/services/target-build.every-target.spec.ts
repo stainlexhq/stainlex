@@ -47,6 +47,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
@@ -57,7 +58,7 @@ const stubWriter: ISdkTargetWriter = {
   target: 'stub',
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
-  checkCommands: [],
+  resolveCheckCommands: () => [],
   readmeCheckCommand: null,
   snippetCheckCommand: null,
   buildSnippetCheckFiles: () => [],
@@ -87,6 +88,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     1_000,
   );
   const targetCheckService = new TargetCheckService({
+    checkWorkspaceService: createUnusedCheckWorkspaceService(),
     projectCheckService: createUnusedProjectCheckService(),
     checkCommandRunnerService,
     readmeBlockCheckService: new ReadmeBlockCheckService(
@@ -204,6 +206,17 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       new DiagnosticCollector(diagnosticCatalogue),
     );
   });
+
+  /** The run's sources with a config that enables the CLI and the Go SDK it is built on. */
+  const toDependentSources = (): IBuildSources => {
+    const { modelSource } = buildSources;
+    const targets = { go: { package_name: 'acme' }, cli: {} };
+    return {
+      ...buildSources,
+      enabledTargets: ['go', 'cli'],
+      modelSource: { ...modelSource, config: { ...modelSource.config, targets } },
+    };
+  };
 
   afterAll(() => {
     vi.restoreAllMocks();
@@ -346,7 +359,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
 
     const report = dependentBuildService.reportUnwritableShapes(
       goSkippedModel,
-      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      toDependentSources(),
       new DiagnosticCollector(diagnosticCatalogue),
       false,
     );
@@ -441,7 +454,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const report = dependentBuildService.reportUnwritableShapes(
       buildInputs.model,
-      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      toDependentSources(),
       collector,
       true,
     );

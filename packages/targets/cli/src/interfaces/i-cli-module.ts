@@ -6,7 +6,7 @@ import type { CliWriter } from '../services/cli.writer.js';
  * interface).
  */
 export interface ICliModule {
-  /** The CLI writer, registered as a preview target. */
+  /** The CLI writer. */
   cliWriter: CliWriter;
   /** The CLI's conformance driver, which builds the Go SDK beside the CLI (seam S7). */
   cliConformanceDriver: CliConformanceDriver;

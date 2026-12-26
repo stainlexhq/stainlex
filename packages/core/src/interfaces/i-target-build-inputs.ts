@@ -56,6 +56,12 @@ export interface ITargetBuildInputs {
    */
   isProjectCheckSkipped?: boolean;
   /**
+   * Whether the package a target writes beside its SDK, such as the MCP server, is written and not checked
+   * (`CheckWorkspaceService`, M9 task 765): conformance compiles it itself, and one side of a `diff` is
+   * only read. Absent is `false`.
+   */
+  isWorkspaceCheckSkipped?: boolean;
+  /**
    * Whether `build --offline` is on: each target's check environment is taken only from the cache,
    * and nothing is installed (M18 task 1350).
    */

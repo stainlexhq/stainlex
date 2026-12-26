@@ -41,6 +41,7 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import type { IDriverBuildStaging } from '../interfaces/i-driver-build-staging.js';
 import type { IFixturePreparation } from '../interfaces/i-fixture-preparation.js';
+import { resolveToolInvocation } from './resolve-tool-invocation.function.js';
 
 /**
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
@@ -117,6 +118,7 @@ export class ConformanceFixtureService {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: true,
+      isWorkspaceCheckSkipped: true,
       isIntegrating: false,
       isPushing: false,
       isResuming: false,
@@ -428,11 +430,10 @@ export class ConformanceFixtureService {
   ): Promise<void> {
     const { command, toolchain, args } = prepareCommand;
     // A Node package's bin is resolved from stainlex's own installation; any other toolchain's
-    // executable takes the arguments alone, as a check command's does.
+    // program takes the arguments alone, as a check command's does.
     const binArgs = toolchain === ToolchainKind.nodePackage ? [resolveInstalled(command)] : [];
     const outcome = await this.parts.runChildProcess({
-      command: this.parts.toolchain.resolve(toolchain),
-      args: [...binArgs, ...args],
+      ...resolveToolInvocation(this.parts.toolchain, toolchain, [...binArgs, ...args]),
       cwd: fixtureRoot,
       environment: toToolEnvironment(prepareCommand, this.parts.resolveProcessEnvironment()),
       timeoutMs: this.parts.compileTimeoutMs,

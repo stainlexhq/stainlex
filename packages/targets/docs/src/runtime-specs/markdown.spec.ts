@@ -118,6 +118,65 @@ describe('the trees and examples of a Markdown twin (M20 task 1572)', () => {
   });
 });
 
+/** The petstore with `create` deprecated as the spec says it: `true`, or a message. */
+function deprecateCreate(deprecated: true | string): IDocsSdkJson {
+  const { pets, ...others } = sdk.resources;
+  const create = pets?.methods.create;
+  if (pets === undefined || create === undefined) {
+    throw new Error('the petstore fixture has no pets.create');
+  }
+  const methods = { ...pets.methods, create: { ...create, deprecated } };
+  return { ...sdk, resources: { pets: { ...pets, methods }, ...others } };
+}
+
+describe('the Markdown twin of a deprecated method', () => {
+  const printDeprecated = (deprecated: true | string, path: string): string => {
+    const route = routes.find((candidate) => candidate.path === path);
+    return route === undefined
+      ? ''
+      : printReferencePage(route, buildTwinScope(deprecateCreate(deprecated), route.language));
+  };
+
+  it.each([
+    [true, '**Deprecated.**'],
+    ['Use *adopt*.\n# Not a heading', '**Deprecated.** Use \\*adopt\\*. # Not a heading'],
+  ] as const)('says so after the endpoint: %j', (deprecated, line) => {
+    expect(printDeprecated(deprecated, '/api/python/resources/pets/methods/create')).toContain(
+      `\`GET /pets\`\n\n${line}\n\ncreate summary\n`,
+    );
+  });
+
+  it('is marked in the list of its resource, and no other method is', () => {
+    const text = printDeprecated(true, '/api/resources/pets');
+
+    expect(text).toContain('/methods/create/index.md) (deprecated): create summary\n');
+    expect(text.match(/deprecated/gu)).toHaveLength(1);
+  });
+});
+
+describe('the Markdown twin of an SDK overview', () => {
+  const metadata = {
+    python: { package_title: 'petstore', install: 'pip install petstore', errorClassNames: {} },
+    typescript: { package_title: 'petstore', install: '', errorClassNames: {} },
+  };
+  const printOverview = (path: string): string => {
+    const route = routes.find((candidate) => candidate.path === path);
+    return route === undefined
+      ? ''
+      : printReferencePage(route, buildTwinScope({ ...sdk, metadata }, route.language));
+  };
+
+  it('has the install command of its page', () => {
+    expect(printOverview('/api/python')).toContain(
+      '(Python)\n\n## Installation\n\n```bash\npip install petstore\n```\n\n## Resources\n',
+    );
+  });
+
+  it.each(['/api', '/api/typescript'])('has no such section without one: %s', (path) => {
+    expect(printOverview(path)).toContain(')\n\n## Resources\n');
+  });
+});
+
 describe('printReferencePage', () => {
   it('prints a method page as Markdown with its snippets', () => {
     expect(print('/api/python/resources/pets/methods/create')).toBe(

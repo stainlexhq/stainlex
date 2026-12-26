@@ -244,6 +244,14 @@ function describeLog(loadModule: () => IMcpLoggerModule): void {
   });
 }
 
+/** Loads what reads the command line, and what reads the query of a request. */
+function loadOptions(load: NodeJS.Require): IMcpOptionsModule {
+  return {
+    ...(load('./options.js') as IMcpOptionsModule),
+    ...(load('./tool-selection.js') as Pick<IMcpOptionsModule, 'applyQueryOptions'>),
+  };
+}
+
 /** The tests of what a query may ask of an HTTP server. The module is loaded once the package is installed. */
 function describeQueries(loadModule: () => IMcpOptionsModule): void {
   const read = (...args: string[]): IMcpServerOptions =>
@@ -297,7 +305,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     await buildMcpFixtureSdk(scratchRoot, ', options: { mcp_server: true }');
     await installMcpServer(serverDirectory);
     const load = createRequire(join(serverDirectory, 'dist/index.js'));
-    optionsModule = load('./options.js') as IMcpOptionsModule;
+    optionsModule = loadOptions(load);
     loggerModule = load('./logger.js') as IMcpLoggerModule;
     resolverModule = load('./methods-resolver.js') as IMcpMethodsResolverModule;
   }, testTimeoutMs);
