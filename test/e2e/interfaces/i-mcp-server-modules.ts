@@ -3,9 +3,18 @@
  * cannot be imported: their packages are installed only beside a generated server (stack decisions v8, S21).
  */
 
+/** One filter of the tools for each method, `ToolFilter` in `runtime/mcp-server/src/endpoint-tools.ts`. */
+export interface IMcpToolFilter {
+  readonly kind: string;
+  readonly isExclusion: boolean;
+  readonly values: readonly string[];
+  readonly source: string;
+}
+
 /** The server's options, `ServerOptions` in `runtime/mcp-server/src/options.ts`. */
 export interface IMcpServerOptions {
   readonly tools: readonly string[];
+  readonly toolFilters: readonly IMcpToolFilter[];
   readonly transport: string;
   readonly port: number;
   readonly host: string;

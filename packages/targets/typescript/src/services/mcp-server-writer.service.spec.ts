@@ -98,6 +98,8 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/docs-markdown.ts',
       'packages/mcp-server/src/docs-search-index.ts',
       'packages/mcp-server/src/docs-search-tool.ts',
+      'packages/mcp-server/src/endpoint-limits.ts',
+      'packages/mcp-server/src/endpoint-tools.ts',
       'packages/mcp-server/src/gate-fetch.ts',
       'packages/mcp-server/src/http-guard.ts',
       'packages/mcp-server/src/http-refusal.ts',
@@ -117,6 +119,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/server-settings.ts',
       'packages/mcp-server/src/methods.ts',
       'packages/mcp-server/src/docs-index.json',
+      'packages/mcp-server/src/endpoint-tools.json',
     ]);
   });
 
@@ -150,7 +153,7 @@ describe('McpServerWriterService', () => {
       name: '@acme/$&-mcp',
       bin: { 'mcp-server': 'dist/index.js' },
       // The docs search reads its index and READMEs from `src/` at run time.
-      files: ['dist', 'src/docs-index.json', 'src/readmes'],
+      files: ['dist', 'src/docs-index.json', 'src/endpoint-tools.json', 'src/readmes'],
       dependencies: { acme: 'link:../..' },
       optionalDependencies: { deno: '2.9.9' },
       // Its SDK is a link, so it is `publish/` that is published.

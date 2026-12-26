@@ -36,7 +36,7 @@ const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
  * @remarks
  * - `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
  *   `npx <package>` starts it.
- * - `files` ships `dist` and, from `src/`, the docs index and the READMEs, because the server reads them when
+ * - `files` ships `dist` and, from `src/`, the docs index, the endpoint tools and the READMEs, because the server reads them when
  *   it starts and `tsc` does not copy them.
  * - `dependencies` are the packages the server's sources import, as `mcpServerDependencies` declares them,
  *   and the compiler; the SDK it serves is linked. A package the sources start to import joins the list
@@ -78,7 +78,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       main: 'dist/index.js',
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
-      files: ['dist', 'src/docs-index.json', 'src/readmes'],
+      files: ['dist', 'src/docs-index.json', 'src/endpoint-tools.json', 'src/readmes'],
       scripts: { build: 'bash ./build' },
       dependencies,
       devDependencies: mcpServerDependencies.serverDevelopment,
