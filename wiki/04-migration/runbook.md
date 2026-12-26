@@ -160,6 +160,9 @@ integration. If the spec lives only at a URL, add a scheduled poll instead
 ([publishing handover §4](publishing-handover.md)).
 *Verify:* a no-op spec PR gets a preview comment with an empty SDK diff and installable artefacts.
 
+If an agent's client starts `stl mcp`, replace that entry with the pinned `npx` line of [`stainlex mcp`](../../docs/cli/commands/mcp.md).
+Its tools are the stainlex commands, not the hosted API, so there is nothing to import ([F47](../02-spec/f47-stainlex-mcp.md)).
+
 **20. Make tests independent of Stainless hosts.** Commit the spec into each SDK repo, and confirm that
 `scripts/mock` reads it locally.
 *Verify:* `./scripts/test` passes with networking to Stainless hosts blocked.
