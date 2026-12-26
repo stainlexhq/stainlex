@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -11,8 +13,25 @@ import (
 const minSimilarity = 0.7
 
 func init() {
-	// The library adds this text to its error of an unknown command.
 	cli.SuggestCommand = suggestCommand
+	cli.ShowCommandHelp = showCommandHelp
+}
+
+// showCommandHelp shows the help of the command that name names under parent. The library also calls it for a
+// word that names no command: a command with none under it then took the word as its argument, and shows its
+// own help.
+func showCommandHelp(ctx context.Context, parent *cli.Command, name string) error {
+	if len(parent.Commands) == 0 {
+		return cli.ShowSubcommandHelp(parent)
+	}
+	if slices.ContainsFunc(parent.Commands, func(command *cli.Command) bool { return command.HasName(name) }) {
+		return cli.DefaultShowCommandHelp(ctx, parent, name)
+	}
+	message := fmt.Sprintf("unknown command %q.", name)
+	if suggestion := suggestCommand(parent.Commands, name); suggestion != "" {
+		message += " " + suggestion
+	}
+	return cli.Exit(fmt.Sprintf("%s To list the commands: %s --help", message, parent.FullName()), 3)
 }
 
 // suggestCommand asks whether the user meant the command most like what they typed, or returns an empty text

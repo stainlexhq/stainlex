@@ -61,6 +61,21 @@ const toTypes = (flags: ReadonlyArray<Pick<ICliFlag, 'goType' | 'name'>>): Recor
   Object.fromEntries(flags.map(({ goType, name }) => [name, goType]));
 
 describe('CliFlagMapper (M10 task 807)', () => {
+  it('lists the values the spec allows, and marks a field its object requires (ruling R82)', () => {
+    expect(findFlag('create', 'status').allowedValues).toEqual(['open', 'closed']);
+    expect(findFlag('create', 'zone').allowedValues).toEqual([]);
+    expect(findFlag('create', 'kind').allowedValues).toEqual([]);
+    expect(
+      findFlag('create', 'address')
+        .innerFlags.filter(({ isRequired }) => isRequired)
+        .map(({ name }) => name),
+    ).toEqual(['address.city']);
+    expect(findFlag('upload', 'colors').allowedValues).toEqual(['red', 'blue']);
+    expect(findFlag('upload', 'size').allowedValues).toEqual(['open', 'closed', 'small']);
+    // It takes any text, so a list would be wrong.
+    expect(findFlag('upload', 'model').allowedValues).toEqual([]);
+  });
+
   it('routes path, query, header and body flags to their locations', () => {
     const { body, header, path, query } = CliFlagLocation;
 

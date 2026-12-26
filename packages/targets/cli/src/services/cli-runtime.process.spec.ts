@@ -153,7 +153,11 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 801, ru
         moduleDirectory,
         ['test', '-count=1', './...'],
         readOnlyModules,
-      );
+      ).catch((error: unknown) => {
+        // Its output says which test failed, which the exit code alone does not.
+        const { stdout } = error as { stdout: string };
+        throw new Error(`the runtime's tests failed: ${stdout}`, { cause: error });
+      });
 
       for (const runtimePackage of [
         'internal/requestflag',

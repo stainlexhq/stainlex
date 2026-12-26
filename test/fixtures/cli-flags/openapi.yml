@@ -76,6 +76,9 @@ paths:
                 file: { type: string, format: binary }
                 pages: { type: array, items: { type: string, format: binary } }
                 purpose: { type: string }
+                colors: { type: array, items: { type: string, enum: [red, blue] } }
+                size: { anyOf: [{ $ref: '#/components/schemas/Status' }, { type: string, enum: [closed, small] }] }
+                model: { anyOf: [{ type: string }, { type: string, enum: [fast, slow] }] }
       responses: { '204': { description: Done. } }
   /orders/{id}:
     patch:

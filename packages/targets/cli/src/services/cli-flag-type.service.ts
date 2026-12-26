@@ -99,6 +99,20 @@ export class CliFlagTypeService {
   }
 
   /**
+   * Lists the values the spec gives for a type, or for each element of a list, through the models it names. A
+   * union has them when each of its variants does.
+   *
+   * @param type - the parameter's or property's type.
+   * @param model - the SDK model.
+   * @returns the values as a user types them, each once; empty when the type takes any value.
+   */
+  listAllowedValues(type: TypeReference, model: ISdkModel): string[] {
+    const resolved = this.resolveAlias(type, model);
+    const element = resolved.kind === TypeReferenceKind.array ? resolved.items : resolved;
+    return [...new Set(this.listValues(element, model, []))];
+  }
+
+  /**
    * The Go type of a constant's value.
    *
    * @param value - the value.
@@ -254,6 +268,34 @@ export class CliFlagTypeService {
             this.holdsNull(nonObjectType, model, [...enteredModels, type.name]),
         )
     );
+  }
+
+  /** The values of an enum, a constant, a model of either, or a union of such types; empty for any other type. */
+  private listValues(
+    type: TypeReference,
+    model: ISdkModel,
+    enteredModels: readonly string[],
+  ): string[] {
+    switch (type.kind) {
+      case TypeReferenceKind.enum:
+        return type.members.map(({ value }) => String(value));
+      case TypeReferenceKind.constant:
+        return [String(type.value)];
+      case TypeReferenceKind.union: {
+        const variantValues = type.variants
+          .filter(({ excludedTargets }) => !isExcludedFromCli(excludedTargets))
+          .map((variant) => this.listValues(variant.type, model, enteredModels));
+        return variantValues.every((values) => values.length > 0) ? variantValues.flat() : [];
+      }
+      case TypeReferenceKind.model: {
+        const definition = model.models.find(({ name }) => name === type.name);
+        return !definition?.nonObjectType || enteredModels.includes(type.name)
+          ? []
+          : this.listValues(definition.nonObjectType, model, [...enteredModels, type.name]);
+      }
+      default:
+        return [];
+    }
   }
 
   /** Every property of an object: its own, then its composed models', which may compose others. */

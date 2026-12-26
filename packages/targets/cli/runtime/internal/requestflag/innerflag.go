@@ -24,6 +24,12 @@ type InnerFlag[T FlagValue] struct {
 	InnerField  string   // the API name of the field
 	DataAliases []string // other keys YAML or JSON, piped or typed, may use for the field
 
+	// Required tells help that the object needs the field. Only the API checks it.
+	Required bool
+
+	// AllowedValues are the values the API documents for the field, as Flag.AllowedValues.
+	AllowedValues []string
+
 	// Nullable lets a list be null, as Flag.Nullable does.
 	Nullable bool
 
@@ -58,6 +64,9 @@ func (f *InnerFlag[T]) GetInnerField() string { return f.InnerField }
 
 // GetDataAliases returns the other keys piped data may use for the field.
 func (f *InnerFlag[T]) GetDataAliases() []string { return f.DataAliases }
+
+// GetAllowedValues returns the values the API documents for the field.
+func (f *InnerFlag[T]) GetAllowedValues() []string { return f.AllowedValues }
 
 // valueType returns the type of the field.
 func (f *InnerFlag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
@@ -190,8 +199,15 @@ func (f *InnerFlag[T]) String() string { return cli.FlagStringer(f) }
 // Names returns the flag's name, then its aliases.
 func (f *InnerFlag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
 
-// GetUsage returns the flag's help text.
-func (f *InnerFlag[T]) GetUsage() string { return f.Usage }
+// GetUsage returns the flag's help text, as Flag.GetUsage does. A required field is required in its object
+// only, which the request may leave out.
+func (f *InnerFlag[T]) GetUsage() string {
+	requirement := ""
+	if f.Required && f.OuterFlag != nil {
+		requirement = fmt.Sprintf("(required in --%s)", f.OuterFlag.Names()[0])
+	}
+	return describeUsage(requirement, f.Usage, f.AllowedValues, isSliceType(f.valueType()))
+}
 
 // GetValue returns nothing for help: the value lives on the outer flag.
 func (f *InnerFlag[T]) GetValue() string { return "" }

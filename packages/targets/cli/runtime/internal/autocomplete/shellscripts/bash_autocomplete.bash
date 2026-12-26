@@ -21,11 +21,11 @@ __{{binary}}_complete() {
 	done
 	current=${words[${#words[@]}-1]}
 
-	# Bash replaces only what follows the last ":", so the text before it is left out of each name.
-	typed=
-	if [[ $COMP_WORDBREAKS == *:* && $current == *:* ]]; then
-		typed=${current%:*}:
-	fi
+	# Bash replaces only what follows the last ":" or "=", so the text before it is left out of each name.
+	typed=$current
+	while [[ $typed && ($typed != *[:=] || $COMP_WORDBREAKS != *"${typed: -1}"*) ]]; do
+		typed=${typed%?}
+	done
 
 	{
 		IFS= read -r directive

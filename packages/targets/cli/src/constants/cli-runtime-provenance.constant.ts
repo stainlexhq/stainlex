@@ -150,6 +150,11 @@ export const cliRuntimeProvenance: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.a,
   },
   {
+    path: 'internal/requestflag/usage.go',
+    citation: 'Ruling R82; written from the ruling and its tests alone (R37)',
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'internal/requestflag/yaml.go',
     citation: 'M10 design §3.3 and §3.4; written from the behaviour contract alone (R37)',
     clause: RuntimeAdmissionClause.contract,

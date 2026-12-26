@@ -98,11 +98,11 @@ func findCandidates(root *cli.Command, previous []string, word string) (string, 
 		}
 		index++
 		if index == len(previous) {
-			return completeValue(flag, word), nil
+			return completeValue(flag, "", word)
 		}
 	}
 	if name, value, hasValue := strings.Cut(word, "="); hasValue && strings.HasPrefix(word, "-") {
-		return completeValue(findFlag(lineage, name), value), nil
+		return completeValue(findFlag(lineage, name), name+"=", value)
 	}
 	current := lineage[len(lineage)-1]
 	if children := current.VisibleCommands(); len(children) > 0 && !strings.HasPrefix(word, "-") {
@@ -147,12 +147,23 @@ func takesValue(flag cli.Flag) bool {
 	return !isDocumented || documented.TakesValue()
 }
 
-// completeValue says what completes a flag's value: files, when it is a path or starts with the @ of one.
-func completeValue(flag cli.Flag, value string) string {
+// completeValue finds what completes a flag's value: files, when it is a path or starts with the @ of one, else
+// the flag's allowed values. prefix is the part of the word before the value: empty, or the flag and its `=`.
+func completeValue(flag cli.Flag, prefix string, value string) (string, []candidate) {
 	if strings.HasPrefix(value, "@") || isPath(flag) {
-		return filesAnswer
+		return filesAnswer, nil
 	}
-	return wordsAnswer
+	limited, isLimited := flag.(interface{ GetAllowedValues() []string })
+	if !isLimited || !isCompletable(strings.TrimSuffix(prefix, "="), "") {
+		return wordsAnswer, nil
+	}
+	var found []candidate
+	for _, allowed := range limited.GetAllowedValues() {
+		if allowed != "" && isCompletable(allowed, value) {
+			found = append(found, candidate{name: prefix + allowed})
+		}
+	}
+	return wordsAnswer, found
 }
 
 // isPath tells whether a flag's value is always a file's path.

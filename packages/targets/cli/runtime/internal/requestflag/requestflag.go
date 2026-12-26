@@ -66,6 +66,10 @@ type Flag[T FlagValue] struct {
 	// DataAliases are other keys YAML or JSON, piped or typed, may use for this parameter.
 	DataAliases []string
 
+	// AllowedValues are the values the API documents for the parameter, or for each element of a list. Help
+	// lists them and completion offers them; another value is sent too, for the API to judge.
+	AllowedValues []string
+
 	count      int       // how many times the flag was set
 	hasBeenSet bool      // whether a flag, a source or an inner flag set it
 	applied    bool      // whether PreParse has run
@@ -163,6 +167,9 @@ func (f Flag[T]) IsFileInput() bool { return f.FileInput }
 
 // GetDataAliases returns the other keys piped data may use for the value.
 func (f Flag[T]) GetDataAliases() []string { return f.DataAliases }
+
+// GetAllowedValues returns the values the API documents for the value.
+func (f Flag[T]) GetAllowedValues() []string { return f.AllowedValues }
 
 // valueType returns the type of the flag's value.
 func (f *Flag[T]) valueType() reflect.Type { return reflect.TypeFor[T]() }
@@ -393,8 +400,14 @@ func (f *Flag[T]) TakesValue() bool {
 	return !isKind(reflect.TypeOf(zero), reflect.Bool)
 }
 
-// GetUsage returns the flag's help text.
-func (f *Flag[T]) GetUsage() string { return f.Usage }
+// GetUsage returns the flag's help text: whether it is required, what it is, and its allowed values.
+func (f *Flag[T]) GetUsage() string {
+	requirement := ""
+	if f.IsRequiredAsFlagOrStdin() {
+		requirement = "(required)"
+	}
+	return describeUsage(requirement, f.Usage, f.AllowedValues, isSliceType(f.valueType()))
+}
 
 // GetDefaultText returns the default shown in help.
 func (f *Flag[T]) GetDefaultText() string { return f.DefaultText }

@@ -241,6 +241,33 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(stdout).not.toContain('(default');
     });
 
+    it('marks required flags and lists allowed values, in help, the man page and completion (R82)', async () => {
+      const cli = requireCli();
+      const create = (await cli.run(['orders', 'create', '--help'])).stdout;
+      expect(create).toMatch(/--name string +\(required\) /u);
+      expect(create).toMatch(/--address\.city string +\(required in --address\) /u);
+      expect(create).not.toMatch(/--address\.street string +\(required/u);
+      const values = '(each one of: open, paid)';
+      expect((await cli.run(['orders', 'list', '--help'])).stdout).toContain(values);
+
+      const manDirectory = join(cli.directory, 'man-r82');
+      await cli.run(['@manpages', '--text', '-o', manDirectory]);
+      const page = readFileSync(join(manDirectory, 'man1/acme.1'), 'utf8');
+      expect(page).toContain(values);
+      expect(page).toContain('(required in --address)');
+
+      const complete = async (...words: readonly string[]): Promise<string> =>
+        (await cli.run(['__complete', 'orders', ...words])).stdout;
+      expect(await complete('list', '--status', '')).toBe('words
+open	
+paid	
+');
+      expect(await complete('list', '--status=p')).toBe('words
+--status=paid	
+');
+      expect(await complete('create', '--name')).toContain('--name	(required) ');
+    });
+
     it('fills the first path parameter from a positional argument', async () => {
       await run('orders', 'delete', 'o9');
       expect(received.at(-1)?.target).toBe('DELETE /orders/o9');

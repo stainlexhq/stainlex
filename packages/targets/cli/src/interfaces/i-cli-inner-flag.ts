@@ -9,6 +9,10 @@ export interface ICliInnerFlag {
   goType: string;
   /** Whether `null` is a value of its list itself; a nullable single value has a pointer type instead. */
   isNullableList: boolean;
+  /** Whether the request requires it, from the flag or from piped data; for an inner flag, whether its object does. */
+  isRequired: boolean;
+  /** The values the spec lists for it, or for each element of a list; empty when it takes any. */
+  allowedValues: readonly string[];
   /** Its help text. */
   usage: string;
   /** The name its value is sent as: a parameter's, or the field's of the outer object. */

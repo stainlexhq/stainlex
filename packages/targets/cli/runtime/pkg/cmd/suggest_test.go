@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -14,12 +15,12 @@ func TestSuggestCommand(t *testing.T) {
 		args []string
 		want string
 	}{
-		"a command":             {[]string{"stroe:order"}, `No help topic for 'stroe:order'. Did you mean "store:orders"?`},
-		"a command of a group":  {[]string{"store:orders", "creat"}, `No help topic for 'creat'. Did you mean "create"?`},
-		"a space for the colon": {[]string{"store", "orders"}, `No help topic for 'store'. Did you mean "store:orders"?`},
-		"another case":          {[]string{"PETS"}, `No help topic for 'PETS'. Did you mean "pets"?`},
-		"nothing like it":       {[]string{"zzzz"}, `No help topic for 'zzzz'`},
-		"a hidden command":      {[]string{"manpages"}, `No help topic for 'manpages'`},
+		"a command":             {[]string{"stroe:order"}, `unknown command "stroe:order". Did you mean "store:orders"? To list the commands: acme --help`},
+		"a command of a group":  {[]string{"store:orders", "creat"}, `unknown command "creat". Did you mean "create"? To list the commands: acme store:orders --help`},
+		"a space for the colon": {[]string{"store", "orders"}, `unknown command "store". Did you mean "store:orders"? To list the commands: acme --help`},
+		"another case":          {[]string{"PETS"}, `unknown command "PETS". Did you mean "pets"? To list the commands: acme --help`},
+		"nothing like it":       {[]string{"zzzz"}, `unknown command "zzzz". To list the commands: acme --help`},
+		"a hidden command":      {[]string{"manpages"}, `unknown command "manpages". To list the commands: acme --help`},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -37,6 +38,19 @@ func TestSuggestCommand(t *testing.T) {
 			assert.EqualError(t, root.Run(t.Context(), append([]string{"acme"}, test.args...)), test.want)
 		})
 	}
+}
+
+func TestHelpAfterAnArgument(t *testing.T) {
+	var output bytes.Buffer
+	root := &cli.Command{
+		Name: "acme", HideHelpCommand: true, Writer: &output,
+		Commands: []*cli.Command{{Name: "pets", Commands: []*cli.Command{
+			{Name: "retrieve", Usage: "Get a pet", HideHelpCommand: true, Action: func(context.Context, *cli.Command) error { return nil }},
+			{Name: "create", Usage: "Add a pet"},
+		}}},
+	}
+	assert.NoError(t, root.Run(t.Context(), []string{"acme", "pets", "retrieve", "p1", "--help"}))
+	assert.Contains(t, output.String(), "acme pets retrieve - Get a pet")
 }
 
 func TestMeasureSimilarity(t *testing.T) {

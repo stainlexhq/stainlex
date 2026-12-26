@@ -7,9 +7,12 @@ const hiddenCharacters = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
 /** The control characters help keeps. */
 const keptCharacters: readonly string[] = ['\t', '\n'];
 
+/** The HTML line break, which CommonMark texts use and a terminal shows as it is. */
+const htmlLineBreak = /<br\s*\/?>/giu;
+
 /**
  * Prepares text of the spec for help, a man page or a completion: without the characters that would let
- * it recolour, move or rewrite what a user's terminal shows.
+ * it recolour, move or rewrite what a user's terminal shows, and with each `<br>` as the line break it is.
  *
  * @param text - the text, as the spec writes it.
  * @returns the text, each line break a `\n`.
@@ -17,6 +20,7 @@ const keptCharacters: readonly string[] = ['\t', '\n'];
 export const toHelpText = (text: string): string =>
   text
     .replaceAll('\r\n', '\n')
+    .replace(htmlLineBreak, '\n')
     .replace(hiddenCharacters, (character) =>
       keptCharacters.includes(character) ? character : '',
     );
