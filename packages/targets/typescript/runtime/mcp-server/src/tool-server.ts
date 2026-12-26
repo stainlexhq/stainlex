@@ -9,7 +9,7 @@ import {
 import type { jsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/types.js';
 import type { Logger } from 'pino';
 
-import { ApiClientSource } from './api-client';
+import { ApiClientSource, type CredentialPlace } from './api-client';
 import { requestLimitSeconds, runLimitSeconds } from './code-limits';
 import type { TakePlace } from './code-run-places';
 import {
@@ -60,6 +60,8 @@ export interface ServerParts {
   loadEndpointTools: () => Promise<readonly EndpointTool[]>;
   /** Waits until one more call of an endpoint tool may run for a caller. */
   takeEndpointPlace: (caller: string | undefined, signal: AbortSignal) => ReturnType<TakePlace>;
+  /** Where a caller gives its credentials, when that is not the headers of a request. */
+  credentialPlace?: CredentialPlace;
   /** Reads the schemas that tools' inputs are checked against. */
   validator: jsonSchemaValidator;
 }
@@ -146,6 +148,7 @@ export async function prepareToolServer(
       options.isDebug,
       scope?.callerOptions,
       scope?.tokenWatch,
+      parts.credentialPlace,
     );
     const kinds = scope === undefined ? toolKinds : toolKinds.filter((kind) => scope.tools.includes(kind));
     const ownPolicy =
