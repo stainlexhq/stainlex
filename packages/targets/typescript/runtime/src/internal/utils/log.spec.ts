@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -288,10 +289,13 @@ describe('formatRequestDetails', () => {
   });
 
   it('keeps a file, bytes and a stream of a body as they are, unread', () => {
-    const generate = async function* (): AsyncGenerator<Uint8Array> {
-      yield new Uint8Array(1);
-    };
-    const values = [new Blob(['a']), new Uint8Array(1), new ArrayBuffer(1), new ReadableStream(), generate()];
+    const values = [
+      new Blob(['a']),
+      new Uint8Array(1),
+      new ArrayBuffer(1),
+      new ReadableStream(),
+      Readable.from(['a']),
+    ];
     for (const value of values) {
       const options: FinalRequestOptions = { method: 'post', path: '/x', body: value };
 
