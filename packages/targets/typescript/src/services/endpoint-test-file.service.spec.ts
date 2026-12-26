@@ -172,7 +172,7 @@ function buildMethod(
     snippets: [],
     responseStatuses: ['200'],
     errorResponses: [],
-    undecidedResponse: null,
+    otherResponses: [],
     securityAlternatives: [],
     examples: [],
     requestMediaTypes: [],

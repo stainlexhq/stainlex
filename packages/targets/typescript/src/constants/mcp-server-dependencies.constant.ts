@@ -27,7 +27,10 @@ import { mcpDenoVersions } from './mcp-deno-version.constant.js';
  * `serverDevelopment` is what only the server's own build needs: the bundler, and the declarations of a runtime
  * package that ships none (M9 task 744).
  *
- * M9 task 759 adds the Cloudflare Worker group to this object.
+ * `worker` and `workerDevelopment` are the Cloudflare Worker's own (`cloudflare-worker/package.json`, M9 task 759): its
+ * OAuth server and the check of tools' inputs (MIT both), and Cloudflare's command and types (MIT or Apache-2.0). The
+ * Worker is bundled with the server's sources, so what those import comes from `server`. Its types are the version that
+ * `wrangler` itself depends on. Each was at least seven days old when it was chosen (npm registry, 2026-12-26).
  */
 export const mcpServerDependencies = {
   server: {
@@ -48,5 +51,14 @@ export const mcpServerDependencies = {
   serverDevelopment: {
     '@anthropic-ai/mcpb': '2.1.2',
     '@types/yargs': '17.0.35',
+  },
+  worker: {
+    '@cfworker/json-schema': '4.1.9',
+    '@cloudflare/workers-oauth-provider': '1.5.0',
+  },
+  workerDevelopment: {
+    '@cloudflare/workers-types': '5.20261216.1',
+    typescript: '5.8.3',
+    wrangler: '4.176.0',
   },
 };

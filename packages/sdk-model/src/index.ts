@@ -34,6 +34,7 @@ export {
   resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
   toAcceptMediaType,
+  toResponseKind,
 } from './constants/media-type-encoding.constant.js';
 export {
   isHeaderSentByMethod,

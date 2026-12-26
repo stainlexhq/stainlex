@@ -31,4 +31,9 @@ export interface ICheckCommandRequest {
    * target whose commands need none.
    */
   checkEnvironment?: ICheckEnvironment;
+  /**
+   * The targets it is built on that this run does not build, so its checks read the output of an earlier
+   * run; absent when there is none.
+   */
+  earlierDependencies?: readonly string[];
 }

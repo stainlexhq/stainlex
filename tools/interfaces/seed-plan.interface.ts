@@ -38,6 +38,14 @@ export interface ISeedPlan {
   readonly mcpServerLockfile: string;
   /** Installs the MCP server's dependencies, online. */
   readonly mcpServerInstallCommand: ISeedCommand;
+  /** The directory outside the repository where the packages of the server's Worker are installed. */
+  readonly mcpWorkerPath: string;
+  /** The `package.json` written there, from `mcpServerDependencies`. */
+  readonly mcpWorkerPackageJson: string;
+  /** The committed lockfile the Worker's install is frozen against. */
+  readonly mcpWorkerLockfile: string;
+  /** Installs the Worker's packages, online, and runs none of their scripts. */
+  readonly mcpWorkerInstallCommand: ISeedCommand;
 }
 
 /** One dependency of a pnpm lockfile importer: the range it was resolved from and what it resolved to. */

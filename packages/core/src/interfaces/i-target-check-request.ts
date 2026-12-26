@@ -29,6 +29,11 @@ export interface ITargetCheckRequest {
    */
   isOffline: boolean;
   /**
+   * The targets it is built on that this run does not build, so its checks read the output of an earlier
+   * run; absent when there is none.
+   */
+  earlierDependencies?: readonly string[];
+  /**
    * Finds the output path of a target this one is built on, for its check-only configs (M8 task
    * 733): `ICheckConfigContext.resolveDependencyOutputPath`.
    *

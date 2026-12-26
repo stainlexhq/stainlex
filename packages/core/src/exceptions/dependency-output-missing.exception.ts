@@ -6,7 +6,7 @@ import { DomainException } from '@stainlex/diagnostics';
  *
  * @remarks
  * Exit `2`, invalid usage: the run left out a target that the other one needs. `--integrate` needs both in one
- * run, because the CLI is checked against the Go SDK that run built, never against what the clone has checked out.
+ * run, because the CLI is checked against the Go SDK that run integrated, never against what the clone has checked out.
  */
 export class DependencyOutputMissingException extends DomainException {
   readonly code = 'dependencyOutputMissing';

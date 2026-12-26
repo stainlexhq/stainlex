@@ -3,6 +3,7 @@ import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
 import { listGlobalFlagNames } from '../constants/cli-client-flag.constant.js';
 import { maxItemsFlagName, outputFlagNames } from '../constants/cli-flag-name.constant.js';
+import { toMarkedUsage } from '../constants/cli-deprecation.constant.js';
 import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields } from '../constants/cli-go-source.constant.js';
 import {
@@ -110,9 +111,12 @@ export class CliCommandRenderer {
     { flags, leaf, typedCommand }: ICliCommandSource,
     { identity, model }: ICliWriteContext,
   ): string[] {
-    const { description, httpMethod, path, summary } = leaf.method;
+    const { deprecation, description, httpMethod, path, summary } = leaf.method;
     const usage = toHelpText(
-      description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`,
+      toMarkedUsage(
+        description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`,
+        deprecation,
+      ),
     ).trim();
     const notes = [
       ...this.describeStream(leaf),
@@ -203,8 +207,16 @@ export class CliCommandRenderer {
 
   /** One request flag. */
   private renderFlag(flag: ICliFlag): string[] {
-    const { dataAliases, goType, isFileInput, isNullableList, isRequired, location, wireName } =
-      flag;
+    const {
+      allowedValues,
+      dataAliases,
+      goType,
+      isFileInput,
+      isNullableList,
+      isRequired,
+      location,
+      wireName,
+    } = flag;
     const locationField = locationFields.get(location);
     return [
       `&requestflag.Flag[${goType}]{`,
@@ -219,7 +231,8 @@ export class CliCommandRenderer {
             : `${locationField}: ${toGoStringLiteral(wireName)},`,
           ...(isFileInput ? ['FileInput: true,'] : []),
           ...(isNullableList ? ['Nullable: true,'] : []),
-          ...this.listAliasFields(dataAliases),
+          ...this.listTextsField('DataAliases', dataAliases),
+          ...this.listTextsField('AllowedValues', allowedValues),
         ]),
       ),
       '},',
@@ -237,9 +250,11 @@ export class CliCommandRenderer {
 
   /** One inner flag. */
   private renderInnerFlag({
+    allowedValues,
     dataAliases,
     goType,
     isNullableList,
+    isRequired,
     name,
     usage,
     wireName,
@@ -251,8 +266,10 @@ export class CliCommandRenderer {
           `Name: ${toGoStringLiteral(name)},`,
           `Usage: ${toGoStringLiteral(usage)},`,
           `InnerField: ${toGoStringLiteral(wireName)},`,
+          ...(isRequired ? ['Required: true,'] : []),
           ...(isNullableList ? ['Nullable: true,'] : []),
-          ...this.listAliasFields(dataAliases),
+          ...this.listTextsField('DataAliases', dataAliases),
+          ...this.listTextsField('AllowedValues', allowedValues),
         ]),
       ),
       '},',
@@ -278,10 +295,10 @@ export class CliCommandRenderer {
     ];
   }
 
-  /** The other keys piped data may use, when there are any. */
-  private listAliasFields(dataAliases: readonly string[]): string[] {
-    return dataAliases.length === 0
+  /** A field that holds a list of texts, when there are any. */
+  private listTextsField(name: string, texts: readonly string[]): string[] {
+    return texts.length === 0
       ? []
-      : [`DataAliases: []string{${dataAliases.map(toGoStringLiteral).join(', ')}},`];
+      : [`${name}: []string{${texts.map(toGoStringLiteral).join(', ')}},`];
   }
 }

@@ -30,7 +30,7 @@ export interface IMcpServerOptions {
   readonly logFormat: string;
 }
 
-/** `dist/options.js`. */
+/** `dist/options.js`, and `dist/tool-selection.js`, which reads the query of a request. */
 export interface IMcpOptionsModule {
   readCommandLine(args: readonly string[], note?: (text: string) => void): IMcpServerOptions;
   applyQueryOptions(options: IMcpServerOptions, query: URLSearchParams): IMcpServerOptions;

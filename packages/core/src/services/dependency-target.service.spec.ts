@@ -1,3 +1,4 @@
+import { mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -129,14 +130,32 @@ describe('DependencyTargetService', () => {
     expect(service.requireDependencies(toPaths('python'))).toEqual(toPaths('python'));
   });
 
+  it('says which dependency the run does not build, for the hint of a failed check', () => {
+    const listEarlier = (...enabledTargets: string[]): readonly string[] | undefined =>
+      service.describeDependencies('cli', { enabledTargets, targetOutputPaths: [] })
+        .earlierDependencies;
+
+    expect(listEarlier('cli')).toEqual(['go']);
+    expect(listEarlier('go', 'cli')).toEqual([]);
+  });
+
   it('resolves the Go output path for the CLI check', () => {
-    const goOutputPath = join(outputRoot, 'sdk-go');
-    expect(
-      service.resolveDependencyOutputPath('go', [
+    // Any folder that exists stands for a Go SDK an earlier run built.
+    const goOutputPath = tmpdir();
+    const resolve = (outputPath: string): string =>
+      service.resolveDependencyOutputPath('cli', 'go', [
         { target: 'cli', outputPath: join(outputRoot, 'cli') },
-        { target: 'go', outputPath: goOutputPath },
-      ]),
-    ).toBe(goOutputPath);
-    expect(() => service.resolveDependencyOutputPath('go', [])).toThrow(MissingOutputPathException);
+        { target: 'go', outputPath },
+      ]);
+    expect(resolve(goOutputPath)).toBe(goOutputPath);
+    expect(() => service.resolveDependencyOutputPath('cli', 'go', [])).toThrow(
+      MissingOutputPathException,
+    );
+    expect(() => resolve(join(goOutputPath, 'stainlex-never-built'))).toThrow(
+      'Build both: add --target go',
+    );
+    const emptyPath = mkdtempSync(join(tmpdir(), 'stainlex-empty-go-'));
+    expect(() => resolve(emptyPath)).toThrow('Build both: add --target go');
+    rmdirSync(emptyPath);
   });
 });

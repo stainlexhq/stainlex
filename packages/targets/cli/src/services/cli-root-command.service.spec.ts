@@ -223,6 +223,21 @@ describe('CliRootCommandService (M10 task 804)', () => {
     );
   });
 
+  it('marks a deprecated resource on its group (P1)', () => {
+    const [accounts, ...others] = acmeModel.resources;
+    if (accounts === undefined) {
+      throw new Error('the CLI fixture has no resource');
+    }
+    const deprecation = { defaultMessage: 'Use members.', byTarget: [] };
+    const file = writeCommandFile({
+      ...acmeModel,
+      resources: [{ ...accounts, deprecation }, ...others],
+    });
+
+    expect(file).toMatch(/Name: +"accounts",\n\t+Usage: +"\(deprecated: Use members\.\)",\n/u);
+    expect(file.match(/deprecated/gu)).toHaveLength(1);
+  });
+
   it('puts the $client commands at the root, before the groups', () => {
     const file = writeCommandFile(acmeModel);
 

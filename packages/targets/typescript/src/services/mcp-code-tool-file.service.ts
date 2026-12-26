@@ -1,5 +1,4 @@
 import {
-  CredentialRole,
   type IClientModel,
   type IClientOptionModel,
   mcpServerPackageDirectory,
@@ -9,17 +8,12 @@ import {
 import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { mcpDenoVersions } from '../constants/mcp-deno-version.constant.js';
+import { openCredentialRoles } from '../constants/open-credential-roles.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 import { isCredentialOption } from './is-credential-option.function.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The credentials that are names rather than secrets, so that hiding them in an answer would spoil its data. */
-const openRoles: ReadonlySet<CredentialRole | null> = new Set([
-  CredentialRole.username,
-  CredentialRole.clientId,
-]);
 
 /**
  * Writes `src/code-settings.ts`: what the config and the SDK decide of the generated MCP server's code tool (F31, M9
@@ -46,7 +40,7 @@ export class McpCodeToolFileService implements IMcpServerFileBuilder {
     const credentials = client.options.filter((option) => isCredentialOption(option));
     const credentialOptions = credentials.map((option) => ({
       name: this.typeScriptNamingService.toOptionName(option, casing),
-      isSecret: !openRoles.has(option.credentialRole),
+      isSecret: !openCredentialRoles.has(option.credentialRole),
     }));
     const content = `/** The npm package of the SDK, which the sandbox may read. */
 export const sdkPackageName = ${JSON.stringify(requirePackageName(model, typescriptTarget))};

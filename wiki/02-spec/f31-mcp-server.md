@@ -140,7 +140,7 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   sandbox's security test is open.
 - **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.
 - **Over HTTP, a caller's headers can only narrow what the operator allows (D196).** The OAuth flow is the Worker's; the Node
-  server publishes only the resource metadata. In progress: tasks 751, 752 and 759.
+  server publishes only the resource metadata.
 - **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; Docker in progress (758).
 - **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
   `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
@@ -149,6 +149,45 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
 - **Preview until task 740.** `mcp_server` raises `Config/NotYetHonoured` as an Error, and the build writes the server and
   exits 1.
+
+**2026-12-26 (M9 task 759, D196, D197): what the Cloudflare Worker does.** `packages/mcp-server/cloudflare-worker` is bundled with
+the server's own sources, so a rule of the server has one place.
+- **Its own OAuth server, always.** The client gets a token of the Worker, bound to the Worker's address, and never what the
+  user signed in with. Clients register themselves (RFC 7591) or name a document of their own (Client ID Metadata
+  Documents). The library is `@cloudflare/workers-oauth-provider` 1.5.0 (MIT); its consent and upstream helpers bind each page
+  and each `state` to one browser, for one use, and store tokens as hashes and credentials encrypted
+  ([guides](https://github.com/cloudflare/workers-oauth-provider/tree/main/docs), read in the published package on
+  2026-12-26).
+- **How a user signs in.** Without `oauth_authorization_flow`, on a page with one field for each option that is part of a
+  credential; an option that belongs to the base URL is never one (R74). With it, at the API's authorization server, after
+  the same page has asked for consent, with PKCE, `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET`; the token fills the client's
+  bearer option, and is renewed when the client renews its own. An incomplete flow, one for a client that also requires
+  another credential, or one without a Worker, raises `MCP/OAuthFlowUnusable`.
+- **Renewals.** One instance renews once for all who ask at the same moment, and a refusal ends a sign-in only when the
+  stored grant is still the same. Two instances can still collide, because KV is read late elsewhere and there is no
+  Durable Object (R91). A network error, a timeout, 429, 5xx, `invalid_client` and `unauthorized_client` end nothing. Any other
+  answer without a token ends the sign-in.
+- **The consent page lists the scopes** asked for at the API, as MCP's
+  [security best practices](https://modelcontextprotocol.io/docs/2025-11-25/tutorials/security/security_best_practices) require. Every
+  client must use PKCE. A stored sign-in with another content, such as one of another Worker, gives 401 and is revoked.
+- **The log** has one line for each failure at the API's authorization server: its status, and the error if the standard names it.
+- **No code tool:** a Worker starts no program, and the runtime allows neither `eval` nor `new Function`
+  ([web standards](https://developers.cloudflare.com/workers/runtime-apis/web-standards/), read 2026-12-26). Tools' inputs are
+  therefore checked by `@cfworker/json-schema` 4.1.9 (MIT), not by Ajv.
+- **Endpoint tools are on without `--tools=all` (task 772, D199),** since the Worker has no code tool. The query narrows them, and
+  `code_exec_permissions` holds for them. There is no limit on parallel calls as on Node: an instance that is cut off could
+  never give its place back.
+- **When the API answers 401 (R79),** the client gets 401 with `error="invalid_token"`, unless the call may have changed something.
+  A sign-in that cannot be renewed ends then, so the client asks the user again and does not renew it for ever.
+- **Stateless Streamable HTTP at `/mcp` and `/sse`,** with no Durable Object and without Cloudflare's `agents` library. The older
+  transport with SSE is not there: MCP replaced it in protocol 2025-03-26. A client that was given a `/sse` address and speaks
+  Streamable HTTP keeps working; one that speaks only the older transport does not.
+- **The settings headers are refused,** and the query can only take tools away.
+- **Limits of the platform:** 128 MB of memory for an instance, 1 s to start, and 10 ms of processor time for a request on the free
+  plan ([limits](https://developers.cloudflare.com/workers/platform/limits/), read 2026-12-26). So the documentation is indexed at
+  the first request. The flag `global_fetch_strictly_public` sends the Worker's requests over the public network
+  ([flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/), read 2026-12-26).
+- **Not tested on Cloudflare itself,** only in its local runtime.
 
 **2026-12-27 (M9 tasks 762, 763 and 773): what the conformance scenarios prove.** `stainlex conformance --target mcp` runs the
 `mcp` row over stdio and HTTP, and the row is audited like every other: a run in which nothing passed exits 1.

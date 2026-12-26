@@ -53,10 +53,10 @@ Clone it to the CLI's output path in `.stainlex/workspace.json`, and leave its b
 ```sh
 $ git clone https://github.com/acme/acme-cli sdks/cli
 $ git -C sdks/cli switch --orphan setup
-$ stainlex build --target cli --integrate --push
+$ stainlex build --target go --target cli --integrate --push
 ```
 
-The Go SDK must be in its own output path, because the CLI is checked against it. If it is not there, run `stainlex build --target go` first.
+The Go SDK's output path must be a clone of its repository, with its branch left in the same way. The CLI is checked against the Go SDK in that repository, so one run builds both.
 
 The build pushes two branches, `generated` and `main`. Until the Go SDK has a release that the CLI requires, the CLI's own checks fail, because Go cannot fetch the SDK. That is expected.
 
@@ -145,7 +145,7 @@ Each step checks what is there first, so it is safe to run a job again. It does 
 | `Release/CliNotBumped`: git cannot push | The token needs `contents: write` on the CLI's repository, and a rule on `next` must let it push. |
 | `Release/CliNotBumped`: the release is a prerelease | A stable CLI does not take a prerelease of the SDK. To take it, raise the CLI by hand as above. |
 | `Release/CliNotInstallable` | The CLI requires a version of the SDK with no hash in `go.sum`, or `go.mod` replaces a module. Raise the CLI by hand as above, or run `./scripts/unlink`. |
-| `The go target has no output path`, on a later `stainlex build --integrate` | Stainlex cannot check a CLI after a merge yet, so it stops. Nothing was merged into `next`. |
+| `The cli target is built on the go target, which this run does not build` | Build both in one run: add `--target go`. |
 | `publish-release.yml` fails | Fix the cause and run the job again. It replaces files that are already on the release. |
 
 ## Version 2 of the CLI

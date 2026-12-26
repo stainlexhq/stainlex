@@ -61,6 +61,21 @@ const toTypes = (flags: ReadonlyArray<Pick<ICliFlag, 'goType' | 'name'>>): Recor
   Object.fromEntries(flags.map(({ goType, name }) => [name, goType]));
 
 describe('CliFlagMapper (M10 task 807)', () => {
+  it('lists the values the spec allows, and marks a field its object requires (ruling R82)', () => {
+    expect(findFlag('create', 'status').allowedValues).toEqual(['open', 'closed']);
+    expect(findFlag('create', 'zone').allowedValues).toEqual([]);
+    expect(findFlag('create', 'kind').allowedValues).toEqual([]);
+    expect(
+      findFlag('create', 'address')
+        .innerFlags.filter(({ isRequired }) => isRequired)
+        .map(({ name }) => name),
+    ).toEqual(['address.city']);
+    expect(findFlag('upload', 'colors').allowedValues).toEqual(['red', 'blue']);
+    expect(findFlag('upload', 'size').allowedValues).toEqual(['open', 'closed', 'small']);
+    // It takes any text, so a list would be wrong.
+    expect(findFlag('upload', 'model').allowedValues).toEqual([]);
+  });
+
   it('routes path, query, header and body flags to their locations', () => {
     const { body, header, path, query } = CliFlagLocation;
 
@@ -133,6 +148,16 @@ describe('CliFlagMapper (M10 task 807)', () => {
     expect(findFlag('create', 'zone').usage).toBe('The body parameter zone');
   });
 
+  it('marks a deprecated flag and a deprecated field of an object, with the message the spec gives (P1)', () => {
+    expect(findFlag('create', 'dry-run').usage).toBe(
+      "(deprecated: Use 'zone' instead.) The query parameter dry_run",
+    );
+    expect(findFlag('create', 'note').usage).toBe('(deprecated) A note to the driver.');
+    expect(
+      findFlag('create', 'address').innerFlags.find(({ name }) => name === 'address.street')?.usage,
+    ).toBe('(deprecated: Use line 1.) The field street of --address');
+  });
+
   it('marks a binary string FileInput', () => {
     expect(findFlag('upload', 'file')).toMatchObject({ goType: 'string', isFileInput: true });
     expect(findFlag('upload', 'pages')).toMatchObject({ goType: '[]string', isFileInput: true });
@@ -193,7 +218,8 @@ describe('CliFlagMapper (M10 task 807)', () => {
 
     expect(flags.find(({ name }) => name === 'dry-run')).toMatchObject({
       goType: 'string',
-      usage: 'The query parameter dry_run (application/json text)',
+      usage:
+        "(deprecated: Use 'zone' instead.) The query parameter dry_run (application/json text)",
     });
   });
 

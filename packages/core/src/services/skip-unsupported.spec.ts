@@ -219,6 +219,28 @@ describe('build --skip-unsupported', () => {
     });
   });
 
+  it('says that the CLI loses the command of a method the Go SDK leaves out (task 831)', async () => {
+    const request = stagePetstore();
+    const configPath = join(request.startDirectory, 'stainlex.yml');
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, 'utf8').replace(
+        /^targets:\n/mu,
+        'targets:\n  cli: { production_repo: petstore/petstore-cli }\n',
+      ),
+    );
+
+    const { diagnostics } = await buildStubbed({ ...request, isSkippingUnsupported: true });
+
+    const messages = diagnostics
+      .filter(({ code, target }) => code === 'Unsupported/Skipped' && target === 'go')
+      .map(({ message }) => message);
+    expect(messages).toHaveLength(goRefusedMethods.length);
+    for (const message of messages) {
+      expect(message).toMatch(/ The cli target, which is built on it, leaves it out too\.$/u);
+    }
+  });
+
   it('changes nothing without the flag', async () => {
     const { diagnostics, inputs, skipped } = await buildStubbed(stagePetstore());
 

@@ -13,6 +13,7 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import type { IStainlessWorkspacePlan } from '../interfaces/i-stainless-workspace-plan.js';
 import type { IStainlessWorkspaceRequest } from '../interfaces/i-stainless-workspace-request.js';
 import type { IStainlessWorkspaceSource } from '../interfaces/i-stainless-workspace-source.js';
+import type { NewTargetSetupService } from './new-target-setup.service.js';
 
 /** A path with a URL scheme (`https://…`) is not a file path and is never re-based. */
 const urlSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -29,12 +30,18 @@ const urlSchemePattern = /^[a-z][a-z0-9+.-]*:\/\//i;
  *   directory changes. Every other key is kept, in the file's order.
  * - An existing `.stainlex/workspace.json` handed in (one naming a config the import moves) is
  *   rewritten in place the same way, so its pointer follows the move.
+ * - An enabled `cli`, `docs` or `openapi` target with no output path gets one (R92).
  * - With no workspace file to rewrite, a pointer is written only when discovery from the start
  *   directory would not find the config (a config in the `stainless/` folder): the discovery
  *   invariant.
  * - The text is two-space JSON with a final LF, as `workspace init` writes it (P3).
  */
 export class StainlessWorkspaceRewriteService {
+  /**
+   * @param newTargetSetupService - adds the output path of a target 0.3 ignored (R92).
+   */
+  constructor(private readonly newTargetSetupService: NewTargetSetupService) {}
+
   /**
    * Plans the workspace file.
    *
@@ -52,12 +59,18 @@ export class StainlessWorkspaceRewriteService {
     }
     const path = join(workspace.projectRoot, stainlexWorkspaceFileName);
     const content = this.rewriteContent(workspace, dirname(path), request.configPath, collector);
+    const completed = this.newTargetSetupService.addOutputPaths(
+      request.configText,
+      content,
+      path,
+      collector,
+    );
     const isInPlace = workspace.path === path;
     return {
       sourcePath: isInPlace ? null : workspace.path,
       isInPlace,
       path,
-      text: this.toText(content),
+      text: this.toText(completed),
     };
   }
 

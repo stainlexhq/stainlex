@@ -171,11 +171,39 @@ export class ImportPipelineService {
     if (match.source === ImportSource.stainless || plan.configText === null) {
       return plan;
     }
-    const { importTargetCompletionService } = this.parts;
-    return {
-      ...plan,
-      configText: importTargetCompletionService.complete(plan.configText, collector),
-    };
+    const { importTargetCompletionService, newTargetSetupService } = this.parts;
+    const configText = newTargetSetupService.skipUnbuildableCli(
+      importTargetCompletionService.complete(plan.configText, collector),
+      collector,
+    );
+    return { ...plan, configText, workspaceFile: this.addOutputPaths(plan, configText, collector) };
+  }
+
+  /**
+   * Adds the output path of a target the source built nowhere, such as a CLI, to the planned workspace
+   * file (R92).
+   *
+   * @param plan - the plan.
+   * @param configText - the completed config.
+   * @param collector - receives a Note per path.
+   * @returns the file's text; as planned when no path is missing.
+   */
+  private addOutputPaths(
+    { workspaceFile, workspaceFilePath }: IImportPlan,
+    configText: string,
+    collector: DiagnosticCollector,
+  ): string | null {
+    if (workspaceFile === null || workspaceFilePath === null) {
+      return workspaceFile;
+    }
+    const planned = this.parseJsonObject(workspaceFile);
+    const completed = this.parts.newTargetSetupService.addOutputPaths(
+      configText,
+      planned,
+      workspaceFilePath,
+      collector,
+    );
+    return completed === planned ? workspaceFile : `${JSON.stringify(completed, null, 2)}\n`;
   }
 
   /**

@@ -23,6 +23,7 @@ import {
   type ISurfaceReader,
   SurfaceDiffService,
 } from '@stainlex/surface';
+import { createCliModule } from '@stainlex/target-cli';
 import { createPythonModule } from '@stainlex/target-python';
 import type { IToolchain } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -138,6 +139,7 @@ interface IBaselineRouting {
 interface ICompareRun {
   isOffline: boolean;
   headOutputRoot: string;
+  writtenTargets?: readonly string[];
 }
 
 const defaultCompareRun: ICompareRun = {
@@ -149,6 +151,7 @@ const targets = ['go', 'python', 'typescript'];
 const toolchain: IToolchain = { resolve: () => 'unused' };
 const runner = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
 const { pythonWriter } = createPythonModule(new ModelNamingService());
+const { cliWriter } = createCliModule(new ModelNamingService());
 
 /** The Python check environment a diff spec is given, and how many leases it has handed out and got back. */
 class FakeCheckEnvironments {
@@ -194,7 +197,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
     environments: Pick<PythonCheckEnvironmentService, 'prepare'> = new FakeCheckEnvironments(
       CheckEnvironmentState.notNeeded,
     ),
-    { isOffline, headOutputRoot }: ICompareRun = defaultCompareRun,
+    { isOffline, headOutputRoot, writtenTargets = targets }: ICompareRun = defaultCompareRun,
   ): Promise<IBaselineRouting> {
     const baselineCheck = new RecordingBaselineCheck(
       new GitRepositoryService(runner, 'git'),
@@ -208,7 +211,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       baselineCompileCheckService: baselineCheck,
       checkCommandsByTarget: new Map(),
       pythonCheckEnvironmentService: environments,
-      writers: [pythonWriter],
+      writers: [pythonWriter, cliWriter],
       createConfigBuilder:
         (_target, sideModel): IScratchConfigBuilder =>
         () => [{ path: sideModel === model ? 'head model' : 'base model', bytes: Buffer.alloc(0) }],
@@ -222,7 +225,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       model: sideModel,
       targets: sideTargets,
       githubOrg: undefined,
-      writtenTargets: targets,
+      writtenTargets,
       suppressionRules: [],
       pathScope: { rootDirectory: '/workspace', knownPaths: [] },
       diagnostics: [],
@@ -274,6 +277,23 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       ['go', null],
       ['python', 'tip of /repos/acme-python'],
       ['typescript', 'tip of /repos/acme-node'],
+    ]);
+  });
+
+  it('says that a CLI is not compared, and leaves out a target that is no SDK (task 831)', async () => {
+    const { diagnostics, sources } = await compare({ sdkRepository: null }, {}, undefined, {
+      ...defaultCompareRun,
+      writtenTargets: ['go', 'cli', 'docs_site'],
+    });
+
+    expect(sources.map(({ target }) => target)).toEqual(['go']);
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'Breaking/DetectionNotRun',
+        severity: DiagnosticSeverity.warning,
+        target: 'cli',
+        fix: expect.stringContaining('Read the changes of the go target') as string,
+      }),
     ]);
   });
 

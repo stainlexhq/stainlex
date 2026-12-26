@@ -55,9 +55,10 @@ export class McpServerFileService implements IMcpServerFileBuilder, IMcpWarningF
     const packageName = JSON.stringify(requirePackageName(model, typescriptTarget));
     const tools = this.listTools(mcpServer);
     const headers = client.isStainlessHeadersOmitted ? {} : mcpHeaders;
-    const content = `import type { AuthorizationOptions, ClientOption, SettingsHeaders } from './caller';
+    const content = `import type { AuthorizationOptions, ClientOption } from './caller';
+import type { SettingsHeaders } from './http-refusal';
 import type { OAuthSettings } from './oauth-resource';
-import type { ToolKind } from './options';
+import type { ToolKind } from './tool-selection';
 
 export { ${client.className} as ApiClient } from ${packageName};
 
@@ -99,7 +100,7 @@ export const settingsHeaders: SettingsHeaders = ${JSON.stringify(this.mcpNamingS
 /** Where an HTTP caller signs in, when the server describes that. */
 export const oauthSettings: OAuthSettings | null = ${JSON.stringify(mcpServer.oauthResourceMetadata)};
 
-/** Whether users sign in through the server itself, which only the generated Cloudflare Worker does. */
+/** Whether users sign in through the server itself, which only the Cloudflare Worker does. */
 export const isAuthorizationFlowConfigured: boolean = ${String(mcpServer.oauthAuthorizationFlow !== null)};
 `;
     return Promise.resolve([

@@ -63,6 +63,11 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
     parameterStyle: 'style: form, explode: false',
   },
   accepted: { typeText: 'no body', status: '202' },
+  offer: {
+    typeText: 'Offer',
+    mediaType: 'application/json',
+    otherMediaTypes: ['application/xml', 'text/csv'],
+  },
   cause: {
     ident: 'cause',
     typeText: 'Problem',
@@ -155,6 +160,12 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
       '- **`body`** `any` (required): Media type `application/x-www-form-urlencoded` · Not described.',
       '- `no body` (required): Status `202`',
     ]);
+  });
+
+  it('names the other media types a body can be sent as', () => {
+    expect(printDeclarationTree(build('offer'), false)).toBe(
+      '- `Offer`: Media type `application/json` or `application/xml` or `text/csv`',
+    );
   });
 
   it('does not ask for a field only the server sets', () => {

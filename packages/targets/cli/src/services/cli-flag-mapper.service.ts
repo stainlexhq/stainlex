@@ -19,6 +19,7 @@ import {
   toUncasedFlagName,
 } from '../constants/cli-flag-name.constant.js';
 import { listCredentialFlagNames } from '../constants/cli-client-flag.constant.js';
+import { toMarkedUsage } from '../constants/cli-deprecation.constant.js';
 import { toFlagHelpText } from '../constants/cli-help-text.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import { isExcludedFromCli } from '../constants/cli-written-scope.constant.js';
@@ -28,6 +29,7 @@ import type { ICliFlag } from '../interfaces/i-cli-flag.js';
 import type { ICliFlagField } from '../interfaces/i-cli-flag-field.js';
 import type { ICliInnerFlag } from '../interfaces/i-cli-inner-flag.js';
 import { CliFlagTypeService } from './cli-flag-type.service.js';
+import { listAllowedValues } from './list-allowed-values.function.js';
 
 /** The flag location of each parameter location; a cookie has none (`CLI/UnsupportedCookie`). */
 const flagLocations: ReadonlyMap<ParameterLocation, CliFlagLocation> = new Map([
@@ -182,11 +184,16 @@ export class CliFlagMapper {
       constantValue,
       dataAliases: cliDataAliases,
       isRequired: isParameterRequiredInSignature(field),
+      // Help shows a constant as the flag's default.
+      allowedValues: constantValue === null ? listAllowedValues(type, model) : [],
       isFileInput: this.cliFlagTypeService.isFileType(type, model),
       isNullableList: this.cliFlagTypeService.isNullableList(type, model),
     };
     const usage = toFlagHelpText(
-      field.description ?? `The ${field.location} parameter ${wireName}`,
+      toMarkedUsage(
+        field.description ?? `The ${field.location} parameter ${wireName}`,
+        field.deprecation,
+      ),
     );
     if (contentMediaType !== null) {
       return { ...shared, goType: 'string', usage: `${usage} (${contentMediaType} text)` };
@@ -217,13 +224,16 @@ export class CliFlagMapper {
     usedNames: Set<string>,
   ): ICliInnerFlag[] {
     return this.cliFlagTypeService.listInnerFields(type, model).map((property) => {
-      const { cliDataAliases, description, type: fieldType, wireName } = property;
+      const { cliDataAliases, deprecation, isRequired, type: fieldType, wireName } = property;
       const fieldName = this.toFlagName(wireName, CliFlagLocation.body, model);
+      const description = property.description ?? `The field ${wireName} of --${outerName}`;
       return {
         name: takeName(`${outerName}.${fieldName}`, usedNames),
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
         isNullableList: this.cliFlagTypeService.isNullableList(fieldType, model),
-        usage: toFlagHelpText(description ?? `The field ${wireName} of --${outerName}`),
+        isRequired,
+        allowedValues: listAllowedValues(fieldType, model),
+        usage: toFlagHelpText(toMarkedUsage(description, deprecation)),
         wireName,
         dataAliases: cliDataAliases,
       };

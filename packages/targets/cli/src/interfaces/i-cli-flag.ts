@@ -5,8 +5,6 @@ import type { ICliInnerFlag } from './i-cli-inner-flag.js';
 export interface ICliFlag extends ICliInnerFlag {
   /** Where its value is sent. */
   location: CliFlagLocation;
-  /** Whether the request requires it, from the flag or from piped data. */
-  isRequired: boolean;
   /** The one value a constant the SDK fills in always sends, or `null` for any other parameter. */
   constantValue: string | number | boolean | null;
   /** Whether its value names a file, with no `@` before it (`format: binary`). */

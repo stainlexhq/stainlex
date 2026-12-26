@@ -116,6 +116,31 @@ describe('CliResourceFileService (M10 task 806)', () => {
     expect(file).toContain('\t"address": {\n\t\t&requestflag.InnerFlag[string]{\n');
   });
 
+  it('marks a deprecated command, with the message for the CLI, else the one for every target (P1)', () => {
+    const [message, ownMessage, noMessage] = [
+      { defaultMessage: 'Use list.', byTarget: [{ target: 'go', message: 'Use List.' }] },
+      { defaultMessage: 'Use list.', byTarget: [{ target: 'cli', message: 'Use orders list.' }] },
+      { defaultMessage: '', byTarget: [] },
+    ].map((deprecation) =>
+      readFile(
+        {
+          ...commandsModel,
+          resources: commandsModel.resources.map((resource) => ({
+            ...resource,
+            methods: resource.methods
+              .filter(({ name }) => name === 'retrieve')
+              .map((method) => ({ ...method, description: 'Gets an order.', deprecation })),
+          })),
+        },
+        'order',
+      ),
+    );
+
+    expect(message).toContain('"(deprecated: Use list.) Gets an order."');
+    expect(ownMessage).toContain('"(deprecated: Use orders list.) Gets an order."');
+    expect(noMessage).toContain('"(deprecated) Gets an order."');
+  });
+
   it('says where the global flag goes that a parameter hides (R46)', () => {
     const file = readFile(commandsModel, 'order');
 

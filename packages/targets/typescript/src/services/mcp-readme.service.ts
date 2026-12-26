@@ -24,6 +24,7 @@ import {
   remoteFlagsStatement,
   remoteIntroduction,
   unsignedCallerStatement,
+  workerStatement,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
@@ -40,8 +41,8 @@ import { toShellWord } from './to-shell-word.function.js';
  * @remarks
  * The first section is one text to copy for each client. Every name, header and description that comes from the
  * API is escaped for where it lands: a code span or an escaped cell in Markdown, JSON or a percent-encoded link in
- * the install lines. The sections for the Docker image and the Cloudflare Worker are slots in
- * `mcpReadmeSectionPlan` that write nothing until their tasks (758, 759) do.
+ * the install lines. The section for the Docker image is a slot in `mcpReadmeSectionPlan` that writes nothing until its
+ * task (758) does.
  */
 export class McpReadmeService implements IMcpServerFileBuilder {
   /**
@@ -92,7 +93,8 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       [McpReadmeSectionKind.tools]: () => this.buildTools(request),
       [McpReadmeSectionKind.remote]: () => this.buildRemote(request),
       [McpReadmeSectionKind.docker]: () => null,
-      [McpReadmeSectionKind.cloudflareWorker]: () => null,
+      [McpReadmeSectionKind.cloudflareWorker]: () =>
+        request.mcpServer.isCloudflareWorkerGenerated ? workerStatement : null,
       [McpReadmeSectionKind.publicDeployment]: () =>
         request.mcpServer.oauthAuthorizationFlow !== null
           ? null

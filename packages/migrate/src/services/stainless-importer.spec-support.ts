@@ -1,13 +1,14 @@
 import { StainlessFileScanService } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { GitRepositoryService } from '@stainlex/repo';
-import { YamlEditService } from '@stainlex/source-positions';
+import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 
 import type { IImportPlan } from '../interfaces/i-import-plan.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
 import { ImportFileMoverService } from './import-file-mover.service.js';
 import { ImportPlanApplyService } from './import-plan-apply.service.js';
 import { MigrationRewriteService } from './migration-rewrite.service.js';
+import { NewTargetSetupService } from './new-target-setup.service.js';
 import { StainlessConfigDerivationService } from './stainless-config-derivation.service.js';
 import { StainlessImportChecklistService } from './stainless-import-checklist.service.js';
 import { StainlessImportSourceService } from './stainless-import-source.service.js';
@@ -24,6 +25,11 @@ export const specGitRepositoryService = new GitRepositoryService(
 
 const stainlessFileScanService = new StainlessFileScanService();
 
+const newTargetSetupService = new NewTargetSetupService(
+  new YamlSourceService(),
+  new YamlEditService(),
+);
+
 /** The Stainless importer, wired as `migrate.module.ts` wires it. */
 export const stainlessImporter = new StainlessConfigImporter({
   stainlessFileScanService,
@@ -34,8 +40,10 @@ export const stainlessImporter = new StainlessConfigImporter({
   stainlessConfigDerivationService: new StainlessConfigDerivationService(
     new MigrationRewriteService(new YamlEditService()),
     stainlessFileScanService,
+    newTargetSetupService,
   ),
-  stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
+  newTargetSetupService,
+  stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(newTargetSetupService),
   stainlessImportChecklistService: new StainlessImportChecklistService(specGitRepositoryService),
 });
 

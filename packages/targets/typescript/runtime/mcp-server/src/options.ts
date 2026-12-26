@@ -6,16 +6,22 @@ import yargs from 'yargs';
 import type { ToolFilter } from './endpoint-tools';
 import { isLoopback } from './http-guard';
 import type { MethodPermissions } from './methods-resolver';
-
-/** The kinds of tool the server has: running code, searching the documentation, and one tool for each method. */
-export type ToolKind = 'code' | 'docs' | 'endpoints';
+import {
+  defaultTools,
+  filterKinds,
+  type GivenValues,
+  leaveCodeOut,
+  readToolKinds,
+  requireValues,
+  selectToolKinds,
+  splitNames,
+  toFilter,
+  type ToolKind,
+  type ToolSelection,
+} from './tool-selection';
 
 /** How the server was asked to run. */
-export interface ServerOptions {
-  /** The tools to offer, in the order they are listed; empty when every one is turned off. */
-  tools: readonly ToolKind[];
-  /** Which of the tools for each method to offer. Each filter must let a tool through. */
-  toolFilters: readonly ToolFilter[];
+export interface ServerOptions extends ToolSelection {
   /** How clients reach the server. */
   transport: 'stdio' | 'http';
   /** The port the HTTP transport listens on. */
@@ -46,14 +52,6 @@ export interface ServerOptions {
 
 /** The file descriptor of stderr, where the log is written. */
 const standardError = 2;
-
-const toolKinds: readonly ToolKind[] = ['code', 'docs', 'endpoints'];
-
-/** The tools that are offered unless the options say otherwise. */
-const defaultTools: readonly ToolKind[] = ['code', 'docs'];
-
-/** The value that names every kind of tool. It is the only one that brings the tools for each method. */
-const allTools = 'all';
 
 /** The value `--tools` once took to load tools on demand, which the two tools made unnecessary. */
 const dynamicTools = 'dynamic';
@@ -168,15 +166,6 @@ const flagNames = Object.keys(flagDefinitions) as FlagName[];
 /** The flags yargs adds, and the names it keeps for itself. */
 const parserNames = ['help', 'version', '_', '$0'];
 
-/** What the tools for each method are filtered by. Each has a flag, and a `--no-` one that leaves tools out. */
-const filterKinds = ['resource', 'operation', 'tag', 'tool'] as const;
-
-/** The values one flag was given in one place, and what to call that place in a message. */
-interface GivenValues {
-  source: string;
-  values: readonly string[];
-}
-
 /** The flags that were given, each on the command line, in the environment, or both. */
 interface GivenFlags {
   commandLine: ReadonlyMap<FlagName, GivenValues>;
@@ -235,55 +224,6 @@ export function readCommandLine(
     logFormat:
       readChoice(flags, 'log-format', ['json', 'pretty']) ?? (isatty(standardError) ? 'pretty' : 'json'),
   };
-}
-
-/**
- * Applies an HTTP request's query to the server's options: `tools`, `no_tools` and the filters, such as `resource` and
- * `no_resource`. A query can only take tools away: one the operator turned off or filtered out stays so. A filter is
- * refused when there is nothing to filter, because the client would then reach more than it asked for. For the same
- * reason one leaves the code tool out, unless `tools` names it.
- *
- * @throws Error naming the parameter whose value cannot be used.
- */
-export function applyQueryOptions(options: ServerOptions, query: URLSearchParams): ServerOptions {
-  const readValues = (source: string): GivenValues => ({
-    source,
-    values: requireValues(source, query.getAll(source)),
-  });
-  const readParameter = (source: string): ToolKind[] => readToolKinds(readValues(source));
-  const requested = query.has('tools') ? readParameter('tools') : toolKinds;
-  const leftOut = query.has('no_tools') ? readParameter('no_tools') : [];
-  const selected = selectToolKinds(requested, leftOut);
-  const tools = options.tools.filter((kind) => selected.includes(kind));
-  const filters = filterKinds.flatMap((kind) =>
-    [kind, `no_${kind}`]
-      .filter((name) => query.has(name))
-      .map((name) => toFilter(kind, name !== kind, readValues(name))),
-  );
-  const [unused] = filters;
-  if (unused !== undefined && !tools.includes('endpoints')) {
-    throw new Error(
-      `${unused.source}: this server cannot filter by it, as it has no tool for each method here; use tools or no_tools`,
-    );
-  }
-  return {
-    ...options,
-    tools: leaveCodeOut(tools, filters, query.getAll('tools')),
-    toolFilters: [...options.toolFilters, ...filters],
-  };
-}
-
-/**
- * Leaves the code tool out when tools are filtered and it was not asked for by its own name. Code can call any method, so
- * who filters some out must not find that the model can still reach them.
- */
-function leaveCodeOut(
-  tools: readonly ToolKind[],
-  filters: readonly ToolFilter[],
-  requested: readonly string[] = [],
-): readonly ToolKind[] {
-  const isKept = filters.length === 0 || splitNames(requested).includes('code');
-  return isKept ? tools : tools.filter((kind) => kind !== 'code');
 }
 
 /** Parses the command line, noting what it does not know and leaving every value as the text it was given as. */
@@ -415,21 +355,6 @@ function noteFilters(
   }
 }
 
-function toFilter(
-  kind: ToolFilter['kind'],
-  isExclusion: boolean,
-  { source, values }: GivenValues,
-): ToolFilter {
-  const names = splitNames(values);
-  if (names.length === 0) {
-    throw new Error(`${source}: the option needs a value`);
-  }
-  if (kind === 'operation' && names.some((name) => name !== 'read' && name !== 'write')) {
-    throw new Error(`${source}: use read or write`);
-  }
-  return { kind, isExclusion, values: names, source };
-}
-
 /** Lists a flag's variables: that of its name, and that of its second name. */
 function toVariableNames(flag: FlagName): string[] {
   const { alias }: FlagDefinition = flagDefinitions[flag];
@@ -438,14 +363,6 @@ function toVariableNames(flag: FlagName): string[] {
 
 function toVariableName(flag: string): string {
   return `${variablePrefix}${flag.toUpperCase().replaceAll('-', '_')}`;
-}
-
-/** Refuses values that came out empty: what was meant, perhaps a restriction, cannot be known. */
-function requireValues(source: string, values: readonly string[]): readonly string[] {
-  if (values.length === 0 || values.some((value) => value.trim() === '')) {
-    throw new Error(`${source}: the option needs a value`);
-  }
-  return values;
 }
 
 /** Whether a flag was written with `=` and nothing after it, which yargs reads as the flag alone. */
@@ -636,27 +553,4 @@ function readRequestedTools(flags: GivenFlags, note: (text: string) => void): re
   }
   const requested = names.filter((name) => name !== dynamicTools);
   return requested.length === 0 ? defaultTools : readToolKinds({ source: given.source, values: requested });
-}
-
-/** Reads names of kinds of tools, separate or joined with commas. */
-function readToolKinds({ source, values }: GivenValues): ToolKind[] {
-  return splitNames(values).flatMap((name) => {
-    const kinds = name === allTools ? toolKinds : defaultTools.filter((kind) => kind === name);
-    if (kinds.length === 0) {
-      throw new Error(`${source}: use ${allTools}, ${defaultTools.join(' or ')}`);
-    }
-    return kinds;
-  });
-}
-
-function splitNames(values: readonly string[]): string[] {
-  return values
-    .flatMap((value) => value.split(','))
-    .map((name) => name.trim())
-    .filter((name) => name !== '');
-}
-
-/** Keeps the requested tools that are not left out, in one order whatever order they were asked for in. */
-function selectToolKinds(requested: readonly ToolKind[], leftOut: readonly ToolKind[]): readonly ToolKind[] {
-  return toolKinds.filter((kind) => requested.includes(kind) && !leftOut.includes(kind));
 }

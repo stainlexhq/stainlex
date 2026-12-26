@@ -78,6 +78,24 @@ describe('the CLI shape finder (M10 task 793)', () => {
     expect(listFindings(tapped, 'CLI/HomebrewTapInvalid')).toEqual([]);
   });
 
+  it('refuses a Go SDK with no package name, with a finding at its key', () => {
+    if (model.goTarget === null) {
+      throw new Error('the CLI fixture has no targets.go');
+    }
+    const unnamed = { ...model, goTarget: { ...model.goTarget, packageName: undefined } };
+    const [finding, ...others] = listFindings(unnamed, 'CLI/GoModuleUnresolved');
+
+    expect(others).toEqual([]);
+    expect(finding).toMatchObject({
+      configKeyPath: 'targets.go.package_name',
+      severity: DiagnosticSeverity.error,
+    });
+    expect(finding?.description).toBe(
+      'the Go SDK the CLI is built on has no package name; set targets.go.package_name to the name Go code uses',
+    );
+    expect(cliWriter.inspect(unnamed).shapes).toHaveLength(1);
+  });
+
   it.each([true, false])(
     'notes a Homebrew cask whose macOS program is not signed, with publish.macos %j',
     (isMacosNotarized) => {

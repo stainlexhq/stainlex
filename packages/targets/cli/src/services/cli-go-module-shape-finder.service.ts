@@ -17,6 +17,9 @@ import type { CliModuleIdentityService } from './cli-module-identity.service.js'
 /** The key that sets the CLI's `go` directive. */
 const goVersionKey = `targets.${cliTarget}.options.go_language_version`;
 
+/** The key that names the Go SDK's package. */
+const goPackageNameKey = `targets.${goTarget}.package_name`;
+
 /** The key that names a target's repository, which its module path is derived from. */
 const toRepositoryKey = (target: string): string => `targets.${target}.production_repo`;
 
@@ -58,8 +61,24 @@ export class CliGoModuleShapeFinder {
   private listGoModuleShapes(model: ISdkModel): ICliShape[] {
     return [
       ...this.toGoModuleShape(goTarget, this.findSdkModuleProblem(model)),
+      ...this.listPackageNameShapes(model),
       ...this.toGoModuleShape(cliTarget, this.findOwnModuleProblem(model.cliTarget)),
     ];
+  }
+
+  /** The Error of a Go SDK with no package name, by which every command calls it. */
+  private listPackageNameShapes({ goTarget: goTargetModel }: ISdkModel): ICliShape[] {
+    return goTargetModel?.packageName !== undefined
+      ? []
+      : [
+          {
+            kind: CliShapeKind.goModuleUnresolved,
+            configPath: goPackageNameKey,
+            specPointer: null,
+            description: `the Go SDK the CLI is built on has no package name; set ${goPackageNameKey} to the name Go code uses`,
+            detail: toShapeDetail(cliTargetRows.goModuleUnresolved.reason, [goPackageNameKey]),
+          },
+        ];
   }
 
   /**

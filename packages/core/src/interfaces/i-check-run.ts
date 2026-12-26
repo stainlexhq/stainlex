@@ -9,4 +9,6 @@ export interface ICheckRun {
   checkEnvironment: ICheckEnvironment | undefined;
   /** The folders a command can name. */
   checkPaths: ICheckPaths;
+  /** The targets it is built on that this run does not build. */
+  earlierDependencies: readonly string[];
 }
