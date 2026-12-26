@@ -1,7 +1,7 @@
 import { sandboxLimits } from './code-limits.js';
 import { quoteResults } from './docs-markdown.js';
 import { endpointLimits } from './endpoint-limits.js';
-import { AnswerLimitError } from './endpoint-request-guard.js';
+import { CallProblem } from './endpoint-request-guard.js';
 import type { SecretMask } from './secret-mask.js';
 
 /** One part of a tool's result, as MCP has it. */
@@ -24,6 +24,18 @@ interface EventStream extends AsyncIterable<unknown> {
   controller: AbortController;
 }
 
+/** What is known of the request of a call that has no result. */
+interface Sending {
+  /** Whether the API may have got it. */
+  isSent: boolean;
+  /** Whether it may change something. */
+  isWrite: boolean;
+}
+
+/** What a model must know before it repeats a call. */
+const sentNotice = 'The request was sent and may have been carried out; check before you try again.';
+const unsentNotice = 'The request was not sent.';
+
 /** The media types that a model reads as text, though a method gives them as a file. */
 const textTypePattern = /^text\/|^application\/(?:json|xml|yaml|x-ndjson|jsonl)$|\+(?:json|xml|yaml)$/;
 
@@ -44,12 +56,15 @@ export async function toEndpointResult(
     return toFileResult(value, toolName, mask);
   }
   if (isEventStream(value)) {
-    const { events, notice } = await collectEvents(value);
-    return toTextResult(`[${events.join(',\n')}]`, mask, notice);
+    const { events, notice, failure } = await collectEvents(value);
+    const { content } = toTextResult(`[${events.join(',\n')}]`, mask, notice);
+    return { content: [...content, ...(failure === undefined ? [] : describeFailure(failure, mask))] };
   }
   if (isPage(value)) {
     const notice =
-      value.hasNextPage() ? 'There are more results. Call this tool again for the next page.' : undefined;
+      value.hasNextPage() ?
+        'There are more results. For the next page, call this tool again with the next cursor or page number.'
+      : undefined;
     return toTextResult(toText(value.body), mask, notice);
   }
   return value === undefined ?
@@ -57,19 +72,47 @@ export async function toEndpointResult(
     : toTextResult(toText(value), mask);
 }
 
-/** Turns an error of a call into a result. It says what the API answered, and never holds a credential. */
-export function toEndpointError(error: unknown, mask: SecretMask): EndpointResult {
-  if (error instanceof AnswerLimitError) {
-    return { isError: true, content: [{ type: 'text', text: error.message }] };
+/**
+ * Turns an error of a call into a result. It says what the API answered, or else whether the request was sent, and never
+ * holds a credential.
+ */
+export function toEndpointError(
+  error: unknown,
+  mask: SecretMask,
+  { isSent, isWrite }: Sending,
+): EndpointResult {
+  const reason = describeFailure(error, mask);
+  if (error instanceof CallProblem) {
+    const notices =
+      !isSent ? [unsentNotice]
+      : isWrite ? [sentNotice]
+      : [];
+    return { isError: true, content: [{ type: 'text', text: [error.message, ...notices].join(' ') }] };
   }
-  const { status, error: body, message } = Object(error) as Record<'status' | 'error' | 'message', unknown>;
-  const isAnswer = typeof status === 'number';
-  // The SDK's message is the status, then the body.
-  const said = String(message ?? error).replace(isAnswer ? `${status} ` : '', '');
-  const { content } = toTextResult(isAnswer && body !== undefined ? toText(body) : said, mask);
+  const status = readStatus(error);
   const title =
-    isAnswer ? `The API answered with status ${status}:` : 'The call failed before the API gave an answer:';
-  return { isError: true, content: [{ type: 'text', text: title }, ...content] };
+    status !== undefined ? `The API answered with status ${status}:`
+    : isSent ? sentNotice
+    : unsentNotice;
+  return { isError: true, content: [{ type: 'text', text: title }, ...reason] };
+}
+
+/** Gives the status the API answered with, when an error is such an answer. */
+function readStatus(error: unknown): number | undefined {
+  const { status } = Object(error) as { status?: unknown };
+  return typeof status === 'number' ? status : undefined;
+}
+
+/** Says what went wrong: the server's own words as they are, and any other quoted, as the API may have written them. */
+function describeFailure(error: unknown, mask: SecretMask): EndpointContent[] {
+  if (error instanceof CallProblem) {
+    return [{ type: 'text', text: error.message }];
+  }
+  const { error: body, message } = Object(error) as Record<'error' | 'message', unknown>;
+  const status = readStatus(error);
+  // The SDK's message is the status, then the body.
+  const said = String(message ?? error).replace(status === undefined ? '' : `${status} `, '');
+  return toTextResult(status !== undefined && body !== undefined ? toText(body) : said, mask).content;
 }
 
 /** Quotes a text of the API, up to the limit. */
@@ -91,10 +134,20 @@ function toText(value: unknown): string {
   return typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
 }
 
-/** Collects the events of a stream, until it ends or reaches a limit. */
-async function collectEvents(
-  stream: EventStream,
-): Promise<{ events: readonly string[]; notice: string | undefined }> {
+/** What came of a stream. */
+interface CollectedEvents {
+  events: readonly string[];
+  notice?: string | undefined;
+  /** Why the stream broke, if it did. */
+  failure?: unknown;
+}
+
+/**
+ * Collects the events of a stream, until it ends, breaks or reaches a limit.
+ *
+ * @throws what broke the stream, when no event came before it.
+ */
+async function collectEvents(stream: EventStream): Promise<CollectedEvents> {
   const { streamEvents, streamMilliseconds } = endpointLimits;
   const events: string[] = [];
   let length = 0;
@@ -113,6 +166,14 @@ async function collectEvents(
       events.push(text);
       length += text.length;
     }
+  } catch (failure) {
+    if (notice === undefined) {
+      if (events.length === 0) {
+        throw failure;
+      }
+      notice = 'The stream broke before its end, so these events are incomplete. The reason follows.';
+      return { events, notice, failure };
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -129,7 +190,7 @@ async function toFileResult(answer: Response, toolName: string, mask: SecretMask
     return toTextResult(bytes.toString('utf8'), mask);
   }
   if (bytes.length > endpointLimits.fileBytes) {
-    throw new AnswerLimitError(
+    throw new CallProblem(
       `The API answered with a file of ${bytes.length} bytes, and this tool hands on ${endpointLimits.fileBytes} at most.`,
     );
   }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   guardClient,
+  type RequestGuard,
   type SendingClient,
 } from '../../runtime/mcp-server/src/endpoint-request-guard.js';
 import {
@@ -9,7 +10,10 @@ import {
   type McpMethod,
   narrowPolicy,
 } from '../../runtime/mcp-server/src/methods-resolver.js';
+import { overridingHeaderPattern } from '../../runtime/mcp-server/src/request-rules.js';
 import { SecretMask } from '../../runtime/mcp-server/src/secret-mask.js';
+
+import { withheldHeaderPattern } from '../constants/mcp-withheld-header.constant.js';
 
 /** The one place an endpoint tool's requests pass, where the server's policy judges each (F31, D199, M9 task 771). */
 
@@ -38,13 +42,13 @@ type Outcome = readonly [number, string | undefined];
 const fetchMock = vi.fn<SendingClient['fetchWithTimeout']>();
 let client: IPreparingClient;
 let mask: SecretMask;
-let findRefusal: ReturnType<typeof guardClient>;
+let guard: RequestGuard;
 
 /** Has the guarded client send a request, to a path of the API or a whole URL. */
 async function send(path: string, init: RequestInit = {}): Promise<Outcome> {
   const url = path.startsWith('/') ? `${baseUrl}${path}` : path;
   const answer = await client.fetchWithTimeout(url, init, 1000, new AbortController());
-  return [answer.status, findRefusal({ headers: answer.headers })];
+  return [answer.status, guard.findCause({ headers: answer.headers })?.message];
 }
 
 /** Lists the requests that were really sent. */
@@ -61,11 +65,99 @@ beforeEach(() => {
     prepareRequest: (): Promise<void> => Promise.resolve(),
   };
   mask = new SecretMask();
-  findRefusal = guardClient(client, {
+  guard = guardClient(client, {
     policy,
     mask,
     credentialHeaders: ['X-Key'],
     credentialQueryNames: ['key'],
+  });
+});
+
+/** The error of `fetch` for a connection that failed with a code of the system. */
+const toFetchError = (code: string): TypeError =>
+  new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+
+/** A request with the signal of its call, and an answer that never comes. */
+const loseAnswer = (init: RequestInit, code = 'ECONNRESET'): RequestInit => {
+  fetchMock.mockRejectedValueOnce(toFetchError(code));
+  return { signal: new AbortController().signal, ...init };
+};
+
+const isSent = ({ signal }: RequestInit): boolean =>
+  signal instanceof AbortSignal && guard.isSent(signal);
+
+describe('guardClient, when no answer comes (F31, D199, M9 task 771)', () => {
+  it('answers for a write that may have been carried out, so that the client does not send it again', async () => {
+    const request = loseAnswer({ method: 'post' });
+    const answer = await client.fetchWithTimeout(
+      `${baseUrl}/pets`,
+      request,
+      1000,
+      new AbortController(),
+    );
+
+    expect(answer.headers.get('x-should-retry')).toBe('false');
+    expect(guard.findCause({ headers: answer.headers })?.message).toBe('Connection error.');
+    expect(isSent(request)).toBe(true);
+  });
+
+  it('says so of a request that ran out of time', async () => {
+    fetchMock.mockImplementationOnce((_url, _init, _milliseconds, attempt) => {
+      attempt.abort();
+      return Promise.reject(new DOMException('aborted', 'AbortError'));
+    });
+
+    expect((await send('/pets', { method: 'post' }))[1]).toBe('Request timed out.');
+  });
+
+  it.each<[string, RequestInit]>([
+    ['a GET', {}],
+    ['a PUT', { method: 'put' }],
+    ['a DELETE', { method: 'delete' }],
+    ['a POST with the idempotency header', { method: 'post', headers: { 'Idempotency-Key': 'a' } }],
+  ])('leaves %s to the client, which may send it again', async (_what, init) => {
+    client = {
+      baseURL: baseUrl,
+      idempotencyHeader: 'Idempotency-Key',
+      fetchWithTimeout: fetchMock,
+      prepareRequest: (): Promise<void> => Promise.resolve(),
+    };
+    const requests = ['get /pets', 'put /pets', 'delete /pets', 'post /pets'];
+    guard = guardClient(client, {
+      policy: createCallPolicy(
+        requests.map((text) => toMethod(text)),
+        {},
+      ),
+      mask,
+      credentialHeaders: [],
+      credentialQueryNames: [],
+    });
+    const request = loseAnswer(init);
+
+    await expect(send('/pets', request)).rejects.toThrow('fetch failed');
+    expect(isSent(request)).toBe(true);
+  });
+
+  it('knows a request that never left, which may be sent again', async () => {
+    const request = loseAnswer({ method: 'post' }, 'ECONNREFUSED');
+
+    await expect(send('/pets', request)).rejects.toThrow('fetch failed');
+    expect(isSent(request)).toBe(false);
+  });
+
+  it('leaves a call that its client cancelled as it is', async () => {
+    const request = { ...loseAnswer({ method: 'post' }), signal: AbortSignal.abort() };
+
+    await expect(send('/pets', request)).rejects.toThrow('fetch failed');
+  });
+
+  it('counts a write as sent when the redirect after it leads nowhere', async () => {
+    const headers = { location: 'https://files.example/a' };
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 303, headers }));
+    const request = { method: 'post', signal: new AbortController().signal };
+
+    expect(await send('/pets', request)).toEqual(refused);
+    expect(isSent(request)).toBe(true);
   });
 });
 
@@ -86,6 +178,7 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
     ['another method in the query', '/pets/1?_method=DELETE', {}],
     ['another method in a header', '/pets/1', { headers: { 'X-HTTP_Method-Override': 'DELETE' } }],
     ['another path in a header', '/pets/1', { headers: { 'x-original-url': '/admin' } }],
+    ['another sender in a header', '/pets/1', { headers: { 'X-Forwarded-For': '10.0.0.1' } }],
     [
       'another method in a form',
       '/pets',
@@ -98,7 +191,7 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
 
   it('refuses an argument that leads out of its place in the path, with no permission set', async () => {
     const open = createCallPolicy([toMethod('delete /pets/{id}/photo')], {});
-    findRefusal = guardClient(client, {
+    guard = guardClient(client, {
       policy: open,
       mask,
       credentialHeaders: [],
@@ -112,8 +205,37 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each(['/pets/a%5Cb', '/pets/a%3Fb%23c%252F'])(
+    'says that %s cannot be a path, and blames no permission',
+    async (path) => {
+      expect(await send(path)).toEqual([403, expect.stringMatching(/No permission changes that/u)]);
+      expect(await send('/pets/1', { method: 'delete' })).toEqual([
+        403,
+        expect.stringContaining('--code-blocked-methods'),
+      ]);
+    },
+  );
+
+  it('follows five redirects and no more', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response(null, { status: 307, headers: { location: '/v1/pets/2' } })),
+    );
+
+    expect(await send('/pets/1')).toEqual([403, expect.stringContaining('lead nowhere')]);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it.each([
+    ...['Host', 'Forwarded', 'X-Forwarded-For', 'X-Real-IP', 'X-Method', 'X-HTTP-Method'],
+    ...['HTTP-Method-Override', 'X-Original-URL', 'X-Rewrite-URL', 'X-Request-ID', 'Method'],
+  ])('has the generator withhold the header %s when the server refuses it', (header) => {
+    const name = header.toLowerCase();
+
+    expect(withheldHeaderPattern.test(name)).toBe(overridingHeaderPattern.test(name));
+  });
+
   it('judges by what a caller limits itself to, too', async () => {
-    findRefusal = guardClient(client, {
+    guard = guardClient(client, {
       policy: narrowPolicy(policy, methods, { blockedMethods: ['^post'] }),
       mask,
       credentialHeaders: [],

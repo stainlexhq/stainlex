@@ -5,11 +5,11 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
 
 import { ApiClientError, type ApiClientSource } from './api-client';
-import { runLimitSeconds } from './code-limits';
+import { requestLimitSeconds, runLimitSeconds } from './code-limits';
 import { credentialHeaders, credentialOptions, credentialQueryNames } from './code-settings';
 import { ArgumentError, toCallArguments } from './endpoint-arguments';
 import { endpointLimits } from './endpoint-limits';
-import { guardClient, type SendingClient } from './endpoint-request-guard';
+import { CallProblem, guardClient, type RequestGuard, type SendingClient } from './endpoint-request-guard';
 import { toEndpointError, toEndpointResult } from './endpoint-tool-result';
 import { completeSchemas, type EndpointTool, type EndpointToolFile } from './endpoint-tools';
 import { type McpTool, toErrorResult } from './mcp-tool';
@@ -52,8 +52,7 @@ export function selectRunnableTools(
 interface GuardedClient {
   client: object;
   mask: SecretMask;
-  /** Gives the reason when an error comes from a request that was refused here. */
-  findRefusal: (error: unknown) => string | undefined;
+  guard: RequestGuard;
 }
 
 /**
@@ -82,6 +81,8 @@ export function createEndpointTools(
 
 function createGuardedClient(policy: CallPolicy, clientSource: ApiClientSource): GuardedClient {
   const client = clientSource.getClient();
+  // As for submitted code. A method that was generated with a limit of its own keeps that.
+  client.timeout = requestLimitSeconds * 1000;
   const mask = new SecretMask();
   const values = new Map<string, unknown>(Object.entries(client));
   for (const { name } of credentialOptions.filter(({ isSecret }) => isSecret)) {
@@ -90,13 +91,13 @@ function createGuardedClient(policy: CallPolicy, clientSource: ApiClientSource):
       mask.add(value);
     }
   }
-  const findRefusal = guardClient(client as unknown as SendingClient, {
+  const guard = guardClient(client as unknown as SendingClient, {
     policy,
     mask,
     credentialHeaders,
     credentialQueryNames,
   });
-  return { client, mask, findRefusal };
+  return { client, mask, guard };
 }
 
 /** Calls the method of a tool, once its input is known to fit. */
@@ -127,7 +128,7 @@ async function callMethod(
   tool: EndpointTool,
   callArguments: readonly unknown[],
   signal: AbortSignal,
-  { client, mask, findRefusal }: GuardedClient,
+  { client, mask, guard }: GuardedClient,
 ): Promise<CallToolResult> {
   const timeout = AbortSignal.timeout(runLimitSeconds * 1000);
   const options = { signal: AbortSignal.any([signal, timeout]) };
@@ -135,13 +136,14 @@ async function callMethod(
     const value = await invoke(client, tool.method, [...callArguments, options]);
     return await toEndpointResult(value, tool.name, mask);
   } catch (error) {
-    const refusal = findRefusal(error);
-    if (refusal !== undefined) {
-      return toErrorResult(refusal);
-    }
-    return timeout.aborted ?
-        toErrorResult(`The call took more than ${runLimitSeconds / 60} minutes, so it was stopped.`)
-      : toEndpointError(error, mask);
+    const stop =
+      timeout.aborted ?
+        new CallProblem(`The call took more than ${runLimitSeconds / 60} minutes, so it was stopped.`)
+      : undefined;
+    return toEndpointError(guard.findCause(error) ?? stop ?? error, mask, {
+      isSent: guard.isSent(options.signal),
+      isWrite: tool.operation === 'write',
+    });
   }
 }
 

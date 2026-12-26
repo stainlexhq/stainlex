@@ -1,10 +1,14 @@
 import { endpointLimits } from './endpoint-limits.js';
 import type { CallPolicy } from './methods-resolver.js';
+import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules.js';
+import { readPath } from './request-templates.js';
 import type { SecretMask } from './secret-mask.js';
 
 /** The part of the API client that sends requests. Every attempt of every request goes through it. */
 export interface SendingClient {
   baseURL: string;
+  /** The header by which the API knows a request it already got, if it has one. */
+  idempotencyHeader?: string | undefined;
   fetchWithTimeout: (
     url: string,
     init: RequestInit | undefined,
@@ -25,11 +29,19 @@ export interface GuardOptions {
   credentialQueryNames: readonly string[];
 }
 
-/** Says that an answer is more than one call may read. */
-export class AnswerLimitError extends Error {}
+/** Why a call has no result, in the server's own words. */
+export class CallProblem extends Error {}
 
 /** Why a request is not sent. */
-class RequestRefusal extends Error {}
+class RequestRefusal extends CallProblem {}
+
+/** What is known of the requests of a guarded client. */
+export interface RequestGuard {
+  /** Gives the real cause of an error of the client, when the guard answered a request in place of the API. */
+  findCause: (error: unknown) => Error | undefined;
+  /** Whether the API may have got a request of the call that has this signal. */
+  isSent: (signal: AbortSignal) => boolean;
+}
 
 /** What the client builds a request from. */
 interface RequestSource {
@@ -43,34 +55,32 @@ interface PreparingClient {
   prepareRequest: (request: RequestInit, context: { url: string; options: RequestSource }) => Promise<void>;
 }
 
-const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+/** The HTTP methods that do no more when a request is sent twice. */
+const repeatableMethods = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
+
+/** The codes of a connection that was never made, so that nothing was sent. */
+const unconnectedCodes = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
 
 /** What a call is told when the policy refuses its request. */
 const permissionRefusal =
   'The permissions of this server do not allow the request that this call makes. Use other arguments, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets.';
 
-/** Names in a query or a form by which some servers take another HTTP method than the one that is sent. */
-const methodFieldPattern = /^_(?:http_?)?method$/i;
-
-/** Headers by which some servers take another method, path or host than the ones that are sent. */
-const overridingHeaderPattern =
-  /^(?:host|(?:x-)?http-method(?:-override)?|x-method(?:-override)?|x-original-(?:url|uri|method|host|path)|x-rewrite-.*|x-forwarded-(?:uri|url|path|prefix|method|host))$/;
+/** What a call is told when its path is refused under any permissions. */
+const pathRefusal =
+  'The path of this request holds something that servers read in different ways, such as `..`, a backslash, or a percent sign before two digits, so it is never sent. No permission changes that. Check the values of the arguments that belong to the path.';
 
 /**
  * Has the policy judge every request the client sends, just as it is sent, retries and redirects included. The client
  * then reaches the API under its base URL and nothing else, but for the token requests it makes for itself.
  *
- * A request that is refused is answered here with a 403, which the client does not retry.
- *
- * @returns a function that gives the reason when an error of the client comes from such a refusal.
+ * A request that is refused is answered here with an error that the client does not retry. So is one that may have been
+ * carried out without an answer, when sending it again could do it twice.
  */
-export function guardClient(
-  client: SendingClient,
-  options: GuardOptions,
-): (error: unknown) => string | undefined {
-  const refusals = new WeakMap<object, string>();
+export function guardClient(client: SendingClient, options: GuardOptions): RequestGuard {
+  const causes = new WeakMap<object, Error>();
+  const sentSignals = new WeakSet<AbortSignal>();
   const tokenRequests = new WeakSet<object>();
-  const misplacedRequests = new WeakSet<object>();
+  const misplacedRequests = new WeakMap<object, RequestRefusal>();
   const preparing = client as unknown as PreparingClient;
   const prepare = preparing.prepareRequest.bind(client);
   preparing.prepareRequest = async (request, context): Promise<void> => {
@@ -79,7 +89,7 @@ export function guardClient(
       tokenRequests.add(request);
     } else if (!options.policy.mayRun(context.options.method, context.options.path)) {
       // The address no longer shows a `..` in an argument, which would make the request another method's.
-      misplacedRequests.add(request);
+      misplacedRequests.set(request, toPolicyRefusal(context.options.path));
     }
   };
   const send = client.fetchWithTimeout.bind(client);
@@ -89,33 +99,78 @@ export function guardClient(
       addSecrets(new Headers(request.headers), options);
       return send(url, init, milliseconds, controller);
     }
+    let isSent = false;
+    const markSent = (): void => {
+      isSent = true;
+      if (request.signal) {
+        sentSignals.add(request.signal);
+      }
+    };
     try {
-      if (misplacedRequests.has(request)) {
-        throw new RequestRefusal(permissionRefusal);
+      const misplaced = misplacedRequests.get(request);
+      if (misplaced !== undefined) {
+        throw misplaced;
       }
       const answer = await sendJudged(new URL(url), request, {
         judge: (address, judged) => {
           judge(address, judged, client.baseURL, options);
         },
-        send: (address, judged) => send(address, judged, milliseconds, controller),
+        send: async (address, judged) => {
+          try {
+            const received = await send(address, judged, milliseconds, controller);
+            markSent();
+            return received;
+          } catch (error) {
+            if (!isNeverConnected(error)) {
+              markSent();
+            }
+            throw error;
+          }
+        },
       });
       return limitAnswer(answer);
     } catch (error) {
-      if (!(error instanceof RequestRefusal)) {
+      const isLost = isSent && request.signal?.aborted !== true && !isRepeatable(request, client);
+      if (!(error instanceof RequestRefusal) && !isLost) {
         throw error;
       }
+      const cause =
+        error instanceof RequestRefusal ? error : (
+          new Error(controller.signal.aborted ? 'Request timed out.' : 'Connection error.')
+        );
       const answer = Response.json(
-        { message: error.message },
-        { status: 403, headers: { 'x-should-retry': 'false' } },
+        { message: cause.message },
+        { status: cause === error ? 403 : 504, headers: { 'x-should-retry': 'false' } },
       );
-      refusals.set(answer.headers, error.message);
+      causes.set(answer.headers, cause);
       return answer;
     }
   };
-  return (error) => {
-    const headers = typeof error === 'object' && error !== null && 'headers' in error ? error.headers : null;
-    return typeof headers === 'object' && headers !== null ? refusals.get(headers) : undefined;
+  return {
+    findCause: (error): Error | undefined => {
+      const headers =
+        typeof error === 'object' && error !== null && 'headers' in error ? error.headers : null;
+      return typeof headers === 'object' && headers !== null ? causes.get(headers) : undefined;
+    },
+    isSent: (signal) => sentSignals.has(signal),
   };
+}
+
+/** Whether a request may be sent again when nobody knows if the API carried it out. */
+function isRepeatable(
+  { method = 'get', headers }: RequestInit,
+  { idempotencyHeader }: SendingClient,
+): boolean {
+  return (
+    repeatableMethods.has(method.toUpperCase()) ||
+    (idempotencyHeader !== undefined && new Headers(headers).has(idempotencyHeader))
+  );
+}
+
+/** Whether `fetch` failed before there was a connection to send anything on. */
+function isNeverConnected(error: unknown): boolean {
+  const { code } = Object(error instanceof Error ? error.cause : undefined) as { code?: unknown };
+  return typeof code === 'string' && unconnectedCodes.has(code);
 }
 
 /**
@@ -158,6 +213,11 @@ async function sendJudged(firstAddress: URL, firstRequest: RequestInit, sender: 
   }
 }
 
+/** Says why the policy refused a path: for what it holds, or for the permissions. */
+function toPolicyRefusal(path: string): RequestRefusal {
+  return new RequestRefusal(readPath(path) === undefined ? pathRefusal : permissionRefusal);
+}
+
 /** Refuses a request that the policy does not allow, or that a server could take for another one. */
 function judge(address: URL, request: RequestInit, baseUrl: string, options: GuardOptions): void {
   const base = new URL(baseUrl);
@@ -168,8 +228,9 @@ function judge(address: URL, request: RequestInit, baseUrl: string, options: Gua
     );
   }
   const httpMethod = (request.method ?? 'get').toUpperCase();
-  if (!options.policy.mayRun(httpMethod, address.pathname.slice(basePath.length))) {
-    throw new RequestRefusal(permissionRefusal);
+  const path = address.pathname.slice(basePath.length);
+  if (!options.policy.mayRun(httpMethod, path)) {
+    throw toPolicyRefusal(path);
   }
   const headers = new Headers(request.headers);
   const fields = [...address.searchParams.keys(), ...listFormFields(request.body, headers)];
@@ -239,7 +300,7 @@ function limitAnswer(answer: Response): Response {
         length += chunk.length;
         if (length > endpointLimits.answerBytes) {
           controller.error(
-            new AnswerLimitError(
+            new CallProblem(
               `The answer of the API is larger than ${endpointLimits.answerBytes / 1024 / 1024} MB. Ask for less, for example with a limit or a filter.`,
             ),
           );
