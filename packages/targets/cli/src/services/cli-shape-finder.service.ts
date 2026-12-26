@@ -2,6 +2,7 @@ import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-mode
 import { type ITargetInspection, type IUnwritableShape, toRowShape } from '@stainlex/writer-kit';
 
 import { toMethodConfigPath, toTypedCommand } from '../constants/cli-command-name.constant.js';
+import { findHomebrewTapProblem, homebrewTapKey } from '../constants/cli-homebrew-tap.constant.js';
 import { listNameCollisions } from '../constants/cli-name-collision.constant.js';
 import { cliShapeDiagnostics, toShapeDetail } from '../constants/cli-shape-diagnostics.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
@@ -23,10 +24,14 @@ type TargetShapeKind =
   | CliShapeKind.goModulePathNotAllowed
   | CliShapeKind.goModuleUnresolved
   | CliShapeKind.goSdkVersionMismatch
-  | CliShapeKind.goVersionTooLow;
+  | CliShapeKind.goVersionTooLow
+  | CliShapeKind.homebrewTapInvalid;
 
 /** Whether a kind stops the target. */
 const isTargetKind = (kind: CliShapeKind): kind is TargetShapeKind => kind in cliTargetRows;
+
+/** The key that signs and notarises the macOS programs. */
+const macosPublishKey = `targets.${cliTarget}.publish.macos`;
 
 /** The key that sets the binary's name. */
 const binaryNameKey = `targets.${cliTarget}.binary_name`;
@@ -92,6 +97,8 @@ export class CliShapeFinder {
       ...this.listCollisionShapes(model),
       ...this.cliGoModuleShapeFinder.listShapes(model),
       ...this.listBinaryNameShapes(model),
+      ...this.listHomebrewTapShapes(model),
+      ...this.listUnsignedCaskShapes(model),
       ...this.listDerivedNameShapes(model),
     ];
   }
@@ -193,6 +200,43 @@ export class CliShapeFinder {
         specPointer: null,
         description: `the binary name '${cliTargetModel.binaryName}' cannot name a Go command; set ${binaryNameKey} to letters, digits, '.', '_' and '-', starting and ending with a letter or digit`,
         detail: toShapeDetail(cliTargetRows.binaryNameNotAllowed.reason, [binaryNameKey]),
+      },
+    ];
+  }
+
+  /** The Error of a Homebrew cask with no repository to push it to. */
+  private listHomebrewTapShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    const problem = findHomebrewTapProblem(cliTargetModel);
+    if (problem === null) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.homebrewTapInvalid,
+        configPath: homebrewTapKey,
+        specPointer: null,
+        description: `${homebrewTapKey} ${problem}, so the release has no tap to push the cask to; set it to owner/homebrew-name, or remove publish.homebrew`,
+        detail: toShapeDetail(cliTargetRows.homebrewTapInvalid.reason, [homebrewTapKey]),
+      },
+    ];
+  }
+
+  /** The Note of a cask whose macOS program nobody signed (M10 release review, M10). */
+  private listUnsignedCaskShapes({ cliTarget: cliTargetModel }: ISdkModel): ICliShape[] {
+    const { homebrew = null, isMacosNotarized = false } = cliTargetModel?.publish ?? {};
+    if (homebrew === null || isMacosNotarized) {
+      return [];
+    }
+    return [
+      {
+        kind: CliShapeKind.homebrewNotSigned,
+        configPath: macosPublishKey,
+        specPointer: null,
+        description: `the Homebrew cask installs a macOS program that is not signed, which macOS blocks; set ${macosPublishKey} to sign and notarise it`,
+        detail: toShapeDetail(
+          'Gatekeeper refuses a downloaded program with no notarisation (D207)',
+          [homebrewTapKey, macosPublishKey],
+        ),
       },
     ];
   }

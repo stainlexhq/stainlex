@@ -6,6 +6,7 @@ import type {
   ProductionCloneService,
 } from '@stainlex/repo';
 
+import type { DependencyReleaseService } from '../services/dependency-release.service.js';
 import type { IntegratedTreeCheckService } from '../services/integrated-tree-check.service.js';
 import type { ScaffoldCommitService } from '../services/scaffold-commit.service.js';
 import type { TargetBuildService } from '../services/target-build.service.js';
@@ -15,6 +16,8 @@ import type { TargetBuildService } from '../services/target-build.service.js';
  * cap.
  */
 export interface IIntegrationParts {
+  /** Reads what a CLI's clone says of its own and the Go SDK's releases (M10 task 833). */
+  dependencyReleaseService: DependencyReleaseService;
   /** Builds and checks each target, into the scratch directory. */
   targetBuildService: TargetBuildService;
   /** Refuses an output path that is not a clone of the target's production repository. */
