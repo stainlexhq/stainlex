@@ -13,7 +13,6 @@ From one OpenAPI spec, stainlex now writes more than SDKs: an MCP server, a comm
 
 ## An MCP server for your API
 
-<!-- after 740: until it merges, `build` reports `mcp_server` as not honoured and exits 1. -->
 With an MCP server, an AI assistant such as Claude or Cursor can look your API up and call it. Turn it on in `stainlex.yml`,
 and the next build writes it beside your TypeScript SDK:
 

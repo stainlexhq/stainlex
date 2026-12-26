@@ -68,6 +68,11 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Python SDKs are checked with pyright, mypy and pytest (against the bundled mock server) in a uv environment in
   the stainlex cache directory, reused while `pyproject.toml` and the lock are unchanged. The first build installs it
   online. Go SDKs run `go build`, `go vet` and `go test`.
+- An SDK with an [MCP server](../../targets/mcp-server.md) (`mcp_server`) has that package checked too: the server is
+  compiled, then started and asked for its tools. The packages it needs are installed with npm into the stainlex cache
+  directory, once and online. `--skip-tests` leaves out the start. What the check finds is an Error, and the SDK is still
+  written. A build of other targets runs none of it. The package of a Cloudflare Worker (`generate_cloudflare_worker`) is
+  not checked.
 - The [docs site](../../guides/docs-site/index.md) of `targets.docs` is checked too: its packages are installed in its folder,
   then the site is built and its pages and HTTP samples are checked. The first install needs the network and about 200 MB,
   and writes a lockfile when there is none.
@@ -78,6 +83,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
   handled the same way.
 - `--offline` uses no network and installs nothing. A Python environment, pinned pyright, Go module or Go toolchain
   that is not cached is a `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
+  When only the packages of the MCP server's check are not cached, that is a Warning: the SDK is checked and written, and
+  the server is written unchecked.
 - `--skip-unsupported` leaves out each method or model a target cannot write yet, as `skip: [<target>]` in the config would, instead of not building that target. It is off by default.
   - Each member left out raises one `Unsupported/Skipped` warning.
   - A method that uses a skipped model, and a model that uses one, is left out too.

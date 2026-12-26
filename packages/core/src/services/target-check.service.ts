@@ -15,6 +15,7 @@ import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
+import { listSdkCheckCommands } from './list-sdk-check-commands.function.js';
 
 /** The name prefix of the directory, in the operating system's temp directory, a check runs from. */
 const checkDirectoryPrefix = 'stainlex-check-';
@@ -51,6 +52,8 @@ export class TargetCheckService {
    *   environment is cold, and `notChecked`, with the reason, when a toolchain or environment could not
    *   be had: its checks are then not run and the SDK is written (H-17 (a)).
    * @remarks
+   * - The package a target writes beside its SDK (`CheckWorkspaceService`) is checked last. What it finds is reported and
+   *   does not change the outcome: the SDK is written.
    * - A target with a project check is checked by that alone (`ProjectCheckService`).
    * - A Python target's checks run in the environment `PythonCheckEnvironmentService` prepares, held
    *   until they end (M18 task 1350).
@@ -79,24 +82,41 @@ export class TargetCheckService {
         lease.uncheckedReason ??
         this.parts.checkCommandRunnerService.reportMissingToolchain(
           writer.target,
+          request.model,
           collector,
           providedToolchains,
         );
       if (uncheckedReason !== null) {
         return { outcome: TargetCheckOutcome.notChecked, uncheckedReason };
       }
-      const passed = await this.checkFromConfigDirectory(
-        request,
-        lease.environment ?? undefined,
-        collector,
-      );
-      return {
-        outcome: passed ? TargetCheckOutcome.passed : TargetCheckOutcome.failed,
-        uncheckedReason: null,
-      };
+      return await this.checkPrepared(request, lease.environment ?? undefined, collector);
     } finally {
       await lease.release();
     }
+  }
+
+  /**
+   * Checks a target whose toolchain and environment are there: the SDK, and when it passed the package beside it.
+   *
+   * @param request - the target, the SDK model and the prepared SDK.
+   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param collector - receives the checks' diagnostics.
+   * @returns `failed` when the SDK's checks failed; else `passed`, with a note when the package's check did not pass.
+   */
+  private async checkPrepared(
+    request: ITargetCheckRequest,
+    checkEnvironment: ICheckEnvironment | undefined,
+    collector: DiagnosticCollector,
+  ): Promise<ITargetCheckResult> {
+    if (!(await this.checkFromConfigDirectory(request, checkEnvironment, collector))) {
+      return { outcome: TargetCheckOutcome.failed, uncheckedReason: null };
+    }
+    const packageCheckNote = await this.parts.checkWorkspaceService.check(request, collector);
+    return {
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+      ...(packageCheckNote === null ? {} : { packageCheckNote }),
+    };
   }
 
   /**
@@ -184,10 +204,11 @@ export class TargetCheckService {
   ): Promise<boolean> {
     const { writer } = request.selectedTarget;
     const { target } = writer;
+    const { model } = request;
     const readmeCheckCommand = isSdkTargetWriter(writer) ? writer.readmeCheckCommand : null;
     const { checkCommandRunnerService } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
-      { target, step: TargetCheckStep.lint, environment: {}, ...run },
+      { target, model, step: TargetCheckStep.lint, environment: {}, ...run },
       collector,
     );
     if (!lintPassed) {
@@ -200,7 +221,7 @@ export class TargetCheckService {
       await this.parts.readmeBlockCheckService.check(
         {
           target,
-          model: request.model,
+          model,
           readmeContent,
           workingDirectory: run.workingDirectory,
           command: readmeCheckCommand,
@@ -228,12 +249,14 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { writer } = request.selectedTarget;
-    const hasTestCommand = writer.checkCommands.some(({ step }) => step === TargetCheckStep.test);
+    const { model } = request;
+    const hasTestCommand = listSdkCheckCommands(writer, model, TargetCheckStep.test).length > 0;
     if (request.isTestStepSkipped || !hasTestCommand) {
       return true;
     }
     const testStep = {
       target: writer.target,
+      model,
       step: TargetCheckStep.test,
       ...run,
     };

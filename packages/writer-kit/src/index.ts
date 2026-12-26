@@ -197,6 +197,8 @@ export type { ISdkJsonTypeMember } from './interfaces/i-sdk-json-type-member.js'
 export type { ISdkJsonTypeNode } from './interfaces/i-sdk-json-type-node.js';
 export type { ISnippetParts } from './interfaces/i-snippet-parts.js';
 export type { ISnippetValueSource, SnippetField } from './interfaces/i-snippet-value-source.js';
+export type { ICheckWorkspace } from './interfaces/i-check-workspace.js';
+export type { ICheckWorkspaceCopy } from './interfaces/i-check-workspace-copy.js';
 export type { ITargetCheckCommand } from './interfaces/i-target-check-command.js';
 export type { ITargetInspection } from './interfaces/i-target-inspection.js';
 export type { ITargetWarning } from './interfaces/i-target-warning.js';

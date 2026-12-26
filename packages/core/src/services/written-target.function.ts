@@ -1,41 +1,37 @@
 import type { IPreparedOutput } from '@stainlex/writer-kit';
 
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
-import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
+import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 
 /**
  * Describes a target whose files were committed.
  *
- * @param selectedTarget - the target and its output path.
+ * @param request - what was checked: the target, its output path, its SDK model and whether `--skip-tests` was on.
  * @param prepared - its committed output.
  * @param checkResult - how its checks ended; `failed` only for a target with owned paths.
- * @param isTestStepSkipped - `--skip-tests`.
  * @returns the written target.
  */
 export function toWrittenTarget(
-  { writer, outputPath }: ISelectedTarget,
+  { selectedTarget, model, isTestStepSkipped }: ITargetCheckRequest,
   prepared: IPreparedOutput,
   checkResult: ITargetCheckResult,
-  isTestStepSkipped: boolean,
 ): IWrittenTarget {
+  const { writer, outputPath } = selectedTarget;
+  const { outcome, uncheckedReason, ...notes } = checkResult;
+  const hasCommands = writer.resolveCheckCommands(model).length > 0;
   return {
     target: writer.target,
     outputPath,
     fileCount: prepared.files.length,
     hasCheckCommands:
-      (writer.checkCommands.length > 0 || writer.projectCheck !== undefined) &&
-      checkResult.outcome === TargetCheckOutcome.passed,
-    uncheckedReason: checkResult.uncheckedReason,
-    ...(isTestStepSkipped &&
-    writer.checkCommands.length > 0 &&
-    checkResult.outcome === TargetCheckOutcome.passed
+      (hasCommands || writer.projectCheck !== undefined) && outcome === TargetCheckOutcome.passed,
+    uncheckedReason,
+    ...(isTestStepSkipped && hasCommands && outcome === TargetCheckOutcome.passed
       ? { areTestsSkipped: true }
       : {}),
-    ...(checkResult.checkedSummary === undefined
-      ? {}
-      : { checkedSummary: checkResult.checkedSummary }),
+    ...notes,
     ownedOutput:
       prepared.ownedPaths === null
         ? null

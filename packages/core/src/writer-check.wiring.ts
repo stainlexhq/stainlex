@@ -4,6 +4,7 @@ import type { IScratchConfigBuilder, IScratchFile } from '@stainlex/surface';
 import { isSdkTargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
 
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
+import { listSdkCheckCommands } from './services/list-sdk-check-commands.function.js';
 import { refuseDependencyOutputPath } from './services/refuse-dependency-output-path.function.js';
 
 /**
@@ -60,7 +61,7 @@ export function createWriterCheck(
     return null;
   }
   return {
-    checkCommands: writer.checkCommands.filter(({ step }) => step === TargetCheckStep.lint),
+    checkCommands: listSdkCheckCommands(writer, model, TargetCheckStep.lint),
     buildConfigFiles,
   };
 }

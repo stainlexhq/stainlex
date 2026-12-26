@@ -328,7 +328,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
     const siteWriter: ITargetWriter = {
       target: 'site-stub',
       releaseState: TargetReleaseState.preview,
-      checkCommands: [],
+      resolveCheckCommands: () => [],
       ownedPaths: ['src/stainlex/'],
       isSdkJsonNeeded: () => true,
       inspect: () => ({ shapes: [], warnings: [] }),

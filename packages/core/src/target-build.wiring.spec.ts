@@ -2,12 +2,15 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { isSdkTargetWriter, TargetReleaseState } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { buildAcmeSdkModel } from './services/acme-model.spec-support.js';
 import { createTargetModules } from './target-build.wiring.js';
 
 /**
  * The composition root's target registry: the docs site and the OpenAPI document are shipped targets with no
  * language profile (M20 tasks 1546, 1556 and 1568).
  */
+const model = await buildAcmeSdkModel();
+
 describe('createTargetModules', () => {
   const { writers, shippedWriters, drivers } = createTargetModules(new ModelNamingService());
 
@@ -25,8 +28,8 @@ describe('createTargetModules', () => {
     expect(docsWriter).toMatchObject({
       releaseState: TargetReleaseState.shipped,
       ownedPaths: ['src/stainlex/'],
-      checkCommands: [],
     });
+    expect(docsWriter?.resolveCheckCommands(model)).toEqual([]);
     expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).toContain('docs');
     expect(drivers.map(({ target }) => target)).toEqual([
@@ -44,8 +47,8 @@ describe('createTargetModules', () => {
     expect(openApiWriter).toMatchObject({
       releaseState: TargetReleaseState.shipped,
       ownedPaths: null,
-      checkCommands: [],
     });
+    expect(openApiWriter?.resolveCheckCommands(model)).toEqual([]);
     expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).toContain('openapi');
   });

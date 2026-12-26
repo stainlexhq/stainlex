@@ -22,6 +22,11 @@ export interface IMcpServerConfig {
   readonly enable_docs_tool?: boolean;
   /** Deprecated and schema-only: the get-agentic-help tool was removed from generation. */
   readonly enable_get_agentic_help_tool?: boolean;
+  /**
+   * Deprecated and without effect. Public configs set it; no Stainless source documents it, so its schema is the
+   * F31 key set's (`mcpStainlexKeys`), not the Stainless schema's.
+   */
+  readonly enable_all_resources?: boolean;
   /** Whether a deployable Cloudflare Worker serving a remote MCP server is emitted. */
   readonly generate_cloudflare_worker?: boolean;
   /** The text sent to clients when the server initialises. */

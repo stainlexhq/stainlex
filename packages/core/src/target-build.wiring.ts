@@ -33,6 +33,7 @@ import type { ITargetCheckWiring } from './interfaces/i-target-check-wiring.js';
 import type { ITargetModules } from './interfaces/i-target-modules.js';
 import type { ITargetRegistryPublisher } from './interfaces/i-target-registry-publisher.js';
 import { CheckCommandRunnerService } from './services/check-command-runner.service.js';
+import { CheckWorkspaceService } from './services/check-workspace.service.js';
 import type { ChildProcessService } from './services/child-process.service.js';
 import { DependencyTargetService } from './services/dependency-target.service.js';
 import { EnvService } from './services/env.service.js';
@@ -156,6 +157,13 @@ export function createTargetBuildWiring(
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
       pythonCheckEnvironmentService,
+      checkWorkspaceService: new CheckWorkspaceService({
+        checkCommandRunnerService,
+        processRunner: childProcessService,
+        toolchainService,
+        cacheDirectory: envService.resolveCacheDirectory(),
+        timeoutMs: checkCommandTimeoutMs,
+      }),
       projectCheckService: new ProjectCheckService({
         processRunner: childProcessService,
         toolchain: toolchainService,
@@ -191,6 +199,7 @@ function createTargetBuildService(
     childProcessService,
     resolveToolchainModulesDirectory,
     pythonCheckEnvironmentService,
+    checkWorkspaceService,
     projectCheckService,
   } = checkWiring;
   const registryPublishers = createRegistryPublishers();
@@ -234,6 +243,7 @@ function createTargetBuildService(
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,
+      checkWorkspaceService,
       projectCheckService,
     }),
   });

@@ -28,9 +28,6 @@ export class DocsWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.releaseState} */
   readonly releaseState = TargetReleaseState.shipped;
 
-  /** {@inheritDoc ITargetWriter.checkCommands} None: `projectCheck` runs what the site needs. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
-
   /** {@inheritDoc ITargetWriter.projectCheck} Installs and builds the site, then checks its pages. */
   readonly projectCheck: IProjectCheck;
 
@@ -42,6 +39,11 @@ export class DocsWriter implements ITargetWriter {
    */
   constructor(private readonly parts: IDocsWriterParts) {
     this.projectCheck = parts.docsSiteCheckService;
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} None: `projectCheck` runs what the site needs. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return [];
   }
 
   /**

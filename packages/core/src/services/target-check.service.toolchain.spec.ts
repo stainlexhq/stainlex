@@ -25,6 +25,7 @@ import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 describe('TargetCheckService when the check toolchain is not found (H-17 (a))', () => {
@@ -42,6 +43,7 @@ describe('TargetCheckService when the check toolchain is not found (H-17 (a))', 
       1_000,
     );
     const service = new TargetCheckService({
+      checkWorkspaceService: createUnusedCheckWorkspaceService(),
       projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: runner,
       readmeBlockCheckService: new ReadmeBlockCheckService(

@@ -28,9 +28,6 @@ export class OpenApiWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.releaseState} */
   readonly releaseState = TargetReleaseState.shipped;
 
-  /** {@inheritDoc ITargetWriter.checkCommands} None: a published spec has no toolchain. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
-
   /** {@inheritDoc ITargetWriter.ownedPaths} The whole output path. */
   readonly ownedPaths: readonly string[] | null = null;
 
@@ -50,6 +47,11 @@ export class OpenApiWriter implements ITargetWriter {
       openapiPublication !== null &&
       this.parts.codeSampleSettingsService.listProviders(openapiPublication).length > 0
     );
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} None: a published spec has no toolchain. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return [];
   }
 
   /**

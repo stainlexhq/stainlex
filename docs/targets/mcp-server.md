@@ -10,8 +10,8 @@ An MCP server lets an AI assistant, such as Claude, Cursor or VS Code's agent, u
 [Model Context Protocol](https://modelcontextprotocol.io).) stainlex writes one next to your TypeScript SDK. It runs on the
 machine of the person who uses it, or [on a server of yours](#run-it-remotely), and it calls your API through that SDK.
 
-**This feature is a preview.** `stainlex build` writes the server, but it still reports the setting as an error and exits
-with code 1.
+**The security test of the sandbox that runs an agent's code is not finished.** Read
+[how safe it is](#how-safe-is-it-to-run-the-agents-code) before you give the server to anyone.
 
 - [Write and connect your first server](#write-and-connect-your-first-server)
 - [What an agent may do, and how to limit it](#what-an-agent-may-do-and-how-to-limit-it)
@@ -54,9 +54,10 @@ targets:
 npx @stainlex/cli build --skip-tests
 ```
 
-The build prints `Config/NotYetHonoured` for `mcp_server` and ends with exit code 1. That is the preview. The line
-`Wrote typescript to sdks/typescript` says that the files are there. The server is in
-`sdks/typescript/packages/mcp-server`, and its `README.md` is written for the people who will use it.
+The build also compiles the server once, to check it. The first time, npm downloads the packages for that into stainlex's
+cache. Without `--skip-tests` it starts the server too, and asks for its tools. It runs no code of an agent.
+
+The server is in `sdks/typescript/packages/mcp-server`, and its `README.md` is written for the people who will use it.
 
 **4. Install and compile** the SDK and the server:
 
@@ -154,8 +155,6 @@ resources:
         mcp: false
 ```
 
-This is part of the preview too: the build reports `mcp` as not honoured yet, and applies it.
-
 **What comes back is data, not instructions.** Text from your API can hold anything, also a sentence that tells the
 assistant to do something. The server marks search results as quoted text and tells the assistant that they are not
 instructions. The results of `execute` come back as your API gave them. An assistant can still be misled, so do not rely
@@ -195,7 +194,7 @@ In `stainlex.yml`, `mcp_server` is `true` or a group of settings:
 | `generate_cloudflare_worker` | `false` | `true` adds the server [as a Cloudflare Worker](#as-a-cloudflare-worker) |
 | `oauth_authorization_flow` | none | How users of the Worker sign in at [your own OAuth server](#as-a-cloudflare-worker) |
 
-Leave at least one tool on: a server with none does not start.
+Leave at least one tool on: with none, the build fails with `MCP/NoToolsEnabled`.
 
 The person who starts the server has these flags. Each is also an environment variable: `--docs-dir` is
 `MCP_SERVER_DOCS_DIR`.
@@ -330,6 +329,8 @@ The config is the same. `mcp_server` and its settings keep their names, and `tar
 | The filters `--resource`, `--operation`, `--tag` and `--tool` | They choose among the tools of `--tools=all`, and `execute` is then left out unless you name it. They do not limit `execute`: use the `--code-` flags for that |
 | Hosting at `*.stlmcp.com` | stainlex hosts nothing. Deploy the [Cloudflare Worker](#as-a-cloudflare-worker) to your own account |
 | The get-agentic-help tool | No counterpart. Stainless removed it as well |
+| `enable_get_agentic_help_tool`, `enable_all_resources`, `host.stainless` | Accepted with no effect. The build prints a note for each |
+| `publish.release` of the server | The SDK's own applies, because one release ships both. A different value gets a warning |
 
 ### Replace a Cloudflare Worker that Stainless generated
 
@@ -367,7 +368,8 @@ For what else moves with an SDK, see the
 
 | What you see | What to do |
 |---|---|
-| `Config/NotYetHonoured` for `mcp_server`, and exit code 1 | Expected in the preview. The server is written |
+| `The MCP server of the typescript SDK was written but not checked` | The message says why: often the packages for the check could not be installed. Build once with access to the npm registry and to a cache folder it can write to (`STAINLEX_CACHE_DIR`). The SDK and the server are written |
+| The build reports `The typescript MCP server lint step failed` | The server does not compile. The SDK is written and works without it. Please report it to stainlex |
 | `The API client needs BOOKSHOP_API_KEY` | Set the variable under `env` in the client's settings, and restart the server |
 | `Running code needs Deno, which was not found` | Install the server with its optional packages, or install Deno, or set `DENO_PATH` to the full path of the program |
 | `this server does not let code call …` | The method is hidden or not allowed. See [above](#what-an-agent-may-do-and-how-to-limit-it) |

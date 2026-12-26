@@ -10,7 +10,7 @@ import { isSdkTargetWriter } from './sdk-target-writer-guard.constant.js';
 const profileLessWriter: ITargetWriter = {
   target: 'docs',
   releaseState: TargetReleaseState.preview,
-  checkCommands: [],
+  resolveCheckCommands: () => [],
   ownedPaths: ['src/content/docs/'],
   isSdkJsonNeeded: () => true,
   inspect: () => ({ shapes: [], warnings: [] }),
