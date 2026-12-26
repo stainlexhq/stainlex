@@ -4,7 +4,7 @@ import { formatCount } from './format-count.function.js';
 
 /**
  * The `pretty` lines that follow a finished run's diagnostics: one per target written, one per
- * target not written, one per written target `build --skip-unsupported` left members out of, then
+ * target written whose check failed after that, one per target not written, one per written target `build --skip-unsupported` left members out of, then
  * the summary.
  *
  * @remarks
@@ -16,9 +16,17 @@ import { formatCount } from './format-count.function.js';
  */
 export function renderBuildOutcomeLines(outcome: IBuildOutcome): string[] {
   const result = outcome.isFailing ? 'failed' : 'succeeded';
+  const writtenFailedTargets = outcome.writtenFailedTargets ?? [];
+  const unwrittenTargets = outcome.failedTargets.filter((failedTarget) =>
+    writtenFailedTargets.every(({ target }) => target !== failedTarget),
+  );
   return [
     ...outcome.writtenTargets.map((writtenTarget) => renderWrittenTarget(writtenTarget)),
-    ...outcome.failedTargets.map(
+    ...writtenFailedTargets.map(
+      ({ target, outputPath, fileCount }) =>
+        `Wrote ${target} to ${outputPath} (${fileCount} files); its check failed.`,
+    ),
+    ...unwrittenTargets.map(
       (target) =>
         `Did not write ${target}: it has a shape it cannot write yet (Unsupported/NotYetWritten) or a failed lint or test step, so its output path is unchanged.`,
     ),

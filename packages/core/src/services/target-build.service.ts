@@ -18,6 +18,7 @@ import {
 
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IBuiltTarget } from '../interfaces/i-built-target.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { IPreparedTarget } from '../interfaces/i-prepared-target.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
@@ -27,12 +28,12 @@ import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
-import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 import { addToShapeReport } from './add-to-shape-report.function.js';
 import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
 import { ScaffoldReportService } from './scaffold-report.service.js';
 import { TargetCommitService } from './target-commit.service.js';
+import { toTargetsOutcome } from './targets-outcome.function.js';
 import { toWrittenTarget } from './written-target.function.js';
 
 /**
@@ -248,8 +249,7 @@ export class TargetBuildService {
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
-    const writtenTargets: IWrittenTarget[] = [];
-    const failedTargets: string[] = [];
+    const builtTargets: IBuiltTarget[] = [];
     try {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
@@ -264,27 +264,23 @@ export class TargetBuildService {
       });
       for (const { writer } of this.listEnabledTargets(inputs)) {
         const selected = selectedTargets.find((candidate) => candidate.writer === writer);
-        const writtenTarget = selected
+        const builtTarget = selected
           ? await this.buildTarget(
               selected,
               { ...inputs, model: this.resolveTargetModel(writer.target, inputs) },
               sdkJson,
               collector,
             )
-          : null;
-        if (writtenTarget === null) {
-          failedTargets.push(writer.target);
-        } else {
-          writtenTargets.push(writtenTarget);
-        }
+          : { target: writer.target, writtenTarget: null, isFailed: true };
+        builtTargets.push(builtTarget);
       }
     } catch (error) {
       if (!(error instanceof DomainException)) {
         throw error;
       }
-      return { writtenTargets, failedTargets, error };
+      return toTargetsOutcome(builtTargets, error);
     }
-    return { writtenTargets, failedTargets, error: null };
+    return toTargetsOutcome(builtTargets, null);
   }
 
   /**
@@ -318,15 +314,15 @@ export class TargetBuildService {
    * Prepares one target, checks it, and commits it only when its checks pass.
    *
    * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
-   * @returns the written target, or `null` when its checks failed: nothing was written, except for
-   *   a writer with owned paths, whose files stay (M20 D226).
+   * @returns the written target and whether its checks failed. Then nothing was written, except for a writer
+   *   with owned paths, whose files stay (M20 D226).
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
     sdkJson: ISdkJson | null,
     collector: DiagnosticCollector,
-  ): Promise<IWrittenTarget | null> {
+  ): Promise<IBuiltTarget> {
     const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs, sdkJson);
     const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
     const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
@@ -335,13 +331,17 @@ export class TargetBuildService {
       preparedTarget.prepared,
       collector,
     );
-    if (checkResult.outcome === TargetCheckOutcome.failed) {
-      return null;
+    const { prepared } = preparedTarget;
+    const { target } = selectedTarget.writer;
+    const isFailed = checkResult.outcome === TargetCheckOutcome.failed;
+    if (isFailed && prepared.ownedPaths === null) {
+      return { target, writtenTarget: null, isFailed };
     }
-    if (inputs.isTestStepSkipped) {
-      this.raiseTestsSkippedNote(selectedTarget.writer.target, collector);
+    if (!isFailed && inputs.isTestStepSkipped) {
+      this.raiseTestsSkippedNote(target, collector);
     }
-    return toWrittenTarget(selectedTarget, preparedTarget.prepared, checkResult);
+    const writtenTarget = toWrittenTarget(selectedTarget, prepared, checkResult);
+    return { target, writtenTarget, isFailed };
   }
 
   /**

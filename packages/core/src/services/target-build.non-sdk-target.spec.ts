@@ -184,7 +184,12 @@ describe('TargetBuildService with a target writer that has no language profile',
     );
 
     expect(checkedPaths).toEqual([resolve(outputPath)]);
-    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['stub'], error: null });
+    expect(outcome).toMatchObject({
+      writtenTargets: [],
+      failedTargets: ['stub'],
+      writtenFailedTargets: [{ target: 'stub', outputPath, fileCount: 2, hasCheckCommands: false }],
+      error: null,
+    });
     expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
   });
 

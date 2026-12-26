@@ -10,7 +10,7 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  *
  * @param selectedTarget - the target and its output path.
  * @param prepared - its committed output.
- * @param checkResult - how its checks ended; not `failed`.
+ * @param checkResult - how its checks ended; `failed` only for a target with owned paths.
  * @returns the written target.
  */
 export function toWrittenTarget(
