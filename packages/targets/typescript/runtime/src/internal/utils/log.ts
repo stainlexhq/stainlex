@@ -41,8 +41,8 @@ const authorizationNamePatterns: readonly RegExp[] = [
   /(?:Authorization|[a-z0-9]AUTHORIZATION)\]*(?:\[[0-9]*\])*$/,
 ];
 
-/** The other names whose values a line always writes as `***`, whatever the SDK's schemes. */
-const alwaysRedactedNames: readonly string[] = ['cookie', 'set-cookie'];
+/** The other headers whose values a line always writes as `***`, whatever the SDK's schemes. */
+const cookieHeaderNames: readonly string[] = ['cookie', 'set-cookie'];
 
 /** A header named after a secret field, such as `X-Acme-Access-Token`. */
 const secretHeaderPattern = /(?:access|refresh)[_-]?token|client[_-]?secret|authorization$/i;
@@ -82,6 +82,10 @@ export const readLogLevel = (
   return undefined;
 };
 
+/** Whether the client's log level lets a line at a level through. */
+const isWritten = (client: BaseStainlexClient, level: LineLevel): boolean =>
+  levelsByVerbosity.indexOf(level) <= levelsByVerbosity.indexOf(client.logLevel ?? 'off');
+
 /**
  * Writes one line to the client's logger, when the client's log level lets a line at `level`
  * through. The logger's own method is called, with the logger as `this`.
@@ -97,11 +101,18 @@ export function writeLog(
   message: string,
   ...details: unknown[]
 ): void {
-  const clientLevel = client.logLevel ?? 'off';
-  if (levelsByVerbosity.indexOf(level) <= levelsByVerbosity.indexOf(clientLevel)) {
+  if (isWritten(client, level)) {
     client.logger[level](message, ...details);
   }
 }
+
+/** The names an SDK sends its API keys under, whose values a line writes as `***`. */
+export type RedactedLogNames = {
+  /** Header names. */
+  headers: readonly string[];
+  /** Query parameter names, which are redacted in every address, form and body. */
+  queries: readonly string[];
+};
 
 /** What a debug line prints about a request or a response, after `formatRequestDetails`. */
 export type RequestLogDetails = {
@@ -120,20 +131,37 @@ export type RequestLogDetails = {
 const isAuthorizationName = (name: string): boolean =>
   authorizationNamePatterns.some((pattern) => pattern.test(name));
 
-/**
- * Whether a name's value is written as `***`, the name read without case. A nested form field counts by
- * its last segment too, `client_secret` of `auth[client_secret]`.
- */
-const isRedacted = (name: string, redactedNames: readonly string[]): boolean => {
-  const lowerName = name.toLowerCase();
-  const lastSegment = /[^[\].]+(?=\]*$)/.exec(lowerName)?.[0];
-  return (
-    secretNamePattern.test(name) ||
-    isAuthorizationName(name) ||
-    alwaysRedactedNames.includes(lowerName) ||
-    redactedNames.some((redactedName) => [lowerName, lastSegment].includes(redactedName.toLowerCase()))
-  );
+/** The last segment of a nested form field, `client_secret` of `auth[client_secret]` or `auth.client_secret`. */
+const toLastSegment = (name: string): string => {
+  let end = name.length;
+  while (name.charAt(end - 1) === ']') {
+    end -= 1;
+  }
+  const nested = name.slice(0, end);
+  return nested.slice(Math.max(nested.lastIndexOf('['), nested.lastIndexOf('.')) + 1);
 };
+
+/**
+ * Whether the value of a query parameter or a field is written as `***`, the name read without case. A
+ * nested form field counts by its last segment too.
+ */
+const isRedacted = (name: string, queryNames: readonly string[]): boolean => {
+  if (secretNamePattern.test(name) || isAuthorizationName(name)) {
+    return true;
+  }
+  const lowerName = name.toLowerCase();
+  const lastSegment = toLastSegment(lowerName);
+  return queryNames
+    .map((queryName) => queryName.toLowerCase())
+    .some((queryName) => queryName === lowerName || queryName === lastSegment);
+};
+
+/** Whether a header's value is written as `***`. */
+const isRedactedHeader = (name: string, headerNames: readonly string[]): boolean =>
+  secretHeaderPattern.test(name) ||
+  [...cookieHeaderNames, ...headerNames].some(
+    (headerName) => headerName.toLowerCase() === name.toLowerCase(),
+  );
 
 /** Whether a value is a text, or a list that holds one. */
 const holdsText = (value: unknown): boolean =>
@@ -143,8 +171,8 @@ const holdsText = (value: unknown): boolean =>
  * Whether a field of a body is written as `***`. An `authorization` that is an object, a list of them, a
  * number or a boolean is no credential, such as the authorization of a card payment: it is walked.
  */
-const isRedactedField = (name: string, value: unknown, redactedNames: readonly string[]): boolean =>
-  isRedacted(name, redactedNames) && (!isAuthorizationName(name) || holdsText(value));
+const isRedactedField = (name: string, value: unknown, queryNames: readonly string[]): boolean =>
+  isRedacted(name, queryNames) && (!isAuthorizationName(name) || holdsText(value));
 
 /**
  * How many levels of objects and arrays a body or query is walked. Whatever lies deeper is written as
@@ -168,7 +196,7 @@ const circularValue = '[Circular]';
  */
 const redactPairs = (
   pairs: Iterable<[string, unknown]>,
-  redactedNames: readonly string[],
+  queryNames: readonly string[],
   depth: number,
   memo: RedactionMemo,
 ): Record<string, unknown> => {
@@ -176,8 +204,8 @@ const redactPairs = (
   for (const [name, value] of pairs) {
     Object.defineProperty(record, name, {
       value:
-        isRedactedField(name, value, redactedNames) ? redactedValue : (
-          redactNested(value, redactedNames, depth, memo)
+        isRedactedField(name, value, queryNames) ? redactedValue : (
+          redactNested(value, queryNames, depth, memo)
         ),
       enumerable: true,
       writable: true,
@@ -190,7 +218,7 @@ const redactPairs = (
 /** A headers object or record as a record, each redacted value written as `***`, and the others as texts. */
 const redactHeaders = (
   headers: Headers | Record<string, string>,
-  redactedNames: readonly string[],
+  redactedNames: RedactedLogNames,
 ): Record<string, string> => {
   const pairs: Array<[string, string]> = [];
   if (headers instanceof Headers) {
@@ -201,9 +229,9 @@ const redactHeaders = (
   return Object.fromEntries(
     pairs.map(([name, value]) => [
       name,
-      isRedacted(name, redactedNames) || secretHeaderPattern.test(name) ?
-        redactedValue
-      : redactText(value, redactedNames),
+      isRedactedHeader(name, redactedNames.headers) ? redactedValue : (
+        redactText(value, redactedNames.queries)
+      ),
     ]),
   );
 };
@@ -234,18 +262,18 @@ const isOpaque = (value: unknown): boolean =>
  */
 function redactNested(
   value: unknown,
-  redactedNames: readonly string[],
+  queryNames: readonly string[],
   depth: number,
   memo: RedactionMemo,
 ): unknown {
   if (typeof value === 'string') {
-    return redactText(value, redactedNames);
+    return redactText(value, queryNames);
   }
   if (value instanceof URLSearchParams) {
-    return redactQueryString(value.toString(), redactedNames);
+    return redactQueryString(value.toString(), queryNames);
   }
   if (value instanceof FormData) {
-    return redactFormData(value, redactedNames);
+    return redactFormData(value, queryNames);
   }
   if (typeof value !== 'object' || value === null || isOpaque(value)) {
     return value;
@@ -257,25 +285,26 @@ function redactNested(
     return redactedValue;
   }
   memo.set(value, circularValue);
-  const redacted = redactObject(value, redactedNames, depth, memo);
+  const redacted = redactObject(value, queryNames, depth, memo);
   memo.set(value, redacted);
   return redacted;
 }
 
-/** An array or object that {@link redactNested} walks, as `JSON.stringify` sends it. */
+/** An array or object that {@link redactNested} walks, as `JSON.stringify` sends it: it calls `toJSON` once. */
 function redactObject(
   value: object,
-  redactedNames: readonly string[],
+  queryNames: readonly string[],
   depth: number,
   memo: RedactionMemo,
 ): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item: unknown) => redactNested(item, redactedNames, depth + 1, memo));
+  const sent = isJSONSource(value) ? value.toJSON() : value;
+  if (typeof sent !== 'object' || sent === null || isOpaque(sent)) {
+    return redactNested(sent, queryNames, depth, memo);
   }
-  if (isJSONSource(value)) {
-    return redactNested(value.toJSON(), redactedNames, depth + 1, memo);
+  if (Array.isArray(sent)) {
+    return sent.map((item: unknown) => redactNested(item, queryNames, depth + 1, memo));
   }
-  return redactPairs(Object.entries(value), redactedNames, depth + 1, memo);
+  return redactPairs(Object.entries(sent), queryNames, depth + 1, memo);
 }
 
 /** Decodes one query-string component, or gives it back as it is when it is not valid encoding. */
@@ -288,7 +317,7 @@ const decodeQueryComponent = (component: string): string => {
 };
 
 /** A query string (without `?`) with each redacted parameter's value written as `***`. */
-const redactQueryString = (query: string, redactedNames: readonly string[]): string =>
+const redactQueryString = (query: string, queryNames: readonly string[]): string =>
   query
     .split('&')
     .map((pair) => {
@@ -297,7 +326,7 @@ const redactQueryString = (query: string, redactedNames: readonly string[]): str
         return pair;
       }
       const name = pair.slice(0, separator);
-      return isRedacted(decodeQueryComponent(name), redactedNames) ? `${name}=${redactedValue}` : pair;
+      return isRedacted(decodeQueryComponent(name), queryNames) ? `${name}=${redactedValue}` : pair;
     })
     .join('&');
 
@@ -307,22 +336,25 @@ const userInfoPattern = /:\/\/[^/?#\s"\\]*@/g;
 /** An `Authorization` header quoted in a text, up to its value, and the value. */
 const authorizationLinePattern = /((?:^|[^a-z0-9/])authorization[ \t]*:[ \t]*)[^\s][^\r\n]*/gi;
 
-/** The name of a parameter of a form or an address in a text, up to its value. */
-const parameterPattern = /(?:^|[?&#\s"'])([^=&?#\s"']+)=/g;
+/**
+ * The name of a parameter of a form or an address in a text, up to its value. The `&` before it can be
+ * written as in HTML, as `&amp;`, or as in JSON, as `\u0026`.
+ */
+const parameterPattern = /(?:^|[?#\s"']|(?:&|\\u0026)(?:amp;)?)([^=&?#\s"'\\]+)=/g;
 
 /** The value of such a parameter. */
-const parameterValuePattern = /[^&\s"]*/y;
+const parameterValuePattern = /(?:(?!\\u0026)[^&\s"])*/y;
 
 /** The name of a JSON field in a text, up to its value. */
 const jsonFieldPattern = /"([^"\\]*)\\*"\s*:\s*/g;
 
 /** A text with the value of each redacted parameter of a form or an address in it written as `***`. */
-const redactParameters = (text: string, redactedNames: readonly string[]): string => {
+const redactParameters = (text: string, queryNames: readonly string[]): string => {
   let redacted = '';
   let shownEnd = 0;
   for (const match of text.matchAll(parameterPattern)) {
     const [prefix, name = ''] = match;
-    if (match.index < shownEnd || !isRedacted(decodeQueryComponent(name), redactedNames)) {
+    if (match.index < shownEnd || !isRedacted(decodeQueryComponent(name), queryNames)) {
       continue;
     }
     const valueStart = match.index + prefix.length;
@@ -339,27 +371,27 @@ const redactParameters = (text: string, redactedNames: readonly string[]): strin
  * no query is kept too.
  *
  * @param url - the URL a request was sent to.
- * @param redactedNames - the SDK's redacted query parameter names.
+ * @param queryNames - the query parameter names the SDK sends its API keys under.
  * @returns the URL to log.
  */
-export const redactURL = (url: string, redactedNames: readonly string[]): string =>
+export const redactURL = (url: string, queryNames: readonly string[]): string =>
   url
     .replace(userInfoPattern, '://')
     .split('#')
     .map((part) => {
       const queryStart = part.indexOf('?') + 1;
-      const query = redactQueryString(part.slice(queryStart), redactedNames);
-      return redactParameters(`${part.slice(0, queryStart)}${query}`, redactedNames);
+      const query = redactQueryString(part.slice(queryStart), queryNames);
+      return redactParameters(`${part.slice(0, queryStart)}${query}`, queryNames);
     })
     .join('#');
 
 /** JSON that cannot be parsed, such as a cut one, up to its first secret. */
-const cutAtSecretField = (text: string, redactedNames: readonly string[]): string => {
+const cutAtSecretField = (text: string, queryNames: readonly string[]): string => {
   for (const match of text.matchAll(jsonFieldPattern)) {
     const [field, name = ''] = match;
     const valueStart = match.index + field.length;
     const mayHoldText = ['"', '\\', '['].includes(text.charAt(valueStart));
-    if (isRedacted(name, redactedNames) && (!isAuthorizationName(name) || mayHoldText)) {
+    if (isRedacted(name, queryNames) && (!isAuthorizationName(name) || mayHoldText)) {
       return `${text.slice(0, valueStart)}"${redactedValue}"`;
     }
   }
@@ -367,13 +399,13 @@ const cutAtSecretField = (text: string, redactedNames: readonly string[]): strin
 };
 
 /** A text that is not JSON, without the credentials of each address, form, header or cut JSON it quotes. */
-const redactPlainText = (text: string, redactedNames: readonly string[]): string =>
+const redactPlainText = (text: string, queryNames: readonly string[]): string =>
   cutAtSecretField(
     redactParameters(
       text.replace(userInfoPattern, '://').replace(authorizationLinePattern, `$1${redactedValue}`),
-      redactedNames,
+      queryNames,
     ),
-    redactedNames,
+    queryNames,
   );
 
 /**
@@ -381,14 +413,14 @@ const redactPlainText = (text: string, redactedNames: readonly string[]): string
  * `***`: JSON is walked as an object body is, and any other text is read by {@link redactPlainText}. JSON
  * that holds no credential is kept as it was written.
  */
-function redactText(text: string, redactedNames: readonly string[]): string {
-  const plain = redactPlainText(text, redactedNames);
+function redactText(text: string, queryNames: readonly string[]): string {
+  const plain = redactPlainText(text, queryNames);
   if (!/^\s*[[{]/.test(text)) {
     return plain;
   }
   try {
     const parsed: unknown = JSON.parse(text);
-    const redacted = JSON.stringify(redactNested(parsed, redactedNames, 0, new Map()));
+    const redacted = JSON.stringify(redactNested(parsed, queryNames, 0, new Map()));
     return plain === text && redacted === JSON.stringify(parsed) ? text : redacted;
   } catch {
     return plain;
@@ -396,11 +428,11 @@ function redactText(text: string, redactedNames: readonly string[]): string {
 }
 
 /** A copy of a multipart body with the value of each redacted name written as `***`, and its texts read. */
-function redactFormData(body: FormData, redactedNames: readonly string[]): FormData {
+function redactFormData(body: FormData, queryNames: readonly string[]): FormData {
   const redacted = new FormData();
   body.forEach((value, name) => {
-    const shown = typeof value === 'string' ? redactText(value, redactedNames) : value;
-    redacted.append(name, isRedacted(name, redactedNames) ? redactedValue : shown);
+    const shown = typeof value === 'string' ? redactText(value, queryNames) : value;
+    redacted.append(name, isRedacted(name, queryNames) ? redactedValue : shown);
   });
   return redacted;
 }
@@ -410,17 +442,14 @@ function redactFormData(body: FormData, redactedNames: readonly string[]): FormD
  * request's `Authorization: Basic` does, and with each redacted name in the call's own `path`, `query` and
  * `body` written as `***`. The options themselves are not changed.
  */
-const redactOptions = (
-  options: FinalRequestOptions,
-  redactedNames: readonly string[],
-): FinalRequestOptions => {
+const redactOptions = (options: FinalRequestOptions, queryNames: readonly string[]): FinalRequestOptions => {
   const { headers: _headers, ...printed } = options;
-  printed.path = redactURL(printed.path, redactedNames);
+  printed.path = redactURL(printed.path, queryNames);
   if (printed.query !== undefined) {
-    printed.query = redactNested(printed.query, redactedNames, 0, new Map()) as FinalRequestOptions['query'];
+    printed.query = redactNested(printed.query, queryNames, 0, new Map()) as FinalRequestOptions['query'];
   }
   if (printed.body !== undefined) {
-    printed.body = redactNested(printed.body, redactedNames, 0, new Map());
+    printed.body = redactNested(printed.body, queryNames, 0, new Map());
   }
   return printed;
 };
@@ -430,11 +459,11 @@ const redactOptions = (
  *
  * - The options lose their `headers`, and a redacted name in their `path`, `query` or `body` is `***`.
  * - Each header named `authorization`, `cookie` or `set-cookie`, after a secret field, or in
- *   `redactedNames`, is `***`. The value of any other header is read as a text.
+ *   `redactedNames.headers`, is `***`. The value of any other header is read as a text.
  * - The fields that hold a secret in any API, such as `client_secret` and `access_token`, are redacted
  *   names everywhere.
- * - Each query parameter of the URL, or of a URL quoted in the message, named in `redactedNames` is
- *   `***`.
+ * - So are the names in `redactedNames.queries`, because a server may send the request's query back. A body
+ *   field that only shares its name with such a query parameter is `***` too.
  * - `retryOfRequestLogID` is printed as `retryOf`, and only when it is set.
  *
  * @param details - what to print. It is changed in place.
@@ -443,19 +472,19 @@ const redactOptions = (
  */
 export const formatRequestDetails = (
   details: RequestLogDetails,
-  redactedNames: readonly string[],
+  redactedNames: RedactedLogNames,
 ): RequestLogDetails => {
   if (details.options !== undefined) {
-    details.options = redactOptions(details.options, redactedNames);
+    details.options = redactOptions(details.options, redactedNames.queries);
   }
   if (details.headers !== undefined) {
     details.headers = redactHeaders(details.headers, redactedNames);
   }
   if (details.url !== undefined) {
-    details.url = redactURL(details.url, redactedNames);
+    details.url = redactURL(details.url, redactedNames.queries);
   }
   if (typeof details.message === 'string') {
-    details.message = redactText(details.message, redactedNames);
+    details.message = redactText(details.message, redactedNames.queries);
   }
   const { retryOfRequestLogID } = details;
   delete details.retryOfRequestLogID;
@@ -465,11 +494,31 @@ export const formatRequestDetails = (
   return details;
 };
 
+/**
+ * Writes one debug line with what it prints about a request or response, redacted. Nothing of it is read
+ * when the client's log level does not let the line through.
+ *
+ * @param client - the client.
+ * @param message - the line.
+ * @param details - what to print beside it, as `formatRequestDetails` takes it.
+ * @param redactedNames - the SDK's API-key header and query names.
+ */
+export function writeRequestDetails(
+  client: BaseStainlexClient,
+  message: string,
+  details: RequestLogDetails,
+  redactedNames: RedactedLogNames,
+): void {
+  if (isWritten(client, 'debug')) {
+    writeLog(client, 'debug', message, formatRequestDetails(details, redactedNames));
+  }
+}
+
 /** What every log line of one attempt of a request shares. */
 export type AttemptLog = {
   client: BaseStainlexClient;
   /** The SDK's API-key header and query names, which `formatRequestDetails` redacts. */
-  redactedNames: readonly string[];
+  redactedNames: RedactedLogNames;
   /** The attempt's own ID, `log_<n>`: not an API request ID, only to tie its lines together. */
   requestLogID: string;
   /** The ID of the call's first attempt, when this attempt is a retry. */
@@ -478,7 +527,7 @@ export type AttemptLog = {
   retryLogID: string;
   /** The method, upper-case, as it is sent. */
   method: string;
-  /** The URL, redacted. */
+  /** The URL, as it is sent. A line redacts it. */
   url: string;
   /** When the attempt was sent, in milliseconds since the epoch. */
   startTime: number;
@@ -507,20 +556,17 @@ let loggedAttemptCount = 0;
  */
 export function logAttemptStart(
   client: BaseStainlexClient,
-  redactedNames: readonly string[],
+  redactedNames: RedactedLogNames,
   attempt: AttemptStart,
 ): AttemptLog {
   loggedAttemptCount += 1;
   const requestLogID = `log_${loggedAttemptCount}`;
   const { options, url, headers, retryOfRequestLogID } = attempt;
-  writeLog(
+  writeRequestDetails(
     client,
-    'debug',
     `[${requestLogID}] sending request`,
-    formatRequestDetails(
-      { retryOfRequestLogID, method: options.method, url, options, headers },
-      redactedNames,
-    ),
+    { retryOfRequestLogID, method: options.method, url, options, headers },
+    redactedNames,
   );
   return {
     client,
@@ -529,7 +575,7 @@ export function logAttemptStart(
     retryOfRequestLogID,
     retryLogID: retryOfRequestLogID ?? requestLogID,
     method: options.method.toUpperCase(),
-    url: redactURL(url, redactedNames),
+    url,
     startTime: Date.now(),
   };
 }
@@ -557,28 +603,26 @@ export function logConnectionFailure(
   isTimeout: boolean,
   retriesRemaining: number,
 ): void {
+  if (!isWritten(log.client, 'info')) {
+    return;
+  }
   const durationMs = Date.now() - log.startTime;
+  const url = redactURL(log.url, log.redactedNames.queries);
   const nextStep = describeNextStep(retriesRemaining, true);
   const cause = isTimeout ? 'timed out' : 'connection failed';
   writeLog(
     log.client,
     'info',
-    `[${log.requestLogID}] ${log.method} ${log.url}: no response (${cause}) after ${durationMs}ms, ${nextStep}`,
+    `[${log.requestLogID}] ${log.method} ${url}: no response (${cause}) after ${durationMs}ms, ${nextStep}`,
   );
-  writeLog(
-    log.client,
-    'debug',
-    `[${log.requestLogID}] no response, ${nextStep}`,
-    formatRequestDetails(
-      {
-        retryOfRequestLogID: log.retryOfRequestLogID,
-        url: log.url,
-        durationMs,
-        message: failure.message,
-      },
+  if (isWritten(log.client, 'debug')) {
+    writeRequestDetails(
+      log.client,
+      `[${log.requestLogID}] no response, ${nextStep}`,
+      { retryOfRequestLogID: log.retryOfRequestLogID, url, durationMs, message: failure.message },
       log.redactedNames,
-    ),
-  );
+    );
+  }
 }
 
 /** Writes the lines of a response that succeeded. */
@@ -618,7 +662,11 @@ function writeResponseLines(
   nextStep: string | undefined,
   message: string | undefined,
 ): void {
+  if (!isWritten(log.client, 'info')) {
+    return;
+  }
   const durationMs = Date.now() - log.startTime;
+  const url = redactURL(log.url, log.redactedNames.queries);
   const requestID = response.headers.get(requestIDHeader);
   const labels = [
     log.requestLogID,
@@ -629,22 +677,19 @@ function writeResponseLines(
   writeLog(
     log.client,
     'info',
-    `[${labels.join(', ')}] ${log.method} ${log.url}: ${response.status} after ${durationMs}ms${outcome}`,
+    `[${labels.join(', ')}] ${log.method} ${url}: ${response.status} after ${durationMs}ms${outcome}`,
   );
-  writeLog(
+  writeRequestDetails(
     log.client,
-    'debug',
     `[${log.requestLogID}] response ${response.status}${outcome}`,
-    formatRequestDetails(
-      {
-        retryOfRequestLogID: log.retryOfRequestLogID,
-        url: response.url === '' ? log.url : response.url,
-        status: response.status,
-        headers: response.headers,
-        ...(message === undefined ? {} : { message }),
-        durationMs,
-      },
-      log.redactedNames,
-    ),
+    {
+      retryOfRequestLogID: log.retryOfRequestLogID,
+      url: response.url === '' ? url : response.url,
+      status: response.status,
+      headers: response.headers,
+      ...(message === undefined ? {} : { message }),
+      durationMs,
+    },
+    log.redactedNames,
   );
 }

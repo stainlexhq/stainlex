@@ -1,5 +1,6 @@
 {
   "ownQueryName": "api_key",
+  "ownHeaderName": "X-Acme-Key",
   "secretNames": [
     "access_token",
     "Access_Token",
@@ -35,7 +36,9 @@
     "accessTokenExpiresIn",
     "preauthorization",
     "authorization_id",
-    "authorizationUrl"
+    "authorizationUrl",
+    "cookie",
+    "X-Acme-Key"
   ],
   "secretHeaders": [
     "Authorization",
@@ -47,9 +50,15 @@
     "X-ClientSecret",
     "X-Client-Secret",
     "Client_secret",
-    "X-Refresh-Token"
+    "X-Refresh-Token",
+    "X-Acme-Key",
+    "Cookie"
   ],
-  "shownHeaders": ["X-Next-Page-Token", "X-Token-Count", "X-Authorization-Id"],
+  "shownHeaders": [
+    "X-Next-Page-Token",
+    "X-Token-Count",
+    "X-Authorization-Id"
+  ],
   "addresses": [
     {
       "text": "https://a.invalid/p?api_key=s3cret&page=2",
@@ -114,9 +123,9 @@
       "logged": "{\"next\":\"https://a.invalid/p?api_key=***&page=2\",\"n\":\"KEEP\"}"
     },
     {
-      "text": "{\"next\":\"https://a.invalid/p?page=2\u0026api_key=s3cret\",\"n\":\"KEEP\"}",
+      "text": "{\"next\":\"https://a.invalid/p?page=2&api_key=s3cret\",\"n\":\"KEEP\"}",
       "logged": "{\"next\":\"https://a.invalid/p?page=2&api_key=***\",\"n\":\"KEEP\"}",
-      "loggedAsHttp": "{\"next\":\"https://a.invalid/p?page=2\u0026api_key=***\",\"n\":\"KEEP\"}"
+      "loggedAsHttp": "{\"next\":\"https://a.invalid/p?page=2&api_key=***\",\"n\":\"KEEP\"}"
     },
     {
       "text": "{\"n\":\"KEEP\",\"raw\":\"{\\\"access_token\\\":\\\"s3cret\\\"}\"}",
@@ -151,6 +160,230 @@
     {
       "text": "The request had proxy-authorization: Basic s3cret",
       "logged": "The request had proxy-authorization: ***"
+    },
+    {
+      "text": "{\"next\":\"https://a.invalid/p?page=2\\u0026api_key=s3cret\\u0026size=5\",\"n\":\"KEE",
+      "logged": "{\"next\":\"https://a.invalid/p?page=2\\u0026api_key=***\\u0026size=5\",\"n\":\"KEE"
+    },
+    {
+      "text": "<a href=\"https://a.invalid/p?page=2&amp;api_key=s3cret&amp;size=5\">",
+      "logged": "<a href=\"https://a.invalid/p?page=2&amp;api_key=***&amp;size=5\">"
+    },
+    {
+      "text": "{\"html\":\"page=2\\u0026amp;api_key=s3cret\",\"n\":\"KEEP\"}",
+      "logged": "{\"html\":\"page=2&amp;api_key=***\",\"n\":\"KEEP\"}",
+      "loggedAsHttp": "{\"html\":\"page=2\\u0026amp;api_key=***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"authorization\":[{\"id\":1,\"authorization\":[\"s3cret\"]},{\"authorization\":[{\"id\":2}]}],\"n\":\"KEEP\"}",
+      "logged": "{\"authorization\":[{\"id\":1,\"authorization\":\"***\"},{\"authorization\":[{\"id\":2}]}],\"n\":\"KEEP\"}"
+    }
+  ],
+  "longTextLength": 1000000,
+  "longTexts": [
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": ".=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": "[=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": "]x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a.",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a[",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "[1]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token[",
+      "unit": "1",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "[",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "accesstoken",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "authorization",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "authorization",
+      "unit": " ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "authorization:",
+      "unit": "\t",
+      "suffix": "\n",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "authorization ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "://",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "://",
+      "unit": "a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "://a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "\"a",
+      "unit": "\\",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "\"a\"",
+      "unit": " ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"\\",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"\"  ",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "&amp;",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "&amp;a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\\u0026",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "?a=",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "https://a.invalid/?",
+      "unit": "access_token=a&",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "access_token=",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[1,",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"access_token\":[1,\n",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"access_token\":{\n",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[{\"n\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},",
+      "suffix": "1",
+      "closing": "]}"
     }
   ]
 }

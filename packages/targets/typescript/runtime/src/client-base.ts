@@ -28,6 +28,7 @@ import {
   readLogLevel,
   type Logger,
   type LogLevel,
+  type RedactedLogNames,
 } from './internal/utils/log';
 export type { Logger, LogLevel } from './internal/utils/log';
 import { queryFormat, stringifyQuery } from './internal/utils/query';
@@ -142,6 +143,9 @@ export interface ClientOptions {
    * Defaults to the SDK's `_LOG` environment variable, named with the prefix of its `_BASE_URL`
    * variable, or `'warn'` when that is not set. A value that is not a level is warned about and
    * ignored.
+   *
+   * No line holds a credential: a value that may be one is written as `***`. That includes a field of a body
+   * that shares its name with a query parameter the SDK sends an API key in.
    */
   logLevel?: LogLevel | undefined;
 
@@ -259,7 +263,7 @@ export class BaseStainlexClient {
    * The header and query names whose values a log line writes as `***`, besides `authorization`,
    * `cookie` and `set-cookie`: each API-key security scheme's.
    */
-  #redactedLogNames: readonly string[] = ['X-Api-Key'];
+  #redactedLogNames: RedactedLogNames = { headers: ['X-Api-Key'], queries: [] };
   /**
    * For each call that sent an OAuth2 token, how to discard the token its latest attempt sent, so a
    * 401 can stop it being reused. The calls are the keys, so a finished call holds nothing.
