@@ -16,7 +16,7 @@
     "harness": "node tools/check-file-placement.mjs && node tools/check-no-hosted-stainless.mjs && node tools/generate-key-ownership.mjs --check && node tools/check-stainlex-key-sets.mjs && node tools/generate-diagnostic-catalogue.mjs --check && node tools/generate-support-matrix.mjs --check && node apps/cli/tools/generate-cli-reference.mjs --check && node apps/cli/tools/generate-agent-skill.mjs --check",
     "docs:cli": "node apps/cli/tools/generate-cli-reference.mjs",
     "docs:skill": "node apps/cli/tools/generate-agent-skill.mjs",
-    "lint": "pnpm harness && eslint .",
+    "lint": "pnpm harness && node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "test": "vitest run --project unit --project unit-process",
