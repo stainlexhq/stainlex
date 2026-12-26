@@ -5,12 +5,11 @@
 
 ### Bug Fixes
 
-* **release:** decide who may see an npm package at publish time, never in package.json (F39, R89) ([1c2c95e](https://github.com/stainlexhq/stainlex/commit/1c2c95eeaa2c9b328e7c86493ed5d40d895092e1))
-* **release:** import the TypeScript target model and shorten the npm publish script builder (F39, R81) ([83b9252](https://github.com/stainlexhq/stainlex/commit/83b92529cb985fdfd5421ca60b371f15e8f01f5c))
-* **release:** name no access level beside a publishConfig or for a package without the configured tag (F39, R89) ([4f5e209](https://github.com/stainlexhq/stainlex/commit/4f5e2090c0901217bff1553b67da3b8f2ead0da6))
-* **release:** set up Node 24 in the npm workflows (F39, R81) ([256db41](https://github.com/stainlexhq/stainlex/commit/256db4135727465dd397e4c908b9d21ce73eed83))
-* **target-typescript:** name the repository in the generated package.json (F39, R81) ([b9053f3](https://github.com/stainlexhq/stainlex/commit/b9053f38b7438ca5a94d793b18f19ac89fc2f6e4))
-* **target-typescript:** publish a new npm package publicly (F39, R81) ([9bbafc1](https://github.com/stainlexhq/stainlex/commit/9bbafc18a05266ba67c357658f31b3b431ed2430))
+* **npm publishing:** the first publish of a new TypeScript SDK is public. npm publishes a new package with a scope privately unless told otherwise. A package that npm already has keeps its access, and so does a level that you set yourself ([1c2c95e](https://github.com/stainlexhq/stainlex/commit/1c2c95eeaa2c9b328e7c86493ed5d40d895092e1), [4f5e209](https://github.com/stainlexhq/stainlex/commit/4f5e2090c0901217bff1553b67da3b8f2ead0da6))
+* **npm publishing:** `bin/publish-npm` fills in a missing `repository` when it publishes, because npm checks it for trusted publishing ([1c2c95e](https://github.com/stainlexhq/stainlex/commit/1c2c95eeaa2c9b328e7c86493ed5d40d895092e1))
+* **npm publishing:** the generated npm workflows use Node 24. The Node versions that your SDK supports do not change ([256db41](https://github.com/stainlexhq/stainlex/commit/256db4135727465dd397e4c908b9d21ce73eed83))
+
+After you upgrade, the next build changes `bin/publish-npm` and three workflow files of a TypeScript SDK.
 
 ## [0.3.0](https://github.com/stainlexhq/stainlex/compare/v0.2.0...v0.3.0) (2026-12-24)
 
