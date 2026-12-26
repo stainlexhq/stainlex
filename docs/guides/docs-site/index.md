@@ -142,7 +142,7 @@ Then [put it online](hosting.md).
 | Path in the site | Whose | What happens to it |
 |---|---|---|
 | `src/stainlex/` | stainlex's | Written again on every run. Do not edit it |
-| `astro.config.mjs`, `package.json`, `tsconfig.json`, `src/content.config.ts`, `src/content/docs/index.mdx`, `.gitignore`, `.gitattributes`, `.prettierignore` | yours | Written once, on the first run, and never changed again |
+| `astro.config.mjs`, `package.json`, `tsconfig.json`, `src/content.config.ts`, `src/content/docs/index.mdx`, `public/favicon.svg`, `.gitignore`, `.gitattributes`, `.prettierignore` | yours | Written once, on the first run, and never changed again |
 | everything else, such as `src/content/docs/` and `public/` | yours | Never touched |
 
 - **Commit the whole site**, `src/stainlex/` included. Your host then needs only Node, not stainlex. Pull requests stay
@@ -191,8 +191,8 @@ starlight({
 
 Without that entry, the reference comes first. The rest is Starlight's: see its guides to the
 [sidebar](https://starlight.astro.build/guides/sidebar/) and to
-[colours, fonts and the logo](https://starlight.astro.build/guides/customization/). Put your icon at
-`public/favicon.svg`; the site has none until you do.
+[colours, fonts and the logo](https://starlight.astro.build/guides/customization/). The icon in
+the browser's tab is `public/favicon.svg`: replace it with your own.
 
 ## Search
 

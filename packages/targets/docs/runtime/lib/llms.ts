@@ -116,9 +116,12 @@ export function buildLlmsTxt(input: ILlmsInput): string {
             '### HTTP pages',
           ].join('\n\n'),
         ]),
-    resources
-      .flatMap((resource) => listResource(resource, [], 0, { basePath, detailed, toUrl }))
-      .join('\n'),
+    [
+      `- [Overview](${toUrl(`${buildRoutePath(basePath, httpLanguage, [])}/index.md`)})`,
+      ...resources.flatMap((resource) =>
+        listResource(resource, [], 0, { basePath, detailed, toUrl }),
+      ),
+    ].join('\n'),
   ];
   return `${sections.join('\n\n')}\n`;
 }
