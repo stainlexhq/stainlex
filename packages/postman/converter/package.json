@@ -4,5 +4,10 @@
   "version": "0.0.0",
   "dependencies": {
     "openapi-to-postmanv2": "6.4.6"
+  },
+  "overrides": {
+    "semver": "7.8.6",
+    "js-yaml": "4.3.2",
+    "yaml": "1.10.3"
   }
 }
