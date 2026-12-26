@@ -9,18 +9,13 @@ import { parseDocument } from 'yaml';
 import { GoSurface } from '../../packages/targets/go/src/enums/go-surface.enum.js';
 import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { type ICliRun, repositoryRoot, runJson, runTool, serveMock } from './e2e-support.js';
-import type { ICliCall, ICliFixture } from './interfaces/i-cli-fixture.js';
+import type { ICliCall, ICliFixture, ICliProjectSource } from './interfaces/i-cli-fixture.js';
 
 /** How long a build of a Go SDK and its CLI, with both targets' checks, may take on a cold Go cache. */
 export const cliBuildTimeoutMs = 900_000;
 
 /** How long one command may take against the mock server. */
 const callTimeoutMs = 60_000;
-
-/** Ships the CLI target in a `stainlex` child process, until task 831 ships it for everyone. */
-export const shippedCliEnvironment: Readonly<Record<string, string>> = {
-  NODE_OPTIONS: `--import=${new URL('../support/ship-cli-target.mjs', import.meta.url).href}`,
-};
 
 /** The vendored fixtures' directory. */
 const fixturesDirectory = fileURLToPath(new URL('../fixtures/openapi/', import.meta.url));
@@ -29,6 +24,7 @@ const fixturesDirectory = fileURLToPath(new URL('../fixtures/openapi/', import.m
 export const cliFixtures: readonly ICliFixture[] = [
   {
     name: 'petstore-v3',
+    directory: join(fixturesDirectory, 'petstore-v3'),
     specFileName: 'openapi.json',
     goTarget: { package_name: 'petstore', production_repo: 'petstore/petstore-go' },
     commands: [
@@ -73,6 +69,7 @@ export const cliFixtures: readonly ICliFixture[] = [
   },
   {
     name: 'spotify',
+    directory: join(fixturesDirectory, 'spotify'),
     specFileName: 'openapi.yml',
     goTarget: { package_name: 'spotify', production_repo: 'spotify/spotify-go' },
     adaptConfig: () => undefined,
@@ -100,6 +97,7 @@ export const cliFixtures: readonly ICliFixture[] = [
   },
   {
     name: 'honcho',
+    directory: join(fixturesDirectory, 'honcho'),
     specFileName: 'openapi.json',
     goTarget: { package_name: 'honcho', production_repo: 'plastic-labs/honcho-go' },
     adaptConfig: () => undefined,
@@ -175,8 +173,12 @@ export const cliFixtures: readonly ICliFixture[] = [
  * @param surface - the Go surface the SDK is written on.
  * @param directory - the project's directory; anything already there is removed first.
  */
-export function stageCliProject(fixture: ICliFixture, surface: GoSurface, directory: string): void {
-  const source = join(fixturesDirectory, fixture.name);
+export function stageCliProject(
+  fixture: ICliProjectSource,
+  surface: GoSurface,
+  directory: string,
+): void {
+  const source = fixture.directory;
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(join(directory, '.stainlex'), { recursive: true });
   copyFileSync(join(source, fixture.specFileName), join(directory, fixture.specFileName));
@@ -294,6 +296,5 @@ export function buildCliProject(
     directory,
     ['build', '--target', 'go', '--target', 'cli', '--offline', ...options],
     cliBuildTimeoutMs,
-    shippedCliEnvironment,
   );
 }

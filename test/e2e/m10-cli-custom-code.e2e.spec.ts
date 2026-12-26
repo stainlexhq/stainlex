@@ -7,7 +7,7 @@ import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js
 import { requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { repositoryRoot, resolveSuiteScratchRoot, runJson } from './e2e-support.js';
-import { cliBuildTimeoutMs, shippedCliEnvironment } from './m10-cli-support.js';
+import { cliBuildTimeoutMs } from './m10-cli-support.js';
 import { runGit } from './m6-f37-suite-support.js';
 
 /**
@@ -161,7 +161,6 @@ async function regenerate({ root }: ICustomer, regeneration: IRegeneration): Pro
     workspace,
     ['build', '--integrate', '--push', '--skip-tests', '--offline', ...options],
     cliBuildTimeoutMs,
-    shippedCliEnvironment,
   );
   return result;
 }

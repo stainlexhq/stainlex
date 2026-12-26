@@ -232,7 +232,7 @@ jobs:
           - name: cli-conformance
             files: cli-conformance
           - name: go-checks
-            files: m5-go-checks m10-cli
+            files: m5-go-checks m10-cli m10-f30
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball
@@ -387,7 +387,7 @@ jobs:
 
   # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
   # POSIX path -> SHA-256 map per fixture; nothing machine-specific). The list covers the TypeScript,
-  # Python and Go targets and the output of `stainlex init` (M7 task 652). Independent of `e2e`.
+  # Python, Go and CLI targets and the output of `stainlex init` (M7 task 652). Independent of `e2e`.
   # The M7 acceptance specs (`f09-acceptance-*`, `f46-acceptance-*`, criterion 7) are `unit` specs under
   # `packages/*/src` and `apps/cli/src`, so `build-and-unit` runs them with the toolchains it installs; the
   # e2e specs the milestone added (`m7-wire-header`, `m7-releases-flow`) are in the `rest` and `python-go` shards.
@@ -408,7 +408,7 @@ jobs:
       - run: pnpm build
       # The `postman/*` fixtures generate offline against the seeded converter (F49, task 1409).
       - uses: ./.github/actions/setup-postman-converter
-      # The `determinism/python` and `determinism/go` builds run their SDKs' checks (M18 tasks 1350 and 1351)
+      # The `determinism/python`, `determinism/go` and `cli-acceptance` builds run their SDKs' checks (M18 tasks 1350 and 1351)
       # on the seeded caches, as the local Windows manifest does. The runner's own Go has no seeded module
       # cache, so without these the Go check fails on its first module instead of reading the seed.
       - uses: ./.github/actions/setup-toolchains
