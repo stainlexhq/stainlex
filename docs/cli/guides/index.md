@@ -43,4 +43,12 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 |---|---|
 | [Release a CLI](release-a-cli.md) | sets up the repositories of a Go SDK and its generated CLI, so each SDK release raises the CLI and each CLI release uploads its programs |
 
+## API docs site
+
+| Guide | What it does |
+|---|---|
+| [Generate an API docs site](../../guides/docs-site/index.md) | writes a docs site from your spec, with a reference in every SDK language beside your own guides |
+| [Host your API docs site](../../guides/docs-site/hosting.md) | puts it online: GitHub Pages, Cloudflare Pages, Netlify, Vercel or a static bucket |
+| [Move from a Stainless docs site](../../guides/docs-site/from-stainless-docs.md) | keeps your guides and addresses, and swaps the reference |
+
 For every command and flag, see the [CLI reference](../index.md).
