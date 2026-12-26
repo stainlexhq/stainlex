@@ -256,6 +256,10 @@ func (s *session) runLines(call driverCall, entry commandEntry) (callOutcome, er
 	if err != nil {
 		return callOutcome{}, err
 	}
+	// Outside Windows a program whose reader has gone is ended by SIGPIPE, as under a real `head`.
+	if command.ProcessState.String() == "signal: broken pipe" {
+		exit.code = 0
+	}
 	outcome, isEnded, err := s.readExit(exit, command.Args)
 	if err != nil || isEnded {
 		return outcome, err

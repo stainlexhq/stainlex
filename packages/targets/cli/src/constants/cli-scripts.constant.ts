@@ -1,3 +1,5 @@
+import { mockLogFileName } from '@stainlex/writer-kit';
+
 import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js';
 import { toShellWord } from './cli-shell-word.constant.js';
 
@@ -83,6 +85,21 @@ export const cliTestRunLines: readonly string[] = [
 export const toCliBuildLines = ({ binaryName }: ICliModuleIdentity): string[] => [
   `echo "==> Building ./${binaryName}"`,
   `go build ./cmd/${binaryName}`,
+];
+
+/**
+ * What the CLI's own scripts leave in its folder, which `.gitignore` names and a build goes over
+ * (`ITargetWriter.listScriptOutputs`): the program of `scripts/build`, under its Windows name too, the mock
+ * server's log, and the manual pages a release writes.
+ *
+ * @param identity - the CLI's names.
+ * @returns the patterns, in `.gitignore`'s form.
+ */
+export const listCliScriptOutputs = ({ binaryName }: ICliModuleIdentity): string[] => [
+  `/${binaryName}`,
+  `/${binaryName}.exe`,
+  mockLogFileName,
+  '/man',
 ];
 
 /**

@@ -255,7 +255,12 @@ describe('ResourceFileService (M5a task 410)', () => {
         responseKind: ResponseKind.none,
       }),
     );
+    const notAMediaType = await writeResource(
+      clientCore,
+      withMethod({ ...list, responseMediaType: 'string', responseKind: ResponseKind.binary }),
+    );
 
+    expect(notAMediaType).toContain('"Accept": "*/*"');
     expect(text).toContain('    ) -> str:\n');
     expect(text).toContain('            cast_to=str,\n');
     expect(text).not.toContain('"Accept"');

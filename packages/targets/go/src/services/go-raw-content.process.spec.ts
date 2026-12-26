@@ -284,7 +284,7 @@ describe('raw request bodies and raw responses on v2, and the indices query form
         },
         { target: 'PUT /files/file_1/note', accept: 'application/json', contentType: 'text/plain' },
         { target: 'GET /files/file_1/summary', accept: 'text/plain', contentType: '' },
-        { target: 'GET /files/file_1/content', accept: 'application/binary', contentType: '' },
+        { target: 'GET /files/file_1/content', accept: 'application/pdf', contentType: '' },
       ]);
       expect([...(received[0]?.body ?? [])]).toEqual([0, 1, 2, 255]);
       expect(received[1]?.body.toString('utf8')).toBe('a short note');

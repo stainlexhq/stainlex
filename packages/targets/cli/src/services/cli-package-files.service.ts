@@ -16,6 +16,7 @@ import {
   cliFormatLines,
   cliLintLines,
   cliTestRunLines,
+  listCliScriptOutputs,
   toCliBootstrapLines,
   toCliBuildLines,
   toCliLinkLines,
@@ -94,8 +95,8 @@ export class CliPackageFilesService {
    * What the repository's own scripts and commands leave in it: the program, the mock server's log and the
    * man pages. A regeneration merges it as any other file, so what a user adds or removes stays.
    */
-  private renderGitignore({ binaryName }: ICliModuleIdentity): string {
-    return `/${binaryName}\n/${binaryName}.exe\n.stdy.log\n/man\n`;
+  private renderGitignore(identity: ICliModuleIdentity): string {
+    return `${listCliScriptOutputs(identity).join('\n')}\n`;
   }
 
   /** The scripts, each headed by `settings.file_header`. */

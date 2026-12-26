@@ -1,3 +1,5 @@
+import { mockLogFileName } from './script-output.constant.js';
+
 /**
  * The mock server the generated `scripts/mock` and `scripts/test` start: Steady at the pinned version,
  * shared by the Python and Go targets, whose O-vintage templates are the same shell (Python
@@ -65,7 +67,7 @@ export const renderMockScriptLines = (validatorFlags: string): string[] => [
   '  # Pre-install the package so the download does not eat into the startup timeout',
   `  ${steadyCommand} --version`,
   '',
-  `  ${steadyCommand} --host 127.0.0.1 -p "$MOCK_PORT" ${validatorFlags} "$URL" &> .stdy.log &`,
+  `  ${steadyCommand} --host 127.0.0.1 -p "$MOCK_PORT" ${validatorFlags} "$URL" &> ${mockLogFileName} &`,
   '',
   '  # Wait for the server to come online via its health endpoint (max 30s)',
   '  echo -n "Waiting for server"',
@@ -73,14 +75,14 @@ export const renderMockScriptLines = (validatorFlags: string): string[] => [
   '  while ! curl --silent --fail "http://127.0.0.1:$MOCK_PORT/_x-steady/health" >/dev/null 2>&1; do',
   '    if ! kill -0 $! 2>/dev/null; then',
   '      echo',
-  '      cat .stdy.log',
+  `      cat ${mockLogFileName}`,
   '      exit 1',
   '    fi',
   '    attempts=$((attempts + 1))',
   '    if [ "$attempts" -ge 300 ]; then',
   '      echo',
   '      echo "Timed out waiting for Steady server to start"',
-  '      cat .stdy.log',
+  `      cat ${mockLogFileName}`,
   '      exit 1',
   '    fi',
   '    echo -n "."',

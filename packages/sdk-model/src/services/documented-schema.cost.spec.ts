@@ -35,7 +35,7 @@ describe('what the docs cost an SDK build (R76)', () => {
     expect(withErrors).toBe(buildType.mock.calls.length);
   });
 
-  it('takes at most 1.5 times as long with them', async () => {
+  it('takes no longer with them than a machine varies between two runs', async () => {
     const [without, withErrors]: [number[], number[]] = [[], []];
     for (let run = 0; run < 8; run += 1) {
       withErrors.push(await timeBuild());
@@ -43,6 +43,7 @@ describe('what the docs cost an SDK build (R76)', () => {
       without.push(await timeBuild());
       vi.restoreAllMocks();
     }
-    expect(Math.min(...withErrors)).toBeLessThan(Math.min(...without) * 1.5);
+    // Both take some 30 ms, where a ratio alone measures the machine; the fault took 45 s.
+    expect(Math.min(...withErrors)).toBeLessThan(Math.min(...without) * 1.5 + 250);
   });
 });
