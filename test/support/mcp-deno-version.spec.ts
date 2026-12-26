@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { denoPins } from '@stainlex/monitor';
 import { expect, it } from 'vitest';
 
@@ -12,4 +15,18 @@ it('runs the MCP code sandbox on the minor version of Deno that is pinned and se
 
   expect(mcpDenoVersions.minimum).toBe(toMinor(denoPins.version));
   expect(toMinor(mcpDenoVersions.installed)).toBe(mcpDenoVersions.minimum);
+});
+
+/** `setup-deno` without a version installs the newest Deno 2, so the matrix would test another one after each release. */
+it('runs the CI runtime matrix on the pinned Deno', () => {
+  const workflow = readFileSync(
+    fileURLToPath(new URL('../../.github/workflows/ci.yml', import.meta.url)),
+    'utf8',
+  );
+  const setupStep = /uses: denoland\/setup-deno@.*\n +with:\n +deno-version: '(.+)'\n/gu;
+
+  expect(workflow.match(/uses: denoland\/setup-deno@/gu)).toHaveLength(1);
+  expect([...workflow.matchAll(setupStep)].map(([, version]) => version)).toEqual([
+    `v${denoPins.version}`,
+  ]);
 });
