@@ -114,11 +114,16 @@ jobs:
   # ---------------------------------------------------------------------------
 
   # `pnpm test` is the `unit` project, then the serial `unit-process` project
-  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
+  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it. Vitest splits the
+  # spec files over three runners: on one, the suite took 43 of the 45 minutes on 2026-12-25 and more a day later.
   build-and-unit:
-    name: Build and unit
+    name: Build and unit (${{ matrix.unitShard }}/3)
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        unitShard: [1, 2, 3]
     # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
     # local pre-push hook already runs the unit suite on Windows.
     runs-on: ubuntu-latest
@@ -180,7 +185,7 @@ jobs:
         with:
           save: 'true'
       - run: pnpm check:toolchains
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.unitShard }}/3
 
   # ---------------------------------------------------------------------------
   # Stage 3 - e2e, sharded across runners, on ubuntu only (D87).
