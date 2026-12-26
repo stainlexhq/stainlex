@@ -3,11 +3,13 @@
 package debugmiddleware
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -42,6 +44,21 @@ func NewRequestLogger(credentials Credentials) *RequestLogger {
 
 // redacted stands in the log for a credential.
 const redacted = "<REDACTED>"
+
+// secretFieldNames matches the names of the fields that hold a secret in any API, as a body or an address
+// writes them.
+const secretFieldNames = `(?:access(?:_|%5F)token|authorization|client(?:_|%5F)secret|refresh(?:_|%5F)token)`
+
+var (
+	// secretHeader matches a header named after such a field, such as X-Acme-Access-Token.
+	secretHeader = regexp.MustCompile(`(?i)(?:access|refresh)[-_]token|client[-_]secret`)
+	// secretParameter matches such a field of a form or an address, nested or not, and its value.
+	secretParameter = regexp.MustCompile(`(?i)((?:^|[?&#\s".\[]|%5B|\\u0026)` + secretFieldNames + `(?:\]|%5D)*=)[^&\s"\\]*`)
+	// secretPart matches such a part of a multipart form.
+	secretPart = regexp.MustCompile(`(?is)(name="(?:[^"]*[.\[])?` + secretFieldNames + `\]*"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n).*?(\r\n--|$)`)
+	// secretKey matches the name of such a JSON field, up to its value.
+	secretKey = regexp.MustCompile(`(?i)"` + secretFieldNames + `\\*"\s*:\s*`)
+)
 
 // bodyLogLimit is the most of a text body the log shows, in bytes.
 const bodyLogLimit = 64 << 10
@@ -107,7 +124,7 @@ func (l *RequestLogger) renderHeader(header http.Header) string {
 	var text strings.Builder
 	// Writing to a strings.Builder cannot fail.
 	_ = l.redactHeader(header).Write(&text)
-	return hideControls(text.String())
+	return hideControls(redactSecretFields(text.String()))
 }
 
 // hideControls replaces the characters that could control the terminal the log is read on, such as those of an
@@ -126,7 +143,7 @@ func (l *RequestLogger) redactHeader(header http.Header) http.Header {
 	copied := header.Clone()
 	for name, values := range copied {
 		mayHaveScheme, isCredential := credentialHeaders[strings.ToLower(name)]
-		if !isCredential && !slices.ContainsFunc(l.credentials.Headers, func(own string) bool {
+		if !isCredential && !secretHeader.MatchString(name) && !slices.ContainsFunc(l.credentials.Headers, func(own string) bool {
 			return strings.EqualFold(own, name)
 		}) {
 			continue
@@ -154,7 +171,7 @@ func (l *RequestLogger) redactURL(target *url.URL) string {
 		}
 	}
 	copied.RawQuery = strings.Join(parameters, "&")
-	return copied.RequestURI()
+	return redactSecretFields(copied.RequestURI())
 }
 
 // isCredentialParameter tells whether a query parameter name, escaped as in a URL, carries a credential.
@@ -230,9 +247,39 @@ func describeBody(start []byte, size int64, contentType string) string {
 		return fmt.Sprintf("[binary content: %s, %d bytes]", contentType, size)
 	}
 	if isCut {
-		return fmt.Sprintf("%s\n[cut: this body is %d bytes long, and only its first %d are shown]", start, size, len(start))
+		return fmt.Sprintf("%s\n[cut: this body is %d bytes long, and only its first %d are shown]",
+			redactSecretFields(string(start)), size, len(start))
 	}
-	return string(start)
+	return redactSecretFields(string(start))
+}
+
+// redactSecretFields replaces the value of each field that holds a secret, in the JSON, form or multipart text
+// of a message, or in an address it quotes.
+func redactSecretFields(text string) string {
+	text = secretParameter.ReplaceAllString(text, "${1}"+redacted)
+	text = secretPart.ReplaceAllString(text, "${1}"+redacted+"${2}")
+	var safe strings.Builder
+	shown := 0
+	for _, key := range secretKey.FindAllStringIndex(text, -1) {
+		if key[0] < shown {
+			continue // It lies in a value that is hidden already.
+		}
+		safe.WriteString(text[shown:key[1]] + `"` + redacted + `"`)
+		shown = key[1] + jsonValueLength(text[key[1]:])
+	}
+	safe.WriteString(text[shown:])
+	return safe.String()
+}
+
+// jsonValueLength returns the length of the JSON value that text starts with. A value that cannot be read, such
+// as one cut short, counts as all of text.
+func jsonValueLength(text string) int {
+	decoder := json.NewDecoder(strings.NewReader(text))
+	var value json.RawMessage
+	if err := decoder.Decode(&value); err != nil {
+		return len(text)
+	}
+	return int(decoder.InputOffset())
 }
 
 // dropSplitCharacter removes the first bytes of a character that a cut has split from the end of a text.

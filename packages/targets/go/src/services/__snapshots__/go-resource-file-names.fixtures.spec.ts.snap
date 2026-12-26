@@ -62,6 +62,14 @@ exports[`the Go file names of every fixture (M8 task 736) > are the ones of befo
   ],
   "packages/conformance/fixtures/client-quiet": null,
   "packages/conformance/fixtures/client-quiet-static": null,
+  "packages/conformance/fixtures/log-secret-fields": [
+    "aliases.go",
+    "client.go",
+    "default_http_client.go",
+    "field.go",
+    "session.go",
+    "session_test.go",
+  ],
   "packages/conformance/fixtures/pagination": [
     "account.go",
     "account_test.go",
@@ -359,6 +367,14 @@ exports[`the Go file names of every fixture (M8 task 736) > are the ones of befo
   ],
   "packages/conformance/fixtures/client-quiet": null,
   "packages/conformance/fixtures/client-quiet-static": null,
+  "packages/conformance/fixtures/log-secret-fields": [
+    "aliases.go",
+    "client.go",
+    "default_http_client.go",
+    "field.go",
+    "session.go",
+    "session_test.go",
+  ],
   "packages/conformance/fixtures/pagination": [
     "account.go",
     "account_test.go",

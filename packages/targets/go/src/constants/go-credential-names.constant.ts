@@ -6,7 +6,8 @@ import {
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
-import type { ICliCredentialNames } from '../interfaces/i-cli-credential-names.js';
+import type { IGoCredentialNames } from '../interfaces/i-go-credential-names.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /** The header a scheme that is not an API key sends its credential in. */
 const authorizationHeader = 'Authorization';
@@ -29,13 +30,13 @@ const findSchemeHeader = ({
 /**
  * Lists the names the API's credentials travel under: each security scheme's, then each client
  * option's that is sent on every request. An option bound to no scheme is listed too: nothing says
- * whether its value is secret, so it is never printed. The one list the debug log and the error messages
- * are both given (ruling R45).
+ * whether its value is secret, so it is never printed. The one list the Go SDK's debug log, the CLI's and
+ * the CLI's error messages are all given (ruling R45).
  *
  * @param model - the SDK model.
  * @returns the names, each once, in the order the model declares them.
  */
-export const listCredentialNames = ({ client }: ISdkModel): ICliCredentialNames => {
+export const listCredentialNames = ({ client }: ISdkModel): IGoCredentialNames => {
   const transports = client.options.flatMap(({ transport }) =>
     transport === null ? [] : [transport],
   );
@@ -49,4 +50,32 @@ export const listCredentialNames = ({ client }: ISdkModel): ICliCredentialNames 
     headers: [...new Set([...headers, ...listTransportNames(OptionTransportLocation.header)])],
     queryParams: [...new Set([...queryKeys, ...listTransportNames(OptionTransportLocation.query)])],
   };
+};
+
+/** The headers that carry a credential in any API, hidden as H and O hide them (option/middleware.go). */
+const knownCredentialHeaders: readonly string[] = [
+  'authorization',
+  'proxy-authorization',
+  'api-key',
+  'x-api-key',
+  'cookie',
+  'set-cookie',
+];
+
+/**
+ * Writes the names `option.WithDebugLog` hides the values of (F18 contract 8): the well-known headers, then
+ * the API's own headers and query parameters.
+ *
+ * @param model - the SDK model.
+ * @returns the `log-credentials` slot of `option/middleware.go`.
+ */
+export const toLogCredentialLines = (model: ISdkModel): string => {
+  const { headers, queryParams } = listCredentialNames(model);
+  const ownHeaders = headers.filter((name) => !knownCredentialHeaders.includes(name.toLowerCase()));
+  const toSlice = (names: readonly string[]): string =>
+    `[]string{${names.map((name) => toGoStringLiteral(name)).join(', ')}}`;
+  return [
+    `\tsensitiveLogHeaders = ${toSlice([...knownCredentialHeaders, ...ownHeaders])}`,
+    `\tsensitiveLogQueries = ${toSlice(queryParams)}`,
+  ].join('\n');
 };

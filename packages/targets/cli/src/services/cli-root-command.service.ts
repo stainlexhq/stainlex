@@ -1,8 +1,7 @@
 import { CliOutputFormat } from '@stainlex/sdk-model';
-import { toGoStringLiteral } from '@stainlex/target-go/naming';
+import { listCredentialNames, toGoStringLiteral } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { listCredentialNames } from '../constants/cli-credential-names.constant.js';
 import {
   listClientFlags,
   listSelectableEnvironments,

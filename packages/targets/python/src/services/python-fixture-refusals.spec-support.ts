@@ -41,6 +41,7 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   ],
   // task 425: client-quiet without its server variable and option defaults
   'client-quiet-static': [],
+  'log-secret-fields': [],
   // task 1388: every scheme is written
   pagination: [],
   // task 1336: the offset scheme of `pagination` alone, which Python writes since task 1326

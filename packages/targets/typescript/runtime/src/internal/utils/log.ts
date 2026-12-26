@@ -29,8 +29,19 @@ export type LineLevel = Exclude<LogLevel, 'off'>;
 /** The levels from quietest to loudest. A client writes a line when the line's level is no later. */
 const levelsByVerbosity: readonly LogLevel[] = ['off', 'error', 'warn', 'info', 'debug'];
 
-/** The headers whose values a line always writes as `***`, whatever the SDK's schemes. */
-const alwaysRedactedHeaders: readonly string[] = ['authorization', 'cookie', 'set-cookie'];
+/** The fields that hold a secret in any API, in a header, a query or a body: always written as `***`. */
+const secretFields: readonly string[] = ['access_token', 'authorization', 'client_secret', 'refresh_token'];
+
+/** The names whose values a line always writes as `***`, whatever the SDK's schemes. */
+const alwaysRedactedNames: readonly string[] = [
+  ...secretFields,
+  'cookie',
+  'proxy-authorization',
+  'set-cookie',
+];
+
+/** A header named after a secret field, such as `X-Acme-Access-Token`. */
+const secretHeaderPattern = /(?:access|refresh)[-_]token|client[-_]secret/i;
 
 /** What a redacted value is written as. */
 const redactedValue = '***';
@@ -101,11 +112,16 @@ export type RequestLogDetails = {
   message?: unknown;
 };
 
-/** Whether a name's value is written as `***`, the name read without case. */
+/**
+ * Whether a name's value is written as `***`, the name read without case. A nested form field counts by
+ * its last segment, `client_secret` of `auth[client_secret]`.
+ */
 const isRedacted = (name: string, redactedNames: readonly string[]): boolean => {
   const lowerName = name.toLowerCase();
+  const lastSegment = /[^[\].]+(?=\]*$)/.exec(lowerName)?.[0];
   return (
-    alwaysRedactedHeaders.includes(lowerName) ||
+    alwaysRedactedNames.includes(lowerName) ||
+    (lastSegment !== undefined && secretFields.includes(lastSegment)) ||
     redactedNames.some((redactedName) => redactedName.toLowerCase() === lowerName)
   );
 };
@@ -161,7 +177,10 @@ const redactHeaders = (
     pairs.push(...Object.entries(headers));
   }
   return Object.fromEntries(
-    pairs.map(([name, value]) => [name, isRedacted(name, redactedNames) ? redactedValue : value]),
+    pairs.map(([name, value]) => [
+      name,
+      isRedacted(name, redactedNames) || secretHeaderPattern.test(name) ? redactedValue : value,
+    ]),
   );
 };
 
@@ -258,21 +277,56 @@ const encodedNamePattern = (name: string): string =>
     .join('');
 
 /**
- * A free text, such as an error message, with the value after each `?<name>=` or `&<name>=` of a
- * redacted name, whether or not its characters are percent-encoded, written as `***`, so a URL quoted
- * in it shows no credential.
+ * A free text, such as an error message, with the value after each `<name>=` of a redacted name that
+ * starts the text or follows a separator, whether or not its characters are percent-encoded, written as
+ * `***`, so a URL or a form quoted in it shows no credential.
  */
 const redactQueryValuesInText = (text: string, redactedNames: readonly string[]): string =>
-  redactedNames.reduce(
+  [...secretFields, ...redactedNames].reduce(
     (redacted, name) =>
-      redacted.replace(new RegExp(`([?&]${encodedNamePattern(name)}=)[^&#\\s]*`, 'gi'), `$1${redactedValue}`),
+      redacted.replace(
+        new RegExp(
+          `((?:^|[?&#\\s".[]|%5B)${encodedNamePattern(name)}(?:\\]|%5D)*=)(?!\\*\\*\\*)[^&#\\s]*`,
+          'gi',
+        ),
+        `$1${redactedValue}`,
+      ),
     text,
   );
+
+/** The name of a JSON field that holds a secret, up to its value, and all that follows it. */
+const secretJSONPattern = new RegExp(`("(?:${secretFields.join('|')})\\\\*"\\s*:\\s*)[^]*`, 'i');
+
+/**
+ * A text body, or a message that quotes one, with each redacted name in it written as `***`: JSON is
+ * walked as an object body is, and a form or a URL is read as a query is. JSON that cannot be parsed, such
+ * as a cut one, is written up to its first secret.
+ */
+const redactText = (text: string, redactedNames: readonly string[]): string => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return redactQueryValuesInText(text, redactedNames).replace(secretJSONPattern, `$1"${redactedValue}"`);
+  }
+  return typeof parsed === 'object' && parsed !== null ?
+      JSON.stringify(redactNested(parsed, redactedNames, 0, new Map()))
+    : text;
+};
+
+/** A copy of a multipart body with the value of each redacted name written as `***`. */
+const redactFormData = (body: FormData, redactedNames: readonly string[]): FormData => {
+  const redacted = new FormData();
+  body.forEach((value, name) => {
+    redacted.append(name, isRedacted(name, redactedNames) ? redactedValue : value);
+  });
+  return redacted;
+};
 
 /**
  * The options a line prints: without `headers`, which can carry a credential, as the OAuth2 token
  * request's `Authorization: Basic` does, and with each redacted name in the call's own `query` and in
- * an object or form `body` written as `***`. The options themselves are not changed.
+ * an object, form or text `body` written as `***`. The options themselves are not changed.
  */
 const redactOptions = (
   options: FinalRequestOptions,
@@ -284,6 +338,10 @@ const redactOptions = (
   }
   if (printed.body instanceof URLSearchParams) {
     printed.body = redactQueryString(printed.body.toString(), redactedNames);
+  } else if (printed.body instanceof FormData) {
+    printed.body = redactFormData(printed.body, redactedNames);
+  } else if (typeof printed.body === 'string') {
+    printed.body = redactText(printed.body, redactedNames);
   } else if (isPlainObject(printed.body) || Array.isArray(printed.body)) {
     printed.body = redactNested(printed.body, redactedNames, 0, new Map());
   }
@@ -294,7 +352,10 @@ const redactOptions = (
  * Prepares what a debug line prints about a request or response, so no credential reaches the log.
  *
  * - The options lose their `headers`, and a redacted name in their `query` or `body` is `***`.
- * - Each header named `authorization`, `cookie` or `set-cookie`, or in `redactedNames`, is `***`.
+ * - Each header named `authorization`, `cookie` or `set-cookie`, after a secret field, or in
+ *   `redactedNames`, is `***`.
+ * - The fields that hold a secret in any API, such as `client_secret` and `access_token`, are redacted
+ *   names everywhere.
  * - Each query parameter of the URL, or of a URL quoted in the message, named in `redactedNames` is
  *   `***`.
  * - `retryOfRequestLogID` is printed as `retryOf`, and only when it is set.
@@ -317,7 +378,7 @@ export const formatRequestDetails = (
     details.url = redactURL(details.url, redactedNames);
   }
   if (typeof details.message === 'string') {
-    details.message = redactQueryValuesInText(details.message, redactedNames);
+    details.message = redactText(details.message, redactedNames);
   }
   const { retryOfRequestLogID } = details;
   delete details.retryOfRequestLogID;

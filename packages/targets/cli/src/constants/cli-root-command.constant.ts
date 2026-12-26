@@ -1,6 +1,4 @@
-import { toGoStringLiteral } from '@stainlex/target-go/naming';
-
-import type { ICliCredentialNames } from '../interfaces/i-cli-credential-names.js';
+import { type IGoCredentialNames, toGoStringLiteral } from '@stainlex/target-go/naming';
 
 /** The check of `--format` and `--format-error`. */
 export const formatValidatorLines: readonly string[] = [
@@ -20,7 +18,7 @@ export const formatValidatorLines: readonly string[] = [
  * @param names - the names.
  * @returns the variable's lines.
  */
-export const toCredentialLines = ({ headers, queryParams }: ICliCredentialNames): string[] => [
+export const toCredentialLines = ({ headers, queryParams }: IGoCredentialNames): string[] => [
   '// credentials names what the debug log and the error messages leave the values of out.',
   'var credentials = debugmiddleware.Credentials{',
   `\tHeaders:     []string{${headers.map(toGoStringLiteral).join(', ')}},`,

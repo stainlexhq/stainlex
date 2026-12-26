@@ -1,5 +1,5 @@
 fixture: auth-oauth
-description: 'F18 contract 8 (OD-37): with debug logging, the OAuth2 token request is logged like any request, and neither the client secret, its Basic pair nor the token is in any line.'
+description: 'F18 contract 8 (OD-37): with debug logging, the OAuth2 token request is logged like any request, and neither the client secret, its Basic pair nor a token is in any line.'
 client: { options: { client_id: cid, client_secret: csecret, log_level: debug }, captureLogs: true }
 routes:
   - method: POST
@@ -8,7 +8,13 @@ routes:
       - {
           action: respond,
           status: 200,
-          body: { access_token: tok_logged_1, token_type: bearer, expires_in: 3600 },
+          body:
+            {
+              access_token: tok_logged_1,
+              refresh_token: ref_logged_1,
+              token_type: bearer,
+              expires_in: 3600,
+            },
         }
   - method: GET
     path: /records/r1
@@ -25,7 +31,7 @@ expect:
   outcomes: [{ result: { id: r1 } }]
   logs:
     present: ['POST https://auth.conformance.invalid/oauth/token: 200']
-    absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
+    absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1, ref_logged_1]
 divergences:
   - target: cli
     editions: [cli.2025-10-08]
@@ -41,7 +47,7 @@ divergences:
       outcomes: [{ result: { id: r1 } }]
       logs:
         present: [POST /oauth/token HTTP/1.1]
-        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
+        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1, ref_logged_1]
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
@@ -56,7 +62,7 @@ divergences:
           path: /records/r1
           headers: { authorization: { equals: Bearer tok_logged_1 } }
       outcomes: [{ result: { id: r1 } }]
-      logs: { absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1] }
+      logs: { absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1, ref_logged_1] }
   - target: python
     editions: [python.2025-10-08, python.2025-11-20]
     # Python sets the level through its logger, as <PREFIX>_LOG does (O _utils/_logs.py:17-25@b90fe1f), and words
@@ -73,4 +79,4 @@ divergences:
       outcomes: [{ result: { id: r1 } }]
       logs:
         present: ['Sending HTTP Request: POST https://auth.conformance.invalid/oauth/token']
-        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1]
+        absent: [csecret, Y2lkOmNzZWNyZXQ=, tok_logged_1, ref_logged_1]
