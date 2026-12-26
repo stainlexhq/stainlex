@@ -12,7 +12,7 @@ const nestedErrorApi = writeNestedErrorApi(50, 8);
 function leaveErrorsOut(): void {
   vi.spyOn(ErrorResponseService.prototype, 'buildErrorResponses').mockReturnValue({
     errorResponses: [],
-    undecidedResponse: null,
+    otherResponses: [],
   });
 }
 

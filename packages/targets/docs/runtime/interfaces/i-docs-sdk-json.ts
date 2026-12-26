@@ -185,6 +185,8 @@ export interface IDocsDeclaration {
   readonly schemaPath?: string;
   /** The media type a request body, a response or a parameter's value is sent as. */
   readonly mediaType?: string;
+  /** The other media types a request body or a response may be sent as. */
+  readonly otherMediaTypes?: readonly string[];
   /** Whether only the server sets it. */
   readonly readOnly?: boolean;
   /** Whether only a caller sends it. */

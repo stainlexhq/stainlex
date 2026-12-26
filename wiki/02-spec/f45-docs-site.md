@@ -81,7 +81,9 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   declared once at `(schema) <name>`; its uses name it in `schemaPath` (R76).
 - In `decls.http`, a body and a response carry `mediaType`, a response its `status`, a field `readOnly` or `writeOnly`,
   and a parameter `parameterStyle` when its `style` and `explode` are not the default. `defaultJson` is a string default
-  in quotes, in every language. A body the SDK model cannot describe has a row that says so, and no snippet.
+  in quotes, in every language. Every `2xx` and `3xx` response has a row of its own, in spec order after the one the SDKs
+  return, and a body that can be sent in several ways names the others in `otherMediaTypes`; an error names one. A body the SDK
+  model cannot describe has a row that says so, after its own description, and no snippet.
 - A method or model a target cannot write yet is missing from that language alone. One `Unsupported/Skipped` Warning per
   language names them and why (R80).
 
