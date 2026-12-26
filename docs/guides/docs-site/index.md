@@ -10,8 +10,6 @@ each of your SDK languages and in plain HTTP, and it holds the guides you write 
 [Astro](https://astro.build) project with the [Starlight](https://starlight.astro.build) theme. You own it, and any
 static host can serve it.
 
-**This feature is a preview.** `stainlex docs` writes the site; `stainlex build` leaves it out for now.
-
 - [Write your first site](#write-your-first-site)
 - [What stainlex owns, and what is yours](#what-stainlex-owns-and-what-is-yours)
 - [Add guides and order the sidebar](#add-guides-and-order-the-sidebar)
@@ -307,9 +305,18 @@ starlight({
 
 ### You stay on Mintlify, ReadMe, Redocly, Bump.sh or GitBook
 
-**Not available yet.** stainlex will write a copy of your spec with an SDK sample on every endpoint, which these tools
-show. The keys are `openapi.code_samples` and `targets.openapi`. Today `stainlex build` accepts both, says that they are
-not honoured yet, and writes no file.
+stainlex writes a copy of your spec with an SDK sample on every endpoint, which these tools show. Add both keys to
+`stainlex.yml`, with `readme` in place of `mintlify` for ReadMe:
+
+```yaml
+openapi:
+  code_samples: mintlify
+targets:
+  openapi: {}
+```
+
+Then add `"openapi": { "output_path": "../openapi" }` under `targets` in `.stainlex/workspace.json`. `stainlex build`
+writes `openapi.with-code-samples.yml` there. Give your docs tool that file in place of your spec.
 
 ## When something goes wrong
 

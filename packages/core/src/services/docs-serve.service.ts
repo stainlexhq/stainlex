@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-import { type DomainException, DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import type { DomainException } from '@stainlex/diagnostics';
 import { docsTarget } from '@stainlex/target-docs';
 
 import {
@@ -19,17 +19,6 @@ import type { IDocsServeListener } from '../interfaces/i-docs-serve-listener.js'
 import type { IDocsServeParts } from '../interfaces/i-docs-serve-parts.js';
 import type { IDocsServeSession } from '../interfaces/i-docs-serve-session.js';
 import type { ILintWithInputs } from '../interfaces/i-lint-with-inputs.js';
-
-/** What `stainlex docs` says while the docs target is a preview (ruling R61). */
-const previewNote: IDiagnostic = {
-  code: 'Config/NotYetHonoured',
-  severity: DiagnosticSeverity.note,
-  message:
-    'The docs target is a preview: `stainlex docs` writes and serves the site, and `stainlex build` leaves it out for now.',
-  location: { spec: null, config: null, surface: null },
-  target: docsTarget,
-  fix: null,
-};
 
 /**
  * Runs `stainlex docs` (M20 task 1555, D226): writes the docs site, serves it with Astro's dev server, and
@@ -114,8 +103,7 @@ export class DocsServeService {
       session.failure.abort(this.toFirstBuildFailure(outcome.error));
       return;
     }
-    const notes = isFirst && this.parts.isPreview ? [previewNote] : [];
-    session.listener.onBuild({ ...outcome, diagnostics: [...notes, ...outcome.diagnostics] });
+    session.listener.onBuild(outcome);
     if (session.server === null && !session.signal.aborted && outcome.writtenTargets.length > 0) {
       this.startServer(session);
     }

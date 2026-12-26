@@ -8,7 +8,7 @@ import type { IWatchRun } from './i-watch-run.js';
 
 /** The collaborators of `DocsServeService`. */
 export interface IDocsServeParts {
-  /** Builds the targets a request selects, the docs target included while it is a preview. */
+  /** Builds the targets a request selects. */
   readonly build: (request: IBuildRequest) => Promise<ILintWithInputs>;
   /**
    * Creates the watch that runs a build once and after every change to the files it read.
@@ -27,6 +27,4 @@ export interface IDocsServeParts {
    * @returns what to do before the next install; empty when nothing explains it.
    */
   readonly explainMissingAstro: (sitePath: string) => Promise<string>;
-  /** Whether the docs target is still a preview, which `build` leaves out (ruling R61). */
-  readonly isPreview: boolean;
 }

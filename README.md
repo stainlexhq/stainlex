@@ -122,7 +122,7 @@ Stainlex closes the first three in phases 3 to 5.
 | Python | Built ([F22](wiki/02-spec/f22-python.md)) |
 | Go (v1 and v2 surfaces) | Built ([F23](wiki/02-spec/f23-go.md)) |
 | MCP server | Preview ([guide](docs/targets/mcp-server.md)) |
-| API docs site | Preview ([guide](docs/guides/docs-site/index.md)) |
+| API docs site | Built ([guide](docs/guides/docs-site/index.md)) |
 | Java, Kotlin, Ruby, PHP, C#, Terraform, CLI | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
 
 ## Quick start
@@ -209,7 +209,7 @@ a Compose file. Check the image signature first with [Verify a release](#verify-
 | `release` | Show the release state of the repository ([F38](wiki/02-spec/f38-versioning-and-release.md)) |
 | `conformance` | Run the runtime conformance scenarios against a target |
 | `explain <subject>` | Explain a diagnostic code or a config key |
-| `docs` | Write an API docs site and serve it while you write. Preview ([guide](docs/guides/docs-site/index.md)) |
+| `docs` | Write an API docs site and serve it while you write ([guide](docs/guides/docs-site/index.md)) |
 | `mcp` | Serve these commands to a coding agent as MCP tools, read-only and offline by default ([guide](docs/agents/stainlex-mcp.md)) |
 | `schema`, `spec`, `workspace` | Print the config JSON schema, print the transformed spec, create or show the workspace file |
 

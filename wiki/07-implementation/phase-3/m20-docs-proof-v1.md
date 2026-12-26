@@ -15,8 +15,7 @@ what is **not** proven.
 The design and the plan are on the planning branch `docs/p3-plans-v2` until it is merged: `m20-docs-design-v1.md`,
 `m20-docs-plan-v1.md` and `m20-docs-plan-tasks-2-v1.md`.
 
-Both targets are still previews: `stainlex build` leaves them out. The end-to-end tests run the real command with one
-line changed as Node loads it (`test/support/preview-targets-shipped.mts`), which goes when the targets ship.
+Task 1568 shipped both targets, so `stainlex build` writes them. The end-to-end tests run that command as it is.
 
 The three real APIs are Swagger Petstore (19 methods), Spotify (12) and Honcho (37), in `test/fixtures/docs/`. Each has
 TypeScript, Python and Go SDKs, the site and the published spec.
@@ -85,4 +84,4 @@ The version of stainlex in the folder's README is not pinned, as it changes with
 ## 4. Tasks
 
 Tasks 1540 to 1544, 1546 to 1562 and 1564 to 1573 are merged on `feat/p3-integration`; 1545 was dropped from the plan.
-Task 1563 is criterion 6. Task 1568 is this page and, later, the two targets leaving their preview.
+Task 1563 is criterion 6. Task 1568 is this page and the two targets leaving their preview.
