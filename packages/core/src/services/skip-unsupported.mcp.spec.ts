@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { IDiagnostic } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +15,7 @@ import { createAcmeBuildRequest, stubTargetWrites } from './acme-model.spec-supp
 /** The acme M0 fixture: one resource, one model, two methods. */
 const acmeDirectory = fileURLToPath(new URL('../../../../test/fixtures/acme/m0', import.meta.url));
 
-/** The two refusals of the MCP server alone (F31, M9 task 760), through the real composition root. */
+/** The refusals of the MCP server alone (F31, M9 task 760, R93), through the real composition root. */
 describe('a refusal of the MCP server', () => {
   const core = createStainlexCore({
     clock: { now: () => new Date(0) },
@@ -79,14 +79,35 @@ describe('a refusal of the MCP server', () => {
     return { inputs, diagnostics, model };
   }
 
-  it('names both methods and offers a tool name, mcp: false and the flag', async () => {
+  /** The fixture with the given `options` for TypeScript. */
+  const withOptions = (options: string): string =>
+    source.replace(
+      /^( {2}typescript: ).*$/mu,
+      `$1{ package_name: acme, publish: { npm: true }, options: ${options} }`,
+    );
+
+  /** The fixture whose credential no variable can fill. */
+  const unfillableConfig = (): string =>
+    withOptions('{ mcp_server: true }').replace(/ read_env: \w+,/u, '');
+
+  /** Reads the code, the severity and the message of a finding. */
+  const toSummary = ({ code, severity, message }: IDiagnostic): readonly string[] => [
+    code,
+    severity,
+    message,
+  ];
+
+  const collisionWarning =
+    'Left `accounts.create` out of the MCP server of the typescript SDK: another method already has its tool name (`account`). `accounts.retrieve` has that name too: set `mcp: { tool_name: <another name> }` on one of the two. The SDK still has it. To leave it out on purpose, set `mcp: false` on the method (`stainlex lint --fix` does it).';
+
+  it('warns of two tools with one name in lint, which can set mcp: false', async () => {
     const { diagnostics } = await core.lint(stage(collidingConfig()));
 
     expect(listUnsupported(diagnostics)).toEqual([
       expect.objectContaining({
-        code: 'Unsupported/NotYetWritten',
-        message:
-          'The MCP server of the typescript SDK cannot include `accounts.create`: another method already has its tool name (`account`). `accounts.retrieve` has that name too: set `mcp: { tool_name: <another name> }` on one of the two. To leave it out of the server only, set `mcp: false` on the method, or build with `--skip-unsupported`.',
+        code: 'Unsupported/Skipped',
+        severity: DiagnosticSeverity.warning,
+        message: collisionWarning,
         detail:
           'Owner: F31 (phase 3). Reason: method accounts.create: its tool name account is also the tool name of accounts.retrieve.',
         patch: {
@@ -99,44 +120,75 @@ describe('a refusal of the MCP server', () => {
     ]);
   });
 
-  it('skips the method from MCP only with --skip-unsupported', async () => {
-    const { inputs, diagnostics, model } = await buildStubbed({
-      ...stage(collidingConfig()),
-      isSkippingUnsupported: true,
-    });
-    const toState = ({ name, mcp, excludedTargets }: IMethodModel): string =>
-      `${name}: ${String(mcp.isExposed)}, excluded from [${excludedTargets.join()}]`;
+  // A problem of the MCP server never stops the SDK (R93).
+  describe.each([false, true])('with --skip-unsupported %s', (isSkippingUnsupported) => {
+    it('leaves the second tool of a name out of the server, and no method out of the SDK', async () => {
+      const { inputs, diagnostics, model } = await buildStubbed({
+        ...stage(collidingConfig()),
+        isSkippingUnsupported,
+      });
+      const toState = ({ name, mcp, excludedTargets }: IMethodModel): string =>
+        `${name}: ${String(mcp.isExposed)}, excluded from [${excludedTargets.join()}]`;
 
-    expect(inputs.blockedTargets).toEqual([]);
-    expect(model?.resources[0]?.methods.map(toState)).toEqual([
-      'retrieve: true, excluded from []',
-      'create: false, excluded from []',
-    ]);
-    expect(listUnsupported(diagnostics).map(({ code, message }) => [code, message])).toEqual([
-      [
-        'Unsupported/Skipped',
-        'Left `accounts.create` out of the MCP server of the typescript SDK: another method already has its tool name (`account`). The SDK still has it. To do this on purpose, set `mcp: false` on the method (`stainlex lint --fix` does it).',
-      ],
-    ]);
+      expect(inputs.blockedTargets).toEqual([]);
+      expect(model?.resources[0]?.methods.map(toState)).toEqual([
+        'retrieve: true, excluded from []',
+        'create: false, excluded from []',
+      ]);
+      expect(listUnsupported(diagnostics).map(toSummary)).toEqual([
+        ['Unsupported/Skipped', 'warning', collisionWarning],
+      ]);
+    });
+
+    it('leaves the server out for a credential without a variable, and says what to add', async () => {
+      const { inputs, diagnostics, model } = await buildStubbed({
+        ...stage(unfillableConfig()),
+        isSkippingUnsupported,
+      });
+
+      expect(inputs.blockedTargets).toEqual([]);
+      expect(model?.typescriptTarget?.mcpServer).toBeNull();
+      expect(model?.targetPackages.map(({ directory }) => directory)).toEqual(['.']);
+      expect(listUnsupported(diagnostics).map(toSummary)).toEqual([
+        [
+          'Unsupported/Skipped',
+          'warning',
+          expect.stringMatching(
+            /^Left the MCP server out of the typescript SDK, which is written: no environment variable can fill a credential \(`(\w+)`\)\. Add `read_env: ACME_\w+` to `client_settings\.opts\.\1`\.$/u,
+          ),
+        ],
+      ]);
+    });
+
+    it('leaves out only the Docker image when its name is no name', async () => {
+      const { inputs, diagnostics, model } = await buildStubbed({
+        ...stage(withOptions('{ mcp_server: { publish: { docker: "Acme/MCP:1" } } }')),
+        isSkippingUnsupported,
+      });
+
+      expect(inputs.blockedTargets).toEqual([]);
+      expect(model?.typescriptTarget?.mcpServer).toMatchObject({ docker: null });
+      expect(model?.targetPackages.map(({ directory }) => directory)).toEqual([
+        '.',
+        'packages/mcp-server',
+      ]);
+      expect(listUnsupported(diagnostics).map(toSummary)).toEqual([
+        [
+          'Unsupported/Skipped',
+          'warning',
+          'Left the Docker image out of the MCP server of the typescript SDK, which is written: its Docker image has no name that a registry takes. Set `image_name: <owner>/<name>` below `targets.typescript.options.mcp_server.publish.docker`, in small letters and without a tag, and there `registry` when it is not docker.io.',
+        ],
+      ]);
+    });
   });
 
-  it('blocks on a credential without a variable, with the flag too, and says what to add', async () => {
-    const config = source
-      .replace(
-        /^( {2}typescript: ).*$/mu,
-        '$1{ package_name: acme, options: { mcp_server: true } }',
-      )
-      .replace(/ read_env: \w+,/u, '');
-    const { inputs, diagnostics } = await buildStubbed({
-      ...stage(config),
-      isSkippingUnsupported: true,
-    });
+  it('locates the Warning at the key to correct', async () => {
+    const { diagnostics } = await core.lint(stage(unfillableConfig()));
+    const [warning] = listUnsupported(diagnostics);
+    const line = unfillableConfig()
+      .split('\n')
+      .findIndex((text) => /^\s+opts:/u.test(text));
 
-    expect(inputs.blockedTargets).toEqual(['typescript']);
-    expect(listUnsupported(diagnostics).map(({ message }) => message)).toEqual([
-      expect.stringMatching(
-        /^The MCP server of the typescript SDK cannot be built: no environment variable can fill a credential \(`(\w+)`\)\. Add `read_env: ACME_\w+` to `client_settings\.opts\.\1`\.$/u,
-      ),
-    ]);
+    expect(warning?.location.config?.line).toBeGreaterThan(line);
   });
 });

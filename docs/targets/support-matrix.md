@@ -28,7 +28,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 ## Written with caveats
 
 - **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. cli and go and python write none, and no setting of theirs asks for one.
-- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
+- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. A shape of the generated MCP server alone never does, with or without the flag: the server, or only the part it names, is left out with the same Warning. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
 
 ## Pagination
 

@@ -12,6 +12,7 @@ import {
   type ITargetWriter,
   type IUnwritableShape,
   type TargetConfigurationException,
+  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
@@ -135,10 +136,7 @@ export class TargetFindingMapperService {
     const diagnostic: IDiagnostic = {
       code: 'Unsupported/NotYetWritten',
       severity: DiagnosticSeverity.error,
-      message:
-        shape.mcpServerAdvice === undefined
-          ? this.toUnwritableShapeMessage(target, shape, member)
-          : this.toMcpServerMessage(target, shape, shape.mcpServerAdvice, member),
+      message: this.toUnwritableShapeMessage(target, shape, member),
       location,
       target,
       fix: null,
@@ -146,7 +144,11 @@ export class TargetFindingMapperService {
     };
     return member === null
       ? diagnostic
-      : this.addSkipPatch(diagnostic, member, sources, this.toSkipOperation(target, shape, member));
+      : this.addSkipPatch(diagnostic, member, sources, {
+          kind: FixOperationKind.append,
+          keyPath: `${member.configKeyPath ?? ''}.skip`,
+          value: target,
+        });
   }
 
   /**
@@ -241,42 +243,62 @@ export class TargetFindingMapperService {
   }
 
   /**
-   * Describes one method `build --skip-unsupported` left out of the generated MCP server, which the SDK keeps, as an
-   * `Unsupported/Skipped` Warning (F31, M9 task 760), located as its refusal is.
+   * Describes one method left out of the generated MCP server, which the SDK keeps, as an `Unsupported/Skipped` Warning
+   * (F31, M9 task 760, R93), located as its refusal is, with the patch `lint --fix` applies.
    *
    * @param hiddenMember - the method and why it was left out.
    * @param sources - the config that locates it.
    */
   toMcpHiddenMemberDiagnostic(hiddenMember: ISkippedMember, sources: IBuildSources): IDiagnostic {
     const { target, name, refusal } = hiddenMember;
-    const phrase = refusal?.userPhrase ?? hiddenMember.reason;
     const lintFixHint = hiddenMember.isPatchable ? ' (`stainlex lint --fix` does it)' : '';
-    return {
+    const advice = refusal?.mcpServerAdvice === undefined ? '' : ` ${refusal.mcpServerAdvice}.`;
+    const diagnostic = {
       ...this.toSkippedMemberDiagnostic(hiddenMember, sources),
-      message: `Left \`${name}\` out of the MCP server of the ${target} SDK: ${phrase}. The SDK still has it. To do this on purpose, set \`mcp: false\` on the method${lintFixHint}.`,
+      message: `Left \`${name}\` out of the MCP server of the ${target} SDK: ${hiddenMember.reason}.${advice} The SDK still has it. To leave it out on purpose, set \`mcp: false\` on the method${lintFixHint}.`,
     };
+    const member = { ...hiddenMember, isSkippableInConfig: hiddenMember.isPatchable };
+    return this.addSkipPatch(diagnostic, member, sources, {
+      kind: FixOperationKind.set,
+      keyPath: `${hiddenMember.configKeyPath ?? ''}.mcp`,
+      value: false,
+    });
   }
 
   /**
-   * The user's message for a shape that stops the generated MCP server and not the SDK (F31, M9 task 760): what is
-   * wrong, how to change the config and, for a method, how to leave it out of the server.
+   * Describes a refusal that left the generated MCP server, or only its Docker image, out of an SDK that is written, as
+   * an `Unsupported/Skipped` Warning at the config key to correct (F31, R93).
    *
    * @param target - the target whose SDK has the server.
-   * @param shape - the shape.
-   * @param advice - its `mcpServerAdvice`.
-   * @param member - the method it belongs to, or `null` for one of the client.
+   * @param refusal - what the server cannot have, and how to change the config.
+   * @param sources - the config that locates it.
    */
-  private toMcpServerMessage(
+  toMcpOmissionDiagnostic(
     target: string,
-    shape: IUnwritableShape,
-    advice: string,
-    member: IRefusedMember | null,
-  ): string {
-    const reason = shape.userPhrase ?? shape.description;
-    const server = `The MCP server of the ${target} SDK cannot`;
-    return member === null
-      ? `${server} be built: ${reason}. ${advice}.`
-      : `${server} include \`${member.name}\`: ${reason}. ${advice}. To leave it out of the server only, set \`mcp: false\` on the method, or build with \`--skip-unsupported\`.`;
+    refusal: IUnwritableShape,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { positions } = sources.modelSource.configDocument;
+    const { configKeyPath, description, kind, mcpServerAdvice = '', userPhrase } = refusal;
+    const leftOut =
+      kind === UnwritableShapeKind.mcpDockerImageWithoutName
+        ? `Left the Docker image out of the MCP server of the ${target} SDK`
+        : `Left the MCP server out of the ${target} SDK`;
+    return {
+      code: 'Unsupported/Skipped',
+      severity: DiagnosticSeverity.warning,
+      message: `${leftOut}, which is written: ${userPhrase ?? description}. ${mcpServerAdvice}.`,
+      location: {
+        spec: null,
+        config:
+          (configKeyPath === null ? null : positions.positionOf(configKeyPath)) ??
+          positions.positionOf(`targets.${target}`),
+        surface: null,
+      },
+      target,
+      fix: null,
+      detail: this.toShapeDetail(refusal),
+    };
   }
 
   /**
@@ -354,21 +376,6 @@ export class TargetFindingMapperService {
         ],
       },
     };
-  }
-
-  /**
-   * The operation that leaves a member out once it is in its object form: the target joins its `skip` list, or, for a
-   * refusal of the generated MCP server alone, its `mcp` becomes `false` (F31, M9 task 760).
-   */
-  private toSkipOperation(
-    target: string,
-    { mcpServerAdvice }: IUnwritableShape,
-    { configKeyPath }: IRefusedMember,
-  ): IFixOperation {
-    const key = configKeyPath ?? '';
-    return mcpServerAdvice === undefined
-      ? { kind: FixOperationKind.append, keyPath: `${key}.skip`, value: target }
-      : { kind: FixOperationKind.set, keyPath: `${key}.mcp`, value: false };
   }
 
   /** A refusal's owner and internal reason, for a finding's `detail`. */

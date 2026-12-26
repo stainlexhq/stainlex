@@ -1,5 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
-import type { ITargetInspection } from '@stainlex/writer-kit';
+import type { ITargetInspection, IUnwritableShape } from '@stainlex/writer-kit';
 
 import type { IReadmeExampleFallback } from './i-readme-example-fallback.js';
 import type { ISkippedMember } from './i-skipped-member.js';
@@ -19,9 +19,11 @@ export interface ITargetSkipOutcome {
   skippedMembers: readonly ISkippedMember[];
   /**
    * The methods left out of the generated MCP server that the SDK keeps (F31, M9 task 760), in the order they were
-   * found; none for a blocked target.
+   * found, with or without the flag (R93); none for a blocked target.
    */
   mcpHiddenMembers: readonly ISkippedMember[];
+  /** The refusals that left out the MCP server, or its Docker image, with or without the flag (R93). */
+  mcpOmissions: readonly IUnwritableShape[];
   /** The README examples moved off a skipped method, one per skipped method; none for a blocked target. */
   readmeFallbacks: readonly IReadmeExampleFallback[];
 }
