@@ -118,8 +118,8 @@ export const readRequestBodyEncoding = (
  *
  * @param method - the method.
  * @returns the media type as the spec writes it (`application/vnd.api+json`,
- *   `application/merge-patch+json`), or `null` for an `application/json` body, a body of another kind, or
- *   none.
+ *   `application/merge-patch+json`), or `null` for an `application/json` body, a range such as
+ *   `application/` plus a star and `+json`, which is no type to send, a body of another kind, or none.
  * @remarks
  * A server that accepts only the type its spec names refuses `application/json` with 415 (ruling
  * M2-Q46, D79).
@@ -130,7 +130,8 @@ export const resolveNamedJsonMediaType = ({
 }: IMethodModel): string | null =>
   requestEncoding === RequestEncoding.json &&
   requestMediaType !== null &&
-  toMediaTypeEssence(requestMediaType) !== jsonMediaType
+  toMediaTypeEssence(requestMediaType) !== jsonMediaType &&
+  !toMediaTypeEssence(requestMediaType).includes('*')
     ? requestMediaType
     : null;
 
