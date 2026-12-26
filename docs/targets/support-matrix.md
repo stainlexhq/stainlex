@@ -621,5 +621,5 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | Row | Not supported | Evidence |
 |---|---|---|
 | `mcpServer.mcpCredentialWithoutEnvironmentVariable` | no environment variable can fill a credential | A mistake in the spec or settings, not an SDK shape |
-| `mcpServer.mcpDockerImageWithoutName` | its Docker image has no name | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpDockerImageWithoutName` | its Docker image has no name that a registry takes | A mistake in the spec or settings, not an SDK shape |
 | `mcpServer.mcpToolNameCollision` | another method already has its tool name | A mistake in the spec or settings, not an SDK shape |

@@ -4,6 +4,8 @@ import {
   PackageManager,
 } from '@stainlex/sdk-model';
 import {
+  dockerCredentialNames,
+  npmWorkflowNodeVersion,
   pinnedDockerBuildPushActionReference,
   pinnedCheckoutActionReference,
   pinnedDockerLoginActionReference,
@@ -11,7 +13,7 @@ import {
   pinnedSetupNodeActionReference,
 } from '@stainlex/writer-kit';
 
-import { mcpDenoVersions } from './mcp-deno-version.constant.js';
+import { dockerBaseImages } from './docker-base-images.constant.js';
 
 /** Where the image's build file is written: in the server's package, built from the SDK's root (F31, M9 task 758). */
 export const mcpDockerfilePath = `${mcpServerPackageDirectory}/Dockerfile`;
@@ -19,26 +21,20 @@ export const mcpDockerfilePath = `${mcpServerPackageDirectory}/Dockerfile`;
 /** Where the script that chooses the image's tags is written. */
 export const dockerTagsScriptPath = 'bin/docker-tags';
 
-/** The variable and the secret the workflow logs in to the registry with (stainlex's own names). */
-export const dockerCredentialNames = { username: 'DOCKER_USERNAME', token: 'DOCKER_TOKEN' };
-
-/** The image the Node program and the build come from. */
-const nodeImage = 'node:24-alpine';
-
 /**
  * What the last stage is made from. Both images are Alpine, and neither has a package manager for Node, a compiler or the
  * SDK's source. Deno's own image has the C library that Deno needs, which Alpine lacks, and a user without rights.
  */
 const runtimeStages = {
   withDeno: {
-    image: `denoland/deno:alpine-${mcpDenoVersions.installed}`,
+    image: dockerBaseImages.deno,
     user: '1000:1000',
     environment: ' DENO_PATH=/bin/deno',
     // The image's own first process, which passes signals on and clears up after the sandboxes the server starts.
     command: '"/tini", "--", "node"',
   },
   withoutDeno: {
-    image: 'alpine:3.25',
+    image: dockerBaseImages.alpine,
     user: '65534:65534',
     environment: '',
     command: '"node"',
@@ -71,7 +67,7 @@ export function buildMcpDockerfile(
 # \`--publish 127.0.0.1:3000:3000\`, unless a proxy with TLS stands in front of it.
 
 # This stage makes JavaScript, which is the same for every kind of processor, so it runs on the builder's own.
-FROM --platform=$BUILDPLATFORM ${nodeImage} AS build
+FROM --platform=$BUILDPLATFORM ${dockerBaseImages.node} AS build
 RUN apk add --no-cache bash${packageManager === PackageManager.pnpm ? ' && npm install --global pnpm' : ''}
 WORKDIR /sdk
 COPY . .
@@ -79,7 +75,7 @@ RUN bash ./scripts/bootstrap
 RUN bash ./scripts/build && bash ./${mcpServerPackageDirectory}/build --no-bundle
 RUN bash ./${mcpServerPackageDirectory}/scripts/install-package /server
 
-FROM ${nodeImage} AS node
+FROM ${dockerBaseImages.node} AS node
 
 FROM ${stage.image}
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
@@ -178,10 +174,12 @@ on:
   release:
     types: [published]
 
-# One at a time, so that two releases never choose their tags at once.
+# One at a time, so that two releases never choose their tags at once. The others wait: without \`queue\`, GitHub would
+# cancel all but the last.
 concurrency:
   group: docker-mcp
   cancel-in-progress: false
+  queue: max
 
 jobs:
   docker:
@@ -198,7 +196,7 @@ ${environment}    permissions:
       - name: Set up Node
         uses: ${pinnedSetupNodeActionReference}
         with:
-          node-version: '20'
+          node-version: '${npmWorkflowNodeVersion}'
 
       - name: Choose the tags
         id: tags

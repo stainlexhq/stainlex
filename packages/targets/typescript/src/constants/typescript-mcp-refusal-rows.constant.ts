@@ -27,8 +27,8 @@ export const typeScriptMcpRefusalRows: Readonly<Record<McpShapeKind, IUnwritable
   },
   [UnwritableShapeKind.mcpDockerImageWithoutName]: {
     kind: UnwritableShapeKind.mcpDockerImageWithoutName,
-    userPhrase: 'its Docker image has no name',
-    reason: 'a Docker image without a name',
+    userPhrase: 'its Docker image has no name that a registry takes',
+    reason: 'a Docker image without a name that a registry takes',
     owner: 'F31 (phase 3)',
     evidence: ShapeEvidence.notApplicable,
   },

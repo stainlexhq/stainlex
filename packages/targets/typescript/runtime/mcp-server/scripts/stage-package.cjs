@@ -22,6 +22,8 @@ if (!existsSync(join(root, manifest.main))) {
   throw new Error(`${manifest.main} is missing. Run \`bash ./build\`, which compiles the server first.`);
 }
 const sdk = readManifest(sdkRoot);
+// One version for both, whatever the release moved: the server depends on exactly this SDK.
+manifest.version = sdk.version;
 manifest.dependencies[sdk.name] = sdk.version;
 // npm compares the repository with the one that publishes. The SDK's is written in either form npm allows.
 if (!manifest.repository && sdk.repository) {
@@ -48,3 +50,9 @@ for (const name of readdirSync(sdkRoot).filter((name) => /^LICENSE(?:\.|$)/.test
   cpSync(join(sdkRoot, name), join(publishFolder, name));
 }
 writeFileSync(join(publishFolder, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+// `scripts/pack-bundle` takes the bundle's manifest from here. npm does not publish it: `files` does not list it.
+const bundleManifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
+writeFileSync(
+  join(publishFolder, 'manifest.json'),
+  `${JSON.stringify({ ...bundleManifest, version: sdk.version }, null, 2)}\n`,
+);

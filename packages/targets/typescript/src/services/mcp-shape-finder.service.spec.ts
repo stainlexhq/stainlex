@@ -129,11 +129,23 @@ describe('a Docker image without a name', () => {
       {
         kind: UnwritableShapeKind.mcpDockerImageWithoutName,
         configKeyPath: 'targets.typescript.options.mcp_server.publish.docker',
-        userPhrase: 'its Docker image has no name',
+        userPhrase: 'its Docker image has no name that a registry takes',
         mcpServerAdvice:
-          'Set `docker: <owner>/<name>`, or `image_name` below `targets.typescript.options.mcp_server.publish.docker`',
+          'Set `image_name: <owner>/<name>` below `targets.typescript.options.mcp_server.publish.docker`, in small letters and without a tag, and there `registry` when it is not docker.io',
       },
     ]);
+    for (const imageName of [
+      'Acme/MCP:latest',
+      'acme/mcp:1',
+      'ghcr.io/acme/mcp',
+      'localhost/mcp',
+      '',
+    ]) {
+      const named = { ...defaultMcpServer, docker: { ...docker, imageName } };
+      expect(listShapes(model, named), imageName).toHaveLength(1);
+    }
+    const oddRegistry = { ...docker, imageName: 'acme/mcp', registry: 'https://ghcr.io' };
+    expect(listShapes(model, { ...defaultMcpServer, docker: oddRegistry })).toHaveLength(1);
     expect(
       listShapes(model, { ...defaultMcpServer, docker: { ...docker, imageName: 'acme/mcp' } }),
     ).toEqual([]);

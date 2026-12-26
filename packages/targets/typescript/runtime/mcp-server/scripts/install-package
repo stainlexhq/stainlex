@@ -11,6 +11,8 @@ folder="$(cd "$1" && pwd)"
 cd "$(dirname "$0")/.."
 
 cp -r publish/. "$folder"
+# Only the MCPB bundle has one, and `scripts/pack-bundle` copies it.
+rm "$folder/manifest.json"
 rm -rf sdk-tarball
 mkdir sdk-tarball
 
@@ -18,7 +20,8 @@ mkdir sdk-tarball
 # version. Deno is left out: it is large, and the one of this machine would run on no other kind.
 npm pack ../.. --pack-destination sdk-tarball
 tarball="$(cd sdk-tarball && pwd)/$(ls sdk-tarball)"
+node scripts/lock-installed.cjs "$folder"
 (cd "$folder" && npm install --no-save --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund "$tarball")
-# npm's own record of the install, which holds the path of that tarball.
-rm "$folder/node_modules/.package-lock.json"
+# The versions npm was given, and its own record of the install, which holds the path of that tarball.
+rm -f "$folder/yarn.lock" "$folder/node_modules/.package-lock.json"
 rm -rf sdk-tarball

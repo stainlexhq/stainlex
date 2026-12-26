@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 bundle_name="$(node -p "require('./manifest.json').name")"
 rm -rf bundle-staging "$bundle_name.mcpb"
 bash ./scripts/install-package bundle-staging
-cp manifest.json bundle-staging/
+cp publish/manifest.json bundle-staging/
 
 # mcpb leaves declarations out, and the code tool checks the types of what it runs against them.
 echo '!*.d.ts' > bundle-staging/.mcpbignore

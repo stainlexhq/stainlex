@@ -1,6 +1,16 @@
-import type { IClientModel, IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import type {
+  IClientModel,
+  IMcpDockerPublishingModel,
+  IMethodModel,
+  ISdkModel,
+} from '@stainlex/sdk-model';
 import { type IUnwritableShape, toRowShape } from '@stainlex/writer-kit';
 
+import {
+  dockerImageNamePattern,
+  dockerRegistryPattern,
+  dockerRegistryPrefixPattern,
+} from '../constants/docker-image-address.constant.js';
 import { typeScriptMcpRefusalRows } from '../constants/typescript-mcp-refusal-rows.constant.js';
 import type { IMcpNamedTool } from '../interfaces/i-mcp-named-tool.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -23,7 +33,7 @@ export class McpShapeFinderService {
    * Lists the shapes.
    *
    * @param model - the SDK model, as the TypeScript writer writes it.
-   * @returns one shape for a Docker image without a name, one per credential option no environment variable can fill, then one per exposed method whose tool
+   * @returns one shape for a Docker image without a name that a registry takes, one per credential option no environment variable can fill, then one per exposed method whose tool
    *   name an earlier one has, each in the SDK's order; none without `mcp_server`.
    */
   listShapes(model: ISdkModel): readonly IUnwritableShape[] {
@@ -36,19 +46,31 @@ export class McpShapeFinderService {
         ];
   }
 
-  /** Refuses a Docker image without a name, which nothing could be pushed as. */
+  /** Refuses a Docker image without a name, or with one no registry takes, before the release that would push it. */
   private listDockerShapes({ typescriptTarget }: ISdkModel): IUnwritableShape[] {
     const configKeyPath = 'targets.typescript.options.mcp_server.publish.docker';
-    return typescriptTarget?.mcpServer?.docker?.imageName === null
-      ? [
-          toRowShape(typeScriptMcpRefusalRows.mcpDockerImageWithoutName, {
-            description: 'mcp_server.publish.docker: an image without a name',
-            specPointer: null,
-            configKeyPath,
-            mcpServerAdvice: `Set \`docker: <owner>/<name>\`, or \`image_name\` below \`${configKeyPath}\``,
-          }),
-        ]
-      : [];
+    const docker = typescriptTarget?.mcpServer?.docker ?? null;
+    if (docker === null || this.isImageAddress(docker)) {
+      return [];
+    }
+    return [
+      toRowShape(typeScriptMcpRefusalRows.mcpDockerImageWithoutName, {
+        description: 'mcp_server.publish.docker: an image without a name that a registry takes',
+        specPointer: null,
+        configKeyPath,
+        mcpServerAdvice: `Set \`image_name: <owner>/<name>\` below \`${configKeyPath}\`, in small letters and without a tag, and there \`registry\` when it is not docker.io`,
+      }),
+    ];
+  }
+
+  /** Tells whether an image can be pushed under its name to its registry. */
+  private isImageAddress({ imageName, registry }: IMcpDockerPublishingModel): boolean {
+    return (
+      imageName !== null &&
+      dockerImageNamePattern.test(imageName) &&
+      !dockerRegistryPrefixPattern.test(imageName) &&
+      dockerRegistryPattern.test(registry)
+    );
   }
 
   /** Refuses each credential that neither a variable nor a default can fill. */

@@ -83,6 +83,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/README.md',
       'packages/mcp-server/build',
       'packages/mcp-server/scripts/install-package',
+      'packages/mcp-server/scripts/lock-installed.cjs',
       'packages/mcp-server/scripts/pack-bundle',
       'packages/mcp-server/scripts/stage-package.cjs',
       'packages/mcp-server/src/api-client.ts',

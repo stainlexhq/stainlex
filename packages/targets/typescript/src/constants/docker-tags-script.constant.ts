@@ -1,6 +1,7 @@
 import type { IMcpDockerPublishingModel } from '@stainlex/sdk-model';
+import { dockerCredentialNames } from '@stainlex/writer-kit';
 
-import { dockerCredentialNames } from './mcp-docker-files.constant.js';
+import { dockerImageNamePattern, dockerRegistryPattern } from './docker-image-address.constant.js';
 
 /** The script, with a placeholder for each of the two names the config gives. */
 const dockerTagsScript = `#!/usr/bin/env node
@@ -21,8 +22,8 @@ const registry = '<registry>';
 const imageName = '<image name>';
 
 const versionPattern = /^([0-9]+)[.]([0-9]+)[.]([0-9]+)(?:-([0-9A-Za-z.-]+))?$/;
-const imageNamePattern = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:[/][a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$/;
-const registryPattern = /^[A-Za-z0-9.-]+(?::[0-9]+)?$/;
+const imageNamePattern = ${String(dockerImageNamePattern)};
+const registryPattern = ${String(dockerRegistryPattern)};
 
 const isDockerHub = registry === 'docker.io';
 const host = isDockerHub ? 'registry-1.docker.io' : registry;
@@ -133,7 +134,11 @@ async function listPublished() {
       response = await ask();
     }
     if (response.status === 404) {
-      return [];
+      // Any other 404, such as a page of a proxy, says nothing about the image.
+      const { errors } = await response.json().catch(() => ({}));
+      if (Array.isArray(errors) && errors.some((error) => error?.code === 'NAME_UNKNOWN')) {
+        return [];
+      }
     }
     if (!response.ok) {
       throw new Error(
@@ -141,14 +146,22 @@ async function listPublished() {
           'Check that its repository exists and that the login may push to it.',
       );
     }
-    tags.push(...((await response.json()).tags ?? []));
-    const next = /<([^>]+)>; *rel="?next"?/.exec(response.headers.get('link') ?? '')?.[1];
+    const { tags: page } = await response.json().catch(() => ({}));
+    if (page !== null && !Array.isArray(page)) {
+      throw new Error(registry + ' answered with something else than the tags of ' + imageName);
+    }
+    tags.push(...(page ?? []));
+    const next = /<([^>]+)>[^<]*; *rel="?next"?/i.exec(response.headers.get('link') ?? '')?.[1];
     address = next === undefined ? undefined : new URL(next, address);
     if (address !== undefined && address.origin !== origin) {
       throw new Error(registry + ' continues its list of tags at another address');
     }
   }
-  return tags.map(parseVersion).filter((version) => version !== undefined);
+  // Someone who pushed by hand may have written v1.2.3.
+  return tags.flatMap((tag) => {
+    const version = parseVersion(tag.replace(/^v(?=[0-9])/, ''));
+    return version === undefined ? [] : [{ ...version, text: tag }];
+  });
 }
 
 async function main() {

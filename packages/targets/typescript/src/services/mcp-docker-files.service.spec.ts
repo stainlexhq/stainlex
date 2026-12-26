@@ -15,6 +15,7 @@ import { parse } from 'yaml';
 
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { mcpDenoVersions } from '../constants/mcp-deno-version.constant.js';
 import { McpDockerFilesService } from './mcp-docker-files.service.js';
 
 /** How one run of `bin/docker-tags` differs from the usual one. */
@@ -101,8 +102,8 @@ describe('McpDockerFilesService (F31, F39, M9 task 758)', () => {
               name: 'Log in to the registry',
               with: {
                 registry: 'ghcr.io',
-                username: `\${{ vars.DOCKER_USERNAME }}`,
-                password: `\${{ secrets.DOCKER_TOKEN }}`,
+                username: `\${{ vars.DOCKERHUB_USERNAME }}`,
+                password: `\${{ secrets.DOCKERHUB_TOKEN }}`,
               },
             }),
             expect.objectContaining({
@@ -132,8 +133,8 @@ describe('McpDockerFilesService (F31, F39, M9 task 758)', () => {
     expect(uses.length).toBe(5);
     expect(uses.filter((line) => !/^uses: [\w./-]+@[0-9a-f]{40} # v\d/u.test(line))).toEqual([]);
     expect(workflow.match(/secrets\.\w+/gu)).toEqual([
-      'secrets.DOCKER_TOKEN',
-      'secrets.DOCKER_TOKEN',
+      'secrets.DOCKERHUB_TOKEN',
+      'secrets.DOCKERHUB_TOKEN',
     ]);
   });
 
@@ -158,14 +159,35 @@ describe('McpDockerFilesService (F31, F39, M9 task 758)', () => {
 
   it("runs as a user without rights, with Deno at the server's own version, and lets a container be reached (R74)", async () => {
     const dockerfile = await readFile(dockerfilePath);
-    const [, runtime = ''] = dockerfile.split('FROM node:24-alpine AS node\n');
+    const [, runtime = ''] = dockerfile.split(/^FROM node:24-alpine@\S+ AS node$/mu);
 
-    expect(runtime).toContain('FROM denoland/deno:alpine-2.9.9\n');
+    expect(runtime).toContain('FROM denoland/deno:alpine-2.9.9@sha256:');
     expect(runtime).toMatch(/^USER 1000:1000$/mu);
     expect(runtime).toMatch(/^ENV .*MCP_SERVER_HOST=0\.0\.0\.0/mu);
     expect(runtime).toContain('ENTRYPOINT ["/tini", "--", "node", "/server/dist/index.js"]');
     expect(runtime).not.toMatch(/^RUN |COPY \. /mu);
     expect(dockerfile).toContain('npm install --global pnpm');
+  });
+
+  it("pins each base image by its digest, Deno's at the version the server pins", async () => {
+    const files = await Promise.all(
+      [true, false].map((isCodeToolEnabled) =>
+        readFile(dockerfilePath, acmeImage, { isCodeToolEnabled }),
+      ),
+    );
+    const images = files.flatMap((text) => text.match(/^FROM .*$/gmu) ?? []);
+
+    expect(images).toHaveLength(6);
+    expect(
+      images.filter((line) => !/:[\w.-]+@sha256:[0-9a-f]{64}(?: AS \w+)?$/u.test(line)),
+    ).toEqual([]);
+    expect(files[0]).toContain(`FROM denoland/deno:alpine-${mcpDenoVersions.installed}@sha256:`);
+  });
+
+  it('keeps every release waiting for its turn', async () => {
+    expect(parse(await readFile(workflowPath))).toMatchObject({
+      concurrency: { group: 'docker-mcp', 'cancel-in-progress': false, queue: 'max' },
+    });
   });
 
   it('leaves Deno out of a server that runs no code, and pnpm out of an npm or Yarn build', async () => {
@@ -257,7 +279,7 @@ describe('bin/docker-tags', () => {
     writeFileSync(join(directory, 'bin/docker-tags'), script);
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ name: 'acme', version }));
     // The login is set from outside, over whatever this machine has.
-    const variables = { DOCKER_USERNAME: '', DOCKER_TOKEN: '', ...login };
+    const variables = { DOCKERHUB_USERNAME: '', DOCKERHUB_TOKEN: '', ...login };
     writeFileSync(
       join(directory, 'login.cjs'),
       `Object.assign(process.env, ${JSON.stringify(variables)});`,
@@ -290,6 +312,7 @@ describe('bin/docker-tags', () => {
       ['2.0.0-beta.1'],
       ['1.2.3', '1.2', '1', 'latest'],
     ],
+    ['a patch below a version pushed by hand', '1.2.3', ['v2.0.0'], ['1.2.3', '1.2', '1']],
     ['a prerelease', '2.0.0-beta.2', ['1.2.3', '2.0.0-beta.1', 'beta'], ['2.0.0-beta.2', 'beta']],
     ['an older prerelease', '2.0.0-beta.2', ['2.0.0-beta.10'], ['2.0.0-beta.2']],
     ['the first prerelease of all', '0.1.0-alpha.1', null, ['0.1.0-alpha.1', 'alpha']],
@@ -318,10 +341,10 @@ describe('bin/docker-tags', () => {
     const login = `Basic ${Buffer.from('robot:s3cret').toString('base64')}`;
     const registry = await startRegistry(['1.0.0'], login);
     const allowed = await run(registry, '1.0.1', {
-      login: { DOCKER_USERNAME: 'robot', DOCKER_TOKEN: 's3cret' },
+      login: { DOCKERHUB_USERNAME: 'robot', DOCKERHUB_TOKEN: 's3cret' },
     });
     const refused = await run(registry, '1.0.1', {
-      login: { DOCKER_USERNAME: 'robot', DOCKER_TOKEN: 'wr0ng' },
+      login: { DOCKERHUB_USERNAME: 'robot', DOCKERHUB_TOKEN: 'wr0ng' },
     });
 
     expect(allowed.stdout).toContain(':latest');
@@ -330,6 +353,48 @@ describe('bin/docker-tags', () => {
     expect(`${allowed.stdout}${refused.stdout}${refused.stderr}`).not.toMatch(
       /s3cret|wr0ng|Basic/u,
     );
+  });
+
+  /** Starts a registry that gives every request the same answer. */
+  async function startOddRegistry(
+    status: number,
+    body: string,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<string> {
+    const server = createServer(({ url }, response) => {
+      const isNextPage = url?.includes('last=') === true;
+      const lastPage = '{"tags":["2.0.0"]}';
+      response.writeHead(status, isNextPage ? {} : headers).end(isNextPage ? lastPage : body);
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    return `127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  }
+
+  it.each([
+    ['a page that is not found', 404, '<html>Not found</html>'],
+    ['a route that is not found', 404, '{"errors":[{"code":"NOT_FOUND"}]}'],
+    ['an empty answer', 200, '{}'],
+    ['errors with a good status', 200, '{"errors":[{"code":"UNKNOWN"}]}'],
+    ['a page with a good status', 200, '<html>Welcome</html>'],
+  ])('fails rather than move latest back on %s', async (_case, status, body) => {
+    const outcome = await run(await startOddRegistry(status, body), '1.2.3');
+
+    expect(outcome.stdout).toBe('');
+    expect(outcome.stderr).toMatch(/^ERROR: /u);
+    expect(outcome.status).toBe(1);
+  });
+
+  it('reads an image without tags, and a next page however its link is written', async () => {
+    const empty = await run(await startOddRegistry(200, '{"tags":null}'), '1.2.3');
+    const link = '</v2/acme/mcp/tags/list?last=1>; title="more"; REL=next';
+    const paged = await run(await startOddRegistry(200, '{"tags":["1.0.0"]}', { link }), '1.2.3');
+
+    expect(empty.stdout).toContain(':latest\n');
+    expect(paged.stdout).toContain(':1.2.3\n');
+    expect(paged.stdout).not.toContain(':latest');
   });
 
   it('fails rather than guess when the registry does not answer', async () => {
