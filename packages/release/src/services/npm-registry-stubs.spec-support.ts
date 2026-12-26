@@ -82,7 +82,7 @@ const filters = {
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
   '.repository': () => (isObject ? input.repository ?? null : process.exit(5)),
-  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
+  '.publishConfig': () => (isObject ? input.publishConfig ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.error.code == "E404"': () => (isObject ? input.error?.code === 'E404' : process.exit(5)),
 };

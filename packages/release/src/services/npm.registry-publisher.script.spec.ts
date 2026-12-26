@@ -84,6 +84,12 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(findPublishCall(onlyPrereleases.calls)).toBe('oidc-npm publish --tag latest');
   });
 
+  it('asks for the latest version, whatever tag the npm config names', () => {
+    const { calls } = publish('1.1.0', ['1.0.0']);
+
+    expect(calls).toContain('npm view @acme/sdk version --json --tag latest');
+  });
+
   it('skips a version already on the registry and succeeds, publishing nothing', () => {
     const { run, calls } = publish('1.1.0', ['1.0.0', '1.1.0']);
 
@@ -122,7 +128,14 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
 
     it('is public for a package npm says it does not have', () => {
       expect(findCall([], token)).toBe(publicLevel);
-      expect(findCall([], token, { registry: 'https://npm.acme.example/' })).toBe(publicLevel);
+    });
+
+    // npm view ignores publishConfig and npm publish obeys it, so they may ask two registries.
+    it('is none beside a publishConfig of the user, whose registry npm view does not ask', () => {
+      const registry = 'https://npm.acme.example/';
+
+      expect(findCall([], token, { registry })).toBe(noLevel);
+      expect(findCall([], token, { '@acme:registry': registry })).toBe(noLevel);
     });
 
     it('is none for a package npm has, which may be private', () => {

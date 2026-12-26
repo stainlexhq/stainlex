@@ -194,6 +194,53 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
     );
 
     it(
+      'names no level for a package that only the registry of publishConfig has (R89)',
+      async () => {
+        const name = '@acme/elsewhere';
+        const other = await startFakeNpmRegistry();
+        try {
+          const body = {
+            name,
+            access: 'public',
+            versions: { '1.0.0': { name, version: '1.0.0' } },
+            'dist-tags': { latest: '1.0.0' },
+          };
+          const address = `${other.origin}/${encodeURIComponent(name)}`;
+          await fetch(address, { method: 'PUT', body: JSON.stringify(body) });
+          other.restrictPackage(name);
+          const npmConfigPath = join(scratchRoot, 'elsewhere.npmrc');
+          writeFileSync(npmConfigPath, `${other.origin.replace('http:', '')}/:_authToken=fake\n`);
+
+          const fields = { publishConfig: { '@acme:registry': `${other.origin}/` } };
+          const { exitCode, output } = await publishSdk(name, '1.1.0', fields, {
+            NPM_TOKEN: 'fake',
+            NPM_CONFIG_GLOBALCONFIG: npmConfigPath,
+          });
+
+          expect(exitCode, output).toBe(0);
+          expect(other.sentLevels).toEqual(['public', null]);
+          expect(other.readPackument(name)?.access).toBe('restricted');
+        } finally {
+          await other.stop();
+        }
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'names no level for a package npm has when the npm config names a tag it does not have',
+      async () => {
+        const job = { NPM_TOKEN: 'fake', NPM_CONFIG_TAG: 'next' };
+
+        expect(await findSentLevel('@acme/tagged', '1.0.0')).toBe('public');
+        registry.restrictPackage('@acme/tagged');
+        expect(await findSentLevel('@acme/tagged', '1.1.0', {}, job)).toBeNull();
+        expect(registry.readPackument('@acme/tagged')?.access).toBe('restricted');
+      },
+      testTimeoutMs,
+    );
+
+    it(
       "keeps the user's own restricted level, and creates no package with trusted publishing",
       async () => {
         const restricted = { publishConfig: { access: 'restricted' } };
