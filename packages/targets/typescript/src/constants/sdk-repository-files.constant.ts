@@ -27,6 +27,14 @@ ${packageManagerCommands[packageManager].install}
 }
 
 /**
+ * The bash expansion of every existing directory, written into `scripts/format`. It is joined from two parts because
+ * written whole it reads as a JavaScript template placeholder: escaped inside a template literal, CodeQL takes the
+ * escape for a regular-expression escape (`js/useless-regexp-character-escape`); in a plain string, ESLint flags it
+ * (`no-template-curly-in-string`).
+ */
+const directoriesExpansion = ['$', '{directories[@]}'].join('');
+
+/**
  * The text of a generated SDK's `scripts/format`: formats the SDK's source directories with
  * Prettier, the devDependency every SDK declares (F34).
  *
@@ -45,7 +53,7 @@ for directory in src tests examples; do
 done
 
 echo "==> Running prettier"
-${packageManagerCommands[packageManager].execute} prettier --write --ignore-unknown "\${directories[@]}"
+${packageManagerCommands[packageManager].execute} prettier --write --ignore-unknown "${directoriesExpansion}"
 `;
 }
 
