@@ -36,7 +36,7 @@ const toExactTags = (tags: Tags): Tags =>
     }
     return {
       ...tag,
-      stringify: (item, context, onComment, onChompKeep) => {
+      stringify: (item, context, onComment, onChompKeep): string => {
         const mergeText =
           context.implicitKey === true && isMergeKey(item) ? mergeKeyText : undefined;
         return (

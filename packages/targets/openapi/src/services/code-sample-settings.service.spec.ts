@@ -105,11 +105,8 @@ describe('CodeSampleSettingsService (F36, M20 task 1557)', () => {
 
   it('names the methods that skip the target by their resources', () => {
     const list = { name: 'list', excludedTargets: ['openapi'], isDocumented: true };
-    const toResource = (
-      name: string,
-      subresources: ReadonlyArray<Partial<IResourceModel>>,
-    ): Partial<IResourceModel> =>
-      ({ name, isDocumented: true, methods: [list], subresources }) as Partial<IResourceModel>;
+    const toResource = (name: string, subresources: readonly IResourceModel[]): IResourceModel =>
+      ({ name, isDocumented: true, methods: [list], subresources }) as unknown as IResourceModel;
     const model = {
       client: { methods: [list, { ...list, name: 'kept', excludedTargets: ['http'] }] },
       resources: [toResource('pets', [toResource('toys', [])])],

@@ -17,6 +17,7 @@ import {
 import { CodeSampleProvider } from '../enums/code-sample-provider.enum.js';
 import type { ICodeSample } from '../interfaces/i-code-sample.js';
 import type { IFileSampleContext } from '../interfaces/i-file-sample-context.js';
+import type { IMethodOperation } from '../interfaces/i-method-operation.js';
 import type { ISampleOmissionCounts } from '../interfaces/i-sample-omission-counts.js';
 import type { CodeSampleFieldService } from './code-sample-field.service.js';
 import type { CodeSampleSettingsService } from './code-sample-settings.service.js';
@@ -125,30 +126,32 @@ export class MethodSampleFindingService {
     const { paths } = isTransformed
       ? publication.transformedDocument
       : publication.untransformedDocument;
-    let lackingMethods = 0;
-    const replacedEndpoints = new Set<string>();
-    const blockedEndpoints = new Set<string>();
-    for (const { method } of methods) {
+    const operations = methods.map(({ method }): IMethodOperation => {
       const pathItem = isJsonObject(paths) ? paths[method.path] : undefined;
-      const operation = isJsonObject(pathItem) ? pathItem[method.httpMethod] : undefined;
-      const endpoint = `${method.httpMethod} ${method.path}`;
-      if (!isJsonObject(operation)) {
-        lackingMethods += 1;
-        continue;
-      }
-      const writtenLists = this.listWrittenSamples(context, operation);
-      if (writtenLists.includes(null)) {
-        blockedEndpoints.add(endpoint);
-      }
-      if (writtenLists.some((written) => this.hasReplacedSample(context, method, written ?? []))) {
-        replacedEndpoints.add(endpoint);
-      }
-    }
+      return {
+        method,
+        operation: isJsonObject(pathItem) ? pathItem[method.httpMethod] : undefined,
+      };
+    });
+    const written = operations.flatMap(({ method, operation }) =>
+      isJsonObject(operation)
+        ? [{ method, lists: this.listWrittenSamples(context, operation) }]
+        : [],
+    );
     return {
-      lackingMethods,
-      replacedOperations: replacedEndpoints.size,
-      blockedOperations: blockedEndpoints.size,
+      lackingMethods: operations.length - written.length,
+      replacedOperations: this.countOperations(
+        written.filter(({ method, lists }) =>
+          lists.some((list) => this.hasReplacedSample(context, method, list ?? [])),
+        ),
+      ),
+      blockedOperations: this.countOperations(written.filter(({ lists }) => lists.includes(null))),
     };
+  }
+
+  /** Counts the operations several methods call, each once. */
+  private countOperations(callers: ReadonlyArray<Pick<IMethodOperation, 'method'>>): number {
+    return new Set(callers.map(({ method: { httpMethod, path } }) => `${httpMethod} ${path}`)).size;
   }
 
   /** The samples an operation has in each docs tool's field; `null` for a field of another shape. */

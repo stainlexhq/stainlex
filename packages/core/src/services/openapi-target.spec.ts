@@ -158,6 +158,22 @@ describe('the OpenAPI target', () => {
     expect(readBack(files, 'transformed.json')).toEqual(spec.bundledDocument);
   });
 
+  it('changes only the lines it must in a spec of 7,500 lines', async () => {
+    const spec = await loadSpec('spotify/openapi.yml', [
+      { command: 'merge', args: { target: '$', value: { 'x-added': 1 } } },
+    ]);
+    const input = new TextDecoder().decode(spec.sourceFiles[0]?.rawBytes).split('\n');
+    const files = await publish(spec, model);
+    const output = files.find(({ path }) => path === 'transformed.yml')?.content.split('\n') ?? [];
+    const listNewLines = (lines: readonly string[], others: readonly string[]): string[] => {
+      const known = new Set(others);
+      return lines.filter((line) => !known.has(line));
+    };
+
+    expect(listNewLines(output, input)).toEqual(['x-added: 1']);
+    expect(listNewLines(input, output)).toEqual([]);
+  });
+
   it('writes the default files of a real build, the input byte for byte, and the same twice', async () => {
     const workspace = join(directory, 'workspace');
     copyAcmeWorkspace(workspace, [

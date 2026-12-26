@@ -15,9 +15,10 @@ import { CodeSampleSettingsService } from './code-sample-settings.service.js';
 import { PublishedFileService } from './published-file.service.js';
 import { SpecDocumentService } from './spec-document.service.js';
 import { SpecDocumentUpdateService } from './spec-document-update.service.js';
+import { SpecLayoutService } from './spec-layout.service.js';
 import { SpecTextService } from './spec-text.service.js';
 
-const specDocumentService = new SpecDocumentService();
+const specDocumentService = new SpecDocumentService(new SpecLayoutService());
 const publishedFileService = new PublishedFileService({
   codeSampleService: new CodeSampleService(
     new CodeSampleSettingsService(),
@@ -66,7 +67,7 @@ function buildPublication(
   text: string,
   overrides: Partial<IOpenApiPublicationModel> = {},
 ): IOpenApiPublicationModel {
-  const data = parse(text) as IJsonObject;
+  const data = parse(text, { uniqueKeys: false }) as IJsonObject;
   return {
     sourceDocument: { path: 'openapi.yml', text },
     untransformedDocument: data,
@@ -127,6 +128,7 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
       providers: [CodeSampleProvider.xCodeSamples],
       languages: [],
       endpointsWithoutHttp: new Set(),
+      skippedMethodPaths: new Set(),
     },
   };
 
@@ -315,15 +317,15 @@ x-text: {"<<": quoted, value: "<<"}
   });
 
   it('keeps a comment with its list item when others are removed, moved or changed', () => {
-    const spec = 'x:\n  - a # A\n  - b # B\n  - c # C\n  - {n: 1.10} # D\n  - e # E\n';
+    const spec = 'x:\n  - a # A\n  - b # B\n  - c # C\n  - {id: 1.10} # D\n  - e # E\n';
 
     expect(writeTransformed(spec, { x: ['a', 'c', 'e'] })).toBe(
       'x:\n  - a # A\n  - c # C\n  - e # E\n',
     );
-    expect(writeTransformed(spec, { x: ['e', 'b', 'c', { n: 1.1, z: 2 }, 'new'] })).toBe(
-      'x:\n  - e # E\n  - b # B\n  - c # C\n  - {n: 1.10, z: 2} # D\n  - new\n',
+    expect(writeTransformed(spec, { x: ['e', 'b', 'c', { id: 1.1, z: 2 }, 'new'] })).toBe(
+      'x:\n  - e # E\n  - b # B\n  - c # C\n  - {id: 1.10, z: 2} # D\n  - new\n',
     );
-    expect(writeTransformed(spec, { x: ['a', 'b', 'c', { n: 2 }, 'e'] })).toBe(
+    expect(writeTransformed(spec, { x: ['a', 'b', 'c', { id: 2 }, 'e'] })).toBe(
       spec.replace('1.10', '2'),
     );
   });

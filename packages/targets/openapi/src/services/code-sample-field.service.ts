@@ -8,7 +8,7 @@ import {
   isScalar,
   isSeq,
   type Node,
-  type YAMLMap,
+  YAMLMap,
   type YAMLSeq,
 } from 'yaml';
 
@@ -91,24 +91,43 @@ export class CodeSampleFieldService {
     operation: YAMLMap,
     provider: CodeSampleProvider,
   ): readonly ICodeSample[] | null {
-    if (provider === CodeSampleProvider.stainless) {
-      const snippets = this.findValue(operation, snippetsField);
-      return snippets === undefined || isMap(snippets) ? [] : null;
+    switch (provider) {
+      case CodeSampleProvider.xCodeSamples:
+        return this.listWrittenCodeSamples(operation);
+      case CodeSampleProvider.readme:
+        return this.listWrittenReadmeSamples(operation);
+      case CodeSampleProvider.stainless:
+        return this.listWrittenSnippets(operation);
     }
-    if (provider === CodeSampleProvider.xCodeSamples) {
-      const field = this.findValue(operation, codeSamplesField);
-      return field === undefined || isSeq(field)
-        ? [field, this.findHyphenatedSamples(operation)].flatMap((list) =>
-            this.toSamples(list, 'lang', 'source'),
-          )
-        : null;
-    }
+  }
+
+  private listWrittenCodeSamples(operation: YAMLMap): readonly ICodeSample[] | null {
+    const list = this.findValue(operation, codeSamplesField);
+    return list === undefined || isSeq(list)
+      ? [list, this.findHyphenatedSamples(operation)].flatMap((samples) =>
+          this.toSamples(samples, 'lang', 'source'),
+        )
+      : null;
+  }
+
+  private listWrittenReadmeSamples(operation: YAMLMap): readonly ICodeSample[] | null {
     const extension = this.findValue(operation, readmeField);
-    const field = isMap(extension) ? this.findValue(extension, readmeSamplesField) : undefined;
-    const isUsable =
-      (extension === undefined || isMap(extension)) && (field === undefined || isSeq(field));
-    return isUsable
-      ? this.toSamples(field ?? this.findReadmeShapedSamples(operation), 'language', 'code')
+    if (extension !== undefined && !isMap(extension)) {
+      return null;
+    }
+    const list =
+      (extension && this.findValue(extension, readmeSamplesField)) ??
+      this.findReadmeShapedSamples(operation);
+    return list === null || isSeq(list) ? this.toSamples(list, 'language', 'code') : null;
+  }
+
+  private listWrittenSnippets(operation: YAMLMap): readonly ICodeSample[] | null {
+    const snippets = this.findValue(operation, snippetsField) ?? new YAMLMap();
+    return isMap(snippets)
+      ? snippets.items.map(({ key, value }) => ({
+          language: resolveSampleLanguage(toKeyText(key)).language,
+          source: String(value),
+        }))
       : null;
   }
 
@@ -344,7 +363,8 @@ export class CodeSampleFieldService {
     key: string,
     value: TValue,
   ): TValue {
-    if (owner.get(key, true) === value) {
+    const ownValue: unknown = owner.get(key, true);
+    if (ownValue === value) {
       return value;
     }
     const copy = value.clone() as TValue;
