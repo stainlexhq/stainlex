@@ -26,6 +26,7 @@ export {
 export { pyrightGoldenToolchainVersion } from './constants/pyright-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
 export {
+  npmWorkflowNodeVersion,
   observedCheckoutActionReference,
   observedCiCheckoutActionReference,
   observedCiSetupGoActionReference,

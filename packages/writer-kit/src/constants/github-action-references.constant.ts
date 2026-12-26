@@ -63,6 +63,17 @@ export const pinnedSetupNodeActionReference =
   'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3';
 
 /**
+ * The Node every generated workflow sets up to install or publish npm packages, as `node-version` takes it.
+ *
+ * @remarks
+ * Not the oldest Node a generated SDK supports. The SDK's `@stoplight/prism-cli` asks for Node 24.18, and Yarn 1 refuses to install
+ * a package on another version than it asks for; npm asks for "Node version 22.14.0 or higher" for trusted publishing,
+ * and its example sets up 24 (https://docs.npmjs.com/trusted-publishers, read 2026-12-26). The workflows
+ * observed in Stainless SDKs set up 20.
+ */
+export const npmWorkflowNodeVersion = '24';
+
+/**
  * `astral-sh/setup-uv`, pinned by the commit tag `v5` resolved to on 2026-11-11 (release workflow
  * observed, §6): the tag of the bot-only `an-py publish-pypi.yml:17-19@40155da`, which passes
  * `version: '0.9.13'` (`pypiPublishUvVersion` in `release`).
