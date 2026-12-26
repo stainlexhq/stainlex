@@ -3,6 +3,7 @@ import type { RequestEncoding } from '../enums/request-encoding.enum.js';
 import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IErrorResponseModel } from './i-error-response-model.js';
 import type { IMcpExposureModel } from './i-mcp-exposure-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodCliModel } from './i-method-cli-model.js';
@@ -255,6 +256,12 @@ export interface IMethodModel {
    * tell an operation no mock answers with success (only errors, or a `101` upgrade; T16).
    */
   responseStatuses: readonly string[];
+  /**
+   * The error responses the operation declares, in spec order: its `4xx` and `5xx` statuses and, beside a success,
+   * `default`; empty when it declares none. For the documentation only (F45, M20 task 1573): an SDK raises its own
+   * error class for the status.
+   */
+  errorResponses: readonly IErrorResponseModel[];
   /**
    * The alternatives of the operation's effective security, each the schemes (with their scopes) it
    * requires together (an AND set): the operation's own `security`, else the config's root

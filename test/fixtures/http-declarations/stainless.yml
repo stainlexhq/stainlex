@@ -1,7 +1,7 @@
 # The HTTP declaration fixture (M20 tasks 1572 and 1573): what the HTTP pages show and no SDK does. A renamed header, a
 # cookie, an unwrapped envelope, a page as the server sends it, a body sent whole, a composed body, a file, a recursive
-# model, defaults, and error responses. Built for TypeScript and
-# Python; Go refuses the envelope. Not a conformance or determinism fixture.
+# model, defaults, and error responses. Built for TypeScript
+# alone: Python and Go refuse some of it. Not a conformance or determinism fixture.
 organization: { name: acme }
 environments:
   production: https://api.acme.example
@@ -28,6 +28,6 @@ resources:
       replace: put /items
       download: get /items/{item_id}/file
       ping: get /ping
+      preview: get /previews
 targets:
   typescript: { package_name: acme }
-  python: { package_name: acme }

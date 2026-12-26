@@ -8,6 +8,7 @@ import { httpLanguage } from '../lib/routes.js';
 import DeclarationTree from './DeclarationTree.astro';
 import Description from './Description.astro';
 import Endpoint from './Endpoint.astro';
+import ErrorResponses from './ErrorResponses.astro';
 import ExampleResponses from './ExampleResponses.astro';
 import SectionHeading from './SectionHeading.astro';
 import Snippets from './Snippets.astro';
@@ -93,6 +94,14 @@ const owner = `${page.endpoint.verb} ${page.endpoint.path}`;
     <>
       <SectionHeading section={methodSections.responses} />
       <DeclarationTree nodes={page.responses} owner={owner} isInput={false} />
+    </>
+  )
+}
+{
+  page.errors.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.errors} />
+      <ErrorResponses errors={page.errors} owner={owner} />
     </>
   )
 }

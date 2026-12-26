@@ -192,6 +192,13 @@ describe.each(languages)('the %s declarations of SDKJSON (M20 task 1570)', (lang
     expect(currency?.children).toHaveLength(2);
   });
 
+  it('carries a default among the constraints (M20 task 1573)', () => {
+    const constraints = Object.values(decls[language] ?? {}).flatMap((declaration) =>
+      isMethod(declaration) ? [] : [(declaration as ISdkJsonTypeDeclaration).constraints],
+    );
+    expect(constraints).toContainEqual({ minimum: 1, maximum: 100, default: 20 });
+  });
+
   it('writes the same bytes on two runs', () => {
     expect(JSON.stringify(buildDecls(model)[language])).toBe(JSON.stringify(decls[language]));
   });
@@ -269,6 +276,16 @@ describe('the signatures (M20 task 1570)', () => {
     const { paramsChildren } = findMethod(own, 'accounts > (method) list');
     const names = listChildren(own, findType(own, paramsChildren[0])).map(({ key }) => key);
     expect(names).toEqual(['after', 'page_size']);
+  });
+
+  it('names the class each SDK raises for a status (M20 task 1573)', () => {
+    const { metadata } = sdkJsonService.build(model, sources, {});
+    expect(metadata.typescript?.errorClassNames['404']).toBe('NotFoundError');
+    expect(metadata.python?.errorClassNames).toMatchObject({
+      '404': 'NotFoundError',
+      default: 'APIStatusError',
+    });
+    expect(metadata.go?.errorClassNames).toEqual({ default: 'Error' });
   });
 
   it('declares nothing for a model the target refuses', () => {

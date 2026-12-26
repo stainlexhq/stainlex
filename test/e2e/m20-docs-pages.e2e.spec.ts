@@ -41,12 +41,14 @@ let pages = new Map<string, string>();
 
 /**
  * Builds the document the pages show: every shape of a declaration, with the `x-stainless-examples` snippets and
- * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`.
+ * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`, and the `items` resource of
+ * the HTTP declaration fixture, for its defaults and errors.
  */
 async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
-  const [declared, withExamples] = await Promise.all([
+  const [declared, withExamples, withErrors] = await Promise.all([
     buildFixtureSdkJson('declarations'),
     buildFixtureSdkJson('sdk-json', ['typescript', 'python']),
+    buildFixtureSdkJson('http-declarations', ['typescript']),
   ]);
   const path = '(resource) accounts > (method) retrieve';
   const snippets: Record<string, IDocsSdkJson['snippets'][string]> = { ...declared.snippets };
@@ -56,7 +58,19 @@ async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
       snippets[key] = { ...snippets[key], [path]: set };
     }
   }
-  return { ...declared, snippets, snippetResponses: withExamples.snippetResponses };
+  const decls = Object.fromEntries(
+    Object.entries(declared.decls).map(([language, declarations]) => [
+      language,
+      { ...declarations, ...withErrors.decls[language] },
+    ]),
+  );
+  return {
+    ...declared,
+    resources: { ...declared.resources, ...withErrors.resources },
+    decls,
+    snippets,
+    snippetResponses: withExamples.snippetResponses,
+  };
 }
 
 /** Reads a built page by its path under the site's base. */
@@ -156,6 +170,33 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
     );
   });
 
+  it('shows defaults, and each error with its class and its body', () => {
+    const path = 'api/typescript/resources/items/methods/create';
+    expect(listTexts(path, 'code')).toEqual(
+      expect.arrayContaining(['default: normal', 'default: 1', 'default: ["new"]']),
+    );
+    expect(listTexts(path, 'h2')).toContain('Errors');
+    const statuses = (page: string): string[] =>
+      listTexts(page, 'h3').map((text) => text.replace(/\s+/gu, ' '));
+    expect(statuses(path)).toEqual([
+      '400 BadRequestError',
+      '404 NotFoundError',
+      '5XX InternalServerError',
+      'default APIError',
+    ]);
+    const problem = listMainElements(path).find(
+      ({ tag, text }) => tag === 'a' && text.trim() === 'Problem',
+    );
+    expect(problem?.attributes.href).toBe('/docs/api/typescript/resources/$shared/#model-problem');
+    expect(statuses('api/resources/items/methods/create')).toEqual([
+      '400',
+      '404',
+      '5XX',
+      'default',
+    ]);
+    expect(listTexts('api/typescript/resources/items/methods/ping', 'h2')).not.toContain('Errors');
+  });
+
   it('leaves out the section of a tree that is empty', () => {
     expect(listTexts('api/resources/accounts/methods/delete', 'h2')).toEqual([
       'Authentication',
@@ -169,6 +210,7 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
       'api/resources/accounts/methods/create',
       'api/go/resources/accounts/methods/create',
       'api/typescript/resources/accounts/methods/retrieve',
+      'api/typescript/resources/items/methods/create',
     ]) {
       const twin = readFileSync(join(siteRoot ?? '', 'dist', path, 'index.md'), 'utf8');
       const rows = [...twin.matchAll(/^ *- \*\*`([^`]+)`\*\*/gmu)].map(([, name]) => name);

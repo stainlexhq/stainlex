@@ -44,6 +44,11 @@ export interface IPropertyModel {
    */
   example: JsonValue | null;
   /**
+   * The schema's `default`, else that of the schema its bare `$ref` chain ends at; `null` when there is none, as for a
+   * literal `null`. For the documentation only (F45, M20 task 1573): no SDK sends it.
+   */
+  defaultValue: JsonValue | null;
+  /**
    * Its purpose in a pagination scheme, from `x-stainless-pagination-property`, for example
    * `next_cursor_field`; `null` when it has none. Pagination itself is F13's (M1b).
    */

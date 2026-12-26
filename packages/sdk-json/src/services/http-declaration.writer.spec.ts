@@ -1,5 +1,6 @@
 import type {
   ISdkJson,
+  ISdkJsonErrorResponse,
   ISdkJsonHttpMethodDeclaration,
   ISdkJsonTypeDeclaration,
 } from '@stainlex/writer-kit';
@@ -40,12 +41,12 @@ function outline(paths: readonly string[], depth = 0): string[] {
 }
 
 beforeAll(async () => {
-  sdkJson = await buildFixtureSdkJson('http-declarations', ['typescript', 'python']);
+  sdkJson = await buildFixtureSdkJson('http-declarations', ['typescript']);
 }, 120_000);
 
 describe('HttpDeclarationWriter (M20 task 1572)', () => {
   it('writes the wire name of a renamed parameter', () => {
-    const lines = outline(findMethod('list').paramsChildren);
+    const lines = outline(findMethod('preview').paramsChildren);
     expect(lines).toContain('  acme-beta string (optional)');
     expect(lines.join('\n')).not.toContain('betas');
   });
@@ -55,6 +56,10 @@ describe('HttpDeclarationWriter (M20 task 1572)', () => {
       'query (optional)',
       '  after string (optional)',
       '  page_size integer (optional)',
+    ]);
+    expect(outline(findMethod('preview').paramsChildren)).toEqual([
+      'query',
+      '  page integer',
       'header (optional)',
       '  acme-beta string (optional)',
     ]);
@@ -142,5 +147,43 @@ describe('HttpDeclarationWriter (M20 task 1572)', () => {
         expect(sdkJson.decls.http).toHaveProperty([path]);
       }
     }
+  });
+});
+
+describe('defaults and error responses (M20 task 1573)', () => {
+  /** The error responses SDKJSON lists for a method. */
+  const listErrorResponses = (name: string): readonly ISdkJsonErrorResponse[] | undefined =>
+    sdkJson.resources.items?.methods[name]?.errorResponses;
+
+  it('lists a method’s declared errors, with the model or the schema', () => {
+    const errors = listErrorResponses('create') ?? [];
+    expect(errors.map(({ status, description }) => [status, description])).toEqual([
+      ['400', 'The item is **not valid**.'],
+      ['404', 'There is no such item.'],
+      ['5XX', null],
+      ['default', 'Any other failure.'],
+    ]);
+    const [invalid, notFound, server, other] = errors.map(({ declaration }) => declaration);
+    expect(server).toBeNull();
+    expect(outline([invalid ?? ''])).toEqual(['object', '  fields array of string']);
+    expect(findType(notFound ?? '')).toMatchObject({
+      typeText: 'Problem',
+      modelPath: '(resource) $shared > (model) problem',
+    });
+    expect(outline([notFound ?? ''])).toEqual(['Problem', '  message string']);
+    expect(other).toBe(notFound);
+    expect(listErrorResponses('retrieve')?.[0]?.declaration).toBe(notFound);
+  });
+
+  it('lists none for a method without a declared error', () => {
+    expect(listErrorResponses('ping')).toEqual([]);
+  });
+
+  it.each(['typescript', 'http'])('writes the defaults in %s', (language) => {
+    const defaults = Object.values(sdkJson.decls[language] ?? {}).flatMap((declaration) => {
+      const { constraints } = declaration as Partial<ISdkJsonTypeDeclaration>;
+      return constraints?.default === undefined ? [] : [constraints.default];
+    });
+    expect(new Set(defaults)).toEqual(new Set([20, 'normal', 1, '["new"]']));
   });
 });

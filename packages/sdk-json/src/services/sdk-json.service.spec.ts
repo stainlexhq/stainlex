@@ -88,13 +88,16 @@ describe('SdkJsonService (M8 task 718)', () => {
       'http.powershell',
     ]);
     expect(Object.keys(sdkJson.metadata)).toEqual(['typescript', 'python']);
+    const typescriptProfile = sources[0]?.languageProfile;
     expect(sdkJson.metadata.typescript).toEqual({
       repo_url: null,
       code_url: null,
       package_title: 'acme',
       version: '0.0.1',
       install: 'npm install acme',
+      errorClassNames: typescriptProfile?.errorClassNames,
     });
+    expect(typescriptProfile?.errorClassNames).toMatchObject({ '404': 'NotFoundError' });
     expect(sdkJson.readme).toEqual(readmes);
   });
 
@@ -132,6 +135,7 @@ describe('SdkJsonService (M8 task 718)', () => {
       description: null,
       deprecated: true,
       security: [{ scheme: 'BearerAuth', scopes: [] }],
+      errorResponses: [],
     });
     expect(accounts?.models).toEqual({
       account: {

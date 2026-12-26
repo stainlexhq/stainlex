@@ -38,7 +38,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
               "scheme": "BearerAuth",
               "scopes": []
             }
-          ]
+          ],
+          "errorResponses": []
         }
       },
       "models": {},
@@ -68,6 +69,13 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
               "scheme": "BearerAuth",
               "scopes": []
             }
+          ],
+          "errorResponses": [
+            {
+              "status": "404",
+              "description": "No such account.",
+              "declaration": "(error) /components/schemas/ErrorBody"
+            }
           ]
         },
         "create": {
@@ -87,7 +95,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
               "scheme": "BearerAuth",
               "scopes": []
             }
-          ]
+          ],
+          "errorResponses": []
         }
       },
       "models": {
@@ -125,7 +134,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
                   "scheme": "BearerAuth",
                   "scopes": []
                 }
-              ]
+              ],
+              "errorResponses": []
             }
           },
           "models": {},
@@ -170,14 +180,36 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
       "code_url": null,
       "package_title": "acme",
       "version": "0.0.1",
-      "install": "npm install acme"
+      "install": "npm install acme",
+      "errorClassNames": {
+        "400": "BadRequestError",
+        "401": "AuthenticationError",
+        "403": "PermissionDeniedError",
+        "404": "NotFoundError",
+        "409": "ConflictError",
+        "422": "UnprocessableEntityError",
+        "429": "RateLimitError",
+        "5XX": "InternalServerError",
+        "default": "APIError"
+      }
     },
     "python": {
       "repo_url": null,
       "code_url": null,
       "package_title": "acme",
       "version": "0.0.1",
-      "install": "pip install acme"
+      "install": "pip install acme",
+      "errorClassNames": {
+        "400": "BadRequestError",
+        "401": "AuthenticationError",
+        "403": "PermissionDeniedError",
+        "404": "NotFoundError",
+        "409": "ConflictError",
+        "422": "UnprocessableEntityError",
+        "429": "RateLimitError",
+        "5XX": "InternalServerError",
+        "default": "APIStatusError"
+      }
     }
   },
   "readme": {
@@ -748,6 +780,16 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         "stainlessPath": "(resource) accounts.cards > (method) list > (response)",
         "text": "array of string",
         "typeText": "array of string"
+      },
+      "(error) /components/schemas/ErrorBody": {
+        "kind": "HttpDeclReference",
+        "children": [
+          "(resource) $shared > (model) error_body > (schema) > (property) message"
+        ],
+        "stainlessPath": "(error) /components/schemas/ErrorBody",
+        "text": "ErrorBody",
+        "typeText": "ErrorBody",
+        "modelPath": "(resource) $shared > (model) error_body"
       }
     }
   },

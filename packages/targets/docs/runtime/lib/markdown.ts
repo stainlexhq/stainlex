@@ -1,5 +1,5 @@
 import type { IDocsMethod, IDocsResource } from '../interfaces/i-docs-sdk-json.js';
-import type { IMethodPage } from '../interfaces/i-reference-page.js';
+import type { IErrorEntry, IMethodPage } from '../interfaces/i-reference-page.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
 import type { IReferenceResponse } from '../interfaces/i-reference-snippet.js';
@@ -54,6 +54,16 @@ function section(title: string, blocks: readonly string[]): string[] {
 }
 
 /**
+ * Prints text of the spec that is Markdown itself, so that it ends where it should.
+ *
+ * @param markdown - the text.
+ * @returns the block.
+ */
+function toMarkdownBlock(markdown: string): string {
+  return closeOpenFence(stripControlCharacters(markdown));
+}
+
+/**
  * Prints a method's description, else its summary.
  *
  * @param method - the method.
@@ -61,9 +71,23 @@ function section(title: string, blocks: readonly string[]): string[] {
  */
 function printDescription({ description, summary }: IDocsMethod): string[] {
   if (description !== null) {
-    return [closeOpenFence(stripControlCharacters(description))];
+    return [toMarkdownBlock(description)];
   }
   return summary === null ? [] : [toInlineText(summary)];
+}
+
+/**
+ * Prints an error response: its status with the class an SDK raises, its description and its body.
+ *
+ * @param error - the error.
+ * @returns the blocks.
+ */
+function printError({ status, className, description, body }: IErrorEntry): string[] {
+  return [
+    heading(3, status, className === undefined ? '' : ` ${toCodeSpan(className)}`),
+    ...(description === undefined ? [] : [toMarkdownBlock(description)]),
+    ...(body.length === 0 ? [] : [printDeclarationTree(body, false)]),
+  ];
 }
 
 /**
@@ -93,7 +117,7 @@ function printExampleResponse({
  * @returns the blocks.
  */
 function printMethodSections(page: IMethodPage, language: string): string[] {
-  const { signature, parameters, responses, snippets, exampleResponses } = page;
+  const { signature, parameters, responses, errors, snippets, exampleResponses } = page;
   const tree = (nodes: IMethodPage['parameters'], isInput: boolean): string[] =>
     nodes.length === 0 ? [] : [printDeclarationTree(nodes, isInput)];
   return [
@@ -103,6 +127,7 @@ function printMethodSections(page: IMethodPage, language: string): string[] {
     ),
     ...section(methodSections.parameters.title, tree(parameters, true)),
     ...section(methodSections.responses.title, tree(responses, false)),
+    ...section(methodSections.errors.title, errors.flatMap(printError)),
     ...section(
       methodSections.snippets.title,
       snippets.flatMap(({ label, fence, content }) => [

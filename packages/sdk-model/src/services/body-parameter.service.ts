@@ -377,7 +377,7 @@ export class BodyParameterService {
       isClientManaged: false,
       description: property.type.kind === TypeReferenceKind.model ? null : property.description,
       example: property.example,
-      defaultValue: null,
+      defaultValue: property.defaultValue,
       isDefaultSent: false,
       paginationPurpose: property.paginationPurpose,
       deprecation: property.deprecation,

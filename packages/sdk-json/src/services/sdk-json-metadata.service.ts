@@ -29,7 +29,7 @@ const defaultPackageVersion = '0.0.1';
  * - **metadata.** Per language: the target's package name, the version {@link defaultPackageVersion},
  *   the install command the target's README writes (`npm install`, `pip install`, `go get`), and the
  *   GitHub URL of the production repository the config names, as the Python target's `pyproject.toml`
- *   writes it. A target stainlex has no install form for gets `''`.
+ *   writes it. A target stainlex has no install form for gets `''`. The error classes are the profile's.
  */
 export class SdkJsonMetadataService {
   /**
@@ -82,6 +82,7 @@ export class SdkJsonMetadataService {
         package_title: packageName,
         version: defaultPackageVersion,
         install: this.toInstallCommand(model, target, packageName),
+        errorClassNames: languageProfile.errorClassNames ?? {},
       };
     }
     return metadata;

@@ -19,6 +19,7 @@ function buildMethod(resourcePath: string, name: string): IDocsMethod {
     description: null,
     deprecated: false,
     security: [],
+    errorResponses: [],
   };
 }
 

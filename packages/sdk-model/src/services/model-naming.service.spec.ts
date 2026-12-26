@@ -73,6 +73,7 @@ const carriedNone: Pick<
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  defaultValue: null,
   cliDataAliases: [],
 };
 

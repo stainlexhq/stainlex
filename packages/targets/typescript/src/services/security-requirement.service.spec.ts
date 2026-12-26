@@ -74,6 +74,7 @@ function buildMethod(
     isDocumented: true,
     snippets: [],
     responseStatuses: ['200'],
+    errorResponses: [],
     securityAlternatives,
     examples: [],
     requestMediaTypes: [],

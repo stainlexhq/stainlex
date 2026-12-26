@@ -161,6 +161,7 @@ export type { ISdkJsonLanguageMetadata } from './interfaces/i-sdk-json-language-
 export type { ISdkJsonLocatedMethod } from './interfaces/i-sdk-json-located-method.js';
 export type { ISdkJsonLocatedModel } from './interfaces/i-sdk-json-located-model.js';
 export type { ISdkJsonMethod } from './interfaces/i-sdk-json-method.js';
+export type { ISdkJsonErrorResponse } from './interfaces/i-sdk-json-error-response.js';
 export type { ISdkJsonHttpMethodDeclaration } from './interfaces/i-sdk-json-http-method-declaration.js';
 export type { ISdkJsonMethodDeclaration } from './interfaces/i-sdk-json-method-declaration.js';
 export type { ISdkJsonModel } from './interfaces/i-sdk-json-model.js';

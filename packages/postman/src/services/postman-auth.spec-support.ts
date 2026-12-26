@@ -206,6 +206,7 @@ export function buildMethodEntry(
     isDocumented: true,
     snippets: [],
     responseStatuses: ['200'],
+    errorResponses: [],
     securityAlternatives,
     examples: [],
     requestMediaTypes: [],

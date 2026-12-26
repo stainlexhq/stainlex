@@ -7,13 +7,19 @@ paths:
     get:
       operationId: ping
       responses: { '204': { description: Alive. } }
+  /previews:
+    get:
+      operationId: listPreviews
+      parameters:
+        - { name: page, in: query, required: true, schema: { type: integer } }
+        - { name: acme-beta, in: header, x-stainless-param: betas, description: The previews to use., schema: { type: string } }
+      responses: { '204': { description: Seen. } }
   /items:
     get:
       operationId: listItems
       parameters:
         - { name: after, in: query, schema: { type: string } }
         - { name: page_size, in: query, schema: { type: integer, maximum: 100, default: 20 } }
-        - { name: acme-beta, in: header, x-stainless-param: betas, description: The previews to use., schema: { type: string } }
       responses:
         '200':
           description: A page of items.

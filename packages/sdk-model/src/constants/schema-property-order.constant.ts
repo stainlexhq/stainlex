@@ -190,6 +190,10 @@ const sortMethod = (method: IMethodModel): IMethodModel => {
     responseType: method.responseType === null ? null : sortTypeProperties(method.responseType),
     responseEnvelopeType:
       method.responseEnvelopeType === null ? null : sortTypeProperties(method.responseEnvelopeType),
+    errorResponses: method.errorResponses.map((response) => ({
+      ...response,
+      type: response.type === null ? null : sortTypeProperties(response.type),
+    })),
   };
 };
 

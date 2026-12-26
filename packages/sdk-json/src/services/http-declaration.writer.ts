@@ -14,6 +14,7 @@ import {
   toFieldDocumentation,
 } from '@stainlex/writer-kit';
 
+import { toErrorDeclarationPath } from '../constants/error-declaration-path.constant.js';
 import { toHttpTypeText } from '../constants/http-type-text.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { IHttpResponseRow } from '../interfaces/i-http-response-row.js';
@@ -42,8 +43,8 @@ const bodyTexts: ReadonlyMap<ResponseKind, string> = new Map([
  *   target skips is left out. The response is the server's: the envelope an SDK unwraps, the page an SDK iterates.
  * - **Parameters** are grouped by place, one row for each of `path`, `query`, `header`, `cookie` and `body` that has
  *   any. A body that is not an object is the `body` row itself.
- * - **Order.** The methods in the request's order, then the models, parameters and responses, each before what is below
- *   it (P3).
+ * - **Order.** The methods in the request's order, then the models, parameters, responses and errors, each before what
+ *   is below it (P3).
  */
 export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
   /**
@@ -66,6 +67,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
       this.httpTypeDeclarationService.addModel(definition, `${stainlessPath} > (schema)`, walk);
     }
     const written = methods.map((method) => this.buildMethod(method, walk));
+    methods.forEach(({ located }) => this.addErrors(located.method, walk));
     for (const path of walk.sharedChildren.keys()) {
       this.shareChildren(path, walk);
     }
@@ -104,6 +106,21 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
         ),
       ),
     };
+  }
+
+  /** Declares the bodies of a method's error responses, each schema once however many methods share it. */
+  private addErrors({ errorResponses }: IMethodModel, walk: IHttpDeclarationWalk): void {
+    for (const { type, schemaPointer } of errorResponses) {
+      const path = schemaPointer === null ? null : toErrorDeclarationPath(schemaPointer);
+      if (type !== null && path !== null && !walk.types.has(path)) {
+        const typeText = toHttpTypeText(type);
+        this.httpTypeDeclarationService.addType(
+          { stainlessPath: path, text: typeText, typeText },
+          type,
+          walk,
+        );
+      }
+    }
   }
 
   /** Declares the parameters sent in one place, under a row for the place; none when it has none. */
