@@ -1,14 +1,26 @@
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 import type { ISdkJsonSnippetSource, SdkJsonService } from '@stainlex/sdk-json';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
   type ISdkJson,
   isSdkTargetWriter,
+  type ITargetInspection,
   type ITargetWriter,
   TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
+import {
+  toLanguageLeftOutMessage,
+  toMembersLeftOutMessage,
+} from '../constants/docs-left-out.constant.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
+import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
+import type { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /**
  * Builds SDKJSON once per build for the writers that read it (F31, F45, D172, M8 task 720).
@@ -23,7 +35,8 @@ import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-reques
  *   selects, so `build --target typescript` carries Python and Go, and `build --target docs` every
  *   SDK language (P3). Only core holds every target's snippet renderer, so the builder runs here,
  *   never in a target (R56).
- *   A target that cannot write its model is left out, so its refusal stops no other target's build.
+ *   A method or model a target cannot write yet is left out of that language alone, with one Warning per language
+ *   (R80); a target that cannot write its client or package is left out, so its refusal stops no other target's build.
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -31,37 +44,42 @@ export class SdkJsonBuildService {
   /**
    * @param sdkJsonService - builds the document.
    * @param snippetSources - every registered target's snippet source, in registry order.
+   * @param unsupportedSkipService - leaves what a target cannot write yet out of its model.
    */
   constructor(
     private readonly sdkJsonService: SdkJsonService,
     private readonly snippetSources: readonly ISdkJsonSnippetSource[],
+    private readonly unsupportedSkipService: UnsupportedSkipService,
   ) {}
 
   /**
    * Builds SDKJSON when a selected writer needs it.
    *
    * @param request - the model, the selected and the configured targets, and each target's model.
+   * @param collector - receives one `Unsupported/Skipped` Warning per language that lacks a method, a model or all of
+   *   them (R80).
    * @returns the SDKJSON, or `null` when no selected writer needs it.
    */
-  buildIfNeeded(request: ISdkJsonBuildRequest): ISdkJson | null {
+  buildIfNeeded(request: ISdkJsonBuildRequest, collector: DiagnosticCollector): ISdkJson | null {
     const { model, selectedTargets } = request;
     if (!selectedTargets.some(({ writer }) => writer.isSdkJsonNeeded(model))) {
       return null;
     }
-    const writtenTargets = request.configuredTargets.filter(({ writer }) =>
-      this.isWritten(writer, request.resolveTargetModel(writer.target)),
-    );
-    const written = writtenTargets.map(({ writer }) => writer.target);
-    const sources = this.snippetSources
-      .filter(({ languageProfile }) => written.includes(languageProfile.target))
-      .map((source) => ({
-        ...source,
-        targetModel: request.resolveTargetModel(source.languageProfile.target),
-      }));
+    const targetModels = new Map<string, ISdkModel>();
+    for (const { writer } of request.configuredTargets) {
+      const targetModel = this.resolveWritableModel(writer, request, collector);
+      if (targetModel !== null) {
+        targetModels.set(writer.target, targetModel);
+      }
+    }
+    const sources = this.snippetSources.flatMap((source) => {
+      const targetModel = targetModels.get(source.languageProfile.target);
+      return targetModel === undefined ? [] : [{ ...source, targetModel }];
+    });
     return this.sdkJsonService.build(
       model,
       sources,
-      this.collectReadmes({ ...request, configuredTargets: writtenTargets }),
+      this.collectReadmes(request.configuredTargets, targetModels),
     );
   }
 
@@ -82,28 +100,50 @@ export class SdkJsonBuildService {
   }
 
   /**
-   * Whether a target can write its model. One that cannot has no SDK to describe, and its refusal is
-   * reported by its own build, never by another target's.
+   * Resolves the model of a target that SDKJSON describes: the one it writes, without the methods and models it cannot
+   * write yet, so one of them does not take the whole language with it (R80).
+   *
+   * @returns the model; `null` for a target that cannot write its client or package either, or whose config contradicts
+   *   itself. It has no SDK to describe.
    */
-  private isWritten(writer: ITargetWriter, model: ISdkModel): boolean {
-    try {
-      return writer.inspect(model).shapes.length === 0;
-    } catch (error) {
-      if (error instanceof TargetConfigurationException) {
-        return false;
+  private resolveWritableModel(
+    writer: ITargetWriter,
+    request: ISdkJsonBuildRequest,
+    collector: DiagnosticCollector,
+  ): ISdkModel | null {
+    const report = (message: string): void => {
+      if (
+        this.snippetSources.some(({ languageProfile }) => languageProfile.target === writer.target)
+      ) {
+        collector.add(toLeftOutDiagnostic(writer.target, message));
       }
-      throw error;
+    };
+    const targetModel = request.resolveTargetModel(writer.target);
+    const inspection = inspectConfigured(writer, targetModel, report);
+    if (inspection === null || inspection.shapes.length === 0) {
+      return inspection === null ? null : targetModel;
     }
+    const outcome = this.unsupportedSkipService.skipUnsupported(writer, targetModel, inspection);
+    if (outcome.inspection.shapes.length > 0) {
+      report(toLanguageLeftOutMessage(writer.target, outcome.inspection.shapes));
+      return null;
+    }
+    report(toMembersLeftOutMessage(writer.target, outcome.skippedMembers));
+    return outcome.writtenModel;
   }
 
   /**
    * Builds the README of every configured SDK target that writes one, from the model that target
    * writes, keyed by its snippet language.
    */
-  private collectReadmes(request: ISdkJsonBuildRequest): Record<string, string> {
+  private collectReadmes(
+    configuredTargets: readonly IWriterArtefacts[],
+    targetModels: ReadonlyMap<string, ISdkModel>,
+  ): Record<string, string> {
     const readmes: Record<string, string> = {};
-    for (const { writer, artefactsModule } of request.configuredTargets) {
-      if (artefactsModule === null || !isSdkTargetWriter(writer)) {
+    for (const { writer, artefactsModule } of configuredTargets) {
+      const targetModel = targetModels.get(writer.target);
+      if (targetModel === undefined || artefactsModule === null || !isSdkTargetWriter(writer)) {
         continue;
       }
       const { snippetLanguage, artefactSupport } = writer.languageProfile;
@@ -111,10 +151,38 @@ export class SdkJsonBuildService {
         snippetLanguage !== null &&
         artefactSupport.writtenArtefacts.includes(ArtefactKind.readme)
       ) {
-        const targetModel = request.resolveTargetModel(writer.target);
         readmes[snippetLanguage] = artefactsModule.readmeFileService.build(targetModel).content;
       }
     }
     return readmes;
   }
+}
+
+/** Inspects a target's model; `null`, with a report, when its config contradicts itself. */
+function inspectConfigured(
+  writer: ITargetWriter,
+  model: ISdkModel,
+  report: (message: string) => void,
+): ITargetInspection | null {
+  try {
+    return writer.inspect(model);
+  } catch (error) {
+    if (!(error instanceof TargetConfigurationException)) {
+      throw error;
+    }
+    report(`The docs have no ${writer.target} pages or samples: ${error.message}`);
+    return null;
+  }
+}
+
+/** Describes what a language of the docs lacks as its `Unsupported/Skipped` Warning. */
+function toLeftOutDiagnostic(target: string, message: string): IDiagnostic {
+  return {
+    code: 'Unsupported/Skipped',
+    severity: DiagnosticSeverity.warning,
+    message,
+    location: { spec: null, config: null, surface: null },
+    target,
+    fix: null,
+  };
 }
