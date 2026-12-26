@@ -12,7 +12,7 @@ user meets or that are hard to change after 0.4.0 is on npm. **How to answer:** 
 want changed. Names that Stainless chose (`mcp_server`, `execute`, `search_docs`, `tap_repo` and so on) are not here: stainlex
 keeps them on purpose.
 
-**Look at these six first.** They are permanent for a user, or I recommend a change: 1, 9, 13, 17, 26, 30.
+**Look at these five first.** They are permanent for a user, or I recommend a change: 1, 9, 17, 26, 30.
 
 ## Commands and flags of stainlex
 
@@ -40,7 +40,7 @@ keeps them on purpose.
 | 10 | `--host`, `--public-url`, `--allowed-origins` | Where the server listens over HTTP, its public address, which web pages may call it | none | Keep |
 | 11 | `--max-code-runs` | How many programs of agents run at once | `--code-max-runs`, like the other `--code-` flags | Keep |
 | 12 | `MCP_SERVER_<FLAG>` | The variable of every flag, such as `MCP_SERVER_DOCS_DIR` | none | Keep |
-| 13 | `x-stainless-mcp-client-permissions` | The header with which an HTTP client narrows its permissions. **UNCONFIRMED:** formed after another name, not read from a Stainless source | `x-<api>-mcp-permissions` | Check it against a pinned README first; without proof, take a name that does not claim to be Stainless's |
+| 13 | `x-stainless-mcp-client-permissions` | The header with which an HTTP client narrows its permissions. Confirmed on 2026-12-27: a server that Stainless generated documents the same name | none | Keep, so that existing clients work |
 | 14 | `bin/upload-release-assets`, `bin/check-npm-packages`, `bin/docker-tags`, `scripts/install-package`, `build --no-bundle`, `.github/workflows/docker-mcp.yml` | Scripts and a workflow in the SDK repository, on `m9/release` | none | Keep |
 | 15 | `DOCKERHUB_USERNAME` (variable), `DOCKERHUB_TOKEN` (secret) | The Docker login of the release workflow, on `m9/release` | `DOCKER_USERNAME`, `DOCKER_TOKEN` | Keep |
 | 16 | `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_KV` | The Worker's secrets and its store | none | Keep |
