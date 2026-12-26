@@ -1,6 +1,7 @@
 import type { ICasingModel } from './i-casing-model.js';
 import type { ICliTargetModel } from './i-cli-target-model.js';
 import type { IClientModel } from './i-client-model.js';
+import type { IDocumentedSchemas } from './i-documented-schemas.js';
 import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IMultipartSettingsModel } from './i-multipart-settings-model.js';
@@ -115,4 +116,9 @@ export interface ISdkModel {
   streamingHandlers: readonly IStreamingHandlerModel[];
   /** The SDK-wide settings of the generated tests, such as whether mock tests are skipped (F35). */
   testSettings: ITestSettingsModel;
+  /**
+   * The spec's schemas only the documentation shows, typed when it asks for them (R76): error bodies, and the envelopes
+   * of unwrapped responses.
+   */
+  documentedSchemas: IDocumentedSchemas;
 }

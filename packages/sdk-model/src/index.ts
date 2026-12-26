@@ -91,6 +91,8 @@ export type { ClientOptionValue, IClientOptionModel } from './interfaces/i-clien
 export type { IConstantTypeReference } from './interfaces/i-constant-type-reference.js';
 export type { ICustomCasingModel } from './interfaces/i-custom-casing-model.js';
 export type { IDeprecationModel } from './interfaces/i-deprecation-model.js';
+export type { IDocumentedSchema } from './interfaces/i-documented-schema.js';
+export type { IDocumentedSchemas } from './interfaces/i-documented-schemas.js';
 export type { IEnumMemberModel } from './interfaces/i-enum-member-model.js';
 export type { IEnumTypeReference } from './interfaces/i-enum-type-reference.js';
 export type { IEnvironmentModel } from './interfaces/i-environment-model.js';

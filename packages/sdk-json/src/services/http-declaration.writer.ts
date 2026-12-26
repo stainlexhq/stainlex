@@ -1,4 +1,5 @@
 import {
+  type IDocumentedSchemas,
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
@@ -60,6 +61,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
         models.map(({ definition, stainlessPath }) => [definition.name, stainlessPath]),
       ),
       definitions: new Map(model.models.map((definition) => [definition.name, definition])),
+      documentedSchemas: model.documentedSchemas,
       types: new Map(),
       sharedChildren: new Map(),
     };
@@ -94,25 +96,30 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
         ),
         ...this.addBody(method, stainlessPath, walk),
       ],
-      responseChildren: listResponses(method).map(({ typeText, type }, index) =>
-        this.httpTypeDeclarationService.addType(
-          {
-            stainlessPath: `${stainlessPath} > (response)${index === 0 ? '' : ` ${index + 1}`}`,
-            text: typeText,
-            typeText,
-          },
-          type,
-          walk,
-        ),
+      responseChildren: listResponses(method, walk.documentedSchemas).map(
+        ({ typeText, type }, index) =>
+          this.httpTypeDeclarationService.addType(
+            {
+              stainlessPath: `${stainlessPath} > (response)${index === 0 ? '' : ` ${index + 1}`}`,
+              text: typeText,
+              typeText,
+            },
+            type,
+            walk,
+          ),
       ),
     };
   }
 
   /** Declares the bodies of a method's error responses, each schema once however many methods share it. */
   private addErrors({ errorResponses }: IMethodModel, walk: IHttpDeclarationWalk): void {
-    for (const { type, schemaPointer } of errorResponses) {
+    for (const { schemaPointer } of errorResponses) {
       const path = schemaPointer === null ? null : toErrorDeclarationPath(schemaPointer);
-      if (type !== null && path !== null && !walk.types.has(path)) {
+      const type =
+        schemaPointer === null || path === null || walk.types.has(path)
+          ? null
+          : walk.documentedSchemas.buildType(schemaPointer);
+      if (type !== null && path !== null) {
         const typeText = toHttpTypeText(type);
         this.httpTypeDeclarationService.addType(
           { stainlessPath: path, text: typeText, typeText },
@@ -226,8 +233,11 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
 }
 
 /** Lists what the server responds with: its body as it is sent, and the stream it can send instead. */
-function listResponses(method: IMethodModel): IHttpResponseRow[] {
-  const { streaming, unconfiguredEventStream, responseKind } = method;
+function listResponses(
+  method: IMethodModel,
+  documentedSchemas: IDocumentedSchemas,
+): IHttpResponseRow[] {
+  const { streaming, unconfiguredEventStream, responseKind, responseEnvelopePointer } = method;
   const stream = streaming ?? unconfiguredEventStream;
   const streams: IHttpResponseRow[] =
     stream === null
@@ -236,7 +246,10 @@ function listResponses(method: IMethodModel): IHttpResponseRow[] {
   if (stream !== null && stream.paramDiscriminator === null) {
     return streams;
   }
-  const type = method.responseEnvelopeType ?? method.responseType;
+  const type =
+    responseEnvelopePointer === null
+      ? method.responseType
+      : documentedSchemas.buildType(responseEnvelopePointer);
   const typeText = type === null ? bodyTexts.get(responseKind) : toHttpTypeText(type);
   return typeText === undefined ? streams : [{ typeText, type }, ...streams];
 }

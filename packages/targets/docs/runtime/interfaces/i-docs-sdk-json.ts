@@ -177,4 +177,6 @@ export interface IDocsDeclaration {
   readonly childrenParentSchema?: string;
   /** The path of the model it is typed by. */
   readonly modelPath?: string;
+  /** The path of the schema it is typed by, when that is no model. */
+  readonly schemaPath?: string;
 }
