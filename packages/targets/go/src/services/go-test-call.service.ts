@@ -10,6 +10,7 @@ import { settleParamsFields } from '../constants/go-clashing-params.constant.js'
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
+import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
 import {
   renderCallFieldLines,
@@ -68,7 +69,7 @@ export class GoTestCallService {
    * method, so its params fields are settled here too (`settleParamsFields`).
    *
    * @param resource - the written resource that holds the method.
-   * @param modelMethod - a written method that does not only stream.
+   * @param modelMethod - a written method.
    * @param context - the SDK.
    * @param source - where the values come from, and whether optional fields are filled.
    * @returns the call, with what it leaves out.
@@ -126,7 +127,9 @@ export class GoTestCallService {
             .flatMap(({ imports }) => imports),
         ]),
       ],
-      hasResult: this.parts.goServiceRenderer.toMethodResult(method, context) !== noResponseResult,
+      hasResult:
+        isStreamOnly(method) ||
+        this.parts.goServiceRenderer.toMethodResult(method, context) !== noResponseResult,
       ...omissions,
     };
   }

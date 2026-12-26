@@ -95,3 +95,7 @@ endpoint page without writing them.
 the spec has no effect on a build. When `init` guesses a config, or imports a Fern, Speakeasy or Mintlify project, it
 turns each sample into an `x-stainless-snippets` entry through `openapi.transforms`, so the snippet override above is
 the only way a hand-written snippet reaches the output ([F9](f09-config-bootstrap.md)).
+
+**Note, 2026-12-26 (R-J).** The Go snippet of a method that only streams is its `<Method>Streaming` call and a loop over
+the events, and so is the README Usage example that names one. The README blocks about one call's result (request options,
+errors, timeouts, retries, raw response) still show none for such a method.

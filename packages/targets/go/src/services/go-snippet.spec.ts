@@ -76,13 +76,15 @@ describe('the Go snippets (M8 task 715)', () => {
     expect(programsOf(model).every((program) => program.includes('/option"'))).toBe(true);
   });
 
-  it('writes no call of a method v2 has only as a stream, though no streaming block names it', async () => {
+  it('writes the call of a method v2 has only as a stream and a loop over its events, though no streaming block names it (R-J)', async () => {
     const spec = `openapi: 3.0.3
 info: { title: Petstore, version: 1.0.0 }
 paths:
   /builds/{id}/events:
     get:
-      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: follow, in: query, required: true, schema: { type: boolean } }
       responses:
         '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } }
 `;
@@ -100,10 +102,46 @@ resources:
     );
 
     expect(snippets).toHaveLength(1);
-    expect(snippets[0]?.defaultSnippet).toBeNull();
-    expect(snippets[0]?.warnings.map(({ code }) => code)).toEqual([
-      'Unsupported/ReadmeBlockOmitted',
-    ]);
+    expect(snippets[0]?.warnings).toEqual([]);
+    expect(snippets[0]?.defaultSnippet).toMatchInlineSnapshot(`
+      "package main
+
+      import (
+      	"context"
+      	"fmt"
+
+      	"example.invalid/petstore-go"
+      )
+
+      func main() {
+      	client := petstore.NewClient()
+      	stream := client.Builds.EventsStreaming(
+      		context.TODO(),
+      		"id",
+      		petstore.BuildEventsParams{
+      			Follow: true,
+      		},
+      	)
+      	for stream.Next() {
+      		event := stream.Current()
+      		fmt.Printf("%+v\\n", event)
+      	}
+      	if err := stream.Err(); err != nil {
+      		panic(err.Error())
+      	}
+      }"
+    `);
+  });
+
+  it('keeps the note for the client’s own method, which the README form does not call', () => {
+    const method = model.resources[0]?.methods[0];
+    if (method === undefined) {
+      throw new Error('the snippets fixture has no method');
+    }
+    const snippets = codeSnippetService.renderMethodSnippets(model, { resourcePath: [], method });
+
+    expect(snippets?.defaultSnippet).toBeNull();
+    expect(snippets?.warnings.map(({ code }) => code)).toEqual(['Unsupported/ReadmeBlockOmitted']);
   });
 
   it('writes the same snippets on a second run (P3)', () => {

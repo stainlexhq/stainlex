@@ -10,7 +10,7 @@ import {
 
 import { renderClientTestDeclarations } from '../constants/go-client-test.constant.js';
 import { goExampleResultName } from '../constants/go-readme-example.constant.js';
-import { isStreamOnly } from '../constants/go-streaming.constant.js';
+import { isStreamOnly, streamUnconfiguredEventStream } from '../constants/go-streaming.constant.js';
 import {
   listMockTestImports,
   listSkipLines,
@@ -111,7 +111,7 @@ export class GoExampleTestService {
   ): ITargetWarning[] {
     const slotKey = `readme.example_requests.${slot}`;
     const head = `${path} is not written: ${subject} the ${slotKey} example`;
-    const target = this.findTarget(slot, context);
+    const target = this.findAwaitedTarget(slot, context);
     if (target === null) {
       const isSet = context.model.readmeExamples.some(({ name }) => name === slot);
       return [
@@ -196,11 +196,17 @@ export class GoExampleTestService {
 
   /** The slot's target when its call fills every path argument, else `null`. */
   private findCallableTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
-    const target = this.findTarget(slot, context);
+    const target = this.findAwaitedTarget(slot, context);
     if (target === null || this.buildCall(target, context).unfilledArguments.length > 0) {
       return null;
     }
     return target;
+  }
+
+  /** The slot's target, or `null` when it only streams: the tests read one call's error. */
+  private findAwaitedTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
+    const target = this.findTarget(slot, context);
+    return target === null || isStreamOnly(target.method) ? null : target;
   }
 
   /**
@@ -209,7 +215,8 @@ export class GoExampleTestService {
    * @param slot - the `readme.example_requests` slot.
    * @param context - the SDK.
    * @returns the example, its resource and its method, or `null` when the config sets no such slot
-   *   or the method is the client's own or only streams.
+   *   or the method is the client's own. The method is as the SDK is written: an event stream no
+   *   `streaming` block names always streams there.
    */
   findTarget(slot: string, context: IGoSdkContext): IGoExampleTestTarget | null {
     const example = context.model.readmeExamples.find(({ name }) => name === slot);
@@ -222,10 +229,10 @@ export class GoExampleTestService {
     const method = listWrittenMethods(resource?.methods ?? []).find(
       ({ name }) => name === example.methodName,
     );
-    if (resource === undefined || method === undefined || isStreamOnly(method)) {
+    if (resource === undefined || method === undefined) {
       return null;
     }
-    return { example, resource, method };
+    return { example, resource, method: streamUnconfiguredEventStream(method) };
   }
 
   /**
