@@ -41,6 +41,7 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   ],
   // task 425: client-quiet without its server variable and option defaults
   'client-quiet-static': [],
+  'json-media-types': [],
   'log-secret-fields': [],
   // task 1388: every scheme is written
   pagination: [],

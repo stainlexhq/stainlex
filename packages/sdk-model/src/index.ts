@@ -24,6 +24,7 @@ export {
   jsonMediaType,
   toMediaTypeEssence,
 } from './constants/openapi.constant.js';
+export { resolveNamedJsonMediaType } from './constants/media-type-encoding.constant.js';
 export {
   isHeaderSentByMethod,
   isParameterFilledBySdk,
