@@ -298,17 +298,25 @@ describe('a customer regenerates their CLI (M10 task 835)', () => {
     async () => {
       const customer = copyCustomer('sdk-conflict');
       const { clone } = customer;
-      // The next build writes this line anew, with the field after it.
+      // The next build changes this line's type.
       editOnNext(join(customer.root, 'go'), 'account.go', (text) =>
         text.replace(/^(\tNickname +param\.\S+ .*)$/mu, '$1 // our own note'),
       );
 
-      const result = await regenerate(customer, { spec: specWithRegion, goOptions });
+      // `next` of the Go SDK keeps `Accounts.Get`, and only the generated one has `Accounts.Fetch`.
+      const result = await regenerate(customer, {
+        spec: replaceOnce(firstSpec, lastBodyField, lastBodyField.replace('string', 'integer')),
+        goOptions,
+        editConfig: (config) => replaceOnce(config, '      retrieve: get ', '      fetch: get '),
+      });
 
-      expect(result.diagnostics.filter(({ code }) => code === 'Repo/ConflictPrOpened')).toEqual([
-        expect.objectContaining({ target: 'go' }),
-      ]);
-      expect(runGit(clone, ['show', 'next:pkg/cmd/account.go'])).toContain('"region"');
+      expect(result.error).toBeNull();
+      expect(
+        result.diagnostics
+          .filter(({ code }) => code.startsWith('Repo/'))
+          .map(({ code, target }) => `${code} ${String(target)}`),
+      ).toEqual(['Repo/ConflictPrOpened go']);
+      expect(runGit(clone, ['show', 'next:pkg/cmd/account.go'])).toContain('.Accounts.Fetch(');
     },
     cliBuildTimeoutMs,
   );
