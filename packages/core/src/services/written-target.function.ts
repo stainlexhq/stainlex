@@ -28,7 +28,9 @@ export function toWrittenTarget(
       (writer.checkCommands.length > 0 || writer.projectCheck !== undefined) &&
       checkResult.outcome === TargetCheckOutcome.passed,
     uncheckedReason: checkResult.uncheckedReason,
-    ...(isTestStepSkipped && checkResult.outcome === TargetCheckOutcome.passed
+    ...(isTestStepSkipped &&
+    writer.checkCommands.length > 0 &&
+    checkResult.outcome === TargetCheckOutcome.passed
       ? { areTestsSkipped: true }
       : {}),
     ownedOutput:
