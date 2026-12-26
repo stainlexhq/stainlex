@@ -5,15 +5,13 @@ description: "Turn an OpenAPI spec into a command-line tool: set up a project, b
 
 # Generate a CLI for your API
 
-**Preview:** no released version of stainlex builds the `cli` target yet.
-
 Stainlex reads an OpenAPI spec and writes a command-line tool for the API: a Go program with one command for each method. It calls the API through a Go SDK, which stainlex writes too.
 
 ## From a spec to a first call
 
 You need:
 
-- [Node](https://nodejs.org) 24.18 or later, to run stainlex
+- [Node](https://nodejs.org) 24.18 or later, to run stainlex 0.4 or later
 - [Go](https://go.dev/dl/) 1.24.4 or later, to build the CLI
 - a POSIX shell. On Windows, use Git Bash.
 
@@ -151,7 +149,7 @@ The examples from here on are for a bigger Bookshop API, whose books have tags, 
 
 - A resource inside another one is joined to it with a colon: `bookshop books:covers create`.
 - The first parameter in the path can be written without its flag: `bookshop books retrieve b1` is `bookshop books retrieve --book-id b1`.
-- `--help` works after the program, a resource and a command. It lists the flags.
+- `--help` works after the program, a resource and a command. It marks the flags a command requires, and lists the values of a flag that takes only some, as `(one of: open, paid)`.
 
 ### Lists and objects
 
@@ -265,7 +263,7 @@ The base URL works in the same way, with `--base-url` and `BOOKSHOP_BASE_URL`.
 
 ## Completion and the man page
 
-The CLI prints its own completion script. For bash, add this line to `~/.bashrc`:
+The CLI prints its own completion script. It completes commands, flags, file names and the values of a flag that takes only some. For bash, add this line to `~/.bashrc`:
 
 ```sh
 source <(bookshop @completion bash)
@@ -310,7 +308,9 @@ resources:
 
 ## Your own code
 
-A plain `stainlex build` replaces the files in `sdks/cli`, with your changes to them. To keep your changes, let stainlex commit into a clone of the CLI's repository, with [`stainlex build --integrate`](../cli/commands/build.md). It writes on the `generated` branch and merges that into yours. The known limits below say what does not work yet.
+A plain `stainlex build` replaces the files in `sdks/cli`, with your changes to them. To keep your changes, let stainlex commit into a clone of the CLI's repository, with [`stainlex build --integrate`](../cli/commands/build.md). It writes on the `generated` branch and merges that into yours, and it needs a clone of the Go SDK's repository beside it.
+
+Before a merge lands, stainlex compiles the CLI against the Go SDK as it is in your repository. So your CLI code can call a method that you added to the Go SDK yourself. When the merged CLI does not compile, the build opens a review instead of landing it. While the Go SDK itself waits for such a review, the CLI is compiled against the generated Go SDK, without your additions.
 
 Put new code in files of your own, and keep changes to generated files small. Then a later build has less to merge.
 
@@ -322,6 +322,6 @@ Stainlex writes the release files into the CLI's repository: a GoReleaser config
 
 - **No flags** for retries, the timeout, extra headers or an idempotency key. There is no command for a request that the spec does not describe.
 - **Methods that get no command:** webhooks, WebSockets, methods with cookie parameters, and request bodies of an unsupported type. A method that the Go SDK cannot have, the CLI cannot have either. If the Go target refuses one, set `targets.go.options.enable_v2: true`, which takes more shapes, or build with `--skip-unsupported`. The [support matrix](support-matrix.md) lists every shape.
-- **`--target cli` alone** needs the Go SDK in its output path. Build the `go` target first.
-- **Merging a later build with your own commits** stops at the check after the merge, with `The go target has no output path`. The first `--integrate` into an empty repository works.
+- **`--target cli` alone** needs a Go SDK that an earlier build wrote. With `--integrate`, build both targets in one run.
+- **`stainlex diff` and `stainlex adopt`** do not compare the commands of two versions. `diff` says so in a warning, and compares the Go SDK. `adopt` cannot take over an existing CLI repository.
 - **Streaming** prints one event per line, as JSON, whatever `--format` says.

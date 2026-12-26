@@ -15,6 +15,7 @@ export const requiredFixtureNames: readonly string[] = [
   'endpoints-30',
   'determinism/python',
   'determinism/go',
+  'cli-acceptance',
   'init/petstore-swagger2',
   'postman/petstore-swagger2',
 ];
@@ -45,14 +46,19 @@ function describeAbnormalEnd(run: IChildOutcome): string {
  * A non-zero exit is not a failed build: `readme` reports error-severity `Config/NotYetHonoured`
  * findings and still writes its SDK. A build is failed when the CLI did not finish (timeout, output
  * overflow, signal), printed no JSON result, reports a deliberate run-ending `error`, wrote other
- * than exactly one target, or lists any failed target.
+ * targets than the fixture's, or lists any failed target.
  *
  * @param fixture - the fixture's name, for the message.
+ * @param targets - the targets the run was to write, the hashed one last.
  * @param run - the finished CLI process.
- * @returns the written target's output path, relative to the fixture's working directory.
+ * @returns the hashed target's output path, relative to the fixture's working directory.
  * @throws Error naming the fixture and the reason.
  */
-export function requireWrittenOutputPath(fixture: string, run: IChildOutcome): string {
+export function requireWrittenOutputPath(
+  fixture: string,
+  targets: readonly string[],
+  run: IChildOutcome,
+): string {
   const abnormal = describeAbnormalEnd(run);
   if (abnormal !== '') {
     throw new Error(`${fixture}: ${abnormal}.\n${run.stderr}`);
@@ -66,22 +72,23 @@ export function requireWrittenOutputPath(fixture: string, run: IChildOutcome): s
   if (report.error !== null) {
     throw new Error(`${fixture}: the run ended with an error: ${JSON.stringify(report.error)}`);
   }
-  const [written] = report.writtenTargets;
+  const writtenNames = report.writtenTargets.map(({ target }) => target);
+  const written = report.writtenTargets.at(-1);
   if (
     written === undefined ||
-    report.writtenTargets.length !== 1 ||
+    writtenNames.join() !== targets.join() ||
     report.failedTargets.length > 0
   ) {
     throw new Error(
-      `${fixture}: expected exactly one written target and none failed, got ` +
-        `written=${report.writtenTargets.length} failed=${report.failedTargets.join(',')}.`,
+      `${fixture}: expected ${targets.join(', ')} written and none failed, got ` +
+        `written=${writtenNames.join()} failed=${report.failedTargets.join(',')}.`,
     );
   }
   return written.outputPath;
 }
 
 /**
- * Checks the fixture list is the expected one: the fixed list (the TypeScript, Python, Go and `init` fixtures), plus at least one conformance fixture.
+ * Checks the fixture list is the expected one: the fixed list (the TypeScript, Python, Go, CLI and `init` fixtures), plus at least one conformance fixture.
  *
  * @param names - the manifest keys about to be built.
  * @throws Error naming what is missing.

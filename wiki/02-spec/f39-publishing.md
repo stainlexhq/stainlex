@@ -208,4 +208,4 @@ hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) 
 - **`release_environment`** (`targets.cli.publish`, else `codeflow`) is the environment of the release job and of the doctor. The release job runs on a tag, so the environment's rules must allow `v*`.
 - **The first release.** [Release a CLI](../../docs/cli/guides/release-a-cli.md) lists what a person sets up. The CLI's doctor also checks `release-please-config.json`, the `next` branch, `production_repo` and `STAINLEX_RELEASE_TOKEN`.
 
-**Stainlex's own (UNCONFIRMED).** The list of processors; the packages' maintainer (`organization.contact`, else its name); the object form of `publish.macos`, read as `true`; the pinned GoReleaser version. The keys raise `Config/NotYetHonoured` until the CLI target ships (task 831).
+**Stainlex's own (UNCONFIRMED).** The list of processors; the packages' maintainer (`organization.contact`, else its name); the object form of `publish.macos`, read as `true`; the pinned GoReleaser version. The CLI target ships since task 831, so the keys are honoured.

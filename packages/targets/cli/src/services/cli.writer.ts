@@ -25,8 +25,6 @@ import type { ICliWriterParts } from '../interfaces/i-cli-writer-parts.js';
  * its own.
  *
  * @remarks
- * - `preview`: `build`, `lint` and `watch` raise one `Config/NotYetHonoured` Warning and write nothing (ruling
- *   ON-22). M10 task 831 moves it to `shipped`.
  * - `write` gives the commands with their tests, the package files and the fixed runtime. The README and the
  *   other documents are the artefacts package's; the release files are the publisher's (M10 task 820).
  * - Core gives it the Go SDK's skips (M8 task 733), and refuses it when the Go SDK is refused.
@@ -34,7 +32,7 @@ import type { ICliWriterParts } from '../interfaces/i-cli-writer-parts.js';
 export class CliWriter implements ISdkTargetWriter {
   readonly target = cliTarget;
 
-  readonly releaseState = TargetReleaseState.preview;
+  readonly releaseState = TargetReleaseState.shipped;
 
   readonly reservedTypeNames: readonly string[] = [];
 

@@ -8,7 +8,7 @@ const initSpecFileName = 'openapi3.yaml';
 
 /**
  * The fixtures whose built SDK is hashed, in a fixed order: the TypeScript fixtures, the conformance
- * fixtures (sorted by name), then one fixture per other M5 writer (Python, Go), the `init` output and the
+ * fixtures (sorted by name), then one fixture per other writer (Python, Go, the CLI), the `init` output and the
  * Postman collection fixtures (F49, task 1409).
  *
  * `test/fixtures/openapi/remote*` is left out on purpose: it reads the network.
@@ -25,6 +25,7 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     target,
     initSpecFileName: null,
     postmanSpecFileName: null,
+    dependencyTargets: [],
   });
   const conformance = readdirSync(conformanceFixtures, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -36,6 +37,7 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       target: 'typescript',
       initSpecFileName: null,
       postmanSpecFileName: null,
+      dependencyTargets: [],
     }));
   const postmanFixtures = [
     {
@@ -54,7 +56,12 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       directory: join(conformanceFixtures, name),
       postmanSpecFileName: null,
     })),
-  ].map((fixture): IFixtureSource => ({ ...fixture, target: 'postman', initSpecFileName: null }));
+  ].map((fixture): IFixtureSource => ({
+    ...fixture,
+    target: 'postman',
+    initSpecFileName: null,
+    dependencyTargets: [],
+  }));
   return [
     ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) =>
       withConfig(name, 'typescript'),
@@ -62,12 +69,15 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     ...conformance,
     withConfig('determinism/python', 'python'),
     withConfig('determinism/go', 'go'),
+    // The CLI's checks need the Go SDK of the same run.
+    { ...withConfig('cli-acceptance', 'cli'), dependencyTargets: ['go'] },
     {
       name: 'init/petstore-swagger2',
       directory: join(fixtures, 'openapi/petstore-swagger2'),
       target: 'typescript',
       initSpecFileName,
       postmanSpecFileName: null,
+      dependencyTargets: [],
     },
     ...postmanFixtures,
   ];

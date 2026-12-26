@@ -78,7 +78,7 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 4. A method with `cli.enabled: false` has no command, and `--help` does not list it.
 5. Completion scripts and man pages are generated and identical across two runs ([P3](../01-principles/principles.md)).
 
-**Notes, 2026-12-26 (M10, the CLI target as built).** The target is a preview until task 831. The user's page is
+**Notes, 2026-12-26 (M10, the CLI target as built).** The target ships since task 831. The user's page is
 [docs/targets/cli.md](../../docs/targets/cli.md). Where a note differs from the text above, the note holds.
 - **Command shape (D203).** A sub-resource's commands are one group at the root, joined with a colon:
   `<binary> <resource>:<subresource> <method> --flag value`, not `<resource> <subresource> <method>`.
@@ -92,6 +92,12 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
   parameter also takes `@path`, when no file has that literal name (R63).
 - **Values.** A number is sent as typed (R63), and piped data keeps the type it was written with (R39).
 - **Completion** also has a PowerShell script, from the hidden command `@completion pwsh`.
+- **Help (R82)** marks required flags, also a field its object requires, and lists the values of an enum. The man page
+  and completion show the same, and completion offers the values.
+- **The Go SDK a CLI is checked against (R82)** under `build --integrate` is the integrated branch of the customer's
+  repository, their own methods included; this run's own output while a conflict review holds that branch back.
+- **`diff` and `adopt` do not compare a CLI.** `diff` raises `Breaking/DetectionNotRun` for it, and `adopt` refuses its
+  repository, because no surface reader reads commands and flags yet.
 - **Acceptance 1** is checked on the conformance package's scripted server, not on the F35 mock server, because the
   scripted server chooses what each page answers.
 

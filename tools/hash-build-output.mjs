@@ -116,11 +116,18 @@ ${init.stdout}${init.stderr}`);
   if (fixture.target === 'postman') {
     return buildTreeManifest(generatePostmanFixture(cliPath, fixture, workingDirectory));
   }
+  const targets = [...fixture.dependencyTargets, fixture.target];
   const run = runCli(
-    ['build', '--target', fixture.target, '--skip-tests', '--format', 'json'],
+    [
+      'build',
+      ...targets.flatMap((target) => ['--target', target]),
+      '--skip-tests',
+      '--format',
+      'json',
+    ],
     workingDirectory,
   );
-  const outputPath = requireWrittenOutputPath(fixture.name, {
+  const outputPath = requireWrittenOutputPath(fixture.name, targets, {
     status: run.status,
     signal: run.signal,
     errorMessage: run.error?.message ?? null,
