@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type IObjectTypeReference,
   type IParameterModel,
+  resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
   ResponseKind,
   TypeReferenceKind,
@@ -71,6 +72,29 @@ export const toDecodedResult = (resultType: string): IGoMethodResult => ({
   preludeLines: [],
   isPaged: false,
 });
+
+/**
+ * A decoded or paged result that asks for the response by the JSON type its spec names, when that is not the
+ * `application/json` that `requestconfig` asks for (`resolveNamedJsonAccept`). UNCONFIRMED: no Go pin has one.
+ *
+ * @param method - the method.
+ * @param result - how it reads its result.
+ * @returns the result, its prelude asking for the type; or as given.
+ */
+export const withNamedJsonAccept = (
+  method: IMethodModel,
+  result: IGoMethodResult,
+): IGoMethodResult => {
+  const accept = resolveNamedJsonAccept(method);
+  return accept === null
+    ? result
+    : {
+        ...result,
+        preludeLines: prependResourceHeaders(result.preludeLines, [
+          { name: 'Accept', value: accept },
+        ]),
+      };
+};
 
 /**
  * The line that merges a service's options into a call's (H:image.go:43@8dd4897). A method's own
