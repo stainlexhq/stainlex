@@ -29,6 +29,11 @@ export interface IWrittenTarget {
   /** Whether its lint step ran and its test step did not, because of `--skip-tests`; absent when it did not. */
   areTestsSkipped?: boolean;
   /**
+   * What its own project check looked at, such as `the site was built and checked`, for the build summary; absent
+   * for a target with check commands, whose summary says which steps passed.
+   */
+  checkedSummary?: string;
+  /**
    * What it wrote into the user's own tree, for a target with owned paths, so the generated commit
    * protects the scaffold (M20 task 1543); `null` for an SDK target.
    */

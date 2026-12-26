@@ -11,6 +11,7 @@ import { isMethodAvailable } from './availability.js';
 import { resolveLanguageLabel } from './languages.js';
 import {
   closeOpenFence,
+  deprecatedMark,
   isJsonMediaType,
   stripControlCharacters,
   toCodeSpan,
@@ -20,6 +21,7 @@ import {
 } from './markdown-text.js';
 import { printDeclarationTree } from './markdown-tree.js';
 import { buildMethodPage, methodSections, resolveMethodHeading } from './method-page.js';
+import { listOverviewSections, overviewSections } from './overview-page.js';
 import { buildResourcePage, listResourceEntries, resourceSections } from './resource-page.js';
 import { findResource } from './routes.js';
 
@@ -78,6 +80,20 @@ function printDescription({ description, summary }: IDocsMethod): string[] {
     return [toMarkdownBlock(description)];
   }
   return summary === null ? [] : [toInlineText(summary)];
+}
+
+/**
+ * Prints that a method is deprecated, as its page words it.
+ *
+ * @param page - the page's content.
+ * @returns the line, with the spec's message when it has one; none for a method that is not.
+ */
+function printDeprecation({ isDeprecated, deprecationMessage }: IMethodPage): string[] {
+  if (!isDeprecated) {
+    return [];
+  }
+  const message = deprecationMessage === undefined ? '' : ` ${toInlineText(deprecationMessage)}`;
+  return [`**Deprecated.**${message}`];
 }
 
 /**
@@ -188,6 +204,7 @@ function printMethod(
   return [
     heading(1, resolveMethodHeading(method, resource), ` (${languageLabel})`),
     toCodeSpan(`${page.endpoint.verb} ${page.endpoint.path}`),
+    ...printDeprecation(page),
     ...(isAvailable ? [] : [`This method is not available in the ${languageLabel} SDK.`]),
     ...printDescription(method),
     ...(isAvailable ? printMethodSections(page, language) : []),
@@ -228,8 +245,8 @@ function printResource(
 ): string[] {
   const page = buildResourcePage(resource, resourceNames, scope);
   const methods = page.methods.map(
-    ({ title, href, summary }) =>
-      `- ${link(title, href)}${summary === undefined ? '' : `: ${toInlineText(summary)}`}`,
+    ({ title, href, summary, isDeprecated }) =>
+      `- ${link(title, href)}${isDeprecated ? deprecatedMark : ''}${summary === undefined ? '' : `: ${toInlineText(summary)}`}`,
   );
   return [
     heading(1, resource.title, ` (${resolveLanguageLabel(scope.language)})`),
@@ -249,6 +266,26 @@ function printResource(
 }
 
 /**
+ * Prints the overview of a language: how its SDK is installed, and links to the resources.
+ *
+ * @param scope - what the page is rendered with.
+ * @returns the page's blocks.
+ */
+function printOverview(scope: IReferenceScope): string[] {
+  const { sdk, language } = scope;
+  const sdkPackage = sdk.metadata[language];
+  const hasInstallation = listOverviewSections(sdkPackage).includes(overviewSections.installation);
+  return [
+    heading(1, `${sdk.name} API reference`, ` (${resolveLanguageLabel(language)})`),
+    ...section(
+      overviewSections.installation.title,
+      hasInstallation ? [toFencedBlock('bash', sdkPackage?.install ?? '')] : [],
+    ),
+    ...section(overviewSections.resources.title, printResourceLinks(sdk.resources, [], scope)),
+  ];
+}
+
+/**
  * Prints a reference page as Markdown: the content of its HTML page, for a reader that is a program.
  *
  * @param route - the page.
@@ -256,9 +293,8 @@ function printResource(
  * @returns the Markdown, LF line ends, one trailing newline.
  */
 export function printReferencePage(route: IReferenceRoute, scope: IReferenceScope): string {
-  const { resourceNames, methodName, language } = route;
-  const { sdk } = scope;
-  const resource = findResource(sdk, resourceNames);
+  const { resourceNames, methodName } = route;
+  const resource = findResource(scope.sdk, resourceNames);
   const method = methodName === undefined ? undefined : resource?.methods[methodName];
   let blocks: string[] = [];
   if (resource !== undefined && method !== undefined) {
@@ -266,10 +302,7 @@ export function printReferencePage(route: IReferenceRoute, scope: IReferenceScop
   } else if (resource !== undefined && route.kind === 'resource') {
     blocks = printResource(resource, resourceNames, scope);
   } else if (route.kind === 'overview') {
-    blocks = [
-      heading(1, `${sdk.name} API reference`, ` (${resolveLanguageLabel(language)})`),
-      ...section('Resources', printResourceLinks(sdk.resources, [], scope)),
-    ];
+    blocks = printOverview(scope);
   }
   return `${blocks.join('\n\n')}\n`;
 }

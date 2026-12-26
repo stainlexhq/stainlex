@@ -6,11 +6,14 @@
 // Nothing fetched is committed, and nothing fetched is ever executed: it is read as data.
 //
 // Run by Node directly, with its built-in type stripping, so it uses only erasable TypeScript and
-// imports nothing but Node built-ins and the fetcher.
+// imports nothing but Node built-ins, the fetcher and the retry. A 429, a 5xx or a network error is tried again; a 404 or
+// a wrong SHA-256 fails at once.
 
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
+import { createRetryingFetch } from '../support/retrying-fetch.mts';
 import { fetchReferenceFixture, listReferenceFixtureNames } from './reference-fetcher.ts';
 
 /** `test/reference/`: one directory per fixture, each holding a `reference.json`. */
@@ -24,12 +27,14 @@ const requestedFixture = process.argv[2];
 const fixtureNames =
   requestedFixture === undefined ? listReferenceFixtureNames(referenceRoot) : [requestedFixture];
 
+const retryingFetch = createRetryingFetch(fetch, (milliseconds) => wait(milliseconds));
+
 for (const name of fixtureNames) {
   try {
     const pinsWritten = await fetchReferenceFixture(
       join(referenceRoot, name, 'reference.json'),
       cacheRoot,
-      fetch,
+      retryingFetch,
     );
     if (pinsWritten > 0) {
       console.log(`Wrote ${String(pinsWritten)} pins for ${name}.`);

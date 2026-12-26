@@ -29,7 +29,7 @@ npx @stainlex/cli build --target typescript
 ```
 
 - The `search_docs` tool searches your API's methods and examples. The index is in the package.
-- `--tools=all` adds one tool for each method of your API.
+- It can also give the assistant one tool for each method of your API; the guide names the option.
 - It runs with Node on the user's machine, or over HTTP on a server of yours.
 - It can also be a Cloudflare Worker, where users sign in on a web page.
 - <!-- after 758 --> It can be published as a Docker image, for a client on the same machine or over HTTP.
@@ -44,7 +44,7 @@ Guide: [Generate an MCP server](../targets/mcp-server.md).
 
 ## A command-line tool for your API
 
-stainlex writes a Go program with one command for each method, on top of your Go SDK. It has completion, a man page,
+The tool is a Go program with one command for each method, on top of your Go SDK. It has completion, a man page,
 paging, and output as JSON, YAML or plain text.
 
 ```sh
@@ -58,7 +58,6 @@ Guides: [Generate a CLI for your API](../targets/cli.md) and [Release a CLI](gui
 
 ## A docs site
 
-<!-- after 1568: until it merges, `build` leaves the docs target out. -->
 The site has a reference page for every method, in each of your SDK languages and in plain HTTP, beside the guides you write.
 It is an Astro project that you own, with search, Markdown pages and `llms.txt`. Add `docs: {}` under `targets` and an output
 path, as the guide shows. Then:
@@ -71,7 +70,6 @@ Guide: [Generate an API docs site](../guides/docs-site/index.md).
 
 ## Code samples for the docs tool you have
 
-<!-- after 1568 -->
 If you stay on Mintlify, ReadMe, Redocly, Bump.sh or GitBook, stainlex can write a copy of your spec with an SDK sample on
 every endpoint. Set `openapi.code_samples` and add `targets.openapi`, with an output path for it. `npx @stainlex/cli build` then
 writes `openapi.with-code-samples.yml`.
@@ -107,9 +105,10 @@ Guide: [Move from Stainless](quickstarts/migrate-from-stainless.md).
 ## What changes for you
 
 - **`stainless.yml` is no longer found by itself.** Run `init` once, or name the file with `--config stainless.yml`.
-- **`targets.cli` is now built.** 0.3 ignored it. `init` sets it up, or turns it off and says why.
+- **`targets.cli`, `targets.docs` and `targets.openapi` are now built.** 0.3 ignored them. `init` gives each an output path, or
+  turns a CLI that cannot be built off and says why.
 - **`--format json` prints `schemaVersion: 8`.**
-- **A build replaces its output folder,** `node_modules` in it too, and keeps lock files. Install again after a build. Your own
+- **A build replaces the output folder of an SDK,** `node_modules` in it too, and keeps lock files. Install again after a build. Your own
   changes are kept only with [`build --integrate`](commands/build.md).
 - **Go SDKs:** a list with a `cursor_id` that starts with `ending_before` now pages backward. Before, it asked for a wrong
   second page.
@@ -125,6 +124,6 @@ Every step, CI included, is in [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
   connect. It has not been tried with every assistant.
 - **The CLI** has no flags for retries, timeouts or extra headers. Its release steps were tested on local repositories, not on
   GitHub. `stainlex adopt` cannot take over an existing CLI.
-- **The docs site** does not show webhook events or several versions of an API.
+- **The docs site** does not show the commands of the CLI, webhook events or several versions of an API.
 - **Imports** from Fern, Speakeasy and Mintlify carry over what stainlex has a setting for. Compare the new SDK with the old one
   before you publish.

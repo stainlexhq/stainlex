@@ -97,7 +97,11 @@ describe('DocsSiteCheckService', () => {
   ])('installs with the frozen lockfile: %s %j', async (lockfile, text, install, build) => {
     files[lockfile] = text;
 
-    expect(await check()).toEqual({ findings: [], uncheckedReason: null });
+    expect(await check()).toEqual({
+      findings: [],
+      uncheckedReason: null,
+      checkedSummary: 'the site was built and checked',
+    });
     expect(lines()).toEqual([
       install,
       build,
@@ -236,7 +240,9 @@ describe('DocsSiteCheckService', () => {
   it('skips the site build under --skip-tests and still parses snippets', async () => {
     bash = 'C:/Program Files/Git/bin/bash.exe';
 
-    await check({ isTestStepSkipped: true });
+    expect((await check({ isTestStepSkipped: true })).checkedSummary).toBe(
+      'the site was not built; only its HTTP samples were checked',
+    );
 
     expect(lines()).toEqual(['nodePackage verify.mjs --bash=C:/Program Files/Git/bin/bash.exe']);
   });
@@ -419,6 +425,9 @@ describe('DocsSiteCheckService', () => {
       { kind: 'toolMissing', tool: 'bash' },
       { kind: 'toolMissing', tool: 'pwsh' },
     ]);
+    expect((await check()).checkedSummary).toBe(
+      'the site was built, but its pages were not checked',
+    );
 
     expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
       ['Docs/IntegrationMissing', DiagnosticSeverity.note],

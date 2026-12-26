@@ -61,4 +61,14 @@ describe('toWrittenTarget', () => {
       expected,
     );
   });
+
+  it('carries what a check of its own looked at', () => {
+    const checkedSummary = 'the stub was read';
+    const target = selectTarget({ checkCommands: [], projectCheck });
+
+    expect(toWrittenTarget(target, prepared, { ...passed, checkedSummary }, true)).toMatchObject({
+      checkedSummary,
+    });
+    expect(toWrittenTarget(target, prepared, passed, true)).not.toHaveProperty('checkedSummary');
+  });
 });

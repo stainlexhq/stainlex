@@ -2,7 +2,7 @@ import type { IGuideEntry, ILlmsInput } from '../interfaces/i-llms.js';
 import type { IDocsResource } from '../interfaces/i-docs-sdk-json.js';
 import { createUrlResolver } from './links.js';
 import { resolveLanguageLabel } from './languages.js';
-import { toInlineText } from './markdown-text.js';
+import { deprecatedMark, toInlineText } from './markdown-text.js';
 import { buildRoutePath, hasReferencePage, httpLanguage } from './routes.js';
 
 /** The page count from which the reference lists resources only, and guides drop their descriptions. */
@@ -49,7 +49,7 @@ function listResource(
   const methods = context.detailed
     ? Object.values(resource.methods).map((method) => {
         const url = twin(buildRoutePath(context.basePath, httpLanguage, names, method.name));
-        return `${indent}  - [${toInlineText(method.title)}](${url})${method.summary === null ? '' : `: ${toInlineText(method.summary)}`}`;
+        return `${indent}  - [${toInlineText(method.title)}](${url})${method.deprecated === false ? '' : deprecatedMark}${method.summary === null ? '' : `: ${toInlineText(method.summary)}`}`;
       })
     : [];
   const subresources = Object.values(resource.subresources)

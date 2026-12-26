@@ -68,6 +68,11 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Python SDKs are checked with pyright, mypy and pytest (against the bundled mock server) in a uv environment in
   the stainlex cache directory, reused while `pyproject.toml` and the lock are unchanged. The first build installs it
   online. Go SDKs run `go build`, `go vet` and `go test`.
+- The [docs site](../../guides/docs-site/index.md) of `targets.docs` is checked too: its packages are installed in its folder,
+  then the site is built and its pages and HTTP samples are checked. The first install needs the network and about 200 MB,
+  and writes a lockfile when there is none.
+  - `--skip-tests` leaves out the install and the build. The summary then says that the site was not built.
+  - `--target` with your other targets leaves the site out.
 - When a check toolchain is missing (uv, Go), the SDK is still written with a `Toolchain/NotFound` Warning, and the
   summary says `not checked`. A failed online install is a `Toolchain/EnvironmentUnavailable` Warning, and is
   handled the same way.

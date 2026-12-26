@@ -38,17 +38,20 @@ export function renderBuildOutcomeLines(outcome: IBuildOutcome): string[] {
 /**
  * One written target. Only a target whose lint and test steps passed is written; a target whose
  * checks could not run says why (`not checked (uv was not found)`, H-17 (a)), and one whose writer
- * declares no check command says that none ran, never that they passed. Under `--skip-tests` only lint passed. A target committed under
+ * declares no check command says that none ran, never that they passed. Under `--skip-tests` only lint passed. A target with
+ * a check of its own, such as the docs site, says what that looked at. A target committed under
  * `build --integrate` names the branch it was committed onto.
  *
  * @param writtenTarget - the target written.
  * @returns its line.
  */
 function renderWrittenTarget(writtenTarget: IWrittenTarget): string {
-  const { uncheckedReason } = writtenTarget;
+  const { checkedSummary, uncheckedReason } = writtenTarget;
   let checks = 'no lint or test command was run for this target';
   if (uncheckedReason !== null) {
     checks = `not checked (${uncheckedReason})`;
+  } else if (checkedSummary !== undefined) {
+    checks = checkedSummary;
   } else if (writtenTarget.hasCheckCommands) {
     checks =
       writtenTarget.areTestsSkipped === true

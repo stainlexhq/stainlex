@@ -10,8 +10,6 @@ each of your SDK languages and in plain HTTP, and it holds the guides you write 
 [Astro](https://astro.build) project with the [Starlight](https://starlight.astro.build) theme. You own it, and any
 static host can serve it.
 
-**This feature is a preview.** `stainlex docs` writes the site; `stainlex build` leaves it out for now.
-
 - [Write your first site](#write-your-first-site)
 - [What stainlex owns, and what is yours](#what-stainlex-owns-and-what-is-yours)
 - [Add guides and order the sidebar](#add-guides-and-order-the-sidebar)
@@ -104,7 +102,7 @@ is the folder `docs` of your project:
 ```
 
 **4. Write the site, and install its packages.** The first run writes the files, says that the packages are missing, and
-exits with code 1. stainlex never installs anything itself:
+exits with code 1. `stainlex docs` never installs anything itself:
 
 ```sh
 npx @stainlex/cli docs
@@ -137,6 +135,13 @@ exits with code 1 when it finds any. When it finds no PowerShell 7, it prints a 
 
 Then [put it online](hosting.md).
 
+**`stainlex build` does steps 4 and 6 in one go.** It writes the site together with your SDKs, installs the site's packages,
+builds the site and checks it. That needs the network and about 200 MB of disk, and it writes a lockfile when there is none.
+The first install can take several minutes. To leave it out:
+
+- `stainlex build --skip-tests` writes the site and does not install or build it. It skips your SDKs' tests too.
+- `stainlex build --target typescript --target python` builds only the targets you name, so it does not touch the site.
+
 ## What stainlex owns, and what is yours
 
 | Path in the site | Whose | What happens to it |
@@ -147,13 +152,15 @@ Then [put it online](hosting.md).
 
 - **Commit the whole site**, `src/stainlex/` included. Your host then needs only Node, not stainlex. Pull requests stay
   readable, because `.gitattributes` marks the folder as generated.
-- **The reference changes only when you run `stainlex docs`.** After a change to the spec, run it, then commit the new
-  `src/stainlex/`.
+- **The reference changes only when you run `stainlex docs` or `stainlex build`.** After a change to the spec, run one of
+  them, then commit the new `src/stainlex/`.
 - **An edited file in `src/stainlex/` stops the next run**, so that your edit is not lost. The message names the file.
   Copy out what you want to keep, delete everything in the folder except `stainlex-files.json`, and run the command
   again. Keep formatters out of the folder; the `.prettierignore` that stainlex writes does so for Prettier.
 - **A starter file you delete stays deleted.** To get one back, delete its line from `scaffoldFiles` in
   `src/stainlex/stainlex-files.json` and run the command again.
+- **An image in a description of your spec is loaded from its own host** by every reader of the page, so use images of a
+  host you trust.
 - **If you stop using stainlex,** you keep a working Astro project.
 
 ## Add guides and order the sidebar
@@ -170,8 +177,8 @@ description: Make your first request.
 Install the SDK, then read the [API reference](/api/).
 ```
 
-Do not put guides in `src/content/docs/api/`. The reference is served there, and the site refuses to build with
-`Docs/RouteCollision`. Move the guide, or move the reference with [`basePath`](#options).
+Do not put guides in `src/content/docs/api/`, or name one `api.md`. The reference is served there, and the site refuses to
+build with `Docs/RouteCollision`. Move the guide, or move the reference with [`basePath`](#options).
 
 The sidebar lists every guide by itself, with the reference first. To choose the order, set `sidebar` in
 `astro.config.mjs`. The entry with the label `stainlex:api` stands for the reference, and stainlex puts the reference in
@@ -276,12 +283,12 @@ The site documents HTTP and each SDK target you enabled: TypeScript, Python and 
 
 - **A method you left out of one SDK** with `skip: [python]` keeps its page in the Python reference. The page says that
   the method is not in the Python SDK and links to the languages that have it.
-- **An SDK that stainlex cannot write has no pages at all.** One method with a shape the target does not support yet is
-  enough. `stainlex docs` does not say so today. When a language is missing, run `stainlex lint`: each
-  `Unsupported/NotYetWritten` error names a method and the language to skip it in. Add that `skip` to the method, and the
-  language comes back. `stainlex build --skip-unsupported` leaves such methods out of an SDK, but `stainlex docs` has no
-  such flag.
-- **Not shown yet:** webhook events, and more than one version of the API. The
+- **A method that stainlex cannot write in one language yet** is left out of that language alone, and keeps its page there in
+  the same way. One `Unsupported/Skipped` warning per language names what was left out. You do not have to add `skip`.
+- **A whole language is missing only when stainlex cannot write the client or the package of that SDK.** An
+  `Unsupported/Skipped` warning says so, and `stainlex lint` gives the reason.
+- **Not shown yet:** the commands of the [command-line tool](../../targets/cli.md), webhook events, and more than one version
+  of the API. The
   [target support matrix](../../targets/support-matrix.md) lists every gap.
 
 ## Other docs tools
@@ -307,9 +314,18 @@ starlight({
 
 ### You stay on Mintlify, ReadMe, Redocly, Bump.sh or GitBook
 
-**Not available yet.** stainlex will write a copy of your spec with an SDK sample on every endpoint, which these tools
-show. The keys are `openapi.code_samples` and `targets.openapi`. Today `stainlex build` accepts both, says that they are
-not honoured yet, and writes no file.
+stainlex writes a copy of your spec with an SDK sample on every endpoint, which these tools show. Add both keys to
+`stainlex.yml`, with `readme` in place of `mintlify` for ReadMe:
+
+```yaml
+openapi:
+  code_samples: mintlify
+targets:
+  openapi: {}
+```
+
+Then add `"openapi": { "output_path": "../openapi" }` under `targets` in `.stainlex/workspace.json`. `stainlex build`
+writes `openapi.with-code-samples.yml` there. Give your docs tool that file in place of your spec.
 
 ## When something goes wrong
 
@@ -319,8 +335,9 @@ not honoured yet, and writes no file.
 | `The docs target has no output path` | Add `targets.docs.output_path` to `.stainlex/workspace.json` |
 | `its packages are not installed` | Run `npm install` in the site's folder, then the command again |
 | `Refusing to write to docs` | A file in `src/stainlex/` was changed. See [above](#what-stainlex-owns-and-what-is-yours) |
-| `Docs/RouteCollision` | A guide is in the folder where the reference is served. Move it |
+| `Docs/RouteCollision` | A guide has an address where the reference is served. Move it |
 | `Docs/DependencyOutdated` | The site's `package.json` holds an older package than the reference needs. Run the install command in the message |
-| The Python or Go pages are gone | Run `stainlex lint`. See [above](#languages-and-methods-that-are-missing) |
+| `npm install` reports vulnerabilities | Do not run `npm audit fix --force`: it installs an older Astro, and the site breaks. The packages it names run only while the site is built, not on the site itself |
+| The Python or Go pages are gone | Read the `Unsupported/Skipped` warning, or run `stainlex lint`. See [above](#languages-and-methods-that-are-missing) |
 
 The command itself is on its [reference page](../../cli/commands/docs.md).

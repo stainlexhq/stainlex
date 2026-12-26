@@ -287,6 +287,19 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
     expect(reporter.stdout).not.toContain('tests passed');
   });
 
+  it('says what the check of a docs site looked at, never that its tests passed', async () => {
+    const checkedSummary = 'the site was not built; only its HTTP samples were checked';
+    const { reporter } = await runCli(['build', '--skip-tests'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [{ ...writtenTypescriptTarget, target: 'docs', checkedSummary }],
+      }),
+    );
+
+    expect(reporter.stdout).toContain(`(3 files); ${checkedSummary}.`);
+    expect(reporter.stdout).not.toContain('tests passed');
+  });
+
   it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
     const { reporter } = await runCli(['build'], () =>
       Promise.resolve({

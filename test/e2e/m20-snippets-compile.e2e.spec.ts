@@ -35,7 +35,7 @@ import { listGeneratedSamples, sampleCompilers } from './m20-sample-compile-supp
  * Only the samples stainlex generated are compiled (ruling R36).
  */
 
-/** Three SDKs of a real API with their own checks. */
+/** Three SDKs of a real API and its command-line tool, with their own checks. */
 const buildTimeoutMs = 1_800_000;
 
 /** One compiler run over every sample. */
@@ -92,6 +92,7 @@ describe.each(docsFixtureNames)('the samples of %s', (name) => {
     ).toEqual([]);
     expect(run.report.writtenTargets.map(({ target }) => target)).toEqual([
       ...sdkLanguages,
+      'cli',
       'docs',
       'openapi',
     ]);

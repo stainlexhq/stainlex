@@ -32,7 +32,6 @@ export function copyAcmeWorkspace(directory: string, configLines: readonly strin
 
 /**
  * Builds the OpenAPI target through the real target wiring, every SDK target's snippets included.
- * The writer is a preview until task 1568, so `build` does not run it yet.
  *
  * @param inputs - a build's inputs, whose targets are replaced by the OpenAPI target.
  * @param outputPath - where the spec files go.

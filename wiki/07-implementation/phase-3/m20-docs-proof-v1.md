@@ -15,11 +15,10 @@ what is **not** proven.
 The design and the plan are on the planning branch `docs/p3-plans-v2` until it is merged: `m20-docs-design-v1.md`,
 `m20-docs-plan-v1.md` and `m20-docs-plan-tasks-2-v1.md`.
 
-Both targets are still previews: `stainlex build` leaves them out. The end-to-end tests run the real command with one
-line changed as Node loads it (`test/support/preview-targets-shipped.mts`), which goes when the targets ship.
+Task 1568 shipped both targets, so `stainlex build` writes them. The end-to-end tests run that command as it is.
 
 The three real APIs are Swagger Petstore (19 methods), Spotify (12) and Honcho (37), in `test/fixtures/docs/`. Each has
-TypeScript, Python and Go SDKs, the site and the published spec.
+TypeScript, Python and Go SDKs, the command-line tool, the site and the published spec.
 
 ## 1. Criteria to tests
 
@@ -65,24 +64,28 @@ compared with their source by hash. A golden is rewritten with `vitest -u` on `d
 On 2026-12-27 the built command wrote the six outputs twice on Windows. The two lists of hashes were the same, and the
 three `sdk.json` files had the hashes of the goldens, which another code path writes.
 
+`test/fixtures/docs/petstore-v3/twins/` holds what the site prints as Markdown for petstore: every page of a language in one
+file, and `llms.txt`. The hash of the runtime does not say what a changed line does to a page; these do. They are rewritten
+with `vitest -u` on `markdown-golden.spec.ts`.
+
 The version of stainlex in the folder's README is not pinned, as it changes with each release.
 
 ## 3. Not proven
 
 | What | Why | Who closes it |
 |---|---|---|
-| **The end-to-end tests on today's code** | They passed on Linux at `05efdca6c`. Since then came the review fixes of the specs (`414478247`) and the response rows (`54db1601c`), which change the HTTP pages | the next full CI run |
+| **The end-to-end tests on today's code** | They passed on Linux at `05efdca6c`. Since then came the review fixes of the specs (`414478247`) and the response rows (`54db1601c`), which change the HTTP pages. On Windows every file but `m20-snippets-compile` passed again on 2026-12-27, at `3587c8b0f`; that one needs the seeded Go and Python caches | the next full CI run |
 | **The same bytes on Windows and Linux** | CI writes the Linux list of hashes and keeps it as an artefact. Nothing compares it with a Windows list by itself | download the artefact of that run and compare it with `tools/compare-determinism.mjs` |
 | macOS | No test has run there | nobody yet |
-| Samples of the command-line tool | The CLI target is not shipped, so the three APIs do not have it | when the CLI target and this one have both shipped: add `cli` to the fixtures |
+| Samples of the command-line tool | There are none. The three projects have the tool since 2026-12-27 and `build` writes it beside the site, but `sdk.json` holds only its README: SDKJSON has no snippet source and no declaration writer for it, so neither the site nor the published spec shows a command | a task of its own, as the plan's note on task 1570 says |
 | Two methods without a TypeScript or Python sample | Petstore's `pets.upload_image` and Honcho's `workspaces.sessions.messages.upload` upload a file. Go, curl and PowerShell have a sample. The build reports them. The test lists what may be missing, and fails for any other method | open |
 | Hand-written examples and snippets compile | They are the user's text and are never compiled (ruling R36) | nobody: accepted |
 | Search and the language switch in a browser, on Spotify and Honcho | The browser test runs on petstore only, in Chrome or Edge | accepted: the code is the same |
 | Links that the spec's own descriptions hold | A link that starts with `/` leads nowhere on the site. The link test leaves out exactly those (F45, Limits) | nobody: a limit |
-| Installing the site with npm or Yarn, against real packages | The end-to-end tests use pnpm. The other two are unit-tested with a stand-in | open |
+| Installing the site with Yarn, against real packages | The end-to-end tests use pnpm. npm was run by hand on Windows on 2026-12-27, in the final review: `build` installed, built and checked the site. No test repeats it. Yarn is unit-tested with a stand-in | open |
 | The dark theme, and how the pages look | No test looks at a picture | the maintainer, on a built site |
 
 ## 4. Tasks
 
 Tasks 1540 to 1544, 1546 to 1562 and 1564 to 1573 are merged on `feat/p3-integration`; 1545 was dropped from the plan.
-Task 1563 is criterion 6. Task 1568 is this page and, later, the two targets leaving their preview.
+Task 1563 is criterion 6. Task 1568 is this page and the two targets leaving their preview.

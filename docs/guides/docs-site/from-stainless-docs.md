@@ -9,7 +9,7 @@ A site made with the Stainless Docs Platform is an Astro and Starlight project t
 [stainlex docs site](index.md) is one too. So you keep the project, your guides and your domain, and replace only the part
 that draws the API reference. It takes one change to `astro.config.ts` and one to `package.json`.
 
-**The docs site is a preview**, as [the guide](index.md) says. Try the move on a branch.
+Try the move on a branch.
 
 **Where the facts about Stainless come from.** Stainless's own docs pages now redirect to the
 [announcement of its acquisition](https://www.anthropic.com/news/anthropic-acquires-stainless) (checked on 2026-12-26).
@@ -38,12 +38,12 @@ Keep the other targets that are in the file.
 **3. Write the reference:**
 
 ```sh
-npx @stainlex/cli docs
+npx @stainlex/cli build --target docs --skip-tests
 ```
 
 It adds `src/stainlex/` and the starter files you do not have. It keeps your `astro.config.ts`, `package.json`, home page
 and guides, and a `Docs/ScaffoldKept` note names them. A `Docs/DependencyOutdated` warning lists the packages the site
-still needs. The command then exits with code 1, because they are not installed yet.
+still needs. Do not run `stainlex docs` yet: it would start your site with its old config.
 
 **4. Swap the packages.** In the site's folder, remove Stainless's packages. Then add the ones that the warning lists,
 with the versions it gives:
@@ -158,8 +158,8 @@ language, then `resources/<name>/methods/<name>/`. Two things to do:
 - **Search.** Stainless used Algolia when its keys were set, and Pagefind otherwise [S]. stainlex uses Pagefind, and
   Algolia is [a plugin you add](index.md#search).
 - **Hosting on `stldocs.app`** has no counterpart, because stainlex hosts nothing. Choose [a host](hosting.md).
-- **The hosted copy of your spec with code samples**, which Mintlify, ReadMe and others read, will be replaced by a file
-  that you commit or host yourself. stainlex [does not write that file yet](index.md#other-docs-tools).
+- **The hosted copy of your spec with code samples**, which Mintlify, ReadMe and others read, is replaced by a file that you
+  commit or host yourself. `stainlex build` [writes that file](index.md#other-docs-tools).
 
 ## Can I keep Stainless's site and change only the data?
 

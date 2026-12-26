@@ -114,6 +114,16 @@ describe('ProjectCheckService', () => {
     ]);
   });
 
+  it('passes on what the check looked at', async () => {
+    const service = createService(() => 'node');
+    const checkedSummary = 'the site was built and checked';
+    const check: IProjectCheck = {
+      check: () => Promise.resolve({ findings: [], uncheckedReason: null, checkedSummary }),
+    };
+
+    expect(await service.check(request, check, collector)).toMatchObject({ checkedSummary });
+  });
+
   it('fails the target on an Error, and only on an Error', async () => {
     const service = createService(() => 'node');
     const finding = { code: 'Docs/ScaffoldKept', message: 'm', fix: null };

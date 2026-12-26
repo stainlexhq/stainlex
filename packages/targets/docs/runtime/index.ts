@@ -64,7 +64,7 @@ function buildReferenceIntegration(options: IRuntimeDocsOptions): AstroIntegrati
         const collision = findGuideCollision(fileURLToPath(config.srcDir), basePath);
         if (collision !== undefined) {
           throw new Error(
-            `Docs/RouteCollision: ${collision} sits under ${basePath}, where the API reference is served. ` +
+            `Docs/RouteCollision: ${collision} has an address at or under ${basePath}, where the API reference is served. ` +
               'Move it, or set stainlexDocs({ basePath }).',
           );
         }
