@@ -185,15 +185,18 @@ export function describeSharedRequests(
  */
 export function describeUncallableMethods(policy: CallPolicy): string[] {
   const uncallable = policy.allowedMethods
-    .filter(
-      ({ httpMethod, httpPath }) => !policy.mayRun(httpMethod, httpPath.replace(/\{[^}]*\}/g, 'any-value')),
-    )
+    .filter((method) => !isCallable(policy, method))
     .map(({ name }) => name);
   return uncallable.length === 0 ?
       []
     : [
         `Code cannot call these methods although the permissions allow them, because some servers read the request of each as that of a method that is not allowed: ${uncallable.join(', ')}. Allow both methods, or block both.`,
       ];
+}
+
+/** Whether the policy lets a request of the method through, with ordinary values in its path. */
+export function isCallable(policy: CallPolicy, { httpMethod, httpPath }: McpMethod): boolean {
+  return policy.mayRun(httpMethod, httpPath.replace(/\{[^}]*\}/g, 'any-value'));
 }
 
 /** Lists the methods that the permissions allow by their own names, whatever other methods send the same request. */

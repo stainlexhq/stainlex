@@ -175,7 +175,13 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     const paths = files.map(({ path }) => path);
 
     expect(paths).toEqual(
-      expect.arrayContaining(['LICENSE', 'README.md', 'dist/index.js', 'src/docs-index.json']),
+      expect.arrayContaining([
+        'LICENSE',
+        'README.md',
+        'dist/index.js',
+        'src/docs-index.json',
+        'src/endpoint-tools.json',
+      ]),
     );
     expect(paths.filter((path) => /^(?:scripts|build$|tsconfig)/u.test(path))).toEqual([]);
   });

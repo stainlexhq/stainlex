@@ -19,7 +19,8 @@ interface WaitingCall {
 
 /**
  * The places in which submitted code runs. There is a fixed number, because each run is a process of its own that can
- * keep a processor busy and fill hundreds of megabytes.
+ * keep a processor busy and fill hundreds of megabytes. The tools for each method have places of their own, because each
+ * of their calls can keep a long answer in memory.
  *
  * Over HTTP the places are shared between callers: one caller never has the last place, unless there is only one, and a
  * place that comes free goes to the caller who has the fewest.
