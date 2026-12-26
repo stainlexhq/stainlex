@@ -93,13 +93,12 @@ const cases: readonly IImportVerdictCase[] = [
     errors: [],
   },
   {
-    // The spec holds one operation TypeScript cannot write yet, and an MCP key stainlex does not
-    // honour yet: both are true of the spec and the source, and no import could settle them.
+    // The spec holds one operation TypeScript cannot write yet: no import could settle that.
     name: 'fern/annotations',
     source: ImportSource.fern,
     prepare: copyProject('fern/annotations'),
     specOverrides: [],
-    errors: ['Config/NotYetHonoured', 'Unsupported/NotYetWritten'],
+    errors: ['Unsupported/NotYetWritten'],
   },
   {
     // The CLI needs a Go SDK, which the Fern project does not have; adding one is the user's choice.
