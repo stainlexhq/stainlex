@@ -6,6 +6,7 @@ import {
 } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  npmWorkflowNodeVersion,
   packageManagerCommands,
   pinnedCheckoutActionReference,
   pinnedSetupNodeActionReference,
@@ -28,7 +29,7 @@ import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
  * The workflow is shaped from the bot-only `hy-ts publish-npm.yml@22f83f9` and
  * `is-ts publish-npm.yml@3c85fd3` (release workflow observed, §5.2): name `Publish NPM`, run when a
  * release is published and by hand, one `publish` job on `ubuntu-latest` that checks out, sets up
- * Node 20, installs and runs `bash ./bin/publish-npm`. Under OIDC the job holds
+ * Node (20 there, {@link npmWorkflowNodeVersion} here), installs and runs `bash ./bin/publish-npm`. Under OIDC the job holds
  * `contents: read, id-token: write` and passes no token (`hy-ts :15-17`); with a token it passes
  * `NPM_TOKEN` from the secret of that name (`is-ts :42-43`). Actions are pinned by SHA (§6).
  * Stainlex's own, UNCONFIRMED choices:
@@ -138,7 +139,7 @@ ${environment}${permissions}
       - name: Set up Node
         uses: ${pinnedSetupNodeActionReference}
         with:
-          node-version: '20'
+          node-version: '${npmWorkflowNodeVersion}'
 
 ${setupSteps}      - name: Install dependencies
         run: |

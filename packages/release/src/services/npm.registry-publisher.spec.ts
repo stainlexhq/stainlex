@@ -85,7 +85,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
             {
               name: 'Set up Node',
               uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
-              with: { 'node-version': '20' },
+              with: { 'node-version': '24' },
             },
             { name: 'Install pnpm', run: 'npm install --global pnpm' },
             { name: 'Install dependencies', run: 'pnpm install\n' },
@@ -111,7 +111,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
             {
               name: 'Set up Node',
               uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
-              with: { 'node-version': '20' },
+              with: { 'node-version': '24' },
             },
             { name: 'Install dependencies', run: 'yarn install\n' },
             {
