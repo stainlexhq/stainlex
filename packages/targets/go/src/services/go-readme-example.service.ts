@@ -10,6 +10,7 @@ import { goAutoPagingSuffix } from '../constants/go-pagination.constant.js';
 import {
   goExampleItemName,
   goExampleResultName,
+  goExampleStreamName,
   goReadmeBlockSlots,
   goReadmeExampleSections,
   todoContext,
@@ -19,6 +20,7 @@ import {
   toGoSnippetTarget,
   toGoSnippetUncallableNote,
 } from '../constants/go-snippet.constant.js';
+import { renderStreamLoopLines } from '../constants/go-stream-loop.constant.js';
 import { isStreamOnly, streamUnconfiguredEventStream } from '../constants/go-streaming.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoReadmeBlock, type GoReadmeOptionBlock } from '../enums/go-readme-block.enum.js';
@@ -45,7 +47,9 @@ const panicLines: readonly string[] = ['\tif err != nil {', '\t\tpanic(err.Error
  * example assigns to (`assign_to`, else `response` as the usage test, and `result` in the raw
  * response block, where `response` is the `*http.Response`), the item of the pagination loops
  * (`assign_to`, else `item`), and the environment line of the client (L README.md:57-58), which is
- * left out.
+ * left out. A method that only streams (`isStreamOnly`) has no call but `<Method>Streaming`, so Usage and
+ * a snippet loop over its events, the form of the runtime's own doc comment (`ssestream.go`) and of
+ * TypeScript's streaming section; the blocks about one call's result stay left out.
  */
 export class GoReadmeExampleService {
   /**
@@ -115,15 +119,12 @@ export class GoReadmeExampleService {
    * Finds the example a block calls and writes its call.
    *
    * @returns the call, or `null` when no slot the block reads is set, the slot's method cannot be
-   *   called, a path argument or required value cannot be written, or a pagination block's method is
-   *   not paginated.
+   *   called, a path argument or required value cannot be written, a pagination block's method is
+   *   not paginated, or a block other than Usage names a method that only streams.
    */
   private findCallSource(block: GoReadmeBlock, context: IGoSdkContext): IGoReadmeCallSource | null {
     const { goExampleTestService, goTestCallService } = this.parts;
-    const slot = goReadmeBlockSlots[block].find((candidate) =>
-      context.model.readmeExamples.some(({ name }) => name === candidate),
-    );
-    const target = slot === undefined ? null : goExampleTestService.findTarget(slot, context);
+    const target = this.findBlockTarget(block, context);
     if (target === null) {
       return null;
     }
@@ -140,9 +141,32 @@ export class GoReadmeExampleService {
       : null;
   }
 
+  /** The target of the first slot a block reads that is set; `null` for a stream alone but in Usage. */
+  private findBlockTarget(
+    block: GoReadmeBlock,
+    context: IGoSdkContext,
+  ): IGoExampleTestTarget | null {
+    const slot = goReadmeBlockSlots[block].find((candidate) =>
+      context.model.readmeExamples.some(({ name }) => name === candidate),
+    );
+    const target =
+      slot === undefined ? null : this.parts.goExampleTestService.findTarget(slot, context);
+    const isRefusedStream =
+      target !== null && block !== GoReadmeBlock.usage && isStreamOnly(target.method);
+    return isRefusedStream ? null : target;
+  }
+
   /** The program under Usage (L README.md:47-72@0.116.0, H README.md:46-67@8dd4897). */
   private renderUsage(source: IGoReadmeCallSource, context: IGoSdkContext): string[] {
     const { call, target } = source;
+    if (isStreamOnly(target.method)) {
+      const stream = this.parts.goNamingService.toLocalName(
+        target.example.assignTo ?? goExampleStreamName,
+        context.namingContext,
+      );
+      const loop = renderStreamLoopLines(call, stream, this.parts.goTestCallService);
+      return this.renderProgram(source, context, true, loop);
+    }
     const resultName = this.toResultName(target, context);
     const logged = this.parts.goExampleTestService.toResultExpression(
       resultName,
@@ -207,8 +231,8 @@ export class GoReadmeExampleService {
    * @param parts - the method and its values.
    * @param context - the SDK.
    * @returns the snippet without its trailing line end; or, when the method is the client's own or
-   *   only streams, an `Unsupported/ReadmeBlockOmitted` Note, and when a path argument or required
-   *   value cannot be written, one `Test/ValueOmitted` each.
+   *   a stream on v1, which writes none, an `Unsupported/ReadmeBlockOmitted` Note, and when a path
+   *   argument or required value cannot be written, one `Test/ValueOmitted` each.
    */
   renderSnippet(parts: ISnippetParts, context: IGoSdkContext): string | ITargetWarning[] {
     const { located, valueSource } = parts;
@@ -216,21 +240,17 @@ export class GoReadmeExampleService {
       ({ resourcePath }) => resourcePath.join('.') === located.resourcePath.join('.'),
     );
     // Read as the SDK is written: an event stream no `streaming` block names always streams there.
-    const writtenMethod = streamUnconfiguredEventStream(located.method);
-    if (resource === undefined || isStreamOnly(writtenMethod)) {
+    const method = streamUnconfiguredEventStream(located.method);
+    const isWritten = !isStreamOnly(method) || context.namingContext.surface === GoSurface.v2;
+    if (resource === undefined || !isWritten) {
       return [toGoSnippetUncallableNote(parts)];
     }
-    const call = this.parts.goTestCallService.buildCall(
-      resource,
-      located.method,
-      context,
-      valueSource,
-    );
+    const call = this.parts.goTestCallService.buildCall(resource, method, context, valueSource);
     const omissions = [...call.unfilledArguments, ...call.blocking];
     if (omissions.length > 0) {
       return toGoSnippetOmissionWarnings(parts, omissions);
     }
-    const source = { target: toGoSnippetTarget(parts, resource), call };
+    const source = { target: { ...toGoSnippetTarget(parts, resource), method }, call };
     const lines = parts.isPaginated
       ? this.renderProgram(
           source,

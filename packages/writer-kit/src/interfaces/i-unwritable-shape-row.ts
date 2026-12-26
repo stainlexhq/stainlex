@@ -26,4 +26,9 @@ export interface IUnwritableShapeRow {
   owner: string;
   /** What the pinned Stainless SDKs show of it. */
   evidence: ShapeEvidence;
+  /**
+   * Whether the target leaves the shape out with a Warning and is still written, as Stainless does, instead of being
+   * stopped by it. Absent for a shape that stops the target.
+   */
+  isLeftOutWithWarning?: boolean;
 }

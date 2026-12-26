@@ -147,7 +147,11 @@ function stopWithServer(): void {
   process.once('exit', () => {
     runningSandboxes.forEach(killTree);
   });
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+  // Over HTTP the server listens for them itself, and lets running calls end first.
+  const signals = (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).filter(
+    (signal) => process.listenerCount(signal) === 0,
+  );
+  for (const signal of signals) {
     process.once(signal, () => {
       runningSandboxes.forEach(killTree);
       // The listener is gone now, so this ends the process as the signal would have.

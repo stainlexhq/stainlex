@@ -5,6 +5,7 @@ import {
   type IStreamingHandlerModel,
   ParameterLocation,
   PrimitiveKind,
+  ResponseKind,
   type TypeReference,
   StreamFormat,
   StreamingAction,
@@ -188,7 +189,7 @@ export class GoStreamingMethodService {
       errorReturn: `return ${constructor}(nil, err)`,
       destination: '&raw',
       finalReturn: `\treturn ${constructor}(${reader}, err)`,
-      preludeLines: [this.toSwitchLine(streaming)],
+      preludeLines: [this.toSwitchLine(streaming, method)],
       isPaged: false,
     };
   }
@@ -226,11 +227,19 @@ export class GoStreamingMethodService {
 
   /**
    * The line that makes the request stream, after the options merge: the switch set to `true`
-   * (A:message.go:87@80df704), or the stream's `Accept` header prepended (H:build.go:89@8dd4897).
+   * (A:message.go:87@80df704), or the stream's `Accept` header prepended (H:build.go:89@8dd4897): for
+   * JSON Lines, the spec's own media type, since a strict server refuses another with 406.
    */
-  private toSwitchLine({ format, paramDiscriminator }: IMethodStreamingModel): string {
+  private toSwitchLine(
+    { format, paramDiscriminator }: IMethodStreamingModel,
+    { responseKind, responseMediaType }: IMethodModel,
+  ): string {
+    const acceptType =
+      responseKind === ResponseKind.jsonl && responseMediaType !== null
+        ? responseMediaType
+        : goStreamAcceptMediaTypes[format];
     return paramDiscriminator === null
-      ? `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(goStreamAcceptMediaTypes[format])})}, opts...)`
+      ? `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(acceptType)})}, opts...)`
       : `\topts = append(opts, option.WithJSONSet(${toGoStringLiteral(paramDiscriminator)}, true))`;
   }
 

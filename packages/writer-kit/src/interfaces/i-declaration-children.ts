@@ -8,4 +8,6 @@ export interface IDeclarationChildren {
   childrenParentSchema?: string;
   /** The model that declares them; absent when the type is not a model. */
   modelPath?: string;
+  /** The schema that declares them, when it is no model; the HTTP declarations' alone. */
+  schemaPath?: string;
 }

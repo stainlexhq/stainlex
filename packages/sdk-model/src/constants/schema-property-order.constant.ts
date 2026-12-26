@@ -119,7 +119,7 @@ const sortProperties = (properties: readonly IPropertyModel[]): IPropertyModel[]
  * @param type - the type.
  * @returns the type, its objects' properties sorted.
  */
-function sortTypeProperties(type: TypeReference): TypeReference {
+export function sortTypeProperties(type: TypeReference): TypeReference {
   switch (type.kind) {
     case TypeReferenceKind.object:
       return sortObjectProperties(type);
@@ -188,12 +188,6 @@ const sortMethod = (method: IMethodModel): IMethodModel => {
       ),
     ],
     responseType: method.responseType === null ? null : sortTypeProperties(method.responseType),
-    responseEnvelopeType:
-      method.responseEnvelopeType === null ? null : sortTypeProperties(method.responseEnvelopeType),
-    errorResponses: method.errorResponses.map((response) => ({
-      ...response,
-      type: response.type === null ? null : sortTypeProperties(response.type),
-    })),
   };
 };
 

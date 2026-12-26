@@ -30,6 +30,24 @@ describe('CliClientOptionsService (M10 task 799)', () => {
     expect(build()).toMatchSnapshot();
   });
 
+  it("names the flag and the variable for each option the Go SDK's errors name (M10 task 825)", () => {
+    const [option] = model.client.options;
+    if (option === undefined) {
+      throw new Error('the CLI fixture has no client option');
+    }
+    const content = build({
+      options: [
+        { ...option, name: 'token', environmentVariable: null },
+        { ...option, name: 'token_id', environmentVariable: 'ACME_TOKEN_ID' },
+      ],
+    });
+    const longer = content.indexOf('"option.WithTokenID", "--token-id (or ACME_TOKEN_ID)",');
+
+    expect(longer).toBeGreaterThan(0);
+    // The replacer takes the first that fits, so the name another one starts with comes last.
+    expect(content.indexOf('"option.WithToken", "--token",')).toBeGreaterThan(longer);
+  });
+
   it('leaves the X-Stainless headers out when the client omits them', () => {
     expect(build()).toContain('const sendsStainlessHeaders = true\n');
     expect(build({ isStainlessHeadersOmitted: true })).toContain(
@@ -61,7 +79,7 @@ describe('CliClientOptionsService (M10 task 799)', () => {
       ],
     });
 
-    expect(content).toContain('import (\n\t"strconv"\n\n');
+    expect(content).toContain('import (\n\t"strconv"\n\t"strings"\n\n');
     expect(content).toContain('if root.IsSet("region-id") {');
     expect(content).toContain('strconv.FormatInt(root.Int64("region-id"), 10)');
     expect(content).toContain('strconv.FormatBool(root.Bool("is-test"))');

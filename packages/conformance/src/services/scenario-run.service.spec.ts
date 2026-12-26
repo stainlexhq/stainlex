@@ -492,6 +492,42 @@ describe('ScenarioRunService divergence selection (M5 task 401)', () => {
     ]);
   });
 
+  it("a target that wraps another's SDK takes that target's divergence, unless it has its own (M10 task 819)", async () => {
+    const cliContext: IScenarioRunContext = {
+      ...context,
+      target: 'cli',
+      dependencyTargets: ['go'],
+    };
+    const ownDivergence = goDivergence({
+      target: 'cli',
+      editions: ['cli.2025-10-08'],
+      timeoutMs: 1_000,
+    });
+    const inheritingRun = divergentRun();
+    const ownRun = divergentRun();
+
+    const results = await Promise.all([
+      runScenario(inheritingRun, loadedScenario({ divergences: [goDivergence()] }), cliContext),
+      runScenario(
+        ownRun,
+        loadedScenario({ divergences: [goDivergence(), ownDivergence] }),
+        cliContext,
+      ),
+      runScenario(fakeRun(), loadedScenario({ divergences: [goDivergence()] }), {
+        ...context,
+        target: 'cli',
+      }),
+    ]);
+
+    expect(results.map(({ outcome }) => outcome)).toEqual([
+      ScenarioOutcomeKind.divergence,
+      ScenarioOutcomeKind.divergence,
+      ScenarioOutcomeKind.pass,
+    ]);
+    expect(firstRequest(inheritingRun).timeoutMs).toBe(60_000);
+    expect(firstRequest(ownRun).timeoutMs).toBe(1_000);
+  });
+
   it('a target with no registered edition and none written selects no divergence', async () => {
     const loaded = loadedScenario({
       divergences: [goDivergence({ target: 'fake', editions: [] })],

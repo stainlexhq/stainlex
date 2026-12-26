@@ -63,6 +63,11 @@ export interface ICodeRun {
 /** The client of the generated petstore SDK. */
 export interface IPetstoreClient {
   baseURL: string;
+  apiKey: string | null;
+  webhookSecret: string | null;
+  region: string | null;
+  /** Sends a request itself, as code outside the sandbox does. */
+  request: (options: object) => Promise<object>;
   /** Builds a request, with the credentials. */
   buildRequest: (options: object) => Promise<object>;
 }
@@ -106,11 +111,35 @@ export interface ISandboxLimits {
   heapMegabytes: number;
 }
 
+/** An option an HTTP caller set, as far as the tool reads `ClientOption` of `caller.ts`. */
+export interface ICallerOption {
+  name: string;
+  sentHeader: string | null;
+}
+
+/** What learns whether the API refuses a caller's token, as `token-watch.ts` declares it. */
+export interface ITokenWatch {
+  finish: (result: IToolResult) => IToolResult;
+}
+
+/** What gives the tool its client, as `ApiClientSource` of `api-client.ts` does. */
+export interface IClientSource {
+  callerOptions: readonly ICallerOption[];
+  getClient: () => IPetstoreClient;
+}
+
+/** Waits for a place to run code in, as `code-run-places.ts` gives it: nothing when the server is busy. */
+export type TakePlace = (signal: AbortSignal) => Promise<(() => void) | undefined>;
+
+/** Always has a place. */
+export const takeFreePlace: TakePlace = () => Promise.resolve(() => undefined);
+
 /** The compiled modules of the generated server that the specs load. */
 export interface ICodeModules {
   createCodeTool: (
     policy: ICallPolicy,
-    clientSource: { getClient(): IPetstoreClient },
+    clientSource: IClientSource,
+    takePlace: TakePlace,
     parts?: ICodeToolParts,
   ) => ICodeTool;
   runSandbox: (run: ICodeRun, start?: StartProcess) => Promise<ICodeResult>;
@@ -124,8 +153,17 @@ export interface ICodeModules {
   checkDenoVersion: (path: string, readVersion?: () => Promise<string>) => Promise<void>;
   mcpMethods: readonly object[];
   sandboxLimits: ISandboxLimits;
+  /** Gives the client from the environment and what an HTTP caller gave, by the option's name. */
+  ApiClientSource: new (
+    logger: Readonly<Record<string, () => object>>,
+    isDebug: boolean,
+    given?: ReadonlyMap<string, string>,
+    tokenWatch?: ITokenWatch,
+  ) => IClientSource;
+  TokenWatch: new (token: string, askForSignIn: () => boolean) => ITokenWatch;
   ApiClient: new (options?: {
-    defaultHeaders: Readonly<Record<string, string>>;
+    defaultHeaders?: Readonly<Record<string, string>>;
+    region?: string;
   }) => IPetstoreClient;
   clientHeaders: Readonly<Record<string, string>>;
   SecretMask: new () => ISecretMask;
@@ -140,6 +178,7 @@ export interface ICodeModules {
 export function loadCodeModules(serverDirectory: string): ICodeModules {
   const load = createRequire(join(serverDirectory, 'dist/index.js'));
   const names = [
+    'api-client',
     'code-tool',
     'code-tool-runner',
     'code-gate',
@@ -150,6 +189,7 @@ export function loadCodeModules(serverDirectory: string): ICodeModules {
     'code-settings',
     'server-settings',
     'secret-mask',
+    'token-watch',
   ];
   return Object.assign({}, ...names.map((name) => load(`./${name}.js`) as object)) as ICodeModules;
 }

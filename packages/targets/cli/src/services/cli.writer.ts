@@ -17,6 +17,7 @@ import {
   checkWorkspaceFileName,
   renderCheckWorkspace,
 } from '../constants/cli-check-workspace.constant.js';
+import { listCliScriptOutputs } from '../constants/cli-scripts.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import type { ICliWriterParts } from '../interfaces/i-cli-writer-parts.js';
 
@@ -59,6 +60,11 @@ export class CliWriter implements ISdkTargetWriter {
   /** {@inheritDoc ISdkTargetWriter.languageProfile} */
   get languageProfile(): ILanguageProfile {
     return this.parts.cliLanguageProfile;
+  }
+
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} What its `.gitignore` names. */
+  listScriptOutputs(model: ISdkModel): readonly string[] {
+    return listCliScriptOutputs(this.parts.cliWriteContextService.buildContext(model, '').identity);
   }
 
   /** {@inheritDoc ITargetWriter.isSdkJsonNeeded} The CLI reads no SDKJSON. */

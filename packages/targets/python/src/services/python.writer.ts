@@ -24,6 +24,7 @@ import {
   snippetCheckPyrightConfigFileName,
 } from '../constants/snippet-check-pyright-config.constant.js';
 import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
+import { pythonScriptOutputs } from '../constants/python-script-outputs.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
@@ -120,6 +121,11 @@ export class PythonWriter implements ISdkTargetWriter {
             content: buildSnippetCheckPyrightConfig(join(context.sdkPath, 'src')),
           },
         ];
+  }
+
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} The same for every SDK. */
+  listScriptOutputs(): readonly string[] {
+    return pythonScriptOutputs;
   }
 
   /**

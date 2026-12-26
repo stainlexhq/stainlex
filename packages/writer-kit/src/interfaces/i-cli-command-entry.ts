@@ -11,4 +11,9 @@ export interface ICliCommandEntry {
   flags: ICliFlagEntry[];
   /** How the request body reaches the command. */
   bodyInput: CliBodyInput;
+  /**
+   * The body field that would choose a streamed answer, such as `stream`: a command that always streams
+   * has no flag for it (ruling R46). `null` for any other command.
+   */
+  streamArgument: string | null;
 }

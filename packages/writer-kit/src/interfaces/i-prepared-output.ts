@@ -28,6 +28,11 @@ export interface IPreparedOutput {
    * path and `commit` swaps the directory.
    */
   ownedPaths: readonly string[] | null;
+  /**
+   * What the target's own scripts leave in the output path (`ITargetWriter.listScriptOutputs`), which
+   * `commit` replaces rather than refuses; none for a writer with owned paths.
+   */
+  scriptOutputs: readonly string[];
   /** The scaffold files not written because they or an equivalent exist, in path order. */
   keptScaffolds: readonly IKeptScaffold[];
   /**

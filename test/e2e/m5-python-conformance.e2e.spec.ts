@@ -53,7 +53,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 133;
+const scenarioCount = 142;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [

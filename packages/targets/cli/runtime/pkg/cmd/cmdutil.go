@@ -126,6 +126,27 @@ func ShowText(output io.Writer, text string) error {
 	return ignoreClosedReader(writeText(output, strings.TrimSuffix(text, "\n")+"\n"))
 }
 
+// sentTextLimit is the most of a body that is not JSON that is printed, in bytes: an error page of a gateway
+// can be far longer, and only its start says what happened.
+const sentTextLimit = 8 << 10
+
+// ShowSentText prints a body that is not JSON as it was sent, as [ShowText] does. A very long one is cut, with
+// a note.
+func ShowSentText(output io.Writer, body []byte) error {
+	if len(body) == 0 {
+		return nil
+	}
+	if len(body) <= sentTextLimit {
+		return ShowText(output, string(body))
+	}
+	end := sentTextLimit
+	for end > sentTextLimit-utf8.UTFMax && !utf8.RuneStart(body[end]) {
+		end--
+	}
+	return ShowText(output, fmt.Sprintf("%s\n[cut: this body is %d bytes long, and only its first %d are shown]",
+		body[:end], len(body), end))
+}
+
 // limitItems ends a list after maxItems items, without asking for the next one. It keeps the whole list when
 // maxItems is not above 0.
 func limitItems(items iter.Seq2[gjson.Result, error], maxItems int64) iter.Seq2[gjson.Result, error] {

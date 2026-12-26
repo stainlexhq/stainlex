@@ -118,14 +118,19 @@ export class CodeSnippetService {
   }
 
   /**
-   * Whether a method gets a snippet: it is documented and the target writes it.
+   * Whether a method gets a snippet: it is documented and the target writes it, as a call or as a stream
+   * alone. Go lists no stream-only method, since `listWrittenMethods` is what its `api.md` shows.
    *
    * @param method - the method.
    */
   private isSnippetWritten(method: IMethodModel): boolean {
+    const { languageProfile } = this.parts;
+    const isStreamed =
+      !method.excludedTargets.includes(languageProfile.target) &&
+      languageProfile.findWrittenStreaming(method) !== null;
     return (
       method.isDocumented &&
-      this.parts.languageProfile.listWrittenMethods([method]).includes(method)
+      (isStreamed || languageProfile.listWrittenMethods([method]).includes(method))
     );
   }
 

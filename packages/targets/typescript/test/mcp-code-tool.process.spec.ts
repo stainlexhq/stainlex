@@ -6,6 +6,7 @@ import { delimiter, join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type IClientSource,
   type ICodeModules,
   type ICodeResult,
   type ICodeTool,
@@ -13,10 +14,13 @@ import {
   type IDenoSearch,
   type IFakePetstore,
   type IPermissions,
+  type IPetstoreClient,
   type IToolResult,
   loadCodeModules,
   type StartProcess,
   startFakePetstore,
+  takeFreePlace,
+  type TakePlace,
 } from './mcp-code-session.js';
 import { buildPetstoreServer, removePetstoreServer, seededDeno } from './mcp-petstore.js';
 
@@ -36,10 +40,18 @@ let folder: string;
 const done: ICodeResult = { isError: false, value: 'done', log: '', errors: '' };
 
 /** Creates the tool, with its own way to run code unless one is given. */
-function createTool(permissions: IPermissions = {}, parts?: ICodeToolParts): ICodeTool {
+function createTool(
+  permissions: IPermissions = {},
+  parts?: ICodeToolParts,
+  takePlace: TakePlace = takeFreePlace,
+): ICodeTool {
   const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
   const policy = createCallPolicy(mcpMethods, permissions);
-  return createCodeTool(policy, { getClient: () => new ApiClient() }, parts);
+  const clientSource: IClientSource = {
+    callerOptions: [],
+    getClient: () => new ApiClient(),
+  };
+  return createCodeTool(policy, clientSource, takePlace, parts);
 }
 
 function execute(
@@ -59,6 +71,13 @@ function isAlive(pid: number | undefined): boolean {
     return false;
   }
 }
+
+/** A logger that writes nothing. */
+const silentLogger = {
+  child: (): object => silentLogger,
+  debug: (): object => silentLogger,
+  info: (): object => silentLogger,
+};
 
 /** Lowers a limit for one spec. */
 async function withLimits<Result>(
@@ -102,6 +121,70 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
     removePetstoreServer(scratchName);
   });
 
+  describe('the client of an HTTP caller', () => {
+    const createClient = (given?: Readonly<Record<string, string>>): IPetstoreClient => {
+      const options = given === undefined ? undefined : new Map(Object.entries(given));
+      return new modules.ApiClientSource(silentLogger, false, options).getClient();
+    };
+
+    it('has no credential of the server once the caller gives one', () => {
+      expect(createClient({ apiKey: 'sk-caller' })).toMatchObject({
+        apiKey: 'sk-caller',
+        webhookSecret: null,
+        // No credential, so it is still the server's.
+        region: 'eu',
+      });
+      // One of them is enough, and then the rest must come from the caller too.
+      expect(() => createClient({ webhookSecret: 'whsec-caller' })).toThrow(
+        /also needs x-petstore-api-key/u,
+      );
+    });
+
+    it("has the server's when the caller gives none", () => {
+      const callers: ReadonlyArray<Readonly<Record<string, string>> | undefined> = [
+        undefined,
+        {},
+        { region: 'us' },
+      ];
+      for (const given of callers) {
+        expect(createClient(given)).toMatchObject({ apiKey, webhookSecret });
+      }
+      expect(createClient({ region: 'us' }).region).toBe('us');
+    });
+
+    it('keeps the default of an option that the server has no value for', () => {
+      vi.stubEnv('PETSTORE_WEBHOOK_SECRET', '');
+      // Withheld, it would be `null`, and an option of the API that has a default would lose it.
+      expect(createClient({ apiKey: 'sk-caller' })).toMatchObject({ apiKey: 'sk-caller' });
+      expect(createClient({ apiKey: 'sk-caller' }).webhookSecret).not.toBe(webhookSecret);
+    });
+
+    it.each([
+      ['asks for a new sign-in when the API refuses its token', 'sk-caller', 1],
+      ['asks for none when it is another credential', 'sk-other', 0],
+    ])('%s, also in what the client sends itself', async (_, watched, count) => {
+      petstore.answer = (response): void => {
+        response.writeHead(401).end();
+      };
+      const askForSignIn = vi.fn(() => true);
+      const tokenWatch = new modules.TokenWatch(watched, askForSignIn);
+      const given = new Map([['apiKey', 'sk-caller']]);
+      const source = new modules.ApiClientSource(silentLogger, false, given, tokenWatch);
+      const client = source.getClient();
+      await expect(client.request({ method: 'get', path: '/pets' })).rejects.toThrow(/401/u);
+      tokenWatch.finish({ content: [] });
+
+      expect(askForSignIn).toHaveBeenCalledTimes(count);
+    });
+
+    it('names the header to send only over HTTP', () => {
+      vi.stubEnv('PETSTORE_API_KEY', '');
+
+      expect(() => createClient({})).toThrow(/PETSTORE_API_KEY.*x-petstore-api-key/u);
+      expect(() => createClient()).toThrow(/PETSTORE_API_KEY(?!.*x-petstore)/u);
+    });
+  });
+
   describe('before Deno starts', () => {
     it.each([
       ['client.pets.delete("1")', 'client.pets.delete'],
@@ -128,6 +211,26 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
       await execute('async function run(client) { client.pets.deleteAll(); }', { tool });
 
       expect(parts.runSandbox).toHaveBeenCalledOnce();
+    });
+
+    it('says that it is busy when no place comes free, and gives each place back', async () => {
+      const leave = vi.fn();
+      const parts = {
+        resolveDeno: vi.fn(() => Promise.resolve('deno')),
+        runSandbox: vi.fn(() => Promise.resolve(done)),
+      };
+      const busy = createTool({}, parts, () => Promise.resolve(undefined));
+
+      expect(readText(await execute('async function run() {}', { tool: busy }))).toMatch(
+        /busy.*again/u,
+      );
+      expect(parts.resolveDeno).not.toHaveBeenCalled();
+
+      const free = createTool({}, parts, () => Promise.resolve(leave));
+      await execute('async function run() {}', { tool: free });
+      parts.runSandbox.mockRejectedValueOnce(new Error('broken'));
+      await expect(execute('async function run() {}', { tool: free })).rejects.toThrow('broken');
+      expect(leave).toHaveBeenCalledTimes(2);
     });
 
     it('refuses a call without code', async () => {
@@ -157,8 +260,11 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
         isExposed: true,
       };
       const isReadOnly = (permissions: IPermissions): boolean | undefined =>
-        createCodeTool(createCallPolicy([list], permissions), { getClient: () => new ApiClient() })
-          .definition.annotations?.readOnlyHint;
+        createCodeTool(
+          createCallPolicy([list], permissions),
+          { callerOptions: [], getClient: () => new ApiClient() },
+          takeFreePlace,
+        ).definition.annotations?.readOnlyHint;
 
       expect(isReadOnly({})).toBe(false);
       expect(isReadOnly({ allowHttpGets: true })).toBe(true);
@@ -298,6 +404,29 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
           expect.stringMatching(/^--allow-net=127\.0\.0\.1:\d+$/u),
         ]);
       }
+    });
+
+    it('sends what an HTTP caller set in place of its own, and shows the code neither', async () => {
+      const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
+      const clientSource = {
+        callerOptions: [{ name: 'region', sentHeader: 'X-Region' }],
+        getClient: (): IPetstoreClient => new ApiClient({ region: 'of-the-caller' }),
+      };
+      const tool = createCodeTool(createCallPolicy(mcpMethods, {}), clientSource, takeFreePlace);
+      const result = await execute(
+        `async function run(client) {
+          await client.pets.retrieve('1', { headers: { 'x-region': 'of-the-code' } });
+          await client.pets.retrieve('1');
+          return client.region;
+        }`,
+        { tool },
+      );
+
+      expect(readText(result)).toBe('held-by-the-mcp-server');
+      expect(petstore.calls.map(({ headers }) => headers['x-region'])).toEqual([
+        'of-the-caller',
+        'of-the-caller',
+      ]);
     });
 
     it('never shows a credential or a terminal sequence', async () => {

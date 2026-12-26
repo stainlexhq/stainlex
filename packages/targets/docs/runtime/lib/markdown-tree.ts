@@ -11,8 +11,8 @@ import { toCodeSpan, toInlineText, toLinkTarget } from './markdown-text.js';
  * @returns the line, without its bullet.
  */
 function printNode(node: IDeclarationNode, isInput: boolean, isVariant: boolean): string {
-  const { name, typeText, typeHref, deprecationMessage, description, constraints, enumValues } =
-    node;
+  const { name, typeText, typeHref, deprecationMessage, description, constraints } = node;
+  const { enumValues, shownSchema } = node;
   const type = typeText === undefined ? undefined : toCodeSpan(typeText);
   const flags = listNodeFlags(node, isInput, isVariant);
   const details = [
@@ -26,6 +26,9 @@ function printNode(node: IDeclarationNode, isInput: boolean, isVariant: boolean)
     ...(enumValues.length === 0
       ? []
       : [`Values: ${enumValues.map((text) => toCodeSpan(text)).join(', ')}`]),
+    ...(shownSchema === undefined
+      ? []
+      : [`The fields of ${toCodeSpan(shownSchema)} are listed above`]),
   ];
   const head = [
     ...(name === undefined ? [] : [`**${toCodeSpan(name)}**`]),

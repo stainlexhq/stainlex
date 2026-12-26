@@ -2,7 +2,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { ILoadedScenario } from '@stainlex/conformance';
+import {
+  type ILoadedScenario,
+  ScenarioOutcomeKind,
+  TargetExceptionKind,
+} from '@stainlex/conformance';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { type IConformanceDriver, singleConformanceBuildVariants } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -158,6 +163,40 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
     expect(Object.keys(targets).sort()).toEqual(['cli', 'go']);
     expect(targets.go?.output_path.endsWith('/sdk-go')).toBe(true);
     expect(targets.cli?.output_path.endsWith('/sdk')).toBe(true);
+  });
+
+  it('reports notWritten for a cli driver whose dependency go refuses the fixture (M10 task 819)', async () => {
+    const loaded = createLoadedScenario('smoke', 'basic');
+    loaded.scenario.targetExceptions = [
+      { target: 'go', kind: TargetExceptionKind.notWritten, owner: 'F23', reason: 'not pinned' },
+    ];
+    const { parts } = createParts([cliDriver, goDriver]);
+    const toRefusal = (target: string): IDiagnostic => ({
+      code: 'Unsupported/NotYetWritten',
+      severity: DiagnosticSeverity.error,
+      message: 'the shape is written in a later milestone',
+      location: { spec: null, config: null, surface: null },
+      target,
+      fix: null,
+    });
+
+    const report = await new ConformanceRunnerService({
+      ...parts,
+      loadScenarios: (): Promise<ILoadedScenario[]> => Promise.resolve([loaded]),
+      buildWithModel: (): ReturnType<IConformanceRunnerParts['buildWithModel']> =>
+        Promise.resolve({
+          outcome: {
+            ...passingOutcome,
+            isFailing: true,
+            failedTargets: ['go', 'cli'],
+            diagnostics: [toRefusal('go'), toRefusal('cli')],
+          },
+          model,
+        }),
+    }).run({ ...request, scenarioPatterns: ['*'], target: 'cli' });
+
+    expect(report.results.map(({ outcome }) => outcome)).toEqual([ScenarioOutcomeKind.notWritten]);
+    expect(report.isFailing).toBe(false);
   });
 
   it('refuses an unknown dependency variant', async () => {

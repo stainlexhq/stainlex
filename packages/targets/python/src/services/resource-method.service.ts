@@ -1,4 +1,8 @@
-import type { IHeaderEntryModel, IMethodModel } from '@stainlex/sdk-model';
+import {
+  type IHeaderEntryModel,
+  type IMethodModel,
+  resolveNamedJsonMediaType,
+} from '@stainlex/sdk-model';
 
 import { renderHeaderMerge } from '../constants/header-parameters.constant.js';
 import { renderParamsTransforms } from '../constants/params-transform.constant.js';
@@ -102,7 +106,9 @@ export class ResourceMethodService {
    * - its resource's `default_request_options.headers`, merged under every header the method or
    *   the caller sets, so theirs win (`P resources/beta/assistants.py:158,213@5e36cd3`, openai-python
    *   v2.53.0), after the header merge (`A resources/beta/files.py:216-226@40155da`). Several
-   *   headers in one line are UNCONFIRMED.
+   *   headers in one line are UNCONFIRMED;
+   * - the `Content-Type` of a JSON body whose media type is not `application/json`, which the runtime
+   *   would send (`resolveNamedJsonMediaType`), in the same line (UNCONFIRMED: no pinned SDK has one).
    *
    * They come after the path guards and an `Accept` line, and before an upload's body
    * (`UploadBodyService.renderPrelude`; `A resources/beta/files.py:215-226,312-325@40155da`). For
@@ -115,9 +121,11 @@ export class ResourceMethodService {
     { headerArguments }: IResourceMethodParts,
   ): IPythonCodeBlock {
     const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
-    const headers = resourceHeaders.map(
-      ({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`,
-    );
+    const mediaType = resolveNamedJsonMediaType(method);
+    const headers = [
+      ...resourceHeaders,
+      ...(mediaType === null ? [] : [{ name: 'Content-Type', value: mediaType }]),
+    ].map(({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`);
     const merges = headerArguments.map((argument) => renderHeaderMerge(argument));
     return {
       lines: [

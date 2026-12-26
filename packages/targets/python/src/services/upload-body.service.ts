@@ -6,6 +6,7 @@ import {
   PrimitiveKind,
   RequestEncoding,
   ResponseKind,
+  toAcceptMediaType,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -173,8 +174,9 @@ export class UploadBodyService {
     if (!isBinary && method.responseKind !== ResponseKind.text) {
       return null;
     }
-    const acceptMediaType =
-      method.responseMediaType ?? this.refuse(scope, methodRows.responseMediaType);
+    const acceptMediaType = toAcceptMediaType(
+      method.responseMediaType ?? this.refuse(scope, methodRows.responseMediaType),
+    );
     if (!isBinary) {
       const text = { text: 'str', imports: [] };
       return { response: text, castTo: text, acceptMediaType, isBinary };

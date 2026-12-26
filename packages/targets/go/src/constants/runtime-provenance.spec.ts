@@ -46,6 +46,7 @@ const emptySlots = new Map(
     'retry-imports',
     'idempotency-header',
     'escape-html',
+    'log-credentials',
     'security-schemes',
     'oauth-scopes',
     goSseHandlersSlot,

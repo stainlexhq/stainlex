@@ -25,6 +25,8 @@ export interface IDeclarationNode {
   readonly enumValues: readonly string[];
   /** Whether `children` are the variants of a union; they are fields otherwise. */
   readonly isUnion: boolean;
+  /** The schema it is typed by, when the page has shown that schema's fields already; `undefined` otherwise. */
+  readonly shownSchema: string | undefined;
   /** Its fields or variants; empty when it links to a model instead. */
   readonly children: readonly IDeclarationNode[];
 }

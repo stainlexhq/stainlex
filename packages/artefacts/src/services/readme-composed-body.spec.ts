@@ -155,8 +155,6 @@ describe('the README example of a method whose body composes declared models (F3
       sdkJson: null,
       dependencyReleases: new Map(),
     });
-    // The endpoint tests are left out: they give a composed `oneOf` no variant's fields yet.
-    const sources = files.filter(({ path }) => !path.startsWith('tests/api-resources/'));
 
     expect(findings).toEqual([]);
     expect(usage).toMatch(
@@ -164,7 +162,7 @@ describe('the README example of a method whose body composes declared models (F3
     );
     expect(
       compileStrictly(
-        [...sources, { path: 'tests/readme-usage.ts', content: usage }],
+        [...files, { path: 'tests/readme-usage.ts', content: usage }],
         temporaryDirectory,
         'acme',
       ),
@@ -190,7 +188,7 @@ describe('the README example of a method whose body composes declared models (F3
   });
 
   it('takes a file_param naming a composed field for a parameter, so InvalidParameter, never UnknownProperty', async () => {
-    const [, findings] = await buildModel('{ account_id: a1, kind: web, name: Shop }', [
+    const [, findings] = await buildModel('{ account_id: a1, kind: web, name: Shop, iban: GB1 }', [
       'file_uploads: { file_param: name }',
     ]);
 
@@ -198,6 +196,21 @@ describe('the README example of a method whose body composes declared models (F3
       "The README file_uploads example's file_param name is not a file parameter of create: only a top-level parameter whose type is a file is supported, so the README writes no file.",
     ]);
   });
+
+  it.each([
+    ['a composed model', 'iban: GB1', 'name'],
+    ['the closest variant of a composed oneOf', 'name: Shop', 'card_number'],
+  ])(
+    'reports a required field of %s that it leaves out, and drops the example (R-I)',
+    async (_part, given, missing) => {
+      const [model, findings] = await buildModel(`{ account_id: a1, kind: web, ${given} }`);
+
+      expect(findings).toEqual([
+        `The README example gives no ${missing}, which create requires, so the README has no example call.`,
+      ]);
+      expect(model.readmeExamples).toEqual([]);
+    },
+  );
 
   it('still reports a param no composed model declares, and a read-only one, and leaves both out', async () => {
     const [model, findings] = await buildModel(

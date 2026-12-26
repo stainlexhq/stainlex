@@ -109,6 +109,7 @@ export class OwnedOutputService {
         [...new Set([...listedPaths, ...scaffoldPaths])].sort(),
       ),
       ownedPaths: ownedPrefixes,
+      scriptOutputs: [],
       keptScaffolds: selection.keptScaffolds,
       halfWrittenScaffoldPaths,
     };

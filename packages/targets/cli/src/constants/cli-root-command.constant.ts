@@ -1,6 +1,4 @@
-import { toGoStringLiteral } from '@stainlex/target-go/naming';
-
-import type { ICliCredentialNames } from '../interfaces/i-cli-credential-names.js';
+import { type IGoCredentialNames, toGoStringLiteral } from '@stainlex/target-go/naming';
 
 /** The check of `--format` and `--format-error`. */
 export const formatValidatorLines: readonly string[] = [
@@ -20,7 +18,7 @@ export const formatValidatorLines: readonly string[] = [
  * @param names - the names.
  * @returns the variable's lines.
  */
-export const toCredentialLines = ({ headers, queryParams }: ICliCredentialNames): string[] => [
+export const toCredentialLines = ({ headers, queryParams }: IGoCredentialNames): string[] => [
   '// credentials names what the debug log and the error messages leave the values of out.',
   'var credentials = debugmiddleware.Credentials{',
   `\tHeaders:     []string{${headers.map(toGoStringLiteral).join(', ')}},`,
@@ -53,9 +51,9 @@ export const redactionLines: readonly string[] = [
   '}',
   '',
   "// RedactError returns an error's message with the address of a request that failed redacted, as",
-  '// [RedactURL] does.',
+  '// [RedactURL] does, and with the flags in place of the options the Go SDK names.',
   'func RedactError(err error) string {',
-  '\tmessage := err.Error()',
+  '\tmessage := clientFlagNames.Replace(err.Error())',
   '\tvar requestErr *url.Error',
   '\tif !errors.As(err, &requestErr) || requestErr.URL == "" {',
   '\t\treturn message',

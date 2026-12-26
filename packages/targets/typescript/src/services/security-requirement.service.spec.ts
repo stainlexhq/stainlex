@@ -60,7 +60,7 @@ function buildMethod(
     isBodySpread: false,
     requestMediaType: null,
     responseType: null,
-    responseEnvelopeType: null,
+    responseEnvelopePointer: null,
     responseEnvelopeProperty: null,
     isResponseEnvelopePropertyRequired: false,
     responseTypeName: null,
