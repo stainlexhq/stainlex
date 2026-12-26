@@ -14,6 +14,7 @@ import { McpMethodsFileService } from './services/mcp-methods-file.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { McpPackageFilesService } from './services/mcp-package-files.service.js';
 import { McpReadmeService } from './services/mcp-readme.service.js';
+import { McpRegistryFileService } from './services/mcp-registry-file.service.js';
 import { McpRuntimeFilesService } from './services/mcp-runtime-files.service.js';
 import { McpServerFileService } from './services/mcp-server-file.service.js';
 import { McpServerWriterService } from './services/mcp-server-writer.service.js';
@@ -51,8 +52,9 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
   ];
   return new McpServerWriterService(
     [
-      new McpPackageFilesService(sourceFiles),
+      new McpPackageFilesService(sourceFiles, mcpNamingService),
       new McpBundleManifestService(mcpNamingService),
+      new McpRegistryFileService(mcpNamingService),
       createMcpReadmeService(),
       ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
