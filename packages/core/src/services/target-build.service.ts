@@ -388,6 +388,7 @@ export class TargetBuildService {
         isOffline: inputs.isOffline,
         resolveDependencyOutputPath: (dependency) =>
           this.parts.dependencyTargetService.resolveDependencyOutputPath(
+            writer.target,
             dependency,
             inputs.targetOutputPaths,
           ),

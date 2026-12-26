@@ -438,7 +438,8 @@ export class IntegrationService {
       this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
       run.inputs.isOffline,
       run.collector,
-      (dependency) => dependencyTargetService.resolveDependencyOutputPath(dependency, treePaths),
+      (dependency) =>
+        dependencyTargetService.resolveDependencyOutputPath(clone.target, dependency, treePaths),
     );
   }
 

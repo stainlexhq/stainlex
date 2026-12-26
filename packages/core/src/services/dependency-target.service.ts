@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 import type { ITargetOutputPath } from '@stainlex/config';
 import {
   clientResourceName,
@@ -96,18 +98,24 @@ export class DependencyTargetService {
   /**
    * Finds a dependency's output path, for its dependent's check-only configs.
    *
+   * @param target - the target that is checked, for example `cli`.
    * @param dependency - the dependency's target, for example `go`.
    * @param targetOutputPaths - each target's output path.
    * @returns the dependency's output path.
    * @throws MissingOutputPathException when the dependency has none.
+   * @throws DependencyOutputMissingException when nothing is there: no run has built the dependency yet.
    */
   resolveDependencyOutputPath(
+    target: string,
     dependency: string,
     targetOutputPaths: readonly ITargetOutputPath[],
   ): string {
-    const outputPath = targetOutputPaths.find(({ target }) => target === dependency)?.outputPath;
+    const outputPath = targetOutputPaths.find((path) => path.target === dependency)?.outputPath;
     if (outputPath === undefined) {
       throw new MissingOutputPathException(dependency);
+    }
+    if (!existsSync(outputPath)) {
+      throw new DependencyOutputMissingException(target, dependency);
     }
     return outputPath;
   }

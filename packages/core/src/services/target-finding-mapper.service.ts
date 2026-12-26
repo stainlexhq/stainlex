@@ -1,3 +1,4 @@
+import { targetDependencies } from '@stainlex/config';
 import {
   DiagnosticSeverity,
   FixOperationKind,
@@ -209,10 +210,17 @@ export class TargetFindingMapperService {
       (configKeyPath === null ? null : positions.positionOf(configKeyPath)) ??
       positions.positionOf(`targets.${target}`);
     const lintFixHint = skippedMember.isPatchable ? ' (`stainlex lint --fix` does it)' : '';
+    const dependents = sources.enabledTargets.filter((dependent) =>
+      targetDependencies.get(dependent)?.includes(target),
+    );
+    const dependentsHint =
+      dependents.length === 0
+        ? ''
+        : ` The ${dependents.join(', ')} target, which is built on it, leaves it out too.`;
     return {
       code: 'Unsupported/Skipped',
       severity: DiagnosticSeverity.warning,
-      message: `Skipped \`${name}\` in the ${target} SDK: ${reason}. To keep this out of the SDK on purpose, add \`skip: [${target}]\` to the ${kind}${lintFixHint}.`,
+      message: `Skipped \`${name}\` in the ${target} SDK: ${reason}. To keep this out of the SDK on purpose, add \`skip: [${target}]\` to the ${kind}${lintFixHint}.${dependentsHint}`,
       location:
         specPointer === null
           ? { spec: null, config: configLocation, surface: null }
