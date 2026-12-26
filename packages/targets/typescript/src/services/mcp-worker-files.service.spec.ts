@@ -211,4 +211,35 @@ describe('McpWorkerSettingsService (F31, D196, M9 task 759)', () => {
       'warning',
     ]);
   });
+
+  it('reports a flow that leaves another required credential without a value', async () => {
+    const [bearer] = model.client.options;
+    if (bearer === undefined) {
+      throw new Error('the model has an option');
+    }
+    const withSecond = (parts: Partial<typeof bearer>): ISdkModel => {
+      const second = {
+        ...bearer,
+        name: 'partner_key',
+        environmentVariable: 'ACME_PARTNER_KEY',
+        securitySchemeName: 'PartnerKey',
+        ...parts,
+      };
+      const client = { ...model.client, options: [bearer, second] };
+      return withServer({ ...model, client }, { oauthAuthorizationFlow });
+    };
+    const required = withSecond({});
+    const [warning] = typeScriptWriter
+      .inspect(required)
+      .warnings.filter(({ code }) => code === 'MCP/OAuthFlowUnusable');
+
+    expect(warning?.severity).toBe('error');
+    expect(warning?.description).toContain('partner_key');
+    // The Worker asks for both instead.
+    const entry = (await writeWorker(required)).get('src/index.ts') ?? '';
+    expect(entry).toContain('authorizationFlow: null');
+    expect(entry).toContain("key: 'partnerKey'");
+    expect(listFlowFindings(withSecond({ isRequired: false }))).toEqual([]);
+    expect(listFlowFindings(withSecond({ defaultValue: 'none' }))).toEqual([]);
+  });
 });

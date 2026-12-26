@@ -65,7 +65,7 @@ export class McpWorkerSettingsService implements IMcpWarningFinder {
     model: ISdkModel,
   ): IMcpWorkerAuthorizationFlow | null {
     const { authorizationUrl = null, tokenUrl = null, scopes = [] } = oauthAuthorizationFlow ?? {};
-    const option = this.mcpCallerSettingsService.findAuthorizationOptions(model).bearer;
+    const option = this.findFlowOption(model);
     return this.isSecure(authorizationUrl) && this.isSecure(tokenUrl) && option !== null
       ? { authorizationUrl, tokenUrl, scopes, option }
       : null;
@@ -94,15 +94,42 @@ export class McpWorkerSettingsService implements IMcpWarningFinder {
       ];
     }
     return this.findAuthorizationFlow(mcpServer, model) === null
-      ? [
-          this.createWarning(
-            DiagnosticSeverity.error,
-            this.mcpCallerSettingsService.findAuthorizationOptions(model).bearer === null
-              ? 'With oauth_authorization_flow a user signs in for a bearer token, but no security scheme of this API takes one from a caller. Add an HTTP bearer scheme, or take oauth_authorization_flow out: the Worker then asks for the credentials of the API.'
-              : 'oauth_authorization_flow needs both authorization_url and token_url, each an https URL. Add them, or take oauth_authorization_flow out: the Worker then asks for the credentials of the API.',
-          ),
-        ]
+      ? [this.createWarning(DiagnosticSeverity.error, this.describeUnusableFlow(model))]
       : [];
+  }
+
+  /** Finds the option that the token of a flow fills, when the client needs no other credential. */
+  private findFlowOption(model: ISdkModel): string | null {
+    const { bearer } = this.mcpCallerSettingsService.findAuthorizationOptions(model);
+    return bearer !== null && this.listOtherCredentials(model, bearer).length === 0 ? bearer : null;
+  }
+
+  /** Says why the flow of a generated Worker cannot work, and what to do. */
+  private describeUnusableFlow(model: ISdkModel): string {
+    const remedy =
+      'or take oauth_authorization_flow out: the Worker then asks for the credentials of the API.';
+    const { bearer } = this.mcpCallerSettingsService.findAuthorizationOptions(model);
+    if (bearer === null) {
+      return `With oauth_authorization_flow a user signs in for a bearer token, but no security scheme of this API takes one from a caller. Add an HTTP bearer scheme, ${remedy}`;
+    }
+    const others = this.listOtherCredentials(model, bearer);
+    return others.length > 0
+      ? `With oauth_authorization_flow a user signs in for a bearer token alone, but the client also needs ${others.join(' and ')}, so every call would fail. Make that optional or give it a default, ${remedy}`
+      : `oauth_authorization_flow needs both authorization_url and token_url, each an https URL. Add them, ${remedy}`;
+  }
+
+  /** Lists the credentials, as the config names them, that a client needs besides the token of the flow. */
+  private listOtherCredentials({ client, casing }: ISdkModel, bearer: string): readonly string[] {
+    return client.options
+      .filter(
+        (option) =>
+          option.credentialRole !== null &&
+          option.serverVariable === null &&
+          option.isRequired &&
+          option.defaultValue === null &&
+          this.typeScriptNamingService.toOptionName(option, casing) !== bearer,
+      )
+      .map(({ name }) => name);
   }
 
   private isSecure(url: string | null): url is string {
