@@ -16,11 +16,11 @@ import {
   checkEnvironmentOfflineHint,
 } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
-import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckWorkspaceParts } from '../interfaces/i-check-workspace-parts.js';
 import type { ICheckWorkspaceRun } from '../interfaces/i-check-workspace-run.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import { installNpmPackages } from './install-npm-packages.function.js';
+import { toUncheckedCause } from './unchecked-cause.function.js';
 
 /** The folder, under the stainlex cache directory, with one install for each set of packages. */
 const workspacePackagesFolder = 'check-packages';
@@ -36,8 +36,8 @@ const workspacePackagesFolder = 'check-packages';
  * - **A finding never holds the SDK back.** A command that fails is an Error, so the build exits `1`, and the SDK is
  *   written, as for a README block: it passed its own checks, and until 0.4 a config with `mcp_server` had its SDK
  *   written (R92).
- * - Packages that cannot be had (no npm, a failed install, or a cold cache under `--offline`) are a Warning, and the
- *   package is written unchecked. A cold cache is no Error here, unlike Python's, because the SDK itself was checked.
+ * - A check that cannot run is a Warning, and the package is written unchecked: no npm, a failed install, a cold cache
+ *   under `--offline`, or a cache folder that cannot be written (R93). A cold cache is no Error here, unlike Python's, because the SDK itself was checked.
  */
 export class CheckWorkspaceService {
   /**
@@ -60,48 +60,42 @@ export class CheckWorkspaceService {
     if (workspace === undefined || request.isWorkspaceCheckSkipped === true) {
       return;
     }
-    const packagesDirectory = await this.preparePackages(request, workspace, collector);
-    if (packagesDirectory === null) {
-      return;
+    try {
+      await this.runInWorkspace(request, workspace, commands, collector);
+    } catch (error) {
+      const { target } = request.selectedTarget.writer;
+      const { code, reason } = toUncheckedCause(error);
+      collector.add({
+        code,
+        severity: DiagnosticSeverity.warning,
+        message: `The ${workspace.subject} of the ${target} SDK was written but not checked: ${reason}`,
+        location: { spec: null, config: null, surface: null },
+        target,
+        fix: null,
+      });
     }
+  }
+
+  /**
+   * Finds or installs the packages, fills a new folder below them and runs the commands there.
+   *
+   * @throws ToolchainNotFoundException when npm is not found.
+   * @throws CheckEnvironmentUnavailableException when the packages could not be had.
+   * @throws the file system's error when a folder or a copy could not be written.
+   */
+  private async runInWorkspace(
+    request: ITargetCheckRequest,
+    workspace: ICheckWorkspace,
+    commands: readonly ITargetCheckCommand[],
+    collector: DiagnosticCollector,
+  ): Promise<void> {
+    const packagesDirectory = await this.ensurePackages(workspace.packages, request.isOffline);
     const directory = await mkdtemp(join(packagesDirectory, 'run-'));
     try {
       await this.fillWorkspace(directory, request.sdkPath, workspace);
       await this.runCommands(request, { directory, packagesDirectory }, commands, collector);
     } finally {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined);
-    }
-  }
-
-  /**
-   * Finds the workspace's packages in the cache, installing them online when they are not there.
-   *
-   * @returns the folder that holds their `node_modules`, or `null` when they could not be had, which is reported.
-   */
-  private async preparePackages(
-    { selectedTarget, isOffline }: ITargetCheckRequest,
-    { subject, packages }: ICheckWorkspace,
-    collector: DiagnosticCollector,
-  ): Promise<string | null> {
-    try {
-      return await this.ensurePackages(packages, isOffline);
-    } catch (error) {
-      if (
-        !(error instanceof CheckEnvironmentUnavailableException) &&
-        !(error instanceof ToolchainNotFoundException)
-      ) {
-        throw error;
-      }
-      const { target } = selectedTarget.writer;
-      collector.add({
-        code: error.diagnosticCode,
-        severity: DiagnosticSeverity.warning,
-        message: `The ${subject} of the ${target} SDK was written but not checked: ${error.message}`,
-        location: { spec: null, config: null, surface: null },
-        target,
-        fix: null,
-      });
-      return null;
     }
   }
 

@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
+import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
@@ -43,6 +44,7 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
   let started: IStartedCommand[];
   let installExitCode: number;
   let failingCommand: string | null;
+  let missingCommand: string | null;
   let hasNpm: boolean;
 
   beforeEach(() => {
@@ -56,6 +58,7 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
     started = [];
     installExitCode = 0;
     failingCommand = null;
+    missingCommand = null;
     hasNpm = true;
   });
 
@@ -85,7 +88,7 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
   function check(
     options: Partial<ITargetCheckRequest> = {},
     commands: readonly ITargetCheckCommand[] = [sdkCommand, ...workspaceCommands],
-  ): Promise<void> {
+  ): Promise<string | null> {
     const writer: ITargetWriter = {
       target: 'typescript',
       releaseState: TargetReleaseState.shipped,
@@ -99,12 +102,20 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
       checkCommandRunnerService: {
         runStepCommand: (request, { command }): Promise<boolean> => {
           started.push({ command, request, files: readdirSync(request.workingDirectory).sort() });
-          return Promise.resolve(command !== failingCommand);
+          return command === missingCommand
+            ? Promise.reject(new CheckCommandUnavailableException('typescript', 'no such file'))
+            : Promise.resolve(command !== failingCommand);
         },
       },
       processRunner: {
         run: (request): Promise<IChildProcessOutcome> => {
           installs.push(request);
+          if (installExitCode === 0) {
+            for (const name of ['zod', '@acme/tool']) {
+              mkdirSync(join(request.cwd, 'node_modules', name), { recursive: true });
+              writeFileSync(join(request.cwd, 'node_modules', name, 'package.json'), '{}');
+            }
+          }
           return Promise.resolve({
             exitCode: installExitCode,
             signal: null,
@@ -215,6 +226,24 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
     await check();
 
     expect(listFindings()).toEqual([['Toolchain/NotFound', 'warning']]);
+  });
+
+  it('warns when the cache folder cannot be created, and names it (R93)', async () => {
+    writeFileSync(cacheDirectory, 'a file, not a folder');
+    await check();
+
+    expect(started).toEqual([]);
+    expect(listFindings()).toEqual([['Toolchain/EnvironmentUnavailable', 'warning']]);
+    expect(collector.list()[0]?.message).toContain('was written but not checked');
+    expect(collector.list()[0]?.message).toContain(cacheDirectory);
+  });
+
+  it('warns when the package cannot be copied into the run folder (R93)', async () => {
+    rmSync(join(sdkPath, 'packages/server'), { recursive: true });
+    await check();
+
+    expect(started).toEqual([]);
+    expect(listFindings()).toEqual([['Toolchain/EnvironmentUnavailable', 'warning']]);
   });
 
   it('does nothing for a target without a workspace, or when the check is skipped', async () => {
