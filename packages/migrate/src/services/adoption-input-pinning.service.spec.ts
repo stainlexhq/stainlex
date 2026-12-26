@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
 import { StainlessFileScanService } from '@stainlex/config';
 import { GitRepositoryService } from '@stainlex/repo';
-import { YamlEditService } from '@stainlex/source-positions';
+import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
@@ -22,6 +22,7 @@ import { AdoptionInputPinningService } from './adoption-input-pinning.service.js
 import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
 import { MigrationRewriteService } from './migration-rewrite.service.js';
+import { NewTargetSetupService } from './new-target-setup.service.js';
 import { PreMigrationConfigService } from './pre-migration-config.service.js';
 import { StainlessConfigDerivationService } from './stainless-config-derivation.service.js';
 
@@ -35,6 +36,7 @@ const datePairingService = new AdoptionDatePairingService({ gitRepositoryService
 const stainlessConfigDerivationService = new StainlessConfigDerivationService(
   new MigrationRewriteService(new YamlEditService()),
   new StainlessFileScanService(),
+  new NewTargetSetupService(new YamlSourceService(), new YamlEditService()),
 );
 const service = new AdoptionInputPinningService({
   adoptionDatePairingService: datePairingService,

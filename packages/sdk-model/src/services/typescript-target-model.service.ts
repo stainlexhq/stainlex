@@ -7,6 +7,8 @@ import {
   type IMcpServerConfig,
   type IMcpServerPublishConfig,
   type IStainlessConfig,
+  resolveProductionRepo,
+  resolveRepositorySlug,
 } from '@stainlex/config';
 
 import { mcpServerPackageDirectory } from '../constants/target-package-directory.constant.js';
@@ -58,6 +60,9 @@ export class TypeScriptTargetModelService {
         typescript.options?.mcp_server,
         typescript.package_name ?? '',
         config.codeflow ?? {},
+      ),
+      repositorySlug: resolveRepositorySlug(
+        resolveProductionRepo(typescript.production_repo, config.organization.github_org),
       ),
     };
   }

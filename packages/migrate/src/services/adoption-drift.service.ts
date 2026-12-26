@@ -218,7 +218,10 @@ export class AdoptionDriftService {
     const { target } = request;
     const reader = this.parts.readers.find((candidate) => candidate.target === target);
     if (reader === undefined) {
-      this.raiseUnreadable(request, `no surface reader serves the ${target} target`);
+      this.raiseUnreadable(
+        request,
+        `stainlex cannot read the public surface of the ${target} target yet, so it cannot adopt its repository`,
+      );
       return null;
     }
     try {

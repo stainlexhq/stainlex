@@ -14,6 +14,8 @@ import {
   codeToolDescription,
   describeSettingsHeaders,
   docsToolDescription,
+  endpointToolsLimitStatement,
+  endpointToolsStatement,
   examplePublicUrlOption,
   mcpReadmeSectionPlan,
   oauthResourceStatement,
@@ -22,6 +24,7 @@ import {
   remoteFlagsStatement,
   remoteIntroduction,
   unsignedCallerStatement,
+  workerStatement,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
@@ -39,8 +42,7 @@ import { toShellWord } from './to-shell-word.function.js';
  * @remarks
  * The first section is one text to copy for each client. Every name, header and description that comes from the
  * API is escaped for where it lands: a code span or an escaped cell in Markdown, JSON or a percent-encoded link in
- * the install lines. The section for the Cloudflare Worker is a slot in `mcpReadmeSectionPlan` that writes nothing until
- * its task (759) does.
+ * the install lines.
  */
 export class McpReadmeService implements IMcpServerFileBuilder {
   /**
@@ -95,7 +97,8 @@ export class McpReadmeService implements IMcpServerFileBuilder {
           request.mcpServer.docker,
           this.mcpNamingService.listSettings(request.model.client),
         ),
-      [McpReadmeSectionKind.cloudflareWorker]: () => null,
+      [McpReadmeSectionKind.cloudflareWorker]: () =>
+        request.mcpServer.isCloudflareWorkerGenerated ? workerStatement : null,
       [McpReadmeSectionKind.publicDeployment]: () =>
         request.mcpServer.oauthAuthorizationFlow !== null
           ? null
@@ -131,15 +134,18 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     ].join('\n\n');
   }
 
-  /** Writes what the server's tools do, for the tools that are on. */
-  private buildTools({ mcpServer }: IMcpServerFileRequest): string | null {
+  /** Writes what the server's tools do, for the tools that are on, and how to get one for each method. */
+  private buildTools({ mcpServer }: IMcpServerFileRequest): string {
     const tools = [
       ...(mcpServer.isDocsToolEnabled ? [docsToolDescription] : []),
       ...(mcpServer.isCodeToolEnabled ? [codeToolDescription] : []),
     ];
-    return tools.length === 0
-      ? null
-      : `## What it does\n\n${tools.map((tool) => `- ${tool}`).join('\n')}`;
+    return [
+      '## What it does',
+      ...(tools.length === 0 ? [] : [tools.map((tool) => `- ${tool}`).join('\n')]),
+      endpointToolsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [endpointToolsLimitStatement] : []),
+    ].join('\n\n');
   }
 
   /** Writes running the server over HTTP, with one header for each credential option. */

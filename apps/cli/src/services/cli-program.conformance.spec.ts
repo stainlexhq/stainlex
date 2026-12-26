@@ -149,7 +149,7 @@ describe('stainlex conformance', () => {
     expect(stdout).toBe(
       [
         ...auditedContractRows.map((row) => `PASS ${row}/${row}-1`),
-        '12 passed, 0 failed; rows covered 12/12',
+        '13 passed, 0 failed; rows covered 13/13',
         '',
       ].join('\n'),
     );
@@ -182,7 +182,7 @@ describe('stainlex conformance', () => {
         isOffline: false,
       },
     ]);
-    expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/12\n');
+    expect(stdout).toBe('PASS retries/backoff\n1 passed, 0 failed; rows covered 1/13\n');
   });
 
   it('a scenario re-run after an event-loop stall says so on its verdict line', async () => {
@@ -201,7 +201,7 @@ describe('stainlex conformance', () => {
     );
 
     expect(stdout).toBe(
-      'PASS retries/backoff (re-run 1 after an event-loop stall)\n1 passed, 0 failed; rows covered 1/12\n',
+      'PASS retries/backoff (re-run 1 after an event-loop stall)\n1 passed, 0 failed; rows covered 1/13\n',
     );
   });
 
@@ -377,7 +377,7 @@ describe('stainlex conformance', () => {
         'FAIL errors/not-found',
         '  the status was 500, expected 404',
         '  no error class was thrown',
-        '1 passed, 1 failed; rows covered 1/12',
+        '1 passed, 1 failed; rows covered 1/13',
         '',
       ].join('\n'),
     );
@@ -392,7 +392,7 @@ describe('stainlex conformance', () => {
 
     expect(pretty.exitCode).toBe(ExitCode.failed);
     expect(pretty.stdout).toContain(
-      'UNCOVERED webhooks\n11 passed, 0 failed; rows covered 11/12\n',
+      'UNCOVERED webhooks\n12 passed, 0 failed; rows covered 12/13\n',
     );
     expect(json.exitCode).toBe(ExitCode.failed);
     expect(JSON.parse(json.stdout)).toMatchObject({
@@ -472,7 +472,7 @@ describe('stainlex conformance', () => {
         'NOT-WRITTEN webhooks/signed',
         'EXCEPTED client',
         'EXCEPTED webhooks',
-        '2 passed, 0 failed, 2 excepted; rows covered 2/12',
+        '2 passed, 0 failed, 2 excepted; rows covered 2/13',
         '',
       ].join('\n'),
     );

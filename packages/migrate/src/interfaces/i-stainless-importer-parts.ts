@@ -1,3 +1,4 @@
+import type { NewTargetSetupService } from '../services/new-target-setup.service.js';
 import type { StainlessFileScanService } from '@stainlex/config';
 
 import type { StainlessConfigDerivationService } from '../services/stainless-config-derivation.service.js';
@@ -17,6 +18,8 @@ export interface IStainlessImporterParts {
   stainlessConfigDerivationService: StainlessConfigDerivationService;
   /** Plans `.stainlex/workspace.json`. */
   stainlessWorkspaceRewriteService: StainlessWorkspaceRewriteService;
+  /** Skips a CLI that cannot be built, and finds the new targets with no output path (R92). */
+  newTargetSetupService: NewTargetSetupService;
   /** Lists the steps left to the user. */
   stainlessImportChecklistService: StainlessImportChecklistService;
 }

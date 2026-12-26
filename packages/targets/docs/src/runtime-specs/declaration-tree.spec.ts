@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { IDocsDeclaration } from '../../runtime/interfaces/i-docs-sdk-json.js';
 import type { IDeclarationNode } from '../../runtime/interfaces/i-declaration-node.js';
-import { buildDeclarationNodes } from '../../runtime/lib/declaration-tree.js';
+import { buildDeclarationNodes, listNodeFlags } from '../../runtime/lib/declaration-tree.js';
 import { printDeclarationTree } from '../../runtime/lib/markdown-tree.js';
 
 const petModel = '(resource) pets > (model) pet';
@@ -46,6 +46,28 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
   union: { ident: 'Animal', childrenParentSchema: 'union', children: ['parent', 'owner'] },
   problem: { typeText: 'Problem', schemaPath: '(schema) Problem', children: ['code', 'cause'] },
   code: { ident: 'code', typeText: 'string' },
+  form: {
+    ident: 'body',
+    typeText: 'any',
+    optional: false,
+    mediaType: 'application/x-www-form-urlencoded',
+    docstring: 'Not described.',
+  },
+  serverSet: { ident: 'id', typeText: 'string', optional: false, readOnly: true },
+  callerSet: { ident: 'password', typeText: 'string', optional: false, writeOnly: true },
+  limit: { ident: 'limit', constraints: { default: '20' }, defaultJson: '"20"' },
+  cursor: { ident: 'cursor', constraints: { default: '' }, defaultJson: '""' },
+  tags: {
+    ident: 'tags',
+    constraints: { default: '["new"]' },
+    parameterStyle: 'style: form, explode: false',
+  },
+  accepted: { typeText: 'no body', status: '202' },
+  offer: {
+    typeText: 'Offer',
+    mediaType: 'application/json',
+    otherMediaTypes: ['application/xml', 'text/csv'],
+  },
   cause: {
     ident: 'cause',
     typeText: 'Problem',
@@ -125,6 +147,42 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
         '  - **`code`** `string`',
         '  - **`cause`** `Problem`: The fields of `Problem` are listed above',
       ].join('\n'),
+    );
+  });
+
+  it('carries the media type and the status, and prints them', () => {
+    const nodes = build('form', 'accepted');
+    expect(nodes).toMatchObject([
+      { mediaType: 'application/x-www-form-urlencoded', status: undefined },
+      { mediaType: undefined, status: '202' },
+    ]);
+    expect(printDeclarationTree(nodes, true).split('\n')).toEqual([
+      '- **`body`** `any` (required): Media type `application/x-www-form-urlencoded` · Not described.',
+      '- `no body` (required): Status `202`',
+    ]);
+  });
+
+  it('names the other media types a body can be sent as', () => {
+    expect(printDeclarationTree(build('offer'), false)).toBe(
+      '- `Offer`: Media type `application/json` or `application/xml` or `text/csv`',
+    );
+  });
+
+  it('does not ask for a field only the server sets', () => {
+    const [serverSet, callerSet] = build('serverSet', 'callerSet');
+    expect(serverSet && listNodeFlags(serverSet, true, false)).toEqual(['read-only']);
+    expect(callerSet && listNodeFlags(callerSet, true, false)).toEqual(['required', 'write-only']);
+  });
+
+  it('puts a string default in quotes, and says how a list is written', () => {
+    const nodes = build('limit', 'cursor', 'tags');
+    expect(nodes.flatMap(({ constraints }) => constraints)).toEqual([
+      'default: "20"',
+      'default: ""',
+      'default: ["new"]',
+    ]);
+    expect(printDeclarationTree(nodes.slice(2), false)).toBe(
+      '- **`tags`**: Written with `style: form, explode: false` · Constraints: `default: ["new"]`',
     );
   });
 

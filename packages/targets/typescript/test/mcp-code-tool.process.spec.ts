@@ -94,33 +94,8 @@ async function withLimits<Result>(
   }
 }
 
-describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
-  beforeAll(async () => {
-    modules = loadCodeModules(await buildPetstoreServer(scratchName));
-    petstore = await startFakePetstore();
-    folder = mkdtempSync(join(tmpdir(), 'stainlex deno é '));
-  }, 300_000);
-
-  beforeEach(() => {
-    vi.stubEnv('PETSTORE_API_KEY', apiKey);
-    vi.stubEnv('PETSTORE_WEBHOOK_SECRET', webhookSecret);
-    vi.stubEnv('PETSTORE_BASE_URL', petstore.url);
-    vi.stubEnv('PETSTORE_REGION', 'eu');
-    vi.stubEnv('DENO_PATH', seededDeno);
-    petstore.calls.length = 0;
-    petstore.answer = null;
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  afterAll(async () => {
-    await petstore.close();
-    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
-    removePetstoreServer(scratchName);
-  });
-
+/** The tests of the API client that a caller over HTTP gets. */
+function describeHttpCallerClient(): void {
   describe('the client of an HTTP caller', () => {
     const createClient = (given?: Readonly<Record<string, string>>): IPetstoreClient => {
       const options = given === undefined ? undefined : new Map(Object.entries(given));
@@ -183,7 +158,59 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
       expect(() => createClient({})).toThrow(/PETSTORE_API_KEY.*x-petstore-api-key/u);
       expect(() => createClient()).toThrow(/PETSTORE_API_KEY(?!.*x-petstore)/u);
     });
+
+    it('sends a user who signed in on a page back to it, and names no header', () => {
+      const createForPage = (given: Readonly<Record<string, string>>): IPetstoreClient => {
+        const options = new Map(Object.entries(given));
+        return new modules.ApiClientSource(
+          silentLogger,
+          false,
+          options,
+          undefined,
+          'page',
+        ).getClient();
+      };
+
+      // The operator has set one, which a user who signs in does not get.
+      expect(() => createForPage({ webhookSecret: 'whsec-caller' })).toThrow(
+        /needs apiKey.*[Ss]ign in again(?!.*(?:header|x-petstore))/u,
+      );
+      vi.stubEnv('PETSTORE_API_KEY', '');
+      expect(() => createForPage({})).toThrow(
+        /needs apiKey.*[Ss]ign in again(?!.*(?:header|x-petstore|whoever))/u,
+      );
+    });
   });
+}
+
+describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
+  beforeAll(async () => {
+    modules = loadCodeModules(await buildPetstoreServer(scratchName));
+    petstore = await startFakePetstore();
+    folder = mkdtempSync(join(tmpdir(), 'stainlex deno é '));
+  }, 300_000);
+
+  beforeEach(() => {
+    vi.stubEnv('PETSTORE_API_KEY', apiKey);
+    vi.stubEnv('PETSTORE_WEBHOOK_SECRET', webhookSecret);
+    vi.stubEnv('PETSTORE_BASE_URL', petstore.url);
+    vi.stubEnv('PETSTORE_REGION', 'eu');
+    vi.stubEnv('DENO_PATH', seededDeno);
+    petstore.calls.length = 0;
+    petstore.answer = null;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  afterAll(async () => {
+    await petstore.close();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    removePetstoreServer(scratchName);
+  });
+
+  describeHttpCallerClient();
 
   describe('before Deno starts', () => {
     it.each([

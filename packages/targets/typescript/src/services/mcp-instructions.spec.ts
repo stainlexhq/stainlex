@@ -20,6 +20,7 @@ const read = (source: Partial<InstructionsSource> = {}): Promise<string> =>
   readInstructions({
     apiName: 'Acme',
     toolKinds: ['code', 'docs'],
+    hasEndpointTools: false,
     canCallMethods: true,
     requestLimitSeconds: 30,
     runLimitSeconds: 300,
@@ -29,6 +30,15 @@ const read = (source: Partial<InstructionsSource> = {}): Promise<string> =>
   });
 
 describe("the generated MCP server's instructions", () => {
+  it('says what the tools for each method answer, with the code tool or alone', async () => {
+    expect(await read({ hasEndpointTools: true })).toContain('Each other tool calls one method');
+    const alone = await read({ hasEndpointTools: true, toolKinds: [] });
+    expect(alone).toMatch(
+      /^This server lets you use the Acme API\.[^]*Each tool calls one method/u,
+    );
+    expect(await read()).not.toContain('calls one method');
+  });
+
   it('names both limits', async () => {
     const text = await read();
 

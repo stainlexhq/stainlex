@@ -159,6 +159,7 @@ export interface ICodeModules {
     isDebug: boolean,
     given?: ReadonlyMap<string, string>,
     tokenWatch?: ITokenWatch,
+    credentialPlace?: 'headers' | 'page',
   ) => IClientSource;
   TokenWatch: new (token: string, askForSignIn: () => boolean) => ITokenWatch;
   ApiClient: new (options?: {

@@ -21,7 +21,8 @@ export interface IConformanceReport {
   /**
    * The audited contract rows whose every scenario is excepted for the target (`notApplicable` or
    * `notWritten`), in `ContractRow` order (M5 task 401). They are not uncovered and do not fail the
-   * run; the lane proof lists them. Always empty on a run filtered by `--scenario`.
+   * run; the lane proof lists them. Always empty on a run filtered by `--scenario`,
+   * and on one that covers no row, whose rows are all uncovered.
    */
   exceptedRows: ContractRow[];
   /** Whether any result is `fail`, or any row is uncovered. */

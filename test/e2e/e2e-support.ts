@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  ContractRow,
   EnvService,
   type IChildProcessOutcome,
+  type IConformanceReport,
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { Ajv } from 'ajv';
@@ -20,6 +22,10 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/test-support/typescript-compile.spec-support.js';
+import {
+  resolveFrozenCacheEnvironment,
+  resolveReleaseAgeEnvironment,
+} from '../../tools/lib/seed-release-age.mjs';
 import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { listFiles } from '../support/tree-manifest.mts';
 
@@ -142,13 +148,36 @@ export interface IGeneratedScriptOptions {
 }
 
 /**
+ * Leaves the generated MCP server's row out of a report, for the suites of the other targets: none of them runs
+ * one (`addMcpRowExceptions`, M9 task 762).
+ *
+ * @param report - the report of an unfiltered run.
+ * @returns the report with the results and the excepted rows of every other row.
+ */
+export function withoutMcpRow(report: IConformanceReport): IConformanceReport {
+  return {
+    ...report,
+    results: report.results.filter(({ row }) => row !== ContractRow.mcp),
+    exceptedRows: report.exceptedRows.filter((row) => row !== ContractRow.mcp),
+  };
+}
+
+/**
  * Keeps a package manager to what its local store already holds, with no network (M2-Q33): npm's
  * `npm_config_offline` and pnpm 11's own `pnpm_config_offline`, because pnpm 11 no longer reads the
- * `npm_config_` spelling.
+ * `npm_config_` spelling. pnpm resolves with the seed's own release-age cutoff, so it chooses what the seed chose (R86).
  */
 export const offlineInstallEnvironment: Readonly<Record<string, string>> = {
   npm_config_offline: 'true',
   pnpm_config_offline: 'true',
+  ...resolveReleaseAgeEnvironment(new EnvService().resolveProcessEnvironment(), new Date()),
+};
+
+/** The same for an install frozen to a lockfile, which resolves nothing and reads a cache of its own. */
+export const frozenInstallEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+  ...resolveFrozenCacheEnvironment(new EnvService().resolveProcessEnvironment()),
 };
 
 /**
@@ -222,13 +251,24 @@ export async function runJson(
   environment: Readonly<Record<string, string>> = {},
 ): Promise<ICliRun> {
   const outcome = await runCli(cwd, [...args, '--format', 'json'], timeoutMs, environment);
-  const parsed: unknown = JSON.parse(outcome.stdout);
+  return { outcome, result: parseCliReport(outcome.stdout) };
+}
+
+/**
+ * Parses what `--format json` printed, and validates it against `cliResultSchema`.
+ *
+ * @param stdout - the output.
+ * @returns the result.
+ * @throws Error when it is no JSON, or does not fit the schema.
+ */
+export function parseCliReport(stdout: string): IJsonReport {
+  const parsed: unknown = JSON.parse(stdout);
   if (!validateCliResult(parsed)) {
     throw new Error(
       `the result does not fit the result schema: ${ajv.errorsText(validateCliResult.errors)}`,
     );
   }
-  return { outcome, result: parsed };
+  return parsed;
 }
 
 /**

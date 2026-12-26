@@ -16,13 +16,13 @@ import { readPermissions } from './caller-permissions';
 import { checkHost, checkOrigin, isLoopback } from './http-guard';
 import { httpLimits } from './http-limits';
 import { listen } from './http-listener';
-import { errorCodes, HttpRefusal } from './http-refusal';
+import { createSizeRefusal, parseMessage, selectTools } from './http-message';
+import { HttpRefusal, toErrorAnswer, TokenRefusal } from './http-refusal';
 import { mcpMethods } from './methods';
 import type { MethodPermissions } from './methods-resolver';
 import { type OAuthResource, passedTokenNotice, prepareOAuthResource } from './oauth-resource';
-import { applyQueryOptions, type ServerOptions } from './options';
+import type { ServerOptions } from './options';
 import { type CallKey, RunningCalls } from './running-calls';
-import type { CreateServer } from './server';
 import {
   authorizationOptions,
   clientOptions,
@@ -31,6 +31,7 @@ import {
   settingsHeaders,
 } from './server-settings';
 import { TokenWatch } from './token-watch';
+import type { CreateServer } from './tool-server';
 
 const sessionHeader = 'mcp-session-id';
 
@@ -83,7 +84,7 @@ export async function serveOverHttp(
 ): Promise<void> {
   if (isAuthorizationFlowConfigured) {
     throw new Error(
-      'This server was generated with oauth_authorization_flow, and only the Cloudflare Worker generated for it signs users in that way. Deploy that Worker, or use --transport=stdio.',
+      'This server was generated with oauth_authorization_flow, and only its Cloudflare Worker signs users in that way, which generate_cloudflare_worker adds to it. Deploy that Worker, or use --transport=stdio.',
     );
   }
   const context: HttpContext = {
@@ -310,7 +311,7 @@ async function answerMessage(
 ): Promise<void> {
   const { options, createServer, logger, query, runningCalls, sessionId } = context;
   const { caller, permissions } = admitCaller(request, context);
-  const tools = selectTools(options, query);
+  const { tools, toolFilters } = selectTools(options, query);
   const message = await readMessage(request);
   const toCallKey = (requestId: unknown): CallKey => ({ caller: caller.identity, sessionId, requestId });
   const cancellation = CancelledNotificationSchema.safeParse(message);
@@ -325,6 +326,7 @@ async function answerMessage(
   const tokenWatch = watchToken(request, response, { ...context, caller, closeServer });
   const server = await createServer({
     tools,
+    toolFilters,
     permissions,
     callerOptions: caller.options,
     caller: caller.identity,
@@ -409,20 +411,6 @@ function watchToken(
   });
 }
 
-/** Applies the query of a request, which can only take tools away. */
-function selectTools(options: ServerOptions, query: URLSearchParams): ServerOptions['tools'] {
-  let tools: ServerOptions['tools'];
-  try {
-    ({ tools } = applyQueryOptions(options, query));
-  } catch (error) {
-    throw new HttpRefusal(400, error instanceof Error ? error.message : 'The query cannot be read.');
-  }
-  if (tools.length === 0) {
-    throw new HttpRefusal(400, 'The query leaves no tool of this server. Change tools or no_tools.');
-  }
-  return tools;
-}
-
 /** Names variables for the log. A caller chose the names, so only what looks like one is written, and not many. */
 function describeNames(names: readonly string[]): string {
   const readable = names.filter((name) => /^[A-Za-z_]\w{0,63}$/.test(name)).slice(0, 20);
@@ -432,26 +420,12 @@ function describeNames(names: readonly string[]): string {
 
 /** Reads the one JSON-RPC message in a request's body. */
 async function readMessage(request: IncomingMessage): Promise<object> {
-  const text = await readBody(request);
-  let message: unknown;
-  try {
-    message = JSON.parse(text);
-  } catch {
-    throw new HttpRefusal(400, 'The body is not JSON.', errorCodes.notJson);
-  }
-  if (typeof message !== 'object' || message === null || Array.isArray(message)) {
-    // The protocol has no lists of messages since 2025-06-18, and with one, a request could start any number of runs.
-    throw new HttpRefusal(400, 'The body must be one JSON-RPC message.', errorCodes.notARequest);
-  }
-  return message;
+  return parseMessage(await readBody(request));
 }
 
 /** Reads a body, up to the most it may have. */
 async function readBody(request: IncomingMessage): Promise<string> {
-  const tooLarge = new HttpRefusal(
-    413,
-    `The body may have ${httpLimits.bodyBytes / 1024 / 1024} MB at most.`,
-  );
+  const tooLarge = createSizeRefusal();
   if (Number(request.headers['content-length'] ?? 0) > httpLimits.bodyBytes) {
     throw tooLarge;
   }
@@ -476,13 +450,6 @@ async function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-/** Refuses a token that the API has refused, so that the client gets a new one. */
-class TokenRefusal extends HttpRefusal {
-  constructor() {
-    super(401, 'The API does not accept this token, or no longer. Sign in again.');
-  }
-}
-
 /** Answers a request that is refused, or that failed, with a JSON-RPC error. A 401 also says where to sign in. */
 function refuse(
   request: IncomingMessage,
@@ -494,10 +461,7 @@ function refuse(
     response.destroy();
     return;
   }
-  const { status, code, message } =
-    error instanceof HttpRefusal ? error : (
-      new HttpRefusal(500, 'The MCP server could not answer this request. Try again.')
-    );
+  const { status, body } = toErrorAnswer(error);
   if (status === 401 && oauthResource !== undefined) {
     const reason = error instanceof TokenRefusal ? 'error="invalid_token", ' : '';
     response.setHeader(
@@ -511,7 +475,7 @@ function refuse(
     request.resume();
   }
   response.writeHead(status, { 'content-type': 'application/json' });
-  response.end(JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }));
+  response.end(body);
 }
 
 /** Logs only the kind of an error: its message can quote what a client sent, which may be a credential. */

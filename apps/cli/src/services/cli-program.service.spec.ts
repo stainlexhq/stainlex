@@ -275,6 +275,18 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
     expect(online.requests[0]?.isOffline).toBe(false);
   });
 
+  it('never says that tests passed when --skip-tests left them out', async () => {
+    const { reporter } = await runCli(['build', '--skip-tests'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [{ ...writtenTypescriptTarget, areTestsSkipped: true }],
+      }),
+    );
+
+    expect(reporter.stdout).toContain('(3 files); lint passed, tests not run.');
+    expect(reporter.stdout).not.toContain('tests passed');
+  });
+
   it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
     const { reporter } = await runCli(['build'], () =>
       Promise.resolve({

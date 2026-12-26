@@ -10,7 +10,7 @@ export enum McpReadmeSectionKind {
   remote = 'remote',
   /** Running the server as a Docker image, when the config publishes one. */
   docker = 'docker',
-  /** The Cloudflare Worker's steps: a slot for M9 task 759, which writes nothing until then. */
+  /** Where the Cloudflare Worker is, when it is generated. */
   cloudflareWorker = 'cloudflareWorker',
   /** What to check before the server is public. */
   publicDeployment = 'publicDeployment',

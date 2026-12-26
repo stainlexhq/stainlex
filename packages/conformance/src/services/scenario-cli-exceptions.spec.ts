@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createConformanceModule } from '../conformance.module.js';
 import { cliMissingOptions } from '../constants/cli-missing-option.constant.js';
 import { CallMode } from '../enums/call-mode.enum.js';
+import { ContractRow } from '../enums/contract-row.enum.js';
 import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
 import type { ITargetException } from '../interfaces/i-target-exception.js';
@@ -53,7 +54,7 @@ describe("the CLI's exceptions of the shipped scenarios (M10 task 819)", () => {
       // This spec runs no driver; a scenario run would reject.
       { run: () => Promise.reject(new Error('this spec runs no driver')) },
     );
-    scenarios = await scenarioLoaderService.loadAll(
+    const loaded = await scenarioLoaderService.loadAll(
       shippedScenariosRoot,
       shippedFixturesRoot,
       new Map([
@@ -61,6 +62,8 @@ describe("the CLI's exceptions of the shipped scenarios (M10 task 819)", () => {
         ['go', { buildVariants: ['v1', 'v2'], runVariants: ['default'] }],
       ]),
     );
+    // The `mcp` row has reasons of its own (`scenario-mcp-exceptions.spec.ts`).
+    scenarios = loaded.filter(({ row }) => row !== ContractRow.mcp);
   });
 
   it('gives every N/A scenario a reason', () => {

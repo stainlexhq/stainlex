@@ -21,6 +21,26 @@ export const docsToolDescription =
 export const codeToolDescription =
   '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.';
 
+/** The tools for each method, as the README offers them, and when they are the better choice. */
+export const endpointToolsStatement = `### One tool for each API method
+
+With \`--tools=all\` the server also offers one tool for each method, such as \`create_users\`. Choose which with \`--resource\`, \`--operation\` (\`read\` or \`write\`), \`--tag\` and \`--tool\`, or leave some out with \`--no-resource\`, \`--no-operation\`, \`--no-tag\` and \`--no-tool\`, which always win:
+
+\`\`\`sh
+--tools=all --operation=read --no-tag=internal
+\`\`\`
+
+Over HTTP, a request can narrow the choice further in its query: \`?resource=users&no_operation=write\`.
+
+- **Use it** when an assistant should have a few known methods, when a person approves each call by its name, or when Deno cannot be installed.
+- **Keep the default** for anything larger. Each method adds 500 to 2,000 characters to the list of tools, so 1,000 methods with ordinary models make about 1.1 million, while the default tools stay the same size for any API. Some clients refuse more than about a hundred tools in all, and others read the whole list first.
+
+The tools accept the values that the API had when this package was built. When the API gains a value for a field with a fixed list, install a newer version. An answer may have 8 MB. Four calls run at once for each program that \`--max-code-runs\` allows, and further ones wait as code does.`;
+
+/** What the choice of those tools does not do, for a server that also runs code. */
+export const endpointToolsLimitStatement =
+  'When you use any of these options, `execute` is left out, because code could still call a method that has no tool; to have both, name it: `--tools=all,code`, or `tools=all,code` in a query. To block methods for good, use the permissions below, which hold for all tools.';
+
 /** What a host may say of the bundle's signature. */
 export const bundleStatement =
   'It is self-signed: it proves no publisher, and a host or `mcpb verify` may call it not signed.';
@@ -43,11 +63,16 @@ export const unsignedCallerStatement =
 
 /** The same, for a server that describes where to sign in. */
 export const oauthResourceStatement =
-  "Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`; put your own address there. When the address has a path, such as `/mcp`, pass `/.well-known/oauth-protected-resource/mcp` on to the server as well.\n\nThe server does not check a caller's token. It passes it on to the API, which must check it, also that it was issued for this use. When the API refuses the token, the client is asked to sign in again. The Cloudflare Worker that is generated with `oauth_authorization_flow` issues tokens of its own instead.";
+  "Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`; put your own address there. When the address has a path, such as `/mcp`, pass `/.well-known/oauth-protected-resource/mcp` on to the server as well.\n\nThe server does not check a caller's token. It passes it on to the API, which must check it, also that it was issued for this use. When the API refuses the token, the client is asked to sign in again. The Cloudflare Worker that `generate_cloudflare_worker` adds to this package issues tokens of its own instead.";
 
 /** All there is to say of HTTP when the users sign in through the server itself. */
 export const authorizationFlowStatement =
-  'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker generated for this server does that. The server in this package runs over stdio alone.';
+  'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker of this server does that (`generate_cloudflare_worker` in the configuration it was generated with). The server in this package runs over stdio alone.';
+
+/** Where the Worker is, for a server that has one. */
+export const workerStatement = `## Cloudflare Worker
+
+\`cloudflare-worker/\` holds this server as a Cloudflare Worker, for people who should install nothing: they add its address to their assistant and sign in on a page. It has no \`execute\`, and one tool for each API method in its place. The \`README.md\` in that folder has the steps to deploy it. It is in the repository of the SDK, not in the npm package.`;
 
 /** The option that gives the server's address, with an example to put one's own in place of. */
 export const examplePublicUrlOption = '--public-url=https://mcp.example.com';

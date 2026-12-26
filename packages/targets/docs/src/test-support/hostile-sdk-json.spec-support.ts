@@ -26,6 +26,9 @@ const modelPath = `(resource) ${hostileResourceName} > (model) thing`;
 const hostileField: IDocsDeclaration = {
   key: hostileText,
   typeText: hostileText,
+  mediaType: hostileText,
+  otherMediaTypes: [hostileText],
+  status: hostileText,
   deprecated: hostileText,
   docstring: hostileText,
   constraints: { [hostileText]: hostileText },
@@ -71,7 +74,12 @@ const hostileResource: IDocsResource = {
       deprecated: hostileText,
       security: [{ scheme: hostileText, scopes: [hostileText] }],
       errorResponses: [
-        { status: hostileText, description: hostileText, declaration: 'hostile response' },
+        {
+          status: hostileText,
+          mediaType: hostileText,
+          description: hostileText,
+          declaration: 'hostile response',
+        },
       ],
     },
   },

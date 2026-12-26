@@ -35,10 +35,30 @@ const { nodes, owner, isInput, isVariantList = false, depth = 0 } = Astro.props;
                   <code class="type">{node.typeText}</code>
                 </a>
               ))}
+            {node.status !== undefined && (
+              <span class="flags">
+                Status <code>{node.status}</code>
+              </span>
+            )}
+            {node.mediaType !== undefined && (
+              <span class="flags">
+                Media type <code>{node.mediaType}</code>
+                {node.otherMediaTypes.map((mediaType) => (
+                  <>
+                    or <code>{mediaType}</code>
+                  </>
+                ))}
+              </span>
+            )}
             {flags.length > 0 && <span class="flags">{flags.join(', ')}</span>}
           </p>
           {node.deprecationMessage !== undefined && <p>Deprecated: {node.deprecationMessage}</p>}
           {node.description !== undefined && <Description text={node.description} owner={owner} />}
+          {node.parameterStyle !== undefined && (
+            <p class="limits">
+              Written with <code>{node.parameterStyle}</code>
+            </p>
+          )}
           {node.constraints.length > 0 && (
             <p class="limits">
               Constraints:{' '}

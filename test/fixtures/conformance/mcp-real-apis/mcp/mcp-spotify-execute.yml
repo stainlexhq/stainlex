@@ -1,0 +1,12 @@
+fixture: spotify
+description: Code that calls a method gets what the API answers.
+client: { env: { SPOTIFY_ACCESS_TOKEN: test-key } }
+routes: [{ method: GET, path: /shows/show_1, responses: [{ action: respond, status: 200, body: { id: show_1 } }] }]
+calls:
+  - { target: shows.retrieve, args: { id: show_1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /shows/show_1, headers: { authorization: { equals: Bearer test-key } } }
+  outcomes:
+    - result: { id: show_1 }
+divergences: []

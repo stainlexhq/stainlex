@@ -79,8 +79,9 @@ jobs:
 ",
   ".gitignore": "/petstore
 /petstore.exe
-.stdy.log
-/man
+/.stdy.log
+/man/man1/petstore.1
+/man/man1/petstore.1.gz
 ",
   "cmd/petstore/main.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
 
@@ -127,6 +128,11 @@ func run(args []string) int {
 	if err == nil {
 		os.Stderr.Write(messages.Bytes())
 		return 0
+	}
+	if unknown := cmd.FindUnknownCommand(app); unknown != nil {
+		// The flags after it are unknown only because it is.
+		err = unknown
+		messages.Reset()
 	}
 	printError(app, err, messages.Bytes())
 	var exitErr cli.ExitCoder
@@ -583,9 +589,10 @@ var petsCreate = requestflag.WithInnerFlags(cli.Command{
 			BodyPath: "category",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "pet status in the store",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "pet status in the store",
+			BodyPath:      "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 		&requestflag.Flag[[]map[string]any]{
 			Name:     "tags",
@@ -669,9 +676,10 @@ var petsUpdate = requestflag.WithInnerFlags(cli.Command{
 			BodyPath: "category",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "pet status in the store",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "pet status in the store",
+			BodyPath:      "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 		&requestflag.Flag[[]map[string]any]{
 			Name:     "tags",
@@ -848,10 +856,11 @@ var petsFindByStatus = cli.Command{
 	Action:          handlePetsFindByStatus,
 	Flags: []cli.Flag{
 		&requestflag.Flag[string]{
-			Name:      "status",
-			Usage:     "Status values that need to be considered for filter",
-			Required:  true,
-			QueryPath: "status",
+			Name:          "status",
+			Usage:         "Status values that need to be considered for filter",
+			Required:      true,
+			QueryPath:     "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 	},
 }
@@ -1245,9 +1254,10 @@ var storeOrdersCreate = cli.Command{
 			BodyPath: "shipDate",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "Order Status",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "Order Status",
+			BodyPath:      "status",
+			AllowedValues: []string{"placed", "approved", "delivered"},
 		},
 	},
 }

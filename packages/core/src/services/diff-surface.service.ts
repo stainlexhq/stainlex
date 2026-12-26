@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 
-import { resolveReleaseBranch } from '@stainlex/config';
-import { DiagnosticSeverity } from '@stainlex/diagnostics';
+import { resolveReleaseBranch, targetDependencies } from '@stainlex/config';
+import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   CompatibilityVerdict,
   type IBaselineCheckRequest,
@@ -12,6 +12,7 @@ import {
   buildSurfaceBreakDiagnostic,
   SurfaceExtractionException,
 } from '@stainlex/surface';
+import { isSdkTargetWriter } from '@stainlex/writer-kit';
 
 import { leaseBaselineCheckEnvironment } from './baseline-environment-lease.function.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
@@ -28,8 +29,9 @@ import type { IDiffTargetChanges } from '../interfaces/i-diff-target-changes.js'
  * check (F41; M6 design §3.1 items 3, 4 and 6).
  *
  * @remarks
- * - A target is compared when both sides wrote it and a surface reader serves it; any other is left
- *   out of the diff.
+ * - A target is compared when both sides wrote it and a surface reader serves it. An SDK target with no
+ *   reader (the CLI) gets the `Breaking/DetectionNotRun` Warning, so the diff never reads as "nothing
+ *   changed"; a target that is no SDK, as the docs site, is left out.
  * - A surface that cannot be read is the `Breaking/SurfaceUnreadable` diagnostic for that target,
  *   and the other targets are still compared.
  * - When `sdkRepositoryByTarget` is given, it alone decides each target's baseline: the target's own
@@ -61,11 +63,13 @@ export class DiffSurfaceService {
     const sharedTargets = head.writtenTargets.filter((target) =>
       base.writtenTargets.includes(target),
     );
-    for (const target of sharedTargets) {
-      const reader = this.parts.readers.find((candidate) => candidate.target === target);
-      const changes =
-        reader === undefined ? null : await this.classifyTarget(surfaceRequest, reader);
-      if (reader === undefined || changes === null) {
+    const readers = sharedTargets.flatMap((target) =>
+      this.findReader(target, surfaceRequest.collector),
+    );
+    for (const reader of readers) {
+      const { target } = reader;
+      const changes = await this.classifyTarget(surfaceRequest, reader);
+      if (changes === null) {
         continue;
       }
       targets.push({
@@ -78,6 +82,46 @@ export class DiffSurfaceService {
       }
     }
     return { targets, baselines };
+  }
+
+  /**
+   * Finds a target's surface reader, and says so when it has none.
+   *
+   * @param target - the target.
+   * @param collector - receives the Warning of a target that is not compared.
+   * @returns the reader, or an empty list.
+   */
+  private findReader(target: string, collector: DiagnosticCollector): readonly ISurfaceReader[] {
+    const readers = this.parts.readers.filter((candidate) => candidate.target === target);
+    if (readers.length === 0) {
+      this.reportNotCompared(target, collector);
+    }
+    return readers;
+  }
+
+  /**
+   * Raises `Breaking/DetectionNotRun` (Warning) for an SDK target no surface reader serves.
+   *
+   * @param target - the target.
+   * @param collector - receives the Warning.
+   */
+  private reportNotCompared(target: string, collector: DiagnosticCollector): void {
+    const writer = this.parts.writers.find((candidate) => candidate.target === target);
+    if (writer === undefined || !isSdkTargetWriter(writer)) {
+      return;
+    }
+    const dependencies = targetDependencies.get(target) ?? [];
+    collector.add({
+      code: 'Breaking/DetectionNotRun',
+      severity: DiagnosticSeverity.warning,
+      message: `The changes of the ${target} target are not compared: stainlex cannot read its public surface yet.`,
+      location: { spec: null, config: null, surface: null },
+      target,
+      fix:
+        dependencies.length === 0
+          ? null
+          : `Read the changes of the ${dependencies.join(', ')} target, which it is built on: what is removed or renamed there is removed or renamed here too. Compare its commands and flags by hand.`,
+    });
   }
 
   /**

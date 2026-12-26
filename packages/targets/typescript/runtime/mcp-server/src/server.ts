@@ -1,160 +1,40 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-  SetLevelRequestSchema,
-} from '@modelcontextprotocol/sdk/types.js';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
 import type { Logger } from 'pino';
 
-import { ApiClientSource } from './api-client';
-import { requestLimitSeconds, runLimitSeconds } from './code-limits';
-import { CodeRunPlaces, type TakePlace } from './code-run-places';
+import { CodeRunPlaces } from './code-run-places';
 import { createCodeTool } from './code-tool';
 import { createDocsSearchTool } from './docs-search-tool';
-import { readInstructions } from './instructions';
-import type { McpTool } from './mcp-tool';
-import { configuredPermissions, mcpMethods } from './methods';
-import {
-  createCallPolicy,
-  describeSharedRequests,
-  describeUncallableMethods,
-  describeUnmatchedPatterns,
-  mergePermissions,
-  narrowPolicy,
-  type CallPolicy,
-  type MethodPermissions,
-} from './methods-resolver';
-import type { ServerOptions, ToolKind } from './options';
-import { apiName, configuredInstructions, generatedTools } from './server-settings';
-import type { TokenWatch } from './token-watch';
+import { endpointLimits } from './endpoint-limits';
+import { loadEndpointTools } from './endpoint-tools-file';
+import type { ServerOptions } from './options';
+import { generatedTools } from './server-settings';
+import { type CreateServer, prepareToolServer } from './tool-server';
 
 /** The version of this package. It is read at start, because a release changes it after the server was generated. */
 const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')) as {
   version: string;
 };
 
-/** What one HTTP request may use of what the server offers, and what its caller gave. */
-export interface RequestScope {
-  tools: readonly ToolKind[];
-  /** What the caller limits itself to, if it does. */
-  permissions: MethodPermissions | undefined;
-  /** The options of the API client that the caller gave, by name. */
-  callerOptions: ReadonlyMap<string, string>;
-  /** Tells the caller from others. */
-  caller: string;
-  /** Told how the API answers, when the caller sent a token of its own. */
-  tokenWatch: TokenWatch | undefined;
-}
-
-/** Creates the server of one connection, or of one HTTP request within its scope. */
-export type CreateServer = (scope?: RequestScope) => Promise<Server>;
-
 /**
- * Loads what every connection shares, such as the documentation, and gives the function that creates the server of one
- * connection.
+ * Prepares the server that runs on Node, with every tool it was generated with.
  *
  * @throws Error when the options leave no tool to offer.
  */
-export async function prepareServer(options: ServerOptions, logger: Logger): Promise<CreateServer> {
-  // The options can take away a tool the server was generated with, and never add one.
-  const toolKinds = generatedTools.filter((kind) => options.tools.includes(kind));
-  if (toolKinds.length === 0) {
-    throw new Error(
-      `There is no tool to offer: this server has ${generatedTools.join(' and ') || 'none'}, and --tools or --no-tools leaves that out. Change those options.`,
-    );
-  }
-  const permissions = mergePermissions(configuredPermissions, options.permissions);
-  const policy = createCallPolicy(mcpMethods, permissions);
-  if (toolKinds.includes('code')) {
-    for (const notice of [
-      ...describeUnmatchedPatterns(mcpMethods, permissions),
-      ...describeSharedRequests(mcpMethods, permissions),
-      ...describeUncallableMethods(policy),
-    ]) {
-      logger.warn(notice);
-    }
-  }
-  const docsSearchTool = toolKinds.includes('docs') ? await createDocsSearchTool(options.docsDir) : undefined;
-
-  const { customInstructionsPath } = options;
-  const describe = (kinds: readonly ToolKind[], { allowedMethods }: CallPolicy): Promise<string> =>
-    readInstructions({
-      apiName,
-      toolKinds: kinds,
-      canCallMethods: allowedMethods.length > 0,
-      requestLimitSeconds,
-      runLimitSeconds,
-      configuredInstructions,
-      customInstructionsPath,
-    });
-  const instructions = await describe(toolKinds, policy);
-
+export function prepareServer(options: ServerOptions, logger: Logger): Promise<CreateServer> {
   // One for the whole process, however many connections it has.
   const places = new CodeRunPlaces(options.maxCodeRuns);
-  return async (scope) => {
-    const clientSource = new ApiClientSource(
-      logger,
-      options.isDebug,
-      scope?.callerOptions,
-      scope?.tokenWatch,
-    );
-    const takePlace: TakePlace = (signal) => places.take(scope?.caller, signal);
-    const kinds = scope === undefined ? toolKinds : toolKinds.filter((kind) => scope.tools.includes(kind));
-    const ownPolicy =
-      scope?.permissions === undefined ? policy : narrowPolicy(policy, mcpMethods, scope.permissions);
-    // A file of instructions is read once, at the start, and says the same to everyone.
-    const isShared = scope === undefined || customInstructionsPath !== undefined;
-    return createServer(
-      [
-        ...(kinds.includes('code') ? [createCodeTool(ownPolicy, clientSource, takePlace)] : []),
-        ...(docsSearchTool !== undefined && kinds.includes('docs') ? [docsSearchTool] : []),
-      ],
-      clientSource,
-      isShared ? instructions : await describe(kinds, ownPolicy),
-    );
-  };
-}
-
-/**
- * Creates an MCP server that offers the given tools. It answers nothing until it is connected to a transport.
- *
- * It uses the MCP SDK's `Server` rather than the simpler `McpServer`, which reports an unknown tool as a tool
- * result instead of the protocol error the MCP specification asks for.
- */
-function createServer(
-  tools: readonly McpTool[],
-  clientSource: ApiClientSource,
-  instructions: string,
-): Server {
-  const server = new Server(
-    { name: 'stainlex-mcp-server', version },
-    { capabilities: { logging: {}, tools: {} }, instructions },
-  );
-
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: tools.map(({ definition }) => definition),
-  }));
-
-  server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
-    const tool = tools.find(({ definition }) => definition.name === params.name);
-    if (tool === undefined) {
-      // A wrong tool name is the client's mistake, so it fails the request. A tool that cannot do its work
-      // returns a result with `isError` instead, which the model can read and react to.
-      throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${params.name}`);
-    }
-    const result = await tool.call(params.arguments ?? {}, signal);
-    return clientSource.tokenWatch?.finish(result) ?? result;
+  const endpointPlaces = new CodeRunPlaces(options.maxCodeRuns * endpointLimits.callsPerCodeRun);
+  return prepareToolServer(options, logger, {
+    version,
+    offeredTools: [...generatedTools, 'endpoints'],
+    createCodeTool: (policy, clientSource, caller) =>
+      createCodeTool(policy, clientSource, (signal) => places.take(caller, signal)),
+    loadDocsSearchTool: () => createDocsSearchTool(options.docsDir),
+    loadEndpointTools,
+    takeEndpointPlace: (caller, signal) => endpointPlaces.take(caller, signal),
+    validator: new AjvJsonSchemaValidator(),
   });
-
-  server.setRequestHandler(SetLevelRequestSchema, ({ params }) => {
-    clientSource.setLogLevel(params.level);
-    return {};
-  });
-
-  return server;
 }

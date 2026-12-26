@@ -86,8 +86,7 @@ export class PropertyExtensionService {
   ): PropertyExtensions {
     return {
       example: this.readExample(node) ?? this.readExample(referenced ?? undefined),
-      defaultValue:
-        (typeof node === 'boolean' ? null : node.default) ?? referenced?.default ?? null,
+      defaultValue: this.schemaExtensionService.readDefault(node, context),
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
       ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),
@@ -225,7 +224,7 @@ export class PropertyExtensionService {
   ): Pick<IParameterModel, 'defaultValue' | 'description' | 'example'> {
     const { schema } = parameter;
     return {
-      defaultValue: schema?.default ?? resolved?.default ?? null,
+      defaultValue: this.schemaExtensionService.readParameterDefault(parameter, resolved, context),
       description: this.schemaExtensionService.readParameterDescription(
         parameter,
         resolved,

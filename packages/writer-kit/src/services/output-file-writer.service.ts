@@ -3,11 +3,8 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { DomainException } from '@stainlex/diagnostics';
 
 import { compareByPath, toLfText } from '../constants/output-text.constant.js';
-import { isScriptOutput } from '../constants/script-output.constant.js';
-import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
-import type { IOutputPathContent } from '../interfaces/i-output-path-content.js';
 import type { IOwnedOutputParts } from '../interfaces/i-owned-output-parts.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
 import { createOwnedOutputParts } from '../owned-output.module.js';
@@ -20,9 +17,6 @@ const suffixLength = 8;
 
 /** A Windows drive prefix such as `C:`, which `posix.isAbsolute` does not recognise. */
 const windowsDrivePattern = /^[A-Za-z]:/;
-
-/** The entry that makes a directory a Git repository or worktree: a directory, or a file. */
-const gitEntryName = '.git';
 
 /**
  * Commits a target's files to its `output_path` all at once, or not at all.
@@ -42,7 +36,8 @@ const gitEntryName = '.git';
  * all, is refused before anything is written and again just before the swap, because the swap
  * replaces the whole directory (ruling G41). An unchanged rebuild into a directory a build wrote
  * holds only files the build writes again, so it goes ahead. So does one over what the target's
- * own scripts left there (`ITargetWriter.listScriptOutputs`), which the swap removes.
+ * own scripts left there (`ITargetWriter.listScriptOutputs`), which the swap removes, except a lock
+ * file, which is carried over (`WholeOutputService`, R90).
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
@@ -141,7 +136,12 @@ export class OutputFileWriterService {
     sortedFiles: readonly IOutputFile[],
     scriptOutputs: readonly string[],
   ): Promise<IPreparedOutput> {
-    await this.assertOutputPathOwned({ outputPath, rootPath, files: sortedFiles, scriptOutputs });
+    await this.ownedOutput.wholeOutputService.assertOutputPathOwned({
+      outputPath,
+      rootPath,
+      files: sortedFiles,
+      scriptOutputs,
+    });
     const suffix = this.nextSuffix();
     const temporaryPath = `${rootPath}.stainlex-tmp-${suffix}`;
     await this.createTemporaryDirectory(outputPath, temporaryPath);
@@ -169,7 +169,8 @@ export class OutputFileWriterService {
    *   directory is gone.
    * @remarks
    * Anything in the temporary directory that `prepare` did not write, such as a build-info file,
-   * a cache or a mock server's log left by a check, is deleted before the swap. With owned paths
+   * a cache or a mock server's log left by a check, is deleted before the swap. The lock files of the
+   * target's scripts are then copied from the output path. With owned paths
    * the commit is `OwnedFileSyncService`'s per-file sync instead, which puts back every changed file
    * on failure.
    */
@@ -179,8 +180,9 @@ export class OutputFileWriterService {
       return;
     }
     try {
-      await this.assertOutputPathOwned(prepared);
+      await this.ownedOutput.wholeOutputService.assertOutputPathOwned(prepared);
       await this.removeUnpreparedEntries(prepared);
+      await this.ownedOutput.wholeOutputService.carryLockFiles(prepared);
       await this.swapIn(
         prepared.outputPath,
         prepared.rootPath,
@@ -209,48 +211,6 @@ export class OutputFileWriterService {
         prepared.outputPath,
         `the temporary directory '${prepared.temporaryPath}' could not be deleted (${cleanupFailure})`,
         [prepared.temporaryPath],
-      );
-    }
-  }
-
-  /**
-   * Refuses an output path that holds anything the given files do not include (ruling G41), except
-   * what the target's own scripts left there.
-   *
-   * @param content - the output path, the files the build writes and the scripts' outputs.
-   * @throws {OutputPathNotOwnedException} naming a `.git` entry first, then the first other entry
-   *   in path order that is neither one of the files nor a directory holding one. An output path
-   *   that exists but cannot be listed as a directory is refused too.
-   * @remarks
-   * There is no ownership marker file: the build's own file set is the test, so an output path
-   * written by an earlier build of the same inputs passes, and a hand-written file, a Git
-   * repository or any other content stops the build before it is deleted (P5).
-   */
-  private async assertOutputPathOwned(content: IOutputPathContent): Promise<void> {
-    const { outputPath, rootPath, files, scriptOutputs } = content;
-    if (!(await this.fileSystem.exists(rootPath))) {
-      return;
-    }
-    const entries = await this.fileSystem.listEntries(rootPath).catch((error: unknown) => {
-      throw new OutputPathNotOwnedException(
-        outputPath,
-        `something that is not a directory stainlex can list (${this.describeError(error)})`,
-      );
-    });
-    if (entries.some((entry) => entry.path === gitEntryName)) {
-      throw new OutputPathNotOwnedException(outputPath, `'${gitEntryName}', a Git repository`);
-    }
-    const { ownedOutputService } = this.ownedOutput;
-    const preparedEntryKeys = ownedOutputService.listEntryKeys(files);
-    const foreignEntry = entries.find(
-      (entry) =>
-        !preparedEntryKeys.has(ownedOutputService.toEntryKey(entry)) &&
-        !isScriptOutput(entry.path, scriptOutputs),
-    );
-    if (foreignEntry !== undefined) {
-      throw new OutputPathNotOwnedException(
-        outputPath,
-        `'${foreignEntry.path}', which this build does not write`,
       );
     }
   }

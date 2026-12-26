@@ -8,7 +8,7 @@ order: 3
 
 An MCP server lets an AI assistant, such as Claude, Cursor or VS Code's agent, use your API. (MCP is the
 [Model Context Protocol](https://modelcontextprotocol.io).) stainlex writes one next to your TypeScript SDK. It runs on the
-machine of the person who uses it, and it calls your API through that SDK.
+machine of the person who uses it, or [on a server of yours](#run-it-remotely), and it calls your API through that SDK.
 
 **This feature is a preview.** `stainlex build` writes the server, but it still reports the setting as an error and exits
 with code 1.
@@ -192,6 +192,8 @@ In `stainlex.yml`, `mcp_server` is `true` or a group of settings:
 | `enable_docs_tool` | `true` | `false` leaves out `search_docs` |
 | `enable_code_tool` | `true` | `false` leaves out `execute` |
 | `code_exec_permissions` | no limit | See [above](#what-an-agent-may-do-and-how-to-limit-it) |
+| `generate_cloudflare_worker` | `false` | `true` adds the server [as a Cloudflare Worker](#as-a-cloudflare-worker) |
+| `oauth_authorization_flow` | none | How users of the Worker sign in at [your own OAuth server](#as-a-cloudflare-worker) |
 
 Leave at least one tool on: a server with none does not start.
 
@@ -200,7 +202,9 @@ The person who starts the server has these flags. Each is also an environment va
 
 | Flag | What it does |
 |---|---|
-| `--tools`, `--no-tools` | The tools to offer or to leave out: `code`, `docs` |
+| `--tools`, `--no-tools` | The tools to offer or to leave out: `code`, `docs`. `--tools=all` adds one tool for each method of the API |
+| `--resource`, `--operation`, `--tag`, `--tool` | With `--tools=all`: only these methods. With `--no-` in front, such as `--no-tag`, all but these |
+| `--transport=http`, `--port`, `--host`, `--public-url` | See [Run it remotely](#run-it-remotely) |
 | `--code-allow-http-gets`, `--code-allowed-methods`, `--code-blocked-methods` | See [above](#what-an-agent-may-do-and-how-to-limit-it) |
 | `--docs-dir` | A folder of Markdown files for `search_docs` to search as well |
 | `--custom-instructions-path` | A text file that replaces the instructions |
@@ -222,17 +226,94 @@ an assistant may call it unsigned.
 
 ## Run it remotely
 
-<!-- pending: HTTP transport (M9 tasks 751, 752), Docker (758), Cloudflare Worker (759), endpoint tools (`--tools=all`). Write each part when its branch lands, from the code. -->
+<!-- pending: Docker (M9 task 758). Write it when its branch lands, from the code. -->
 
-**Not available yet.** Today the server talks to one client on the same machine, over standard input and output.
-`--transport=http` stops with a message that says so. These parts are being built, and this page will describe each one
-when it works:
+There are two ways: the server over HTTP on a machine of yours, or a [Cloudflare Worker](#as-a-cloudflare-worker). A Docker
+image is **not available yet.**
 
-- the server over HTTP, with each caller's own credential, and OAuth;
-- a Docker image, and a Cloudflare Worker;
-- one tool for each endpoint, with `--tools=all`.
+### Over HTTP
 
-The generated `README.md` already has a section about running it remotely. It does not apply yet.
+```sh
+npx -y bookshop-mcp --transport=http --port=3000 --public-url=https://mcp.bookshop.example --no-client-header-overrides
+```
+
+- **It listens on this machine only,** at `/`, until you add `--host`. It speaks plain HTTP, so put a proxy with HTTPS in front.
+- **Set no API key in its environment when others can reach it.** A caller without a credential would use yours. Callers send
+  their own with each request, as `Authorization: Bearer` when your API takes that, or in a header that the generated
+  `README.md` names.
+- **Callers sign in by themselves** when you set `oauth_resource_metadata` in `stainlex.yml`: their assistant then learns
+  which authorization server to use. Your API has to check the tokens.
+- **`execute` runs the callers' code on your machine.** Read [how safe that is](#how-safe-is-it-to-run-the-agents-code) first.
+  `--no-tools=code --tools=all` offers one tool for each method instead.
+
+The generated `README.md` lists the headers and the other flags.
+
+### As a Cloudflare Worker
+
+A [Worker](https://developers.cloudflare.com/workers/) is for people who should install nothing. They add its address to
+their assistant and sign in on a web page. You need a Cloudflare account.
+
+**1. Turn it on** in `stainlex.yml`, and build as [above](#write-and-connect-your-first-server):
+
+```yaml
+mcp_server:
+  generate_cloudflare_worker: true
+```
+
+**2. Deploy it.** The Worker is in `packages/mcp-server/cloudflare-worker`. After `./scripts/bootstrap` and
+`./scripts/build-all` in the SDK:
+
+```sh
+cd packages/mcp-server/cloudflare-worker
+npm install
+npx wrangler kv namespace create OAUTH_KV
+```
+
+The last command prints an id. Put it into `wrangler.jsonc`, in place of `<your-kv-namespace-id>`. If your API client needs
+settings besides the credentials, the Worker's `README.md` names them: add each under `vars` in the same file. Then:
+
+```sh
+npm run deploy
+```
+
+The next build writes `wrangler.jsonc` anew, without your id, `vars` and routes. Build with `--integrate`, which keeps your
+edits, or put them back before you deploy.
+
+**3. Connect.** The command prints the address of the Worker. Add it to your assistant with `/mcp` at its end.
+
+What to know before you do:
+
+- **No `execute`.** A Worker cannot start the program that runs the agent's code. It has `search_docs`, and one tool for each
+  method of your API, such as `create_books`. The [limits on methods](#what-an-agent-may-do-and-how-to-limit-it) in
+  `stainlex.yml` hold there too.
+- **For a large API, ask for fewer tools in the address,** because some assistants refuse more than about a hundred:
+  `/mcp?operation=read`, `/mcp?resource=books` or `/mcp?tools=docs`.
+- **Each user signs in with their own credentials.** The Worker's page asks for them. The assistant gets a token that the
+  Worker makes, which is good for this Worker alone, and never the credentials. They are stored encrypted in your
+  Cloudflare account, and a sign-in ends after 30 days without use.
+- **Put no key of yours into the Worker.** Anyone can open its sign-in page.
+- **Cloudflare's free plan gives each request 10 ms of processor time**
+  ([limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-26). A large API can need more for
+  its first search.
+
+**When your API has an OAuth server of its own,** let users sign in there instead of typing a key:
+
+```yaml
+mcp_server:
+  generate_cloudflare_worker: true
+  oauth_authorization_flow:
+    authorization_url: https://auth.bookshop.example/authorize
+    token_url: https://auth.bookshop.example/token
+    scopes: [books:read]
+```
+
+Register an app at that server, with the redirect address `https://<your-worker>/callback`. Give the Worker the app's id
+and secret with `npx wrangler secret put OAUTH_CLIENT_ID` and `npx wrangler secret put OAUTH_CLIENT_SECRET`. The Worker
+keeps the token of your API to itself and renews it. This needs a bearer token scheme in your spec, and no other required
+credential: the build reports `MCP/OAuthFlowUnusable` when the flow cannot work. Only the Worker runs this flow: with the
+setting, the server itself does not start over HTTP.
+
+When users cannot sign in, look at `OAUTH_CLIENT_SECRET` first. `npx wrangler tail` shows the error of your OAuth server.
 
 ## Move from a Stainless MCP server
 
@@ -246,9 +327,38 @@ The config is the same. `mcp_server` and its settings keep their names, and `tar
 | Code runs in Stainless's hosted sandbox, or on the user's machine | It always runs on the user's machine, in Deno. `--code-execution-mode=stainless-sandbox` is accepted and has no effect |
 | Search asks Stainless's API, or runs on the user's machine | It always runs on the user's machine. `--docs-search-mode=stainless-api` is accepted and has no effect |
 | `--stainless-api-key`, `--client`, `--capability`, `--tools=dynamic` | Accepted with no effect, each with a line that says so |
-| The filters `--resource`, `--operation`, `--tag` and `--tool` | No effect, with a line that says **they restrict nothing**. Use the `--code-` flags |
-| Hosting at `*.stlmcp.com` | No counterpart. stainlex hosts nothing |
+| The filters `--resource`, `--operation`, `--tag` and `--tool` | They choose among the tools of `--tools=all`, and `execute` is then left out unless you name it. They do not limit `execute`: use the `--code-` flags for that |
+| Hosting at `*.stlmcp.com` | stainlex hosts nothing. Deploy the [Cloudflare Worker](#as-a-cloudflare-worker) to your own account |
 | The get-agentic-help tool | No counterpart. Stainless removed it as well |
+
+### Replace a Cloudflare Worker that Stainless generated
+
+If you deployed the Worker that Stainless wrote, these things change:
+
+1. **The name decides the address.** The new `wrangler.jsonc` has a name made from the package's. Deployed like that, it is a
+   second Worker at a new address, and your users stay on the old one. To keep the address, put the old `name`, `routes` and
+   `vars` into the new file.
+2. **The old Durable Object has to be deleted, if you keep the name.** The new Worker has none. Copy the `migrations` list of the
+   old `wrangler.jsonc`, and add an entry with a new `tag` and the old class, which is `MyMCP` unless you renamed it. Leave the
+   `durable_objects` binding out:
+
+   ```json
+   "migrations": [
+     { "tag": "v1", "new_sqlite_classes": ["MyMCP"] },
+     { "tag": "v2", "deleted_classes": ["MyMCP"] }
+   ]
+   ```
+
+   **This deletes the data of that class for good,** and going back to the old Worker does not bring it back. So deploy the new
+   Worker under its own name first, try it, and only then take over the old name. If your old file has `exports` in place of `migrations`, write
+   `"exports": { "MyMCP": { "type": "durable-object", "state": "deleted" } }` instead: a file cannot have both. The rules are in
+   Cloudflare's pages on [`migrations`](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/)
+   and on [`exports`](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) (both read on
+   2026-12-26).
+3. **Users sign in once more.** Create a new KV namespace. With the old one, a sign-in that the new Worker cannot read is ended,
+   and the user is asked again.
+4. **`/sse` speaks Streamable HTTP,** as `/mcp` does. A client that knows only the older transport cannot connect.
+5. **`execute` is gone,** and each method of your API has a tool in its place.
 
 For what else moves with an SDK, see the
 [Stainless SDK migration guide](../cli/quickstarts/migrate-from-stainless.md).
@@ -262,4 +372,4 @@ For what else moves with an SDK, see the
 | `Running code needs Deno, which was not found` | Install the server with its optional packages, or install Deno, or set `DENO_PATH` to the full path of the program |
 | `this server does not let code call …` | The method is hidden or not allowed. See [above](#what-an-agent-may-do-and-how-to-limit-it) |
 | `The code was not run, because it does not fit the SDK` | The assistant's code has a type error. It gets the message and can correct the code itself |
-| `There is no tool to offer` | The settings and flags leave out both tools |
+| `There is no tool to offer` | The settings, flags and filters leave out every tool |

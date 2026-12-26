@@ -7,6 +7,7 @@ import { tsconfigFileName } from '../constants/tsconfig-file-name.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import type { McpNamingService } from './mcp-naming.service.js';
 import { toJson } from './to-json.function.js';
 
 /** The ECMAScript version the pinned Stainless servers compile for (`packages/mcp-server/tsconfig.json`). */
@@ -36,11 +37,12 @@ const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
  * @remarks
  * - `bin` names the server `mcp-server` as every pinned Stainless server does (M9 design appendix E-35), so
  *   `npx <package>` starts it.
- * - `files` ships `dist` and, from `src/`, the docs index and the READMEs, because the server reads them when
+ * - `files` ships `dist` and, from `src/`, the docs index, the endpoint tools and the READMEs, because the server reads them when
  *   it starts and `tsc` does not copy them.
  * - `dependencies` are the packages the server's sources import, as `mcpServerDependencies` declares them,
  *   and the compiler; the SDK it serves is linked. A package the sources start to import joins the list
  *   with no edit here.
+ * - `mcpName` proves to the MCP Registry that the package is the server's (`McpRegistryFileService`).
  * - The package is published from `publish/`, which `scripts/stage-package.cjs` fills with the SDK's plain version
  *   in place of the link. This one is `private`, so npm refuses to publish the link by mistake.
  * - `deno` is an optional dependency of a server that runs code (`mcpDenoVersions`), so a user whose platform has no
@@ -52,8 +54,12 @@ const importPattern = /(?:from|import)\s*\(?\s*['"]([^'".][^'"]*)['"]/gu;
 export class McpPackageFilesService implements IMcpServerFileBuilder {
   /**
    * @param sourceFiles - the builders of the server's shipped sources, whose imports decide the dependencies.
+   * @param mcpNamingService - names the server in the MCP Registry.
    */
-  constructor(private readonly sourceFiles: readonly IMcpServerFileBuilder[]) {}
+  constructor(
+    private readonly sourceFiles: readonly IMcpServerFileBuilder[],
+    private readonly mcpNamingService: McpNamingService,
+  ) {}
 
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
   async buildFiles(request: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
@@ -68,17 +74,19 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       ),
       [sdkPackageName]: sdkLinkSpecifiers[model.client.packageManager],
     };
+    const mcpName = this.mcpNamingService.toRegistryName(model);
     const packageJson = {
       name: mcpServer.packageName,
       version: initialSdkVersion,
       private: true,
       description: `The MCP server for the ${model.client.className} API`,
+      ...(mcpName === null ? {} : { mcpName }),
       license: model.client.license.name,
       type: 'commonjs',
       main: 'dist/index.js',
       types: 'dist/index.d.ts',
       bin: { 'mcp-server': 'dist/index.js' },
-      files: ['dist', 'src/docs-index.json', 'src/readmes'],
+      files: ['dist', 'src/docs-index.json', 'src/endpoint-tools.json', 'src/readmes'],
       scripts: { build: 'bash ./build' },
       dependencies,
       devDependencies: mcpServerDependencies.serverDevelopment,

@@ -40,3 +40,16 @@ export const homePageEquivalents: readonly string[] = [
   ...['md', 'mdoc'].map((extension) => `src/content/docs/index.${extension}`),
   ...['astro', 'md', 'mdx'].map((extension) => `src/pages/index.${extension}`),
 ];
+
+/**
+ * The site's first icon, an open book, at the address every Starlight page links: without it each page asks for a file
+ * that is not there. It follows the browser's light and dark scheme.
+ */
+export const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    path { fill: none; stroke: #1f2937; stroke-width: 2.5; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { path { stroke: #e5e7eb; } }
+  </style>
+  <path d="M16 9c-3-2.5-7-3-12-3v18c5 0 9 .5 12 3 3-2.5 7-3 12-3V6c-5 0-9 .5-12 3zv18" />
+</svg>
+`;

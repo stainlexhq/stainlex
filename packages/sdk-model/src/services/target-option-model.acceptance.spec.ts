@@ -397,7 +397,16 @@ describe('the TypeScript target and its MCP server options (M8 task 706)', () =>
       target: 'typescript',
       packageName: 'acme',
       mcpServer: defaultMcpServer,
+      repositorySlug: null,
     });
+  });
+
+  it('names the production repository, without its branch', async () => {
+    const { model } = await buildTargets([
+      '  typescript: { package_name: acme, production_repo: acme-org/acme-node#next }',
+    ]);
+
+    expect(model.typescriptTarget?.repositorySlug).toBe('acme-org/acme-node');
   });
 
   it('maps every key of the object form', async () => {
@@ -496,6 +505,7 @@ describe('the TypeScript target and its MCP server options (M8 task 706)', () =>
       target: 'typescript',
       packageName: 'acme',
       mcpServer: null,
+      repositorySlug: null,
     });
   });
 

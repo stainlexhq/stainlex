@@ -34,6 +34,13 @@ describe('CliConformanceDriver (M10 task 817)', () => {
     });
   });
 
+  it('builds without the path of the fixture, which would fill the build cache (M11)', () => {
+    const commands = driver.prepareCommands();
+
+    expect(commands).toHaveLength(2);
+    expect(commands.every(({ args }) => args.includes('-trimpath'))).toBe(true);
+  });
+
   it('writes its program and its command map beside the CLI, never into it', async () => {
     const files = driver.files(await buildCommandsModel(GoSurface.v2));
 

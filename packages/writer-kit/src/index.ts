@@ -54,6 +54,7 @@ export {
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
 export { isScriptOutput, mockLogFileName } from './constants/script-output.constant.js';
+export { toRequiredValueCause } from './constants/omitted-snippet-cause.constant.js';
 export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,
@@ -98,7 +99,6 @@ export { CliBodyInput } from './enums/cli-body-input.enum.js';
 export { ConformanceCallShape } from './enums/conformance-call-shape.enum.js';
 export { GeneratedTypeKind } from './enums/generated-type-kind.enum.js';
 export { McpDriverTransport } from './enums/mcp-driver-transport.enum.js';
-export { McpScenarioStepKind } from './enums/mcp-scenario-step-kind.enum.js';
 export { PatternFailure } from './enums/pattern-failure.enum.js';
 export { ReadmeSectionKind } from './enums/readme-section-kind.enum.js';
 export { RuntimeAdmissionClause } from './enums/runtime-admission-clause.enum.js';
@@ -122,7 +122,7 @@ export type { ICheckConfigContext } from './interfaces/i-check-config-context.js
 export type { IDependencyRelease } from './interfaces/i-dependency-release.js';
 export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
 export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
-export type { ICurlSnippetOutcome } from './interfaces/i-curl-snippet-outcome.js';
+export type { IHttpSnippetOutcome } from './interfaces/i-http-snippet-outcome.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';
@@ -132,7 +132,6 @@ export type { ICliCommandMap } from './interfaces/i-cli-command-map.js';
 export type { ICliFlagEntry } from './interfaces/i-cli-flag-entry.js';
 export type { ICliClientFlagEntry } from './interfaces/i-cli-client-flag-entry.js';
 export type { IMcpDriverManifest } from './interfaces/i-mcp-driver-manifest.js';
-export type { IMcpScenarioStep } from './interfaces/i-mcp-scenario-step.js';
 export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
 export type { IConformanceOverlayDefault } from './interfaces/i-conformance-overlay-default.js';
 export type { IConformancePrepareCommand } from './interfaces/i-conformance-prepare-command.js';

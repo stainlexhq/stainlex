@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetConfigurationException,
   type IOutputFile,
+  isScriptOutput,
   surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
@@ -211,6 +212,16 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   it('writes the same bytes twice (P3)', async () => {
     expect(await goWriter.write(model, context)).toEqual(files);
+  });
+
+  it('lets a build go over the mock log and no user file (R90)', () => {
+    const patterns = goWriter.listScriptOutputs();
+
+    expect(
+      ['.stdy.log', 'lib/.stdy.log', 'go.work', 'lib/custom.go'].filter((path) =>
+        isScriptOutput({ path, isDirectory: false, isLink: false }, patterns),
+      ),
+    ).toEqual(['.stdy.log']);
   });
 
   it('writes the surface-positions sidecar from the SDK model (task 1360)', () => {

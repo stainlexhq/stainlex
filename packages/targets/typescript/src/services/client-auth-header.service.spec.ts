@@ -160,7 +160,11 @@ function buildModel(
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
-    documentedSchemas: { buildType: () => null, findSchema: () => null },
+    documentedSchemas: {
+      buildType: () => null,
+      findSchema: () => null,
+      readParameterStyle: () => null,
+    },
     typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
@@ -212,7 +216,9 @@ describe('ClientAuthHeaderService', () => {
     expect(others).toEqual([]);
     expect(queryFill).toEqual({ slot: ClientBaseSlot.authQuery, code: '' });
     expect(fieldsFill?.slot).toBe(ClientBaseSlot.authFields);
-    expect(fieldsFill?.code).toContain('#redactedLogNames: readonly string[] = ["X-Api-Key"];');
+    expect(fieldsFill?.code).toContain(
+      '#redactedLogNames: RedactedLogNames = { headers: ["X-Api-Key"], queries: [] };',
+    );
     expect(replayFill).toEqual({ slot: ClientBaseSlot.authReplay, code: '' });
     expect(fill?.slot).toBe(ClientBaseSlot.authMembers);
     expect(fill?.code).toContain(
@@ -264,7 +270,7 @@ describe('ClientAuthHeaderService', () => {
     const code = fieldsFill?.code ?? '';
     expect(code.startsWith('/**')).toBe(true);
     expect(code).toContain(
-      '*/\n#redactedLogNames: readonly string[] = ["X-Api-Key", "api_key"];\n/**',
+      '*/\n#redactedLogNames: RedactedLogNames = { headers: ["X-Api-Key"], queries: ["api_key"] };\n/**',
     );
   });
 

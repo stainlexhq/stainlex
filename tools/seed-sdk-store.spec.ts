@@ -18,8 +18,11 @@ import { parse } from 'yaml';
 import { EnvService } from '@stainlex/core';
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
+import { sdkDevDependencies } from '../packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 import type { IPnpmLockedDependency, IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
+import { resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
+import { mcpYarnLockfile } from './seed-mcp-package.mjs';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -64,6 +67,17 @@ describe('planSeed', () => {
     expect(plan.mcpServerInstallCommand.cwd).toBe(plan.mcpServerPath);
     expect(plan.mcpServerPath).toBe(join(scratchRoot, 'acme-mcp-server'));
   });
+
+  it("installs the packages of the server's Worker, and runs none of their install scripts", () => {
+    expect(JSON.parse(plan.mcpWorkerPackageJson)).toMatchObject({
+      dependencies: mcpServerDependencies.worker,
+      devDependencies: mcpServerDependencies.workerDevelopment,
+    });
+    expect(plan.mcpWorkerInstallCommand).toMatchObject({
+      args: expect.arrayContaining(['--frozen-lockfile', '--ignore-scripts']) as string[],
+      cwd: join(scratchRoot, 'acme-mcp-worker'),
+    });
+  });
 });
 
 describe('mcpServerDependencies', () => {
@@ -75,17 +89,20 @@ describe('mcpServerDependencies', () => {
     expect(workflow).toContain(`'${constantPath}'`);
   });
 
-  it('commits a seed lockfile whose specifiers are the rendered manifest', () => {
-    const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
-    const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
-    const lockfile = parse(readFileSync(plan.mcpServerLockfile, 'utf8')) as IPnpmLockfile;
-    const { dependencies, devDependencies } = lockfile.importers['.'] ?? { dependencies: {} };
-    const specifiersOf = (group: Readonly<Record<string, IPnpmLockedDependency>> = {}): object =>
-      Object.fromEntries(Object.entries(group).map(([name, { specifier }]) => [name, specifier]));
+  it.each(['mcpServer', 'mcpWorker'] as const)(
+    'commits a seed lockfile whose specifiers are the rendered manifest: %s',
+    (name) => {
+      const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
+      const manifest = JSON.parse(plan[`${name}PackageJson`]) as IPackageManifest;
+      const lockfile = parse(readFileSync(plan[`${name}Lockfile`], 'utf8')) as IPnpmLockfile;
+      const { dependencies, devDependencies } = lockfile.importers['.'] ?? { dependencies: {} };
+      const specifiersOf = (group: Readonly<Record<string, IPnpmLockedDependency>> = {}): object =>
+        Object.fromEntries(Object.entries(group).map(([name, { specifier }]) => [name, specifier]));
 
-    expect(specifiersOf(dependencies)).toEqual(manifest.dependencies);
-    expect(specifiersOf(devDependencies)).toEqual(manifest.devDependencies);
-  });
+      expect(specifiersOf(dependencies)).toEqual(manifest.dependencies);
+      expect(specifiersOf(devDependencies)).toEqual(manifest.devDependencies);
+    },
+  );
 
   it('pins the v1 MCP SDK as a caret range and drops the Deno worker library', () => {
     expect(mcpServerDependencies.server['@modelcontextprotocol/sdk']).toBe('^1.32.3');
@@ -95,7 +112,49 @@ describe('mcpServerDependencies', () => {
   });
 });
 
+describe('the committed Yarn lockfile (R86)', () => {
+  it('locks every dependency of the SDK and its MCP server, so that a frozen install resolves none', () => {
+    const lockfile = readFileSync(join(repositoryRoot, mcpYarnLockfile), 'utf8');
+    const patterns = new Set(
+      [...lockfile.matchAll(/^(\S.*):$/gmu)].flatMap(([, line = '']) =>
+        line.split(', ').map((pattern) => pattern.replaceAll('"', '')),
+      ),
+    );
+    const { server, serverDevelopment, serverOptional } = mcpServerDependencies;
+    // The server of an SDK with no more than the code tool and the docs search needs only these.
+    const serverNames = ['@modelcontextprotocol/sdk', 'minisearch', 'pino', 'typescript', 'yargs'];
+    const expected = [
+      ...Object.entries({ ...sdkDevDependencies }),
+      ...Object.entries(server).filter(([name]) => serverNames.includes(name)),
+      ...Object.entries({ ...serverDevelopment, ...serverOptional }),
+      // The server's link to the SDK, as `packages/mcp-server/package.json` names it.
+      ['@acme/sdk', 'link:../..'],
+    ].map(([name, range]) => `${name}@${range}`);
+
+    expect(expected.filter((pattern) => !patterns.has(pattern))).toEqual([]);
+  });
+});
+
 describe('seedCacheKeyInputs', () => {
+  it('holds the seeds themselves, so that a cache an older seed filled is not used again (R86)', () => {
+    expect(seedCacheKeyInputs).toEqual(
+      expect.arrayContaining([
+        'tools/seed-sdk-store.mjs',
+        'tools/seed-mcp-package.mjs',
+        'tools/seeds/mcp-server-yarn.lock',
+        'tools/seed-docs-site-cache.mjs',
+        'tools/lib/seed-release-age.mjs',
+      ]),
+    );
+  });
+
+  it('is checked in CI after the last seed (R86)', () => {
+    const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+    expect(workflow).toMatch(
+      /node tools\/seed-sdk-store\.mjs\n +node tools\/seed-mcp-package\.mjs\n +node tools\/seed-docs-site-cache\.mjs\n +node tools\/check-seeded-metadata\.mjs "\$pnpm_config_cache_dir"\n/u,
+    );
+  });
+
   it('is exactly what the CI cache key hashes, and each input exists', () => {
     const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
     const hashed = seedCacheKeyInputs.map((path) => `'${path}'`).join(', ');
@@ -124,7 +183,11 @@ describe('the seeded MCP server install', () => {
         await promisify(execFile)(
           'pnpm',
           ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'],
-          { cwd: plan.mcpServerPath, env: environment, shell: process.platform === 'win32' },
+          {
+            cwd: plan.mcpServerPath,
+            env: { ...environment, ...resolveFrozenCacheEnvironment(environment) },
+            shell: process.platform === 'win32',
+          },
         );
         expect(existsSync(join(plan.mcpServerPath, 'node_modules/@modelcontextprotocol/sdk'))).toBe(
           true,

@@ -8,7 +8,8 @@ import {
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
 import { commandHelperLines } from '../constants/cli-command-helper.constant.js';
-import { toFlagHelpText } from '../constants/cli-help-text.constant.js';
+import { toMarkedUsage } from '../constants/cli-deprecation.constant.js';
+import { toFlagHelpText, toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
 import {
   completionCommandLines,
@@ -214,10 +215,12 @@ export class CliRootCommandService {
   }
 
   /** One resource's group (appendix A.7). */
-  private buildGroupLines({ leaves, name }: ICliCommandGroup): string[] {
+  private buildGroupLines({ deprecation, leaves, name }: ICliCommandGroup): string[] {
+    const usage = toHelpText(toMarkedUsage('', deprecation));
     return [
       '{',
       `\tName:     ${toGoStringLiteral(name)},`,
+      ...(usage === '' ? [] : [`\tUsage:    ${toGoStringLiteral(usage)},`]),
       '\tCategory: "API RESOURCE",',
       '\tSuggest:  true,',
       '\tCommands: []*cli.Command{',

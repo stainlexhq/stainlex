@@ -10,6 +10,7 @@ import {
 
 import type { IStainlessConfigMove } from '../interfaces/i-stainless-config-move.js';
 import type { MigrationRewriteService } from './migration-rewrite.service.js';
+import type { NewTargetSetupService } from './new-target-setup.service.js';
 
 /** The byte-order mark a file saved on Windows may start with; kept in front of line 1. */
 const byteOrderMark = '\uFEFF';
@@ -21,8 +22,8 @@ const lineFeedOnlyPattern = /(?:^|[^\r])\n/;
  * Derives each Stainless config's stainlex name and text (M19 design appendix §5.2, C1, C2, C6).
  *
  * @remarks
- * - The copy is lossless: only line 1 (the modeline) and the `targets.node` rename change, and the
- *   file's line endings are kept. The same file always derives the same text (P3), which is what
+ * - The copy is lossless: only line 1 (the modeline), the `targets.node` rename and the `skip: true` of
+ *   a CLI that cannot be built (R92) change, and the file's line endings are kept. The same file always derives the same text (P3), which is what
  *   lets a half-finished import be recognised and finished (design §4.5).
  * - A config whose name is not a Stainless name (one a workspace pointer names, such as the 0.3.0
  *   `init`'s `stainlex.yml`) is the user's chosen name and is not moved or rewritten.
@@ -31,10 +32,12 @@ export class StainlessConfigDerivationService {
   /**
    * @param migrationRewriteService - the node rename and the modeline rewrite.
    * @param stainlessFileScanService - which names are Stainless names, and what each becomes.
+   * @param newTargetSetupService - skips a CLI that cannot be built (R92).
    */
   constructor(
     private readonly migrationRewriteService: MigrationRewriteService,
     private readonly stainlessFileScanService: StainlessFileScanService,
+    private readonly newTargetSetupService: NewTargetSetupService,
   ) {}
 
   /**
@@ -77,8 +80,8 @@ export class StainlessConfigDerivationService {
   }
 
   /**
-   * Derives a config's stainlex text: the node rename, then the modeline, with a leading byte-order
-   * mark and every line ending kept.
+   * Derives a config's stainlex text: the node rename, a CLI that cannot be built skipped, then the
+   * modeline, with a leading byte-order mark and every line ending kept.
    *
    * @param shownPath - the config as findings name it.
    * @param sourceText - its text.
@@ -91,7 +94,8 @@ export class StainlessConfigDerivationService {
     const byteOrderMarkPrefix = sourceText.startsWith(byteOrderMark) ? byteOrderMark : '';
     const body = sourceText.slice(byteOrderMarkPrefix.length);
     const renamed = this.renameNodeTarget(shownPath, body, collector);
-    return `${byteOrderMarkPrefix}${this.migrationRewriteService.rewriteModeline(renamed)}`;
+    const upgraded = this.newTargetSetupService.skipUnbuildableCli(renamed, collector);
+    return `${byteOrderMarkPrefix}${this.migrationRewriteService.rewriteModeline(upgraded)}`;
   }
 
   /**

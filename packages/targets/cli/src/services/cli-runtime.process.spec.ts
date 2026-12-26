@@ -38,6 +38,9 @@ const sdkStubDirectory = fileURLToPath(new URL('../../test/sdk-stub/', import.me
 /** What the generated files of package `cmd` give the runtime: the client's name, version, options and credentials. */
 const commandStubPath = fileURLToPath(new URL('../../test/command-stub.go.txt', import.meta.url));
 
+/** What the logs of the four targets show of a secret, which the debug log's Go tests read. */
+const logSecretCasesPath = join(repositoryRoot, 'test/fixtures/log-secrets/cases.json');
+
 /** A CLI that links every module a generated one does, and its test on a silent terminal (R55). */
 const startupProbeDirectory = fileURLToPath(new URL('../../test/startup-probe/', import.meta.url));
 
@@ -90,6 +93,12 @@ function writeRuntimeModule(directory: string, hasTests: boolean): void {
   cpSync(startupProbeDirectory, join(directory, 'cmd/startup-probe'), { recursive: true, filter });
   cpSync(sdkStubDirectory, join(directory, 'sdk-stub'), { recursive: true });
   cpSync(commandStubPath, join(directory, 'pkg/cmd/stub.go'));
+  if (hasTests) {
+    cpSync(
+      logSecretCasesPath,
+      join(directory, 'internal/debugmiddleware/testdata/log-secrets.json'),
+    );
+  }
   const testRequirements = hasTests ? cliRuntimeTestRequirements : [];
   const testSums = hasTests ? cliRuntimeTestSums : [];
   writeFileSync(
@@ -153,7 +162,11 @@ describe('the CLI runtime, compiled and tested offline (M10 tasks 796 to 801, ru
         moduleDirectory,
         ['test', '-count=1', './...'],
         readOnlyModules,
-      );
+      ).catch((error: unknown) => {
+        // Its output says which test failed, which the exit code alone does not.
+        const { stdout } = error as { stdout: string };
+        throw new Error(`the runtime's tests failed: ${stdout}`, { cause: error });
+      });
 
       for (const runtimePackage of [
         'internal/requestflag',

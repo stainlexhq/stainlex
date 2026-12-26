@@ -190,6 +190,10 @@ protocol tasks 46 and 55 at the second M2a merge, so acceptance 1 is not yet met
   Deno gaps: task 87.
 - The index status stays `specified` until task 87's proof run; part 2 of task 86 flips it.
 
+**Note, 2026-12-26 (R88).** A target whose dependency the config does not enable gets the Error `Config/TargetDependencyMissing`
+and nothing else: it is not inspected until the dependency is there. A dependency that is there and refused blocks it as
+before, with the reason.
+
 ---
 
 **Depends on:** [F3](f03-editions.md), [F4](f04-diagnostics.md), [F10](f10-client-and-environments.md),

@@ -21,6 +21,19 @@ It renames the files with `git mv`, checks the result, and prints the commands t
 it. The format is the same, so the SDKs you build stay the same: only `config_hash` in `.stats.yml` changes, because it is
 the hash of the config file.
 
+## If your config enables the CLI
+
+Up to 0.3, `targets.cli` was ignored. From 0.4 it is built, so `init` sets it up, and your SDKs still build:
+
+- **It can be built.** `init` gives it an output path, `sdks/cli`, in `.stainlex/workspace.json`. The next build writes it.
+- **It cannot be built,** because there is no `targets.go`, or no repository for its Go module. `init` sets `skip: true` on
+  `targets.cli`, and a warning says what to add before you remove it.
+
+`targets.docs` and `targets.openapi` get an output path too. They are previews, and `build` still leaves them out.
+
+`stainlex migrate` shows all of this before anything changes. To leave a target out, set `skip: true` on it yourself. `init`
+changes nothing in a project that is set up already: there, add the output path or `skip: true` by hand.
+
 ## What breaks
 
 | Before 0.4 | From 0.4.0 | What to do |
@@ -28,6 +41,7 @@ the hash of the config file.
 | `stainless.yml` and `*.stainless.yml` were read. | A run that finds only these stops with `Migration/NotMigrated`. | Run `stainlex init`. |
 | `.stainless/workspace.json` and `stainless-workspace.json` were read. | Only `.stainlex/workspace.json` is. | Run `stainlex init`: it moves the file and corrects its paths. |
 | `stainless.yml` beside `stainlex.yml` was refused as ambiguous. | `stainlex.yml` is read, and the leftover is the error `Migration/LeftoverStainlessFile`. | Move any change you still need into `stainlex.yml`, then `git rm` the leftover. |
+| `targets.cli` was ignored, with a warning. | stainlex builds the CLI. Without an `output_path`, or without a Go SDK, it stops the build. | Run `stainlex init`: see [below](#if-your-config-enables-the-cli). |
 | `init` wrote `stainlex.init.yml` beside an existing config. | It never does. In a project that is set up it changes nothing. | Delete a `stainlex.init.yml` you no longer need. |
 | `--format json` printed `schemaVersion: 7`. | It prints `schemaVersion: 8`. | Update scripts that check the number. `stainlex schema --result` prints the new schema. |
 

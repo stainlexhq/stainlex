@@ -73,27 +73,17 @@ export function createRequestJudge(
     [false, true].map((isCaseIgnored) => {
       const view = (segments: readonly string[]): readonly string[] =>
         read(segments).map((segment) => (isCaseIgnored ? segment.toLowerCase() : segment));
-      return {
-        view,
-        templates: judged.map(({ httpMethod, segments, isAllowed }) => ({
-          httpMethod,
-          // The text as it is written tells two templates apart that differ only by case.
-          writtenSegments: read(segments),
-          segments: view(segments),
-          isAllowed,
-        })),
-      };
+      const root = createNode();
+      for (const { httpMethod, segments, isAllowed } of judged) {
+        // The text as it is written tells two templates apart that differ only by case.
+        addTemplate(root, [httpMethod, ...view(segments)], { writtenSegments: read(segments), isAllowed });
+      }
+      return { view, root };
     }),
   );
   return (httpMethod, segments) => {
-    const [asSent, ...others] = views.map(({ view, templates: candidates }): RequestVerdict => {
-      const requested = view(segments);
-      const matches = candidates.filter(
-        (template) =>
-          template.httpMethod === httpMethod.toLowerCase() &&
-          template.segments.length === requested.length &&
-          template.segments.every((segment, index) => matchSegment(segment, requested[index] ?? '')),
-      );
+    const [asSent, ...others] = views.map(({ view, root }): RequestVerdict => {
+      const matches = findTemplates(root, [httpMethod.toLowerCase(), ...view(segments)]);
       const deciding = matches.filter(
         (match) => !matches.some((other) => isNarrower(other.writtenSegments, match.writtenSegments)),
       );
@@ -104,6 +94,52 @@ export function createRequestJudge(
     });
     return others.includes('refused') ? 'refused' : (asSent ?? 'unmatched');
   };
+}
+
+/** A template in one view, once a request matches its segments. */
+interface JudgedTemplate {
+  writtenSegments: readonly string[];
+  isAllowed: boolean;
+}
+
+/**
+ * The templates that start with the same segments. A request is compared to the segments that can follow and not to every
+ * template, so judging one request for each method does not take the square of their number.
+ */
+interface TemplateNode {
+  /** What follows a segment of plain text. */
+  texts: Map<string, TemplateNode>;
+  /** What follows a segment with a parameter in it. */
+  patterns: Map<string, TemplateNode>;
+  /** The templates that end here. */
+  templates: JudgedTemplate[];
+}
+
+function createNode(): TemplateNode {
+  return { texts: new Map(), patterns: new Map(), templates: [] };
+}
+
+function addTemplate(root: TemplateNode, segments: readonly string[], template: JudgedTemplate): void {
+  let node = root;
+  for (const segment of segments) {
+    const children = segment.includes(parameterMark) ? node.patterns : node.texts;
+    const child = children.get(segment) ?? createNode();
+    children.set(segment, child);
+    node = child;
+  }
+  node.templates.push(template);
+}
+
+/** Finds the templates whose every segment fits the request's. */
+function findTemplates(root: TemplateNode, segments: readonly string[]): readonly JudgedTemplate[] {
+  let nodes = [root];
+  for (const segment of segments) {
+    nodes = nodes.flatMap(({ texts, patterns }) => [
+      ...[texts.get(segment)].filter((node) => node !== undefined),
+      ...[...patterns].filter(([pattern]) => matchSegment(pattern, segment)).map(([, node]) => node),
+    ]);
+  }
+  return nodes.flatMap(({ templates }) => templates);
 }
 
 /** Splits a path into its decoded segments, or gives nothing for a path servers could read in more than one way. */

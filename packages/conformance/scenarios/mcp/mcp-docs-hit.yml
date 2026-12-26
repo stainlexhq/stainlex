@@ -1,0 +1,12 @@
+fixture: mcp
+description: A search of the documentation for a method's name gives that method first.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes: []
+calls:
+  - target: search_docs
+    args: { query: accounts.retrieve, language: typescript }
+    mode: mcpCallTool
+expect:
+  requests: []
+  outcomes: [{ resultText: { pattern: '^> ## client\.accounts\.retrieve\b' } }]
+divergences: []

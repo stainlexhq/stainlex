@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
-import { HttpRefusal } from './http-refusal.js';
+import { HttpRefusal, refuseSettings, type SettingsHeaders } from './http-refusal.js';
 
 /** One option of the API client, and what a caller of the HTTP transport can do with it. */
 export interface ClientOption {
@@ -28,14 +28,6 @@ export interface ClientOption {
 export interface AuthorizationOptions {
   bearer: string | null;
   basic: { username: string; password: string } | null;
-}
-
-/** The two headers in which a caller gives settings. */
-export interface SettingsHeaders {
-  /** A JSON object of environment variables of the API client. */
-  environment: string;
-  /** A JSON object of the permissions the caller limits itself to. */
-  permissions: string;
 }
 
 /** What a caller can send, and what of it counts. */
@@ -93,7 +85,9 @@ export function readCaller(headers: RequestHeaders, rules: CallerRules, address 
     }
     options.set(name, value);
   };
-  refuseSettings(headers, rules);
+  if (!rules.areSettingsAllowed) {
+    refuseSettings(rules.settingsHeaders, (name) => headers[name] !== undefined);
+  }
   for (const [name, value] of [...readAuthorization(headers, rules), ...readOptionHeaders(headers, known)]) {
     setOption(name, value);
   }
@@ -131,20 +125,6 @@ function toIdentity(credentials: ReadonlyArray<readonly [string, string]>, addre
   return createHmac('sha256', identityKey)
     .update(JSON.stringify(credentials.length === 0 ? address : credentials))
     .digest('hex');
-}
-
-/** Refuses the two settings headers when they are turned off. Ignored, a call would run without what they ask for. */
-function refuseSettings(
-  headers: RequestHeaders,
-  { areSettingsAllowed, settingsHeaders: { environment, permissions } }: CallerRules,
-): void {
-  const sent = [environment, permissions].filter((name) => headers[name] !== undefined);
-  if (!areSettingsAllowed && sent.length > 0) {
-    throw new HttpRefusal(
-      400,
-      `This server does not take the ${sent.join(' and ')} header. Leave it out, and send a credential in a header of its own.`,
-    );
-  }
 }
 
 /** Names every way a caller can send a credential, for a message. */

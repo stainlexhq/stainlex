@@ -110,13 +110,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
-    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
-      {
-        language: 'typescript',
-        codeSnippetService,
-        languageProfile: typeScriptWriter.languageProfile,
-      },
-    ]),
+    sdkJsonBuildService: new SdkJsonBuildService(
+      createSdkJsonModule().sdkJsonService,
+      [
+        {
+          language: 'typescript',
+          codeSnippetService,
+          languageProfile: typeScriptWriter.languageProfile,
+        },
+      ],
+      new UnsupportedSkipService(
+        new ShapeMemberService(),
+        new SkippedMemberCascadeService(new ShapeMemberService()),
+        new SkippedReadmeExampleService(new ShapeMemberService()),
+      ),
+    ),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -196,6 +204,17 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       new DiagnosticCollector(diagnosticCatalogue),
     );
   });
+
+  /** The run's sources with a config that enables the CLI and the Go SDK it is built on. */
+  const toDependentSources = (): IBuildSources => {
+    const { modelSource } = buildSources;
+    const targets = { go: { package_name: 'acme' }, cli: {} };
+    return {
+      ...buildSources,
+      enabledTargets: ['go', 'cli'],
+      modelSource: { ...modelSource, config: { ...modelSource.config, targets } },
+    };
+  };
 
   afterAll(() => {
     vi.restoreAllMocks();
@@ -338,7 +357,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
 
     const report = dependentBuildService.reportUnwritableShapes(
       goSkippedModel,
-      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      toDependentSources(),
       new DiagnosticCollector(diagnosticCatalogue),
       false,
     );
@@ -433,7 +452,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const report = dependentBuildService.reportUnwritableShapes(
       buildInputs.model,
-      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      toDependentSources(),
       collector,
       true,
     );
@@ -450,6 +469,11 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   });
 
   it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    // An earlier test makes every check fail.
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+    });
     const sdkPath = join(temporaryRoot, 'typescript');
     const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
     const rebuild = (): Promise<ITargetsOutcome> =>
@@ -458,11 +482,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     mkdirSync(join(sdkPath, 'dist'));
     writeFileSync(join(sdkPath, 'dist', 'index.js'), 'built');
     writeFileSync(join(sdkPath, '.prism.log'), 'listening');
+    writeFileSync(join(sdkPath, 'pnpm-lock.yaml'), 'resolved');
 
     expect((await rebuild()).error).toBeNull();
 
     expect(existsSync(join(sdkPath, 'dist'))).toBe(false);
     expect(existsSync(join(sdkPath, 'package.json'))).toBe(true);
+    expect(readFileSync(join(sdkPath, 'pnpm-lock.yaml'), 'utf8')).toBe('resolved');
     writeFileSync(join(sdkPath, 'mine.ts'), 'mine');
     expect((await rebuild()).error?.message).toMatch(/holds 'mine\.ts'/);
   });

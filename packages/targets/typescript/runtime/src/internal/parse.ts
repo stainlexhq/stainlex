@@ -6,7 +6,7 @@ import type { AbstractPage } from '../core/pagination';
 import { Stream } from '../core/streaming';
 import { requestIDHeader } from './headers';
 import type { FinalRequestOptions } from './request-options';
-import { formatRequestDetails, writeLog } from './utils/log';
+import { writeRequestDetails } from './utils/log';
 
 /**
  * What a sent request produced: its response, body unread, the options it was sent with, the
@@ -75,14 +75,11 @@ export async function defaultParseResponse<T>(
     throw error;
   }
   const { requestLogID, retryOfRequestLogID, response, startTime } = props;
-  writeLog(
+  writeRequestDetails(
     client,
-    'debug',
     `[${requestLogID}] response parsed`,
-    formatRequestDetails(
-      { retryOfRequestLogID, status: response.status, durationMs: Date.now() - startTime },
-      [],
-    ),
+    { retryOfRequestLogID, status: response.status, durationMs: Date.now() - startTime },
+    { headers: [], queries: [] },
   );
   return body;
 }
