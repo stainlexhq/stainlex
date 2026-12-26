@@ -12,6 +12,7 @@
 // THIS SCRIPT USES THE NETWORK. It is for CI (and a developer's deliberate, online run), never for a test. It
 // uses pnpm's store and cache locations from the environment as pnpm does, so CI points both at one directory
 // it caches (`pnpm_config_store_dir`, `pnpm_config_cache_dir`) and the test run reads the same two variables.
+// The metadata goes to a folder beside that cache, as every install frozen to a lockfile (`tools/lib/seed-release-age.mjs`).
 //
 // Usage: node tools/seed-docs-site-cache.mjs
 
@@ -24,7 +25,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parse } from 'yaml';
 
+import { EnvService } from '@stainlex/core';
+
 import { docsSiteDependencies } from '../packages/targets/docs/src/constants/docs-site-dependencies.constant.ts';
+import { resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
 
 /**
  * The files whose content decides what the seed holds: the constant and the committed lockfile. CI hashes
@@ -128,10 +132,12 @@ export function seedDocsSiteCache(repositoryRoot) {
     const plan = planDocsSiteSeed(repositoryRoot, join(scratchRoot, 'site'));
     writeDocsSiteInstallFiles(plan);
     const { command, args, cwd } = plan.installCommand;
+    const environment = new EnvService().resolveProcessEnvironment();
     // `shell` on Windows only: there pnpm is `pnpm.cmd`, which spawn cannot start without one.
     const outcome = spawnSync(command, args, {
       cwd,
       stdio: 'inherit',
+      env: { ...environment, ...resolveFrozenCacheEnvironment(environment) },
       shell: process.platform === 'win32',
     });
     if (outcome.status !== 0) {

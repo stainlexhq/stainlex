@@ -139,6 +139,13 @@ const docsWriter: ITargetWriter = {
   write: () => Promise.resolve([]),
 };
 
+/** The docs target, as a build selects it. */
+const docsTarget: IWriterArtefacts = {
+  writer: docsWriter,
+  artefactsModule: null,
+  registryPublishers: [],
+};
+
 /** Builds this run's request: the selected targets, every configured target, each writing `model`. */
 function buildRequest(
   model: ISdkModel,
@@ -190,7 +197,12 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     sdkJsonBuildService.buildIfNeeded(buildRequest(plainModel, configuredTargets, [], collector));
     expect(collector.list()).toEqual([]);
 
+    // The MCP server's docs index shows no reader a missing sample, so it alone reports none.
     sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, configuredTargets, [], collector));
+    expect(collector.list()).toEqual([]);
+
+    render.mockClear();
+    sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, [docsTarget], [], collector));
     const { length: methodCount } = render.mock.calls;
     render.mockRestore();
     expect(collector.list()).toEqual([
@@ -209,7 +221,7 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     const model = { ...mcpModel, client: { ...mcpModel.client, environments: [] } };
 
     const sdkJson = sdkJsonBuildService.buildIfNeeded(
-      buildRequest(model, configuredTargets, [], collector),
+      buildRequest(model, [docsTarget], [], collector),
     );
 
     expect(sdkJson?.snippets['http.curl']).toEqual({});
@@ -241,11 +253,6 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
 
   it('gives a docs target every configured SDK language, each README from its own model', () => {
     const resolvedTargets: string[] = [];
-    const docsTarget: IWriterArtefacts = {
-      writer: docsWriter,
-      artefactsModule: null,
-      registryPublishers: [],
-    };
     const sdkJson = sdkJsonBuildService.buildIfNeeded(
       buildRequest(plainModel, [docsTarget], resolvedTargets),
     );
@@ -299,7 +306,6 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     writeFileSync(join(directory, 'openapi.yml'), cookieSpecYaml);
     writeFileSync(join(directory, 'stainless.yml'), cookieConfigYaml);
     const model = await buildFixtureModel(directory, ['typescript', 'python']);
-    const docsTarget = { writer: docsWriter, artefactsModule: null, registryPublishers: [] };
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const sdkJson = sdkJsonBuildService.buildIfNeeded(
       buildRequest(model, [docsTarget], [], collector),

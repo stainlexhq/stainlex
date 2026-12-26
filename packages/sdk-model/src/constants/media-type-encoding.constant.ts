@@ -27,6 +27,9 @@ const anyMediaType = '*/*';
  */
 const mediaTypeEssencePattern = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
 
+/** The `charset` parameter of a media type, with the semicolon before it. */
+const charsetParameterPattern = /\s*;\s*charset\s*=[^;]*/iu;
+
 /** The NDJSON media type, whose request body is sent as raw bytes (`RequestEncoding.ndjson`, F15). */
 const ndjsonMediaType = 'application/x-ndjson';
 
@@ -118,8 +121,8 @@ export const readRequestBodyEncoding = (
  *
  * @param method - the method.
  * @returns the media type as the spec writes it (`application/vnd.api+json`,
- *   `application/merge-patch+json`), or `null` for an `application/json` body, a body of another kind, or
- *   none.
+ *   `application/merge-patch+json`), or `null` for an `application/json` body, a range such as
+ *   `application/` plus a star and `+json`, which is no type to send, a body of another kind, or none.
  * @remarks
  * A server that accepts only the type its spec names refuses `application/json` with 415 (ruling
  * M2-Q46, D79).
@@ -130,7 +133,8 @@ export const resolveNamedJsonMediaType = ({
 }: IMethodModel): string | null =>
   requestEncoding === RequestEncoding.json &&
   requestMediaType !== null &&
-  toMediaTypeEssence(requestMediaType) !== jsonMediaType
+  toMediaTypeEssence(requestMediaType) !== jsonMediaType &&
+  !toMediaTypeEssence(requestMediaType).includes('*')
     ? requestMediaType
     : null;
 
@@ -169,16 +173,24 @@ export const toResponseKind = (
  * The `Accept` value that asks for a response of a spec's media type, in every target.
  *
  * @param mediaType - the success response's `content` key.
- * @returns the media type as the spec writes it, or any media type when the key is not a media type
- *   at all.
+ * @returns the media type as the spec writes it, a JSON type without its `charset`, or any media type when the
+ *   key is not a media type at all.
  * @remarks
  * A key that is not `type/subtype` would be sent as an invalid `Accept`: Prism 5.16.0 throws on it
  * (`content-type` `parse`, "invalid media type") and its process exits, failing every test after it
  * (task 138, three Cloudflare operations whose success `content` key is `string`). Any media type is
  * asked for instead, which Prism answers with the operation's content.
+ *
+ * JSON is always UTF-8, so its `charset` says nothing, and a JSON:API server must answer 406 to an `Accept` whose
+ * every `application/vnd.api+json` has a parameter it does not know.
  */
-export const toAcceptMediaType = (mediaType: string): string =>
-  mediaTypeEssencePattern.test(toMediaTypeEssence(mediaType)) ? mediaType : anyMediaType;
+export const toAcceptMediaType = (mediaType: string): string => {
+  const essence = toMediaTypeEssence(mediaType);
+  if (!mediaTypeEssencePattern.test(essence)) {
+    return anyMediaType;
+  }
+  return isJsonMediaType(essence) ? mediaType.replace(charsetParameterPattern, '') : mediaType;
+};
 
 /**
  * Resolves the `Accept` of a method whose runtime would ask for `application/json` though the spec declares

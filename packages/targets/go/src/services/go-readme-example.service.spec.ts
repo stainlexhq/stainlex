@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
@@ -391,6 +392,26 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
     expect(contributing).toBe(
       '## Contributing\n\nSee [the contributing documentation](./CONTRIBUTING.md).',
     );
+  });
+
+  it('warns in the Middleware section of an API with client credentials only (M5)', async () => {
+    const warning =
+      'The middleware also sees the request for an OAuth2 token, which may go to another host: compare\n`req.URL.Host` before adding a credential.';
+    const fixtures = new URL('../../../../conformance/fixtures/', import.meta.url);
+    const buildModelOf = async (name: string): Promise<ISdkModel> =>
+      buildFixtureModel(fileURLToPath(new URL(name, fixtures)), ['go']);
+    const oauthModel = await buildModelOf('auth-oauth');
+    const coreModel = await buildModelOf('client-core');
+    const renderMiddleware = ({ client }: ISdkModel): string | null | undefined =>
+      profile.renderReadmeSection?.(ReadmeSectionKind.middleware, {
+        ...coreModel,
+        client,
+      });
+    const withToken = renderMiddleware(oauthModel);
+    const withoutToken = renderMiddleware(coreModel);
+
+    expect(withToken).toContain(`middleware has been applied.\n\n${warning}`);
+    expect(withoutToken).toMatch(/middleware has been applied\.$/u);
   });
 
   it('raises no Note when every block is written', async () => {

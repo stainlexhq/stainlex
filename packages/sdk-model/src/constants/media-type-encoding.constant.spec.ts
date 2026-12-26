@@ -15,6 +15,7 @@ describe('resolveNamedJsonMediaType (R-F)', () => {
   it.each([
     ['application/vnd.api+json', 'application/vnd.api+json'],
     ['application/merge-patch+json; charset=utf-8', 'application/merge-patch+json; charset=utf-8'],
+    ['application/*+json', null],
     ['application/json', null],
     ['Application/JSON; charset=utf-8', null],
     ['multipart/form-data', null],
@@ -53,6 +54,9 @@ describe('toAcceptMediaType (R-K)', () => {
     ['application/*', 'application/*'],
     ['*/*', '*/*'],
     ['string', '*/*'],
+    ['application/vnd.api+json; charset=utf-8', 'application/vnd.api+json'],
+    ['application/vnd.api+json;Charset="utf-8" ; ext=bulk', 'application/vnd.api+json; ext=bulk'],
+    ['text/csv; charset=utf-8', 'text/csv; charset=utf-8'],
   ])('asks for %s with %s', (mediaType, accept) => {
     expect(toAcceptMediaType(mediaType)).toBe(accept);
   });
