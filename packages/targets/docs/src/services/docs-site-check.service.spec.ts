@@ -269,6 +269,7 @@ describe('DocsSiteCheckService', () => {
         npm_config_offline: 'true',
         pnpm_config_offline: 'true',
         pnpm_config_fetch_retries: '0',
+        pnpm_config_minimum_release_age: '0',
         YARN_ENABLE_NETWORK: '0',
         COREPACK_ENABLE_NETWORK: '0',
         NODE_USE_ENV_PROXY: '1',

@@ -18,7 +18,11 @@ import type { IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
 import type { IJsonReport } from '../../apps/cli/src/interfaces/i-json-report.js';
 import { buildAcmeTargetInputs } from '../../packages/core/src/services/acme-model.spec-support.js';
-import type { IDocsSdkJson } from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
+import type {
+  IDocsMethod,
+  IDocsResource,
+  IDocsSdkJson,
+} from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
 import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { planDocsSiteSeed } from '../../tools/seed-docs-site-cache.mjs';
 import { buildEnvironment, repositoryRoot } from './docs-site-e2e-support.ts';
@@ -303,4 +307,46 @@ export function resolveSpecFileName(name: string): string {
 export function readSpecText(name: string): string {
   const path = join(repositoryRoot, 'test/fixtures/openapi', name, resolveSpecFileName(name));
   return readFileSync(path, 'utf8');
+}
+
+/**
+ * The methods an SDK language has no sample for yet, per fixture. The proof specs compare them for equality, so a
+ * method that gains its sample fails until its entry is deleted.
+ */
+export const methodsWithoutSample: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = {
+  // A file to upload has no sample value in TypeScript and Python.
+  typescript: {
+    'petstore-v3': ['pets.upload_image'],
+    honcho: ['workspaces.sessions.messages.upload'],
+  },
+  python: {
+    'petstore-v3': ['pets.upload_image'],
+    honcho: ['workspaces.sessions.messages.upload'],
+  },
+};
+
+/**
+ * Lists the documented methods of `sdk.json`.
+ *
+ * @param sdk - the site's document.
+ * @returns every method, those of the subresources included.
+ */
+export function listMethods(sdk: IDocsSdkJson): IDocsMethod[] {
+  const visit = (resource: IDocsResource): IDocsMethod[] => [
+    ...Object.values(resource.methods),
+    ...Object.values(resource.subresources).flatMap(visit),
+  ];
+  return Object.values(sdk.resources).flatMap(visit);
+}
+
+/**
+ * Names a method as `methodsWithoutSample` does.
+ *
+ * @param stainlessPath - its path in `sdk.json`, such as `(resource) pets > (method) upload_image`.
+ * @returns the name, such as `pets.upload_image`.
+ */
+export function toMethodName(stainlessPath: string): string {
+  return stainlessPath.replace('(resource) ', '').replace(' > (method) ', '.');
 }
