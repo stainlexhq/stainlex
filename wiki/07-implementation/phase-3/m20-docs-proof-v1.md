@@ -30,10 +30,10 @@ of the site and the samples ran on petstore only; the tests are the same code fo
 |---|---|---|---|---|
 | 1 | `astro build` passes for the three APIs, with no network | `m20-docs-site.e2e`: "is built and checked from the seeded packages, with no request made". A proxy that refuses everything got no request, and a control request reached it | `f703b77a2`, `65dfaaebf` | A request was added |
 | 2 | Every method has a page in every language, counted from the SDK model | `m20-docs-site.e2e`: "has a route for every model method in every language". A skipped method: `m20-docs-pages.e2e`, "links a skipped method to the languages that have it" | `f703b77a2`, `aba46d628` | One Go page was left out |
-| 3 | Every page has a Markdown twin, and `llms.txt` lists every page, or resources only above 2,000 | `m20-docs-site.e2e`: "has a Markdown twin of every page, and lists every page in llms.txt". `llms.spec.ts`: "lists resources only above 2000 routes" | `f703b77a2`, `18a64defd` | It failed on a real fault: the HTTP overview was missing |
+| 3 | Every page has a Markdown twin, and `llms.txt` lists the HTTP pages and each language's overview, or resources only above 2,000 | `m20-docs-site.e2e`: "has a Markdown twin of every page, and lists every page in llms.txt". `llms.spec.ts`: "lists resources only above 2000 routes" | `f703b77a2`, `18a64defd` | It failed on a real fault: the HTTP overview was missing |
 | 4 | Every sample compiles or parses | `m20-snippets-compile.e2e`: one test per SDK language, and "parse: curl with bash, PowerShell with PowerShell 7 where the machine has it" | `4fd391f0e` | A wrong call, a missing sample and an open quote, one at a time |
 | 5 | `x-stainless-examples` shows the hand-written request and response | `m20-docs-pages.e2e`: "shows an x-stainless-examples request and response". The petstore fixture's own example: `docs-fixtures.spec.ts` | `aba46d628`, `6dec74bde` | Fixture only: the example was changed |
-| 6 | Two builds give the same bytes | `docs-golden.spec.ts`: "is byte-identical in a second build", and "matches the docs golden for its scaffold and sdk.json". Between machines: `tools/hash-build-output.mjs` lists both targets for the three APIs | `49fc8ff78` | See §2 |
+| 6 | Two builds give the same bytes | `docs-golden.spec.ts`: "is byte-identical in a second build", and "matches the docs golden for its scaffold and sdk.json". Between machines: `tools/hash-build-output.mjs` lists both targets for the three APIs | `49fc8ff78` | A random value in `sdk.json`; a changed runtime file |
 | 7 | No Stainless package or host | `m20-docs-site.e2e`: "names no @stainless package or hosted host, and loads nothing from another host". `docs-target.spec.ts`: the same over the generated files | `f703b77a2`, `10ccd7203` | A script from another host was added |
 | 8 | The user's files survive | `m20-docs-user-content.e2e`: "keeps a user guide across stainlex docs rebuilds", "keeps an edited astro.config.mjs under --integrate" | `fef413be8`, `d6c4129c2` | The scaffold was not protected |
 | 9 | No broken link under `base: '/docs'` | `m20-docs-site.e2e`: "finds no broken internal link with base /docs" | `f703b77a2`, `414478247` | It failed on a real fault: the favicon was missing |
@@ -49,6 +49,9 @@ of the site and the samples ran on petstore only; the tests are the same code fo
 | F32.1: the input, the transformed file and the file with samples | `m20-openapi-target.e2e`: "are the input as it is, with the transforms, and with the samples", "applies the transforms in the file that is named for them" | `b5eb37dfd` |
 | F32.2: `options.files` writes only what it lists | `published-file.service.spec.ts`: "writes only the custom files when options.files is set" | `9af6b3a76` |
 | F32.3: two builds give the same bytes | `published-file.service.spec.ts`: "writes byte-identical files twice". `openapi-target.spec.ts`: "writes the default files of a real build, the input byte for byte, and the same twice" | `9af6b3a76` |
+
+**On Linux**, every end-to-end file named here passed in CI run 51971773388 (2026-12-26, `05efdca6c`), PowerShell 7
+samples included. That run as a whole failed, on tests of other milestones. On Windows they passed on their own branches.
 
 ## 2. The pinned output
 
@@ -68,11 +71,9 @@ The version of stainlex in the folder's README is not pinned, as it changes with
 
 | What | Why | Who closes it |
 |---|---|---|
-| **The end-to-end tests on today's code** | They last passed on their own branches. Since then `feat/p3-integration` has taken in other work, among it a Go sample for every method and the response rows of 2026-12-26. Only the user-content and the page tests ran again after a merge | the same CI run as the next row |
-| **The end-to-end tests on Linux** | Every one of them passed on Windows. No CI run has reached them yet: the runs of 2026-12-26 on `m20/proof` and `m20/data-fix` stopped at an earlier job | the next full CI run of the integration branch |
+| **The end-to-end tests on today's code** | They passed on Linux at `05efdca6c`. Since then came the review fixes of the specs (`414478247`) and the response rows (`54db1601c`), which change the HTTP pages | the next full CI run |
 | **The same bytes on Windows and Linux** | CI writes the Linux list of hashes and keeps it as an artefact. Nothing compares it with a Windows list by itself | download the artefact of that run and compare it with `tools/compare-determinism.mjs` |
 | macOS | No test has run there | nobody yet |
-| PowerShell samples in PowerShell 7 | The Windows machine has none, so the test checks that the build says so. All 68 samples were parsed by hand in Windows PowerShell 5.1. CI's Linux has PowerShell 7, and the test needs it there | the same CI run |
 | Samples of the command-line tool | The CLI target is not shipped, so the three APIs do not have it | when the CLI target and this one have both shipped: add `cli` to the fixtures |
 | Two methods without a TypeScript or Python sample | Petstore's `pets.upload_image` and Honcho's `workspaces.sessions.messages.upload` upload a file. Go, curl and PowerShell have a sample. The build reports them. The test lists what may be missing, and fails for any other method | open |
 | Hand-written examples and snippets compile | They are the user's text and are never compiled (ruling R36) | nobody: accepted |
