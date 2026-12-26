@@ -13,11 +13,13 @@ const nodePath = process.execPath.replaceAll('\\', '/');
  * oldest first; empty means the package was never published): `view <name>@<version> version` prints
  * the version when it is published, `view <name> version --json` the last one as JSON. On
  * `install --prefix <dir>` it places a second stub at `<dir>/node_modules/.bin/npm` that records
- * `publish`. `config set <key> <value>` appends `<key>=<value>` to `$HOME/.npmrc`, as npm writes its
+ * `publish`. `STUB_VIEW_ANSWER`, when set, is what every `view` prints before it
+ * fails. `config get access` prints `STUB_NPM_ACCESS`, or npm's own `null`. `config set <key> <value>` appends `<key>=<value>` to `$HOME/.npmrc`, as npm writes its
  * user config.
  *
  * What the second npm publishes is remembered in `$HOME/published`, so a second run finds it; it fails for the package
- * `STUB_FAILING_PACKAGE` names. For `bin/check-npm-packages`: `STUB_NPM_PACKAGES` are the packages npm has,
+ * `STUB_FAILING_PACKAGE` names. `STUB_NEW_PACKAGES` are
+ * packages npm does not have, whatever versions it has of the others, and `STUB_SDK_STATUS` is what `access get status` says. For `bin/check-npm-packages`: `STUB_NPM_PACKAGES` are the packages npm has,
  * `STUB_WRITABLE` those the user may write to and `STUB_MAINTAINED` those it maintains; `whoami` refuses the token
  * `refused-token`.
  */
@@ -27,6 +29,11 @@ has_word() { [[ " $1 " == *" $2 "* ]]; }
 if [[ "$1" == "whoami" ]]; then
   if [[ "$NPM_TOKEN" == "refused-token" ]]; then exit 1; fi
   echo "stub-user"
+  exit 0
+fi
+if [[ "$1" == "access" && "$2" == "get" ]]; then
+  if [[ -z "\${STUB_SDK_STATUS:-}" ]]; then echo '{"error":{"code":"E403"}}'; exit 1; fi
+  echo "{\\"$4\\":\\"$STUB_SDK_STATUS\\"}"
   exit 0
 fi
 if [[ "$1" == "access" ]]; then
@@ -43,7 +50,15 @@ if [[ "$1" == "view" ]] && grep -Fxq "$2" "$HOME/published" 2>/dev/null; then
   echo "\${2##*@}"
   exit 0
 fi
+if [[ "$1" == "view" ]] && has_word "\${STUB_NEW_PACKAGES:-}" "$2"; then
+  echo '{"error":{"code":"E404"}}'
+  exit 1
+fi
 if [[ "$1" == "view" ]]; then
+  if [[ -n "\${STUB_VIEW_ANSWER+set}" ]]; then
+    echo -n "$STUB_VIEW_ANSWER"
+    exit 1
+  fi
   if [[ -z "$STUB_PUBLISHED_VERSIONS" ]]; then
     echo '{"error":{"code":"E404","summary":"not in this registry"}}'
     exit 1
@@ -73,6 +88,7 @@ STUB
   chmod +x "$3/node_modules/.bin/npm"
 fi
 if [[ "$1" == "pkg" ]]; then echo "package.json changed" >> "$STUB_LOG"; fi
+if [[ "$1" == "config" && "$2" == "get" ]]; then echo "\${STUB_NPM_ACCESS:-null}"; fi
 if [[ "$1" == "config" && "$2" == "set" ]]; then
   echo "$3=$4" >> "$HOME/.npmrc"
 fi
@@ -99,7 +115,7 @@ echo "$(basename "$0") $*" >> "$STUB_LOG"
 
 /**
  * The `jq` stub, for a machine without jq: covers the filters `bin/publish-npm` and `bin/check-npm-packages` use, with
- * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`), on a file or on stdin.
+ * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`, 4 on no input), on a file or on stdin.
  */
 const jqProgram = `
 const { readFileSync } = require('node:fs');
@@ -110,7 +126,11 @@ const [user] = named === -1 ? [] : args.splice(named, 3).slice(2);
 const [filter, file] = args.filter((arg) => !arg.startsWith('-'));
 let input;
 try {
-  input = JSON.parse(readFileSync(file ?? 0, 'utf8'));
+  const text = readFileSync(file ?? 0, 'utf8');
+  if (text.trim() === '') {
+    process.exit(flags.includes('-e') ? 4 : 0);
+  }
+  input = JSON.parse(text);
 } catch {
   process.exit(2);
 }
@@ -120,7 +140,8 @@ const filters = {
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
   '.repository': () => (isObject ? input.repository ?? null : process.exit(5)),
-  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
+  '.publishConfig': () => (isObject ? input.publishConfig ?? null : process.exit(5)),
+  '.[$name]': () => (isObject ? input[user] ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.[$user] // "none"': () => input[user] ?? 'none',
   'any(.[]?; split(" ")[0] == $user)': () =>

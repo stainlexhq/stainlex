@@ -210,6 +210,10 @@ function answerVisibility(held: IFakeNpmPackument | undefined): IRegistryReply {
  * @returns the tarball or the packument, or `404` when the registry holds neither.
  */
 function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IRegistryReply {
+  const visibilityRoute = visibilityPattern.exec(path)?.groups;
+  if (visibilityRoute !== undefined) {
+    return answerVisibility(packuments.get(visibilityRoute.name ?? ''));
+  }
   if (tarballPattern.test(path)) {
     const tarball = tarballs.get(path.slice(1));
     return tarball === undefined
@@ -230,7 +234,7 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
  *   marked `_hasShrinkwrap` from whether its tarball holds `npm-shrinkwrap.json`, and its `dist` points at
  *   the kept bytes, as npmjs does. A version the registry already holds is refused with `403` and nothing
  *   changes, as the real registry does. A new package with a scope is refused with `402` unless the body's `access` is
- *   `public`, as npmjs does for an account without a paid plan (M9 fix round, C-1);
+ *   `public`, as npmjs does for an account without a paid plan (R81);
  * - `GET /<name>` is the packument, `404` before any publish. The full and the abbreviated
  *   (`application/vnd.npm.install-v1+json`) requests get the same document, flag and `dist` included;
  * - `GET /<name>/-/<basename>-<version>.tgz` is a kept tarball, `404` for any other file;
@@ -243,17 +247,15 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
 export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   const packuments: Packuments = new Map();
   const tarballs: Tarballs = new Map();
+  const sentLevels: Array<string | null> = [];
   const registry = await startRegistryServer((method, target, body) => {
     const path = decodeURIComponent(target.split('?')[0] ?? '');
-    const visibilityRoute = visibilityPattern.exec(path)?.groups;
-    if (visibilityRoute !== undefined) {
-      return answerVisibility(packuments.get(visibilityRoute.name ?? ''));
-    }
     const tagRoute = distTagsPattern.exec(path)?.groups;
     if (tagRoute !== undefined) {
       return answerDistTags(packuments, tagRoute, method, body);
     }
     if (method === 'PUT') {
+      sentLevels.push((JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody).access ?? null);
       return publish(packuments, path.slice(1), body, (incoming) =>
         acceptVersions(incoming, tarballs, registry.origin),
       );
@@ -262,6 +264,7 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   });
   return {
     ...registry,
+    sentLevels,
     readPackument: (name) => packuments.get(name),
     restrictPackage: (name): void => {
       const held = packuments.get(name);

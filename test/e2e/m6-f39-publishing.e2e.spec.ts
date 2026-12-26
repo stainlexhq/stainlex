@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,6 +42,8 @@ const publishNpmWorkflowPath = '.github/workflows/publish-npm.yml';
 const doctorScriptPath = 'bin/check-release-environment';
 const doctorWorkflowPath = '.github/workflows/release-doctor.yml';
 const packageName = '@acme/sdk';
+/** The variables of a trusted publishing job. */
+const oidcJob = { ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'fake-request-token' };
 
 describe('F39 acceptance, end to end (M6 task 584)', () => {
   let oidcSdk = '';
@@ -98,17 +100,34 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
   describe('f39-acceptance-3: bin/publish-npm against the fake npm registry', () => {
     let registry: IFakeNpmRegistry;
 
-    /** Publishes a version of the SDK with its own script and its own `package.json`. */
-    const publishSdk = (version: string): ReturnType<typeof runPublishScriptAgainstFake> => {
-      const releasePath = join(scratchRoot, `release-${version}`);
-      mkdirSync(releasePath);
+    /** Publishes a version of a package with the SDK's own script and `package.json`, and the fields given. */
+    const publishSdk = (
+      name: string,
+      version: string,
+      fields: Readonly<Record<string, object>> = {},
+      variables?: Readonly<Record<string, string>>,
+    ): ReturnType<typeof runPublishScriptAgainstFake> => {
+      const releasePath = mkdtempSync(join(scratchRoot, 'release-'));
       const manifest = JSON.parse(readFileSync(join(tokenSdk, 'package.json'), 'utf8')) as object;
       writeFileSync(
         join(releasePath, 'package.json'),
-        JSON.stringify({ ...manifest, name: packageName, version }),
+        JSON.stringify({ ...manifest, name, version, ...fields }),
       );
       const script = readFileSync(join(tokenSdk, publishNpmPath), 'utf8');
-      return runPublishScriptAgainstFake(script, version, registry, releasePath);
+      return runPublishScriptAgainstFake(script, version, registry, {
+        sdkTree: releasePath,
+        variables,
+      });
+    };
+    /** Publishes, and returns the access level npm sent, or `undefined` when it sent no publish. */
+    const findSentLevel = async (
+      ...release: Parameters<typeof publishSdk>
+    ): Promise<string | null | undefined> => {
+      const publishCount = registry.sentLevels.length;
+      const { exitCode, output } = await publishSdk(...release);
+      const isHeld = registry.readPackument(release[0])?.versions[release[1]] !== undefined;
+      expect(exitCode === 0, output).toBe(isHeld);
+      return registry.sentLevels[publishCount];
     };
 
     beforeAll(async () => {
@@ -125,15 +144,15 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
         const distTags = (): IFakeNpmPackument['dist-tags'] | undefined =>
           registry.readPackument(packageName)?.['dist-tags'];
 
-        const stable = await publishSdk('1.1.0');
+        const stable = await publishSdk(packageName, '1.1.0');
         expect(stable.exitCode, stable.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.1.0' });
 
-        const beta = await publishSdk('1.2.0-beta.1');
+        const beta = await publishSdk(packageName, '1.2.0-beta.1');
         expect(beta.exitCode, beta.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.1.0', beta: '1.2.0-beta.1' });
 
-        const release = await publishSdk('1.2.0');
+        const release = await publishSdk(packageName, '1.2.0');
         expect(release.exitCode, release.output).toBe(0);
         expect(distTags()).toEqual({ latest: '1.2.0', beta: '1.2.0-beta.1' });
         expect(registry.readPackument(packageName)?.access).toBe('public');
@@ -142,15 +161,119 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
     );
 
     it(
-      'leaves a package that its owner made private as it is',
+      'opens a new package only, and never one that its owner made private (R89)',
       async () => {
-        registry.restrictPackage(packageName);
+        expect(await findSentLevel('@acme/levels', '1.0.0')).toBe('public');
+        registry.restrictPackage('@acme/levels');
+        expect(await findSentLevel('@acme/levels', '1.1.0')).toBeNull();
+        expect(await findSentLevel('@acme/levels', '1.2.0', {}, oidcJob)).toBeNull();
+        expect(registry.readPackument('@acme/levels')?.access).toBe('restricted');
+      },
+      testTimeoutMs,
+    );
 
-        const release = await publishSdk('1.3.0');
+    it(
+      'names no level for a package without a latest tag, which npm view answers nothing for',
+      async () => {
+        const name = '@acme/untagged';
+        const body = {
+          name,
+          access: 'public',
+          versions: { '1.0.0': { name, version: '1.0.0' } },
+          'dist-tags': { next: '1.0.0' },
+        };
+        const address = `${registry.origin}/${encodeURIComponent(name)}`;
+        await fetch(address, { method: 'PUT', body: JSON.stringify(body) });
+        registry.restrictPackage(name);
 
-        expect(release.exitCode, release.output).toBe(0);
-        expect(registry.readPackument(packageName)?.['dist-tags'].latest).toBe('1.3.0');
-        expect(registry.readPackument(packageName)?.access).toBe('restricted');
+        expect(await findSentLevel(name, '1.1.0')).toBeNull();
+        expect(registry.readPackument(name)?.access).toBe('restricted');
+        expect(registry.readPackument(name)?.['dist-tags'].latest).toBe('1.1.0');
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'names no level for a package that only the registry of publishConfig has (R89)',
+      async () => {
+        const name = '@acme/elsewhere';
+        const other = await startFakeNpmRegistry();
+        try {
+          const body = {
+            name,
+            access: 'public',
+            versions: { '1.0.0': { name, version: '1.0.0' } },
+            'dist-tags': { latest: '1.0.0' },
+          };
+          const address = `${other.origin}/${encodeURIComponent(name)}`;
+          await fetch(address, { method: 'PUT', body: JSON.stringify(body) });
+          other.restrictPackage(name);
+          const npmConfigPath = join(scratchRoot, 'elsewhere.npmrc');
+          writeFileSync(npmConfigPath, `${other.origin.replace('http:', '')}/:_authToken=fake\n`);
+
+          const fields = { publishConfig: { '@acme:registry': `${other.origin}/` } };
+          const { exitCode, output } = await publishSdk(name, '1.1.0', fields, {
+            NPM_TOKEN: 'fake',
+            NPM_CONFIG_GLOBALCONFIG: npmConfigPath,
+          });
+
+          expect(exitCode, output).toBe(0);
+          expect(other.sentLevels).toEqual(['public', null]);
+          expect(other.readPackument(name)?.access).toBe('restricted');
+        } finally {
+          await other.stop();
+        }
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'names no level for a package npm has when the npm config names a tag it does not have',
+      async () => {
+        const job = { NPM_TOKEN: 'fake', NPM_CONFIG_TAG: 'next' };
+
+        expect(await findSentLevel('@acme/tagged', '1.0.0')).toBe('public');
+        registry.restrictPackage('@acme/tagged');
+        expect(await findSentLevel('@acme/tagged', '1.1.0', {}, job)).toBeNull();
+        expect(registry.readPackument('@acme/tagged')?.access).toBe('restricted');
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "keeps the user's own restricted level, and creates no package with trusted publishing",
+      async () => {
+        const restricted = { publishConfig: { access: 'restricted' } };
+
+        // The fake refuses a new private package, as npmjs does for an account without a paid plan.
+        expect(await findSentLevel('@acme/private', '1.0.0', restricted)).toBe('restricted');
+        expect(await findSentLevel('@acme/unseen', '1.0.0', {}, oidcJob)).toBeNull();
+        expect(registry.readPackument('@acme/private')).toBeUndefined();
+        expect(registry.readPackument('@acme/unseen')).toBeUndefined();
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "publishes from the job's repository when package.json names none, and else from its own",
+      async () => {
+        const job = {
+          NPM_TOKEN: 'fake',
+          GITHUB_SERVER_URL: 'https://github.com',
+          GITHUB_REPOSITORY: 'acme/acme-typescript',
+        };
+        const own = { type: 'git', url: 'git+https://github.com/acme/monorepo.git' };
+
+        expect(await findSentLevel('@acme/repository', '1.0.0', {}, job)).toBe('public');
+        expect(
+          await findSentLevel('@acme/repository', '1.1.0', { repository: own }, job),
+        ).toBeNull();
+        expect(registry.readPackument('@acme/repository')?.versions).toMatchObject({
+          '1.0.0': {
+            repository: { type: 'git', url: 'git+https://github.com/acme/acme-typescript.git' },
+          },
+          '1.1.0': { repository: own },
+        });
       },
       testTimeoutMs,
     );

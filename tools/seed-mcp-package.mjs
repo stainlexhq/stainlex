@@ -79,7 +79,7 @@ export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
   const fixturePath = join(directory, 'fixture');
   cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), fixturePath, { recursive: true });
   const configPath = join(fixturePath, 'stainlex.yml');
-  const target = `typescript: { package_name: '@acme/sdk', options: { mcp_server: true, package_manager: ${packageManager} } }`;
+  const target = `typescript: { package_name: '@acme/sdk', publish: { npm: true }, options: { mcp_server: true, package_manager: ${packageManager} } }`;
   writeFileSync(
     configPath,
     readFileSync(configPath, 'utf8').replace(fixtureTargetLine, () => target),

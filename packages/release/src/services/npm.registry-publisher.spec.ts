@@ -203,8 +203,10 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
     it('publishes . and the folder the MCP server is staged in', () => {
       const scriptText = readFile(withMcpServer(), scriptPath);
 
-      expect(scriptText).toContain('for PACKAGE_DIRECTORY in . packages/mcp-server/publish; do');
-      expect(readFile(publishing(npmRegistries), scriptPath).includes('PACKAGE_DIRECTORY')).toBe(
+      expect(scriptText).toContain(
+        '(publish_package . public)\n(publish_package packages/mcp-server/publish "$SERVER_ACCESS")\n',
+      );
+      expect(readFile(publishing(npmRegistries), scriptPath).includes('publish_package')).toBe(
         false,
       );
     });
@@ -222,7 +224,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
     it('lists only the packages published to npm', () => {
       const unpublished = { ...mcpServerPackage, registries: [] };
 
-      expect(readFile(withMcpServer(unpublished), scriptPath)).not.toContain('PACKAGE_DIRECTORY');
+      expect(readFile(withMcpServer(unpublished), scriptPath)).not.toContain('publish_package');
     });
 
     it('keeps contents: read without a release asset', () => {
@@ -245,7 +247,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
       const workflowText = readFile(withAsset, workflowPath);
 
       expect(readFile(withAsset, scriptPath)).toContain(
-        'for PACKAGE_DIRECTORY in . packages/mcp-server/publish; do',
+        '(publish_package . public)\n(publish_package packages/mcp-server/publish "$SERVER_ACCESS")\n',
       );
       expect(parse(workflowText)).toMatchObject({
         jobs: {
