@@ -7,6 +7,7 @@ import { OpenApiWriter } from './services/openapi.writer.js';
 import { PublishedFileService } from './services/published-file.service.js';
 import { SpecDocumentService } from './services/spec-document.service.js';
 import { SpecDocumentUpdateService } from './services/spec-document-update.service.js';
+import { SpecLayoutService } from './services/spec-layout.service.js';
 import { SpecTextService } from './services/spec-text.service.js';
 
 /**
@@ -17,7 +18,7 @@ import { SpecTextService } from './services/spec-text.service.js';
  */
 export function createOpenApiModule(): IOpenApiModule {
   const codeSampleSettingsService = new CodeSampleSettingsService();
-  const specDocumentService = new SpecDocumentService();
+  const specDocumentService = new SpecDocumentService(new SpecLayoutService());
   return {
     openApiWriter: new OpenApiWriter({
       codeSampleFindingService: new CodeSampleFindingService(),

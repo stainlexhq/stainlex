@@ -3,6 +3,7 @@ import {
   type Alias,
   Document,
   isNode,
+  LineCounter,
   type Node,
   parseDocument,
   Scalar,
@@ -12,6 +13,7 @@ import {
 } from 'yaml';
 
 import { isMergeKey, mergeKeyText } from '../constants/merge-key.constant.js';
+import type { SpecLayoutService } from './spec-layout.service.js';
 
 /** The text tag of the YAML core schema, whose own writer quotes a merge key, which makes it text. */
 const textTag = 'tag:yaml.org,2002:str';
@@ -64,9 +66,15 @@ const documentOptions: SchemaOptions & { uniqueKeys: boolean } = {
  * - An alias is replaced by a copy of what it names, because a change to one of the two places
  *   would otherwise show in the other. The values are the same, and several docs hosts read no
  *   aliases. Only a changed file is read this way; the unchanged copy keeps its anchors.
- * - A JSON spec is put in block style, so its YAML copy reads like YAML.
+ * - A JSON spec is put in block style, so its YAML copy reads like YAML. A YAML spec's copy keeps its
+ *   layout.
  */
 export class SpecDocumentService {
+  /**
+   * @param specLayoutService - reads the layout a changed copy keeps.
+   */
+  constructor(private readonly specLayoutService: SpecLayoutService) {}
+
   /**
    * Reads one publication's spec as it stands before the transforms.
    *
@@ -81,11 +89,18 @@ export class SpecDocumentService {
       document.contents = this.createNode(document, untransformedDocument, exactNumbers);
       return document;
     }
-    const document = parseDocument(sourceDocument.text, documentOptions);
-    this.replaceAliases(document);
+    const lineCounter = new LineCounter();
+    const document = parseDocument(sourceDocument.text, { ...documentOptions, lineCounter });
     if (this.isJson(sourceDocument.text)) {
       this.clearJsonStyle(document);
+    } else {
+      document.schema.toStringOptions = this.specLayoutService.readLayout(
+        document,
+        sourceDocument.text,
+        lineCounter,
+      );
     }
+    this.replaceAliases(document);
     return document;
   }
 

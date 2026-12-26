@@ -76,41 +76,45 @@ export class SpecDocumentUpdateService {
   }
 
   /**
-   * Updates a list. When its length changed, the items equal at its start and at its end stay, and
-   * only the ones between are updated, added or removed.
+   * Updates a list. An item equal to a value stays that value's, with its comments and notation,
+   * wherever it now stands. Any other value takes the item that follows the one before it, when no
+   * value has it, or is new.
    */
   private updateSequence(
     update: IDocumentUpdate,
     sequence: YAMLSeq,
     values: readonly JsonValue[],
   ): void {
-    const { items } = sequence;
-    const shorterLength = Math.min(items.length, values.length);
-    const hasNewLength = items.length !== values.length;
-    let startLength = 0;
-    while (
-      hasNewLength &&
-      startLength < shorterLength &&
-      this.isEqual(update, items[startLength], values[startLength])
-    ) {
-      startLength += 1;
-    }
-    let endLength = 0;
-    while (
-      hasNewLength &&
-      endLength < shorterLength - startLength &&
-      this.isEqual(update, items.at(-1 - endLength), values.at(-1 - endLength))
-    ) {
-      endLength += 1;
-    }
-    const middleItems = items.slice(startLength, items.length - endLength);
-    sequence.items = [
-      ...items.slice(0, startLength),
-      ...values
-        .slice(startLength, values.length - endLength)
-        .map((value, index) => this.updateNode(update, middleItems[index], value)),
-      ...items.slice(items.length - endLength),
-    ];
+    const indexes = this.matchItems(update, sequence.items, values);
+    const matchedIndexes = new Set(indexes);
+    let previousIndex = -1;
+    sequence.items = values.map((value, position) => {
+      const nextIndex = matchedIndexes.has(previousIndex + 1) ? null : previousIndex + 1;
+      const index = indexes[position] ?? nextIndex;
+      previousIndex = index ?? previousIndex;
+      return this.updateNode(update, index === null ? undefined : sequence.items[index], value);
+    });
+  }
+
+  /** Finds the item equal to each value, or `null`; an item stands for one value only. */
+  private matchItems(
+    { document }: IDocumentUpdate,
+    items: readonly unknown[],
+    values: readonly JsonValue[],
+  ): ReadonlyArray<number | null> {
+    const indexesByText = new Map<string, number[]>();
+    items.forEach((item, index) => {
+      const text = JSON.stringify(isNode(item) ? item.toJS(document) : item);
+      const indexes = indexesByText.get(text);
+      if (indexes === undefined) {
+        indexesByText.set(text, [index]);
+      } else {
+        indexes.push(index);
+      }
+    });
+    // Taken from the end, so the queues are reversed.
+    indexesByText.forEach((indexes) => indexes.reverse());
+    return values.map((value) => indexesByText.get(JSON.stringify(value))?.pop() ?? null);
   }
 
   private isEqual({ document }: IDocumentUpdate, node: unknown, value: unknown): boolean {

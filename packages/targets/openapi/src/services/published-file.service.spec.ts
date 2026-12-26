@@ -314,6 +314,32 @@ x-text: {"<<": quoted, value: "<<"}
     );
   });
 
+  it('keeps a comment with its list item when others are removed, moved or changed', () => {
+    const spec = 'x:\n  - a # A\n  - b # B\n  - c # C\n  - {n: 1.10} # D\n  - e # E\n';
+
+    expect(writeTransformed(spec, { x: ['a', 'c', 'e'] })).toBe(
+      'x:\n  - a # A\n  - c # C\n  - e # E\n',
+    );
+    expect(writeTransformed(spec, { x: ['e', 'b', 'c', { n: 1.1, z: 2 }, 'new'] })).toBe(
+      'x:\n  - e # E\n  - b # B\n  - c # C\n  - {n: 1.10, z: 2} # D\n  - new\n',
+    );
+    expect(writeTransformed(spec, { x: ['a', 'b', 'c', { n: 2 }, 'e'] })).toBe(
+      spec.replace('1.10', '2'),
+    );
+  });
+
+  it.each([
+    ['flush lists and tight braces', 'tags:\n- name: a\n  x: {b: [1, 2]}\nlist:\n- {c: 1}\n'],
+    ['indented lists and padded braces', 'tags:\n  - name: a\n    x: { b: [ 1, 2 ] }\n'],
+    ['four columns', 'info:\n    title: a\n    x:\n        b: 1\ntags:\n    - name: a\n'],
+  ])('keeps the layout of an input with %s', (_name, spec) => {
+    const data = parse(spec) as IJsonObject;
+
+    expect(writeTransformed(spec, { ...data, 'x-added': { a: ['b'] } }).startsWith(spec)).toBe(
+      true,
+    );
+  });
+
   it('writes an input of several files as one', () => {
     const document = { openapi: '3.1.0', id: Number('9223372036854775807') };
     const publication = buildPublication('', {
