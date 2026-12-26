@@ -16,7 +16,7 @@ const sdkModules: readonly string[] = ['index', 'stdio', 'streamableHttp'].map(
 );
 
 /** What the server logs once it listens, wherever that is. */
-const listeningPattern = /Listening on /;
+const listeningText = 'Listening on ';
 
 /** The one place the driver starts it on. */
 const loopbackPattern = /Listening on (http:\/\/127\.0\.0\.1:\d+)/;
@@ -63,7 +63,7 @@ export function waitForAddress(stderr: Readable, log: string[]): Promise<string>
 
       if (address !== undefined) {
         resolve(address);
-      } else if (listeningPattern.test(line)) {
+      } else if (line.includes(listeningText)) {
         fail();
       }
     }).then(fail);

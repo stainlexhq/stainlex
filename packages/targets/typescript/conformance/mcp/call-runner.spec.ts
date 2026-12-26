@@ -66,7 +66,11 @@ describe('runCall', () => {
   });
 
   it('gives the text of an answer without a fault', async () => {
-    const run = await runCall(createSession([{ type: 'text', text: '{"id":1}' }]), manifest, toolCall);
+    const run = await runCall(
+      createSession([{ type: 'text', text: '{"id":1}' }]),
+      manifest,
+      toolCall,
+    );
 
     expect(run).toEqual({ outcome: { result: { id: 1 } } });
   });

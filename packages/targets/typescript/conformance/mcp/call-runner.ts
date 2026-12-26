@@ -130,6 +130,15 @@ function hasFileArgument(args: IJsonObject): boolean {
   );
 }
 
+/** Says what a call asks for that no mode of this driver can send; `null` when there is nothing. */
+function findUnsendable({ args = {}, requestOptions }: IScenarioCall): string | null {
+  if (requestOptions !== undefined) {
+    return 'request options';
+  }
+
+  return hasFileArgument(args) ? 'file arguments' : null;
+}
+
 /** Runs an SDK call as code of the code tool. */
 function runCodeCall(
   session: IMcpServerSession,
@@ -160,12 +169,10 @@ export async function runCall(
   manifest: IMcpDriverManifest,
   call: IScenarioCall,
 ): Promise<IModeRun> {
-  if (call.requestOptions !== undefined) {
-    return { outcome: {}, fault: `${call.target}: the mcp driver passes no request options` };
-  }
+  const unsendable = findUnsendable(call);
 
-  if (hasFileArgument(call.args ?? {})) {
-    return { outcome: {}, fault: `${call.target}: the mcp driver passes no file arguments` };
+  if (unsendable !== null) {
+    return { outcome: {}, fault: `${call.target}: the mcp driver passes no ${unsendable}` };
   }
 
   switch (call.mode) {

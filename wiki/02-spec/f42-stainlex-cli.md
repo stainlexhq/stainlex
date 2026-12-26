@@ -245,8 +245,7 @@ longer answers "lands in phase N".
   scenarios against a target's conformance driver. `--scenario` is repeatable; each pattern is matched
   against `<row>/<id>` and `<id>`, and `*` matches any run of characters except `/`.
 - **Row audit.** A run with no `--scenario` audits every contract row except `harness`: each with no
-  passing scenario is listed in `uncoveredRows` and fails the run. A row whose every scenario is excepted for the
-  target is in `exceptedRows` instead, unless no scenario of the run passed: then every row is uncovered.
+  passing scenario is listed in `uncoveredRows` and fails the run; an excepted row does too when nothing passed.
 - **Exit codes.** `0` everything passed; `1` a failed scenario or an uncovered row; `2` an unknown target
   (`conformanceDriverMissing`), an invalid scenario (`scenarioInvalid`), a pattern matching nothing
   (`scenarioPatternUnmatched`) or a Python or Go run under `--offline` outside a source checkout whose
