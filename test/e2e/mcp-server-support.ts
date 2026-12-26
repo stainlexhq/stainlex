@@ -47,17 +47,23 @@ export const isMcpInstallSkipped = !isStoreSeeded && environment.CI === undefine
  *
  * @param directory - the scratch directory the fixture is copied to.
  * @param options - text added to the config's `typescript` target, such as `, options: { mcp_server: true }`.
+ * @param replacements - further changes to the copy: a file, a text that is in it once, and the text to put there.
  * @returns the codes of the Error findings.
  */
 export async function buildMcpFixtureSdk(
   directory: string,
   options: string,
+  replacements: ReadonlyArray<readonly [string, string, string]> = [],
 ): Promise<readonly string[]> {
   copyFixture(join(repositoryRoot, 'test/fixtures/acme/m0'), directory);
   const configPath = join(directory, 'stainlex.yml');
   const target = 'typescript: { package_name: acme';
   const config = replaceOnce(readFileSync(configPath, 'utf8'), target, `${target}${options}`);
   writeFileSync(configPath, config);
+  for (const [file, text, replacement] of replacements) {
+    const path = join(directory, file);
+    writeFileSync(path, replaceOnce(readFileSync(path, 'utf8'), text, replacement));
+  }
   const { result } = await runJson(directory, ['build', '--skip-tests']);
   expect(result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
   return result.diagnostics
@@ -161,4 +167,20 @@ export function openMcpSession(
     env,
     requestTimeoutMs,
   });
+}
+
+/**
+ * Reads the command that starts the server over HTTP out of its README.
+ *
+ * @param serverDirectory - the server's package directory.
+ * @returns the options after `--transport=http`.
+ * @throws Error when the README has no such command.
+ */
+export function readHttpCommand(serverDirectory: string): readonly string[] {
+  const readme = readFileSync(join(serverDirectory, 'README.md'), 'utf8');
+  const [, options] = /^npx -y \S+ --transport=http (.*)$/mu.exec(readme) ?? [];
+  if (options === undefined) {
+    throw new Error('the README has no command for HTTP');
+  }
+  return options.split(' ');
 }
