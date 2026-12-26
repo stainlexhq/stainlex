@@ -11,6 +11,7 @@ import {
   requireExpectedFixtures,
   requireWrittenOutputPath,
 } from './determinism-checks.mts';
+import { listDeterminismFixtures } from './determinism-fixtures.mts';
 import type { IChildOutcome } from './interfaces/i-determinism-manifest.ts';
 
 const written = { target: 'typescript', outputPath: 'out/typescript', fileCount: 3 };
@@ -97,6 +98,8 @@ describe('requireExpectedFixtures', () => {
     'determinism/go',
     'init/petstore-swagger2',
     'postman/petstore-swagger2',
+    'docs/petstore-v3',
+    'openapi/petstore-v3',
   ];
 
   it('accepts the fixed list plus a conformance fixture', () => {
@@ -105,12 +108,30 @@ describe('requireExpectedFixtures', () => {
 
   it('fails when a fixed fixture is missing', () => {
     expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
-      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2, postman/petstore-swagger2',
+      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, init/petstore-swagger2, postman/petstore-swagger2, docs/petstore-v3, openapi/petstore-v3',
     );
   });
 
   it('fails on an empty conformance glob', () => {
     expect(() => requireExpectedFixtures(fixed)).toThrow('No conformance fixtures');
+  });
+});
+
+describe('the docs fixtures of the determinism list (M20 task 1563)', () => {
+  it('builds each as a docs site and as published specs, with the spec it is over', () => {
+    const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
+    const fixtures = listDeterminismFixtures(repositoryRoot).filter(
+      ({ specDirectory }) => specDirectory !== undefined,
+    );
+
+    expect(fixtures.map(({ name, target }) => [name, target])).toEqual([
+      ['docs/petstore-v3', 'docs'],
+      ['docs/spotify', 'docs'],
+      ['docs/honcho', 'docs'],
+      ['openapi/petstore-v3', 'openapi'],
+      ['openapi/spotify', 'openapi'],
+      ['openapi/honcho', 'openapi'],
+    ]);
   });
 });
 

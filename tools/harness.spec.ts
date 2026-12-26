@@ -927,9 +927,7 @@ describe('the determinism fixture list', () => {
   it('lists a TypeScript, a Python, a Go and the init fixture in a fixed order', () => {
     const names = fixtures.map(({ name }) => name);
 
-    expect(
-      names.filter((name) => !name.startsWith('conformance/') && !name.startsWith('postman/')),
-    ).toEqual([
+    expect(names.filter((name) => !/^(?:conformance|postman|docs|openapi)\//.test(name))).toEqual([
       'acme/m0',
       'acme/m1',
       'readme',
@@ -956,7 +954,7 @@ describe('the determinism fixture list', () => {
     const targetsByName = new Map(fixtures.map(({ name, target }) => [name, target]));
     const ownTarget = ['determinism/python', 'determinism/go'];
     const typescriptFixtures = fixtures.filter(
-      ({ name }) => !ownTarget.includes(name) && !name.startsWith('postman/'),
+      ({ name }) => !ownTarget.includes(name) && !/^(?:postman|docs|openapi)\//.test(name),
     );
 
     expect(targetsByName.get('determinism/python')).toBe('python');

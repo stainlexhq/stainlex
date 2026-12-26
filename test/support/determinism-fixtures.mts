@@ -6,10 +6,14 @@ import type { IFixtureSource } from './interfaces/i-determinism-manifest.ts';
 /** The file `stainlex init` reads in the `init` fixture; the fixture's other files are never copied. */
 const initSpecFileName = 'openapi3.yaml';
 
+/** The docs fixtures: a real spec each, with its SDKs, the docs site and the published spec. */
+export const docsFixtureNames: readonly string[] = ['petstore-v3', 'spotify', 'honcho'];
+
 /**
  * The fixtures whose built SDK is hashed, in a fixed order: the TypeScript fixtures, the conformance
- * fixtures (sorted by name), then one fixture per other M5 writer (Python, Go), the `init` output and the
- * Postman collection fixtures (F49, task 1409).
+ * fixtures (sorted by name), then one fixture per other M5 writer (Python, Go), the `init` output, the
+ * Postman collection fixtures (F49, task 1409), and the docs fixtures as a docs site and as published specs (M20
+ * task 1563).
  *
  * `test/fixtures/openapi/remote*` is left out on purpose: it reads the network.
  *
@@ -70,7 +74,27 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       postmanSpecFileName: null,
     },
     ...postmanFixtures,
+    ...listDocsFixtures(fixtures),
   ];
+}
+
+/**
+ * The docs fixtures of M20 task 1562, whose specs are those of `test/fixtures/openapi/`.
+ *
+ * @param fixtures - the test fixtures' directory.
+ * @returns each fixture as the docs target's, then each as the OpenAPI target's.
+ */
+function listDocsFixtures(fixtures: string): IFixtureSource[] {
+  return ['docs', 'openapi'].flatMap((target) =>
+    docsFixtureNames.map((name) => ({
+      name: `${target}/${name}`,
+      directory: join(fixtures, 'docs', name),
+      target,
+      initSpecFileName: null,
+      postmanSpecFileName: null,
+      specDirectory: join(fixtures, 'openapi', name),
+    })),
+  );
 }
 
 /**
