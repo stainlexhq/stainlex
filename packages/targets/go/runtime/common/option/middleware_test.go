@@ -2,10 +2,12 @@ package option
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 )
@@ -66,8 +68,7 @@ var secretBodies = map[string]string{
 	"a JSON field":           `{"visible":1,"%s":"s3cret"}`,
 	"a spaced JSON field":    `{ "%s" : "s3\"cret" , "visible": 1 }`,
 	"a nested JSON field":    `{"visible":1,"items":[{"%s":"s3cret"}]}`,
-	"a JSON object":          `{"visible":1,"%s":{"value":"s3cret","list":["s3cret"]}}`,
-	"a JSON number":          `{"%s":53, "visible":1}`,
+	"a JSON list":            `{"visible":1,"%s":["s3cret","s3cret"]}`,
 	"a JSON text in a text":  `{"visible":1,"raw":"{\"%s\":\"s3cret\"}"}`,
 	"a line of an event":     "event: visible\ndata: {\"%s\":\"s3cret\"}\n\n",
 	"JSON cut short":         `{"visible":1,"%s":"s3cre`,
@@ -168,5 +169,100 @@ func TestALongSecretIsHiddenWhole(t *testing.T) {
 
 	if logged := output.String(); strings.Contains(logged, "s3cret") || !strings.Contains(logged, "access_token=***&visible=1") {
 		t.Fatalf("the log of a long body holds a part of its secret: %.200q", logged)
+	}
+}
+
+// secretCases are the names, addresses and texts that the four targets' logs are tested with, read from the
+// file that the spec which runs these tests puts beside them.
+type secretCases struct {
+	OwnQueryName  string       `json:"ownQueryName"`
+	SecretNames   []string     `json:"secretNames"`
+	ShownNames    []string     `json:"shownNames"`
+	SecretHeaders []string     `json:"secretHeaders"`
+	ShownHeaders  []string     `json:"shownHeaders"`
+	Addresses     []loggedText `json:"addresses"`
+	Texts         []loggedText `json:"texts"`
+}
+
+// loggedText is a text and what a log shows of it. A log of HTTP text can show less than one of parsed values.
+type loggedText struct {
+	Text         string `json:"text"`
+	Logged       string `json:"logged"`
+	LoggedAsHTTP string `json:"loggedAsHttp"`
+}
+
+// readSecretCases reads the cases, with every name in a JSON text, a form and an address among the texts.
+func readSecretCases(t *testing.T) secretCases {
+	t.Helper()
+	content, err := os.ReadFile("testdata/log-secrets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases secretCases
+	if err := json.Unmarshal(content, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases.SecretNames) == 0 || len(cases.ShownNames) == 0 || len(cases.Addresses) == 0 || len(cases.Texts) == 0 {
+		t.Fatal("the case list is empty")
+	}
+	for _, template := range []string{`{"%s":"VALUE","n":"KEEP"}`, "n=KEEP&%s=VALUE", "https://a.invalid/p?%s=VALUE&n=KEEP"} {
+		for _, name := range cases.SecretNames {
+			text := strings.ReplaceAll(template, "%s", name)
+			cases.Texts = append(cases.Texts, loggedText{Text: strings.ReplaceAll(text, "VALUE", "s3cret"), Logged: strings.ReplaceAll(text, "VALUE", "***")})
+		}
+		for _, name := range cases.ShownNames {
+			text := strings.ReplaceAll(template, "%s", name)
+			cases.Texts = append(cases.Texts, loggedText{Text: text, Logged: text})
+		}
+	}
+	return cases
+}
+
+func TestTheLogShowsWhatEveryTargetShows(t *testing.T) {
+	queries := sensitiveLogQueries
+	defer func() { sensitiveLogQueries = queries }()
+	cases := readSecretCases(t)
+	sensitiveLogQueries = []string{cases.OwnQueryName}
+
+	for _, test := range append(cases.Texts, cases.Addresses...) {
+		want := test.Logged
+		if test.LoggedAsHTTP != "" {
+			want = test.LoggedAsHTTP
+		}
+		var output bytes.Buffer
+		res := &http.Response{
+			StatusCode: http.StatusOK, ProtoMajor: 1, ProtoMinor: 1, ContentLength: int64(len(test.Text)),
+			Header: http.Header{"X-Echo": []string{test.Text}}, Body: io.NopCloser(strings.NewReader(test.Text)),
+		}
+
+		logResponse(log.New(&output, "", 0), res)
+
+		header, body, _ := strings.Cut(output.String(), "\r\n\r\n")
+		if !strings.HasSuffix(header, "\r\nX-Echo: "+want) {
+			t.Errorf("%s: header = %q, want %q", test.Text, header, want)
+		}
+		if body != want+"\n" {
+			t.Errorf("%s: body = %q, want %q", test.Text, body, want)
+		}
+	}
+}
+
+func TestTheLogHidesTheHeadersThatEveryTargetHides(t *testing.T) {
+	cases := readSecretCases(t)
+	header := http.Header{}
+	for _, name := range cases.SecretHeaders {
+		header[name] = []string{"s3cret"}
+	}
+	for _, name := range cases.ShownHeaders {
+		header[name] = []string{"shown"}
+	}
+	var output bytes.Buffer
+
+	logResponse(log.New(&output, "", 0), &http.Response{StatusCode: http.StatusOK, Header: header, Body: http.NoBody})
+
+	logged := output.String()
+	if strings.Contains(logged, "s3cret") || strings.Count(logged, ": ***") != len(cases.SecretHeaders) ||
+		strings.Count(logged, ": shown") != len(cases.ShownHeaders) {
+		t.Fatalf("log = %q, want the secret headers hidden, and no other", logged)
 	}
 }
