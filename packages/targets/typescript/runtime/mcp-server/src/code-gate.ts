@@ -26,6 +26,8 @@ export interface GateOptions {
   policy: CallPolicy;
   /** Told every credential that is sent, and hides them in what comes back. */
   mask: SecretMask;
+  /** Further headers that only the server's client may set, because an HTTP caller gave their values. */
+  callerHeaders?: readonly string[];
 }
 
 /** The only way out of the sandbox: a listener on this machine that sends the calls it lets through to the API. */
@@ -203,11 +205,11 @@ interface OutgoingCall {
 async function buildOutgoing(
   request: IncomingMessage,
   { basePath, path, query, httpMethod }: GateTarget,
-  { client, mask }: GateOptions,
+  { client, mask, callerHeaders = [] }: GateOptions,
 ): Promise<OutgoingCall> {
   const own = await buildOwnRequest(client, { httpMethod, path, headers: request.headers });
   const ownHeaders = Object.fromEntries(own.headers);
-  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders)]);
+  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders), ...callerHeaders]);
   for (const [name, value] of Object.entries(ownHeaders)) {
     if (/^(?:authorization|cookie)$/.test(name) || matchNames(credentialHeaders)(name)) {
       mask.add(value);

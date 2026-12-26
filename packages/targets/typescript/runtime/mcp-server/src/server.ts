@@ -21,9 +21,24 @@ import {
   describeUncallableMethods,
   describeUnmatchedPatterns,
   mergePermissions,
+  narrowPolicy,
+  type CallPolicy,
+  type MethodPermissions,
 } from './methods-resolver';
-import type { ServerOptions } from './options';
+import type { ServerOptions, ToolKind } from './options';
 import { apiName, configuredInstructions, generatedTools } from './server-settings';
+
+/** What one HTTP request may use of what the server offers, and what its caller gave. */
+export interface RequestScope {
+  tools: readonly ToolKind[];
+  /** What the caller limits itself to, if it does. */
+  permissions: MethodPermissions | undefined;
+  /** The options of the API client that the caller gave, by name. */
+  callerOptions: ReadonlyMap<string, string>;
+}
+
+/** Creates the server of one connection, or of one HTTP request within its scope. */
+export type CreateServer = (scope?: RequestScope) => Promise<Server>;
 
 /**
  * Loads what every connection shares, such as the documentation, and gives the function that creates the server of one
@@ -31,7 +46,7 @@ import { apiName, configuredInstructions, generatedTools } from './server-settin
  *
  * @throws Error when the options leave no tool to offer.
  */
-export async function prepareServer(options: ServerOptions, logger: Logger): Promise<() => Server> {
+export async function prepareServer(options: ServerOptions, logger: Logger): Promise<CreateServer> {
   // The options can take away a tool the server was generated with, and never add one.
   const toolKinds = generatedTools.filter((kind) => options.tools.includes(kind));
   if (toolKinds.length === 0) {
@@ -52,25 +67,33 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   }
   const docsSearchTool = toolKinds.includes('docs') ? await createDocsSearchTool(options.docsDir) : undefined;
 
-  const instructions = await readInstructions({
-    apiName,
-    toolKinds,
-    canCallMethods: policy.allowedMethods.length > 0,
-    requestLimitSeconds,
-    runLimitSeconds,
-    configuredInstructions,
-    customInstructionsPath: options.customInstructionsPath,
-  });
+  const { customInstructionsPath } = options;
+  const describe = (kinds: readonly ToolKind[], { allowedMethods }: CallPolicy): Promise<string> =>
+    readInstructions({
+      apiName,
+      toolKinds: kinds,
+      canCallMethods: allowedMethods.length > 0,
+      requestLimitSeconds,
+      runLimitSeconds,
+      configuredInstructions,
+      customInstructionsPath,
+    });
+  const instructions = await describe(toolKinds, policy);
 
-  return () => {
-    const clientSource = new ApiClientSource(logger, options.isDebug);
+  return async (scope) => {
+    const clientSource = new ApiClientSource(logger, options.isDebug, scope?.callerOptions);
+    const kinds = scope === undefined ? toolKinds : toolKinds.filter((kind) => scope.tools.includes(kind));
+    const ownPolicy =
+      scope?.permissions === undefined ? policy : narrowPolicy(policy, mcpMethods, scope.permissions);
+    // A file of instructions is read once, at the start, and says the same to everyone.
+    const isShared = scope === undefined || customInstructionsPath !== undefined;
     return createServer(
       [
-        ...(toolKinds.includes('code') ? [createCodeTool(policy, clientSource)] : []),
-        ...(docsSearchTool === undefined ? [] : [docsSearchTool]),
+        ...(kinds.includes('code') ? [createCodeTool(ownPolicy, clientSource)] : []),
+        ...(docsSearchTool !== undefined && kinds.includes('docs') ? [docsSearchTool] : []),
       ],
       clientSource,
-      instructions,
+      isShared ? instructions : await describe(kinds, ownPolicy),
     );
   };
 }

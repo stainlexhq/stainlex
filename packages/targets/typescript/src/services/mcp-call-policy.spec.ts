@@ -6,6 +6,7 @@ import {
   describeUncallableMethods,
   describeUnmatchedPatterns,
   mergePermissions,
+  narrowPolicy,
   type McpMethod,
   type MethodPermissions,
 } from '../../runtime/mcp-server/src/methods-resolver.js';
@@ -479,6 +480,44 @@ describe('describeUncallableMethods', () => {
     expect(
       describeUncallableMethods(createCallPolicy(table, { blockedMethods: ['export'] })),
     ).toEqual([]);
+  });
+});
+
+describe('narrowPolicy', () => {
+  const operator = createCallPolicy(methods, { blockedMethods: ['delete'] });
+  const narrow = (asked: MethodPermissions): string[] =>
+    narrowPolicy(operator, methods, asked).allowedMethods.map(({ name }) => name);
+
+  it.each<[MethodPermissions, string[]]>([
+    [{}, ['users.list', 'users.create']],
+    [{ allowHttpGets: true }, ['users.list']],
+    [{ allowHttpGets: false }, []],
+    [{ allowedMethods: [] }, []],
+    [{ blockedMethods: ['create'] }, ['users.list']],
+    // What the operator refuses stays refused, asked for or not.
+    [{ allowedMethods: ['delete', 'rotate', 'create'] }, ['users.create']],
+  ])('allows only what both allow: %j', (asked, expected) => {
+    expect(narrow(asked)).toEqual(expected);
+  });
+
+  it('judges each request by both policies', () => {
+    const narrowed = narrowPolicy(operator, methods, { allowedMethods: ['list', 'delete'] });
+
+    expect(narrowed.mayRun('get', '/users.list')).toBe(true);
+    expect(narrowed.mayRun('post', '/users.create')).toBe(false);
+    expect(narrowed.mayRun('delete', '/accountHolders.delete')).toBe(false);
+    expect(narrowed.refusedMethods.map(({ name }) => name)).toEqual([
+      'users.create',
+      'accountHolders.delete',
+      'secrets.rotate',
+    ]);
+    // Without any restriction, a request of no method may run. A caller cannot bring that back.
+    const open = createCallPolicy(openMethods, {});
+    expect(open.mayRun('post', '/other')).toBe(true);
+    expect(
+      narrowPolicy(open, openMethods, { blockedMethods: ['create'] }).mayRun('post', '/other'),
+    ).toBe(false);
+    expect(narrowPolicy(operator, methods, {}).mayRun('post', '/other')).toBe(false);
   });
 });
 

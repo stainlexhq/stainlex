@@ -1,3 +1,4 @@
+import type { IMcpSettingsHeaders } from '../interfaces/i-mcp-settings-headers.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
 
 /** The sections of the MCP package's README, in order. A slot whose task is not written yet adds no text. */
@@ -30,13 +31,28 @@ export const bundleDenoStatement =
 
 /** The text above the table of headers in the README's remote section. */
 export const remoteIntroduction =
-  "Start the server with `--transport=http`, and a client can reach it over the network. A client may send each credential in a header instead of the server's environment:";
+  'With `--transport=http` the server answers MCP requests at `/`, for any number of callers at once. It listens on this machine only, unless `--host` names another address:';
+
+/** What a caller's own credentials do, above the table of their headers. */
+export const callerCredentialsStatement =
+  "A caller can send its own credentials with each request, as `Authorization: Bearer` or `Authorization: Basic` when the API has that scheme, or in these headers. None of the credentials in the server's environment is used for such a request. **A caller that sends none uses the server's**, so set none there when others can reach the server.";
+
+/** The flags of a server that is not used from this machine alone. */
+export const remoteFlagsStatement =
+  'When clients reach the server under a name, give its address with `--public-url`, such as `--public-url=https://mcp.example.com`: requests for any other name are then refused. Requests from web pages are refused too, unless `--allowed-origins` lists the origin of the page. The server speaks plain HTTP, so put a proxy with HTTPS in front of it. `GET /health` answers `OK`.';
+
+/** What the two settings headers do, given their names. */
+export const describeSettingsHeaders = ({
+  environment,
+  permissions,
+}: IMcpSettingsHeaders): string =>
+  `Two more headers hold a JSON object each. \`${environment}\` sets environment variables of the API client for one request, but never the address of the API. \`${permissions}\` takes \`allow_http_gets\`, \`allowed_methods\` and \`blocked_methods\`, and can only narrow what the server allows. \`--no-client-header-overrides\` turns both off.`;
 
 /** The checklist of a server the public can reach, as the README lists it. */
 export const publicDeploymentChecklist: readonly string[] = [
   'Give the server a **scoped API key**, one that can do only what the server is for, never an administrator key.',
-  'Put **OAuth** in front of it, so each user brings their own credential and none is shared.',
-  "Start it with **`--no-client-header-overrides`**, so a client cannot set the server's environment values or its permissions through headers.",
+  "Leave the credentials out of the **server's environment**, and let each user send their own: a caller without one uses the server's.",
+  'Start it with **`--no-client-header-overrides`**, so a client cannot set values of the API client through headers.',
 ];
 
 /** What the method permissions do and do not protect, said plainly. */

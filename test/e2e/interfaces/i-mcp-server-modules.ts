@@ -8,7 +8,10 @@ export interface IMcpServerOptions {
   readonly tools: readonly string[];
   readonly transport: string;
   readonly port: number;
+  readonly host: string;
   readonly socket: string | undefined;
+  readonly publicUrl: string | undefined;
+  readonly allowedOrigins: readonly string[];
   readonly permissions: Readonly<Record<string, boolean | readonly string[]>>;
   readonly docsDir: string | undefined;
   readonly customInstructionsPath: string | undefined;

@@ -8,13 +8,17 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { McpCallerSettingsService } from './mcp-caller-settings.service.js';
 import { McpNamingService } from './mcp-naming.service.js';
 import { McpServerFileService } from './mcp-server-file.service.js';
 import { TypeScriptNamingService } from './typescript-naming.service.js';
 
+const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
+const mcpNamingService = new McpNamingService();
 const service = new McpServerFileService(
-  new TypeScriptNamingService(new ModelNamingService()),
-  new McpNamingService(),
+  typeScriptNamingService,
+  mcpNamingService,
+  new McpCallerSettingsService(typeScriptNamingService, mcpNamingService),
 );
 
 let model: ISdkModel;
@@ -104,6 +108,17 @@ describe('McpServerFileService', () => {
       'ACME_API_KEY',
       'X-Acme-Pin',
     ]);
+  });
+
+  it('says what an HTTP caller can set, and in which headers', async () => {
+    expect(await readConstant('clientOptions')).toMatchObject([
+      { name: 'apiKey', callerHeader: 'x-acme-api-key', callerVariable: 'taken' },
+    ]);
+    expect(await readConstant('authorizationOptions')).toEqual({ bearer: 'apiKey', basic: null });
+    expect(await readConstant('settingsHeaders')).toEqual({
+      environment: 'x-stainless-mcp-client-envs',
+      permissions: 'x-stainless-mcp-client-permissions',
+    });
   });
 
   it('states the API name and the instructions of the config', async () => {

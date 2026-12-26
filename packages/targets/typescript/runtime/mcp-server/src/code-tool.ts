@@ -1,6 +1,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 import { ApiClientError, type ApiClientSource } from './api-client';
+import type { ClientOption } from './caller';
 import { openCodeGate } from './code-gate';
 import { sandboxLimits } from './code-limits';
 import { credentialOptions } from './code-settings';
@@ -89,7 +90,8 @@ export function createCodeTool(
       try {
         const client = clientSource.getClient();
         const denoPath = await parts.resolveDeno();
-        return await runThroughGate({ code, client, policy, denoPath, signal }, parts);
+        const { callerOptions } = clientSource;
+        return await runThroughGate({ code, client, callerOptions, policy, denoPath, signal }, parts);
       } catch (error) {
         if (error instanceof ApiClientError || error instanceof DenoError) {
           return toErrorResult(error.message);
@@ -100,15 +102,19 @@ export function createCodeTool(
   };
 }
 
+/** One call of the tool that may run. */
+interface CodeCall {
+  code: string;
+  client: ApiClient;
+  callerOptions: readonly ClientOption[];
+  policy: CallPolicy;
+  denoPath: string;
+  signal: AbortSignal;
+}
+
 /** Runs the code with a gate of its own, which is open no longer than the run. */
 async function runThroughGate(
-  {
-    code,
-    client,
-    policy,
-    denoPath,
-    signal,
-  }: { code: string; client: ApiClient; policy: CallPolicy; denoPath: string; signal: AbortSignal },
+  { code, client, callerOptions, policy, denoPath, signal }: CodeCall,
   parts: CodeToolParts,
 ): Promise<CallToolResult> {
   const mask = new SecretMask();
@@ -119,7 +125,9 @@ async function runThroughGate(
       mask.add(String(values.get(name)));
     }
   }
-  const gate = await openCodeGate({ client, policy, mask });
+  const heldNames = new Set([...held, ...callerOptions].map(({ name }) => name));
+  const callerHeaders = callerOptions.flatMap(({ sentHeader }) => sentHeader ?? []);
+  const gate = await openCodeGate({ client, policy, mask, callerHeaders });
   try {
     const result = await parts.runSandbox({
       denoPath,
@@ -128,7 +136,7 @@ async function runThroughGate(
       request: {
         code,
         gateUrl: gate.url,
-        heldCredentials: held.map(({ name }) => name),
+        heldCredentials: [...heldNames],
         allowedCalls: policy.allowedMethods.map(({ callName }) => callName),
       },
     });

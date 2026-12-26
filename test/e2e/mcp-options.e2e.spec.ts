@@ -178,7 +178,10 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
       tools: ['code', 'docs'],
       transport: 'stdio',
       port: 3000,
+      host: '127.0.0.1',
       socket: undefined,
+      publicUrl: undefined,
+      allowedOrigins: [],
       permissions: {},
       docsDir: undefined,
       customInstructionsPath: undefined,
@@ -198,6 +201,36 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
       expect(notices).toEqual([]);
     },
   );
+
+  it.each<[string, string, Partial<IMcpServerOptions>]>([
+    ['host', '0.0.0.0', { host: '0.0.0.0' }],
+    ['public-url', 'https://mcp.acme.example/', { publicUrl: 'https://mcp.acme.example' }],
+    ['public-url', 'http://localhost:3000', { publicUrl: 'http://localhost:3000' }],
+    ['public-url', 'http://[::1]:3000', { publicUrl: 'http://[::1]:3000' }],
+    [
+      'allowed-origins',
+      'https://a.example, HTTPS://b.example:443/',
+      { allowedOrigins: ['https://a.example', 'https://b.example'] },
+    ],
+  ])('reads --%s=%s, also from its variable', (flag, value, expected) => {
+    expect(read(`--${flag}=${value}`)).toMatchObject(expected);
+
+    vi.stubEnv(`MCP_SERVER_${flag.toUpperCase().replaceAll('-', '_')}`, value);
+    expect(read()).toMatchObject(expected);
+  });
+
+  it.each([
+    ['public-url', 'mcp.acme.example'],
+    ['public-url', 'http://mcp.acme.example'],
+    ['public-url', 'https://user:zzz@mcp.acme.example'],
+    ['public-url', 'https://mcp.acme.example/?a=zzz'],
+    ['public-url', 'https://mcp.acme.example/#zzz'],
+    ['allowed-origins', '*'],
+    ['allowed-origins', 'null'],
+    ['allowed-origins', 'https://a.example/zzz'],
+  ])('refuses --%s=%s, without repeating it', (flag, value) => {
+    expect(() => read(`--${flag}=${value}`)).toThrow(new RegExp(`^--${flag}: (?!.*zzz)`, 'u'));
+  });
 
   it('reads MCP_SERVER_PORT', () => {
     vi.stubEnv('MCP_SERVER_PORT', '4100');

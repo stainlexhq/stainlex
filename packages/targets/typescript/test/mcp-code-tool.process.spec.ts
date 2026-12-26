@@ -13,6 +13,7 @@ import {
   type IDenoSearch,
   type IFakePetstore,
   type IPermissions,
+  type IPetstoreClient,
   type IToolResult,
   loadCodeModules,
   type StartProcess,
@@ -39,7 +40,7 @@ const done: ICodeResult = { isError: false, value: 'done', log: '', errors: '' }
 function createTool(permissions: IPermissions = {}, parts?: ICodeToolParts): ICodeTool {
   const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
   const policy = createCallPolicy(mcpMethods, permissions);
-  return createCodeTool(policy, { getClient: () => new ApiClient() }, parts);
+  return createCodeTool(policy, { callerOptions: [], getClient: () => new ApiClient() }, parts);
 }
 
 function execute(
@@ -102,6 +103,46 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
     removePetstoreServer(scratchName);
   });
 
+  describe('the client of an HTTP caller', () => {
+    const createClient = (given?: Readonly<Record<string, string>>): IPetstoreClient => {
+      const logger = { child: (): object => logger };
+      const options = given === undefined ? undefined : new Map(Object.entries(given));
+      return new modules.ApiClientSource(logger, false, options).getClient();
+    };
+
+    it('has no credential of the server once the caller gives one', () => {
+      expect(createClient({ apiKey: 'sk-caller' })).toMatchObject({
+        apiKey: 'sk-caller',
+        webhookSecret: null,
+        // No credential, so it is still the server's.
+        region: 'eu',
+      });
+      // One of them is enough, and then the rest must come from the caller too.
+      expect(() => createClient({ webhookSecret: 'whsec-caller' })).toThrow(
+        /also needs x-petstore-api-key/u,
+      );
+    });
+
+    it("has the server's when the caller gives none", () => {
+      const callers: ReadonlyArray<Readonly<Record<string, string>> | undefined> = [
+        undefined,
+        {},
+        { region: 'us' },
+      ];
+      for (const given of callers) {
+        expect(createClient(given)).toMatchObject({ apiKey, webhookSecret });
+      }
+      expect(createClient({ region: 'us' }).region).toBe('us');
+    });
+
+    it('names the header to send only over HTTP', () => {
+      vi.stubEnv('PETSTORE_API_KEY', '');
+
+      expect(() => createClient({})).toThrow(/PETSTORE_API_KEY.*x-petstore-api-key/u);
+      expect(() => createClient()).toThrow(/PETSTORE_API_KEY(?!.*x-petstore)/u);
+    });
+  });
+
   describe('before Deno starts', () => {
     it.each([
       ['client.pets.delete("1")', 'client.pets.delete'],
@@ -157,8 +198,10 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
         isExposed: true,
       };
       const isReadOnly = (permissions: IPermissions): boolean | undefined =>
-        createCodeTool(createCallPolicy([list], permissions), { getClient: () => new ApiClient() })
-          .definition.annotations?.readOnlyHint;
+        createCodeTool(createCallPolicy([list], permissions), {
+          callerOptions: [],
+          getClient: () => new ApiClient(),
+        }).definition.annotations?.readOnlyHint;
 
       expect(isReadOnly({})).toBe(false);
       expect(isReadOnly({ allowHttpGets: true })).toBe(true);
@@ -298,6 +341,28 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
           expect.stringMatching(/^--allow-net=127\.0\.0\.1:\d+$/u),
         ]);
       }
+    });
+
+    it('sends what an HTTP caller set in place of its own, and shows the code neither', async () => {
+      const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
+      const tool = createCodeTool(createCallPolicy(mcpMethods, {}), {
+        callerOptions: [{ name: 'region', sentHeader: 'X-Region' }],
+        getClient: () => new ApiClient({ region: 'of-the-caller' }),
+      });
+      const result = await execute(
+        `async function run(client) {
+          await client.pets.retrieve('1', { headers: { 'x-region': 'of-the-code' } });
+          await client.pets.retrieve('1');
+          return client.region;
+        }`,
+        { tool },
+      );
+
+      expect(readText(result)).toBe('held-by-the-mcp-server');
+      expect(petstore.calls.map(({ headers }) => headers['x-region'])).toEqual([
+        'of-the-caller',
+        'of-the-caller',
+      ]);
     });
 
     it('never shows a credential or a terminal sequence', async () => {
