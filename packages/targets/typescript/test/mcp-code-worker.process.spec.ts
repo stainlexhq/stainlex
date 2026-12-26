@@ -7,11 +7,13 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  type IClientSource,
   type ICodeModules,
   type IFakePetstore,
   type IPermissions,
   loadCodeModules,
   startFakePetstore,
+  takeFreePlace,
 } from './mcp-code-session.js';
 import { buildPetstoreServer, removePetstoreServer, seededDeno } from './mcp-petstore.js';
 
@@ -34,7 +36,11 @@ async function execute(
 ): Promise<{ text: string; isError: boolean }> {
   const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
   const policy = createCallPolicy(mcpMethods, permissions);
-  const tool = createCodeTool(policy, { callerOptions: [], getClient: () => new ApiClient() });
+  const clientSource: IClientSource = {
+    callerOptions: [],
+    getClient: () => new ApiClient(),
+  };
+  const tool = createCodeTool(policy, clientSource, takeFreePlace);
   const { content, isError } = await tool.call({ code }, new AbortController().signal);
   return { text: content.map(({ text }) => text).join('\n'), isError: isError === true };
 }

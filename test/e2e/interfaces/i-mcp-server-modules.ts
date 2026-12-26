@@ -12,6 +12,7 @@ export interface IMcpServerOptions {
   readonly socket: string | undefined;
   readonly publicUrl: string | undefined;
   readonly allowedOrigins: readonly string[];
+  readonly maxCodeRuns: number;
   readonly permissions: Readonly<Record<string, boolean | readonly string[]>>;
   readonly docsDir: string | undefined;
   readonly customInstructionsPath: string | undefined;

@@ -5,6 +5,7 @@ import type { ClientOption } from './caller';
 import { openCodeGate } from './code-gate';
 import { sandboxLimits } from './code-limits';
 import { credentialOptions } from './code-settings';
+import type { LeavePlace, TakePlace } from './code-run-places';
 import { runSandbox, type CodeRun } from './code-tool-runner';
 import { cutText, type CodeResult } from './code-tool-types';
 import { checkDenoVersion, DenoError, findDeno } from './deno-path';
@@ -12,6 +13,7 @@ import { type McpTool, toErrorResult } from './mcp-tool';
 import type { CallPolicy, McpMethod } from './methods-resolver';
 import { SecretMask } from './secret-mask';
 import type { ApiClient } from './server-settings';
+import type { TokenWatch } from './token-watch';
 
 const description = `Runs TypeScript code that calls the API, and returns what it returns.
 
@@ -44,10 +46,12 @@ const defaultParts: CodeToolParts = {
  *
  * @param policy which calls the code may make.
  * @param clientSource gives the API client, on the first call that needs it.
+ * @param takePlace waits until one more program may run.
  */
 export function createCodeTool(
   policy: CallPolicy,
   clientSource: ApiClientSource,
+  takePlace: TakePlace,
   parts: CodeToolParts = defaultParts,
 ): McpTool {
   // Without any restriction, code may also send requests that no method sends.
@@ -87,16 +91,28 @@ export function createCodeTool(
           `The code was not run, because this server does not let code call ${refused.join(', ')}. Do without, also in comments, or ask whoever runs the server to change its permissions.`,
         );
       }
+      let leavePlace: LeavePlace | undefined;
       try {
         const client = clientSource.getClient();
+        leavePlace = await takePlace(signal);
+        if (leavePlace === undefined) {
+          return toErrorResult(
+            'The code was not run, because this server is busy running other code. Try again in a few seconds.',
+          );
+        }
         const denoPath = await parts.resolveDeno();
-        const { callerOptions } = clientSource;
-        return await runThroughGate({ code, client, callerOptions, policy, denoPath, signal }, parts);
+        const { callerOptions, tokenWatch } = clientSource;
+        return await runThroughGate(
+          { code, client, callerOptions, tokenWatch, policy, denoPath, signal },
+          parts,
+        );
       } catch (error) {
         if (error instanceof ApiClientError || error instanceof DenoError) {
           return toErrorResult(error.message);
         }
         throw error;
+      } finally {
+        leavePlace?.();
       }
     },
   };
@@ -107,6 +123,7 @@ interface CodeCall {
   code: string;
   client: ApiClient;
   callerOptions: readonly ClientOption[];
+  tokenWatch: TokenWatch | undefined;
   policy: CallPolicy;
   denoPath: string;
   signal: AbortSignal;
@@ -114,7 +131,7 @@ interface CodeCall {
 
 /** Runs the code with a gate of its own, which is open no longer than the run. */
 async function runThroughGate(
-  { code, client, callerOptions, policy, denoPath, signal }: CodeCall,
+  { code, client, callerOptions, tokenWatch, policy, denoPath, signal }: CodeCall,
   parts: CodeToolParts,
 ): Promise<CallToolResult> {
   const mask = new SecretMask();
@@ -127,7 +144,12 @@ async function runThroughGate(
   }
   const heldNames = new Set([...held, ...callerOptions].map(({ name }) => name));
   const callerHeaders = callerOptions.flatMap(({ sentHeader }) => sentHeader ?? []);
-  const gate = await openCodeGate({ client, policy, mask, callerHeaders });
+  const gate = await openCodeGate({ client, policy, mask, callerHeaders, tokenWatch });
+  // At once, and not when the program has ended, so that a call that is cancelled sends nothing more.
+  const closeGate = (): void => {
+    void gate.close();
+  };
+  signal.addEventListener('abort', closeGate, { once: true });
   try {
     const result = await parts.runSandbox({
       denoPath,
@@ -142,6 +164,7 @@ async function runThroughGate(
     });
     return toToolResult(result, mask);
   } finally {
+    signal.removeEventListener('abort', closeGate);
     await gate.close();
   }
 }

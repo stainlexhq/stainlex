@@ -16,6 +16,14 @@ export interface OAuthResource {
   document: string;
 }
 
+/** Said at start when the API takes no bearer token from a caller. The build of the SDK says the same. */
+export const noBearerMessage =
+  'With oauth_resource_metadata a caller signs in and then sends a bearer token, but no security scheme of this API takes one from a caller. An OAuth2 scheme with a clientCredentials flow does not, because the SDK fetches that token itself. Add an HTTP bearer scheme, or take oauth_resource_metadata out.';
+
+/** Said at the start of a server whose callers sign in elsewhere: it cannot check whom a token was issued for. */
+export const passedTokenNotice =
+  "A caller's token is passed on to the API, which must check it, because this server does not. The Cloudflare Worker generated with oauth_authorization_flow issues tokens of its own instead.";
+
 const wellKnownPath = '/.well-known/oauth-protected-resource';
 
 /**
@@ -23,12 +31,17 @@ const wellKnownPath = '/.well-known/oauth-protected-resource';
  *
  * Its address comes from the operator and never from a request: a client sends its token to the address it reads here.
  *
+ * @param bearerOption the option of the API client that a caller's bearer token fills, if there is one.
  * @throws Error saying what is missing.
  */
 export function prepareOAuthResource(
   { authorizationServers, scopesSupported }: OAuthSettings,
   publicUrl: string | undefined,
+  bearerOption: string | null,
 ): OAuthResource {
+  if (bearerOption === null) {
+    throw new Error(noBearerMessage);
+  }
   if (publicUrl === undefined) {
     throw new Error(
       '--public-url: give the address clients reach this server at, such as https://mcp.example.com. Clients that sign in with OAuth need it.',

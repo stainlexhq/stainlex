@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { availableParallelism } from 'node:os';
 import { isatty } from 'node:tty';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -182,6 +183,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
       socket: undefined,
       publicUrl: undefined,
       allowedOrigins: [],
+      maxCodeRuns: Math.min(availableParallelism(), 8),
       permissions: {},
       docsDir: undefined,
       customInstructionsPath: undefined,
@@ -212,6 +214,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
       'https://a.example, HTTPS://b.example:443/',
       { allowedOrigins: ['https://a.example', 'https://b.example'] },
     ],
+    ['max-code-runs', '12', { maxCodeRuns: 12 }],
   ])('reads --%s=%s, also from its variable', (flag, value, expected) => {
     expect(read(`--${flag}=${value}`)).toMatchObject(expected);
 
@@ -509,6 +512,20 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
       );
     },
   );
+
+  it.each(['0', '-1', '1.5', 'many'])('refuses --max-code-runs=%s', (value) => {
+    expect(() => read(`--max-code-runs=${value}`)).toThrow(/--max-code-runs: use a whole number/u);
+  });
+
+  it('refuses a port or a host beside a socket, over HTTP only', () => {
+    const both = ['--socket=mcp.sock', '--port=3001'];
+    expect(() => read('--transport=http', ...both)).toThrow(/--socket: .*leave out --port/u);
+    vi.stubEnv('MCP_SERVER_HOST', '0.0.0.0');
+    expect(() => read('--transport=http', '--socket=mcp.sock')).toThrow(
+      /leave out MCP_SERVER_HOST/u,
+    );
+    expect(read(...both).socket).toBe('mcp.sock');
+  });
 
   it('turns client header overrides off with the negated flag', () => {
     expect(read('--no-client-header-overrides').areClientHeaderOverridesAllowed).toBe(false);

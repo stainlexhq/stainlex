@@ -85,10 +85,12 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/scripts/pack-bundle',
       'packages/mcp-server/scripts/stage-package.cjs',
       'packages/mcp-server/src/api-client.ts',
+      'packages/mcp-server/src/caller-permissions.ts',
       'packages/mcp-server/src/caller.ts',
       'packages/mcp-server/src/code-environment.ts',
       'packages/mcp-server/src/code-gate.ts',
       'packages/mcp-server/src/code-limits.ts',
+      'packages/mcp-server/src/code-run-places.ts',
       'packages/mcp-server/src/code-tool-runner.ts',
       'packages/mcp-server/src/code-tool-types.ts',
       'packages/mcp-server/src/code-tool.ts',
@@ -100,6 +102,8 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/docs-search-tool.ts',
       'packages/mcp-server/src/gate-fetch.ts',
       'packages/mcp-server/src/http-guard.ts',
+      'packages/mcp-server/src/http-limits.ts',
+      'packages/mcp-server/src/http-listener.ts',
       'packages/mcp-server/src/http-refusal.ts',
       'packages/mcp-server/src/http.ts',
       'packages/mcp-server/src/index.ts',
@@ -111,9 +115,11 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/oauth-resource.ts',
       'packages/mcp-server/src/options.ts',
       'packages/mcp-server/src/request-templates.ts',
+      'packages/mcp-server/src/running-calls.ts',
       'packages/mcp-server/src/secret-mask.ts',
       'packages/mcp-server/src/server.ts',
       'packages/mcp-server/src/stdio.ts',
+      'packages/mcp-server/src/token-watch.ts',
       'packages/mcp-server/src/code-settings.ts',
       'packages/mcp-server/src/server-settings.ts',
       'packages/mcp-server/src/methods.ts',
@@ -133,15 +139,14 @@ describe('McpServerWriterService', () => {
     ]);
   });
 
-  it('states the server name and version, and leaves no placeholder', async () => {
+  it('states the server name, and leaves no placeholder', async () => {
     const sources = (await writerService.write(mcpModel, context))
       .filter(({ path }) => path.endsWith('.ts'))
       .map(({ content }) => content)
       .join('');
 
     expect(sources).toContain("'acme_api'");
-    expect(sources).toContain("'0.1.0-alpha.1'");
-    expect(sources).not.toMatch(/stainlex-mcp-server|0\.0\.0-stainlex/u);
+    expect(sources).not.toContain('stainlex-mcp-server');
   });
 
   it('declares the bin, the shipped files and the one dependency list', async () => {
@@ -224,7 +229,7 @@ describe('McpServerWriterService', () => {
       [rootBuilder],
       writerParts.fileHeaderService,
       writerParts.formatter,
-      new McpExposureWarningService(writerParts.resourceLayoutService),
+      [new McpExposureWarningService(writerParts.resourceLayoutService)],
     );
     const [writtenScript, writtenPaths] = await rootWriterService.write(mcpModel, context);
 

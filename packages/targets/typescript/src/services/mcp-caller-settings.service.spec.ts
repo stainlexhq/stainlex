@@ -7,9 +7,12 @@ import {
   OptionTransportLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import { DiagnosticSeverity } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { mcpNoBearerMessage } from '../constants/mcp-no-bearer-message.constant.js';
 import type { IMcpClientOption } from '../interfaces/i-mcp-client-option.js';
+import { defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { McpCallerSettingsService } from './mcp-caller-settings.service.js';
 import { McpNamingService } from './mcp-naming.service.js';
@@ -140,5 +143,38 @@ describe('McpCallerSettingsService.findAuthorizationOptions', () => {
       basic: { username: 'user', password: 'pin' },
     });
     expect(find(SecuritySchemeKind.basic, [username]).basic).toBeNull();
+  });
+});
+
+describe('McpCallerSettingsService.listWarnings', () => {
+  const withServer = (kind: SecuritySchemeKind, hasMetadata: boolean): ISdkModel => ({
+    ...withClient({ securitySchemes: [{ ...scheme, kind }] }),
+    typescriptTarget: {
+      target: 'typescript',
+      packageName: 'acme',
+      mcpServer: {
+        ...defaultMcpServer,
+        oauthResourceMetadata: hasMetadata
+          ? { authorizationServers: ['https://auth.acme.example'], scopesSupported: null }
+          : null,
+      },
+    },
+  });
+
+  it('is an Error when callers sign in for a token that the API does not take', () => {
+    expect(service.listWarnings(withServer(SecuritySchemeKind.apiKey, true))).toMatchObject([
+      {
+        code: 'MCP/OAuthWithoutBearer',
+        severity: DiagnosticSeverity.error,
+        configKeyPath: 'targets.typescript.options.mcp_server.oauth_resource_metadata',
+        description: mcpNoBearerMessage,
+      },
+    ]);
+  });
+
+  it('is nothing with a bearer scheme, without the metadata, or without the server', () => {
+    expect(service.listWarnings(withServer(SecuritySchemeKind.bearer, true))).toEqual([]);
+    expect(service.listWarnings(withServer(SecuritySchemeKind.apiKey, false))).toEqual([]);
+    expect(service.listWarnings(model)).toEqual([]);
   });
 });

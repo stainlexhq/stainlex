@@ -43,22 +43,30 @@ export const unsignedCallerStatement =
 
 /** The same, for a server that describes where to sign in. */
 export const oauthResourceStatement =
-  'Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`.';
+  "Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`; put your own address there. When the address has a path, such as `/mcp`, pass `/.well-known/oauth-protected-resource/mcp` on to the server as well.\n\nThe server does not check a caller's token. It passes it on to the API, which must check it, also that it was issued for this use. When the API refuses the token, the client is asked to sign in again. The Cloudflare Worker that is generated with `oauth_authorization_flow` issues tokens of its own instead.";
 
 /** All there is to say of HTTP when the users sign in through the server itself. */
 export const authorizationFlowStatement =
   'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker generated for this server does that. The server in this package runs over stdio alone.';
 
+/** The option that gives the server's address, with an example to put one's own in place of. */
+export const examplePublicUrlOption = '--public-url=https://mcp.example.com';
+
+/** How many programs run at once. */
+export const codeRunsStatement =
+  'Code runs in a program of its own for each call. As many run at once as the machine has processors, 8 at most; `--max-code-runs` sets another number. Further calls wait for ten seconds and are then told that the server is busy. With two or more places, one caller never has them all.';
+
 /** The flags of a server that is not used from this machine alone. */
 export const remoteFlagsStatement =
-  'When clients reach the server under a name, give its address with `--public-url`, such as `--public-url=https://mcp.example.com`: requests for any other name are then refused. Requests from web pages are refused too, unless `--allowed-origins` lists the origin of the page. The server speaks plain HTTP, so put a proxy with HTTPS in front of it. `GET /health` answers `OK`.';
+  `When clients reach the server under a name, give its address with \`--public-url\`, such as \`${examplePublicUrlOption}\`: requests for any other name are then refused, except \`localhost\` and IP addresses. The server answers at \`/\` alone, so when the address has a path, the proxy in front must take that path away. ` +
+  'Requests from web pages are refused too, unless `--allowed-origins` lists the origin of the page. The server speaks plain HTTP, so put a proxy with HTTPS in front of it. `GET /health` answers `OK`.';
 
 /** What the two settings headers do, given their names. */
 export const describeSettingsHeaders = ({
   environment,
   permissions,
 }: IMcpSettingsHeaders): string =>
-  `Two more headers hold a JSON object each. \`${environment}\` sets environment variables of the API client for one request, but never the address of the API. \`${permissions}\` takes \`allow_http_gets\`, \`allowed_methods\` and \`blocked_methods\`, and can only narrow what the server allows. \`--no-client-header-overrides\` turns both off.`;
+  `Two more headers hold a JSON object each. \`${environment}\` sets environment variables of the API client for one request, but never the address of the API; when the API client puts a variable into the path or the body of its calls, a request that sets one is refused. The server's own values that a caller does not replace, and that are no credentials, stay in use. \`${permissions}\` takes \`allow_http_gets\`, \`allowed_methods\` and \`blocked_methods\`, and can only narrow what the server allows. \`--no-client-header-overrides\` turns both off, and a request that has either is then refused.`;
 
 /** The checklist of a server the public can reach, as the README lists it. */
 export const publicDeploymentChecklist: readonly string[] = [

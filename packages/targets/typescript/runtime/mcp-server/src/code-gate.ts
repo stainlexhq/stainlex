@@ -17,6 +17,7 @@ import { hostFolder, securityHeader } from './code-tool-types';
 import type { CallPolicy } from './methods-resolver';
 import type { SecretMask } from './secret-mask';
 import { clientHeaders, type ApiClient } from './server-settings';
+import type { TokenWatch } from './token-watch';
 
 /** What the gate of one code call needs. */
 export interface GateOptions {
@@ -28,6 +29,8 @@ export interface GateOptions {
   mask: SecretMask;
   /** Further headers that only the server's client may set, because an HTTP caller gave their values. */
   callerHeaders?: readonly string[];
+  /** Told how the API answers, when an HTTP caller sent a token of its own. */
+  tokenWatch?: TokenWatch | undefined;
 }
 
 /** The only way out of the sandbox: a listener on this machine that sends the calls it lets through to the API. */
@@ -93,7 +96,10 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
       if (isClosed || response.destroyed) {
         return;
       }
+      const { authorization } = outgoing.headers;
+      const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
       const call = send(outgoing, target, { request, response, mask: options.mask });
+      call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
     };

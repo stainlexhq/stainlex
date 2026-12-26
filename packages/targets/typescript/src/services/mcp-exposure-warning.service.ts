@@ -2,6 +2,7 @@ import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import type { ITargetWarning } from '@stainlex/writer-kit';
 
 import type { IMcpMethodRequest } from '../interfaces/i-mcp-method-request.js';
+import type { IMcpWarningFinder } from '../interfaces/i-mcp-warning-finder.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 
 /** One parameter of a path template, whatever its name. */
@@ -72,7 +73,7 @@ const isBlocked = (name: string, patterns: readonly string[]): boolean =>
  *
  * Only an SDK whose MCP server has the code tool is judged: nothing else sends requests.
  */
-export class McpExposureWarningService {
+export class McpExposureWarningService implements IMcpWarningFinder {
   /**
    * @param resourceLayoutService - lists the resources and methods the SDK has.
    */

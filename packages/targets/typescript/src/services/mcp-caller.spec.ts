@@ -6,7 +6,9 @@ import {
   type ClientOption,
   readCaller,
 } from '../../runtime/mcp-server/src/caller.js';
+import { readPermissions } from '../../runtime/mcp-server/src/caller-permissions.js';
 import { HttpRefusal } from '../../runtime/mcp-server/src/http-refusal.js';
+import type { MethodPermissions } from '../../runtime/mcp-server/src/methods-resolver.js';
 
 /** Who calls the generated MCP server over HTTP, read from the template (F31, M9 task 751; R19, R44, R49, R74). */
 
@@ -42,11 +44,17 @@ const rules: CallerRules = {
 
 type SentHeaders = Readonly<Record<string, string | string[]>>;
 
-const read = (headers: SentHeaders, parts: Partial<CallerRules> = {}): Caller =>
-  readCaller(
-    Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [value].flat()])),
-    { ...rules, ...parts },
-  );
+const toDistinct = (headers: SentHeaders): Parameters<typeof readCaller>[0] =>
+  Object.fromEntries(Object.entries(headers).map(([name, value]) => [name, [value].flat()]));
+
+const read = (headers: SentHeaders, parts: Partial<CallerRules> = {}, address?: string): Caller =>
+  readCaller(toDistinct(headers), { ...rules, ...parts }, address);
+
+const readLimits = (
+  value: string,
+  parts: Partial<CallerRules> = {},
+): MethodPermissions | undefined =>
+  readPermissions(toDistinct({ [permissions]: value }), { ...rules, ...parts });
 
 const readOptions = (headers: SentHeaders): Record<string, string> =>
   Object.fromEntries(read(headers).options);
@@ -55,6 +63,7 @@ const readOptions = (headers: SentHeaders): Record<string, string> =>
 function readRefusal(headers: SentHeaders, parts: Partial<CallerRules> = {}): HttpRefusal {
   try {
     read(headers, parts);
+    readPermissions(toDistinct(headers), { ...rules, ...parts });
   } catch (error) {
     if (error instanceof HttpRefusal) {
       return error;
@@ -71,7 +80,8 @@ describe("the credentials of the MCP server's HTTP caller", () => {
     expect(read({ accept: 'text/plain' })).toEqual({
       options: new Map(),
       isSigned: false,
-      permissions: undefined,
+      isSignedIn: false,
+      identity: expect.stringMatching(/^[\da-f]{64}$/u) as string,
       droppedVariables: [],
     });
   });
@@ -102,6 +112,37 @@ describe("the credentials of the MCP server's HTTP caller", () => {
 
     expect(status).toBe(401);
     expect(message).not.toContain('zz');
+  });
+
+  it('counts only a credential of the API as signing in', () => {
+    expect(read({ 'x-acme-token': 'abc' }).isSignedIn).toBe(true);
+    expect(read({ [envs]: '{"ACME_TOKEN":"abc"}' }).isSignedIn).toBe(true);
+    // The server's credentials are withheld, and still the caller has not signed in.
+    expect(read({ [envs]: '{"ACME_WEBHOOK_SECRET":"abc"}' })).toMatchObject({
+      isSigned: true,
+      isSignedIn: false,
+    });
+  });
+
+  it('refuses a credential it would have to leave out, or the call would be made with the one of the server', () => {
+    const { status, message } = readRefusal({ [envs]: '{"ACME_TOKENS":"zzz"}' });
+
+    expect(status).toBe(401);
+    expect(message).toMatch(/looks like a credential.*x-acme-token/u);
+    expect(message).not.toContain('zzz');
+    const signed = { 'x-acme-token': 'abc', [envs]: '{"ACME_TOKENS":"zzz"}' };
+    expect(read(signed).droppedVariables).toEqual(['ACME_TOKENS']);
+  });
+
+  it('tells callers apart by their credentials, else by their address, and shows neither', () => {
+    const identify = (headers: SentHeaders, address?: string): string =>
+      read(headers, {}, address).identity;
+    const jane = { 'x-acme-token': 'jane' };
+
+    expect(identify(jane, '10.0.0.1')).toBe(identify({ authorization: 'Bearer jane' }, '10.0.0.2'));
+    expect(identify(jane)).not.toBe(identify({ 'x-acme-token': 'john' }));
+    expect(identify({}, '10.0.0.1')).not.toBe(identify({}, '10.0.0.2'));
+    expect(identify(jane, '10.0.0.1')).not.toMatch(/jane|10\.0/u);
   });
 
   it('names what the API takes when it does not have the scheme', () => {
@@ -169,6 +210,20 @@ describe("the settings of the MCP server's HTTP caller", () => {
     }
   });
 
+  it('refuses a name that is written twice, of which JSON keeps only the last', () => {
+    const limits = '{"blocked_methods":["users"],"blocked_methods":["create"]}';
+    expect(readRefusal({ [permissions]: limits })).toMatchObject({
+      status: 400,
+      message: expect.stringContaining('each name once') as string,
+    });
+    const escaped = String.raw`{"ACME_ORG_ID":"a","ACME_ORG\u005fID":"b"}`;
+    expect(readRefusal({ [envs]: escaped }).status).toBe(400);
+    // A value is no name, whatever it looks like.
+    expect(read({ [envs]: String.raw`{"ACME_ORG_ID":"a\":\"b"}` }).options.get('orgID')).toBe(
+      'a":"b',
+    );
+  });
+
   it.each(['{"ACME_ORG_ID":1}', '{"ACME_ORG_ID":" "}', '{"OTHER":{"a":"zzz"}}'])(
     'refuses a variable that is not a text: %s',
     (value) => {
@@ -183,13 +238,13 @@ describe("the settings of the MCP server's HTTP caller", () => {
       blocked_methods: ['create$'],
     });
 
-    expect(read({ [permissions]: value }).permissions).toEqual({
+    expect(readLimits(value)).toEqual({
       allowHttpGets: false,
       allowedMethods: [String.raw`^users\.list$`, String.raw`^users\.create$`],
       blockedMethods: [String.raw`^users\.create$`],
     });
     // Nothing matches, which must not read as no limit.
-    expect(read({ [permissions]: '{"allowed_methods":["gone"]}' }).permissions).toEqual({
+    expect(readLimits('{"allowed_methods":["gone"]}')).toEqual({
       allowedMethods: [],
     });
   });
@@ -206,22 +261,51 @@ describe("the settings of the MCP server's HTTP caller", () => {
     expect(readRefusal({ [permissions]: value }).status).toBe(400);
   });
 
-  it('stops a pattern that would never end', () => {
-    const methodNames = [`${'a'.repeat(60)}.list`];
-    const start = performance.now();
+  it.each([
+    '^(a+)+$',
+    '(.*)*(.*)*!',
+    '(users|orders){2,}',
+    String.raw`(a)\1`,
+    String.raw`(?<a>a)\k<a>`,
+  ])('refuses a pattern that can be slow without running it: %s', (pattern) => {
+    const { status, message } = readRefusal({
+      [permissions]: JSON.stringify({ allowed_methods: ['users', pattern] }),
+    });
 
-    const value = String.raw`{"allowed_methods":["^(a+)+$"]}`;
-    expect(readRefusal({ [permissions]: value }, { methodNames }).message).toContain('too long');
-    expect(performance.now() - start).toBeLessThan(5000);
+    expect(status).toBe(400);
+    expect(message).toMatch(/^Value 2 of allowed_methods.*too long/u);
   });
 
-  it('reads neither header when the operator turned them off', () => {
-    const caller = read(
-      { [envs]: '{"ACME_TOKEN":"abc"}', [permissions]: 'zzz' },
-      { areSettingsAllowed: false },
-    );
+  it.each([
+    '^(users|orders)\\.(list|get)$',
+    '^[()*+]?users',
+    String.raw`users(?:\.list)?$`,
+    String.raw`^users\)*\.`,
+  ])('takes an ordinary pattern: %s', (pattern) => {
+    expect(
+      readLimits(JSON.stringify({ allowed_methods: [pattern] }))?.allowedMethods,
+    ).not.toHaveLength(0);
+  });
 
-    expect(caller.options.size).toBe(0);
-    expect(caller.permissions).toBeUndefined();
+  it('stops all patterns of a request after one short time', () => {
+    const methodNames = Array.from({ length: 300 }, (_, index) => `${'a'.repeat(80)}${index}.list`);
+    const patterns = Array<string>(50).fill('.*.*.*.*.*!');
+    const value = JSON.stringify({ allowed_methods: patterns, blocked_methods: patterns });
+    const start = performance.now();
+
+    expect(readRefusal({ [permissions]: value }, { methodNames }).message).toContain('too long');
+    expect(performance.now() - start).toBeLessThan(150);
+  });
+
+  it('refuses either header when the operator turned them off', () => {
+    const parts = { areSettingsAllowed: false };
+
+    for (const name of [envs, permissions]) {
+      const { status, message } = readRefusal({ [name]: 'zzz' }, parts);
+      expect(status).toBe(400);
+      expect(message).toContain(name);
+      expect(message).not.toContain('zzz');
+    }
+    expect(read({ 'x-acme-token': 'abc' }, parts).isSignedIn).toBe(true);
   });
 });

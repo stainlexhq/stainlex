@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { isatty } from 'node:tty';
 
 import yargs from 'yargs';
@@ -24,6 +25,8 @@ export interface ServerOptions {
   publicUrl: string | undefined;
   /** The origins whose pages may use the HTTP transport from a browser. */
   allowedOrigins: readonly string[];
+  /** How many programs of submitted code run at once. */
+  maxCodeRuns: number;
   /** Which SDK methods submitted code may call. A permission no flag sets is left out. */
   permissions: MethodPermissions;
   /** A directory of further documentation to search. */
@@ -99,6 +102,11 @@ const flagDefinitions = {
     describe: 'Regular expressions of further SDK methods code may never call',
   },
   'code-execution-mode': { kind: 'text', describe: 'Where code runs: local' },
+  'max-code-runs': {
+    kind: 'text',
+    describe:
+      'How many programs of submitted code run at once. By default as many as the machine has processors, 8 at most.',
+  },
   'docs-search-mode': { kind: 'text', describe: 'Where documentation is searched: local' },
   'docs-dir': {
     kind: 'text',
@@ -115,7 +123,7 @@ const flagDefinitions = {
   },
   'no-client-header-overrides': {
     kind: 'switch',
-    describe: 'Ignore those headers. Use it for a server the public can reach.',
+    describe: 'Refuse requests with those headers. Use it for a server the public can reach.',
   },
   debug: { kind: 'switch', describe: 'Log debug messages' },
   'log-format': {
@@ -170,17 +178,22 @@ export function readCommandLine(
   noteRetiredFlags(flags, note);
   noteLocalOnly(flags, 'code-execution-mode', 'stainless-sandbox', 'Code runs locally.', note);
   noteLocalOnly(flags, 'docs-search-mode', 'stainless-api', 'Docs are searched locally.', note);
+  const transport = readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio';
+  if (transport === 'http') {
+    refuseTwoPlaces(flags);
+  }
   return {
     tools: selectToolKinds(
       readRequestedTools(flags, note),
       readEverywhere(flags, 'no-tools').flatMap(readToolKinds),
     ),
-    transport: readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio',
+    transport,
     port: readPort(flags),
     host: readText(flags, 'host') ?? '127.0.0.1',
     socket: readText(flags, 'socket'),
     publicUrl: readPublicUrl(flags),
     allowedOrigins: readOrigins(flags),
+    maxCodeRuns: readMaxCodeRuns(flags),
     permissions: readPermissions(flags),
     docsDir: readText(flags, 'docs-dir'),
     customInstructionsPath: readText(flags, 'custom-instructions-path'),
@@ -389,6 +402,25 @@ function readPort(flags: GivenFlags): number {
     throw new Error(`${sourceOf(flags, 'port')}: the port must be a whole number from 0 to 65535${cause}`);
   }
   return port;
+}
+
+/** Refuses a port or an address beside a socket: the server listens in one place, so the other would have no effect. */
+function refuseTwoPlaces(flags: GivenFlags): void {
+  const given = (['port', 'host'] as const).filter((name) => readFirst(flags, name) !== undefined);
+  if (given.length > 0 && readFirst(flags, 'socket') !== undefined) {
+    throw new Error(
+      `${sourceOf(flags, 'socket')}: the server listens on the socket alone, so leave out ${given.map((name) => sourceOf(flags, name)).join(' and ')}`,
+    );
+  }
+}
+
+/** Reads how many programs run at once: as many as there are processors, unless the operator says otherwise. */
+function readMaxCodeRuns(flags: GivenFlags): number {
+  const text = readText(flags, 'max-code-runs');
+  if (text !== undefined && !/^[1-9]\d{0,3}$/.test(text)) {
+    throw new Error(`${sourceOf(flags, 'max-code-runs')}: use a whole number from 1 to 9999`);
+  }
+  return text === undefined ? Math.min(Math.max(availableParallelism(), 1), 8) : Number(text);
 }
 
 /** Reads the server's own address. What it is sent there are credentials, so it must be https beyond this machine. */

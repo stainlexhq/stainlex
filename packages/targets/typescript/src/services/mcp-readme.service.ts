@@ -10,9 +10,11 @@ import {
   bundleDenoStatement,
   bundleStatement,
   callerCredentialsStatement,
+  codeRunsStatement,
   codeToolDescription,
   describeSettingsHeaders,
   docsToolDescription,
+  examplePublicUrlOption,
   mcpReadmeSectionPlan,
   oauthResourceStatement,
   permissionsStatement,
@@ -146,19 +148,26 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     if (mcpServer.oauthAuthorizationFlow !== null) {
       return `## Running it remotely\n\n${authorizationFlowStatement}`;
     }
-    const callers =
-      mcpServer.oauthResourceMetadata === null ? unsignedCallerStatement : oauthResourceStatement;
+    const isSignInDescribed = mcpServer.oauthResourceMetadata !== null;
+    const callers = isSignInDescribed ? oauthResourceStatement : unsignedCallerStatement;
     return [
       '## Running it remotely',
       remoteIntroduction,
       toCodeBlock(
         'sh',
-        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000`,
+        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000${isSignInDescribed ? ` ${examplePublicUrlOption}` : ''}`,
       ),
-      `${callerCredentialsStatement} ${callers}`,
-      ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join('\n'),
+      ...(rows.length === 0
+        ? []
+        : [
+            `${callerCredentialsStatement} ${callers}`,
+            ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join(
+              '\n',
+            ),
+          ]),
       describeSettingsHeaders(this.mcpNamingService.settingsHeaders),
       remoteFlagsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [codeRunsStatement] : []),
     ].join('\n\n');
   }
 }

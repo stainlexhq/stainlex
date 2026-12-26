@@ -135,13 +135,30 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     });
     expect(signedIn).toContain('`/.well-known/oauth-protected-resource`');
     expect(signedIn).not.toContain("uses the server's");
+    expect(signedIn).toContain('--port=3000 --public-url=https://mcp.example.com\n');
+    expect(signedIn).toContain('passes it on to the API, which must check it');
+    expect(signedIn).toContain('`/.well-known/oauth-protected-resource/mcp`');
 
     const flow = await buildWith({
       oauthAuthorizationFlow: { tokenUrl: null, authorizationUrl: null, scopes: [] },
     });
     expect(flow).toContain('Cloudflare Worker');
     expect(flow).not.toMatch(/--port=3000|x-acme-api-key/u);
-    expect(await buildWith({})).not.toMatch(/OAuth|well-known/u);
+    const plain = await buildWith({});
+    expect(plain).not.toMatch(/OAuth|well-known/u);
+    expect(plain).toContain('--transport=http --port=3000\n');
+  });
+
+  it('says what is true of names, variables and paths, and has no table without a credential', async () => {
+    const readme = await buildReadme(model);
+    expect(readme).toContain('except `localhost` and IP addresses');
+    expect(readme).toContain('a request that sets one is refused');
+    expect(readme).toContain('stay in use');
+    expect(readme).toContain('--max-code-runs');
+
+    const open = await buildReadme(withCredentialOptions(model, []));
+    expect(open).toContain('## Running it remotely');
+    expect(open).not.toMatch(/\| Header \||headers below/u);
   });
 
   it('states what the permissions do and do not protect', async () => {

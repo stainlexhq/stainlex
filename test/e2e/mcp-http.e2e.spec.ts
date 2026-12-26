@@ -1,39 +1,23 @@
-import { rmSync } from 'node:fs';
-import { request as sendRequest } from 'node:http';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { resolveSuiteScratchRoot, runTool, testTimeoutMs } from './e2e-support.js';
-import type {
-  IMcpAnswer,
-  IMcpFakeApi,
-  IMcpHttpServer,
-  IMcpRequestOptions,
-} from './interfaces/i-mcp-http-server.js';
+import { testTimeoutMs } from './e2e-support.js';
+import type { IMcpAnswer, IMcpHttpServer } from './interfaces/i-mcp-http-server.js';
 import {
   connectMcpClient,
   sendToMcpServer,
   startMcpFakeApi,
-  startMcpHttpServer,
   toToolCall,
+  useMcpHttpSuite,
 } from './mcp-http-support.js';
-import {
-  buildMcpFixtureSdk,
-  installMcpServer,
-  isMcpInstallSkipped,
-  mcpSdkOutputPath,
-  mcpServerPath,
-  seededDeno,
-} from './mcp-server-support.js';
+import { isMcpInstallSkipped, readHttpCommand } from './mcp-server-support.js';
 
 /**
- * The generated MCP server over HTTP (F31, M9 task 751): who calls, what each caller may do, who is kept out, and
- * how it stops. Its operator holds `sk-secret-operator`, and the API answers with the owner of the credential it got.
+ * The generated MCP server over HTTP (F31, M9 task 751): who calls, what each caller may do, and who is kept
+ * out. Its operator holds `sk-secret-operator`, and the API answers with the owner of the credential it got.
  */
-
-const scratchRoot = resolveSuiteScratchRoot('mcp-http');
-const serverDirectory = join(scratchRoot, mcpSdkOutputPath, mcpServerPath);
 
 const envsHeader = 'x-stainless-mcp-client-envs';
 const permissionsHeader = 'x-stainless-mcp-client-permissions';
@@ -45,45 +29,11 @@ describe.skipIf(isMcpInstallSkipped)(
   'the generated MCP server over HTTP (F31, M9 task 751)',
   { timeout: testTimeoutMs },
   () => {
-    let api: IMcpFakeApi;
-    let environment: Readonly<Record<string, string>>;
-    const servers: IMcpHttpServer[] = [];
-
-    /** Starts a server that the suite ends, whatever becomes of the test. */
-    const start = async (
-      options: readonly string[] = [],
-      env: Readonly<Record<string, string>> = environment,
-      isSandboxReal = false,
-    ): Promise<IMcpHttpServer> => {
-      const server = await startMcpHttpServer(serverDirectory, options, env, isSandboxReal);
-      servers.push(server);
-      return server;
-    };
-
-    beforeAll(async () => {
-      rmSync(scratchRoot, { recursive: true, force: true });
-      await buildMcpFixtureSdk(scratchRoot, ', options: { mcp_server: true }');
-      await installMcpServer(serverDirectory);
-      api = await startMcpFakeApi();
-      environment = {
-        ACME_API_KEY: 'sk-secret-operator',
-        ACME_BASE_URL: api.url,
-        DENO_PATH: seededDeno,
-      };
-    }, testTimeoutMs);
-
-    afterEach(async () => {
-      await Promise.all(servers.splice(0).map((server) => server.kill()));
-      api.credentials.length = 0;
-    });
-
-    afterAll(async () => {
-      await api.close();
-      rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    }, testTimeoutMs);
+    const suite = useMcpHttpSuite('mcp-http');
+    const { serverDirectory, start } = suite;
 
     it('serves the official client, both tools and running code included', async () => {
-      const server = await start([], environment, true);
+      const server = await start([], suite.environment(), { isSandboxReal: true });
       const client = await connectMcpClient(server.url, { 'x-acme-api-key': 'sk-secret-jane' });
       try {
         expect((await client.listTools()).tools.map(({ name }) => name)).toEqual([
@@ -174,7 +124,10 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect((await call(server, headers)).body).toContain('owner:jane');
         expect((await call(server)).body).toContain('owner:operator');
-        expect(api.credentials).toEqual(['Bearer sk-secret-jane', 'Bearer sk-secret-operator']);
+        expect(suite.api().credentials).toEqual([
+          'Bearer sk-secret-jane',
+          'Bearer sk-secret-operator',
+        ]);
       });
 
       it.each([
@@ -186,11 +139,11 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect(status).toBe(401);
         expect(body).toContain('error');
-        expect(api.credentials).toEqual([]);
+        expect(suite.api().credentials).toEqual([]);
       });
 
       it('says which header to send when neither side has a credential', async () => {
-        const server = await start([], { ACME_BASE_URL: api.url });
+        const server = await start([], { ACME_BASE_URL: suite.api().url });
 
         expect((await call(server)).body).toMatch(/ACME_API_KEY.*x-acme-api-key/u);
         expect((await call(server, { 'x-acme-api-key': 'sk-secret-jane' })).body).toContain(
@@ -235,7 +188,7 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(await run({ allowed_methods: ['create'] }, create)).toMatch(/no method/u);
         expect(await run({ allowed_methods: ['.'] }, create)).toMatch(/refused 403/u);
         expect(await run({ allow_http_gets: true }, retrieve)).toContain('owner:operator');
-        expect(api.credentials).toHaveLength(1);
+        expect(suite.api().credentials).toHaveLength(1);
       });
 
       it.each(['zzz', '{"allow_all":true}', '{"blocked_methods":["gone"]}'])(
@@ -247,20 +200,36 @@ describe.skipIf(isMcpInstallSkipped)(
           });
 
           expect(answer.status).toBe(400);
-          expect(api.credentials).toEqual([]);
+          expect(suite.api().credentials).toEqual([]);
         },
       );
 
-      it('reads neither settings header when they are turned off', async () => {
-        const { body } = await sendToMcpServer(await start(['--no-client-header-overrides']), {
-          headers: {
-            [permissionsHeader]: 'zzz',
-            [envsHeader]: '{"ACME_API_KEY":"sk-secret-jane"}',
-          },
+      it.each([
+        [envsHeader, '{"ACME_API_KEY":"sk-secret-jane"}'],
+        [permissionsHeader, '{"blocked_methods":["retrieve"]}'],
+      ])(
+        'refuses %s when both are turned off, and never uses the credential of the server',
+        async (name, value) => {
+          const server = await start(['--no-client-header-overrides']);
+          const { status, body } = await sendToMcpServer(server, {
+            headers: { [name]: value },
+            body: retrieve,
+          });
+
+          expect(status).toBe(400);
+          expect(body).toContain(name);
+          expect(suite.api().credentials).toEqual([]);
+        },
+      );
+
+      it('refuses a variable that looks like a credential and is none', async () => {
+        const { status } = await sendToMcpServer(await start(), {
+          headers: { [envsHeader]: '{"ACME_APIKEY":"sk-secret-jane"}' },
           body: retrieve,
         });
 
-        expect(body).toContain('owner:operator');
+        expect(status).toBe(401);
+        expect(suite.api().credentials).toEqual([]);
       });
 
       it('takes tools away for the query, and never adds one', async () => {
@@ -276,7 +245,7 @@ describe.skipIf(isMcpInstallSkipped)(
     });
 
     it('keeps two callers apart over 200 mixed requests at the same time', async () => {
-      const server = await start();
+      const server = await start(['--max-code-runs=300']);
       const callers = [
         {
           owner: 'jane',
@@ -316,8 +285,11 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(body).not.toMatch(/operator|sk-secret/u);
       }
       const count = (name: string): number =>
-        api.credentials.filter((credential) => credential === `Bearer sk-secret-${name}`).length;
-      expect([count('jane'), count('john'), api.credentials.length]).toEqual([50, 100, 150]);
+        suite.api().credentials.filter((credential) => credential === `Bearer sk-secret-${name}`)
+          .length;
+      expect([count('jane'), count('john'), suite.api().credentials.length]).toEqual([
+        50, 100, 150,
+      ]);
       expect(server.log()).not.toContain('sk-secret');
     });
 
@@ -334,7 +306,7 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect(answer.status).toBe(403);
         expect(answer.headers).not.toHaveProperty('access-control-allow-origin');
-        expect(api.credentials).toEqual([]);
+        expect(suite.api().credentials).toEqual([]);
       });
 
       it('lets a page of an allowed origin ask first, then call', async () => {
@@ -344,7 +316,7 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(ask.status).toBe(204);
         expect(ask.headers['access-control-allow-origin']).toBe(origin);
         expect(ask.headers['access-control-allow-headers']).toMatch(
-          /authorization.*x-acme-api-key.*client-permissions/u,
+          /authorization.*mcp-method, mcp-name.*x-acme-api-key.*client-permissions/u,
         );
         const answer = await sendToMcpServer(server, { headers: { origin }, body: retrieve });
         expect(answer.status).toBe(200);
@@ -352,90 +324,20 @@ describe.skipIf(isMcpInstallSkipped)(
       });
     });
 
-    describe('limits', () => {
-      const bigText = 'a'.repeat(5 * 1024 * 1024);
-
-      it.each<[string, number, IMcpRequestOptions]>([
-        ['a body that is not JSON', 400, { body: 'sk-secret-zzz' }],
-        ['a list of messages', 400, { body: `[${retrieve},${retrieve}]` }],
-        [
-          'a body that says it is too long',
-          413,
-          { headers: { 'content-length': 5e6 }, body: bigText.slice(0, 5e6) },
-        ],
-        [
-          'a body that turns out too long',
-          413,
-          { headers: { 'transfer-encoding': 'chunked' }, body: bigText },
-        ],
-        ['headers that are too long', 431, { headers: { 'x-long': 'a'.repeat(20_000) } }],
-        [
-          'text that is not said to be JSON',
-          415,
-          { headers: { 'content-type': 'text/plain' }, body: listTools },
-        ],
-      ])('refuses %s', async (_, status, options) => {
-        const server = await start();
-        // While a long body is still being sent, the connection may end before its answer is read.
-        const answer = await sendToMcpServer(server, options).catch(() => null);
-
-        expect(answer?.status ?? status).toBe(status);
-        expect((await sendToMcpServer(server, { body: listTools })).status).toBe(200);
-        expect(server.log()).not.toContain('sk-secret');
-      });
-
-      it('stops a call when its client leaves', async () => {
-        const server = await start();
-        const call = sendRequest({
-          host: '127.0.0.1',
-          port: server.port,
-          method: 'POST',
-          headers: {
-            accept: 'application/json, text/event-stream',
-            'content-type': 'application/json',
-            'mcp-session-id': 'gone',
-          },
-        });
-        call.on('error', () => undefined);
-        call.end(toToolCall('execute', { code: 'wait' }));
-        await vi.waitFor(() => expect(server.log()).toContain('run started'), 20_000);
-        call.destroy();
-
-        await vi.waitFor(() => expect(server.log()).toContain('run stopped'), 20_000);
-        expect(server.log()).toMatch(/"sessionId":"gone","isCutOff":true/u);
-      });
-    });
-
-    describe('stopping', () => {
-      it('lets a running call end, takes no other, and exits with 0', async () => {
-        const server = await start([], environment, true);
-        const code =
-          "async function run(client) { await new Promise((done) => setTimeout(done, 3000)); return (await client.accounts.retrieve('1')).name; }";
-        const running = sendToMcpServer(server, { body: toToolCall('execute', { code }) });
-        // Its headers arrive before the run does its work.
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        server.requestStop();
-        await vi.waitFor(() => expect(server.log()).toContain('Stopping'), 20_000);
-
-        await expect(sendToMcpServer(server, { body: listTools })).rejects.toThrow();
-        expect((await running).body).toContain('owner:operator');
-        expect(await server.waitForExit()).toBe(0);
-      });
-
-      it('cuts a running call off when it is stopped twice', async () => {
-        const server = await start();
-        const running = sendToMcpServer(server, {
-          body: toToolCall('execute', { code: 'wait' }),
-        }).catch(() => null);
-        await vi.waitFor(() => expect(server.log()).toContain('run started'), 20_000);
-        server.requestStop();
-        await vi.waitFor(() => expect(server.log()).toContain('Stopping'), 20_000);
-        server.requestStop();
-
-        expect(await server.waitForExit()).toBe(0);
-        expect(server.log()).toContain('run stopped');
-        await running;
-      });
+    it('starts with the command of its README, and tells the version of its package', async () => {
+      const manifestPath = join(serverDirectory, 'package.json');
+      const manifest = readFileSync(manifestPath, 'utf8');
+      writeFileSync(manifestPath, JSON.stringify({ ...JSON.parse(manifest), version: '7.8.9' }));
+      try {
+        const options = readHttpCommand(serverDirectory);
+        const free = options.map((option) => option.replace('--port=3000', '--port=0'));
+        expect(free).toContain('--port=0');
+        const client = await connectMcpClient((await start(free)).url);
+        expect(client.getServerVersion()?.version).toBe('7.8.9');
+        await client.close();
+      } finally {
+        writeFileSync(manifestPath, manifest);
+      }
     });
 
     it('logs one line for each request, and no credential in any', async () => {
@@ -465,36 +367,6 @@ describe.skipIf(isMcpInstallSkipped)(
       ]);
       expect(lines.every(({ milliseconds }) => typeof milliseconds === 'number')).toBe(true);
       expect(server.log()).not.toContain('sk-secret');
-    });
-
-    it('listens on a socket, or a named pipe on Windows', async () => {
-      const isWindows = process.platform === 'win32';
-      const socketPath = isWindows
-        ? String.raw`\\.\pipe\stainlex-mcp-http-test`
-        : join(scratchRoot, 's.sock');
-      const server = await start([`--socket=${socketPath}`]);
-
-      expect(server.log()).toContain('Listening on the socket');
-      const answer = await sendToMcpServer({ port: 0, socketPath }, { body: listTools });
-      expect(answer.status).toBe(200);
-    });
-
-    it.skipIf(process.platform !== 'win32')('says that Windows has no socket files', async () => {
-      const args = ['dist/index.js', '--transport=http', '--socket=mcp.sock'];
-      const { exitCode, stderr } = await runTool(process.execPath, args, serverDirectory);
-
-      expect(exitCode).toBe(1);
-      expect(stderr).toMatch(/--socket: Windows has named pipes/u);
-    });
-
-    it('does not start on a port that is taken', async () => {
-      const { port } = await start();
-      const args = ['dist/index.js', '--transport=http', `--port=${String(port)}`];
-      const { exitCode, stderr } = await runTool(process.execPath, args, serverDirectory);
-
-      expect(exitCode).toBe(1);
-      expect(stderr).toMatch(/could not start.*EADDRINUSE/u);
-      expect(stderr.trimEnd().split('\n')).toHaveLength(1);
     });
   },
 );

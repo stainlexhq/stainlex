@@ -7,10 +7,13 @@ import {
   OptionTransportLocation,
   SecuritySchemeKind,
 } from '@stainlex/sdk-model';
+import { DiagnosticSeverity, type ITargetWarning } from '@stainlex/writer-kit';
 
+import { mcpNoBearerMessage } from '../constants/mcp-no-bearer-message.constant.js';
 import type { IMcpAuthorizationOptions } from '../interfaces/i-mcp-authorization-options.js';
 import type { IMcpBasicOptions } from '../interfaces/i-mcp-basic-options.js';
 import type { IMcpClientOption } from '../interfaces/i-mcp-client-option.js';
+import type { IMcpWarningFinder } from '../interfaces/i-mcp-warning-finder.js';
 import { isCredentialOption } from './is-credential-option.function.js';
 import type { McpNamingService } from './mcp-naming.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -29,7 +32,7 @@ const fixedLocations: ReadonlySet<OptionTransportLocation> = new Set([
  * Nothing that has a say in where requests go is a caller's to set: the base URL, the options that fill one in
  * (`server_variable`), and the log level. Otherwise a caller could have the operator's credentials sent elsewhere.
  */
-export class McpCallerSettingsService {
+export class McpCallerSettingsService implements IMcpWarningFinder {
   /**
    * @param typeScriptNamingService - cases the option names.
    * @param mcpNamingService - names the headers and the base URL's variable.
@@ -94,6 +97,28 @@ export class McpCallerSettingsService {
         return username === null || password === null ? [] : [{ username, password }];
       });
     return { bearer, basic };
+  }
+
+  /**
+   * Finds a server whose callers are sent to sign in for a token that the API does not take.
+   *
+   * @param model - the SDK model.
+   * @returns one Error, `MCP/OAuthWithoutBearer`, located at `oauth_resource_metadata`; none otherwise.
+   */
+  listWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    const metadata = model.typescriptTarget?.mcpServer?.oauthResourceMetadata ?? null;
+    return metadata === null || this.findAuthorizationOptions(model).bearer !== null
+      ? []
+      : [
+          {
+            code: 'MCP/OAuthWithoutBearer',
+            severity: DiagnosticSeverity.error,
+            specPointer: null,
+            configKeyPath: 'targets.typescript.options.mcp_server.oauth_resource_metadata',
+            description: mcpNoBearerMessage,
+            detail: 'Owner: F31, phase 3 (M9 task 752).',
+          },
+        ];
   }
 
   /** Says what a caller's value for an option's variable does. */

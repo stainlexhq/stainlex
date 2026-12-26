@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -13,23 +13,34 @@ import { join } from 'node:path';
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
-import { vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 import type {
   IMcpAnswer,
   IMcpFakeApi,
   IMcpHttpServer,
+  IMcpHttpSuite,
   IMcpHttpTarget,
   IMcpRequestOptions,
+  IMcpStartOptions,
 } from './interfaces/i-mcp-http-server.js';
+import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
+import {
+  buildMcpFixtureSdk,
+  installMcpServer,
+  mcpSdkOutputPath,
+  mcpServerPath,
+  seededDeno,
+} from './mcp-server-support.js';
 
 /** Stops the server when its stdin gets a line, as a signal does: Windows can only kill a process of another one. */
 const stopPreload = `process.stdin.on('data', () => process.emit('SIGTERM'));
 process.stdin.unref();`;
 
 /**
- * Runs code in this process: code is one line, a method and a path, sent to the gate as the sandbox would. The two
- * hundred calls of a suite would otherwise start Deno two hundred times. \`wait\` never ends by itself.
+ * Runs code in this process: code is one line, a method and a path, or several with `;` between them, each sent to the
+ * gate as the sandbox would. The two hundred calls of a suite would otherwise start Deno two hundred times. `wait` never
+ * ends by itself.
  */
 const sandboxPreload = `const runner = require('./dist/code-tool-runner.js');
 const deno = require('./dist/deno-path.js');
@@ -44,8 +55,11 @@ runner.runSandbox = async ({ request, signal }) => {
     });
     return { isError: true, value: '', log: '', errors: 'stopped' };
   }
-  const [method, path] = request.code.split(' ');
-  const answer = await fetch(request.gateUrl + path, { method });
+  let answer;
+  for (const line of request.code.split('; ')) {
+    const [method, path] = line.split(' ');
+    answer = await fetch(request.gateUrl + path, { method });
+  }
   return { isError: !answer.ok, value: await answer.text(), log: '', errors: answer.ok ? '' : 'refused ' + answer.status };
 };`;
 
@@ -55,7 +69,7 @@ runner.runSandbox = async ({ request, signal }) => {
  * @param serverDirectory - the server's package directory.
  * @param options - the server's options besides the transport.
  * @param env - the environment variables the server has besides the system's.
- * @param isSandboxReal - whether code runs in Deno; otherwise code is a method and a path (`GET /accounts/1`).
+ * @param startOptions - whether code runs in Deno, and the limits to lower.
  * @returns the server, once it says where it listens.
  * @throws Error with its log when it does not start.
  */
@@ -63,10 +77,17 @@ export async function startMcpHttpServer(
   serverDirectory: string,
   options: readonly string[] = [],
   env: Readonly<Record<string, string>> = {},
-  isSandboxReal = false,
+  { isSandboxReal = false, limits }: IMcpStartOptions = {},
 ): Promise<IMcpHttpServer> {
-  const preloads = { 'stop-on-input.cjs': stopPreload, 'plain-sandbox.cjs': sandboxPreload };
-  const used = Object.entries(preloads).slice(0, isSandboxReal ? 1 : 2);
+  const used = Object.entries({
+    'stop-on-input.cjs': stopPreload,
+    ...(isSandboxReal ? {} : { 'plain-sandbox.cjs': sandboxPreload }),
+    ...(limits === undefined
+      ? {}
+      : {
+          'limits.cjs': `Object.assign(require('./dist/http-limits.js').httpLimits, ${JSON.stringify(limits)});`,
+        }),
+  });
   for (const [name, content] of used) {
     writeFileSync(join(serverDirectory, name), content);
   }
@@ -201,26 +222,98 @@ export async function connectMcpClient(
 }
 
 /**
- * Starts an API that says who called it: its answer names the credential's owner, never the credential.
+ * Starts an API that says who called it: its answer names the credential's owner, never the credential. It answers 401
+ * to `sk-secret-expired`, and to `sk-secret-expiring` for anything but a POST.
  *
  * @returns the API, with what it was sent.
  */
 export async function startMcpFakeApi(): Promise<IMcpFakeApi> {
   const credentials: string[] = [];
+  const requests: string[] = [];
   const toOwner = ({ authorization = '' }: IncomingHttpHeaders): string =>
     /^Bearer sk-secret-(.+)$/u.exec(authorization)?.[1] ?? 'nobody';
   const server: Server = createServer((request, response) => {
     credentials.push(request.headers.authorization ?? 'none');
+    requests.push(
+      `${request.method ?? ''} ${request.url ?? ''} ${JSON.stringify(request.headers)}`,
+    );
     response.setHeader('content-type', 'application/json');
-    response.end(JSON.stringify({ id: '1', name: `owner:${toOwner(request.headers)}` }));
+    const owner = toOwner(request.headers);
+    if (owner === 'expired' || (owner === 'expiring' && request.method !== 'POST')) {
+      response.writeHead(401).end('{"message":"expired"}');
+      return;
+    }
+    response.end(JSON.stringify({ id: '1', name: `owner:${owner}` }));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {
     url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
     credentials,
+    requests,
     close: async (): Promise<void> => {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     },
+  };
+}
+
+/**
+ * Builds and installs the fixture's server before the suite it is called in, starts an API for it, and ends every server
+ * after the test that started it.
+ *
+ * @param name - the name of the suite's scratch directory.
+ * @returns what the suite's tests use.
+ */
+export function useMcpHttpSuite(name: string): IMcpHttpSuite {
+  const scratchRoot = resolveSuiteScratchRoot(name);
+  const serverDirectory = join(scratchRoot, mcpSdkOutputPath, mcpServerPath);
+  const servers: IMcpHttpServer[] = [];
+  let api: IMcpFakeApi | undefined;
+  const requireApi = (): IMcpFakeApi => {
+    if (api === undefined) {
+      throw new Error('the suite has not begun');
+    }
+    return api;
+  };
+  const buildEnvironment = (): Readonly<Record<string, string>> => ({
+    ACME_API_KEY: 'sk-secret-operator',
+    ACME_BASE_URL: requireApi().url,
+    DENO_PATH: seededDeno,
+  });
+
+  const start: IMcpHttpSuite['start'] = async (
+    options,
+    env = buildEnvironment(),
+    startOptions = {},
+  ): Promise<IMcpHttpServer> => {
+    const server = await startMcpHttpServer(serverDirectory, options, env, startOptions);
+    servers.push(server);
+    return server;
+  };
+
+  beforeAll(async () => {
+    rmSync(scratchRoot, { recursive: true, force: true });
+    await buildMcpFixtureSdk(scratchRoot, ', options: { mcp_server: true }');
+    await installMcpServer(serverDirectory);
+    api = await startMcpFakeApi();
+  }, testTimeoutMs);
+
+  afterEach(async () => {
+    await Promise.all(servers.splice(0).map((server) => server.kill()));
+    requireApi().credentials.length = 0;
+    requireApi().requests.length = 0;
+  });
+
+  afterAll(async () => {
+    await api?.close();
+    rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }, testTimeoutMs);
+
+  return {
+    scratchRoot,
+    serverDirectory,
+    api: requireApi,
+    environment: buildEnvironment,
+    start,
   };
 }
