@@ -6,6 +6,7 @@ import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv
 
 import { ApiClientError, type ApiClientSource } from './api-client';
 import { requestLimitSeconds, runLimitSeconds } from './code-limits';
+import type { LeavePlace, TakePlace } from './code-run-places';
 import { credentialHeaders, credentialOptions, credentialQueryNames } from './code-settings';
 import { ArgumentError, toCallArguments } from './endpoint-arguments';
 import { endpointLimits } from './endpoint-limits';
@@ -60,11 +61,13 @@ interface GuardedClient {
  *
  * @param policy judges every request, as it is sent. It is the one the code tool of the connection has.
  * @param clientSource gives the API client, on the first call that needs it.
+ * @param takePlace waits until one more call may run.
  */
 export function createEndpointTools(
   tools: readonly EndpointTool[],
   policy: CallPolicy,
   clientSource: ApiClientSource,
+  takePlace: TakePlace,
 ): McpTool[] {
   let guarded: GuardedClient | undefined;
   const getClient = (): GuardedClient => (guarded ??= createGuardedClient(policy, clientSource));
@@ -75,7 +78,7 @@ export function createEndpointTools(
       inputSchema: tool.inputSchema,
       annotations: tool.annotations,
     },
-    call: (input, signal) => callTool(tool, input, signal, getClient),
+    call: (input, signal) => callTool(tool, input, signal, { getClient, takePlace }),
   }));
 }
 
@@ -100,12 +103,18 @@ function createGuardedClient(policy: CallPolicy, clientSource: ApiClientSource):
   return { client, mask, guard };
 }
 
-/** Calls the method of a tool, once its input is known to fit. */
+/** What the calls of one connection share. */
+interface CallParts {
+  getClient: () => GuardedClient;
+  takePlace: TakePlace;
+}
+
+/** Calls the method of a tool, once its input is known to fit and there is a place for it. */
 async function callTool(
   tool: EndpointTool,
   input: ToolInput,
   signal: AbortSignal,
-  getClient: () => GuardedClient,
+  { getClient, takePlace }: CallParts,
 ): Promise<CallToolResult> {
   const problem = checkInput(tool, input);
   if (problem !== undefined) {
@@ -113,14 +122,24 @@ async function callTool(
       `The arguments do not fit this tool, so nothing was sent: ${problem.slice(0, endpointLimits.problemCharacters)}`,
     );
   }
+  let leavePlace: LeavePlace | undefined;
   try {
     const callArguments = toCallArguments(tool, input);
-    return await callMethod(tool, callArguments, signal, getClient());
+    const guarded = getClient();
+    leavePlace = await takePlace(signal);
+    if (leavePlace === undefined) {
+      return toErrorResult(
+        'The request was not sent, because this server is busy with other calls. Try again in a few seconds.',
+      );
+    }
+    return await callMethod(tool, callArguments, signal, guarded);
   } catch (error) {
     if (error instanceof ApiClientError || error instanceof ArgumentError) {
       return toErrorResult(error.message);
     }
     throw error;
+  } finally {
+    leavePlace?.();
   }
 }
 

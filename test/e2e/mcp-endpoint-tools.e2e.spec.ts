@@ -396,6 +396,30 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(JSON.stringify(content)).not.toContain(secret);
     });
 
+    it('limits how many calls run at once, and leaves another caller a place (R78)', async () => {
+      const options = ['--tools=all', '--max-code-runs=1'];
+      httpServer = await startMcpHttpServer(serverDirectory, options, environment);
+      const target = httpServer;
+      const post = (caller: string, body: string): Promise<IMcpAnswer> =>
+        sendToMcpServer(target, { body, headers: { authorization: `Bearer sk-secret-${caller}` } });
+      const countWaiting = (): number =>
+        listRequests().filter((request) => request === 'GET /pets/hang').length;
+      const waits = [1, 2, 3, 4, 5].map(() =>
+        post('jane', toToolCall('retrieve_pets', { pet_id: 'hang' })).catch(() => null),
+      );
+      await vi.waitFor(() => {
+        expect(countWaiting()).toBe(3);
+      }, 10_000);
+
+      expect((await post('john', toToolCall('list_pets', {}))).body).toContain('Rex');
+      // After ten seconds, those that still wait are told so.
+      const first = await Promise.race(waits);
+      expect(first?.body).toMatch(/The request was not sent, because this server is busy/u);
+      expect(countWaiting()).toBe(3);
+      await target.kill();
+      await Promise.all(waits);
+    });
+
     it("uses each HTTP caller's own credentials, filters and permissions", async () => {
       httpServer = await startMcpHttpServer(serverDirectory, ['--tools=all'], environment);
       const target = httpServer;

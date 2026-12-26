@@ -16,6 +16,7 @@ import { requestLimitSeconds, runLimitSeconds } from './code-limits';
 import { CodeRunPlaces, type TakePlace } from './code-run-places';
 import { createCodeTool } from './code-tool';
 import { createDocsSearchTool } from './docs-search-tool';
+import { endpointLimits } from './endpoint-limits';
 import {
   describeNoMatch,
   describeUnmatchedFilters,
@@ -122,6 +123,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
 
   // One for the whole process, however many connections it has.
   const places = new CodeRunPlaces(options.maxCodeRuns);
+  const endpointPlaces = new CodeRunPlaces(options.maxCodeRuns * endpointLimits.callsPerCodeRun);
   return async (scope) => {
     const clientSource = new ApiClientSource(
       logger,
@@ -130,6 +132,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
       scope?.tokenWatch,
     );
     const takePlace: TakePlace = (signal) => places.take(scope?.caller, signal);
+    const takeEndpointPlace: TakePlace = (signal) => endpointPlaces.take(scope?.caller, signal);
     const kinds = scope === undefined ? toolKinds : toolKinds.filter((kind) => scope.tools.includes(kind));
     const ownPolicy =
       scope?.permissions === undefined ? policy : narrowPolicy(policy, mcpMethods, scope.permissions);
@@ -140,7 +143,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
       [
         ...(kinds.includes('code') ? [createCodeTool(ownPolicy, clientSource, takePlace)] : []),
         ...(docsSearchTool !== undefined && kinds.includes('docs') ? [docsSearchTool] : []),
-        ...createEndpointTools(ownEndpointTools, ownPolicy, clientSource),
+        ...createEndpointTools(ownEndpointTools, ownPolicy, clientSource, takeEndpointPlace),
       ],
       clientSource,
       isShared ? instructions : await describe(kinds, ownPolicy, ownEndpointTools.length > 0),

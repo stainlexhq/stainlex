@@ -288,6 +288,6 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
     const controller = new AbortController();
     const answer = await client.fetchWithTimeout(`${baseUrl}/pets/1`, {}, 1000, controller);
 
-    await expect(answer.text()).rejects.toThrow(/larger than 32 MB/u);
+    await expect(answer.text()).rejects.toThrow(/larger than 8 MB/u);
   });
 });

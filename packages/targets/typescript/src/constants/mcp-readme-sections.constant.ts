@@ -35,7 +35,7 @@ Over HTTP, a request can narrow the choice further in its query: \`?resource=use
 - **Use it** when an assistant should have a few known methods, when a person approves each call by its name, or when Deno cannot be installed.
 - **Keep the default** for anything larger. Each method adds 500 to 2,000 characters to the list of tools, so 1,000 methods with ordinary models make about 1.1 million, while the default tools stay the same size for any API. Some clients refuse more than about a hundred tools in all, and others read the whole list first.
 
-The tools accept the values that the API had when this package was built. When the API gains a value for a field with a fixed list, install a newer version.`;
+The tools accept the values that the API had when this package was built. When the API gains a value for a field with a fixed list, install a newer version. An answer may have 8 MB. Four calls run at once for each program that \`--max-code-runs\` allows, and further ones wait as code does.`;
 
 /** What the choice of those tools does not do, for a server that also runs code. */
 export const endpointToolsLimitStatement =
