@@ -126,6 +126,7 @@ describe('requireExpectedFixtures', () => {
     'postman/petstore-swagger2',
     'docs/petstore-v3',
     'openapi/petstore-v3',
+    'mcp/petstore-v3',
   ];
 
   it('accepts the fixed list plus a conformance fixture', () => {
@@ -134,7 +135,7 @@ describe('requireExpectedFixtures', () => {
 
   it('fails when a fixed fixture is missing', () => {
     expect(() => requireExpectedFixtures(['acme/m0', 'conformance/basic'])).toThrow(
-      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, cli-acceptance, init/petstore-swagger2, postman/petstore-swagger2, docs/petstore-v3, openapi/petstore-v3',
+      'missing: acme/m1, readme, endpoints-30, determinism/python, determinism/go, cli-acceptance, init/petstore-swagger2, postman/petstore-swagger2, docs/petstore-v3, openapi/petstore-v3, mcp/petstore-v3',
     );
   });
 
@@ -143,8 +144,8 @@ describe('requireExpectedFixtures', () => {
   });
 });
 
-describe('the docs fixtures of the determinism list (M20 task 1563)', () => {
-  it('builds each as a docs site and as published specs, with the spec it is over', () => {
+describe('the docs and MCP fixtures of the determinism list (M20 task 1563, M9 task 764)', () => {
+  it('builds the docs ones as a site and as published specs and the MCP ones as an SDK, with the spec each is over', () => {
     const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
     const fixtures = listDeterminismFixtures(repositoryRoot).filter(
       ({ specDirectory }) => specDirectory !== undefined,
@@ -157,6 +158,10 @@ describe('the docs fixtures of the determinism list (M20 task 1563)', () => {
       ['openapi/petstore-v3', 'openapi'],
       ['openapi/spotify', 'openapi'],
       ['openapi/honcho', 'openapi'],
+      ['mcp/petstore-v3', 'typescript'],
+      ['mcp/spotify', 'typescript'],
+      ['mcp/spotify-full', 'typescript'],
+      ['mcp/honcho', 'typescript'],
     ]);
   });
 });

@@ -20,6 +20,7 @@ export const requiredFixtureNames: readonly string[] = [
   'postman/petstore-swagger2',
   'docs/petstore-v3',
   'openapi/petstore-v3',
+  'mcp/petstore-v3',
 ];
 
 /** The prefix of every conformance fixture's manifest key. */
@@ -90,7 +91,7 @@ export function requireWrittenOutputPath(
 }
 
 /**
- * Checks the fixture list is the expected one: the fixed list (the TypeScript, Python, Go, CLI, `init`, Postman, docs and OpenAPI fixtures), plus at least one conformance fixture.
+ * Checks the fixture list is the expected one: the fixed list (the TypeScript, Python, Go, CLI, `init`, Postman, docs, OpenAPI and MCP fixtures), plus at least one conformance fixture.
  *
  * @param names - the manifest keys about to be built.
  * @throws Error naming what is missing.

@@ -10,10 +10,21 @@ const initSpecFileName = 'openapi3.yaml';
 export const docsFixtureNames: readonly string[] = ['petstore-v3', 'spotify', 'honcho'];
 
 /**
+ * The fixtures of the generated MCP server (M9 task 764), each with the folder of `test/fixtures/openapi/` its spec is in:
+ * a real API each, and Spotify again with the Cloudflare Worker, the Docker image and OAuth.
+ */
+export const mcpFixtures: ReadonlyMap<string, string> = new Map([
+  ['petstore-v3', 'petstore-v3'],
+  ['spotify', 'spotify'],
+  ['spotify-full', 'spotify'],
+  ['honcho', 'honcho'],
+]);
+
+/**
  * The fixtures whose built SDK is hashed, in a fixed order: the TypeScript fixtures, the conformance
  * fixtures (sorted by name), then one fixture per other writer (Python, Go, the CLI), the `init` output, the
- * Postman collection fixtures (F49, task 1409), and the docs fixtures as a docs site and as published specs (M20
- * task 1563).
+ * Postman collection fixtures (F49, task 1409), the docs fixtures as a docs site and as published specs (M20
+ * task 1563), and the MCP fixtures (M9 task 764).
  *
  * `test/fixtures/openapi/remote*` is left out on purpose: it reads the network.
  *
@@ -62,6 +73,10 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     },
     ...listPostmanFixtures(fixtures, conformanceFixtures),
     ...listDocsFixtures(fixtures),
+    ...[...mcpFixtures].map(([name, specName]) => ({
+      ...withConfig(`mcp/${name}`, 'typescript'),
+      specDirectory: join(fixtures, 'openapi', specName),
+    })),
   ];
 }
 
