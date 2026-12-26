@@ -281,7 +281,57 @@ describe('SpeakeasyConfigImporter', () => {
     expect(noEquivalent).toContainEqual(expect.stringContaining('`cli.removeStutter`'));
     expect(noEquivalent).toContainEqual(expect.stringContaining('`cli.interactiveTheme.accent`'));
     expect(noEquivalent).toContainEqual(expect.stringContaining('`cli.enableCustomCodeRegions`'));
+    expect(noEquivalent).toContainEqual(expect.stringContaining('`--transform`'));
     expect(plan.fileChanges[0]?.text).toBe('{\n  ".": "0.2.0"\n}\n');
+  });
+
+  it('maps a switched-on Homebrew tap, and names every other CLI release channel', async () => {
+    const root = projectOf(
+      new Map([
+        ['.speakeasy/gen.yaml', fixture('cli-distribution-gen.yaml')],
+        ['petstore.yaml', fixture('petstore.yaml')],
+      ]),
+    );
+    const { plan, findings } = await planFor(root, {
+      specOverrides: [join(root, 'petstore.yaml')],
+    });
+    const messagesOf = (code: string): readonly string[] =>
+      withCode(findings, code).map(({ message }) => message);
+
+    expect(plan.configText).toContain('tap_repo: acme/homebrew-tap');
+    expect(plan.configText).not.toContain('winget');
+    expect(messagesOf('Import/NoEquivalent')).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('`cli.distribution.nfpm`: stainlex always builds'),
+        expect.stringContaining('`cli.interactiveMode`: the stainlex CLI never asks'),
+        expect.stringContaining('`cli.interactiveAuth`: the stainlex CLI has no login command'),
+        expect.stringContaining('`cli.baseErrorName`'),
+      ]),
+    );
+    expect(messagesOf('Import/NotImported')).toContainEqual(
+      expect.stringContaining('`cli.distribution.winget`: this release channel is switched off'),
+    );
+    expect(messagesOf('Import/NoEquivalent').join(' ')).not.toContain('homebrew');
+  });
+
+  it('does not set a Homebrew tap that is switched off', async () => {
+    const root = projectOf(
+      new Map([
+        [
+          '.speakeasy/gen.yaml',
+          fixture('cli-distribution-gen.yaml').replace('enabled: true # tap', 'enabled: false'),
+        ],
+        ['petstore.yaml', fixture('petstore.yaml')],
+      ]),
+    );
+    const { plan, findings } = await planFor(root, {
+      specOverrides: [join(root, 'petstore.yaml')],
+    });
+
+    expect(plan.configText).not.toContain('tap_repo');
+    expect(withCode(findings, 'Import/NotImported').map(({ message }) => message)).toContainEqual(
+      expect.stringContaining('`cli.distribution.homebrew`'),
+    );
   });
 
   it('maps a Go packageName to the documented module path override', async () => {

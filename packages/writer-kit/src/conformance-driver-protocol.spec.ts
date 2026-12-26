@@ -10,18 +10,23 @@ import type { IMcpScenarioStep } from './interfaces/i-mcp-scenario-step.js';
 /** A stub template: what a driver writes from `files(model)` and its harness reads back. */
 const cliCommandMap: ICliCommandMap = {
   binaryName: 'acme',
+  clientFlags: [{ option: 'api_key', flag: '--api-key' }],
   commands: [
     {
       target: 'cards.list',
       commandPath: ['cards', 'list'],
-      flags: [{ argument: 'params.limit', flag: '--limit' }],
+      flags: [
+        { argument: 'limit', flag: '--limit', isInBody: false, isWholeBody: false, isFile: false },
+      ],
       bodyInput: CliBodyInput.flags,
+      streamArgument: null,
     },
     {
       target: 'cards.create',
       commandPath: ['cards', 'create'],
       flags: [],
       bodyInput: CliBodyInput.stdin,
+      streamArgument: null,
     },
   ],
 };

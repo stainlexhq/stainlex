@@ -211,10 +211,17 @@ export function copyFixture(fixtureDirectory: string, directory: string): string
  *
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`, without `--format`.
+ * @param timeoutMs - how long it may run; defaults to one child's limit.
+ * @param environment - as `runCli` takes it.
  * @returns how it ended and its result.
  */
-export async function runJson(cwd: string, args: readonly string[]): Promise<ICliRun> {
-  const outcome = await runCli(cwd, [...args, '--format', 'json']);
+export async function runJson(
+  cwd: string,
+  args: readonly string[],
+  timeoutMs: number = childTimeoutMs,
+  environment: Readonly<Record<string, string>> = {},
+): Promise<ICliRun> {
+  const outcome = await runCli(cwd, [...args, '--format', 'json'], timeoutMs, environment);
   const parsed: unknown = JSON.parse(outcome.stdout);
   if (!validateCliResult(parsed)) {
     throw new Error(
@@ -422,6 +429,26 @@ export function splitAssertions(testRun: IGeneratedTestRun): ISplitAssertions {
 }
 
 /**
+ * Serves a spec with Prism while something runs.
+ *
+ * @param specPath - the spec.
+ * @param use - what runs, given the server's address.
+ * @returns what it returned; the server is stopped, also when it throws.
+ */
+export async function serveMock<TResult>(
+  specPath: string,
+  use: (baseUrl: string) => TResult | Promise<TResult>,
+): Promise<TResult> {
+  const { mockServer } = createMockServerModule(childProcessService);
+  const handle = await mockServer.start(specPath, await findFreePort());
+  try {
+    return await use(handle.baseUrl);
+  } finally {
+    await handle.stop();
+  }
+}
+
+/**
  * Runs a generated SDK's own Jest suite against Prism serving its bundled spec, with
  * `TEST_API_BASE_URL` pointing at it.
  *
@@ -434,25 +461,18 @@ export async function runGeneratedTests(
   outputPath: string,
   resultPath: string,
 ): Promise<IGeneratedTestRun> {
-  const { mockServer } = createMockServerModule(childProcessService);
-  const handle = await mockServer.start(
-    join(outputPath, 'scripts/mock-spec.json'),
-    await findFreePort(),
-  );
-  try {
+  return serveMock(join(outputPath, 'scripts/mock-spec.json'), async (baseUrl) => {
     const run = await runBin(
       'jest/bin/jest',
       ['--ci', '--json', `--outputFile=${resultPath}`, 'tests'],
       outputPath,
-      { TEST_API_BASE_URL: handle.baseUrl },
+      { TEST_API_BASE_URL: baseUrl },
     );
     const report = existsSync(resultPath)
       ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
       : null;
     return { run, report };
-  } finally {
-    await handle.stop();
-  }
+  });
 }
 
 /**

@@ -25,8 +25,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- It writes the site of `targets.docs` to the target's `output_path`, as `build` will, and serves it with the site's own Astro.
-- Only the docs target is built. The docs target is a preview: `build` leaves it out for now.
+- The docs target is a preview: `build` leaves it out for now, and this command builds no other target.
+- It needs two entries: `docs: {}` under `targets` in the config, and `targets.docs.output_path` in the workspace file, `.stainlex/workspace.json`. It writes the site there and serves it with the site's own Astro.
+- The first run writes a whole Astro project. After that, only `src/stainlex/` is written again; every other file is yours.
 - The site's packages must be installed once. When they are not, the command writes the site, says what to run, and exits 1. It never installs anything and never uses the network itself.
 - The site is served on `localhost` only, whatever its config says. Astro prints the address.
 - It writes `src/stainlex/` again after every settled change to the config, the workspace file or a spec file. It never changes your guides or your site's config; Astro reloads those itself.
@@ -35,7 +36,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - When you change the `output_path` of `targets.docs`, stop the command and start it again: until then it serves the old folder.
 - It starts Astro directly, so a `dev` script of your own in `package.json` is not used.
 - It runs until you press Ctrl+C or close the terminal, and stops the dev server with it.
-- Without `targets.docs` it exits 2 and shows the line to add.
+- When a file in `src/stainlex/` was edited, it refuses to start, exits 2 and names the file.
+- A method that an SDK leaves out with `skip` keeps its page, which says so. An SDK target that stainlex cannot write has no pages, and this command does not say so: run `stainlex lint` to see why.
+- Without `targets.docs`, or without its `output_path`, it exits 2 and shows what to add.
 - It refuses `--format json`.
 
 ## Examples
@@ -47,11 +50,34 @@ $ stainlex docs
 ```
 
 ```text
-Wrote docs to docs (45 files); not checked (only a plain `stainlex build` checks it).
+Wrote docs to docs (68 files); not checked (only a plain `stainlex build` checks it).
+…
 Local    http://localhost:4321/
 ```
 
+**The first run, before the packages are installed**
+
+```sh
+$ stainlex docs
+```
+
+```text
+Wrote docs to docs (76 files); not checked (only a plain `stainlex build` checks it).
+error: The docs site was written to /work/bookshop/docs, but its packages are not installed. In that folder run `npm install`, `pnpm install` or `yarn install`, then run `stainlex docs` again.
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 1 | The site's packages are not installed, or the dev server stopped by itself. |
+| 2 | Invalid usage: no `targets.docs`, no `output_path`, an edited file in `src/stainlex/`, or `--format json`. |
+| 130, 143 | Stopped with Ctrl+C, or by closing the terminal. |
+
 ## See also
 
+- [Generate an API docs site](../../guides/docs-site/index.md): the guide, from an empty folder to a finished site
+- [Host your API docs site](../../guides/docs-site/hosting.md)
+- [Move from a Stainless docs site](../../guides/docs-site/from-stainless-docs.md)
 - [`stainlex build`](build.md)
 - [`stainlex lint`](lint.md)

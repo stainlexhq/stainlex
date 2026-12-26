@@ -1,6 +1,5 @@
-# The CLI target as https://buildwithfern.com/learn/cli-generator/get-started/quickstart shows it
-# (retrieved 2026-12-25): `language: cli`, with `binaryName` in its `generation` block.
-# `generation.wireTests.enabled` is named on https://buildwithfern.com/learn/sdks/reference/sdk-config.
+# The CLI target as https://buildwithfern.com/learn/cli-generator/get-started/configuration describes
+# it (retrieved 2026-12-26): `language: cli`, with `binaryName` in its `generation` block.
 schemaVersion: sdk-config/v1
 
 source:
@@ -11,10 +10,23 @@ source:
 
 targets:
   - language: cli
+    generatorVersion: 0.72.2
+    package:
+      license:
+        type: MIT
     generation:
       binaryName: plants
+      rootGroup: api
       wireTests:
         enabled: true
     output:
-      delivery: files
-      path: ../my-cli
+      delivery: github
+      github:
+        repository: plantstore/plants-cli
+        mode: pull-request
+      distribution:
+        homebrew:
+          tap: plantstore/homebrew-tap
+          formula: plant
+        scoop:
+          bucket: plantstore/scoop-bucket

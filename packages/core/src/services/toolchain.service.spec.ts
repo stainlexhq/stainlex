@@ -75,7 +75,7 @@ describe('ToolchainService', () => {
     expect(toolchainService.resolve(kind)).toBe(expected);
   });
 
-  it.each([
+  it.runIf(process.platform === 'win32').each([
     ['npm', '%dp0%\\node_modules\\pnpm\\bin\\pnpm.mjs', '"%dp0%\\node.exe"'],
     ['Corepack', '%~dp0\\node_modules\\corepack\\dist\\pnpm.js', '"%~dp0\\node.exe"'],
   ])(

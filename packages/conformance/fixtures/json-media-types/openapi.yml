@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Conformance JSON Media Types API
+  version: 1.0.0
+paths:
+  /articles:
+    post:
+      operationId: createArticle
+      requestBody:
+        required: true
+        content:
+          application/vnd.api+json:
+            schema:
+              type: object
+              required: [title]
+              properties: { title: { type: string } }
+      responses:
+        '200':
+          description: The article.
+          content:
+            application/vnd.api+json:
+              schema: { $ref: '#/components/schemas/Article' }
+  /articles/{article_id}:
+    patch:
+      operationId: updateArticle
+      parameters:
+        - { name: article_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              properties: { title: { type: string } }
+      responses:
+        '200':
+          description: The article.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Article' }
+    put:
+      operationId: replaceArticle
+      parameters:
+        - { name: article_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties: { title: { type: string } }
+      responses:
+        '200':
+          description: The article.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Article' }
+components:
+  schemas:
+    Article:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        title: { type: string }

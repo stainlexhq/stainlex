@@ -109,6 +109,25 @@ export function mergePermissions(configured: MethodPermissions, own: MethodPermi
 }
 
 /**
+ * Limits a policy to what one caller asks for. A call must be allowed by both, so whatever the caller asks for, it never
+ * gets more than the policy allows.
+ */
+export function narrowPolicy(
+  policy: CallPolicy,
+  methods: readonly McpMethod[],
+  asked: MethodPermissions,
+): CallPolicy {
+  const own = createCallPolicy(methods, asked);
+  const ownAllowed = new Set(own.allowedMethods);
+  const allowed = new Set(policy.allowedMethods.filter((method) => ownAllowed.has(method)));
+  return {
+    allowedMethods: methods.filter((method) => allowed.has(method)),
+    refusedMethods: methods.filter((method) => !allowed.has(method)),
+    mayRun: (httpMethod, path): boolean => policy.mayRun(httpMethod, path) && own.mayRun(httpMethod, path),
+  };
+}
+
+/**
  * Describes each pattern that matches no method, one line each. The server should print them when it starts: a
  * blocked pattern with a slip in it blocks nothing, and nothing else would show it.
  */

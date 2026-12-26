@@ -14,4 +14,6 @@ export interface IFernTarget {
   productionRepo: string | null;
   /** The CLI binary name (the CLI generator's `config.binaryName`), or `null`. */
   binaryName: string | null;
+  /** The Homebrew tap the CLI is published to, `owner/homebrew-name`, or `null`. */
+  homebrewTap: string | null;
 }

@@ -333,3 +333,7 @@ which cover acceptance 1 to 5. Still owed:
 - **Still refused:** form-urlencoded and JSON Lines bodies, an optional NDJSON body, a multipart body with no file or a file inside an object, a multipart field named `body`, and an upload beside a stream. A multipart part sent as JSON (`encoding.<part>.contentType`, `IMethodModel.jsonEncodedParts`) is refused for now; CF-PY `workers/scripts/scripts.py` `update` at `f9186cff` shows it (`multipart_syntax="json"`).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 2 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-26 (R-K).** Every target asks for a binary response by the media type its spec declares, Go too, which sent
+`application/binary` as its one pin does and got a 406 from a server that checks `Accept`. A Go JSON Lines stream asks for
+the type its spec names as well. A `content` key that is no media type is asked for as `*/*`.

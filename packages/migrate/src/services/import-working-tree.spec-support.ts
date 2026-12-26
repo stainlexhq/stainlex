@@ -90,16 +90,21 @@ export function createScriptedRepository(
  * @returns one line per entry, sorted: `dir <path>` or `file <path> <base64 bytes>`.
  */
 export function snapshotTree(directory: string): readonly string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .map((entry) => {
-      const path = relative(directory, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
-      if (entry.isDirectory()) {
-        return `dir ${path}`;
-      }
-      return `file ${path} ${readFileSync(join(entry.parentPath, entry.name)).toString('base64')}`;
-    })
-    .filter((line) => !/^(?:dir|file) \.git(?:\/| |$)/.test(line))
-    .sort();
+  return (
+    readdirSync(directory, { recursive: true, withFileTypes: true })
+      .map((entry) => ({
+        entry,
+        path: relative(directory, join(entry.parentPath, entry.name)).replaceAll('\\', '/'),
+      }))
+      // Left out before it is read: git's own maintenance creates and deletes files there meanwhile.
+      .filter(({ path }) => !/^\.git(?:\/|$)/.test(path))
+      .map(({ entry, path }) =>
+        entry.isDirectory()
+          ? `dir ${path}`
+          : `file ${path} ${readFileSync(join(entry.parentPath, entry.name)).toString('base64')}`,
+      )
+      .sort()
+  );
 }
 
 /**

@@ -1,15 +1,14 @@
 import { CliOutputFormat } from '@stainlex/sdk-model';
-import { toGoStringLiteral } from '@stainlex/target-go/naming';
+import { listCredentialNames, toGoStringLiteral } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
-import { listCredentialNames } from '../constants/cli-credential-names.constant.js';
 import {
   listClientFlags,
   listSelectableEnvironments,
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
 import { commandHelperLines } from '../constants/cli-command-helper.constant.js';
-import { toHelpText } from '../constants/cli-help-text.constant.js';
+import { toFlagHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
 import {
   completionCommandLines,
@@ -172,7 +171,7 @@ export class CliRootCommandService {
     return this.buildFlag(
       toClientFlagType(option),
       flagName,
-      toHelpText(description ?? `The client option ${name}`),
+      toFlagHelpText(description ?? `The client option ${name}`),
       environmentVariable === null
         ? []
         : [`Sources: cli.EnvVars(${toGoStringLiteral(environmentVariable)}),`],

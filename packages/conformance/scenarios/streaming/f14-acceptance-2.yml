@@ -16,6 +16,18 @@ expect:
   outcomes: [{ error: { kind: client, errorClass: api, message: { equals: overloaded } } }]
   origins: [https://api.conformance.invalid]
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # Go's message, whose own line end is the last one the CLI prints.
+    expect:
+      requests: [{ method: GET, path: /events, rawQuery: '' }]
+      outcomes:
+        - error:
+            {
+              kind: client,
+              message: { equals: 'received error while streaming: {"message":"overloaded"}' },
+            }
+      origins: [https://api.conformance.invalid]
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go has one exported error type, for a status (go-output-observed-v1, "Errors"), and A returns a stream's error

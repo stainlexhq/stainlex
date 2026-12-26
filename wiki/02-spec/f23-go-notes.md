@@ -318,8 +318,8 @@ Go writes every pagination kind and option F13 defines on both surfaces: `cursor
 pages forward only), `cursor_id`, `cursor_url` (a field or the `Link` header), `page_number`, `offset` (a total, none
 or a start field), `fake_page`, header and nested fields, body cursors, `continue_on_empty_items` and paged POSTs. The
 table of each kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenario keeps a Go
-`notWritten` exception. Two Go divergences are recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
-the call's, as SG's field form) and `f13-backward` (forward only, PG-2). The compositions with no pin are U-28 to U-37
+`notWritten` exception. One Go divergence is recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
+the call's, as SG's field form); `f13-backward` passes since 2026-12-26 (R-G). The compositions with no pin are U-28 to U-37
 and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).
 
 **Update (2026-12-24, M18 task 1431, R50).** On v1 a `$shared` object model used in requests is written in `shared/shared.go` as its response struct then its `<Model>Param` form, aliased in `aliases.go`, and a root params field names it `shared.<Model>Param`, as lithic-go does (L `shared/shared.go:28,69,93@008aeaf`, `aliases.go:24-30`, `accountholder.go:756`). A `$shared` enum or union on v1 is still refused (L's enum alias form, `aliases.go:17-18`, is not written). Petstore v3 with the `$shared` block `lint --fix` closes builds Go v1.
@@ -341,3 +341,12 @@ and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python
 - **Refused** (`method.bodyComposition`): a field the body redeclares with another type, two composed models that declare one field (Go's JSON encoder would drop both), a composed model Go does not write as an object, a field named like an embedded type, and a composed body that is not JSON. A declared model that is itself an `allOf` stays refused as a model.
 
 **Update (2026-12-25, M8 task 736).** Each resource is written to a file of its own. Two resources whose type prefixes lower-case to one name (`foo_bar` and `foobar`), or one named like a root file of the SDK's own (`client`), took one path: a build stopped on the output writer's duplicate-path error, and a caller that writes the files itself kept only the last. The resource the config calls by the name keeps `foobar.go`, else the first by config path; the next is `foobar_.go`, then `foobar_2.go`. The order of the config never decides, and the rule is the CLI target's, so both name a resource alike. `api.md` links the file written. A `usage` resource's tests stay in `usage_test.go` unless the SDK writes its own there from the README's `headline` example. No existing fixture's file name changes. UNCONFIRMED: no pin shows a clash, so the rule and the suffix are stainlex's own.
+
+**Update (2026-12-26, M10 conformance fixes).** Three changes to what the Go target writes, on both surfaces:
+- **Request media type (R-F).** A JSON body whose operation names another JSON type (`application/vnd.api+json`,
+  `application/merge-patch+json`) is sent as that type, by `option.WithHeader("Content-Type", …)` among the method's
+  prepended options, so a caller's own header wins. UNCONFIRMED: no Go pin has such a body. Scenario
+  `f19-json-media-types`. Python had the same fault and has the same fix.
+- **Debug log (CB-2).** The OAuth2 token request runs through the request's middlewares, so `option.WithDebugLog` shows
+  it, and a caller's own middleware sees it too (F18 contract 7). The log hides more: see [F18](f18-escape-hatches.md).
+- **`cursor_id` pages back (R-G).** See [F13 notes](f13-pagination-notes.md).

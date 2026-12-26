@@ -29,9 +29,40 @@ These steps were tested on local repositories and a local module proxy. They wer
 - A generated Go SDK in its own repository, with its release workflow.
 - A token that can write to both repositories: `contents: write` and `pull-requests: write`. A personal access token works. A GitHub App works too, with a step in the workflows that makes its token. The workflow's own `GITHUB_TOKEN` does not, because it starts no other workflow and cannot write to a second repository.
 
-## Step 1: create the CLI's repository
+## Step 1: name the repository in your config
 
-Create it with one commit on `main` that holds `release-please-config.json`. Stainlex does not write this file.
+```yaml
+targets:
+  cli:
+    production_repo: acme/acme-cli
+```
+
+A release needs `production_repo`, even though a build works without it. Two more keys are optional:
+
+- `publish.homebrew` pushes a cask to your tap. It needs the secret `HOMEBREW_TAP_GITHUB_TOKEN`.
+- `publish.macos` signs and notarises the macOS programs. It needs the secrets `MACOS_SIGN_P12`, `MACOS_SIGN_PASSWORD`, `MACOS_NOTARY_KEY`, `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER_ID`. Set it when you set `publish.homebrew`: macOS blocks a downloaded program that is not signed.
+
+The secrets go in the CLI's repository.
+
+## Step 2: write the CLI
+
+Create the CLI's repository on GitHub, **empty**. The first build starts its history, and a build refuses a repository that has a commit of its own.
+
+Clone it to the CLI's output path in `.stainlex/workspace.json`, and leave its branch, since stainlex does not write to a branch that is checked out:
+
+```sh
+$ git clone https://github.com/acme/acme-cli sdks/cli
+$ git -C sdks/cli switch --orphan setup
+$ stainlex build --target cli --integrate --push
+```
+
+The Go SDK must be in its own output path, because the CLI is checked against it. If it is not there, run `stainlex build --target go` first.
+
+The build pushes two branches, `generated` and `main`. Until the Go SDK has a release that the CLI requires, the CLI's own checks fail, because Go cannot fetch the SDK. That is expected.
+
+## Step 3: add the release config
+
+Commit `release-please-config.json` to `main`, with `git -C sdks/cli switch main` first. Stainlex does not write this file.
 
 ```json
 {
@@ -58,22 +89,9 @@ Create it with one commit on `main` that holds `release-please-config.json`. Sta
 
 If you protect `next`, let the token push to it.
 
-## Step 2: name the repository in your config
+Before the next `stainlex build --integrate`, leave the branch again, with `git -C sdks/cli switch --detach`.
 
-```yaml
-targets:
-  cli:
-    production_repo: acme/acme-cli
-```
-
-A release needs `production_repo`, even though a build works without it. Two more keys are optional:
-
-- `publish.homebrew` pushes a cask to your tap. It needs the secret `HOMEBREW_TAP_GITHUB_TOKEN`.
-- `publish.macos` signs and notarises the macOS programs. It needs the secrets `MACOS_SIGN_P12`, `MACOS_SIGN_PASSWORD`, `MACOS_NOTARY_KEY`, `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER_ID`. Set it when you set `publish.homebrew`: macOS blocks a downloaded program that is not signed.
-
-The secrets go in the CLI's repository.
-
-## Step 3: copy the two release workflows
+## Step 4: copy the two release workflows
 
 The release action ships them in its `workflows/` folder. Save each one as `.github/workflows/stainlex-release.yml`. Commit it to `main`, then merge `main` into `next`, because GitHub reads the file from the branch that starts the run.
 
@@ -87,14 +105,6 @@ Fill in the placeholders, and store the token as the secret `STAINLEX_RELEASE_TO
 **A private Go SDK.** Go must read it without the public module proxy. In both repositories, set `GOPRIVATE` to the SDK's module path and give git a token that can read the SDK's repository. In the Go SDK's workflow, do it in the job that runs the release action. In the CLI's, do it in `ci.yml` and `publish-release.yml`.
 
 **A GitHub environment.** If you set `release_environment`, the CLI's `publish-release.yml` runs in that environment, on a tag. Its deployment rules must allow the tags `v*`. A rule that allows only `main` refuses the job.
-
-## Step 4: write the CLI
-
-```sh
-$ stainlex build --target cli --integrate --push
-```
-
-This commits the CLI to its repository. Until the Go SDK has a release that the CLI requires, the CLI's own checks fail, because Go cannot fetch the SDK. That is expected.
 
 To see what is still missing, run the check in a checkout of the CLI's `next` branch:
 
@@ -130,11 +140,12 @@ Each step checks what is there first, so it is safe to run a job again. It does 
 
 | What you see | What to do |
 |---|---|
-| `Release/CliNotBumped`: Go cannot load the new version | A new tag can take 30 minutes to reach the public module proxy. Run the job again later. For a private SDK, set `GOPRIVATE` as in step 3. |
+| `Release/CliNotBumped`: Go cannot load the new version | A new tag can take 30 minutes to reach the public module proxy. Run the job again later. For a private SDK, set `GOPRIVATE` as in step 4. |
 | `Release/CliNotBumped`: the CLI does not build | The code on `next` is for another version of the SDK. Merge the newest build of the CLI, then run the job again. |
 | `Release/CliNotBumped`: git cannot push | The token needs `contents: write` on the CLI's repository, and a rule on `next` must let it push. |
 | `Release/CliNotBumped`: the release is a prerelease | A stable CLI does not take a prerelease of the SDK. To take it, raise the CLI by hand as above. |
 | `Release/CliNotInstallable` | The CLI requires a version of the SDK with no hash in `go.sum`, or `go.mod` replaces a module. Raise the CLI by hand as above, or run `./scripts/unlink`. |
+| `The go target has no output path`, on a later `stainlex build --integrate` | Stainlex cannot check a CLI after a merge yet, so it stops. Nothing was merged into `next`. |
 | `publish-release.yml` fails | Fix the cause and run the job again. It replaces files that are already on the release. |
 
 ## Version 2 of the CLI

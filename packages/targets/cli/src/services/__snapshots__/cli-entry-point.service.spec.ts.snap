@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -81,14 +82,12 @@ func printError(app *cli.Command, err error, usage []byte) {
 func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 	status := apiErr.StatusCode
 	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
-	body := apiErr.JSON.RawJSON()
-	if !gjson.Valid(body) {
-		if body != "" {
-			cmd.ShowText(os.Stderr, body)
-		}
+	body, err := io.ReadAll(apiErr.Response.Body)
+	if err != nil || !gjson.ValidBytes(body) {
+		cmd.ShowSentText(os.Stderr, body)
 		return
 	}
-	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
+	if err := cmd.ShowJSON(gjson.ParseBytes(body), cmd.DisplayOptions{
 		Format:           strings.ToLower(app.String("format-error")),
 		IsFormatExplicit: app.IsSet("format-error"),
 		Output:           os.Stderr,

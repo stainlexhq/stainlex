@@ -3,9 +3,11 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { DomainException } from '@stainlex/diagnostics';
 
 import { compareByPath, toLfText } from '../constants/output-text.constant.js';
+import { isScriptOutput } from '../constants/script-output.constant.js';
 import { OutputPathNotOwnedException } from '../exceptions/output-path-not-owned.exception.js';
 import { OutputWriteFailedException } from '../exceptions/output-write-failed.exception.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
+import type { IOutputPathContent } from '../interfaces/i-output-path-content.js';
 import type { IOwnedOutputParts } from '../interfaces/i-owned-output-parts.js';
 import type { IPreparedOutput } from '../interfaces/i-prepared-output.js';
 import { createOwnedOutputParts } from '../owned-output.module.js';
@@ -39,7 +41,8 @@ const gitEntryName = '.git';
  * An output path that already holds anything this build would not write, a `.git` entry above
  * all, is refused before anything is written and again just before the swap, because the swap
  * replaces the whole directory (ruling G41). An unchanged rebuild into a directory a build wrote
- * holds only files the build writes again, so it goes ahead.
+ * holds only files the build writes again, so it goes ahead. So does one over what the target's
+ * own scripts left there (`ITargetWriter.listScriptOutputs`), which the swap removes.
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
@@ -88,6 +91,8 @@ export class OutputFileWriterService {
    * @param files - the SDK's files, with POSIX paths relative to `outputPath`, in any order.
    * @param ownedPaths - the writer's `ownedPaths`: `null` when it owns the whole output path, else
    *   the POSIX prefixes it owns, each ending in `/`.
+   * @param scriptOutputs - the writer's `listScriptOutputs`: what may lie in the output path beside the
+   *   files. Read only when `ownedPaths` is `null`.
    * @returns the prepared output, whose `temporaryPath` holds the files.
    * @throws {OutputWriteFailedException} when a path is absolute, escapes the output root or repeats,
    *   when a file of a writer with owned paths is neither owned nor a scaffold file, or when the
@@ -99,12 +104,13 @@ export class OutputFileWriterService {
     outputPath: string,
     files: readonly IOutputFile[],
     ownedPaths: readonly string[] | null = null,
+    scriptOutputs: readonly string[] = [],
   ): Promise<IPreparedOutput> {
     const sortedFiles = this.requireSafeSortedFiles(outputPath, files);
     const rootPath = resolve(outputPath);
     const prepared =
       ownedPaths === null
-        ? await this.prepareWholeOutput(outputPath, rootPath, sortedFiles)
+        ? await this.prepareWholeOutput(outputPath, rootPath, sortedFiles, scriptOutputs)
         : await this.ownedOutput.ownedOutputService.prepareOwnedOutput(
             outputPath,
             rootPath,
@@ -126,14 +132,16 @@ export class OutputFileWriterService {
    * @param outputPath - the output path, for messages.
    * @param rootPath - the absolute output path.
    * @param sortedFiles - the validated files.
+   * @param scriptOutputs - what the target's scripts may have left there.
    * @returns the prepared output, its files not yet written.
    */
   private async prepareWholeOutput(
     outputPath: string,
     rootPath: string,
     sortedFiles: readonly IOutputFile[],
+    scriptOutputs: readonly string[],
   ): Promise<IPreparedOutput> {
-    await this.assertOutputPathOwned(outputPath, rootPath, sortedFiles);
+    await this.assertOutputPathOwned({ outputPath, rootPath, files: sortedFiles, scriptOutputs });
     const suffix = this.nextSuffix();
     const temporaryPath = `${rootPath}.stainlex-tmp-${suffix}`;
     await this.createTemporaryDirectory(outputPath, temporaryPath);
@@ -144,6 +152,7 @@ export class OutputFileWriterService {
       backupPath: `${rootPath}.stainlex-old-${suffix}`,
       files: sortedFiles,
       ownedPaths: null,
+      scriptOutputs,
       keptScaffolds: [],
       halfWrittenScaffoldPaths: [],
     };
@@ -170,7 +179,7 @@ export class OutputFileWriterService {
       return;
     }
     try {
-      await this.assertOutputPathOwned(prepared.outputPath, prepared.rootPath, prepared.files);
+      await this.assertOutputPathOwned(prepared);
       await this.removeUnpreparedEntries(prepared);
       await this.swapIn(
         prepared.outputPath,
@@ -205,11 +214,10 @@ export class OutputFileWriterService {
   }
 
   /**
-   * Refuses an output path that holds anything the given files do not include (ruling G41).
+   * Refuses an output path that holds anything the given files do not include (ruling G41), except
+   * what the target's own scripts left there.
    *
-   * @param outputPath - the output path, for the exception message.
-   * @param rootPath - the absolute output path.
-   * @param files - the files the build writes.
+   * @param content - the output path, the files the build writes and the scripts' outputs.
    * @throws {OutputPathNotOwnedException} naming a `.git` entry first, then the first other entry
    *   in path order that is neither one of the files nor a directory holding one. An output path
    *   that exists but cannot be listed as a directory is refused too.
@@ -218,11 +226,8 @@ export class OutputFileWriterService {
    * written by an earlier build of the same inputs passes, and a hand-written file, a Git
    * repository or any other content stops the build before it is deleted (P5).
    */
-  private async assertOutputPathOwned(
-    outputPath: string,
-    rootPath: string,
-    files: readonly IOutputFile[],
-  ): Promise<void> {
+  private async assertOutputPathOwned(content: IOutputPathContent): Promise<void> {
+    const { outputPath, rootPath, files, scriptOutputs } = content;
     if (!(await this.fileSystem.exists(rootPath))) {
       return;
     }
@@ -238,7 +243,9 @@ export class OutputFileWriterService {
     const { ownedOutputService } = this.ownedOutput;
     const preparedEntryKeys = ownedOutputService.listEntryKeys(files);
     const foreignEntry = entries.find(
-      (entry) => !preparedEntryKeys.has(ownedOutputService.toEntryKey(entry)),
+      (entry) =>
+        !preparedEntryKeys.has(ownedOutputService.toEntryKey(entry)) &&
+        !isScriptOutput(entry.path, scriptOutputs),
     );
     if (foreignEntry !== undefined) {
       throw new OutputPathNotOwnedException(

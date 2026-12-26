@@ -19,6 +19,22 @@ expect:
         requestID: req_9
         message: { equals: 404 no such card }
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The CLI prints the request and its status, then the body, as JSON laid out for reading.
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: "GET \"https://production.conformance.invalid/cards/c1\": 404 Not Found\n{\n  \"message\": \"no such card\"\n}",
+                },
+            }
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go's status error is `<METHOD> "<url>": <status> <status text> <raw body>`, and H's Error type has no

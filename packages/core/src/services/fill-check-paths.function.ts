@@ -1,7 +1,7 @@
 import {
   checkConfigDirectoryToken,
   checkedSdkPathToken,
-  type ITargetCheckCommand,
+  type IToolCommand,
 } from '@stainlex/writer-kit';
 
 import type { ICheckPaths } from '../interfaces/i-check-paths.js';
@@ -13,10 +13,10 @@ import type { ICheckPaths } from '../interfaces/i-check-paths.js';
  * @param paths - the run's folders.
  * @returns the command to run.
  */
-export function fillCheckPaths(
-  command: ITargetCheckCommand,
+export function fillCheckPaths<TCommand extends IToolCommand>(
+  command: TCommand,
   { configDirectory, sdkPath }: ICheckPaths,
-): ITargetCheckCommand {
+): TCommand {
   const fill = (text: string): string =>
     text
       .replaceAll(checkedSdkPathToken, () => sdkPath)

@@ -64,7 +64,7 @@ export function toGoSnippetOmissionWarnings(
 }
 
 /**
- * Words a method the Go README form cannot call, the client's own or one that only streams, as the
+ * Words a method the Go README form cannot call, the client's own or a stream v1 does not write, as the
  * README's `Unsupported/ReadmeBlockOmitted` Note (F34, F36).
  *
  * @param parts - the method.
@@ -77,6 +77,6 @@ export function toGoSnippetUncallableNote(parts: ISnippetParts): ITargetWarning 
     severity: DiagnosticSeverity.note,
     specPointer: method.specPointer,
     configKeyPath: null,
-    description: `method ${[...resourcePath, method.name].join('.')}: the Go snippet is left out, because the Go README form calls no client-level or stream-only method`,
+    description: `method ${[...resourcePath, method.name].join('.')}: the Go snippet is left out, because the Go README form calls no client-level method, and no stream on v1`,
   };
 }

@@ -6,6 +6,12 @@ import type { IToolCommand } from '@stainlex/writer-kit';
 export interface IScenarioRunContext {
   /** The target being run, such as `typescript`; it selects the divergence that applies, if any. */
   target: string;
+  /**
+   * The targets whose SDKs the target's own wraps, such as `go` for the CLI
+   * (`IConformanceDriver.dependencyTargets`): where a scenario states no divergence for the target, theirs
+   * applies. Absent for a target with none.
+   */
+  dependencyTargets?: readonly string[];
   /** The built fixture's root, where the driver runs, as an absolute operating-system path. */
   fixtureDirectory: string;
   /** The executable that runs the driver script (see `IDriverRunRequest.executable`). */

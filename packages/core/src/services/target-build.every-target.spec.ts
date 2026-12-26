@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -371,6 +371,49 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     expect(cliWrite.mock.calls[0]?.[1].dependencyReleases).toEqual(new Map());
   });
 
+  it('does not build the CLI when the checks of its Go SDK fail, and says so (M10 task 835)', async () => {
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.failed,
+      uncheckedReason: null,
+    });
+    const cliWrite = vi.fn<ISdkTargetWriter['write']>(() => Promise.resolve([]));
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [
+        { ...stubWriter, target: 'go' },
+        { ...stubWriter, target: 'cli', write: cliWrite },
+      ].map((writer) => ({ writer, artefactsModule: null, registryPublishers: [] })),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const { error, failedTargets, writtenTargets } = await dependentBuildService.buildTargets(
+      {
+        ...buildInputs,
+        enabledTargets: ['go', 'cli'],
+        targetOutputPaths: ['go', 'cli'].map((target) => ({
+          target,
+          outputPath: join(temporaryRoot, `failed-${target}`),
+        })),
+      },
+      collector,
+    );
+
+    expect({ error, failedTargets, writtenTargets }).toEqual({
+      error: null,
+      failedTargets: ['go', 'cli'],
+      writtenTargets: [],
+    });
+    expect(cliWrite).not.toHaveBeenCalled();
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Build/DependencyFailed',
+        target: 'cli',
+        message:
+          'The cli target is not built, because the go target it is built on failed its checks.',
+      }),
+    ]);
+  });
+
   it('blocks the CLI when the Go SDK it wraps is refused, and names the refusal (M10 task 812)', () => {
     const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
     const goStub: ISdkTargetWriter = {
@@ -412,5 +455,23 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       'The cli target is not built, because the go target it is built on is not.',
     );
     expect(cliFinding?.message).toContain(goFinding?.message ?? 'no finding');
+  });
+
+  it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    const sdkPath = join(temporaryRoot, 'typescript');
+    const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
+    const rebuild = (): Promise<ITargetsOutcome> =>
+      targetBuildService.buildTargets(inputs, new DiagnosticCollector(diagnosticCatalogue));
+    mkdirSync(join(sdkPath, 'node_modules', 'zod'), { recursive: true });
+    mkdirSync(join(sdkPath, 'dist'));
+    writeFileSync(join(sdkPath, 'dist', 'index.js'), 'built');
+    writeFileSync(join(sdkPath, '.prism.log'), 'listening');
+
+    expect((await rebuild()).error).toBeNull();
+
+    expect(existsSync(join(sdkPath, 'dist'))).toBe(false);
+    expect(existsSync(join(sdkPath, 'package.json'))).toBe(true);
+    writeFileSync(join(sdkPath, 'mine.ts'), 'mine');
+    expect((await rebuild()).error?.message).toMatch(/holds 'mine\.ts'/);
   });
 });

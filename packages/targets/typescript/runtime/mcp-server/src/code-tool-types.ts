@@ -4,7 +4,7 @@ export interface CodeRequest {
   code: string;
   /** The base URL of this call's gate. */
   gateUrl: string;
-  /** The client options the server has a credential for. */
+  /** The client options the server has a credential for, and any other that an HTTP caller set. */
   heldCredentials: readonly string[];
   /** How code calls each method it may call, for example `client.users.list`. */
   allowedCalls: readonly string[];

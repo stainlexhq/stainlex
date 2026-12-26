@@ -41,7 +41,7 @@ that `Execute` attaches the edited one; a retry resends the whole edited body. `
 Read from the writers (`packages/targets/python/src`, `packages/targets/go/src`) and the scenarios
 (`packages/conformance/scenarios/pagination/f13-*.yml`), not from the dated notes above. Acceptance 1 to 5 hold in
 TypeScript, Python and Go. No `f13-*` scenario keeps a `notWritten` exception for Python or Go; the only divergences
-in the 19 scenarios are the three recorded below. The U numbers are in the
+in the scenarios are the two recorded below. The U numbers are in the
 [UNCONFIRMED register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md) §B. This task ran no
 e2e: the counts are CI's.
 
@@ -51,7 +51,7 @@ e2e: the counts are CI's.
 | `cursor`, previous cursor | sent when the request carried its parameter | same | declared, never sent (PG-2) |
 | `cursor`, `has_next_page` | `False` stops it | a false value stops it (A `:52`) | L `:46` composed with K (U-30) |
 | `cursor`, in the body | `PageInfo(json=...)`; previous cursor too (U-25) | `option.WithJSONSet` on POST, PUT, PATCH (U-35) | SL's `WithJSONSet`; other verbs refused |
-| `cursor_id` | L's page, forward and back | OG's `CursorPage`, forward only (PG-2) | L's `cursor_id` page, forward only |
+| `cursor_id` | L's page, forward and back | OG's `CursorPage`, and back (R-G, no Go pin) | L's `cursor_id` page, and back (R-G, no Go pin) |
 | `cursor_url`, a body field | SP's `PageInfo(url=...)` | SG's lines | SG's lines in L's shape (U-29) |
 | `cursor_url`, `Link` header | `build` through httpx `links` (U-21) | `rel="next"` token (U-28) | same (U-28) |
 | `cursor_url`, `has_next_page` | the page's override (`A pagination.py:26-31@40155da`) | composed stop (U-46) | composed stop (U-46) |
@@ -72,14 +72,12 @@ e2e: the counts are CI's.
 Still refused, by a named row: a body offset (Python `paginationOffsetInBody`, Go the location row), a nested request
 or header field in the holder, and F13's I1 (`continue_on_empty_items` with no stop field).
 
-**Recorded divergences (three scenarios, none a `notWritten`)**
+**Recorded divergences (two scenarios, none a `notWritten`)**
 - `f13-acceptance-3` (Python and Go): both lay the `rel="next"` URL's query over the call's, so the second request
   keeps `limit=2` beside `page=2` (Go as SG's field form, SG `pagination.go:56-65@16d4fcb9`; Python as the base client,
   A `_base_client.py:200-216@40155da`). Pinned.
 - `f13-cursor-url-query-authoritative` (Python): the call's `limit=10` is not dropped, so the request is
   `limit=5&cursor=c2`, the call's keys first. Go passes it, since each key the URL names replaces the request's.
-- `f13-backward` (Go): pages forward only (PG-2). It sends `starting_after` on a clone that still carries
-  `ending_before`; no Go pin reads a previous parameter.
 
 **TypeScript's next-URL read is done.** TypeScript's `readNextLink` was brought to Go's `Link` parse in `e4d88b3`
 (`fix(go): pagination tail review r1 findings, and TypeScript's Link parse`): links split only outside `<...>`, the
@@ -89,3 +87,10 @@ target only inside them, the first link whose `rel` holds the token `next` wins.
 1388 notes; each sits beside its UNCONFIRMED mark in the writers and on [F23 notes](f23-go-notes.md).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in the F13 page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Update, 2026-12-26 (M10, R-G): Go pages a `cursor_id` list back.** A list called with the scheme's previous
+parameter (`ending_before`) used to send `starting_after` on a clone that still carried `ending_before`, which asks for
+a wrong second page. Both Go surfaces now send the first item's id as `ending_before` and never `starting_after`, as
+contract 2 says and as TypeScript and Python do. This departs from PG-2, option (a), for `cursor_id`: no Go pin pages
+back. A scheme with no previous parameter is written as before. `f13-backward` passes on every target without a
+divergence, and `f13-backward-three-pages` was added. Go v1 still never sends a `cursor` scheme's previous cursor (PG-2).

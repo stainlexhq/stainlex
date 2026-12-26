@@ -166,14 +166,24 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a client option name');
   }
 
-  /** A guard: the CLI writes its own names. */
+  /**
+   * {@inheritDoc ILanguageProfile.isClientOptionNameFree}
+   *
+   * @remarks
+   * The CLI: always, as a global flag that is taken gets another name. `init` asks every shipped target.
+   */
   isClientOptionNameFree(): boolean {
-    throw this.refuseRendering('a client option name');
+    return true;
   }
 
-  /** A guard: the CLI has no client class of its own. */
+  /**
+   * {@inheritDoc ILanguageProfile.isClientNameWritable}
+   *
+   * @remarks
+   * The CLI: always, as it has no client class of its own. `init` asks every shipped target.
+   */
   isClientNameWritable(): boolean {
-    throw this.refuseRendering('a client name');
+    return true;
   }
 
   /** A guard: the CLI writes its own names. */
