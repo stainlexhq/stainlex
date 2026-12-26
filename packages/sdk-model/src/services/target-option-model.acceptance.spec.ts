@@ -4,6 +4,7 @@ import { ArrayFormat } from '../enums/array-format.enum.js';
 import { CliOutputFormat } from '../enums/cli-output-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
 import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
+import type { IMcpDockerPublishingModel } from '../interfaces/i-mcp-docker-publishing-model.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 
 const specYaml = [
@@ -317,6 +318,43 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
       expect(model.typescriptTarget?.repositorySlug).toBeNull();
     },
   );
+});
+
+describe('the Docker image under codeflow (F39)', () => {
+  /** Builds the image's model under the given `codeflow` settings. */
+  const buildImage = async (codeflow: string): Promise<IMcpDockerPublishingModel | null> => {
+    const configYaml = [
+      'edition: 2025-10-10',
+      'organization:',
+      '  name: acme',
+      '  docs: https://acme.example/docs',
+      '  contact: help@acme.example',
+      'client_settings:',
+      '  opts: {}',
+      `codeflow: ${codeflow}`,
+      'targets:',
+      '  typescript:',
+      '    package_name: acme',
+      '    options: { mcp_server: { publish: { docker: acme/mcp } } }',
+      'resources:',
+      '  cards:',
+      '    methods:',
+      '      list: get /cards',
+      '',
+    ].join('\n');
+    const { model } = await buildInlineSdkModel(specYaml, configYaml);
+    return model.typescriptTarget?.mcpServer?.docker ?? null;
+  };
+
+  it("runs in codeflow's release environment unless it names its own, as npm does", async () => {
+    expect((await buildImage('{ release_environment: release }'))?.releaseEnvironment).toBe(
+      'release',
+    );
+  });
+
+  it('is not published with publish_packages: false', async () => {
+    expect(await buildImage('{ publish_packages: false }')).toBeNull();
+  });
 });
 
 /**

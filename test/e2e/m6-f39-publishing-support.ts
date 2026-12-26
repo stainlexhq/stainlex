@@ -149,7 +149,7 @@ export async function runPublishScriptAgainstFake(
     writeFileSync(
       launcherPath,
       [
-        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_REPOSITORY GITHUB_SERVER_URL',
         `export NPM_TOKEN='${fakeNpmToken}'`,
         `export HOME='${toPosix(home)}'`,
         `export STUB_LOG='${toPosix(join(scratch, 'calls.log'))}'`,

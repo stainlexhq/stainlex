@@ -1,4 +1,5 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
+import { compareOrdinal } from '@stainlex/surface';
 import { type IOutputFile, pinnedCheckoutActionReference } from '@stainlex/writer-kit';
 
 import {
@@ -7,6 +8,7 @@ import {
   releaseDoctorWorkflowPath,
 } from '../constants/release-doctor.constant.js';
 import { ReleaseDoctorEnvironmentConflictException } from '../exceptions/release-doctor-environment-conflict.exception.js';
+import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
 
 /**
@@ -33,7 +35,7 @@ import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
  *   reviewers gates the doctor's pull-request runs on an approval. Token registries that name
  *   different environments are refused with `ReleaseDoctorEnvironmentConflictException`, not
  *   written as one doctor per environment;
- * - the doctor is written only where a publish workflow is, and a registry published under OIDC adds
+ * - the doctor is written only where a publish workflow is, or a login to check (a Docker image), and a registry published under OIDC adds
  *   no check, leaving the script with an empty list as `hy-ts` has;
  * - `contents: read`, and the checked secret names without an organisation prefix.
  */
@@ -54,11 +56,13 @@ export class ReleaseDoctorService {
     publishers: readonly IRegistryPublisher[],
     publishFiles: readonly IOutputFile[],
   ): IOutputFile[] {
-    if (publishFiles.length === 0) {
+    const checks = publishers.flatMap((publisher) => publisher.listDoctorChecks(model));
+    if (publishFiles.length === 0 && checks.length === 0) {
       return [];
     }
-    const checks = publishers.flatMap((publisher) => publisher.listDoctorChecks(model));
-    const variableNames = [...new Set(checks.map(({ variableName }) => variableName))].sort();
+    const variables = [
+      ...new Map(checks.map((check) => [check.variableName, check])).values(),
+    ].sort((left, right) => compareOrdinal(left.variableName, right.variableName));
     const environments = [...new Set(checks.map(({ releaseEnvironment }) => releaseEnvironment))];
     if (environments.length > 1) {
       throw new ReleaseDoctorEnvironmentConflictException(environments);
@@ -66,12 +70,12 @@ export class ReleaseDoctorService {
     return [
       {
         path: releaseDoctorWorkflowPath,
-        content: this.buildWorkflow(variableNames, environments[0] ?? null),
+        content: this.buildWorkflow(variables, environments[0] ?? null),
       },
       {
         path: releaseDoctorScriptPath,
         content: buildReleaseDoctorScript(
-          variableNames,
+          variables,
           publishers.flatMap((publisher) => publisher.listRepositoryChecks?.(model) ?? []),
         ),
       },
@@ -81,11 +85,11 @@ export class ReleaseDoctorService {
   /**
    * Writes the workflow.
    *
-   * @param variableNames - the secrets the script checks, passed to its step.
+   * @param variables - the secrets and variables the script checks, passed to its step.
    * @param releaseEnvironment - the environment the job runs in, or `null` for none.
    */
   private buildWorkflow(
-    variableNames: readonly string[],
+    variables: readonly IDoctorCheck[],
     releaseEnvironment: string | null,
   ): string {
     const jobEnvironment =
@@ -93,10 +97,13 @@ export class ReleaseDoctorService {
         ? ''
         : `    environment: ${JSON.stringify(releaseEnvironment)}
 `;
-    const secrets = variableNames
-      .map((variableName) => `          ${variableName}: \${{ secrets.${variableName} }}\n`)
+    const lines = variables
+      .map(({ isRepositoryVariable, variableName }) => {
+        const context = isRepositoryVariable === true ? 'vars' : 'secrets';
+        return `          ${variableName}: \${{ ${context}.${variableName} }}\n`;
+      })
       .join('');
-    const environment = secrets === '' ? '' : `        env:\n${secrets}`;
+    const environment = lines === '' ? '' : `        env:\n${lines}`;
     return `# Checks the secrets the publish workflows read. Run it by hand before a release.
 name: Release Doctor
 on:

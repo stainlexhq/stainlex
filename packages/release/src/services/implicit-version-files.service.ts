@@ -2,6 +2,7 @@ import { isJsonObject } from '@stainlex/config';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
+  mcpServerRegistryPath,
   mcpServerVersionPaths,
   nodeLockFilePaths,
   nodePackageManifestPath,
@@ -81,6 +82,7 @@ export class ImplicitVersionFilesService {
         nodeSamplesManifestPath,
         nodePackageManifestPath,
         ...mcpServerVersionPaths,
+        mcpServerRegistryPath,
       ];
     }
     if (releaseType === 'python') {
@@ -144,7 +146,24 @@ export class ImplicitVersionFilesService {
         rewrite: (content: string): string =>
           this.json.rewriteBody(content, { ...this.json.parseObject(content, path), version }),
       })),
+      {
+        path: mcpServerRegistryPath,
+        rewrite: (content: string): string => this.rewriteRegistryEntry(content, version),
+      },
     ];
+  }
+
+  /** Rewrites the two versions of the MCP server's entry for the MCP Registry: the server's and each package's. */
+  private rewriteRegistryEntry(content: string, version: string): string {
+    const entry = this.json.parseObject(content, mcpServerRegistryPath);
+    const { packages } = entry;
+    return this.json.rewriteBody(content, {
+      ...entry,
+      version,
+      ...(Array.isArray(packages)
+        ? { packages: packages.map((entryPackage: object) => ({ ...entryPackage, version })) }
+        : {}),
+    });
   }
 
   private listPythonRewrites(files: readonly IOutputFile[], version: string): IImplicitRewrite[] {

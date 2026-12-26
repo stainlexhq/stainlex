@@ -25,6 +25,7 @@ export {
 } from './constants/go-toolchain.constant.js';
 export { pyrightGoldenToolchainVersion } from './constants/pyright-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
+export { dockerCredentialNames } from './constants/docker-credential-names.constant.js';
 export {
   npmWorkflowNodeVersion,
   observedCheckoutActionReference,

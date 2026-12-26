@@ -1,3 +1,5 @@
+import { mcpServerPackageDirectory, mcpServerPublishDirectory } from '@stainlex/sdk-model';
+
 import { npmPublishWorkflowPath, npmTokenVariable } from './npm-publish.constant.js';
 
 /** Where the script that attaches files to a GitHub release is written (M9 task 757; stainlex's own name). */
@@ -51,8 +53,9 @@ UPLOADED="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.state
 for FILE in "\${FILES[@]}"; do
   if grep -Fxq -- "$(basename "$FILE")" <<< "$UPLOADED"; then
     echo "$FILE is on the release already; nothing to upload."
-  else
-    gh release upload "$TAG" "$FILE" --clobber
+  elif ! gh release upload "$TAG" "$FILE" --clobber; then
+    echo "ERROR: $FILE could not be attached to the release $TAG. If this repository has immutable releases on, GitHub takes no file after a release is published: turn that off in the repository's settings before the next release." >&2
+    exit 1
   fi
 done
 `;
@@ -65,6 +68,8 @@ done
  *   the question who may write only to those who may, so the public list of maintainers is asked next.
  * - Without a token the release uses trusted publishing, which is set up in a package's own settings, so a package
  *   that is not on npm yet needs one publish by hand. That the trusted publisher itself is set up cannot be asked.
+ *   A new one may only stage a package unless `npm publish` is allowed as well, and it ends when nothing is published
+ *   within two days (https://docs.npmjs.com/trusted-publishers, read 2026-12-26).
  * - Names are read from each `package.json` when it runs, so no text of the config is in the script.
  * - The npm config file holds a reference that npm expands, never the token, and it is deleted at the end.
  */
@@ -109,7 +114,12 @@ for FOLDER in "$@"; do
   MAINTAINERS="$(npm view "$NAME" maintainers --json 2>/dev/null || true)"
   if echo "$MAINTAINERS" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
     if [[ -z "$NPM_USER" ]]; then
-      problem "$NAME is not on npm yet, and trusted publishing is set up in the settings of a package that is. Publish it once by hand, then add this repository and ${npmPublishWorkflowPath.split('/').at(-1) ?? ''} as its trusted publisher."
+      PUBLISH_FOLDER="$FOLDER"
+      if [[ "$FOLDER" == "${mcpServerPackageDirectory}" ]]; then
+        # The folder the build fills: the package beside it is private.
+        PUBLISH_FOLDER="${mcpServerPublishDirectory}"
+      fi
+      problem "$NAME is not on npm yet, and trusted publishing is set up in the settings of a package that is. Publish it once by hand: run 'bash ./scripts/bootstrap' and 'bash ./scripts/build-all', then 'npm publish --tag latest' in $PUBLISH_FOLDER, the SDK first. Then add this repository and ${npmPublishWorkflowPath.split('/').at(-1) ?? ''} as its trusted publisher, and allow 'npm publish' there. Release within two days of that, because npm drops a trusted publisher that has not published by then."
     fi
   elif [[ -z "$MAINTAINERS" ]] || echo "$MAINTAINERS" | jq -e '.error' > /dev/null 2>&1; then
     problem "npm did not say whether $NAME exists. Run this again."

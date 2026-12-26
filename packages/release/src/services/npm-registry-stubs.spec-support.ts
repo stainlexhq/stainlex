@@ -85,6 +85,7 @@ exit 0
  */
 const ghStub = `#!/usr/bin/env bash
 echo "gh $*" >> "$STUB_LOG"
+if [[ "$2" == "upload" && -n "\${STUB_UPLOAD_FAILS:-}" ]]; then echo "HTTP 422" >&2; exit 1; fi
 if [[ "$2" != "view" ]]; then exit 0; fi
 if [[ -z "$3" ]] || ! grep -Fxq -- "$3" <<< "$STUB_RELEASES"; then echo "release not found" >&2; exit 1; fi
 if [[ "$*" == *"uploaded"* && "\${STUB_ASSETS:-}" == *":uploaded" ]]; then echo "\${STUB_ASSETS%:*}"; fi
@@ -194,7 +195,8 @@ export function runPublishScript(
   writeFileSync(
     launcherPath,
     [
-      'unset GH_TOKEN GH_REPO RELEASE_TAG NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+      // GitHub Actions sets the last two itself, and `bin/publish-npm` reads them.
+      'unset GH_TOKEN GH_REPO RELEASE_TAG NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_REPOSITORY GITHUB_SERVER_URL',
       ...exports,
       `stubs='${toPosix(join(scratch, 'stubs'))}'`,
       'if command -v cygpath > /dev/null; then stubs="$(cygpath -u "$stubs")"; fi',

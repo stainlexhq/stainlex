@@ -298,6 +298,20 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       expect(broken.calls.at(-1)).toBe(uploadCall('v1.0.0'));
     });
 
+    it('says what to do when GitHub takes no more files', () => {
+      const { run } = upload({
+        RELEASE_TAG: 'v1.0.0',
+        STUB_RELEASES: 'v1.0.0',
+        STUB_UPLOAD_FAILS: '1',
+      });
+
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain(
+        'assets/acme_api.mcpb could not be attached to the release v1.0.0',
+      );
+      expect(run.stderr).toContain('immutable releases');
+    });
+
     it.each(['v1.0.0', '1.0.0'])('finds the release %s by the version when run by hand', (tag) => {
       const { run, calls } = upload({ RELEASE_TAG: '', STUB_RELEASES: tag });
 
@@ -384,6 +398,10 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       expect(run.status).toBe(1);
       expect(run.stderr).toContain('@acme/sdk-mcp is not on npm yet');
       expect(run.stderr).not.toContain('@acme/sdk is not');
+      expect(run.stderr).toContain("'npm publish --tag latest' in packages/mcp-server/publish");
+      expect(run.stderr).toContain("allow 'npm publish'");
+      expect(run.stderr).toContain('within two days');
+      expect(check({}).run.stderr).toContain("'npm publish --tag latest' in .,");
       expect(check({ STUB_NPM_PACKAGES: both }).run.status).toBe(0);
     });
   });

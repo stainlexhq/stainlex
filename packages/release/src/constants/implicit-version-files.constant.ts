@@ -24,6 +24,9 @@ export const mcpServerVersionPaths: readonly string[] = ['package.json', 'manife
   (name) => `${mcpServerPackageDirectory}/${name}`,
 );
 
+/** The server's entry for the MCP Registry, which holds the version twice: its own and its npm package's (M9 task 774). */
+export const mcpServerRegistryPath = `${mcpServerPackageDirectory}/server.json`;
+
 /** `Python`'s `setup.cfg` and `setup.py` (`strategies/python.ts:68-82@ea20bc26`). */
 export const pythonSetupPaths: readonly string[] = ['setup.cfg', 'setup.py'];
 

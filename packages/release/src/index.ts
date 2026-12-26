@@ -64,6 +64,7 @@ export { CliDependencyBumpService } from './services/cli-dependency-bump.service
 export { GoModuleFilesService } from './services/go-module-files.service.js';
 export { GoModuleUpgradeService } from './services/go-module-upgrade.service.js';
 export { GoreleaserRegistryPublisher } from './services/goreleaser.registry-publisher.js';
+export { DockerRegistryPublisher } from './services/docker.registry-publisher.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';
 export { PypiRegistryPublisher } from './services/pypi.registry-publisher.js';
 export { ReleaseBreakDetectionService } from './services/release-break-detection.service.js';
