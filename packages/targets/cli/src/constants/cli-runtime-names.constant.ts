@@ -29,6 +29,7 @@ export const reservedGoVariables: readonly string[] = [
   'applyPipedData',
   'bodyMediaType',
   'checkRequiredFlags',
+  'clientFlagNames',
   'clientName',
   'colorCode',
   'countRows',

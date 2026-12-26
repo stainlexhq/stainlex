@@ -20,3 +20,13 @@ export const toHelpText = (text: string): string =>
     .replace(hiddenCharacters, (character) =>
       keptCharacters.includes(character) ? character : '',
     );
+
+/**
+ * Prepares text of the spec for a flag's help. The command library takes the first words between backticks for the
+ * name of the flag's value, so "Keep `limit` items" would show as "--count limit"; quotes stay as they are.
+ *
+ * @param text - the text, as the spec writes it.
+ * @returns the text on its own, each backtick a single quote.
+ */
+export const toFlagHelpText = (text: string): string =>
+  toHelpText(text).trim().replaceAll('`', "'");

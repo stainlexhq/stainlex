@@ -19,7 +19,7 @@ import {
   toUncasedFlagName,
 } from '../constants/cli-flag-name.constant.js';
 import { listCredentialFlagNames } from '../constants/cli-client-flag.constant.js';
-import { toHelpText } from '../constants/cli-help-text.constant.js';
+import { toFlagHelpText } from '../constants/cli-help-text.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import { isExcludedFromCli } from '../constants/cli-written-scope.constant.js';
 import { CliFlagLocation } from '../enums/cli-flag-location.enum.js';
@@ -185,7 +185,9 @@ export class CliFlagMapper {
       isFileInput: this.cliFlagTypeService.isFileType(type, model),
       isNullableList: this.cliFlagTypeService.isNullableList(type, model),
     };
-    const usage = toHelpText(field.description ?? `The ${field.location} parameter ${wireName}`);
+    const usage = toFlagHelpText(
+      field.description ?? `The ${field.location} parameter ${wireName}`,
+    );
     if (contentMediaType !== null) {
       return { ...shared, goType: 'string', usage: `${usage} (${contentMediaType} text)` };
     }
@@ -221,7 +223,7 @@ export class CliFlagMapper {
         name: takeName(`${outerName}.${fieldName}`, usedNames),
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
         isNullableList: this.cliFlagTypeService.isNullableList(fieldType, model),
-        usage: toHelpText(description ?? `The field ${wireName} of --${outerName}`),
+        usage: toFlagHelpText(description ?? `The field ${wireName} of --${outerName}`),
         wireName,
         dataAliases: cliDataAliases,
       };

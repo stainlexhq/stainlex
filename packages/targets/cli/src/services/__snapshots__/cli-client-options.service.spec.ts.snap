@@ -6,6 +6,8 @@ exports[`CliClientOptionsService (M10 task 799) > writes the environments and op
 package cmd
 
 import (
+	"strings"
+
 	"github.com/acme/acme-go/option"
 	"github.com/urfave/cli/v3"
 )
@@ -15,6 +17,12 @@ const clientName = "Acme"
 
 // sendsStainlessHeaders is whether each request names the command that made it, in X-Stainless headers.
 const sendsStainlessHeaders = true
+
+// clientFlagNames replaces the Go SDK's options in its errors with the flags that set them.
+var clientFlagNames = strings.NewReplacer(
+	"option.WithWebhookSecret", "--webhook-secret (or ACME_WEBHOOK_SECRET)",
+	"option.WithAPIKey", "--api-key (or ACME_API_KEY)",
+)
 
 // listClientOptions returns the SDK options that the global flags, or their environment variables, set.
 func listClientOptions(root *cli.Command) []option.RequestOption {
