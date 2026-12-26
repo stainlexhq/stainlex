@@ -36,6 +36,21 @@ describe('buildLlmsTxt', () => {
     );
   });
 
+  it('marks a deprecated method, and no other', () => {
+    const { pets, ...others } = base.sdk.resources;
+    const create = pets?.methods.create;
+    if (pets === undefined || create === undefined) {
+      throw new Error('the petstore fixture has no pets.create');
+    }
+    const methods = { ...pets.methods, create: { ...create, deprecated: 'Use adopt.' } };
+    const sdk = { ...base.sdk, resources: { pets: { ...pets, methods }, ...others } };
+
+    const text = buildLlmsTxt({ ...base, sdk, site: undefined, includeGuides: true });
+
+    expect(text).toContain('/methods/create/index.md) (deprecated): create summary\n');
+    expect(text.match(/deprecated/gu)).toHaveLength(1);
+  });
+
   it('writes absolute links when site is set and a Base URL line otherwise', () => {
     const absolute = buildLlmsTxt({
       ...base,

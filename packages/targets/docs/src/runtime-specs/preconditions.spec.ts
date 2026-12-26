@@ -68,4 +68,26 @@ describe('findGuideCollision', () => {
       rmSync(srcDir, { recursive: true, force: true });
     }
   });
+
+  it.each(['.md', '.mdx', '.mdoc'])(
+    'finds a guide with the address of the reference itself: api%s',
+    (extension) => {
+      const srcDir = mkdtempSync(join(tmpdir(), 'stainlex-collision-'));
+      try {
+        const guides = join(srcDir, 'content/docs');
+        mkdirSync(join(guides, 'reference'), { recursive: true });
+        writeFileSync(join(guides, `api${extension}`), 'x');
+        writeFileSync(join(guides, 'reference', `rest${extension}`), 'x');
+        writeFileSync(join(guides, 'api-keys.md'), 'x');
+
+        expect(findGuideCollision(srcDir, '/api')).toBe(join(guides, `api${extension}`));
+        expect(findGuideCollision(srcDir, '/reference/rest')).toBe(
+          join(guides, 'reference', `rest${extension}`),
+        );
+        expect(findGuideCollision(srcDir, '/other')).toBeUndefined();
+      } finally {
+        rmSync(srcDir, { recursive: true, force: true });
+      }
+    },
+  );
 });
