@@ -244,6 +244,45 @@ function describeLog(loadModule: () => IMcpLoggerModule): void {
   });
 }
 
+/** The tests of what a query may ask of an HTTP server. The module is loaded once the package is installed. */
+function describeQueries(loadModule: () => IMcpOptionsModule): void {
+  const read = (...args: string[]): IMcpServerOptions =>
+    loadModule().readCommandLine(args, () => undefined);
+
+  it.each(['tools=', 'no_tools=', 'tools=code&tools='])(
+    'refuses the query %s for lack of a value',
+    (query) => {
+      expect(() => loadModule().applyQueryOptions(read(), new URLSearchParams(query))).toThrow(
+        /tools: .*needs a value/u,
+      );
+    },
+  );
+
+  it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no_${name}`]))(
+    'refuses the filter %s in a query when there is nothing to filter, so the client gets no more than it asked for',
+    (name) => {
+      const apply = (): IMcpServerOptions =>
+        loadModule().applyQueryOptions(read(), new URLSearchParams({ [name]: 'read' }));
+
+      expect(apply).toThrow(new RegExp(`^${name}: .*tools`, 'u'));
+      expect(apply).not.toThrow(/"read"/u);
+    },
+  );
+
+  it('lets a query narrow the tools, never add one the operator turned off', () => {
+    const narrow = (options: IMcpServerOptions, query: string): readonly string[] =>
+      loadModule().applyQueryOptions(options, new URLSearchParams(query)).tools;
+
+    expect(narrow(read(), '')).toEqual(['code', 'docs']);
+    expect(narrow(read(), 'tools=docs')).toEqual(['docs']);
+    expect(narrow(read(), 'tools=code&tools=docs&no_tools=docs')).toEqual(['code']);
+    expect(narrow(read('--no-tools=code'), 'tools=code,docs')).toEqual(['docs']);
+    expect(() => narrow(read(), 'tools=everything')).toThrow(/^tools: use all, code or docs$/u);
+    // Only the operator can add the tools for each method.
+    expect(narrow(read(), 'tools=all')).toEqual(['code', 'docs']);
+  });
+}
+
 describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 744)', () => {
   let optionsModule: IMcpOptionsModule;
   let loggerModule: IMcpLoggerModule;
@@ -605,15 +644,6 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(() => read('--allow-http-gets=')).toThrow(/needs a value/u);
   });
 
-  it.each(['tools=', 'no_tools=', 'tools=code&tools='])(
-    'refuses the query %s for lack of a value',
-    (query) => {
-      expect(() => optionsModule.applyQueryOptions(read(), new URLSearchParams(query))).toThrow(
-        /tools: .*needs a value/u,
-      );
-    },
-  );
-
   it.each(['0', '-1', '1.5', 'many'])('refuses --max-code-runs=%s', (value) => {
     expect(() => read(`--max-code-runs=${value}`)).toThrow(/--max-code-runs: use a whole number/u);
   });
@@ -682,29 +712,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(() => read(...args)).not.toThrow(/secret-value/u);
   });
 
-  it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no_${name}`]))(
-    'refuses the filter %s in a query when there is nothing to filter, so the client gets no more than it asked for',
-    (name) => {
-      const apply = (): IMcpServerOptions =>
-        optionsModule.applyQueryOptions(read(), new URLSearchParams({ [name]: 'read' }));
-
-      expect(apply).toThrow(new RegExp(`^${name}: .*tools`, 'u'));
-      expect(apply).not.toThrow(/"read"/u);
-    },
-  );
-
-  it('lets a query narrow the tools, never add one the operator turned off', () => {
-    const narrow = (options: IMcpServerOptions, query: string): readonly string[] =>
-      optionsModule.applyQueryOptions(options, new URLSearchParams(query)).tools;
-
-    expect(narrow(read(), '')).toEqual(['code', 'docs']);
-    expect(narrow(read(), 'tools=docs')).toEqual(['docs']);
-    expect(narrow(read(), 'tools=code&tools=docs&no_tools=docs')).toEqual(['code']);
-    expect(narrow(read('--no-tools=code'), 'tools=code,docs')).toEqual(['docs']);
-    expect(() => narrow(read(), 'tools=everything')).toThrow(/^tools: use all, code or docs$/u);
-    // Only the operator can add the tools for each method.
-    expect(narrow(read(), 'tools=all')).toEqual(['code', 'docs']);
-  });
+  describeQueries(() => optionsModule);
 
   describeEndpointTools(() => optionsModule);
 
