@@ -36,7 +36,7 @@ the one named above; it drives the built CLI over stdio.
 |---|---|---|---|
 | Only JSON-RPC goes to stdout, over every tool at `write` | End-to-end spec, `writes only JSON-RPC lines to stdout across every tool` | pass | pass |
 | The server exits `0` when the client closes stdin | End-to-end spec, `exits 0 when the client closes stdin` | pass | pass |
-| No process is left when stdin closes during a build | End-to-end spec, `leaves no child process when stdin closes during a build` | pass | **not proven**, see §4 |
+| No process is left when stdin closes during a build | End-to-end spec, `leaves no child process when stdin closes during a build` | pass | pass, CI run 51900890568 (`fda6c073f`), 2026-12-26 |
 | Calls run in turn, and a cancelled call stops or never starts | `mcp-tool-call.service.spec.ts`, and the session in §3 | pass | pass (the spec) |
 | Two runs of a `read` tool give the same bytes | Acceptance spec, `returns identical bytes for two runs of every read tool` | pass | pass |
 | An import at `write` runs only when git can restore the files, and its undo restores them | Acceptance spec, `init moves files at write only when git can restore them` | pass | pass |
@@ -148,7 +148,6 @@ node v24.22.2, win32, commit 6a8cbffc2
 
 | What | Why |
 |---|---|
-| No process is left on Linux when stdin closes during a build | The test failed in CI run 51865522671 because it looked for the build's process too soon. `a4160c26d` corrects the test; CI run 51880126903, the first with it, was cancelled before the end-to-end tests. Run 51886219890 had not finished when this page was written |
 | macOS | No run on macOS exists |
 | The install lines in Claude Code, VS Code and Cursor | No released version has `stainlex mcp`: npm's newest is 0.3.0, and the pages still pin 0.2.0 until the next release changes them. The lines were compared with the documentation of VS Code and Claude Code on 2026-12-26, not run, and Cursor's was not compared again |
 | `npx skills add stainlexhq/stainlex` | It reads the public repository, whose default branch does not have the skill yet |
