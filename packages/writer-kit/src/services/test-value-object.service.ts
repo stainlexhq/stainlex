@@ -3,6 +3,7 @@ import {
   type IModelTypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { fitsComposedUnion } from '../constants/composed-union-fit.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { IComposedTypeSource } from '../interfaces/i-composed-type-source.js';
 import type { IDiscriminatorSetting } from '../interfaces/i-discriminator-setting.js';
@@ -249,14 +250,17 @@ export class TestValueObjectService {
   /**
    * Collects the entries of an object's composed models, with the names `composedRequired` lists
    * required of them, and the entries of each part no object can merge whose value is an object,
-   * merged in by key as a spread would be (T8a), an ambiguous one's too, its mark kept (D3 I1).
+   * merged in by key as a spread would be (T8a), an ambiguous one's too, its mark kept (D3 I1). A composed
+   * union the object's own properties already fit adds none (`fitsComposedUnion`).
    */
   private collectPartEntries(
     source: IComposedTypeSource,
     scope: ITestValueScope,
   ): ITestEntryCollection {
     const collection = this.collectModelEntries(
-      source.composedModels,
+      source.composedModels.filter(
+        ({ name }) => !fitsComposedUnion(name, source, scope.typeReader),
+      ),
       scope,
       source.objectConstraints?.composedRequired ?? [],
     );
@@ -334,7 +338,27 @@ export class TestValueObjectService {
   }
 
   /**
-   * Collects the entries of composed declared models, flattened. A model already being filled
+   * Collects the entries of one composed model: an object's own, or, for a model whose type is no plain
+   * object, such as a declared `oneOf`, those of its value.
+   */
+  private collectDefinitionEntries(
+    definition: IModelDefinition,
+    insideModel: ITestValueScope,
+  ): ITestEntryCollection {
+    if (definition.nonObjectType === null) {
+      return this.collectEntries(definition, definition.name, insideModel, null);
+    }
+    const collection: ITestEntryCollection = { entries: new Map(), marks: [], omissions: [] };
+    this.mergeValue(
+      collection,
+      this.deriveDefinition(definition, definition.name, insideModel, null),
+    );
+    return collection;
+  }
+
+  /**
+   * Collects the entries of composed declared models, flattened. One that is a union of objects adds
+   * those of the variant chosen as a value of the model takes it (R-H). A model already being filled
    * further out, one that is not found and one that is not an object add none. The names in
    * `requiredNames` (`IObjectConstraintsModel.composedRequired`) are filled as required fields of
    * each model, for this use only (I4).
@@ -365,7 +389,7 @@ export class TestValueObjectService {
         };
         const own =
           definition.aliasOf === null
-            ? this.collectEntries(required, definition.name, insideModel, null)
+            ? this.collectDefinitionEntries(required, insideModel)
             : this.collectModelEntries(
                 [
                   {
