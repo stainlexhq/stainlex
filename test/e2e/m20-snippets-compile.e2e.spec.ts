@@ -14,12 +14,15 @@ import {
   docsFixtureNames,
   type IDocsCliRun,
   type IDocsProject,
+  listMethods,
+  methodsWithoutSample,
   readSdkJson,
   removeDocsProject,
   runDocsCli,
   sdkLanguages,
   stageDocsProject,
   toCliEnvironment,
+  toMethodName,
 } from './m20-docs-proof-support.ts';
 import { listGeneratedSamples, sampleCompilers } from './m20-sample-compile-support.ts';
 
@@ -40,23 +43,6 @@ const compileTimeoutMs = 900_000;
 
 /** The HTTP samples: curl, which bash parses, and PowerShell. */
 const httpSnippetKeys = ['http.curl', 'http.powershell'];
-
-/**
- * The methods an SDK language has no sample for yet, which is what this spec cannot check: `sdk.json` says nothing of
- * them (found by this spec). A method that gains its sample needs no change here; one that loses it fails.
- */
-const methodsWithoutSample: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> =
-  {
-    // A file to upload has no sample value in TypeScript and Python.
-    typescript: {
-      'petstore-v3': ['pets.upload_image'],
-      honcho: ['workspaces.sessions.messages.upload'],
-    },
-    python: {
-      'petstore-v3': ['pets.upload_image'],
-      honcho: ['workspaces.sessions.messages.upload'],
-    },
-  };
 
 /** The samples of `sdk.json`, to break one. */
 interface IBreakableSdkJson {
@@ -123,13 +109,10 @@ describe.each(docsFixtureNames)('the samples of %s', (name) => {
     async (language, { annotate }) => {
       const samples = listGeneratedSamples(sdk, `${language}.default`);
       const sampled = new Set(samples.map(({ stainlessPath }) => stainlessPath));
-      const unsampled = listGeneratedSamples(sdk, 'http.curl')
+      const unsampled = listMethods(sdk)
         .filter(({ stainlessPath }) => !sampled.has(stainlessPath))
-        .map(({ stainlessPath }) =>
-          stainlessPath.replace('(resource) ', '').replace(' > (method) ', '.'),
-        );
-      const known = methodsWithoutSample[language]?.[name] ?? [];
-      expect(unsampled.filter((method) => !known.includes(method))).toEqual([]);
+        .map(({ stainlessPath }) => toMethodName(stainlessPath));
+      expect(unsampled).toEqual(methodsWithoutSample[language]?.[name] ?? []);
       await annotate(
         `${String(samples.length)} compiled; no sample to compile: ${unsampled.length === 0 ? 'none' : unsampled.join(', ')}`,
       );

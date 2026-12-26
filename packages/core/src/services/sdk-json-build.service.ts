@@ -15,6 +15,7 @@ import {
   toLanguageLeftOutMessage,
   toMembersLeftOutMessage,
 } from '../constants/docs-left-out.constant.js';
+import type { IRecordedSnippetSource } from '../interfaces/i-recorded-snippet-source.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import { toOmittedSnippetDiagnostics } from './omitted-snippet-diagnostics.function.js';
@@ -37,8 +38,8 @@ import type { UnsupportedSkipService } from './unsupported-skip.service.js';
  *   never in a target (R56).
  *   A method or model a target cannot write yet is left out of that language alone, with one Warning per language
  *   (R80); a target that cannot write its client or package is left out, so its refusal stops no other target's build.
- * - **What it lacks.** The code samples a language has none of are reported here, once a build, since every
- *   place that shows samples reads them from SDKJSON (R-N, `toOmittedSnippetDiagnostics`). A method the language
+ * - **What it lacks.** The code samples a language has none of are reported here, once a build that
+ *   writes the docs site or the OpenAPI samples (R-N, `toOmittedSnippetDiagnostics`). A method the language
  *   leaves out (R80) has no sample to write, so it is not reported a second time.
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
@@ -85,6 +86,28 @@ export class SdkJsonBuildService {
       this.collectReadmes(request.configuredTargets, targetModels),
       httpRenderer,
     );
+    // Only the docs site and the OpenAPI target show samples to readers; the MCP docs index is no such place.
+    const isSampleShown = selectedTargets.some(
+      ({ writer }) => !isSdkTargetWriter(writer) && writer.isSdkJsonNeeded(model),
+    );
+    if (isSampleShown) {
+      this.reportOmittedSnippets(request, sources, httpRenderer);
+    }
+    return sdkJson;
+  }
+
+  /**
+   * Reports the code samples each language has none of.
+   *
+   * @param request - the build, whose collector takes the findings.
+   * @param sources - the snippet sources SDKJSON was built from, which recorded what they left out.
+   * @param httpRenderer - the same for curl and PowerShell.
+   */
+  private reportOmittedSnippets(
+    { collector }: ISdkJsonBuildRequest,
+    sources: readonly IRecordedSnippetSource[],
+    httpRenderer: RecordingHttpSnippetRenderer,
+  ): void {
     const findings = [
       ...sources.flatMap(({ codeSnippetService, languageProfile: { target } }) =>
         toOmittedSnippetDiagnostics(target, target, codeSnippetService.log),
@@ -92,8 +115,7 @@ export class SdkJsonBuildService {
       ...toOmittedSnippetDiagnostics('curl', null, httpRenderer.curlLog),
       ...toOmittedSnippetDiagnostics('PowerShell', null, httpRenderer.powerShellLog),
     ];
-    findings.forEach((finding) => request.collector.add(finding));
-    return sdkJson;
+    findings.forEach((finding) => collector.add(finding));
   }
 
   /**

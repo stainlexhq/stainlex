@@ -7,13 +7,19 @@ import { promisify } from 'node:util';
 import { EnvService } from '@stainlex/core';
 
 import type { IDocsSdkJson } from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
+import { resolveFrozenCacheEnvironment } from '../../tools/lib/seed-release-age.mjs';
 import { planDocsSiteSeed, writeDocsSiteInstallFiles } from '../../tools/seed-docs-site-cache.mjs';
 
 /** The stainlex checkout. */
 export const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 
-/** The process environment. */
-export const environment = new EnvService().resolveProcessEnvironment();
+const processEnvironment = new EnvService().resolveProcessEnvironment();
+
+/** The process environment, with the cache the docs site was seeded in, frozen to its lockfile. */
+export const environment = {
+  ...processEnvironment,
+  ...resolveFrozenCacheEnvironment(processEnvironment),
+};
 
 /**
  * The seeded pnpm store (`pnpm_config_store_dir`), or `undefined` when it is not set. The copy of the environment

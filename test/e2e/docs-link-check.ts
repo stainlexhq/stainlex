@@ -21,6 +21,12 @@ const fencePattern = /^ *(`{3,}|~{3,}).*?^ *\1/gmsu;
 /** The target of a Markdown link or image. */
 const markdownLinkPattern = /\]\(<?([^)>\s]+)>?(?: "[^"]*")?\)/gu;
 
+/** The target of a Markdown reference link, on the line that defines the reference. */
+const referenceLinkPattern = /^ {0,3}\[[^\]\n]+\]:[ \t]*<?([^>\s]+)>?/gmu;
+
+/** The target of a raw HTML link in a Markdown file. */
+const rawLinkPattern = /<a\s[^>]*?\bhref=(["'])(.*?)\1/gu;
+
 /** One built site, read once. */
 export interface IBuiltSite {
   /** Every file, as a POSIX path below `dist/`. */
@@ -99,12 +105,18 @@ function listLinks(site: IBuiltSite): ISiteLink[] {
       .flatMap((target) => (target === undefined ? [] : [{ path, target }])),
   );
   const inMarkdown = [...site.markdown].flatMap(([path, text]) =>
-    [...text.replace(fencePattern, '').matchAll(markdownLinkPattern)].map(([, target = '']) => ({
-      path,
-      target,
-    })),
+    listMarkdownTargets(text.replace(fencePattern, '')).map((target) => ({ path, target })),
   );
   return [...inPages, ...inMarkdown];
+}
+
+/** Lists the targets of a Markdown text's links: inline ones and images, reference links and raw HTML links. */
+function listMarkdownTargets(text: string): string[] {
+  return [
+    ...[...text.matchAll(markdownLinkPattern)].map(([, target = '']) => target),
+    ...[...text.matchAll(referenceLinkPattern)].map(([, target = '']) => target),
+    ...[...text.matchAll(rawLinkPattern)].map(([, , target = '']) => target),
+  ];
 }
 
 /**
