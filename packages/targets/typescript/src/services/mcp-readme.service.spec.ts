@@ -114,6 +114,16 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     expect(rows[0]).toContain(`\`${namingService.toCredentialHeader(model.client, firstOption)}\``);
   });
 
+  it('says how a caller over HTTP is told apart, and what it can set', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain("**A caller that sends none uses the server's**");
+    expect(readme).toContain('`x-stainless-mcp-client-permissions` takes `allow_http_gets`');
+    expect(readme).toContain('It listens on this machine only, unless `--host`');
+    expect(readme).toContain('`--public-url=https://mcp.example.com`');
+    expect(readme).toContain('`--allowed-origins`');
+  });
+
   it('states what the permissions do and do not protect', async () => {
     const readme = await buildReadme(model);
 

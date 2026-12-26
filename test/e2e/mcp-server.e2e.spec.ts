@@ -152,7 +152,6 @@ describe.skipIf(isMcpInstallSkipped)(
 
     it.each([
       ['no tool is left', ['--tools=code'], /no tool.*--tools/iu],
-      ['HTTP is asked for', ['--transport=http'], /--transport=stdio/u],
       [
         'its instructions cannot be read',
         ['--custom-instructions-path=gone.md'],

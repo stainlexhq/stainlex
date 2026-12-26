@@ -1,5 +1,15 @@
 /** The words that mark the name of a field, a header or a parameter as a credential's. Too many match on purpose. */
-const secretWords = ['auth', 'cookie', 'key', 'token', 'secret', 'password', 'credential', 'envs'];
+const secretWords = [
+  'auth',
+  'cookie',
+  'key',
+  'token',
+  'secret',
+  'password',
+  'credential',
+  'envs',
+  'client-permissions',
+];
 
 const redacted = '[redacted]';
 

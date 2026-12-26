@@ -34,7 +34,7 @@ async function execute(
 ): Promise<{ text: string; isError: boolean }> {
   const { createCodeTool, createCallPolicy, mcpMethods, ApiClient } = modules;
   const policy = createCallPolicy(mcpMethods, permissions);
-  const tool = createCodeTool(policy, { getClient: () => new ApiClient() });
+  const tool = createCodeTool(policy, { callerOptions: [], getClient: () => new ApiClient() });
   const { content, isError } = await tool.call({ code }, new AbortController().signal);
   return { text: content.map(({ text }) => text).join('\n'), isError: isError === true };
 }

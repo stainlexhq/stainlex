@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { serveOverHttp } from './http';
 import { createLogger } from './logger';
 import { readCommandLine } from './options';
 import { prepareServer } from './server';
@@ -9,12 +10,13 @@ import { serveOverStdio } from './stdio';
 /** Starts the server as its command line and environment ask. `--help` lists the options. */
 async function main(): Promise<void> {
   const options = readCommandLine(process.argv.slice(2));
-  if (options.transport === 'http') {
-    throw new Error('This version of the server does not serve HTTP. Use --transport=stdio.');
-  }
   const logger = createLogger({ ...options, credentialNames });
   const createServer = await prepareServer(options, logger);
-  await serveOverStdio(createServer(), logger);
+  if (options.transport === 'http') {
+    await serveOverHttp(options, createServer, logger);
+  } else {
+    await serveOverStdio(await createServer(), logger);
+  }
 }
 
 main().catch((error: unknown) => {

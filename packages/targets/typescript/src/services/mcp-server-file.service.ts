@@ -4,6 +4,7 @@ import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import type { McpCallerSettingsService } from './mcp-caller-settings.service.js';
 import type { McpNamingService } from './mcp-naming.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -22,15 +23,18 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
  * - **Client.** The SDK's class, re-exported as `ApiClient`, so that no class name can clash with one the server
  *   uses. It reads its own environment variables; they are listed for the server's messages, and the required ones so
  *   that a missing one is named before the class refuses in terms of its constructor.
+ * - **Callers.** What a caller of the HTTP transport can set of that client, and in which headers (M9 task 751).
  */
 export class McpServerFileService implements IMcpServerFileBuilder {
   /**
    * @param typeScriptNamingService - cases the option names.
    * @param mcpNamingService - lists the variables that hold a credential, and those the server needs.
+   * @param mcpCallerSettingsService - decides what an HTTP caller can set.
    */
   constructor(
     private readonly typeScriptNamingService: TypeScriptNamingService,
     private readonly mcpNamingService: McpNamingService,
+    private readonly mcpCallerSettingsService: McpCallerSettingsService,
   ) {}
 
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
@@ -42,7 +46,8 @@ export class McpServerFileService implements IMcpServerFileBuilder {
       ...(mcpServer.isDocsToolEnabled ? ['docs'] : []),
     ];
     const headers = client.isStainlessHeadersOmitted ? {} : mcpHeaders;
-    const content = `import type { ToolKind } from './options';
+    const content = `import type { AuthorizationOptions, ClientOption, SettingsHeaders } from './caller';
+import type { ToolKind } from './options';
 
 export { ${client.className} as ApiClient } from ${packageName};
 
@@ -71,6 +76,15 @@ export const unsuppliedOptions: readonly string[] = ${JSON.stringify(this.listUn
 
 /** What the API's credentials are called, for the log to take their values out. */
 export const credentialNames: readonly string[] = ${JSON.stringify(this.listCredentialNames(model))};
+
+/** The options of the API client, and what an HTTP caller can do with each. */
+export const clientOptions: readonly ClientOption[] = ${JSON.stringify(this.mcpCallerSettingsService.listClientOptions(model))};
+
+/** The options an HTTP caller's \`Authorization\` header fills. */
+export const authorizationOptions: AuthorizationOptions = ${JSON.stringify(this.mcpCallerSettingsService.findAuthorizationOptions(model))};
+
+/** The headers in which an HTTP caller gives settings. */
+export const settingsHeaders: SettingsHeaders = ${JSON.stringify(this.mcpNamingService.settingsHeaders)};
 `;
     return Promise.resolve([
       { path: `${mcpServerPackageDirectory}/src/server-settings.ts`, content },

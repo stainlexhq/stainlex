@@ -239,8 +239,8 @@ function describeNearest(call: string, allowedCalls: readonly string[]): string 
 }
 
 /**
- * Creates the client the code gets. It has a stand-in for each credential and sends every request to the gate, which
- * puts the real credential in.
+ * Creates the client the code gets. It has a stand-in for each credential, and for whatever else an HTTP caller set. It
+ * sends every request to the gate, which puts the real values in.
  */
 function createClient({ gateUrl, heldCredentials }: CodeRequest): ApiClient {
   class SandboxClient extends ApiClient {}
@@ -257,12 +257,10 @@ function createClient({ gateUrl, heldCredentials }: CodeRequest): ApiClient {
     validateHeaders: { value: () => undefined },
   });
   // One the server lacks too is null, or the client would look for it in the environment.
-  const standIns = Object.fromEntries(
-    credentialOptions.map(({ name }) => [
-      name,
-      heldCredentials.includes(name) ? 'held-by-the-mcp-server' : null,
-    ]),
-  );
+  const standIns = Object.fromEntries<string | null>([
+    ...credentialOptions.map(({ name }) => [name, null] as const),
+    ...heldCredentials.map((name) => [name, 'held-by-the-mcp-server'] as const),
+  ]);
   return new SandboxClient({
     ...standIns,
     baseURL: gateUrl,

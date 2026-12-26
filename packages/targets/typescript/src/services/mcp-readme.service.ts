@@ -8,11 +8,14 @@ import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 import {
   bundleDenoStatement,
   bundleStatement,
+  callerCredentialsStatement,
   codeToolDescription,
+  describeSettingsHeaders,
   docsToolDescription,
   mcpReadmeSectionPlan,
   permissionsStatement,
   publicDeploymentChecklist,
+  remoteFlagsStatement,
   remoteIntroduction,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
@@ -142,7 +145,10 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         'sh',
         `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000`,
       ),
+      callerCredentialsStatement,
       ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join('\n'),
+      describeSettingsHeaders(this.mcpNamingService.settingsHeaders),
+      remoteFlagsStatement,
     ].join('\n\n');
   }
 }
