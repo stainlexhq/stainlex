@@ -28,6 +28,8 @@ exports[`README and api.md bytes across the call builder move (M8 task 714) > wr
   "typescript packages/conformance/fixtures/client-core-static": "2c95330cc79501ec0494591f5db045c2fea5f63bee69635bf94c66625b1d4f4c db187301e90d951f8643db883201407382a4be799873ff70b4344a1938642dcd",
   "typescript packages/conformance/fixtures/client-quiet": "50630b1b373aa1d68c7fe680adeb7f3b9407e0ca6c526d2b190fdc442dbfdef8 db187301e90d951f8643db883201407382a4be799873ff70b4344a1938642dcd",
   "typescript packages/conformance/fixtures/client-quiet-static": "619f5df6dfbdb1f68ff4ddb86c1fa575274bd687d1af4bdfc72d10879b7f2d6f db187301e90d951f8643db883201407382a4be799873ff70b4344a1938642dcd",
+  "typescript packages/conformance/fixtures/json-media-types": "912e0a080b814ab66316395aec106cab042b17c6b0318579707f6b23944e8ec4 4eaf5407b3f2993c27a53f429755816b6e6dee0f2e4c5ac2e19a7de9b5a1ef38",
+  "typescript packages/conformance/fixtures/log-secret-fields": "eee97ab02e01fad59062cb48f4927c297dbe0eabdab27b9db60c86d235a1fb66 0ee9bb539550659ff687fa434a760bd928c303c30b13420a24f812ad4cf9acd1",
   "typescript packages/conformance/fixtures/pagination": "66a4b64d47224b7f2d2e3fd6b027117d7f9759f00f2d5be64ba482b340bc02c3 05a719fffb6b2d7b73b87231f5d52b0d969055d07b587fea52ec1768ca0e4df9",
   "typescript packages/conformance/fixtures/pagination-body-cursor": "c7745d16bde07b2b198c94b7df48446f53d6e40a022c35c0449076a972c763a2 66add54b455f2746467f62c395009869b46b0882ee039549f36abb4ee53a75ff",
   "typescript packages/conformance/fixtures/pagination-body-cursor-two-way": "a020cd237ed87692daa8d5250d020b44f468ef40f127d933ad382771ef2f4a81 277e46d3edad16c400585a58a14c556d9f61877c9fdc166f5d5bde9fb7d46935",
