@@ -201,6 +201,96 @@ describe('CodeSampleService (F36, M20 task 1557)', () => {
     );
   });
 
+  describe('for readme', () => {
+    const readme = { providers: [CodeSampleProvider.readme] };
+    const nodeSample = { language: 'node', code: typescriptSample.source };
+
+    it('starts from the samples and languages of the operation, which x-readme would hide', () => {
+      const mine = { language: 'python', code: "print('mine')" };
+      const ruby = { language: 'ruby', code: 'puts 1' };
+      const fields = { 'x-code-samples': [mine, ruby] };
+
+      expect(decorateOperation(JSON.stringify(fields), readme)).toEqual(
+        operationWith({
+          ...fields,
+          'x-readme': {
+            'samples-languages': ['python', 'ruby', 'node'],
+            'code-samples': [mine, ruby, nodeSample],
+          },
+        }),
+      );
+      const named = { ...fields, 'x-samples-languages': ['ruby'], 'x-readme': { other: 1 } };
+      expect(decorateOperation(JSON.stringify(named), readme)).toEqual(
+        operationWith({
+          ...named,
+          'x-readme': {
+            other: 1,
+            'samples-languages': ['ruby', 'node', 'python'],
+            'code-samples': [mine, ruby, nodeSample],
+          },
+        }),
+      );
+    });
+
+    it('starts from the languages of the root, which an operation overrides', () => {
+      const readLanguages = (root: string): unknown =>
+        decorate(`${root}\npaths: {/pets: {get: {}}}\n`, readme).getIn([
+          'paths',
+          '/pets',
+          'get',
+          'x-readme',
+          'samples-languages',
+        ]);
+      const expected = ['shell', 'ruby', 'php', 'node', 'python'];
+
+      expect(readLanguages('x-readme: {samples-languages: [shell, ruby, php]}')).toMatchObject({
+        items: expected.map((value) => ({ value })),
+      });
+      expect(readLanguages('x-samples-languages: [shell, ruby, php]')).toMatchObject({
+        items: expected.map((value) => ({ value })),
+      });
+    });
+  });
+
+  it('counts a field with no value as absent', () => {
+    expect(decorateOperation('{x-codeSamples: }')).toEqual(
+      operationWith({ 'x-codeSamples': [typescriptSample, pythonSample] }),
+    );
+    expect(
+      decorateOperation('{x-codeSamples: , x-code-samples: [{lang: Python, source: mine}]}'),
+    ).toEqual(
+      operationWith({ 'x-codeSamples': [{ lang: 'Python', source: 'mine' }, typescriptSample] }),
+    );
+    expect(
+      decorateOperation('{x-readme: , x-stainless-snippets: }', {
+        languages: ['python'],
+        providers: [CodeSampleProvider.readme, CodeSampleProvider.stainless],
+      }),
+    ).toEqual(
+      operationWith({
+        'x-readme': {
+          'samples-languages': ['python'],
+          'code-samples': [{ language: 'python', code: pythonSample.source }],
+        },
+        'x-stainless-snippets': { python: pythonSample.source },
+      }),
+    );
+  });
+
+  it('keeps the samples a merge key brings in, which a field of its own would hide', () => {
+    const mine = { lang: 'Python', source: 'mine' };
+    const document = decorate(
+      `paths: {/pets: {get: {<<: {x-codeSamples: [${JSON.stringify(mine)}]}}}}\n`,
+    );
+
+    expect(document.toJS()).toEqual(
+      operationWith({
+        '<<': { 'x-codeSamples': [mine] },
+        'x-codeSamples': [mine, typescriptSample],
+      }),
+    );
+  });
+
   it('leaves out raw HTTP samples where every method skips http', () => {
     expect(
       decorateOperation('{}', {

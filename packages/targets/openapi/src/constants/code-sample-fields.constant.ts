@@ -11,3 +11,11 @@ export const snippetsField = 'x-stainless-snippets';
 export const readmeField = 'x-readme';
 export const readmeLanguagesField = 'samples-languages';
 export const readmeSamplesField = 'code-samples';
+
+/**
+ * The same setting as an extension of its own, on an operation or at the root. ReadMe reads it only
+ * where `x-readme` lacks the key (`getExtension`, https://github.com/readmeio/oas
+ * `packages/oas/src/extensions.ts`, read 2026-12-26). The one for the code is
+ * {@link hyphenatedCodeSamplesField}.
+ */
+export const readmeLanguagesExtension = 'x-samples-languages';

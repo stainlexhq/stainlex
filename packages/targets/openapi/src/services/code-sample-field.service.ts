@@ -1,17 +1,28 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import { type Document, isMap, isNode, isSeq, type YAMLMap, type YAMLSeq } from 'yaml';
+import {
+  type Document,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  type Node,
+  type YAMLMap,
+  type YAMLSeq,
+} from 'yaml';
 
 import {
   codeSamplesField,
   hyphenatedCodeSamplesField,
   readmeField,
+  readmeLanguagesExtension,
   readmeLanguagesField,
   readmeSamplesField,
   snippetsField,
 } from '../constants/code-sample-fields.constant.js';
 import { resolveSampleLanguage } from '../constants/code-sample-language.constant.js';
 import { toKeyText } from '../constants/document-key.constant.js';
+import { listEffectivePairs } from '../constants/merge-key.constant.js';
 import { CodeSampleProvider } from '../enums/code-sample-provider.enum.js';
 import type { ICodeSample } from '../interfaces/i-code-sample.js';
 
@@ -21,7 +32,8 @@ import type { ICodeSample } from '../interfaces/i-code-sample.js';
  * @remarks
  * What the user wrote in a field stays as it is and comes first, and a language it already covers
  * gets no generated sample, so none is listed twice. A field that does not have the shape the docs
- * tool documents is left alone.
+ * tool documents is left alone, and one with no value counts as absent. What a merge key brings in
+ * counts as written on the operation, whose own field would hide it.
  */
 export class CodeSampleFieldService {
   /**
@@ -89,18 +101,22 @@ export class CodeSampleFieldService {
    * `code` in place of `source`, is ReadMe's own and stays.
    */
   private adoptHyphenatedSamples(document: Document, operation: YAMLMap): void {
+    const samples = this.findHyphenatedSamples(operation);
+    if (samples === null) {
+      return;
+    }
     const pair = operation.items.find(({ key }) => toKeyText(key) === hyphenatedCodeSamplesField);
-    const samples = pair?.value;
-    if (pair === undefined || !isSeq(samples)) {
+    if (this.findValue(operation, codeSamplesField) === undefined) {
+      operation.delete(codeSamplesField);
+      if (pair === undefined) {
+        operation.set(codeSamplesField, samples.clone());
+      } else {
+        pair.key = document.createNode(codeSamplesField);
+      }
       return;
     }
-    if (!samples.items.every((sample) => isMap(sample) && sample.has('source'))) {
-      return;
-    }
-    const written = operation.get(codeSamplesField, true);
-    if (written === undefined) {
-      pair.key = document.createNode(codeSamplesField);
-    } else if (isSeq(written)) {
+    const written = this.resolveList(document, operation, codeSamplesField);
+    if (written !== null) {
       const values = written.items.map((item) => this.toValue(document, item));
       written.items.push(
         ...samples.items.filter(
@@ -111,10 +127,22 @@ export class CodeSampleFieldService {
     }
   }
 
+  /** An operation's `x-code-samples`, when every entry has the shape of an `x-codeSamples` one. */
+  private findHyphenatedSamples(operation: YAMLMap): YAMLSeq | null {
+    const samples = this.findValue(operation, hyphenatedCodeSamplesField);
+    return isSeq(samples) && samples.items.every((sample) => isMap(sample) && sample.has('source'))
+      ? samples
+      : null;
+  }
+
   /**
    * Writes ReadMe's `x-readme`: `samples-languages`, the languages it shows, which is the field
    * Stainless names, and `code-samples`, the code of each, without which ReadMe shows its own request
    * samples instead (https://docs.readme.com/main/docs/openapi-extensions, retrieved 2026-12-26).
+   *
+   * @remarks
+   * Each of the two hides what ReadMe would otherwise read elsewhere, so a new one starts from that:
+   * the operation's `x-code-samples`, and the languages the operation or the root names.
    */
   private addReadmeSamples(
     document: Document,
@@ -125,23 +153,72 @@ export class CodeSampleFieldService {
     if (extension === null) {
       return;
     }
-    const readmeNames = samples.map(({ language }) => resolveSampleLanguage(language).readmeName);
-    const shownLanguages = this.resolveList(document, extension, readmeLanguagesField);
+    const writtenSamples = this.findReadmeSamples(operation, extension);
+    const writtenNames = this.listNames(writtenSamples, 'language');
+    const shownLanguages = this.resolveList(
+      document,
+      extension,
+      readmeLanguagesField,
+      this.findReadmeLanguages(document, operation) ?? document.createNode([...writtenNames]),
+    );
     const shownNames = shownLanguages?.items.map((item) => this.toValue(document, item)) ?? [];
+    const addedNames = samples.map(
+      ({ language }) =>
+        writtenNames.find((name) => resolveSampleLanguage(name).language === language) ??
+        resolveSampleLanguage(language).readmeName,
+    );
     shownLanguages?.items.push(
-      ...readmeNames
-        .filter((readmeName) => !shownNames.includes(readmeName))
-        .map((readmeName) => document.createNode(readmeName)),
+      ...addedNames
+        .filter((name) => !shownNames.includes(name))
+        .map((name) => document.createNode(name)),
     );
     this.addEntries(
       document,
-      this.resolveList(document, extension, readmeSamplesField),
+      this.resolveList(document, extension, readmeSamplesField, writtenSamples),
       'language',
       samples.map(({ language, source }) => ({
         language: resolveSampleLanguage(language).readmeName,
         code: source,
       })),
     );
+  }
+
+  /**
+   * The samples ReadMe shows for an operation today: those of its `x-readme`, else the entries of its
+   * `x-code-samples` that are in ReadMe's shape.
+   */
+  private findReadmeSamples(operation: YAMLMap, extension: YAMLMap): YAMLSeq | null {
+    const ownSamples = this.findValue(extension, readmeSamplesField);
+    if (ownSamples === undefined) {
+      return this.findReadmeShapedSamples(operation);
+    }
+    return isSeq(ownSamples) ? ownSamples : null;
+  }
+
+  /** The entries of an operation's `x-code-samples` that are in ReadMe's shape. */
+  private findReadmeShapedSamples(operation: YAMLMap): YAMLSeq | null {
+    const samples = this.findValue(operation, hyphenatedCodeSamplesField);
+    if (!isSeq(samples)) {
+      return null;
+    }
+    const readmeSamples = samples.clone() as YAMLSeq;
+    readmeSamples.items = readmeSamples.items.filter((item) => isMap(item) && item.has('code'));
+    return readmeSamples;
+  }
+
+  /**
+   * The languages ReadMe shows for an operation whose `x-readme` names none, or `null` when nothing
+   * names any.
+   */
+  private findReadmeLanguages(document: Document, operation: YAMLMap): YAMLSeq | null {
+    const root = isMap(document.contents) ? document.contents : operation;
+    const rootExtension = this.findValue(root, readmeField);
+    const lists = [
+      this.findValue(operation, readmeLanguagesExtension),
+      isMap(rootExtension) ? this.findValue(rootExtension, readmeLanguagesField) : undefined,
+      this.findValue(root, readmeLanguagesExtension),
+    ];
+    return lists.find((list) => isSeq(list)) ?? null;
   }
 
   /** Writes `x-stainless-snippets`: a mapping of language to code. */
@@ -164,29 +241,57 @@ export class CodeSampleFieldService {
   /** The languages a hand-written list covers, by the key each entry names its language under. */
   private listLanguages(list: YAMLSeq | null, languageKey: string): ReadonlySet<string> {
     return new Set(
-      list?.items.flatMap((item) => {
-        const name: unknown = isMap(item) ? item.get(languageKey) : undefined;
-        return typeof name === 'string' ? [resolveSampleLanguage(name).language] : [];
-      }),
+      this.listNames(list, languageKey).map((name) => resolveSampleLanguage(name).language),
     );
   }
 
-  /** The list under a key, added empty when the key is absent; `null` when it holds something else. */
-  private resolveList(document: Document, owner: YAMLMap, key: string): YAMLSeq | null {
-    if (!owner.has(key)) {
-      owner.items.push(document.createPair(key, []));
-    }
-    const list = owner.get(key, true);
-    return isSeq(list) ? list : null;
+  /** The language names of a hand-written list, as written, each once. */
+  private listNames(list: YAMLSeq | null, languageKey: string): readonly string[] {
+    const names = list?.items.flatMap((item) => {
+      const name: unknown = isMap(item) ? item.get(languageKey) : undefined;
+      return typeof name === 'string' ? [name] : [];
+    });
+    return [...new Set(names)];
   }
 
-  /** The mapping under a key, added empty when the key is absent; `null` when it holds something else. */
+  /**
+   * The list under a key, or `null` when the key holds something else. When the mapping has none of
+   * its own, it gets a copy of the one it merges in, else of `initialList`, else an empty one.
+   */
+  private resolveList(
+    document: Document,
+    owner: YAMLMap,
+    key: string,
+    initialList: YAMLSeq | null = null,
+  ): YAMLSeq | null {
+    const written = this.findValue(owner, key) ?? initialList ?? document.createNode([]);
+    return isSeq(written) ? this.adoptValue(owner, key, written) : null;
+  }
+
+  /** The mapping under a key, as {@link resolveList} gives a list. */
   private resolveMapping(document: Document, owner: YAMLMap, key: string): YAMLMap | null {
-    if (!owner.has(key)) {
-      owner.items.push(document.createPair(key, {}));
+    const written = this.findValue(owner, key) ?? document.createNode({});
+    return isMap(written) ? this.adoptValue(owner, key, written) : null;
+  }
+
+  /** Gives the value itself when it is the mapping's own, else a copy that is made its own. */
+  private adoptValue<TValue extends YAMLMap | YAMLSeq>(
+    owner: YAMLMap,
+    key: string,
+    value: TValue,
+  ): TValue {
+    if (owner.get(key, true) === value) {
+      return value;
     }
-    const mapping = owner.get(key, true);
-    return isMap(mapping) ? mapping : null;
+    const copy = value.clone() as TValue;
+    owner.set(key, copy);
+    return copy;
+  }
+
+  /** What a YAML reader that merges finds under a key; `undefined` for no value. */
+  private findValue(owner: YAMLMap, key: string): Node | undefined {
+    const value = listEffectivePairs(owner).find((pair) => toKeyText(pair.key) === key)?.value;
+    return isNode(value) && !(isScalar(value) && value.value === null) ? value : undefined;
   }
 
   private toValue(document: Document, node: unknown): unknown {
