@@ -36,7 +36,7 @@ of the site and the samples ran on petstore only; the tests are the same code fo
 | 6 | Two builds give the same bytes | `docs-golden.spec.ts`: "is byte-identical in a second build", and "matches the docs golden for its scaffold and sdk.json". Between machines: `tools/hash-build-output.mjs` lists both targets for the three APIs | `49fc8ff78` | See §2 |
 | 7 | No Stainless package or host | `m20-docs-site.e2e`: "names no @stainless package or hosted host, and loads nothing from another host". `docs-target.spec.ts`: the same over the generated files | `f703b77a2`, `10ccd7203` | A script from another host was added |
 | 8 | The user's files survive | `m20-docs-user-content.e2e`: "keeps a user guide across stainlex docs rebuilds", "keeps an edited astro.config.mjs under --integrate" | `fef413be8`, `d6c4129c2` | The scaffold was not protected |
-| 9 | No broken link under `base: '/docs'` | `m20-docs-site.e2e`: "finds no broken internal link with base /docs" | `f703b77a2` | It failed on a real fault: the favicon was missing |
+| 9 | No broken link under `base: '/docs'` | `m20-docs-site.e2e`: "finds no broken internal link with base /docs" | `f703b77a2`, `414478247` | It failed on a real fault: the favicon was missing |
 | 10 | F36 acceptance 1 to 5, F32 acceptance 1 to 3 | The next table | | |
 
 | Acceptance | Test | Commit |
