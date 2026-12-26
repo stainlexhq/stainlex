@@ -2,11 +2,13 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { Logger } from 'pino';
 
 import { createSearchTool } from '../../src/docs-search';
+import { completeSchemas } from '../../src/endpoint-tools';
 import { createSizeRefusal, parseMessage, selectTools } from '../../src/http-message';
 import { httpLimits } from '../../src/http-limits';
 import { HttpRefusal, refuseSettings, toErrorAnswer, TokenRefusal } from '../../src/http-refusal';
 import { generatedTools, settingsHeaders } from '../../src/server-settings';
 import { TokenWatch } from '../../src/token-watch';
+import type { ToolKind } from '../../src/tool-selection';
 import { type CreateServer, prepareToolServer, type ToolServerOptions } from '../../src/tool-server';
 import { inputValidator } from './input-validator';
 import { createLogger } from './logger';
@@ -15,8 +17,8 @@ import type { Env, ServerConfig, SignIn } from './types';
 /** The paths of the MCP server. Both speak Streamable HTTP; `/sse` is there for clients that were given that address. */
 export const mcpPaths = ['/mcp', '/sse'];
 
-/** What this Worker offers. It cannot start a program, so it has no tool that runs code. */
-const offeredTools = generatedTools.filter((kind) => kind !== 'code');
+/** What this Worker offers. It cannot start a program, so each method has a tool in place of the one that runs code. */
+const offeredTools: readonly ToolKind[] = [...generatedTools.filter((kind) => kind !== 'code'), 'endpoints'];
 
 const options: ToolServerOptions = {
   tools: offeredTools,
@@ -56,12 +58,12 @@ export function createMcpHandler(config: ServerConfig): Required<Pick<ExportedHa
 }
 
 function prepareWorkerServer(config: ServerConfig, logger: Logger): Promise<CreateServer> {
-  const { version, methods, readmes } = config;
+  const { version, methods, readmes, endpointTools } = config;
   return prepareToolServer(options, logger, {
     version,
     offeredTools,
     loadDocsSearchTool: () => Promise.resolve(createSearchTool({ methods, readmes, pages: [] })),
-    loadEndpointTools: () => Promise.resolve([]),
+    loadEndpointTools: () => Promise.resolve(completeSchemas(endpointTools)),
     // The runtime itself limits how much one instance does, and starts more of them.
     takeEndpointPlace: () => Promise.resolve(() => undefined),
     validator: inputValidator,

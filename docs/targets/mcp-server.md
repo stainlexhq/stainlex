@@ -268,7 +268,11 @@ npm run deploy
 
 What to know before you do:
 
-- **No `execute`.** A Worker cannot start the program that runs the agent's code. It has `search_docs`.
+- **No `execute`.** A Worker cannot start the program that runs the agent's code. It has `search_docs`, and one tool for each
+  method of your API, such as `create_books`. The [limits on methods](#what-an-agent-may-do-and-how-to-limit-it) in
+  `stainlex.yml` hold there too.
+- **For a large API, ask for fewer tools in the address,** because some assistants refuse more than about a hundred:
+  `/mcp?operation=read`, `/mcp?resource=books` or `/mcp?tools=docs`.
 - **Each user signs in with their own credentials.** The Worker's page asks for them. The assistant gets a token that the
   Worker makes, which is good for this Worker alone, and never the credentials. They are stored encrypted in your
   Cloudflare account, and a sign-in ends after 30 days without use.

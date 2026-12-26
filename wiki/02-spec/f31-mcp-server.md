@@ -166,6 +166,11 @@ the server's own sources, so a rule of the server has one place.
 - **No code tool:** a Worker starts no program, and the runtime allows neither `eval` nor `new Function`
   ([web standards](https://developers.cloudflare.com/workers/runtime-apis/web-standards/), read 2026-12-26). Tools' inputs are
   therefore checked by `@cfworker/json-schema` 4.1.9 (MIT), not by Ajv.
+- **Endpoint tools are on without `--tools=all` (task 772, D199),** since the Worker has no code tool. The query narrows them, and
+  `code_exec_permissions` holds for them. There is no limit on parallel calls as on Node: an instance that is cut off could
+  never give its place back.
+- **When the API answers 401 (R79),** the client gets 401 with `error="invalid_token"`, unless the call may have changed something.
+  A sign-in that cannot be renewed ends then, so the client asks the user again and does not renew it for ever.
 - **Stateless Streamable HTTP at `/mcp` and `/sse`,** with no Durable Object and without Cloudflare's `agents` library. The older
   transport with SSE is not there: MCP replaced it in protocol 2025-03-26. A client that was given a `/sse` address and speaks
   Streamable HTTP keeps working; one that speaks only the older transport does not.

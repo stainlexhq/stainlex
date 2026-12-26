@@ -72,7 +72,7 @@ export const authorizationFlowStatement =
 /** Where the Worker is, for a server that has one. */
 export const workerStatement = `## Cloudflare Worker
 
-\`cloudflare-worker/\` holds this server as a Cloudflare Worker, for people who should install nothing: they add its address to their assistant and sign in on a page. It has every tool except \`execute\`. The \`README.md\` in that folder has the steps to deploy it. It is in the repository of the SDK, not in the npm package.`;
+\`cloudflare-worker/\` holds this server as a Cloudflare Worker, for people who should install nothing: they add its address to their assistant and sign in on a page. It has no \`execute\`, and one tool for each API method in its place. The \`README.md\` in that folder has the steps to deploy it. It is in the repository of the SDK, not in the npm package.`;
 
 /** The option that gives the server's address, with an example to put one's own in place of. */
 export const examplePublicUrlOption = '--public-url=https://mcp.example.com';

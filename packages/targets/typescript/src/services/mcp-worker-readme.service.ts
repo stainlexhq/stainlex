@@ -56,7 +56,7 @@ export class McpWorkerReadmeService {
       : `Each user types their own credentials for the ${api} API on a page of the Worker.`;
     return `${[
       `# ${api} MCP server on Cloudflare Workers`,
-      `This Worker serves the ${api} MCP server to people who have nothing installed. It has the same tools as the server in the folder above, except \`execute\`: a Worker cannot start the program that code runs in. When you need that tool, run the server itself.`,
+      `This Worker serves the ${api} MCP server to people who have nothing installed. It has no \`execute\` tool, because a Worker cannot start the program that code runs in. In its place it has one tool for each method of the API. When you need \`execute\`, run the server in the folder above.`,
       '## Deploy it',
       steps
         .map((step, index) => `${String(index + 1)}. ${step.replaceAll('\n', '\n   ')}`)
@@ -69,7 +69,8 @@ export class McpWorkerReadmeService {
       `- **Anyone who finds the address can open the sign-in page.** What they can do then is what their own credentials allow. So put no credential of yours into the Worker's variables.`,
       '## Good to know',
       '- `/mcp` and `/sse` are the same server, over Streamable HTTP. The older transport, HTTP with SSE, is not there.',
-      '- A client can ask for fewer tools in the address: `/mcp?tools=docs`.',
+      '- A client can ask for fewer tools in the address, as in `/mcp?tools=docs`, `/mcp?operation=read` or `/mcp?resource=users&no_tag=internal`. Some clients refuse more than about a hundred.',
+      '- What the tools may call is set where the server is generated, under `code_exec_permissions`.',
       '- The headers that set variables or permissions on the other server are refused here.',
       '- When something fails, `npx wrangler tail` shows the log. Credentials are taken out of it.',
     ].join('\n\n')}\n`;

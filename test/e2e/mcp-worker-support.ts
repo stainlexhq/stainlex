@@ -156,9 +156,13 @@ export class WorkerUser implements OAuthClientProvider {
   /** @param worker - the Worker, which every request of the user goes to. */
   constructor(private readonly worker: ILocalWorker) {}
 
-  /** The client's `fetch`, which reaches the Worker and nothing else. */
-  readonly fetch = (url: string | URL, init?: RequestInit): Promise<Response> =>
-    this.worker.dispatchFetch(String(url), init);
+  /** The client's `fetch`, which reaches the Worker and nothing else. The client knows only Node's own `Response`. */
+  readonly fetch = async (url: string | URL, init?: RequestInit): Promise<Response> => {
+    const answer = await this.worker.dispatchFetch(String(url), init);
+    const { status, headers } = answer;
+    const body = await answer.text();
+    return new Response(body === '' ? null : body, { status, headers: [...headers] });
+  };
 
   clientInformation(): OAuthClientInformationMixed | undefined {
     return this.client;

@@ -1,6 +1,7 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 
 import type { MethodEntry, Readme } from '../../src/docs-search';
+import type { EndpointToolFile } from '../../src/endpoint-tools';
 
 /** One field of the page on which a user signs in: an option of the API client. */
 export interface ClientProperty {
@@ -32,6 +33,8 @@ export interface ServerConfig {
   /** What `search_docs` looks through. */
   methods: readonly MethodEntry[];
   readmes: readonly Readme[];
+  /** One tool for each method of the API. */
+  endpointTools: EndpointToolFile;
 }
 
 /** The bindings and the secrets of this Worker. */

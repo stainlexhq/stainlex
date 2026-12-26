@@ -122,6 +122,9 @@ describe('McpWorkerFilesService (F31, D196, D197, M9 task 759)', () => {
     );
 
     expect(imported).toContain('tool-server');
+    expect(worker.get('src/index.ts')).toContain(
+      'endpointTools: endpointTools as EndpointToolFile',
+    );
     expect(imported.filter((name) => /code|options|^server$|^http$/u.test(name ?? ''))).toEqual([]);
   });
 

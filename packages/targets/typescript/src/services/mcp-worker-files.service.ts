@@ -26,7 +26,7 @@ const readmePattern = /\/src\/readmes\/([^/]+)\.md$/u;
  * - `src/index.ts` holds what the config and the SDK decide: the fields of the sign-in page (`clientProperties`, the
  *   name Stainless gives them, `targets/mcp.md` [REM]), the authorization flow, and the documentation. It also imports
  *   the files that the server on Node reads when it starts.
- * - It has no tool that runs code, because a Worker cannot start a program.
+ * - It has no tool that runs code, because a Worker cannot start a program. It has one for each method instead (D199).
  * - The user creates the KV namespace and puts its id into `wrangler.jsonc`; nothing here names an account.
  */
 export class McpWorkerFilesService implements IMcpServerFileBuilder {
@@ -101,6 +101,8 @@ export class McpWorkerFilesService implements IMcpServerFileBuilder {
     return `import manifest from '../../package.json';
 import type { MethodEntry } from '../../src/docs-search';
 import docsIndex from '../../src/docs-index.json';
+import type { EndpointToolFile } from '../../src/endpoint-tools';
+import endpointTools from '../../src/endpoint-tools.json';
 ${readmeImports.join('')}import { createWorker } from './app';
 import type { ServerConfig } from './types';
 
@@ -110,6 +112,7 @@ const serverConfig: ServerConfig = {
   authorizationFlow: ${JSON.stringify(authorizationFlow)},
   methods: docsIndex as readonly MethodEntry[],
   readmes: [${readmes.join(', ')}],
+  endpointTools: endpointTools as EndpointToolFile,
 };
 
 export default createWorker(serverConfig);

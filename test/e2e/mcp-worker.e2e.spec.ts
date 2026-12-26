@@ -28,7 +28,7 @@ import {
 } from './mcp-worker-support.js';
 
 /**
- * The generated MCP server as a Cloudflare Worker (F31, D196, M9 task 759), in Cloudflare's local runtime, bundled by
+ * The generated MCP server as a Cloudflare Worker (F31, D196, D199, M9 tasks 759 and 772), in Cloudflare's local runtime, bundled by
  * the command that deploys it. One Worker asks for the API's credentials, and one signs users in at a stand-in for the
  * API's authorization server. No request leaves this machine.
  */
@@ -86,8 +86,129 @@ async function readStorage(worker: ILocalWorker): Promise<string> {
   return JSON.stringify([keys, values]);
 }
 
+/**
+ * The tests of the tools for each method (M9 task 772).
+ *
+ * @param start - starts the Worker, given what answers for the API, and stops it after the test.
+ */
+function describeEndpointTools(
+  start: (answer: (request: Request) => Promise<Response>) => ILocalWorker,
+): void {
+  describe('with one tool for each method', () => {
+    let user: WorkerUser;
+    /** What the API was asked: the method, the address, the credential and the body. */
+    const calls: string[] = [];
+    let status = 200;
+    const signIn = (): Promise<URL> => user.allow({ 'option.apiKey': apiKey });
+
+    beforeEach(() => {
+      calls.length = 0;
+      status = 200;
+      const worker = start(async (request) => {
+        const credential = request.headers.get('authorization') ?? 'none';
+        const body = await request.text();
+        calls.push(`${request.method} ${request.url} ${credential} ${body}`.trim());
+        return new Response(JSON.stringify({ id: 'acc_1', sent: credential }), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
+      user = new WorkerUser(worker);
+    });
+
+    it('lists endpoint tools in the worker', async () => {
+      const client = await connect(user, signIn);
+
+      expect((await client.listTools()).tools.map(({ name }) => name)).toEqual([
+        'search_docs',
+        'retrieve_accounts',
+        'create_accounts',
+      ]);
+      expect(client.getInstructions()).not.toContain('execute');
+      await client.close();
+    });
+
+    it("calls the API with the user's credential, and hides that in the answer", async () => {
+      const client = await connect(user, signIn);
+      const read = await client.callTool({
+        name: 'retrieve_accounts',
+        arguments: { account_id: 'acc 1' },
+      });
+      const written = await client.callTool({
+        name: 'create_accounts',
+        arguments: { name: 'Jane' },
+      });
+
+      expect(calls).toEqual([
+        `GET https://api.acme.example/accounts/acc%201 Bearer ${apiKey}`,
+        `POST https://api.acme.example/accounts Bearer ${apiKey} {"name":"Jane"}`,
+      ]);
+      expect(JSON.stringify(read)).toContain('acc_1');
+      expect(written.isError).not.toBe(true);
+      expect(JSON.stringify([read, written])).not.toContain(apiKey);
+      await client.close();
+    });
+
+    it('sends nothing for arguments that do not fit, or that leave the path', async () => {
+      const client = await connect(user, signIn);
+      for (const input of [
+        {},
+        { account_id: 1 },
+        { account_id: 'a', other: 1 },
+        { account_id: '..' },
+      ]) {
+        const { isError } = await client.callTool({
+          name: 'retrieve_accounts',
+          arguments: input,
+        });
+        expect(isError, JSON.stringify(input)).toBe(true);
+      }
+
+      expect(calls).toEqual([]);
+      await client.close();
+    });
+
+    it('narrows the list by the query, and never widens it (R83)', async () => {
+      await connect(user, signIn);
+      const list = async (query: string): Promise<string[]> => {
+        const answer = await send(user, toolList, `/mcp?${query}`);
+        return [...(await answer.text()).matchAll(/"name":"([a-z_]+)","description"/gu)].map(
+          ([, name = '']) => name,
+        );
+      };
+
+      expect(await list('operation=read')).toEqual(['search_docs', 'retrieve_accounts']);
+      expect(await list('tools=all,code&no_operation=read')).toEqual([
+        'search_docs',
+        'create_accounts',
+      ]);
+      expect((await send(user, toolList, '/mcp?tag=none')).status).toBe(400);
+    });
+
+    it('asks the user again when the API refuses the credential (R79)', async () => {
+      const client = await connect(user, signIn);
+      status = 401;
+      const call = JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'retrieve_accounts', arguments: { account_id: 'a' } },
+      });
+      const refused = await send(user, call);
+
+      expect(refused.status).toBe(401);
+      expect(refused.headers.get('www-authenticate')).toBe(
+        `Bearer error="invalid_token", resource_metadata="${workerOrigin}/.well-known/oauth-protected-resource"`,
+      );
+      // Renewing the token would bring back the same credential, so the client has to open the page.
+      await expect(client.listTools()).rejects.toThrow(UnauthorizedError);
+      expect(user.signInCount).toBe(2);
+    });
+  });
+}
+
 describe.skipIf(isMcpInstallSkipped)(
-  'the generated Cloudflare Worker (F31, D196, M9 task 759)',
+  'the generated Cloudflare Worker (F31, D196, D199, M9 tasks 759 and 772)',
   { timeout: testTimeoutMs },
   () => {
     let worker: ILocalWorker;
@@ -265,6 +386,11 @@ describe.skipIf(isMcpInstallSkipped)(
       });
     });
 
+    describeEndpointTools((answer) => {
+      worker = startWorker(toWorkerDirectory('keys'), {}, answer);
+      return worker;
+    });
+
     describe("with the sign-in of the API's authorization server", () => {
       let user: WorkerUser;
       /** The forms that the token endpoint got, each with its `Authorization` header. */
@@ -272,7 +398,15 @@ describe.skipIf(isMcpInstallSkipped)(
       /** The answers of the token endpoint, the last of which it repeats. */
       let tokenAnswers: Array<readonly [number, object]>;
 
+      /** The statuses of the API's answers, in turn, and the credentials it got. */
+      let apiAnswers: number[] = [];
+      const apiCredentials: string[] = [];
+
       const answerAsProvider = async (request: Request): Promise<Response> => {
+        if (request.url.startsWith('https://api.acme.example/')) {
+          apiCredentials.push(request.headers.get('authorization') ?? '');
+          return Response.json({ id: 'a' }, { status: apiAnswers.shift() ?? 500 });
+        }
         expect(`${request.method} ${request.url}`).toBe('POST https://auth.acme.example/token');
         tokenRequests.push({
           authorization: request.headers.get('authorization') ?? '',
@@ -309,6 +443,7 @@ describe.skipIf(isMcpInstallSkipped)(
 
       beforeEach(() => {
         tokenRequests.length = 0;
+        apiCredentials.length = 0;
         tokenAnswers = [
           [200, { access_token: 'upstream-1', refresh_token: 'renew-1', expires_in: '600' }],
         ];
@@ -423,6 +558,21 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(await refused.json()).toMatchObject({ error: 'invalid_grant' });
         tokenAnswers = [[200, { access_token: 'upstream-3' }]];
         expect((await renew()).status).toBe(400);
+      });
+
+      it('gets a new token of the API when the API refuses the old one, without the user (R79)', async () => {
+        const client = await connect(user, signIn);
+        apiAnswers = [401, 200];
+        tokenAnswers = [[200, { access_token: 'upstream-2', expires_in: 600 }]];
+        const result = await client.callTool({
+          name: 'retrieve_accounts',
+          arguments: { account_id: 'a' },
+        });
+
+        expect(result.isError).not.toBe(true);
+        expect(apiCredentials).toEqual(['Bearer upstream-1', 'Bearer upstream-2']);
+        expect(user.signInCount).toBe(1);
+        await client.close();
       });
 
       it('says who has to finish the set-up, without the secrets', async () => {
