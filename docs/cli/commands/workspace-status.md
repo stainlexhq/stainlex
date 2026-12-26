@@ -7,9 +7,9 @@ group: Migrate
 
 # stainlex workspace status
 
+<!-- generated:start -->
 Prints the workspace a run in this directory would use: the workspace file, the config, the specs, the targets and the pinned generator version. Use it to check what stainlex picks up before you build.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -19,12 +19,14 @@ stainlex workspace status [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `workspace_status` tool of [`stainlex mcp`](mcp.md), served by default.
 <!-- generated:end -->
 
 ## Rules
 
 - Takes no flags of its own. It uses the global `--spec` and `--config`, and does not use `--fail-on`.
-- With no config found, it exits 2 with `No stainless config file …`.
+- With no config found, it exits 2 with `No config file at …`.
 - Only `--format json` changes the output. Every other format prints the text form.
 
 ## Examples
@@ -37,9 +39,9 @@ $ stainlex workspace status --format json
 
 ```text
 {
-  "schemaVersion": 7,
-  "workspaceFile": ".stainless/workspace.json",
-  "config": "stainless.yml",
+  "schemaVersion": 8,
+  "workspaceFile": ".stainlex/workspace.json",
+  "config": "stainlex.yml",
   "specs": [ "openapi.yml" ],
   "targets": [ { "target": "typescript", "outputPath": "out/typescript" } ],
   "generatorVersion": null,

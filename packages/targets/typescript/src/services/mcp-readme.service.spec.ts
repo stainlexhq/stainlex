@@ -1,0 +1,151 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  buildMcpFileRequest,
+  defaultMcpServer,
+  withCredentialOptions,
+  withRequiredSettings,
+} from '../test-support/mcp-server.spec-support.js';
+import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
+import { McpInstallLinkService } from './mcp-install-link.service.js';
+import { McpNamingService } from './mcp-naming.service.js';
+import { McpReadmeService } from './mcp-readme.service.js';
+
+const namingService = new McpNamingService();
+const readmeService = new McpReadmeService(new McpInstallLinkService(namingService), namingService);
+const hostileName = 'key|`x`](javascript:alert(1))<b>\n$(rm -rf)';
+
+let model: ISdkModel;
+
+/** Writes the README for the model and the default server. */
+async function buildReadme(source: ISdkModel): Promise<string> {
+  const [file] = await readmeService.buildFiles(buildMcpFileRequest(source));
+  return file?.content ?? '';
+}
+
+/** Reads the one link of a README that starts with a prefix. */
+function findLink(readme: string, prefix: string): string {
+  const start = readme.indexOf(prefix);
+  if (start === -1) {
+    throw new Error(`no link starts with ${prefix}`);
+  }
+  return readme.slice(start, readme.indexOf(')', start));
+}
+
+beforeAll(async () => {
+  model = withCredentialOptions(await buildAcmeFixtureModel(), [
+    ['apiKey', 'ACME_API_KEY', 'The key'],
+    [hostileName, 'ACME_HOSTILE', null],
+  ]);
+});
+
+describe('McpReadmeService (F31, D197, M9 task 755)', () => {
+  it('gives Cursor the configuration, and no link that a README may not hold', async () => {
+    const readme = await buildReadme(model);
+    const [, json = ''] = /```json\n([\s\S]*?)\n```/u.exec(readme) ?? [];
+
+    expect(JSON.parse(json)).toEqual({
+      mcpServers: {
+        acme_api: {
+          command: 'npx',
+          args: ['-y', 'acme-mcp'],
+          env: { ACME_API_KEY: 'your-ACME_API_KEY', ACME_HOSTILE: 'your-ACME_HOSTILE' },
+        },
+      },
+    });
+    const [install = ''] = readme.split('## What it does');
+    const links = [...install.matchAll(/\]\(([^)]*)\)/gu)].map(([, link = '']) => link);
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.filter((link) => !link.startsWith('https://'))).toEqual([]);
+  });
+
+  it('links VS Code through its documented https redirect', async () => {
+    const link = findLink(await buildReadme(model), 'https://vscode.dev/redirect?');
+    const target = new URL(link).searchParams.get('url') ?? '';
+
+    expect(target.startsWith('vscode:mcp/install?')).toBe(true);
+    expect(JSON.parse(decodeURIComponent(target.slice('vscode:mcp/install?'.length)))).toEqual({
+      name: 'acme_api',
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', 'acme-mcp'],
+      env: { ACME_API_KEY: 'your-ACME_API_KEY', ACME_HOSTILE: 'your-ACME_HOSTILE' },
+    });
+  });
+
+  it('names every setting the server needs, in each way to install it', async () => {
+    const readme = await buildReadme(withRequiredSettings(model));
+    const [install = ''] = readme.split('## What it does');
+    const link = findLink(install, 'https://vscode.dev/redirect?');
+
+    expect(install).toContain('"ACME_ORG_ID": "your-ACME_ORG_ID"');
+    expect(install).toContain('"ACME_BASE_URL": "your-ACME_BASE_URL"');
+    expect(install).toContain('--env ACME_ORG_ID=your-ACME_ORG_ID --env ACME_BASE_URL=');
+    expect(install).toContain('`ACME_API_KEY`, `ACME_HOSTILE`, `ACME_ORG_ID`, `ACME_BASE_URL`.');
+    expect(decodeURIComponent(decodeURIComponent(link))).toContain('ACME_ORG_ID');
+    // It has a default, so nobody has to set it.
+    expect(install).not.toContain('ACME_REGION');
+  });
+
+  it('says what the bundle is, and that Deno comes with npm but not with the bundle', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain('`acme_api.mcpb`. It is self-signed');
+    expect(readme).toContain('It does not hold Deno');
+    expect(readme).toContain('npm installs Deno with the server');
+  });
+
+  it('adds the server to Claude Code under its Claude name', async () => {
+    expect(await buildReadme(model)).toContain(
+      'claude mcp add acme_mcp_api --env ACME_API_KEY=your-ACME_API_KEY --env ACME_HOSTILE=your-ACME_HOSTILE -- npx -y acme-mcp',
+    );
+  });
+
+  it('lists one header per credential option', async () => {
+    const readme = await buildReadme(model);
+    const rows = readme.split('\n').filter((line) => line.startsWith('| `'));
+
+    expect(rows).toHaveLength(2);
+    const [firstOption] = model.client.options;
+    if (firstOption === undefined) {
+      throw new Error('the fixture has no option');
+    }
+    expect(rows[0]).toContain(`\`${namingService.toCredentialHeader(model.client, firstOption)}\``);
+  });
+
+  it('states what the permissions do and do not protect', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain('checked on every call made through the server');
+    expect(readme).toContain('scoped API key is still the strongest control');
+    expect(readme).toContain('--no-client-header-overrides');
+    expect(readme).toContain(
+      'To allow the named methods alone, add `--code-allow-http-gets=false`.',
+    );
+  });
+
+  it('keeps hostile names inside their table cell, code span and quotes', async () => {
+    const readme = await buildReadme(model);
+    const hostileRow = readme
+      .split('\n')
+      .find((line) => line.includes('ACME_HOSTILE') && line.startsWith('| `'));
+
+    expect(hostileRow?.split(/(?<!\\)\|/u)).toHaveLength(5);
+    expect(hostileRow).toContain(String.raw`\<b\>`);
+    // The header holds single backticks, so its code span is fenced with two.
+    expect(hostileRow?.startsWith('| ``x-acme-key')).toBe(true);
+    expect(readme.split('\n').filter((line) => line.startsWith('claude mcp add'))).toHaveLength(1);
+  });
+
+  it('writes nothing for the Docker and Worker slots, and a tool that is off', async () => {
+    const [file] = await readmeService.buildFiles({
+      ...buildMcpFileRequest(model),
+      mcpServer: { ...defaultMcpServer, isCodeToolEnabled: false },
+    });
+
+    expect(file?.content).not.toMatch(/docker|cloudflare|worker/iu);
+    expect(file?.content).not.toContain('`execute`');
+    expect(file?.content).toContain('`search_docs`');
+  });
+});

@@ -23,7 +23,10 @@ export class MonitorSchemaCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('schema')
-      .description('Print the bundled check-file JSON schema.')
+      .summary('Print the bundled check-file JSON schema.')
+      .description(
+        'Print the JSON Schema of a check file. With `--report`, print the schema of the run report instead; with `--settings`, the schema of the optional settings file, `monitors/config.yml`. Use it to validate checks and settings in your editor, or the output of `monitor run --format json`.',
+      )
       .option('--report', "print the run report's schema instead", false)
       .addOption(
         new Option('--settings', "print the settings file's (config.yml) schema instead")

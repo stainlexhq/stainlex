@@ -445,6 +445,31 @@ describe('AdoptionPushService', () => {
     expect(snapshotRefs(remotePath)).toBe(fetchRefsBefore);
   });
 
+  it('pushes with the credentials of the pushurl and reports it without them', async () => {
+    const adoption = await createIntegratedAdoption('credentials');
+    const { remotePath, workspace, integration } = adoption;
+    const pushUrl = 'https://bot:s3cret@github.invalid/o/r.git';
+    git(workspace.sourcePath, 'config', 'remote.origin.pushurl', pushUrl);
+    // Only the exact URL, credentials included, leads to the local remote.
+    git(workspace.clonePath, 'config', `url.${remotePath}.insteadOf`, pushUrl);
+
+    const pushed = await createService(new SpawnProcessRunner()).push(createRequest(adoption));
+
+    expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
+    expect(pushed.remoteUrl).toBe('https://github.invalid/o/r.git');
+    expect(JSON.stringify(pushed)).not.toContain('s3cret');
+  });
+
+  it('names a push that failed without the credentials of the pushurl', async () => {
+    const adoption = await createIntegratedAdoption('failed-credentials');
+    const pushUrl = 'http://bot:s3cret@127.0.0.1:1/o/r.git';
+    git(adoption.workspace.sourcePath, 'config', 'remote.origin.pushurl', pushUrl);
+    const pushing = createService(new SpawnProcessRunner()).push(createRequest(adoption));
+
+    await expect(pushing).rejects.toThrow(/127\.0\.0\.1:1\/o\/r\.git/u);
+    await expect(pushing).rejects.not.toThrow(/s3cret/u);
+  });
+
   it('refuses a pushurl naming a fork the forge does not open the PR on, pushing nothing', async () => {
     const adoption = await createIntegratedAdoption('fork-pushurl');
     const { remotePath, workspace } = adoption;

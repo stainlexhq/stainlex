@@ -1,4 +1,5 @@
 import { type ModelNamingService, ModelWireUseService } from '@stainlex/sdk-model';
+import { SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import { defaultGoToolchain } from './constants/go-conformance-driver.constant.js';
 import type { IGoModule } from './interfaces/i-go-module.js';
@@ -6,7 +7,6 @@ import type { IGoModelShapeFinderParts } from './interfaces/i-go-model-shape-fin
 import type { IGoUnwritableShapeFinderParts } from './interfaces/i-go-unwritable-shape-finder-parts.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
 import type { IGoWriterParts } from './interfaces/i-go-writer-parts.js';
-import { GoBehaviourWarningService } from './services/go-behaviour-warning.service.js';
 import { GoClientFileService } from './services/go-client-file.service.js';
 import { GoClientOptionsService } from './services/go-client-options.service.js';
 import { GoCredentialOptionService } from './services/go-credential-option.service.js';
@@ -14,9 +14,6 @@ import { GoNamingService } from './services/go-naming.service.js';
 import { GoResourceFileService } from './services/go-resource-file.service.js';
 import { GoRuntimeFilesService } from './services/go-runtime-files.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
-import { GoSecuritySchemeShapeService } from './services/go-security-scheme-shape.service.js';
-import { GoModelShapeFinder } from './services/go-model-shape-finder.service.js';
-import { GoUnwritableShapeFinder } from './services/go-unwritable-shape-finder.service.js';
 import { GoSourceRenderer } from './services/go-source-renderer.service.js';
 import { GoSourceService } from './services/go-source.service.js';
 import { GoStreamHandlerRenderer } from './services/go-stream-handler-renderer.service.js';
@@ -25,7 +22,12 @@ import { ModulePathService } from './services/module-path.service.js';
 import { SurfaceSelectionService } from './services/surface-selection.service.js';
 import { GoTypeService } from './services/go-type.service.js';
 import { createConformanceDriver } from './go-conformance.module.js';
-import { createGoLanguageProfile } from './go-documentation.module.js';
+import {
+  createGoCodeSnippetService,
+  createGoDeclarationWriter,
+  createGoLanguageProfile,
+} from './go-documentation.module.js';
+import { createUnwritableShapeFinder } from './go-shape-finder.module.js';
 import { createGoTestServices } from './go-test.module.js';
 import { GoWriter } from './services/go.writer.js';
 import { V1ResourceFileService } from './services/v1-resource-file.service.js';
@@ -75,7 +77,17 @@ export function createGoModule(
   const modulePathService = new ModulePathService();
   const surfaceSelectionService = new SurfaceSelectionService();
   const testServices = createGoTestServices(shared);
-  const goWriter = new GoWriter({
+  const goLanguageProfile = createGoLanguageProfile(
+    shared,
+    modulePathService,
+    surfaceSelectionService,
+    {
+      goReadmeExampleService: testServices.goReadmeExampleService,
+      declarationWriter: createGoDeclarationWriter(shared.goNamingService, () => goWriter),
+    },
+  );
+  const codeSnippetService = createGoCodeSnippetService(goLanguageProfile);
+  const goWriter: GoWriter = new GoWriter({
     goUnwritableShapeFinder: createUnwritableShapeFinder(shared, {
       sharedFileService,
       nameCollisionService,
@@ -89,24 +101,14 @@ export function createGoModule(
     sharedFileService,
     goStreamHandlerRenderer: new GoStreamHandlerRenderer(),
     modelWireUseService: new ModelWireUseService(),
-    goSurfacePositionService: new GoSurfacePositionService({
-      ...shared,
-      goV1DeclaredNameService: new GoV1DeclaredNameService(
-        shared.v1TypeService,
-        shared.goNamingService,
-        shared.goTypeService,
-      ),
-    }),
-    goLanguageProfile: createGoLanguageProfile(
-      shared,
-      modulePathService,
-      surfaceSelectionService,
-      testServices.goReadmeExampleService,
-    ),
+    goSurfacePositionService: createSurfacePositionService(shared),
+    goLanguageProfile,
+    snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
     ...testServices,
   });
   return {
     goWriter,
+    codeSnippetService,
     goConformanceDriver: createConformanceDriver(
       { ...shared, surfaceSelectionService, goWriter },
       modulePathService,
@@ -117,44 +119,19 @@ export function createGoModule(
 }
 
 /**
- * Builds the unwritable-shape finder with its model finder and behaviour warnings (M5b task 460).
+ * Builds the writer of the surface-positions sidecar, which names v1's types as v1 declares them.
  *
- * @param shared - the services `createGoModule` built once.
- * @param parts - the `shared` package writer, the name-clash check, the module path and surface.
- * @returns the finder.
+ * @param shared - the shared services.
+ * @returns the writer.
  */
-function createUnwritableShapeFinder(
-  shared: IGoSharedServices,
-  parts: Pick<
-    IGoUnwritableShapeFinderParts,
-    'nameCollisionService' | 'modulePathService' | 'surfaceSelectionService'
-  > &
-    Pick<IGoModelShapeFinderParts, 'sharedFileService'>,
-): GoUnwritableShapeFinder {
-  const { goNamingService, v1TypeService, responseTypeService, paramTypeService } = shared;
-  return new GoUnwritableShapeFinder({
-    ...parts,
-    goTypeService: shared.goTypeService,
-    v1TypeService,
-    responseTypeService,
-    paramTypeService,
-    paginationSchemeService: shared.paginationSchemeService,
-    v1PaginationSchemeService: shared.v1PaginationSchemeService,
-    goStreamingMethodService: shared.goStreamingMethodService,
-    goNamingService,
-    goSecuritySchemeShapeService: new GoSecuritySchemeShapeService(),
-    goModelShapeFinder: new GoModelShapeFinder({
-      sharedFileService: parts.sharedFileService,
-      v1TypeService,
-      responseTypeService,
-      paramTypeService,
-      goNamingService,
-    }),
-    goBehaviourWarningService: new GoBehaviourWarningService({
-      v1TypeService,
-      goNamingService,
-      surfaceSelectionService: parts.surfaceSelectionService,
-    }),
+function createSurfacePositionService(shared: IGoSharedServices): GoSurfacePositionService {
+  return new GoSurfacePositionService({
+    ...shared,
+    goV1DeclaredNameService: new GoV1DeclaredNameService(
+      shared.v1TypeService,
+      shared.goNamingService,
+      shared.goTypeService,
+    ),
   });
 }
 

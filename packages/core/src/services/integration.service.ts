@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import {
   type ISkippableTargetConfig,
-  type ITargetsConfig,
   resolveProductionRepo,
   resolveReleaseBranch,
 } from '@stainlex/config';
@@ -14,6 +13,7 @@ import {
   generatedBranch,
   type IConfigBranchNames,
   type IConfigBranchRequest,
+  type IIntegratedTreeCheck,
   type IntegrationChainService,
   type IProductionCloneRequest,
 } from '@stainlex/repo';
@@ -25,7 +25,9 @@ import type { IIntegrationParts } from '../interfaces/i-integration-parts.js';
 import type { IIntegrationRun } from '../interfaces/i-integration-run.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
+import type { IOwnedTargetOutput } from '../interfaces/i-owned-target-output.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+import { readTargetBlock } from './target-block.function.js';
 
 /**
  * `build --integrate` (F37): builds each target into a scratch directory, commits the result onto
@@ -59,7 +61,7 @@ export class IntegrationService {
   /**
    * Builds and checks the targets in a scratch directory and commits each onto `generated`.
    *
-   * @param inputs - the write-targets stage's inputs, whose output paths are the clones.
+   * @param buildInputs - the write-targets stage's inputs, whose output paths are the clones.
    * @param flags - `--push`: push the branches that moved to `origin` after each target,
    *   fast-forward only; `--resume`: a conflict review still open fails the run; `reviewHost`: the
    *   forge that holds the conflict review, else the local host; and what supplies the text each
@@ -75,7 +77,7 @@ export class IntegrationService {
    * @throws Error for an internal fault, which is not a deliberate failure.
    */
   async integrate(
-    inputs: ITargetBuildInputs,
+    buildInputs: ITargetBuildInputs,
     flags: Pick<
       IBuildRequest,
       | 'isPushing'
@@ -91,11 +93,12 @@ export class IntegrationService {
     try {
       const integrationChainService = this.parts.createIntegrationChainService(flags.reviewHost);
       const clones = await this.prepareClones(
-        inputs,
+        buildInputs,
         scratchRoot.replaceAll('\\', '/'),
         integrationChainService,
         flags,
       );
+      const inputs = await this.parts.dependencyReleaseService.applyReleases(buildInputs, clones);
       const built = await this.parts.targetBuildService.buildTargets(
         { ...inputs, targetOutputPaths: this.toScratchOutputPaths(inputs, clones) },
         collector,
@@ -135,6 +138,7 @@ export class IntegrationService {
    * @returns each one's clone, scratch path, `production_repo`, `keep_files`, integrated branch and
    *   config branch. A target without an output path is left out: the build stage reports it as a
    *   missing output path.
+   * @throws DependencyOutputMissingException when a target is built on one the run leaves out.
    * @throws IntegrateRepoInvalidException when a clone or its integrated branch is unusable.
    * @throws ConfigBranchRefusedException when the config branch's name is refused, or a config
    *   branch build was asked to push or resume.
@@ -146,8 +150,11 @@ export class IntegrationService {
     flags: Pick<IBuildRequest, 'configBranch' | 'isPushing' | 'isResuming'>,
   ): Promise<IIntegrationClone[]> {
     const clones: IIntegrationClone[] = [];
-    for (const { target, outputPath } of this.listTargets(inputs)) {
-      const targetBlock = this.readTargetBlock(inputs.config.targets ?? {}, target);
+    const targets = this.parts.dependencyTargetService.requireDependencies(
+      this.listTargets(inputs),
+    );
+    for (const { target, outputPath } of targets) {
+      const targetBlock = readTargetBlock(inputs.config.targets ?? {}, target);
       const cloneRequest: IProductionCloneRequest = {
         target,
         outputPath,
@@ -219,20 +226,6 @@ export class IntegrationService {
   }
 
   /**
-   * Reads one target's block from the config's `targets` section.
-   *
-   * @param targets - the config's `targets` section.
-   * @param target - the target's name.
-   * @returns its block, or `undefined` when the config does not list it.
-   */
-  private readTargetBlock(
-    targets: ITargetsConfig,
-    target: string,
-  ): ISkippableTargetConfig | undefined {
-    return this.isListedTarget(targets, target) ? targets[target] : undefined;
-  }
-
-  /**
    * Reads the repository the clone check compares `origin` with (F37).
    *
    * @param targetBlock - the target's block, if the config lists it.
@@ -246,17 +239,6 @@ export class IntegrationService {
   ): string | null {
     const productionRepo = targetBlock?.production_repo;
     return resolveProductionRepo(productionRepo, githubOrg) ?? productionRepo ?? null;
-  }
-
-  /**
-   * Tells whether the `targets` section holds a block under a name.
-   *
-   * @param targets - the config's `targets` section.
-   * @param name - a target name.
-   * @returns whether it is one of the section's keys, which narrows the name to them.
-   */
-  private isListedTarget(targets: ITargetsConfig, name: string): name is keyof ITargetsConfig {
-    return Object.hasOwn(targets, name);
   }
 
   /**
@@ -295,7 +277,7 @@ export class IntegrationService {
       const clone = this.findClone(run, written.target);
       let isHeld: boolean;
       try {
-        isHeld = await this.commitOne(clone, run);
+        isHeld = await this.commitOne(clone, written.ownedOutput, run);
       } catch (error) {
         if (!(error instanceof DomainException)) {
           throw error;
@@ -367,6 +349,8 @@ export class IntegrationService {
    * run's `mergedConfigBranch`, if any, into that integrated branch.
    *
    * @param clone - the target, its clone, its scratch directory and its integrated branch.
+   * @param ownedOutput - the target's owned paths and scaffold files, which the generated commit
+   *   leaves to the user (M20 task 1543); `null` for an SDK target.
    * @param run - the model's hashes, `--push`, `--resume`, the config branch to merge and the
    *   collector.
    * @returns whether the custom code held; when not, the clone's branches were reset and the
@@ -375,7 +359,11 @@ export class IntegrationService {
    *   post-merge vetting; the integrated branch keeps the integration and the copy did not land.
    * @throws ConfigBranchRefusedException when the merged config branch cannot be merged.
    */
-  private async commitOne(clone: IIntegrationClone, run: IIntegrationRun): Promise<boolean> {
+  private async commitOne(
+    clone: IIntegrationClone,
+    ownedOutput: IOwnedTargetOutput | null,
+    run: IIntegrationRun,
+  ): Promise<boolean> {
     const committedGenerated = await this.parts.generatedCommitService.commit(
       {
         repositoryPath: clone.outputPath,
@@ -383,6 +371,11 @@ export class IntegrationService {
         treeDirectory: clone.scratchPath,
         target: clone.target,
         keepFiles: clone.keepFiles,
+        scaffold: await this.parts.scaffoldCommitService.resolveScaffold(
+          clone,
+          ownedOutput,
+          run.collector,
+        ),
         specHash: run.inputs.model.specHash,
         configHash: run.inputs.model.configHash,
         generatorVersion: this.parts.generatorVersion,
@@ -393,11 +386,7 @@ export class IntegrationService {
     if (clone.configBranch !== null) {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
-    const treeCheck = this.parts.integratedTreeCheckService.bindModel(
-      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
-      run.inputs.isOffline,
-      run.collector,
-    );
+    const treeCheck = this.bindTreeCheck(clone, run);
     const isHeld = await run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
@@ -426,6 +415,22 @@ export class IntegrationService {
   }
 
   /**
+   * Binds the target's type check to this run: its model, and the output this run built of a target it is built on.
+   *
+   * @param clone - the target.
+   * @param run - the build's inputs, the clones with their scratch folders, and the collector.
+   * @returns the check.
+   */
+  private bindTreeCheck(clone: IIntegrationClone, run: IIntegrationRun): IIntegratedTreeCheck {
+    return this.parts.integratedTreeCheckService.bindModel(
+      this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
+      run.inputs.isOffline,
+      run.collector,
+      (dependency) => this.findClone(run, dependency).scratchPath,
+    );
+  }
+
+  /**
    * Carries what one build committed on `codegen/<B>` onto `integrated/<B>` (569-W), vetted with
    * the target's type check as the integrated branch is.
    *
@@ -450,11 +455,7 @@ export class IntegrationService {
         parentBranch: clone.integratedBranch,
       },
       committedCodegen,
-      this.parts.integratedTreeCheckService.bindModel(
-        this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
-        run.inputs.isOffline,
-        run.collector,
-      ),
+      this.bindTreeCheck(clone, run),
       run.collector,
     );
   }

@@ -10,4 +10,6 @@ export interface IRunHistoryStoreSources {
   s3Client: IS3ObjectClient;
   /** The Cloud Storage client a `gs://` history is kept through. */
   gcsClient: IGcsObjectClient;
+  /** What a relative directory is resolved against. Absent: the process's directory. */
+  startDirectory?: string;
 }

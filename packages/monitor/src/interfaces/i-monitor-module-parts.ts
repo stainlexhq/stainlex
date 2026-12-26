@@ -77,6 +77,11 @@ export interface IMonitorModuleParts {
   diagnosticsModule: IDiagnosticsModule;
   /** The stainlex version, which the import report names. */
   generatorVersion: string;
+  /**
+   * Where stainlex was run: every relative path a request names is read and written against it, while reports and
+   * generated files keep the path as it was given. Absent: the process's directory.
+   */
+  startDirectory?: string;
   /** Loads the SDK model and the raw spec for `call` steps, `matchesSchema` and `generate`. */
   loadApiModel: IApiModelLoader;
   /** Gives the check-file, environments-file, state and response-schema validators: compiled or pre-compiled. */

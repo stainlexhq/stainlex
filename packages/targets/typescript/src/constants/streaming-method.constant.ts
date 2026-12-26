@@ -2,10 +2,13 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IParameterModel,
+  type IPrimitiveTypeReference,
   type IStreamingHandlerModel,
   isParamsField,
+  PrimitiveKind,
   StreamingAction,
   StreamFormat,
+  TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { listReachedHandlers } from '@stainlex/writer-kit';
 
@@ -120,4 +123,14 @@ export const isLineYielded = (handlers: readonly IStreamingHandlerModel[]): bool
 export const findWrittenDiscriminator = (method: IMethodModel): IParameterModel | undefined => {
   const discriminator = findWrittenStreaming(method)?.paramDiscriminator ?? null;
   return discriminator === null ? undefined : findDiscriminatorField(method, discriminator);
+};
+
+/** The type of a dual-mode method's discriminator in `<Base>Base` (F14, AN-M2b 10). */
+export const discriminatorType: IPrimitiveTypeReference = {
+  kind: TypeReferenceKind.primitive,
+  primitive: PrimitiveKind.boolean,
+  format: null,
+  constraints: null,
+  isNullable: false,
+  isRecursionCut: false,
 };

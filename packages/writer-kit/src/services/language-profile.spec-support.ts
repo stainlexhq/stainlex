@@ -20,6 +20,8 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     toArgumentName: (name) => name,
     toClientOptionName: (name) => name,
     isClientOptionNameFree: () => true,
+    isClientNameWritable: () => true,
+    isPackageNameWritable: () => true,
     toPropertyKey: (name) => name,
     toTypeName: (name) => name,
     toTitleWords: (name) => name,
@@ -29,6 +31,7 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     findWrittenStreaming: ({ streaming }) => streaming,
     listWrittenResources: () => [],
     listWrittenMethods: (methods) => [...methods],
+    listCallParameters: ({ parameters }) => [...parameters],
     listWrittenWebhookMethods: ({ webhookUnwrapMethods }) => [...webhookUnwrapMethods],
     applyNamingOverrides: (model) => model,
     listWrittenModels: () => [],
@@ -55,5 +58,11 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
       `await each ${itemName} in ${iterableSource}`,
     renderApiMdTypes: (_filePath, typeNames) => [...typeNames],
     renderApiMdMethodLine: ({ name }, { clientPath }) => `${clientPath}.${name}`,
+    snippetLanguage: target,
+    hasOwnSnippetCall: false,
+    renderSnippet: ({ call, clientConstruction }) =>
+      call === null || clientConstruction === null
+        ? []
+        : [clientConstruction, `${call.callee}(${call.args.join(', ')})`].join('\n'),
   };
 }

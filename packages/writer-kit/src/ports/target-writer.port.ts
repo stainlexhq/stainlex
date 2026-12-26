@@ -1,21 +1,24 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 
-import type { ICheckConfigContext } from '../interfaces/i-check-config-context.js';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
+import type { IProjectCheck } from './project-check.port.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
 import type { TargetReleaseState } from '../enums/target-release-state.enum.js';
-import type { IToolCommand } from '../interfaces/i-tool-command.js';
-import type { ILanguageProfile } from './language-profile.port.js';
 
 /**
- * Turns the SDK model into the files of one target language's SDK.
+ * Turns the SDK model into the files of one target: a language SDK, or a target with no language
+ * profile such as M20's docs site and OpenAPI document.
  *
  * @remarks
  * The SDK model is the writer's only input: a writer never reads the spec or `stainless.yml`, which
  * keeps the meaning of the config in one place. A writer returns its files in memory and does not
  * touch the disk, so the caller can format, check and then commit them atomically.
+ *
+ * A language SDK's writer is an `ISdkTargetWriter`, which adds the language members core's README,
+ * `api.md`, reserved-name and README-check paths read; core tells the two apart with
+ * `isSdkTargetWriter` (M8 task 734, M20 S0).
  */
 export interface ITargetWriter {
   /** The target name this writer answers to, e.g. `typescript`. Unique across registered writers. */
@@ -25,33 +28,42 @@ export interface ITargetWriter {
    * `build`, `lint` and `watch`; a preview one is built only for its own conformance run.
    */
   readonly releaseState: TargetReleaseState;
-  /**
-   * The type names this writer's output names unqualified inside the members of the types it
-   * declares, for example TypeScript's `Array<T>` and `Record<string, T>`.
-   *
-   * @remarks
-   * Nested type naming (F7) never gives a nested type one of these names, because inside its
-   * namespace it would hide the global. Core takes the sorted union of the generated writers' names
-   * (D46, D52). A declared model keeps its name: the writer qualifies the global instead.
-   */
-  readonly reservedTypeNames: readonly string[];
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
   /**
-   * The command that type-checks the README's code blocks against the SDK, run from the check-only
-   * config directory over the units core writes to `readmeUnitDirectory`; `null` when the target's
-   * README is not checked (F34 Gate TS-6, OD-61).
+   * The check of a target that is part of the user's own project, whose commands depend on it (M20 task
+   * 1553). It replaces `checkCommands`. Absent for every other target.
+   */
+  readonly projectCheck?: IProjectCheck;
+  /**
+   * The POSIX path prefixes under the output path this writer owns, or `null` when it owns the whole
+   * output path, as every SDK writer does.
    *
    * @remarks
-   * Its `command` is resolved as a check command's is, and the check-only configs it reads come
-   * from `buildCheckConfigFiles`.
+   * A writer with a list, such as M20's docs site, writes into the user's own tree (M20 D222, task
+   * 1542): a build syncs only those prefixes, file by file, and refuses only what it finds under
+   * them. Each prefix ends in `/`, and every file outside them must be a scaffold file
+   * (`IOutputFile.scaffold`). Such a target is committed first and checked in its output path.
    */
-  readonly readmeCheckCommand: IToolCommand | null;
+  readonly ownedPaths: readonly string[] | null;
   /**
-   * The target's naming, literal and layout rules, which the README and `api.md` read so they
-   * match what this writer writes.
+   * What the target's own generated scripts leave in the output path, such as a compiled program,
+   * `node_modules` or a log (`scripts/build`, `scripts/bootstrap`). A build goes ahead over these, though it
+   * does not write them, and removes them with the output it replaces. Absent for a target whose scripts leave
+   * nothing, or that has none.
+   *
+   * @param model - the SDK model the scripts are written from.
+   * @returns the patterns, in the form `isScriptOutput` reads.
    */
-  readonly languageProfile: ILanguageProfile;
+  listScriptOutputs?(model: ISdkModel): readonly string[];
+  /**
+   * Whether this writer reads the SDKJSON document (`ITargetWriterContext.sdkJson`, M8 task 720) for
+   * this model, so core builds it only when a selected writer needs it.
+   *
+   * @param model - the SDK model about to be written.
+   * @returns `true` when `write` reads SDKJSON for this model.
+   */
+  isSdkJsonNeeded(model: ISdkModel): boolean;
   /**
    * Inspects the SDK model in one pass: the shapes this writer cannot write yet, and the Warnings
    * it raises about what it writes. Core reports both at the SDK-model stage, in `lint` and `build`
@@ -73,14 +85,4 @@ export interface ITargetWriter {
    * `UnwritableSdkModelException`; reaching that guard means its finder missed the shape.
    */
   write(model: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]>;
-  /**
-   * Builds the configs the target's check commands run with, held outside the SDK's tree, so the
-   * checks find their toolchain in stainlex's installation rather than above the SDK (ruling G42).
-   *
-   * @param model - the SDK model.
-   * @param context - the SDK directory, the directory these configs go in, and the toolchain.
-   * @returns the configs, with paths relative to `context.configDirectory`; none when the target's
-   *   checks run inside its own output.
-   */
-  buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[];
 }

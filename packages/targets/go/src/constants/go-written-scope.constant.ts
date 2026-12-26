@@ -30,7 +30,7 @@ export const goShapeOwner = 'F23 (M5)';
  * The owner of what the M5 design re-owns for want of a source (§5): the six `Config/NotYetHonoured`
  * options of §3.2, among them `x-stainless-nominal` and `x-stainless-go-rename-response-model`.
  */
-export const goPhase3Owner = 'phase 3, re-check on new evidence';
+export const goPhase3Owner = 'phase 4, re-check on new evidence';
 
 /**
  * The HTTP verbs the skeleton writes, through `http.Method<Verb>` (H:image.go:53@8dd4897); the rest
@@ -397,6 +397,15 @@ export const listV2BodyFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
+ * Whether a v2 method's params struct carries a body: a body field, or a model the body composes.
+ *
+ * @param method - a written method.
+ * @returns whether it does.
+ */
+export const hasV2BodyFields = (method: IMethodModel): boolean =>
+  listV2BodyFields(method).length > 0 || method.paramsComposedModels.length > 0;
+
+/**
  * A method's header fields, on both surfaces (v1 since M18 task 1331): its header parameters the
  * SDK does not fill itself and Go does not exclude. Each is sent through `option.WithHeaderAdd` per item, never encoded with the body or the
  * query string (A:betamessage.go:55-57@80df704). A header the client sends itself
@@ -420,6 +429,15 @@ export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
   );
 
 /**
+ * Whether a method's body composes declared models, which its params struct embeds beside its own
+ * body fields (`GoComposedBodyService`, M8 task 735).
+ *
+ * @param method - a written method.
+ * @returns whether it composes any.
+ */
+const hasComposedBody = (method: IMethodModel): boolean => method.paramsComposedModels.length > 0;
+
+/**
  * How a v1 method's params struct is encoded: as JSON with body fields, as the query string with
  * query fields, and by neither with header fields alone (`V1StructService.renderParams`, M18 task
  * 1331).
@@ -428,7 +446,7 @@ export const listHeaderFields = (method: IMethodModel): IParameterModel[] =>
  * @returns the encoding.
  */
 export const toV1ParamsEncoding = (method: IMethodModel): GoParamsEncoding => {
-  if (listBodyFields(method).length > 0) {
+  if (listBodyFields(method).length > 0 || hasComposedBody(method)) {
     return GoParamsEncoding.json;
   }
   return listQueryFields(method).length > 0 ? GoParamsEncoding.query : GoParamsEncoding.headers;
@@ -509,7 +527,7 @@ export const listTestedParamsFields = (
  * @returns the argument name.
  */
 export const toParamsArgumentName = (method: IMethodModel): string => {
-  const hasEncodedFields = listEncodedFields(method).length > 0;
+  const hasEncodedFields = isParamsArgumentSent(method);
   const hasPathFields = listPathFields(method).length > 0;
   if (listHeaderFields(method).length > 0) {
     if (hasEncodedFields || hasPathFields) {
@@ -533,7 +551,7 @@ export const toParamsArgumentName = (method: IMethodModel): string => {
  * @returns the argument name.
  */
 const toEncodedArgumentName = (method: IMethodModel): string => {
-  const hasBodyFields = listV2BodyFields(method).length > 0;
+  const hasBodyFields = hasV2BodyFields(method);
   const hasQueryFields = listQueryFields(method).length > 0;
   if (hasRawBodyArgument(method) || (hasBodyFields && hasQueryFields)) {
     return 'params';
@@ -573,10 +591,10 @@ export const toSurfaceParamsArgumentName = (
   method: IMethodModel,
   surface: GoSurface,
 ): string | null => {
-  if (surface === GoSurface.v2) {
-    return listParamsFields(method).length > 0 ? toParamsArgumentName(method) : null;
+  if (!hasParamsStruct(method, surface)) {
+    return null;
   }
-  return listV1ParamsFields(method).length === 0 ? null : toV1ParamsArgumentName(method);
+  return surface === GoSurface.v2 ? toParamsArgumentName(method) : toV1ParamsArgumentName(method);
 };
 
 /**
@@ -589,11 +607,24 @@ const toV1ParamsArgumentName = (method: IMethodModel): string => {
   if (listHeaderFields(method).length > 0 || hasRawBodyArgument(method)) {
     return toParamsArgumentName(method);
   }
-  const hasBodyFields = listBodyFields(method).length > 0;
+  const hasBodyFields = listBodyFields(method).length > 0 || hasComposedBody(method);
   if (hasBodyFields && listQueryFields(method).length > 0) {
     return 'params';
   }
   return hasBodyFields ? 'body' : 'query';
+};
+
+/**
+ * Whether a method takes a params struct on a surface: it has a params field there, or its body
+ * composes a declared model.
+ *
+ * @param method - a written method.
+ * @param surface - the SDK's surface.
+ * @returns whether it takes one.
+ */
+export const hasParamsStruct = (method: IMethodModel, surface: GoSurface): boolean => {
+  const listFields = surface === GoSurface.v1 ? listV1ParamsFields : listParamsFields;
+  return listFields(method).length > 0 || hasComposedBody(method);
 };
 
 /**
@@ -605,7 +636,7 @@ const toV1ParamsArgumentName = (method: IMethodModel): string => {
  * @returns whether the argument is sent.
  */
 export const isParamsArgumentSent = (method: IMethodModel): boolean =>
-  listEncodedFields(method).length > 0;
+  listEncodedFields(method).length > 0 || hasComposedBody(method);
 
 /**
  * The properties a model's response struct declares: those Go does not exclude, less the

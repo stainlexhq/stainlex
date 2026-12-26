@@ -1,10 +1,13 @@
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { ModelRenameService } from '@stainlex/writer-kit';
+import { ModelRenameService, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import type { IResourceServices } from './interfaces/i-resource-services.js';
 import type { ITypeServices } from './interfaces/i-type-services.js';
 import type { ITypescriptModule } from './interfaces/i-typescript-module.js';
-import type { ITypeScriptWriterParts } from './interfaces/i-typescript-writer-parts.js';
+import type {
+  ITypeScriptWriterParts,
+  TypeScriptBaseWriterParts,
+} from './interfaces/i-typescript-writer-parts.js';
 import type { IUnwritableShapeFinderParts } from './interfaces/i-unwritable-shape-finder-parts.js';
 import { ClientAuthHeaderService } from './services/client-auth-header.service.js';
 import { ClientBaseUrlService } from './services/client-base-url.service.js';
@@ -45,7 +48,10 @@ import { TypeScriptApiMdLineService } from './services/typescript-api-md-line.se
 import { TypeScriptLanguageProfile } from './services/typescript.language-profile.js';
 import { TypeScriptWriter } from './services/typescript.writer.js';
 import { UnwritableShapeFinderService } from './services/unwritable-shape-finder.service.js';
+import { createMcpReadmeService, createMcpServerWriterService } from './typescript-mcp.module.js';
+import { createDeclarationWriter } from './typescript-declaration.module.js';
 import { createResourceFileParts, createResourceServices } from './typescript-resource.module.js';
+import { createTypeScriptSnippetService } from './typescript-snippet.module.js';
 import { createTypeServices } from './typescript-type.module.js';
 
 /**
@@ -84,35 +90,49 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
       literalTypeService: new LiteralTypeService(),
       typeScriptApiMdLineService: new TypeScriptApiMdLineService(typeScriptNamingService),
       namingOverrideService: writerParts.namingOverrideService,
+      declarationWriter: createDeclarationWriter(typeScriptNamingService, () => typeScriptWriter),
+      mcpReadmeService: createMcpReadmeService(),
     },
   );
-  const typeScriptWriter = new TypeScriptWriter(
+  const codeSnippetService = createTypeScriptSnippetService(
+    typeScriptLanguageProfile,
+    typeServices,
+  );
+  const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
+      snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
       typeScriptPackageFilesService: new TypeScriptPackageFilesService(
         writerParts.fileHeaderService,
         new TypeScriptExportsMapService(),
       ),
+      mcpServerWriterService: createMcpServerWriterService({
+        fileHeaderService: writerParts.fileHeaderService,
+        formatter: prettierFormatter,
+        resourceLayoutService: writerParts.resourceLayoutService,
+        typeScriptNamingService,
+      }),
     },
     typeScriptLanguageProfile,
-  );
-  const typeScriptConformanceDriver = new TypeScriptConformanceDriver(
-    typeScriptNamingService,
-    writerParts.resourceLayoutService,
-    writerParts.memberExclusionService,
   );
   return {
     typeScriptWriter,
     prettierFormatter,
     typeScriptNamingService,
-    typeScriptConformanceDriver,
+    typeScriptConformanceDriver: new TypeScriptConformanceDriver(
+      typeScriptNamingService,
+      writerParts.resourceLayoutService,
+      writerParts.memberExclusionService,
+    ),
+    codeSnippetService,
   };
 }
 
 /**
- * Wires every service the writer is built from except its formatter and its package files service:
- * the resource services, which it builds around the type services the module has already built.
+ * Wires every service the writer is built from except its formatter, its package files service and
+ * its MCP server writer: the resource services, which it builds around the type services the module
+ * has already built.
  *
  * @param typeScriptNamingService - cases the names every writer service uses.
  * @param sourceFileRendererService - renders the declarations every file writer uses.
@@ -125,7 +145,7 @@ function createWriterParts(
   typeScriptNamingService: TypeScriptNamingService,
   sourceFileRendererService: SourceFileRendererService,
   typeServices: ITypeServices,
-): Omit<ITypeScriptWriterParts, 'formatter' | 'typeScriptPackageFilesService'> {
+): TypeScriptBaseWriterParts {
   const {
     typeDeclarationService,
     endpointTestFileService,

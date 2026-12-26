@@ -6,8 +6,10 @@ import {
 } from '@stainlex/diagnostics';
 import { describe, expect, it, vi } from 'vitest';
 
+import { processOutputStreams } from '../constants/process-output-streams.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import { CapturingReporter } from './cli-program.spec-support.js';
 import { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 
 /** A diagnostic of `code` and `severity`, at no place. */
@@ -32,6 +34,7 @@ function printPretty(outcome: IBuildOutcome, isVerbose: boolean): string {
   const reporter = new DiagnosticsReporterService(
     {} as DiagnosticJsonService,
     {} as DiffReportService,
+    processOutputStreams,
   );
   const writeOut = vi.spyOn(reporter, 'writeOut').mockImplementation(() => undefined);
   reporter.reportOutcome(outcome, OutputFormat.pretty, ExitCode.success, {
@@ -81,5 +84,13 @@ describe('DiagnosticsReporterService notes', () => {
 
     expect(output).toContain('Config/DiscoveryStep number 0.');
     expect(output.match(/^warning Schema\/MissingDescription/gm)).toHaveLength(2);
+  });
+
+  it('prints an internal error, its stack included, without the credentials of a URL in it', () => {
+    const reporter = new CapturingReporter();
+    reporter.reportError(new TypeError('no route to https://bot:s3cret@h/a'), true);
+
+    expect(reporter.stderr).toContain('internal error: no route to https://h/a');
+    expect(reporter.stderr).not.toContain('s3cret');
   });
 });

@@ -31,7 +31,7 @@ const { workspaceFileWriterService, workspaceDiscoveryService } = configModule;
 const temporaryRoots: string[] = [];
 
 /** The file `workspace init` writes, relative to the directory it runs in. */
-const writtenFile = join('.stainless', 'workspace.json');
+const writtenFile = join('.stainlex', 'workspace.json');
 
 /**
  * Builds a throwaway directory holding the given files.
@@ -74,7 +74,7 @@ afterEach(() => {
 });
 
 describe('WorkspaceFileWriterService', () => {
-  it('workspace init writes .stainless/workspace.json with ../openapi.yml and the output path', () => {
+  it('workspace init writes .stainlex/workspace.json with ../openapi.yml and the output path', () => {
     const root = createTree({
       'openapi.yml': 'openapi: 3.1.0\n',
       'stainless.yml': 'targets: {}\n',
@@ -143,7 +143,7 @@ describe('WorkspaceFileWriterService', () => {
     const root = createTree({ 'stainless.yml': '', '.stainless/workspace.json': existing });
     const write = (): unknown => workspaceFileWriterService.write(requestFor(root));
     expect(write).toThrow(WorkspaceFileExistsException);
-    expect(readFileSync(join(root, writtenFile), 'utf8')).toBe(existing);
+    expect(readFileSync(join(root, '.stainless', 'workspace.json'), 'utf8')).toBe(existing);
   });
 
   it.each(['.stainlex/workspace.json', 'stainless-workspace.json'])(
@@ -158,7 +158,8 @@ describe('WorkspaceFileWriterService', () => {
       }
       expect(thrown).toBeInstanceOf(WorkspaceFileExistsException);
       expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, existingName)] });
-      expect(existsSync(join(root, writtenFile))).toBe(false);
+      expect(readFileSync(join(root, existingName), 'utf8')).toBe('{}');
+      expect(existsSync(join(root, '.stainlex', '.gitignore'))).toBe(false);
     },
   );
 
@@ -177,13 +178,32 @@ describe('WorkspaceFileWriterService', () => {
     expect(() =>
       workspaceFileWriterService.write(requestFor(root, { specPaths: ['a.yml', 'b.yml'] })),
     ).toThrow(TooManyWorkspaceSpecsException);
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
+  });
+
+  it('leaves only workspace.json and .gitignore in .stainlex/: the temporary file it wrote first is gone', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    workspaceFileWriterService.write(requestFor(root));
+    expect(readdirSync(join(root, '.stainlex'))).toEqual(['.gitignore', 'workspace.json']);
+  });
+
+  it('writes .stainlex/workspace.json', () => {
+    const root = createTree({ 'stainless.yml': '' });
+    workspaceFileWriterService.write(requestFor(root));
+    expect(existsSync(join(root, '.stainlex', 'workspace.json'))).toBe(true);
     expect(existsSync(join(root, '.stainless'))).toBe(false);
   });
 
-  it('leaves only workspace.json in .stainless/: the temporary file it wrote first is gone', () => {
-    const root = createTree({ 'stainless.yml': '' });
-    workspaceFileWriterService.write(requestFor(root));
-    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+  it('writes .stainlex/.gitignore once and never over one', () => {
+    const fresh = createTree({ 'stainless.yml': '' });
+    workspaceFileWriterService.write(requestFor(fresh));
+    expect(readFileSync(join(fresh, '.stainlex', '.gitignore'), 'utf8')).toBe(
+      '*\n!.gitignore\n!workspace.json\n',
+    );
+
+    const kept = createTree({ 'stainless.yml': '', '.stainlex/.gitignore': 'mine\n' });
+    workspaceFileWriterService.write(requestFor(kept));
+    expect(readFileSync(join(kept, '.stainlex', '.gitignore'), 'utf8')).toBe('mine\n');
   });
 
   it('refuses a named config that does not exist with configFileNotFound, and writes nothing', () => {
@@ -196,7 +216,16 @@ describe('WorkspaceFileWriterService', () => {
     }
     expect(thrown).toBeInstanceOf(ConfigFileNotFoundException);
     expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, 'missing.yml')] });
-    expect(existsSync(join(root, '.stainless'))).toBe(false);
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
+  });
+
+  it('says where a named Stainless config went after init moved it, and writes nothing', () => {
+    const root = createTree({ 'api/stainlex.yml': '' });
+
+    expect(() =>
+      workspaceFileWriterService.write(requestFor(root, { configPath: 'api/stainless.yml' })),
+    ).toThrow('Pass `--config api/stainlex.yml`');
+    expect(existsSync(join(root, writtenFile))).toBe(false);
   });
 
   it('refuses a named spec that does not exist with specFileNotFound, and writes nothing', () => {
@@ -209,7 +238,7 @@ describe('WorkspaceFileWriterService', () => {
     }
     expect(thrown).toBeInstanceOf(SpecFileNotFoundException);
     expect(thrown).toMatchObject({ reportedPaths: [posixPathIn(root, 'api/missing.yml')] });
-    expect(existsSync(join(root, '.stainless'))).toBe(false);
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
   });
 
   it('refuses an existing workspace file before a missing spec', () => {
@@ -220,7 +249,7 @@ describe('WorkspaceFileWriterService', () => {
   });
 
   it('turns a file system refusal into workspaceFileWriteFailed, naming the path', () => {
-    const root = createTree({ 'stainless.yml': '', '.stainless': 'a file, not a directory' });
+    const root = createTree({ 'stainless.yml': '', '.stainlex': 'a file, not a directory' });
     let thrown: unknown;
     try {
       workspaceFileWriterService.write(requestFor(root));
@@ -228,8 +257,8 @@ describe('WorkspaceFileWriterService', () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(WorkspaceFileWriteFailedException);
-    expect(thrown).toMatchObject({ exitCode: 2, reportedPaths: [posixPathIn(root, '.stainless')] });
-    expect(readFileSync(join(root, '.stainless'), 'utf8')).toBe('a file, not a directory');
+    expect(thrown).toMatchObject({ exitCode: 2, reportedPaths: [posixPathIn(root, '.stainlex')] });
+    expect(readFileSync(join(root, '.stainlex'), 'utf8')).toBe('a file, not a directory');
   });
 
   it('refuses a directory with no config, as discovery does, and writes nothing', () => {
@@ -237,7 +266,7 @@ describe('WorkspaceFileWriterService', () => {
     expect(() => workspaceFileWriterService.write(requestFor(root))).toThrow(
       ConfigFileNotFoundException,
     );
-    expect(existsSync(join(root, '.stainless'))).toBe(false);
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
   });
 });
 
@@ -267,7 +296,7 @@ describe('WorkspaceFileWriterService on file systems that refuse the hard link',
       expect(JSON.parse(readFileSync(join(root, writtenFile), 'utf8'))).toEqual({
         stainless_config: '../stainless.yml',
       });
-      expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+      expect(readdirSync(join(root, '.stainlex'))).toEqual(['.gitignore', 'workspace.json']);
     },
   );
 
@@ -282,7 +311,7 @@ describe('WorkspaceFileWriterService on file systems that refuse the hard link',
 
     expect(write).toThrow(WorkspaceFileExistsException);
     expect(readFileSync(join(root, writtenFile), 'utf8')).toBe(winner);
-    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+    expect(readdirSync(join(root, '.stainlex'))).toEqual(['workspace.json']);
   });
 
   it('leaves nothing behind when the link fails for another reason, and reports workspaceFileWriteFailed', () => {
@@ -298,9 +327,9 @@ describe('WorkspaceFileWriterService on file systems that refuse the hard link',
 
     expect(thrown).toBeInstanceOf(WorkspaceFileWriteFailedException);
     expect(thrown).toMatchObject({
-      reportedPaths: [posixPathIn(root, '.stainless/workspace.json')],
+      reportedPaths: [posixPathIn(root, '.stainlex/workspace.json')],
     });
-    expect(existsSync(join(root, '.stainless'))).toBe(false);
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
   });
 
   it('a concurrent init that wins the race is workspaceFileExists, not the failed directory cleanup', () => {
@@ -314,6 +343,6 @@ describe('WorkspaceFileWriterService on file systems that refuse the hard link',
 
     expect(write).toThrow(WorkspaceFileExistsException);
     expect(readFileSync(join(root, writtenFile), 'utf8')).toBe(winner);
-    expect(readdirSync(join(root, '.stainless'))).toEqual(['workspace.json']);
+    expect(readdirSync(join(root, '.stainlex'))).toEqual(['workspace.json']);
   });
 });

@@ -3,6 +3,8 @@ import type { ISdkModelSharedServices } from './interfaces/i-sdk-model-shared-se
 import { BodyParameterService } from './services/body-parameter.service.js';
 import { DefaultValueService } from './services/default-value.service.js';
 import { EndpointShapeReportService } from './services/endpoint-shape-report.service.js';
+import type { EndpointShapeService } from './services/endpoint-shape.service.js';
+import { ErrorResponseService } from './services/error-response.service.js';
 import { MethodBindingService } from './services/method-binding.service.js';
 import { MethodParameterService } from './services/method-parameter.service.js';
 import { MethodTypeNamingService } from './services/method-type-naming.service.js';
@@ -18,12 +20,16 @@ import { ResponseEnvelopeService } from './services/response-envelope.service.js
  * response type, type names, media types and streaming (F6, F7, F14, F15).
  *
  * @param shared - the shared services.
+ * @param endpointShapeService - reads each endpoint's error responses.
  * @returns the method-binding service.
  * @remarks
  * Split from `sdk-model.module.ts` (M2b task 71) to keep each wiring function and file within the
  * size budget; the wiring itself is unchanged.
  */
-export function createMethodBindingService(shared: ISdkModelSharedServices): MethodBindingService {
+export function createMethodBindingService(
+  shared: ISdkModelSharedServices,
+  endpointShapeService: EndpointShapeService,
+): MethodBindingService {
   const { keyPathService, modelNamingService, specPointerService, typeReferenceService } = shared;
   return new MethodBindingService({
     methodParameterService: new MethodParameterService({
@@ -50,6 +56,7 @@ export function createMethodBindingService(shared: ISdkModelSharedServices): Met
       keyPathService,
       specPointerService,
     ),
+    errorResponseService: new ErrorResponseService(endpointShapeService, specPointerService),
     methodTypeNamingService: new MethodTypeNamingService(
       modelNamingService,
       specPointerService,

@@ -5,11 +5,11 @@ import { DuplicateTargetWriterException } from '../exceptions/duplicate-target-w
 import { TargetCheckStep } from '../enums/target-check-step.enum.js';
 import { TargetReleaseState } from '../enums/target-release-state.enum.js';
 import { ToolchainKind } from '../enums/toolchain-kind.enum.js';
-import type { ITargetWriter } from '../ports/target-writer.port.js';
+import type { ISdkTargetWriter } from '../ports/sdk-target-writer.port.js';
 import { createStubLanguageProfile } from './language-profile.spec-support.js';
 import { TargetWriterRegistryService } from './target-writer-registry.service.js';
 
-const typescriptWriter: ITargetWriter = {
+const typescriptWriter: ISdkTargetWriter = {
   target: 'typescript',
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: ['Array', 'Record'],
@@ -23,6 +23,10 @@ const typescriptWriter: ITargetWriter = {
     { step: TargetCheckStep.test, command: 'jest', toolchain: ToolchainKind.nodePackage, args: [] },
   ],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
+  ownedPaths: null,
+  isSdkJsonNeeded: () => false,
   // The registry never reads the profile: it only holds the writer.
   languageProfile: createStubLanguageProfile('typescript'),
   inspect: () => ({ shapes: [], warnings: [] }),

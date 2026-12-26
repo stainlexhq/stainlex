@@ -21,6 +21,8 @@ export interface IInlineBuild {
   model: ISdkModel;
   /** Every finding of the load and the build. */
   diagnostics: readonly IDiagnostic[];
+  /** How long the model build took in milliseconds, without the load of the spec and the config. */
+  elapsedMs: number;
 }
 
 /**
@@ -79,6 +81,7 @@ async function buildFromFiles(
     const findings = collector.list().map(({ code, message }) => `${code}: ${message}`);
     throw new Error(`the inline spec or config did not load: ${findings.join('; ')}`);
   }
+  const start = performance.now();
   const model = sdkModelBuilderService.build(
     {
       spec,
@@ -90,5 +93,6 @@ async function buildFromFiles(
     },
     collector,
   );
-  return { model, diagnostics: collector.list() };
+  const elapsedMs = performance.now() - start;
+  return { model, diagnostics: collector.list(), elapsedMs };
 }

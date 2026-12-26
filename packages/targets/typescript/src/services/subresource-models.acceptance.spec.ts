@@ -18,10 +18,10 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m1/', import.meta.url),
 );
 const fixtureConfig = readFileSync(
-  join(fixtureDirectory, 'stainless.subresource-models.yml'),
+  join(fixtureDirectory, 'stainlex.subresource-models.yml'),
   'utf8',
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

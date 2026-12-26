@@ -1,0 +1,32 @@
+# The CLI target as https://buildwithfern.com/learn/cli-generator/get-started/configuration describes
+# it (retrieved 2026-12-26): `language: cli`, with `binaryName` in its `generation` block.
+schemaVersion: sdk-config/v1
+
+source:
+  specs:
+    - id: plant-store
+      type: openapi
+      path: ./openapi/openapi.yml
+
+targets:
+  - language: cli
+    generatorVersion: 0.72.2
+    package:
+      license:
+        type: MIT
+    generation:
+      binaryName: plants
+      rootGroup: api
+      wireTests:
+        enabled: true
+    output:
+      delivery: github
+      github:
+        repository: plantstore/plants-cli
+        mode: pull-request
+      distribution:
+        homebrew:
+          tap: plantstore/homebrew-tap
+          formula: plant
+        scoop:
+          bucket: plantstore/scoop-bucket

@@ -1,0 +1,14 @@
+/**
+ * One error response an operation declares (F45, R68, M20 task 1573). No SDK writes a type for it; the docs show it.
+ */
+export interface IErrorResponseModel {
+  /** Its key in the operation's `responses`: a code such as `404`, a range such as `4XX`, or `default`. */
+  status: string;
+  /** Its description, Markdown from the spec, or `null` for none or an empty one. */
+  description: string | null;
+  /**
+   * The JSON pointer of its JSON body's schema, which `ISdkModel.documentedSchemas` types: the component's when the
+   * body is a `$ref` to one, so the operations that share an error share its pointer; `null` when it has no JSON body.
+   */
+  schemaPointer: string | null;
+}

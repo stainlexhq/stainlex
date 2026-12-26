@@ -25,7 +25,7 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 
 | Command | What it does | Feature |
 |---|---|---|
-| `stainlex init` | Bootstrap a config from a spec and write a workspace file | [F9](f09-config-bootstrap.md) |
+| `stainlex init` | Import an existing project, or bootstrap a config from a spec, and write a workspace file | [F9](f09-config-bootstrap.md) |
 | `stainlex lint [--watch] [--fix]` | Ingest, transform and normalise; print diagnostics only | [F4](f04-diagnostics.md) |
 | `stainlex build [--target <t>...]` | Full pipeline: emit, format, lint, test; write each target to its output path | [F20](f20-target-contract.md)–[F35](f35-tests-and-mock-server.md) |
 | `stainlex build --integrate [--target <t>...] [--push] [--resume]` | Also commit to `generated` and run the merge chain onto the integrated branch; `--target` integrates only the named targets (D110); `--push` pushes `generated` fast-forward only; `--resume` continues after the conflict review merges | [F37](f37-custom-code-preservation.md) |
@@ -39,6 +39,8 @@ stainlex generates for an API ([F30](f30-cli-target.md)).
 | `stainlex migrate [--check-export [--repo <path>]…] [--write]` | Read a `stainless.yml` and spec; write the migration report; check exported copies are complete | [F46](f46-stainless-migration.md) |
 | `stainlex adopt <repo>` | Take over a Stainless-generated repo | [F46](f46-stainless-migration.md) |
 | `stainlex workspace init` / `status` | Create or show the workspace file | [F2](f02-config-file.md) |
+| `stainlex explain <subject>` | Explain a diagnostic code or a config key | [F4](f04-diagnostics.md), [F2](f02-config-file.md) |
+| `stainlex mcp [--cwd <dir>] [--allow <level>] [--toolsets <slugs>]` | Serve these commands to a coding agent as MCP tools over stdio | [F47](f47-stainlex-mcp.md) |
 | `stainlex studio [--port <n>]` | Start the self-hosted Studio | [F43](f43-studio.md) |
 | `stainlex lsp --stdio` | Start the language server | [F44](f44-language-server.md) |
 
@@ -85,8 +87,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 
 **Out of scope**
 - Publishing from a laptop. Publishing runs in CI ([F39](f39-publishing.md)).
-- A TUI. Stainless's `stl preview` opened one; `stainlex preview` prints a report and links to the
-  Studio for interactive browsing.
+- A TUI. Stainless's `stl preview` opened one; `stainlex preview` prints a report and links to the Studio for interactive browsing.
 
 **Evidence**
 - https://www.stainless.com/docs/quickstart-cli/, retrieved 2026-10-28.
@@ -101,8 +102,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
    *Amended 2026-11-10 (task 503): there is no default output path (D36), so the directory also names an
    `output_path` for each target, in a workspace file; a target without one is refused with
    `missingOutputPath` and exit `2`. See the note at the end of this page.*
-2. A workspace file with `project: acme` and per-target `output_path`s builds into those paths and
-   prints one Note about `project`.
+2. A workspace file with `project: acme` and per-target `output_path`s builds into those paths and prints one Note about `project`.
 3. `stainlex lint --fail-on warning` exits `1` when a Warning is present and `0` with `--fail-on error`.
 4. `stainlex build` run twice produces byte-identical output trees.
 5. `stainlex lint --format json` output validates against the published result schema.
@@ -110,9 +110,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
 **Status** (M0 2026-10-29, M1a 2026-11-01, then `in-progress`; `built` since M5c task 502, 2026-11-11, see the last note on this page; the bullets below read as of M1a to M3). Rulings G*n* are in
 `.superpowers/sdd/m0-generation-plan-v1/progress.md`, R*n* in
 `.superpowers/sdd/m0-foundations-plan-v1/progress.md`.
-- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`,
-  `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec`
-  (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
+- **Built:** `build` and `lint`; in M5c also `lint --fix` and `--watch --format jsonl`; in M1a also `schema [--result]`, `spec --transformed`, `workspace init|status` and `lint --watch` (below). Every other command in the table prints "lands in phase N" and exits `2`. Flags: `--spec` (repeatable), `--allow-remote-refs`, `--config`, `--format pretty|json`, `--fail-on`, `--verbose`,
   `--debug`, `--version`. `--verbose` turns each discovery step and the resolved editions into Notes.
   `yaml` is refused as invalid usage, and `jsonl` outside `lint --watch`.
 - **`workspace init [--spec <p>] [--config <p>] [--output-path <target>=<dir>]…`** writes
@@ -133,7 +131,7 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   repeated `--output-path` is invalid usage.
 - **`workspace status`** prints the workspace discovery finds: workspace file, config, specs,
   targets and `generator_version`, every path relative to the workspace root, and discovery's
-  findings about it (`Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, a misplaced
+  findings about it (`Migration/LeftoverStainlessFile`, `Migration/HostedServiceKey`, a misplaced
   `generator_version`), on stderr under `pretty` (M66). No config is loaded, so
   `diagnostics.ignored` does not apply, and the findings do not change the exit code. Under
   `--format json` it is a document of its own, not the run result: `workspaceFile`, `config`,
@@ -222,8 +220,8 @@ References: [platform workflow](../03-stainless-reference/platform-workflow.md).
   a Fatal prints no document and exits `1` whatever `--fail-on` says. `spec` without `--transformed`
   is invalid usage (exit `2`). A deliberate failure (no config, no spec) is printed on stderr and
   exits with its own code.
-- **Codes `error` can hold:** `configFileNotFound` (`2`), `specFileNotFound` (`2`),
-  `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
+- **Codes `error` can hold:** `configFileNotFound` (`2`), `configFileMoved` (`2`), `revisionConfigNotFound` (`2`),
+  `specFileNotFound` (`2`), `missingOutputPath` (`2`), `outputPathOverlap` (`2`), `outputPathNotOwned` (`2`),
   `missingPackageName` (`1`), `unwritableSdkModel` (`1`, an internal guard since M1a: an unwritable
   shape is the diagnostic `Unsupported/NotYetWritten`),
   `outputWriteFailed` (`1`), `mockServerStart` (`1`), `checkCommandUnavailable` (`1`, since M2a: a
@@ -384,7 +382,7 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 
 **Note, 2026-12-08 (M7 close, after task 520-G): an enabled `go` target needs an output path.** With the Go writer shipped, `build` selects an enabled `targets.go` like any shipped target, so a workspace file with no `targets.go.output_path` stops the whole build with `missingOutputPath` (exit `2`) before anything is written (`TargetBuildService.selectTargets`, `packages/core/src/services/target-build.service.ts`). This is D36's rule, unchanged; what is new is that it now reaches a config that enables Go. F42 stays `built`.
 
-**Note, 2026-12-09 (phase 3 planning, [D130](../06-decisions/decision-log-phase-3.md), proposed): `mcp`.** The table above maps Stainless's own `stl mcp` to "not applicable", because that command reached a hosted service. That stays true of the hosted command, but stainlex now has a local `mcp` command of its own: [F47](f47-stainlex-mcp.md) provides `stainlex mcp [--cwd <dir>]`, an MCP server over stdio that drives the same core as this CLI, with no account and no network. It is planned in phase 3, M11; its command row is added when it is built (M11 task 855).
+**Note, 2026-12-26 (M11 task 855): `mcp` and `explain` are built.** This replaces the planning note of 2026-12-09. `stainlex mcp [--cwd <dir>] [--allow <level>] [--toolsets <slugs>]` serves this page's commands to a coding agent as MCP tools over stdio ([F47](f47-stainlex-mcp.md), [reference](../../docs/cli/commands/mcp.md)). It takes no other global flag (exit `2`), exits `0` when the client closes stdin, and prints no `--format json` document of its own. `stainlex explain <subject>` prints what a diagnostic code or a config key means; its document (`schemaVersion`, `subject`, `kind`, `diagnostic`, `configKey`) is one of those `stainlex schema --result` describes, and an unknown subject exits `2` (`explainSubjectNotFound`). The `stl` table still maps `stl mcp` to "not applicable": that command started the hosted platform's server, and stainlex's own server replaces its use, not its tools.
 
 **Note, 2026-12-14 (release 0.1, task 1156): release 0.1 is built, pending R8.** The CLI is packed as the one bundled `@stainlex/cli` npm package (R-1) by `pnpm pack:cli`, which runs the tarball checks, and `release-tarball.e2e.spec.ts` installs that tarball offline and runs it on Windows. The package gains `stainlex monitor setup` (R-2). Nothing is published yet: the npm publish, at `0.1.0` (R-3), is the maintainer's R8 launch in the [release 0.1 plan](../07-implementation/release-0.1/release-0.1-plan-v1.md). F42 stays `built`.
 
@@ -397,3 +395,5 @@ Acceptance 1 is **already amended** to keep D36: the note of 2026-11-10 (task 50
 **Note, 2026-12-23 (M18 task 1314, C8): a blocked target always exits `1`.** Cause, traced by reproducing SG `08` (exit `2`) and `09` (exit `1`): both runs had Python and Go blocked by `Unsupported/NotYetWritten`; they differed only in the workspace file. `08` mapped no `output_path` for Python, and `TargetBuildService.selectTargets` resolved a path for every enabled target, blocked or not, so it threw `missingOutputPath` (exit `2`) for a target that would never have been written. `09` mapped every target, so the same refusal exited `1`. A blocked target now needs no output path, so the refusal exits `1` in both. An enabled target that will be written and has no path still exits `2`, before anything is written.
 
 **Note, 2026-12-23 (M18 task 1365): `lint --fix` says what it changed.** Each patch the fix applied prints one line before the diagnostics, ``added `readme: {}` (Config/DefaultApplied)``, for every operation kind; `--format json` lists them under `applied` (result schema stays version 7). See [F4 dated notes](f04-diagnostics-notes.md).
+
+**Note, 2026-12-25 (M19 tasks 1501, 1522 to 1524): one config name, importing `init`, result schema v8.** `--config` reads any file, and without it only `stainlex.yml` is found ([F2](f02-config-file.md)). `init` takes `--from`, `--api` and `--allow-dirty`, imports a Stainless, Fern, Speakeasy or Mintlify project, and prints the commands that undo it. `migrate` previews that import, and `migrate --write` applies it. The `init` and `migrate` documents gain `import` and `existingConfig`, so `cliResultSchemaVersion` is `8` (0.3.0 printed `7`).

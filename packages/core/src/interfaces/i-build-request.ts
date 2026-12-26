@@ -2,6 +2,7 @@ import type { FailOnThreshold } from '@stainlex/diagnostics';
 import type { IReviewRequestHost } from '@stainlex/repo';
 
 import type { ICommitMessageSource } from './i-commit-message-source.js';
+import type { IPlannedProject } from './i-planned-project.js';
 
 /**
  * What a front end asks the pipeline to build or lint.
@@ -15,6 +16,11 @@ export interface IBuildRequest {
   specOverrides: readonly string[];
   /** Whether `--verbose` is on, which turns each discovery step that matched into a Note. */
   isVerbose: boolean;
+  /**
+   * Whether this builds a past revision rather than the working tree, so discovery reads the
+   * Stainless names of a pre-migration revision (M19 design §2.2). Set by the diff's side build.
+   */
+  isHistoricalRevision?: boolean;
   /** Whether remote `$ref`s may be fetched. Read by the spec loader. */
   allowRemoteRefs: boolean;
   /** The lowest severity that fails the run (`--fail-on`). */
@@ -25,6 +31,11 @@ export interface IBuildRequest {
    * the write-targets stage only; `lint` and every other command pass `false`.
    */
   isTestStepSkipped: boolean;
+  /**
+   * Whether a target that is part of the user's own project is not checked, as `stainlex docs` asks: see
+   * `ITargetBuildInputs.isProjectCheckSkipped`. Absent is `false`.
+   */
+  isProjectCheckSkipped?: boolean;
   /**
    * Whether `build --offline` is on: each target's check environment (Python's uv venv and pinned
    * pyright) is taken only from the user cache, nothing is installed, and a cold one fails the target
@@ -39,6 +50,12 @@ export interface IBuildRequest {
    * task 1313). Absent is off, as for `lint` and every other command.
    */
   isSkippingUnsupported?: boolean;
+  /**
+   * A planned project to read in place of discovering one and loading its config, so `migrate` can
+   * lint an import before it is written (M19 design §3.2). Absent, the files on disk are read. Set
+   * only for `lint`-stage runs, which write nothing.
+   */
+  plannedProject?: IPlannedProject;
   /**
    * A directory every enabled target is written under, as `<scratchOutputRoot>/<target>`, instead of
    * its workspace output path; absent for a run that writes where the workspace says. Set only by

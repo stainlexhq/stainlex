@@ -1,0 +1,15 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+# Bodies that are JSON but not `application/json`, which a server can refuse with 415 (R-F).
+resources:
+  articles:
+    models: { article: Article }
+    default_request_options:
+      headers: { X-Articles: '1' }
+    methods:
+      create: post /articles
+      update: patch /articles/{article_id}
+      replace: put /articles/{article_id}
+targets:
+  typescript: { package_name: conformance-json-media-types }

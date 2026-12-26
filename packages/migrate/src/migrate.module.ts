@@ -1,4 +1,4 @@
-import { KeyPathService, type IConfigModule } from '@stainlex/config';
+import { type IConfigModule, KeyPathService, StainlessFileScanService } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -42,6 +42,8 @@ import { ExportCheckService } from './services/export-check.service.js';
 import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
+import { PreMigrationConfigService } from './services/pre-migration-config.service.js';
+import { StainlessConfigDerivationService } from './services/stainless-config-derivation.service.js';
 import { ParityRunnerService } from './services/parity-runner.service.js';
 import { WireComparisonService } from './services/wire-comparison.service.js';
 import { WireRecordingService } from './services/wire-recording.service.js';
@@ -81,7 +83,7 @@ export function createMigrateModule(
   const migrationReportService = new MigrationReportService(new FailOnPolicyService());
   return {
     adoptionDatePairingService,
-    adoptionInputPinningService: new AdoptionInputPinningService({ adoptionDatePairingService }),
+    adoptionInputPinningService: createPinningService(exportCheckParts, adoptionDatePairingService),
     adoptionLayoutService: new AdoptionLayoutService({ gitRepositoryService }),
     adoptionPreconditionService: new AdoptionPreconditionService({ gitRepositoryService }),
     adoptionReleaseStateService: new AdoptionReleaseStateService({
@@ -116,9 +118,32 @@ export function createMigrateModule(
       { honouredLocalKeys, renames: migrationRenames, extensionCatalogue, honouredExtensions },
     ),
     migrationReportService,
-    migrationRewriteService: new MigrationRewriteService(new YamlEditService()),
     parityRunnerService,
   };
+}
+
+/**
+ * Wires `adopt`'s input pinning ladder, whose rung 2 derives a migrated config again from the bytes
+ * git holds (M19 design §4.6).
+ *
+ * @param exportCheckParts - the git service those bytes are read through.
+ * @param adoptionDatePairingService - runs rung 4.
+ * @returns the service.
+ */
+function createPinningService(
+  exportCheckParts: IExportCheckParts,
+  adoptionDatePairingService: AdoptionDatePairingService,
+): AdoptionInputPinningService {
+  return new AdoptionInputPinningService({
+    adoptionDatePairingService,
+    preMigrationConfigService: new PreMigrationConfigService(
+      exportCheckParts.gitRepositoryService,
+      new StainlessConfigDerivationService(
+        new MigrationRewriteService(new YamlEditService()),
+        new StainlessFileScanService(),
+      ),
+    ),
+  });
 }
 
 /**

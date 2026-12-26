@@ -6,7 +6,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
+import { StainlessFileScanService } from '@stainlex/config';
 import { GitRepositoryService } from '@stainlex/repo';
+import { YamlEditService } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
@@ -19,6 +21,9 @@ import { AdoptionDatePairingService } from './adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
+import { MigrationRewriteService } from './migration-rewrite.service.js';
+import { PreMigrationConfigService } from './pre-migration-config.service.js';
+import { StainlessConfigDerivationService } from './stainless-config-derivation.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const referenceCache = join(repositoryRoot, 'test', 'reference', '.cache');
@@ -27,7 +32,17 @@ const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-adoption-input-pin
 const gitRepositoryService = new GitRepositoryService(new SpawnProcessRunner(), gitExecutable);
 const layoutService = new AdoptionLayoutService({ gitRepositoryService });
 const datePairingService = new AdoptionDatePairingService({ gitRepositoryService });
-const service = new AdoptionInputPinningService({ adoptionDatePairingService: datePairingService });
+const stainlessConfigDerivationService = new StainlessConfigDerivationService(
+  new MigrationRewriteService(new YamlEditService()),
+  new StainlessFileScanService(),
+);
+const service = new AdoptionInputPinningService({
+  adoptionDatePairingService: datePairingService,
+  preMigrationConfigService: new PreMigrationConfigService(
+    gitRepositoryService,
+    stainlessConfigDerivationService,
+  ),
+});
 
 /** The committer seconds of the generated commit before G0, and of G0, in the date-paired fixtures. */
 const previousGeneratedSeconds = 1_760_000_000;
@@ -101,10 +116,16 @@ function readCached(path: string): Buffer {
  * is the one `stainlex lint` reports for the same pair (isaacus 5, kernel/hypeman ebac6953 53, both
  * with no `Endpoint/NotConfigured`), passed in because the SDK model is the pipeline's to build.
  */
-function measure(config: Uint8Array, spec: Uint8Array, count: number): IAdoptionInputCandidate {
+function measure(
+  config: Uint8Array,
+  spec: Uint8Array,
+  count: number,
+  configPath = '/pinning/not-on-disk/stainless.yml',
+): IAdoptionInputCandidate {
   const blobIds = gitRepositoryService.pathHistory;
   return {
     origin: '--spec and --config',
+    configPath,
     configMd5: createHash('md5').update(config).digest('hex'),
     specMd5: createHash('md5').update(spec).digest('hex'),
     specSha256: createHash('sha256').update(spec).digest('hex'),
@@ -124,6 +145,31 @@ function buildRepository(name: string, stats: string, layout: 'hashesPresent' | 
   ]);
   commitAt(workingPath, generatedTipSeconds, [['.stats.yml', stats]]);
   return workingPath;
+}
+
+/**
+ * Builds a config working tree as `init` leaves it: the isaacus `stainless.yml` committed, then
+ * moved with `git mv` to `stainlex.yml` and rewritten as the Stainless import derives it, the
+ * rename committed when asked.
+ *
+ * @returns the path of `stainlex.yml`, and its bytes.
+ */
+function migrateConfigRepository(name: string, isCommitted: boolean): readonly [string, Buffer] {
+  const path = join(scratchDirectory, name);
+  mkdirSync(path);
+  git(path, previousGeneratedSeconds, 'init', '--quiet', '--initial-branch=main');
+  commitAt(path, previousGeneratedSeconds, [['stainless.yml', isaacusConfig]]);
+  git(path, previousGeneratedSeconds, 'mv', 'stainless.yml', 'stainlex.yml');
+  const derived = stainlessConfigDerivationService.deriveText(
+    'stainless.yml',
+    isaacusConfig.toString('utf8'),
+    new DiagnosticCollector(diagnosticCatalogue),
+  );
+  writeFileSync(join(path, 'stainlex.yml'), derived);
+  if (isCommitted) {
+    commitAt(path, generatedTipSeconds, []);
+  }
+  return [join(path, 'stainlex.yml'), Buffer.from(derived)];
 }
 
 /** Builds a config repository whose workspace file names the config and spec, with commits at the given times. */
@@ -231,6 +277,57 @@ describe('AdoptionInputPinningService', () => {
     expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.failed);
     expect(codesOf(run)).toEqual(['Adoption/InputHashMismatch']);
     expect(run.diagnostics[0]?.message).toContain('config_hash 9040e7359f066240ad536041fb2c5185');
+  });
+
+  it.each([
+    ['uncommitted', false, 'stainless.yml at HEAD'],
+    ['committed', true, 'stainless.yml at '],
+  ])(
+    'pins rung 2 through the pre-migration bytes in git (%s)',
+    async (name, isCommitted, source) => {
+      const [configPath, migrated] = migrateConfigRepository(`migrated-${name}`, isCommitted);
+      const run = await pin({
+        repositoryPath: isaacusRepository,
+        candidate: measure(migrated, isaacusSpec, 5, configPath),
+        configRepositoryPath: null,
+      });
+
+      expect(run.pinning.isPinned).toBe(true);
+      expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.pinned);
+      expect(run.pinning.rungs[1]?.detail).toContain(
+        `config_hash is the pre-migration config's, ${source}`,
+      );
+      expect(codesOf(run)).toEqual([]);
+    },
+  );
+
+  it('pins rung 2 through git when the migrated config is checked out with CRLF', async () => {
+    const [configPath, migrated] = migrateConfigRepository('migrated-crlf', true);
+    const checkedOut = Buffer.from(migrated.toString('utf8').replaceAll('\n', '\r\n'));
+    writeFileSync(configPath, checkedOut);
+    const run = await pin({
+      repositoryPath: isaacusRepository,
+      candidate: measure(checkedOut, isaacusSpec, 5, configPath),
+      configRepositoryPath: null,
+    });
+
+    expect(run.pinning.isPinned).toBe(true);
+    expect(codesOf(run)).toEqual([]);
+  });
+
+  it('does not pin through git a candidate edited after the migration', async () => {
+    const [configPath, migrated] = migrateConfigRepository('migrated-edited', true);
+    const edited = Buffer.concat([migrated, Buffer.from('# edited after init\n')]);
+    writeFileSync(configPath, edited);
+    const run = await pin({
+      repositoryPath: isaacusRepository,
+      candidate: measure(edited, isaacusSpec, 5, configPath),
+      configRepositoryPath: null,
+    });
+
+    expect(run.pinning.isPinned).toBe(false);
+    expect(outcomeOf(run, 2)).toBe(AdoptionRungOutcome.failed);
+    expect(codesOf(run)).toEqual(['Adoption/InputHashMismatch']);
   });
 
   it('pins hypeman although its URL SHA-256 differs', async () => {

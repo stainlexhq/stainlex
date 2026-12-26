@@ -1,6 +1,8 @@
+import type { IOwnedTargetOutput } from './i-owned-target-output.js';
+
 /**
  * One target the build wrote: its lint and test steps passed, or it declares none, and its files
- * replaced its output path.
+ * replaced its output path. Under `writtenFailedTargets` its check failed after that.
  */
 export interface IWrittenTarget {
   /** The target name, for example `typescript`. */
@@ -24,6 +26,11 @@ export interface IWrittenTarget {
    * none.
    */
   uncheckedReason: string | null;
+  /**
+   * What it wrote into the user's own tree, for a target with owned paths, so the generated commit
+   * protects the scaffold (M20 task 1543); `null` for an SDK target.
+   */
+  ownedOutput: IOwnedTargetOutput | null;
   /**
    * Under `--integrate`, the branch its build was committed onto: `generated`, or `codegen/<B>`
    * under `--config-branch` (569-W). Absent for a target written to its output path.

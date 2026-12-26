@@ -7,7 +7,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { pypiRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
 import {
   createWriterKitModule,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -23,12 +23,16 @@ import { EnvService } from './env.service.js';
 import { TargetCheckService } from './target-check.service.js';
 
 /** A Python and a TypeScript writer that each write one source file: the wiring is keyed by target. */
-const stubWriters: readonly ITargetWriter[] = ['typescript', 'python'].map((target) => ({
+const stubWriters: readonly ISdkTargetWriter[] = ['typescript', 'python'].map((target) => ({
   target,
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
+  ownedPaths: null,
+  isSdkJsonNeeded: () => false,
   languageProfile: createStubLanguageProfile(target),
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([{ path: `client.${target}`, content: 'stub\n' }]),
@@ -57,6 +61,8 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
         generatorVersion: '0.0.0-test',
         specPointerService: new SpecPointerService(),
         checkEnvironmentListener: silentCheckEnvironmentListener,
+        clock: { now: () => new Date(0) },
+        snippetSources: [],
       },
       new ChildProcessService(new EnvService(), 1_000),
     );
@@ -70,10 +76,18 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
       model: {
         ...acmeInputs.model,
         targetPackages: [
-          { target: 'typescript', packageName: 'acme', registries: [] },
+          {
+            target: 'typescript',
+            packageName: 'acme',
+            directory: '.',
+            releaseAssetPattern: null,
+            registries: [],
+          },
           {
             target: 'python',
             packageName: 'acme',
+            directory: '.',
+            releaseAssetPattern: null,
             registries: [
               {
                 registry: pypiRegistry,
@@ -85,6 +99,7 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
         ],
       },
       enabledTargets: ['typescript', 'python'],
+      configuredTargets: ['typescript', 'python'],
       targetOutputPaths: ['typescript', 'python'].map((target) => ({
         target,
         outputPath: join(temporaryRoot, target),

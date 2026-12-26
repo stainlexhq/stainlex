@@ -19,7 +19,15 @@ const scriptPath = 'bin/publish-pypi';
 function publishing(registries: readonly IRegistryPublishingModel[]): ISdkModel {
   return {
     ...acmeModel,
-    targetPackages: [{ target: 'python', packageName: 'acme', registries }],
+    targetPackages: [
+      {
+        target: 'python',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries,
+      },
+    ],
   };
 }
 

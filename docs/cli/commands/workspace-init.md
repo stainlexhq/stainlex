@@ -1,15 +1,15 @@
 ---
 title: stainlex workspace init
-description: "Write .stainless/workspace.json in the current directory; never overwrites."
+description: "Write .stainlex/workspace.json in the current directory; never overwrites."
 order: 4
 group: Migrate
 ---
 
 # stainlex workspace init
 
-Writes `.stainless/workspace.json` in the current directory. It never overwrites an existing file. Use it to pin the spec, the config and the output path of each target.
-
 <!-- generated:start -->
+Writes `.stainlex/workspace.json` in the current directory. It never overwrites an existing file. Use it to pin the spec, the config and the output path of each target.
+
 **Usage**
 
 ```sh
@@ -25,6 +25,8 @@ stainlex workspace init [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `workspace_init` tool of [`stainlex mcp`](mcp.md), served with `--allow write`.
 <!-- generated:end -->
 
 ## Rules
@@ -43,9 +45,9 @@ $ stainlex workspace init --output-path typescript=sdks/ts
 ```
 
 ```text
-Wrote .stainless/workspace.json.
-Workspace file: .stainless/workspace.json
-Config: stainless.yml
+Wrote .stainlex/workspace.json.
+Workspace file: .stainlex/workspace.json
+Config: stainlex.yml
 Specs: openapi.yml
 Targets: typescript -> sdks/ts
 Generator version: not pinned
@@ -58,7 +60,7 @@ $ stainlex workspace init
 ```
 
 ```text
-error: A workspace file already exists at .stainless/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.
+error: A workspace file already exists at .stainlex/workspace.json, and workspace init never overwrites one. Edit it, or delete it and run workspace init again.
 ```
 
 **Give a malformed output path**

@@ -43,11 +43,17 @@ export class PostmanCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     const postman = program
       .command('postman')
-      .description('Generate a Postman collection from your SDK and push it to Postman.');
+      .summary('Generate a Postman collection from your SDK and push it to Postman.')
+      .description(
+        'Generate a Postman collection from your SDK and push it to Postman. Run `stainlex postman setup` once first: it installs the pinned converter the collection is built with.',
+      );
     postman
       .command('setup')
-      .description(
+      .summary(
         'Install the pinned Postman converter into the stainlex cache, so postman generate works offline.',
+      )
+      .description(
+        'Install the pinned Postman converter, `openapi-to-postmanv2` 6.4.6, into the stainlex cache. Do this once. Generating a collection then works offline.',
       )
       .action(async (_options, command: Command) => {
         const { format } = command.optsWithGlobals<ICliOptions>();
@@ -70,8 +76,11 @@ export class PostmanCommandService {
   private addGenerateCommand(postman: Command, commandRun: ICommandRun): void {
     postman
       .command('generate')
-      .description(
+      .summary(
         'Write the Postman collection and its environment files from your SDK and spec, offline.',
+      )
+      .description(
+        "Write a Postman collection shaped like your SDK: one folder per resource, each request named by its method path, such as `cards.transactions.list`. Beside it, write one environment file per SDK environment. Use it to give your API's users a collection that matches the SDK. Run `stainlex postman setup` once first.",
       )
       .option(
         '--out <dir>',

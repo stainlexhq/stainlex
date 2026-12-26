@@ -9,9 +9,14 @@ import {
   resolveOwnedExtensionTier,
 } from '../constants/not-yet-honoured-tiers.constant.js';
 import { targetDependencies } from '../constants/target-dependencies.constant.js';
+import {
+  toNotYetHonouredFinding,
+  toOpenApiTargetMissingFinding,
+} from '../constants/unhonoured-key-findings.constant.js';
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IKeyOwnershipEntry } from '../interfaces/i-key-ownership-entry.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
+import type { IUnhonouredKeyFinding } from '../interfaces/i-unhonoured-key-finding.js';
 import type { IUnhonouredKeyReportRequest } from '../interfaces/i-unhonoured-key-report-request.js';
 import type { IUnhonouredKeyReportScope } from '../interfaces/i-unhonoured-key-report-scope.js';
 import type { IUnhonouredKeyRules } from '../interfaces/i-unhonoured-key-rules.js';
@@ -21,6 +26,9 @@ import type { KeyPathService } from './key-path.service.js';
 /** What an undocumented key fails to be, completing `Config/UndocumentedKey`'s sentence. */
 const unknownConfigKeySubject = 'a documented Stainless config key';
 const unknownTargetSubject = 'a known Stainless target';
+
+/** The target that writes the published OpenAPI spec (F32). */
+const openapiTarget = 'openapi';
 
 /**
  * Makes sure no config key is silently dropped (P1): every key stainlex does not honour, and every
@@ -39,7 +47,9 @@ const unknownTargetSubject = 'a known Stainless target';
  * 3. A documented key that is not honoured raises `Config/NotYetHonoured`, unless it is set to the
  *    documented default its report waits for (`documentedDefaultKeys`). F2's tiers set the
  *    severity, in order: a key of a target with no writer is a Warning (the target is skipped); a
- *    key that changes the published OpenAPI spec, not the SDK, is a Note (`publishedSpecKeys`, F36);
+ *    key that changes the published OpenAPI spec, not the SDK (`publishedSpecKeys`, F36) is honoured
+ *    when the `openapi` target is generated, else a Note, which is `Docs/OpenApiTargetMissing` when
+ *    that target is not enabled (M20 task 1547);
  *    a key whose effect Stainless never documented is a Warning (D22); a key that would change a
  *    generated target's output is an Error (P2); anything else is a Note. The walk continues into
  *    its documented keys, but a descendant is reported only when no reported ancestor already
@@ -218,11 +228,8 @@ export class UnhonouredKeyReportService {
    * key as its `typescript` twin, OD-53).
    */
   private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
-    return this.rules.honouredKeys.some(
-      (keyPattern) =>
-        this.keyPathService.matches(keyPattern, tokens) ||
-        this.keyPathService.matches(keyPattern, documentedTokens),
-    );
+    const { honouredKeys } = this.rules;
+    return this.matchesAny(honouredKeys, tokens) || this.matchesAny(honouredKeys, documentedTokens);
   }
 
   /**
@@ -240,10 +247,13 @@ export class UnhonouredKeyReportService {
     );
   }
 
-  /** Tells whether a key is a container above an honoured key. */
+  /** Tells whether a key is a container above an honoured key, and not one that is reported all the same. */
   private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
-    return this.rules.honouredKeys.some((keyPattern) =>
-      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+    return (
+      !this.matchesAny(this.rules.partlyHonouredKeys, documentedTokens) &&
+      this.rules.honouredKeys.some((keyPattern) =>
+        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+      )
     );
   }
 
@@ -276,6 +286,7 @@ export class UnhonouredKeyReportService {
   ): void {
     if (
       this.isInUnshippedTarget(tokens, scope) ||
+      this.isHonouredByOpenApiTarget(tokens, scope) ||
       this.isSetToDocumentedDefault(keyPath, tokens, scope.document)
     ) {
       return;
@@ -291,14 +302,27 @@ export class UnhonouredKeyReportService {
       return;
     }
     scope.reportedBlocks.push({ tokens, feature: owner.feature, severity: outcome.severity });
-    scope.collector.add(
-      this.buildDiagnostic(scope.document, keyPath, {
-        code: 'Config/NotYetHonoured',
-        severity: outcome.severity,
-        message: `${keyPath} is not honoured yet; ${outcome.reason}.`,
-        fix: null,
-        detail: `Owner: ${owner.feature}, phase ${owner.phase}.`,
-      }),
+    const isOpenApiTargetMissing =
+      this.matchesAny(this.rules.publishedSpecKeys, tokens) &&
+      !scope.enabledTargets.includes(openapiTarget);
+    const finding = isOpenApiTargetMissing
+      ? toOpenApiTargetMissingFinding(keyPath, outcome)
+      : toNotYetHonouredFinding(keyPath, owner, outcome);
+    scope.collector.add(this.buildDiagnostic(scope.document, keyPath, finding));
+  }
+
+  /**
+   * Tells whether a key that changes the published spec is honoured, because this config generates
+   * the `openapi` target that writes that spec (F32, F36).
+   */
+  private isHonouredByOpenApiTarget(
+    tokens: readonly string[],
+    scope: IUnhonouredKeyReportScope,
+  ): boolean {
+    return (
+      this.matchesAny(this.rules.publishedSpecKeys, tokens) &&
+      scope.enabledTargets.includes(openapiTarget) &&
+      scope.shippedTargets.includes(openapiTarget)
     );
   }
 
@@ -404,7 +428,7 @@ export class UnhonouredKeyReportService {
   private buildDiagnostic(
     document: IConfigDocument,
     keyPath: string,
-    finding: Pick<IDiagnostic, 'code' | 'severity' | 'message' | 'fix' | 'detail'>,
+    finding: IUnhonouredKeyFinding,
   ): IDiagnostic {
     const [section, targetName] = this.keyPathService.parse(keyPath);
     return {

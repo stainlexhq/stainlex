@@ -265,11 +265,11 @@ describe('TypeScriptLanguageProfile', () => {
   beforeAll(async () => {
     readmeModel = await buildModel(
       join(fixturesDirectory, 'readme/openapi.yml'),
-      join(fixturesDirectory, 'readme/stainless.yml'),
+      join(fixturesDirectory, 'readme/stainlex.yml'),
     );
     acmeModel = await buildModel(
       join(fixturesDirectory, 'acme/m1/openapi/models.yaml'),
-      join(fixturesDirectory, 'acme/m1/stainless.yml'),
+      join(fixturesDirectory, 'acme/m1/stainlex.yml'),
     );
     const specPath = join(temporaryDirectory, 'openapi.yml');
     const configPath = join(temporaryDirectory, 'stainless.yml');
@@ -354,5 +354,15 @@ describe('TypeScriptLanguageProfile', () => {
       typeScriptNamingService.toPageAliasName('Card', 'page', readmeModel.casing),
     );
     expect(pageAliasName).toBe('CardsPage');
+  });
+
+  it('says which guessed names an SDK can have (review I6, M4)', () => {
+    expect(languageProfile.isClientNameWritable('Accounts API')).toBe(true);
+    expect(languageProfile.isClientNameWritable('123 Go!')).toBe(false);
+    expect(languageProfile.isClientNameWritable('日本語')).toBe(false);
+    expect(languageProfile.isClientNameWritable('Array')).toBe(false);
+    expect(languageProfile.isPackageNameWritable('accounts')).toBe(true);
+    expect(languageProfile.isPackageNameWritable('')).toBe(false);
+    expect(languageProfile.isPackageNameWritable('events')).toBe(false);
   });
 });

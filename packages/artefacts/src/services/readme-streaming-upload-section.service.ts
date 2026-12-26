@@ -1,5 +1,10 @@
 import { hasStreamingMethod } from '@stainlex/sdk-model';
-import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
+import {
+  type ClientConstructionRenderService,
+  type ILanguageProfile,
+  type MethodCallRenderService,
+  ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import {
   defaultReadmeUploadPath,
@@ -10,7 +15,6 @@ import type {
   ReadmeSectionBuilders,
 } from '../interfaces/i-readme-section-builders.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
-import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
 
 /** The variable the streaming example assigns the stream to when the slot's `assign_to` names none. */
@@ -22,7 +26,7 @@ const defaultStreamName = 'stream';
  *
  * @remarks
  * - Each writes a value the example's `params` cannot hold, as source text through
- *   `ReadmeExampleCallService`: a dual-mode method's discriminator as `stream: true`, read from the
+ *   `MethodCallRenderService`: a dual-mode method's discriminator as `stream: true`, read from the
  *   method's streaming model, and the file, read from `file_param` and `file_path`.
  * - The wording is stainlex's own (OD-63 point 2), UNCONFIRMED against Stainless's README (D38).
  * - The `streaming` slot's `assign_to` names the stream variable (`const <name> = await …`, then
@@ -33,12 +37,14 @@ const defaultStreamName = 'stream';
 export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the fences, the client construction and the calls.
-   * @param readmeExampleCallService - renders a slot's call with the values a section writes.
+   * @param methodCallRenderService - renders a slot's call with the values a section writes.
+   * @param clientConstructionRenderService - writes the client's construction.
    * @param languageProfile - the target's profile, which says how each method streams in it.
    */
   constructor(
     private readonly readmeSnippetService: ReadmeSnippetService,
-    private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly methodCallRenderService: MethodCallRenderService,
+    private readonly clientConstructionRenderService: ClientConstructionRenderService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
 
@@ -74,9 +80,10 @@ export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource
     if (slotCall !== null && streaming !== null) {
       const { paramDiscriminator } = streaming;
       const streamName = slotCall.example.assignTo ?? defaultStreamName;
-      const call = this.readmeExampleCallService.build(
+      const call = this.methodCallRenderService.build(
         model,
         slotCall.example,
+        slotCall.example.params,
         paramDiscriminator === null ? {} : { [paramDiscriminator]: 'true' },
       );
       lines.push(
@@ -106,12 +113,14 @@ export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource
       return null;
     }
     const { model, packageName } = context;
-    const path = this.readmeExampleCallService.toLiteral(
+    const path = this.methodCallRenderService.toLiteral(
       slotCall.example.filePath ?? defaultReadmeUploadPath,
     );
     const renderUpload = (fileCode: string): string =>
       this.readmeSnippetService.renderCall(
-        this.readmeExampleCallService.build(model, slotCall.example, { [fileParam]: fileCode }),
+        this.methodCallRenderService.build(model, slotCall.example, slotCall.example.params, {
+          [fileParam]: fileCode,
+        }),
       );
     return [
       '## File uploads',
@@ -120,7 +129,7 @@ export class ReadmeStreamingUploadSectionService implements IReadmeSectionSource
         "import fs from 'fs';",
         `import ${model.client.className}, { toFile } from '${packageName}';`,
         '',
-        this.readmeSnippetService.buildClientConstruction(model, []),
+        this.clientConstructionRenderService.build(model, []),
         '',
         "// A file on disk, read with Node's fs:",
         `await ${renderUpload(`fs.createReadStream(${path})`)};`,

@@ -4,6 +4,11 @@
  * `writer-kit`, checks a header name the SDK model carries against the same pattern.
  */
 export { headerNamePattern } from '@stainlex/config';
+/**
+ * Plain JSON data, owned by `@stainlex/config`. Re-exported for the same reason: the OpenAPI target
+ * reads the documents of `IOpenApiPublicationModel` (F32).
+ */
+export { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 export {
   mockServerBaseUrl,
   mockServerHost,
@@ -13,7 +18,10 @@ export {
 export { toPropertySnakeName } from './constants/property-snake-name.constant.js';
 export { defaultInitialisms } from './constants/default-initialisms.constant.js';
 export { defaultLicenseName } from './constants/default-license-name.constant.js';
-export { sharedResourceName } from './constants/reserved-resource-names.constant.js';
+export {
+  clientResourceName,
+  sharedResourceName,
+} from './constants/reserved-resource-names.constant.js';
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
@@ -21,6 +29,10 @@ export {
   jsonMediaType,
   toMediaTypeEssence,
 } from './constants/openapi.constant.js';
+export {
+  resolveNamedJsonMediaType,
+  toAcceptMediaType,
+} from './constants/media-type-encoding.constant.js';
 export {
   isHeaderSentByMethod,
   isParameterFilledBySdk,
@@ -37,6 +49,7 @@ export {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from './constants/whole-body-placement.constant.js';
+export { listComposedBodyFieldNames } from './constants/composed-body.constant.js';
 export { noValueConstraints } from './constants/no-value-constraints.constant.js';
 export { mergeStrictestConstraints } from './constants/value-constraint-merge.constant.js';
 export { listNamedModels, listPartTypes } from './constants/model-reach.constant.js';
@@ -45,8 +58,15 @@ export {
   type OptionTransportKey,
   optionTransportLocationByKey,
 } from './constants/option-transport-keys.constant.js';
+export {
+  findRootPackageName,
+  mcpServerPackageDirectory,
+  mcpServerPublishDirectory,
+  rootPackageDirectory,
+} from './constants/target-package-directory.constant.js';
 export { ArrayFormat } from './enums/array-format.enum.js';
 export { BrowserState } from './enums/browser-state.enum.js';
+export { CliOutputFormat } from './enums/cli-output-format.enum.js';
 export { RegistryAuthMethod } from './enums/registry-auth-method.enum.js';
 export { HttpMethod } from './enums/http-method.enum.js';
 export { ModelWireUse } from './enums/model-wire-use.enum.js';
@@ -75,6 +95,8 @@ export type { ClientOptionValue, IClientOptionModel } from './interfaces/i-clien
 export type { IConstantTypeReference } from './interfaces/i-constant-type-reference.js';
 export type { ICustomCasingModel } from './interfaces/i-custom-casing-model.js';
 export type { IDeprecationModel } from './interfaces/i-deprecation-model.js';
+export type { IDocumentedSchema } from './interfaces/i-documented-schema.js';
+export type { IDocumentedSchemas } from './interfaces/i-documented-schemas.js';
 export type { IEnumMemberModel } from './interfaces/i-enum-member-model.js';
 export type { IEnumTypeReference } from './interfaces/i-enum-type-reference.js';
 export type { IEnvironmentModel } from './interfaces/i-environment-model.js';
@@ -117,6 +139,25 @@ export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
 export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
+export type { ICliGoSdkDependencyModel } from './interfaces/i-cli-go-sdk-dependency-model.js';
+export type { ICliHomebrewModel } from './interfaces/i-cli-homebrew-model.js';
+export type { ICliPublishingModel } from './interfaces/i-cli-publishing-model.js';
+export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
+export type { IOpenApiCodeSampleLanguageModel } from './interfaces/i-openapi-code-sample-language-model.js';
+export type { IOpenApiCodeSampleModel } from './interfaces/i-openapi-code-sample-model.js';
+export type { IOpenApiExactNumberModel } from './interfaces/i-openapi-exact-number-model.js';
+export type { IOpenApiPublicationModel } from './interfaces/i-openapi-publication-model.js';
+export type { IOpenApiPublishedFileModel } from './interfaces/i-openapi-published-file-model.js';
+export type { IOpenApiSourceDocumentModel } from './interfaces/i-openapi-source-document-model.js';
+export type { IMethodCliModel } from './interfaces/i-method-cli-model.js';
+export type { IMcpCodePermissionsModel } from './interfaces/i-mcp-code-permissions-model.js';
+export type { IMcpExposureModel } from './interfaces/i-mcp-exposure-model.js';
+export type { IMcpResourceExposureModel } from './interfaces/i-mcp-resource-exposure-model.js';
+export type { IMcpDockerPublishingModel } from './interfaces/i-mcp-docker-publishing-model.js';
+export type { IMcpOAuthAuthorizationFlowModel } from './interfaces/i-mcp-oauth-authorization-flow-model.js';
+export type { IMcpOAuthResourceMetadataModel } from './interfaces/i-mcp-oauth-resource-metadata-model.js';
+export type { IMcpServerModel } from './interfaces/i-mcp-server-model.js';
+export type { ITypeScriptTargetModel } from './interfaces/i-typescript-target-model.js';
 export type { ITargetQueryDefaultModel } from './interfaces/i-target-query-default-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { IRegistryPublishingModel } from './interfaces/i-registry-publishing-model.js';
@@ -148,6 +189,10 @@ export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
 export type { ISdkModelDiff } from './interfaces/i-sdk-model-diff.js';
 export { extensionCatalogue } from './constants/extension-catalogue.constant.js';
 export { honouredExtensions } from './constants/honoured-extensions.constant.js';
-export { npmRegistry, pypiRegistry } from './constants/package-registries.constant.js';
+export {
+  goreleaserRegistry,
+  npmRegistry,
+  pypiRegistry,
+} from './constants/package-registries.constant.js';
 export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
 export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

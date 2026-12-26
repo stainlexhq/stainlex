@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** A `200` response of one object schema. */
@@ -238,7 +238,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
     const { shapes } = goWriter.inspect(await buildModel(edit(listsConfig)));
 
     expect(shapes.filter((shape) => shape.description.includes('pagination'))).toEqual([
-      expect.objectContaining({ owner: 'phase 3, re-check on new evidence', description }),
+      expect.objectContaining({ owner: 'phase 4, re-check on new evidence', description }),
     ]);
   });
 
@@ -296,7 +296,7 @@ describe('v1 pagination (M5 task 464-P)', () => {
 
     expect(shapes.filter((shape) => shape.description.includes('pagination'))).toEqual([
       expect.objectContaining({
-        owner: 'phase 3, re-check on new evidence',
+        owner: 'phase 4, re-check on new evidence',
         description:
           "method cards.list: pagination scheme cursor_page on v1, a cursor_id page in a form no pinned v1 Go SDK shows whole (v1 writes L's forward cursor_id page (L:pagination.go:14-121@008aeaf), K's next-cursor pages (K:pagination.go:13-133, 255-354@4b86a0d) and an offset page with a total)",
       }),

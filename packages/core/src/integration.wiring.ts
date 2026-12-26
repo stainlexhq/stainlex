@@ -1,4 +1,9 @@
 import {
+  GoModuleFilesService,
+  ReleaseJsonService,
+  ReleaseManifestService,
+} from '@stainlex/release';
+import {
   ConfigBranchService,
   ConflictResolutionService,
   ConflictReviewService,
@@ -14,13 +19,20 @@ import {
   MergeChainService,
   mergeGrammarSources,
   ProductionCloneService,
+  UserScaffoldService,
 } from '@stainlex/repo';
+import { targetDependencies } from '@stainlex/config';
+import { ModulePathService } from '@stainlex/target-go/naming';
 
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
+import { DependencyTargetService } from './services/dependency-target.service.js';
+import { DependencyReleaseService } from './services/dependency-release.service.js';
 import { EnvService } from './services/env.service.js';
 import { IntegratedTreeCheckService } from './services/integrated-tree-check.service.js';
 import { IntegrationService } from './services/integration.service.js';
+import { ScaffoldCommitService } from './services/scaffold-commit.service.js';
+import { ScaffoldReportService } from './services/scaffold-report.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
 /**
@@ -59,6 +71,14 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
   });
   return new IntegrationService({
+    dependencyReleaseService: new DependencyReleaseService({
+      gitBranchService,
+      history: gitRepositoryService.history,
+      modulePathService: new ModulePathService(),
+      goModuleFilesService: new GoModuleFilesService(),
+      releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
+    }),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
       gitRepositoryService,
@@ -67,6 +87,10 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     generatedCommitService: new GeneratedCommitService(
       gitRepositoryService,
       generatedBranchService,
+    ),
+    scaffoldCommitService: new ScaffoldCommitService(
+      new UserScaffoldService(gitRepositoryService),
+      new ScaffoldReportService(),
     ),
     createIntegrationChainService: (reviewHost?: IReviewRequestHost) =>
       new IntegrationChainService(

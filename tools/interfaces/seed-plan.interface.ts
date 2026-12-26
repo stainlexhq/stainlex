@@ -30,6 +30,62 @@ export interface ISeedPlan {
   readonly buildCommand: ISeedCommand;
   /** Installs the SDK's dependencies with its own bootstrap, online. */
   readonly installCommand: ISeedCommand;
+  /** The directory outside the repository where the MCP server's dependencies are installed. */
+  readonly mcpServerPath: string;
+  /** The `package.json` written there, from `mcpServerDependencies`. */
+  readonly mcpServerPackageJson: string;
+  /** The committed lockfile the MCP server's install is frozen against. */
+  readonly mcpServerLockfile: string;
+  /** Installs the MCP server's dependencies, online. */
+  readonly mcpServerInstallCommand: ISeedCommand;
+}
+
+/** One dependency of a pnpm lockfile importer: the range it was resolved from and what it resolved to. */
+export interface IPnpmLockedDependency {
+  /** The range in the manifest, such as `1.32.3`. */
+  readonly specifier: string;
+  /** The resolved version, with any peer suffix. */
+  readonly version: string;
+}
+
+/** One importer of a pnpm lockfile: a manifest and its locked dependencies. */
+export interface IPnpmLockImporter {
+  /** The locked dependencies by package name. */
+  readonly dependencies: Readonly<Record<string, IPnpmLockedDependency>>;
+  /** The locked development dependencies by package name, when there are any. */
+  readonly devDependencies?: Readonly<Record<string, IPnpmLockedDependency>>;
+}
+
+/** One locked package: how pnpm fetches it. */
+export interface IPnpmLockedPackage {
+  /** Where the package comes from and its integrity hash. */
+  readonly resolution: IPnpmLockResolution;
+}
+
+/** The `resolution` of a locked package. */
+export interface IPnpmLockResolution {
+  /** The tarball's integrity hash; absent for a non-registry source. */
+  readonly integrity?: string;
+}
+
+/** The part of a pnpm lockfile the MCP server seed spec reads. */
+export interface IPnpmLockfile {
+  /** The importers by path; the seed's own manifest is `.`. */
+  readonly importers: Readonly<Record<string, IPnpmLockImporter>>;
+  /** The overrides the lockfile was resolved with: package name to version; absent when there are none. */
+  readonly overrides?: Readonly<Record<string, string>>;
+  /** The locked packages by `name@version`. */
+  readonly packages?: Readonly<Record<string, IPnpmLockedPackage>>;
+}
+
+/** The `pnpm-workspace.yaml` settings the docs site seed renders. */
+export interface IDocsSiteWorkspace {
+  /** Minutes a release must be old before an install takes it. */
+  readonly minimumReleaseAge: number;
+  /** The trust policy, such as `no-downgrade`. */
+  readonly trustPolicy: string;
+  /** Version overrides: package name to version, or `-` to remove it. */
+  readonly overrides: Readonly<Record<string, string>>;
 }
 
 /** Environment variables a seed command adds to the calling process's: name to value. */
@@ -326,4 +382,18 @@ export interface IReleaseInstallSeedDependencies {
   readonly pins: IDenoPins;
   /** The shrinkwrap the published package ships, whose integrities the install is checked against. */
   readonly shrinkwrap: IToolchainPackageLock;
+}
+
+/** What `tools/seed-docs-site-cache.mjs` will do, decided without running anything. */
+export interface IDocsSiteSeedPlan {
+  /** The directory outside the repository where the docs site's dependencies are installed. */
+  readonly sitePath: string;
+  /** The `package.json` written there, from `docsSiteDependencies`. */
+  readonly packageJson: string;
+  /** The `pnpm-workspace.yaml` written there: the supply-chain settings and the overrides. */
+  readonly workspaceYaml: string;
+  /** The committed lockfile the install is frozen against. */
+  readonly lockfile: string;
+  /** Installs the dependencies, online. */
+  readonly installCommand: ISeedCommand;
 }

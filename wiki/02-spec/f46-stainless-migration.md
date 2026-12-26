@@ -8,13 +8,13 @@ depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
 stainless_keys: []
 open_in_later_phase:
   - criterion: Acceptance 3 wire-equality part on hypeman (check 3), and F21 acceptance 4
-    owner: phase 3
+    owner: phase 4
     reason: D108; the baseline's tests send no request (H6), so a wire comparison proves nothing; checks 1 and 2 are where hypeman closes
   - criterion: Fixtures refused by later-phase keys (isaacus TypeScript and Python, honcho, grid)
-    owner: phase 3
+    owner: phase 4
     reason: D107; the refusals are kept (P1) and acceptance closes on the fixtures that build
   - criterion: Acceptance 3 on the Go fixtures and on the tier B baselines
-    owner: phase 3
+    owner: phase 4
     reason: hypeman-go is [0, 0, 1], its check 3 row phase 3 (D108); onebusaway-go's 7 check 2 rows are a measured runtime-generation difference (D120); anthropic-ts check 1 (D111) and anthropic-go (D112)
 ---
 
@@ -22,8 +22,8 @@ open_in_later_phase:
 
 **Area: platform · Phase 2 · The headline feature**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature moves a **Stainless customer onto stainlex without a breaking change for their
+Stainlex is an open-source SDK generator that rebuilds Stainless and turns a `stainless.yml` into its own
+`stainlex.yml` once, key for key. This feature moves a **Stainless customer onto stainlex without a breaking change for their
 users**. It ties together three steps: `stainlex migrate` reads the existing config and spec and reports
 how every key is handled; `stainlex adopt` takes over each production SDK repository with its custom code
 and release state intact; and the parity check proves the regenerated public surface matches the last
@@ -45,8 +45,11 @@ this page specifies the feature and its acceptance.
     the key and its owning feature, never a silent drop ([P1](../01-principles/principles.md)).
   - Resolves editions exactly as Stainless did: a missing edition means the oldest, top-level and target
     editions do not cascade ([F3](f03-editions.md)).
-  - Writes a migration report (Markdown and JSON) and changes no file unless `--write` is given; the
-    config itself never needs editing to build.
+  - Writes a migration report (Markdown and JSON) and previews the import. It changes no file unless `--write` is
+    given.
+- **`stainlex init`** (config): applies the import. It renames `stainless.yml` to `stainlex.yml` and moves the
+  workspace file, only when git can restore both, and prints the commands that undo it. Fern, Speakeasy and Mintlify
+  projects import through the same steps.
 - **`stainlex adopt <repo>`** (repositories):
   - Detects the Stainless layout: branches, `.stats.yml`, release-please files, generated workflows
     ([repo adoption](../04-migration/repo-adoption.md)).
@@ -232,3 +235,17 @@ Until 628-W lands, the runbook's step 15 append keeps its UNCONFIRMED text.
 **Note, 2026-12-23 (M18 task 1357).** Parity check 1's compile step type-checks Python with the pinned pyright from the new SDK's cached check environment, with `--pythonpath` set to its venv ([F22](f22-python.md)), the one `build` and `diff --breaking` use; the new SDK's directory keys it, and the lease is held for the step. No `pyright` on `PATH` is run for Python any more: the pyright toolchain resolves only `STAINLEX_TOOLCHAIN_PYRIGHT` or the pinned install. The suite run (pytest) still uses the seeded interpreter. Stainlex-own, UNCONFIRMED.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the parity runner type-checks Python with the pinned pyright (task 1357), the migration paths `init`, `lint --fix` and `--breaking` gained the M18 fixes (1362 to 1366, 1352, 1360), and the parity re-measure is deferred to the gate (1373). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-25 (D129, D168).** Success metric M4 (at least three zero-difference tier A reference SDKs per language; D121) is not met and stays owned by `phase 4`. The page stays `in-progress`.
+
+**Note, 2026-12-25 (D129, D168).** The 73 check 2 rows of hypeman-ts (D124) and acceptance 3 on the Go fixtures and tier B baselines (D108, D111, D112, D120) are owned by `phase 4`. Where the entries above say "check 3 row phase 3", read phase 4.
+
+**Note, 2026-12-25 (D129, D168).** The merge vet's G2 rule, under which a parent that fails only on environment errors stays "already failing" (D125), and CI's archived-spec fetch for parity with the two-OS byte check (D126) are owned by `phase 4`.
+
+**Note, 2026-12-25 (M19): the new flow.** The move is now `migrate` (preview), `init` (import), then `lint`, `build`
+and `adopt`. After the import only `stainlex.yml` is read ([F2](f02-config-file.md), D180), and the Must do above says
+so. The import keeps every key, so a project builds the same SDK before and after it (only
+`config_hash` in `.stats.yml` changes, since the schema comment is part of the hashed bytes), and `diff --breaking` across the
+commit that moves the files reports nothing (`import-build-compare.process.spec.ts`, task 1529).

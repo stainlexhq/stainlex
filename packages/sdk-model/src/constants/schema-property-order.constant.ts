@@ -119,7 +119,7 @@ const sortProperties = (properties: readonly IPropertyModel[]): IPropertyModel[]
  * @param type - the type.
  * @returns the type, its objects' properties sorted.
  */
-function sortTypeProperties(type: TypeReference): TypeReference {
+export function sortTypeProperties(type: TypeReference): TypeReference {
   switch (type.kind) {
     case TypeReferenceKind.object:
       return sortObjectProperties(type);

@@ -1,4 +1,7 @@
+import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
+import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
+import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
 
 /**
  * The config keys M0 honours: every one of them changes the generated SDK exactly as Stainless's
@@ -176,6 +179,9 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * `false` writes what the target wrote before the option. The node key is read through its
  * `targets.typescript` twin once the node target is renamed (task 103).
  *
+ * `targets.typescript.options.mcp_server.instructions` is F31's (M9 task 746): the generated MCP server gives its text to
+ * the model after its own. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -201,6 +207,10 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * method's `docs.response_property`, checked against the response before build. A slot key the
  * writer does not read, such as `retries.assign_to`, stays `Config/NotYetHonoured` (P1), as does
  * every `example_types` key: the section's text is not sourced, so it is re-owned to phase 2 (D86).
+ *
+ * `targets.openapi` and its `options.files` are F32's (M20 task 1547), read into the SDK model's
+ * `openapiPublication`. `openapi.code_samples` and `openapi.code_sample_languages` are not listed:
+ * they are honoured only when the OpenAPI target is generated (`UnhonouredKeyReportService`).
  *
  * The `openapi.transforms` keys are the F5 transform entries, applied by `SpecTransformService`.
  * `openapi.transformations` is their deprecated spelling, with the same child keys: validation
@@ -252,7 +262,7 @@ import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
  * and the release mode (task 591, once it adopts the resolver). `preview` reads the key alone for its base, for
  * `typescript`, `python` and `go`.
  */
-export const honouredKeys: readonly string[] = [
+const stainlessHonouredKeys: readonly string[] = [
   'organization.name',
   'organization.docs',
   'organization.contact',
@@ -474,6 +484,7 @@ export const honouredKeys: readonly string[] = [
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
   ...pythonHonouredKeys,
+  ...cliHonouredKeys,
   'targets.node',
   'targets.node.package_name',
   'edition',
@@ -490,14 +501,7 @@ export const honouredKeys: readonly string[] = [
   'settings.normalizer',
   'prefer_title_over_refnames',
   'settings.prefer_title_over_refnames',
-  'targets.typescript.options.package_manager',
-  'targets.typescript.options.browser',
-  'targets.typescript.options.browser.state',
-  'targets.typescript.options.browser.message',
-  'targets.typescript.options.browser.headers',
-  'targets.typescript.options.node_migration',
-  'targets.typescript.options.node_migration.previous_version',
-  'targets.typescript.options.node_migration.migrated_version',
+  ...typescriptOptionHonouredKeys,
   'targets.node.options.browser.state',
   'targets.go.package_name',
   'targets.go.module_path',
@@ -521,6 +525,9 @@ export const honouredKeys: readonly string[] = [
   'diagnostics.ignored.*[].reason',
   'diagnostics.ignored.*[].location',
   'diagnostics.ignored.*[].target',
+  'targets.openapi',
+  'targets.openapi.options.files.*',
+  'targets.openapi.options.files.*.with',
   'openapi.transforms',
   'openapi.transforms[].command',
   'openapi.transforms[].reason',
@@ -546,3 +553,9 @@ export const honouredKeys: readonly string[] = [
   'openapi.transformations[].args.from',
   'openapi.transformations[].args.to',
 ];
+
+/**
+ * Every config key stainlex honours: the Stainless keys above, plus the honoured keys of each feature's
+ * stainlex key set (design section 2.6).
+ */
+export const honouredKeys: readonly string[] = [...stainlessHonouredKeys, ...stainlexHonouredKeys];

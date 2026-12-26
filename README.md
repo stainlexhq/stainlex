@@ -8,7 +8,7 @@
 # stainlex: the open-source Stainless alternative
 
 **An open-source SDK generator, compatible with Stainless. Point it at your OpenAPI spec and your existing
-`stainless.yml`, unchanged, and get idiomatic, publish-ready TypeScript, Python and Go SDKs.**
+`stainless.yml`, and get idiomatic, publish-ready TypeScript, Python and Go SDKs.**
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-339933.svg)
@@ -19,8 +19,8 @@ Stainless wound down its hosted SDK generator on 2026-05-18. Stainlex lets its c
 regenerating and releasing their SDKs with no breaking change for their users. It runs locally and in
 your own CI. It needs no account and sends no telemetry.
 
-- **Your config works unchanged.** An unchanged `stainless.yml` is a valid stainlex config. A key stainlex
-  does not honour yet raises a diagnostic; nothing is silently ignored.
+- **Your config carries over.** `stainlex init` renames `stainless.yml` to `stainlex.yml` and keeps every key.
+  A key stainlex does not honour yet raises a diagnostic; nothing is silently ignored.
 - **Your users see no break.** The generated public surface matches the last Stainless build, and the
   parity suite checks it against pinned Stainless-generated SDKs.
 - **Your custom code survives.** `stainlex adopt` takes over an existing Stainless-generated repository,
@@ -53,8 +53,8 @@ your own CI. It needs no account and sends no telemetry.
 Where stainlex excels. The detail, with evidence and limits, is in
 [Where stainlex excels](wiki/00-orientation/where-stainlex-excels.md).
 
-1. **Your `stainless.yml` is the config, unchanged.** Nothing is translated into another tool's format, so the
-   names, shapes and packaging your users depend on stay fixed. Every documented Stainless key is mapped, and a key
+1. **Your `stainless.yml` becomes `stainlex.yml`, key for key.** The format is the same, so nothing is translated and
+   the names, shapes and packaging your users depend on stay fixed. Every documented Stainless key is mapped, and a key
    stainlex can't honour yet is reported, never dropped.
 2. **It adopts the repository you already have.** `stainlex adopt` takes over a Stainless-generated SDK repo, and
    `build --integrate` keeps your hand-written code through every regeneration. A conflict becomes one pull request.
@@ -121,7 +121,9 @@ Stainlex closes the first three in phases 3 to 5.
 | TypeScript | Built ([F21](wiki/02-spec/f21-typescript.md)) |
 | Python | Built ([F22](wiki/02-spec/f22-python.md)) |
 | Go (v1 and v2 surfaces) | Built ([F23](wiki/02-spec/f23-go.md)) |
-| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
+| MCP server | Preview ([guide](docs/targets/mcp-server.md)) |
+| API docs site | Preview ([guide](docs/guides/docs-site/index.md)) |
+| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
 
 ## Quick start
 
@@ -135,18 +137,18 @@ npx @stainlex/cli --version
 **Requirements:** Node 24. Building the Python or Go targets also needs Python with
 [uv](https://docs.astral.sh/uv/), or Go. To work on stainlex itself, see [Contributing](#contributing).
 
-A project is a directory with a `.stainless/workspace.json`. That file names the spec, the config and where
+A project is a directory with a `.stainlex/workspace.json`. That file names the spec, the config and where
 each target is written:
 
 ```json
 {
   "openapi_spec": "../openapi.yml",
-  "stainless_config": "../stainless.yml",
+  "stainless_config": "../stainlex.yml",
   "targets": { "typescript": { "output_path": "../out/typescript" } }
 }
 ```
 
-The config is an ordinary `stainless.yml`:
+The config, `stainlex.yml`, has the format of a `stainless.yml`:
 
 ```yaml
 organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
@@ -172,7 +174,8 @@ stainlex build   # generate every enabled target and run its checks
 ```
 
 [`test/fixtures/acme/m0`](test/fixtures/acme/m0) is this example, ready to run. With no config yet,
-`stainlex init` writes a first one guessed from your spec.
+`stainlex init` writes a first one guessed from your spec, or imports the Stainless, Fern, Speakeasy or Mintlify
+project it finds.
 
 `build` writes only to an `output_path` that holds nothing else ([F42](wiki/02-spec/f42-stainlex-cli.md)).
 To regenerate into an SDK repository that has custom code in it, use `build --integrate`
@@ -205,6 +208,9 @@ a Compose file. Check the image signature first with [Verify a release](#verify-
 | `preview` | Show what the working tree changes against a base: diagnostics, SDK diff, breaking changes ([F40](wiki/02-spec/f40-preview-builds-and-ci.md)) |
 | `release` | Show the release state of the repository ([F38](wiki/02-spec/f38-versioning-and-release.md)) |
 | `conformance` | Run the runtime conformance scenarios against a target |
+| `explain <subject>` | Explain a diagnostic code or a config key |
+| `docs` | Write an API docs site and serve it while you write. Preview ([guide](docs/guides/docs-site/index.md)) |
+| `mcp` | Serve these commands to a coding agent as MCP tools, read-only and offline by default ([guide](docs/agents/stainlex-mcp.md)) |
 | `schema`, `spec`, `workspace` | Print the config JSON schema, print the transformed spec, create or show the workspace file |
 
 Global options include `--format pretty|json|jsonl` and `--fail-on <severity>`. Run
@@ -216,13 +222,17 @@ builds preview SDKs on pull requests, comments with the diff, and merges into yo
 
 ## Migrating from Stainless
 
-1. Run `stainlex migrate` against your existing `stainless.yml` to see how each key is handled.
-2. Run `stainlex adopt <repo>` on each SDK repository. It regenerates the Stainless baseline, checks that
+1. Run `stainlex migrate` beside your existing `stainless.yml` to see what moves and how each key is handled. It
+   changes nothing.
+2. Run `stainlex init`. It renames `stainless.yml` to `stainlex.yml`, the one config stainlex reads, and prints the
+   commands that undo it. Commit the result.
+3. Run `stainlex adopt <repo>` on each SDK repository. It regenerates the Stainless baseline, checks that
    the result matches, and commits the adoption with your custom code intact.
-3. Swap Stainless's GitHub workflow for stainlex's action. The next release continues from your current
+4. Swap Stainless's GitHub workflow for stainlex's action. The next release continues from your current
    version.
 
-The full guide is in [Migration](wiki/04-migration/index.md).
+The full guide is in [Migration](wiki/04-migration/index.md). Already on stainlex 0.3 with a `stainless.yml`? See
+[Upgrade to stainlex 0.4](docs/cli/upgrade-to-0.4.md).
 
 ## Migrating from Runscope
 

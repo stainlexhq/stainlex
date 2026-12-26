@@ -30,10 +30,13 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 
 import { devLock, FakeProcessRunner } from './python-check-environment.spec-support.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-python-check-environment-'));
@@ -92,6 +95,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
       1_000,
     );
     const targetCheckService = new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: checkRunner,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
@@ -99,6 +103,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
         checkRunner,
         1_000,
       ),
+      snippetCheckService: new SnippetCheckService(checkRunner),
       mockServer: createMockServerModule(processes).mockServer,
       pythonCheckEnvironmentService: createService(),
     });
@@ -120,6 +125,7 @@ describe('PythonCheckEnvironmentService (M18 task 1350)', () => {
         readmeContent: null,
         isTestStepSkipped: false,
         isOffline: false,
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       },
       collector,
     );

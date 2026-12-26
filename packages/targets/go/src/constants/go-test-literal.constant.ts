@@ -55,7 +55,7 @@ export const toGoPathLiteral = (
   goType: string,
 ): string | null => {
   if (goType === 'string') {
-    return JSON.stringify(String(value));
+    return toGoStringLiteral(String(value));
   }
   return isOfGoTestType(value, goType) ? String(value) : null;
 };

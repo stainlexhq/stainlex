@@ -41,6 +41,7 @@ export class ApiModelSnapshotService {
         path: '',
         sourceFiles: [],
         bundledDocument: snapshot.bundledDocument,
+        untransformedDocument: snapshot.bundledDocument,
         document: snapshot.document,
         positions: { positionOf: () => null, configOriginOf: () => null },
         openapiVersion: snapshot.openapiVersion,

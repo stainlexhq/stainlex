@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { KeepFilePathInvalidException } from '../exceptions/keep-file-path-invalid.exception.js';
 import type { IGeneratedCommitRequest } from '../interfaces/i-generated-commit-request.js';
+import type { IScaffoldCommit } from '../interfaces/i-scaffold-commit.js';
 import { GeneratedCommitService } from './generated-commit.service.js';
 import {
   commitFiles,
@@ -60,11 +61,17 @@ function requestFor(
     treeDirectory,
     target: 'typescript',
     keepFiles: [],
+    scaffold: null,
     specHash,
     configHash,
     generatorVersion: '1.2.3',
     ...overrides,
   };
+}
+
+/** The scaffold of a docs target, none of it on the user's branch. */
+function docsScaffold(scaffoldPaths: readonly string[]): IScaffoldCommit {
+  return { ownedPaths: ['src/stainlex/'], scaffoldPaths, userScaffoldPaths: [] };
 }
 
 /**
@@ -282,6 +289,57 @@ describe('GeneratedCommitService', () => {
 
     expect(collector.list().map((d) => d.code)).toEqual(['Repo/KeepFileKept']);
     expect(readBlob('generated:dir/x.txt')).toBe('x\n');
+  });
+
+  it('commits a scaffold file the first time', async () => {
+    const tree = writeTree('out', [
+      ['astro.config.mjs', 'generated config\n'],
+      ['src/stainlex/sdk.json', '{}\n'],
+    ]);
+
+    await service.commit(
+      requestFor(tree, { target: 'docs', scaffold: docsScaffold(['astro.config.mjs']) }),
+      collector,
+    );
+
+    expect(readBlob('generated:astro.config.mjs')).toBe('generated config\n');
+    expect(collector.list()).toEqual([]);
+  });
+
+  it('keeps an edited scaffold file on the next generated commit', async () => {
+    const scaffold = {
+      target: 'docs',
+      scaffold: docsScaffold(['astro.config.mjs', 'package.json']),
+    };
+    git(repositoryPath, ['checkout', '--quiet', '-b', 'scratch']);
+    commitFiles(
+      repositoryPath,
+      [
+        ['astro.config.mjs', 'my config\n'],
+        ['package.json', '{"scaffold":true}\n'],
+        ['src/stainlex/sdk.json', '{}\n'],
+      ],
+      'the user edits the scaffold',
+    );
+    git(repositoryPath, ['branch', '--force', 'generated', 'scratch']);
+    git(repositoryPath, ['checkout', '--quiet', 'main']);
+    const tree = writeTree('out', [
+      ['astro.config.mjs', 'generated config\n'],
+      ['package.json', '{"scaffold":true}\n'],
+      ['src/stainlex/sdk.json', '{"changed":true}\n'],
+    ]);
+
+    await service.commit(requestFor(tree, scaffold), collector);
+
+    expect(readBlob('generated:astro.config.mjs')).toBe('my config\n');
+    expect(readBlob('generated:package.json')).toBe('{"scaffold":true}\n');
+    expect(readBlob('generated:src/stainlex/sdk.json')).toBe('{"changed":true}\n');
+    expect(collector.list().map(({ code, message }) => ({ code, message }))).toEqual([
+      {
+        code: 'Repo/KeepFileKept',
+        message: expect.stringContaining("'astro.config.mjs'") as string,
+      },
+    ]);
   });
 
   /**

@@ -37,9 +37,15 @@ export class MonitorImportCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('import')
-      .description('Convert Runscope tests to check files, never over a file.')
+      .summary('Convert Runscope tests to check files, never over a file.')
+      .description(
+        'Convert Runscope tests to check files. It is a group with one subcommand, `monitor import runscope`. It never overwrites a file.',
+      )
       .command('runscope')
-      .description('Convert Runscope export files, or a bucket pulled through its API.')
+      .summary('Convert Runscope export files, or a bucket pulled through its API.')
+      .description(
+        'Convert Runscope (sold today as BlazeMeter API Monitoring) export files, or a bucket pulled read-only through the Runscope API, into check files and an import report. Use it once, when you move your API checks from Runscope. It never overwrites a file. Secrets move to `{{env.NAME}}` references.',
+      )
       .argument('[files...]', 'Runscope export files to read')
       .option(
         '--bucket <key>',

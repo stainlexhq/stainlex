@@ -1,10 +1,11 @@
 import type { ModelWireUseService } from '@stainlex/sdk-model';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import type { ILanguageProfile, SnippetCheckUnitService } from '@stainlex/writer-kit';
 
 import type { ConstantFileService } from '../services/constant-file.service.js';
 import type { GoClientFileService } from '../services/go-client-file.service.js';
 import type { GoExampleTestService } from '../services/go-example-test.service.js';
 import type { GoReadmeExampleService } from '../services/go-readme-example.service.js';
+import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoPackageFilesService } from '../services/go-package-files.service.js';
 import type { GoResourceFileService } from '../services/go-resource-file.service.js';
 import type { GoRuntimeFilesService } from '../services/go-runtime-files.service.js';
@@ -28,6 +29,8 @@ export interface IGoWriterParts {
   goUnwritableShapeFinder: GoUnwritableShapeFinder;
   /** Resolves the module path and the `go` directive. */
   modulePathService: ModulePathService;
+  /** Names a params field as Go writes it. */
+  goNamingService: GoNamingService;
   /** Selects the Go surface. */
   surfaceSelectionService: SurfaceSelectionService;
   /** Writes the version, the aliases and the client slots. */
@@ -64,4 +67,6 @@ export interface IGoWriterParts {
   goLanguageProfile: ILanguageProfile;
   /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
   goSurfacePositionService: GoSurfacePositionService;
+  /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
+  snippetCheckUnitService: SnippetCheckUnitService;
 }

@@ -8,7 +8,7 @@ depends_on: [F1, F6, F7]
 stainless_keys: [x-stainless-override-schema, x-stainless-only]
 open_in_later_phase:
   - criterion: `x-stainless-param: false`: no source
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -38,7 +38,11 @@ unchanged, because many customers cannot edit an upstream spec (P1).
     (Error). Models get the matching `Model/XStainless*` codes.
 - **Unknown extensions are never dropped silently (P1).** An `x-stainless-*` key that is not in the
   catalogue raises `Config/UndocumentedKey` (Warning, [F4](f04-diagnostics.md)) naming the key and the
-  closest documented one.
+  closest documented one. Stainlex's own extensions use the `x-stainlex-` prefix, and an unknown
+  `x-stainlex-` key is treated the same way; there is no alias between the two prefixes (D186).
+- **Foreign extensions are not read.** `x-fern-*` and `x-speakeasy-*` annotations are converted to
+  config once, at import; `build` raises one `Import/ForeignAnnotationsUnread` Note per prefix with
+  their count, so a spec that gains one later is never silently ignored (D186).
 - **Strip extensions from emitted artefacts** that are not meant to carry them. The decorated spec of
   [F32](f32-openapi-target.md) keeps them only when configured to.
 
@@ -284,3 +288,7 @@ which is left as first written. The code already names that owner (`honoured-ext
 - `x-stainless-param: false`: NO SOURCE (R5 §7). Owner: phase 3.
 
 **2026-11-10 (M5c task 498): the string form is built.** The R2 header parameters carry the string on the parameter's own schema (`cf-r2-storage-class`: `allOf` of the storage-class component, with `x-stainless-param: storage_class`). The SDK model already read that placement (erratum 40-R1), and the TypeScript writer writes it: the params field is `storage_class` and the header goes out as `cf-r2-storage-class`, as CF-TS `r2/buckets/buckets.ts:203-209` shows. Task 498 pins it with `x-stainless-param-header.acceptance.spec.ts`. The same spec's other R2 header, `cf-r2-jurisdiction`, takes the string through a `$ref` to a component schema (`r2_jurisdiction`); that placement is still `OAS/ExtensionMisplaced` and the header keeps its wire name, because no source here shows the SDK name for it (UNCONFIRMED, D38). `x-stainless-param: false` stays `Config/NotYetHonoured`, owner phase 3.
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**2026-12-25 (M8 task 721, D174): `x-stainless-snippets` and `x-stainless-examples` take effect.** The two fields are no longer carried only: SDKJSON (`@stainlex/sdk-json`, task 718, D172) writes a method's `x-stainless-snippets` entry verbatim as `snippets['<language>.default'][path].default`, in place of the generated snippet, and each `x-stainless-examples` entry adds `custom:<name>` to every language its `request` names and, when it shows a `response`, to `snippetResponses.http[path]`; `<name>` is the title, else `Example <n>` (U-5, UNCONFIRMED). SDKJSON is built only when a writer needs it (task 720), so no SDK's output changes. Proof: `packages/sdk-json/src/services/sdk-json.acceptance.spec.ts`.

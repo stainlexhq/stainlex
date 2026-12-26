@@ -3,6 +3,7 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IModelDefinition,
+  type IParameterModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
   defaultInitialisms,
@@ -13,7 +14,10 @@ import {
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
+  type ISnippetParts,
+  type ITargetWarning,
   type IWrittenResource,
   ReadmeSectionKind,
   UnwritableSdkModelException,
@@ -22,6 +26,7 @@ import {
 import { renderGoContributingGuide } from '../constants/go-contributing.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
+import { isGoPackageNameUsable } from '../constants/go-taken-package-names.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
@@ -31,10 +36,9 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import type { IGoLanguageProfileParts } from '../interfaces/i-go-language-profile-parts.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
-import type { GoApiMdService } from './go-api-md.service.js';
 import type { GoNamingService } from './go-naming.service.js';
-import type { GoReadmeService } from './go-readme.service.js';
 import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /** A field name a Go composite literal writes unquoted. */
@@ -53,10 +57,21 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
  * @remarks
  * What the skeleton refuses (pagination, webhooks, WebSockets, v1 streaming, models outside a written
  * top-level resource) it never writes, so the profile lists none of them; a member that names one
- * throws `UnwritableSdkModelException`, which only a missed refusal could reach.
+ * throws `UnwritableSdkModelException`, which only a missed refusal could reach. The members that
+ * render a call for the shared README sections refuse; the README's code blocks and each method's
+ * snippet are written by `GoReadmeService` and `GoReadmeExampleService` instead (F34, F36).
  */
 export class GoLanguageProfile implements ILanguageProfile {
   readonly target = goTarget;
+
+  /** {@inheritDoc ILanguageProfile.errorClassNames} The module's one error type, whatever the status. */
+  readonly errorClassNames: Readonly<Record<string, string>> = { default: 'Error' };
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = goTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} Go: the module's names and the surface's forms. */
+  readonly hasOwnSnippetCall = true;
 
   readonly clientMethodsFilePath = 'client.go';
 
@@ -138,9 +153,13 @@ export class GoLanguageProfile implements ILanguageProfile {
   constructor(
     private readonly goNamingService: GoNamingService,
     private readonly surfaceSelectionService: SurfaceSelectionService,
-    private readonly goReadmeService: GoReadmeService,
-    private readonly goApiMdService: GoApiMdService,
+    private readonly parts: IGoLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /**
    * Resolves the naming context of a profile call that is given only a casing, not the model: the
@@ -165,6 +184,21 @@ export class GoLanguageProfile implements ILanguageProfile {
     const casing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
     const fieldName = this.goNamingService.toExportedName(optionName, this.toNamingContext(casing));
     return !isGoOptionNameTaken(fieldName);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientNameWritable}
+   *
+   * @remarks
+   * Go: always, as the client is `Client` whatever the organization.
+   */
+  isClientNameWritable(): boolean {
+    return true;
+  }
+
+  /** {@inheritDoc ILanguageProfile.isPackageNameWritable} */
+  isPackageNameWritable(packageName: string): boolean {
+    return isGoPackageNameUsable(packageName);
   }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */
@@ -246,7 +280,10 @@ export class GoLanguageProfile implements ILanguageProfile {
         propertyPath: resource.resourcePath.map((name) =>
           this.goNamingService.toExportedName(name, namingContext),
         ),
-        filePath: this.goNamingService.toResourceFilePath(resource.resourcePath, namingContext),
+        filePath: this.goNamingService.goFileNameService.toSourceFilePath(resource.resourcePath, {
+          model,
+          namingContext,
+        }),
       }));
   }
 
@@ -277,6 +314,17 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return listWrittenMethods(methods).filter((method) => !isStreamOnly(method));
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * Go: the SDK model's own, those excluded from Go left out. The Go README and snippets write their
+   * own calls, whose names `GoTestCallService` gives.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(({ excludedTargets }) => !excludedTargets.includes(goTarget));
   }
 
   /** {@inheritDoc ILanguageProfile.listWrittenWebhookMethods} */
@@ -337,13 +385,13 @@ export class GoLanguageProfile implements ILanguageProfile {
    *
    * @remarks
    * Refused: the Go form needs the module's import alias and the surface's option constructors, which
-   * the port does not give, and the Go README writes no call.
+   * the port does not give; the Go README and snippets write their own (`GoReadmeExampleService`).
    */
   renderClientConstruction(variableName: string, clientClassName: string): string {
     throw this.refuseRendering(`the construction of ${variableName} (${clientClassName})`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: the Go README writes no call. */
+  /** {@inheritDoc ILanguageProfile.renderEnvironmentRead} Refused: the Go README and snippets write their own calls. */
   renderEnvironmentRead(variable: string): string {
     throw this.refuseRendering(`the read of ${variable}`);
   }
@@ -369,7 +417,7 @@ export class GoLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering(`an object of ${fields.length} fields`);
   }
 
-  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: the Go README writes no call. */
+  /** {@inheritDoc ILanguageProfile.renderIteration} Refused: the Go README and snippets write their own calls. */
   renderIteration(itemName: string): string {
     throw this.refuseRendering(`the loop over ${itemName}`);
   }
@@ -392,7 +440,18 @@ export class GoLanguageProfile implements ILanguageProfile {
    * Go: `GoReadmeService`'s, because the text names the module and holds the surface's own forms.
    */
   renderReadmeSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
-    return this.goReadmeService.renderSection(kind, model);
+    return this.parts.goReadmeService.renderSection(kind, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * Go: `GoReadmeService`'s, the README's Usage program around the call (E-10), because the call
+   * needs the module's names and the surface's forms, which the shared renderers do not write.
+   */
+  renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[] {
+    return this.parts.goReadmeService.renderSnippet(parts);
   }
 
   /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
@@ -409,7 +468,7 @@ export class GoLanguageProfile implements ILanguageProfile {
    */
   renderApiMdTypes(filePath: string, _typeNames: readonly string[], model: ISdkModel): string[] {
     const location = this.requireWrittenResource(filePath, model);
-    return this.goApiMdService.renderTypes(
+    return this.parts.goApiMdService.renderTypes(
       location,
       this.listWrittenModels(location.names, model),
       model,
@@ -418,7 +477,7 @@ export class GoLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
-    return this.goApiMdService.renderMethodLine(
+    return this.parts.goApiMdService.renderMethodLine(
       method,
       this.requireWrittenResource(owner.filePath, model),
       owner.clientPath,

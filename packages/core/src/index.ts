@@ -21,6 +21,7 @@ export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.except
 export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
 export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
 export { ReleaseRepositoryUrlException } from './exceptions/release-repository-url.exception.js';
+export { DependencyOutputMissingException } from './exceptions/dependency-output-missing.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { TargetSelectionInvalidException } from './exceptions/target-selection-invalid.exception.js';
@@ -78,7 +79,9 @@ export type { IAdoptRecordedRequest } from './interfaces/i-adopt-recorded-reques
 export type { IMigrateOutcome } from './interfaces/i-migrate-outcome.js';
 export type { IMigrateExportCheckRequest } from './interfaces/i-migrate-export-check-request.js';
 export type { IMigrateRequest } from './interfaces/i-migrate-request.js';
+export type { IConfigKeyClassification } from './interfaces/i-config-key-classification.js';
 export type { IInitOutcome } from './interfaces/i-init-outcome.js';
+export type { IDocsServeListener } from './interfaces/i-docs-serve-listener.js';
 export type { IPreviewOutcome } from './interfaces/i-preview-outcome.js';
 export type { IPreviewRequest } from './interfaces/i-preview-request.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';
@@ -109,13 +112,21 @@ export {
   AdoptionRungOutcome,
   DriftClass,
   HostedServiceStatus,
+  ImportFileChangeKind,
+  ImportSource,
+  importAllowDirtyFlag,
   MigrationKeyStatus,
-  MigrationRewriteKind,
+  UndoShellKind,
+  undoShellNames,
   shortHashLength,
 } from '@stainlex/migrate';
 export type {
   IAdoptionReport,
   IClassifiedKey,
+  IImportChecklistItem,
+  IImportFileSummary,
+  IImportSummary,
+  IImportUndo,
   IMigrationFinding,
   IMigrationInputs,
   IMigrationReport,

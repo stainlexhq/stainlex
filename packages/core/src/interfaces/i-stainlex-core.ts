@@ -8,8 +8,10 @@ import type { IAdoptRecordedRequest } from './i-adopt-recorded-request.js';
 import type { IAdoptRequest } from './i-adopt-request.js';
 import type { IBuildOutcome } from './i-build-outcome.js';
 import type { IBuildRequest } from './i-build-request.js';
+import type { IConfigKeyClassification } from './i-config-key-classification.js';
 import type { IConformanceReport } from './i-conformance-report.js';
 import type { IConformanceRequest } from './i-conformance-request.js';
+import type { IDocsServeListener } from './i-docs-serve-listener.js';
 import type { IInitOutcome } from './i-init-outcome.js';
 import type { IInitRequest } from './i-init-request.js';
 import type { IDiffOutcome } from './i-diff-outcome.js';
@@ -51,13 +53,13 @@ export interface IStainlexCore {
   build(request: IBuildRequest): Promise<IBuildOutcome>;
 
   /**
-   * Guesses a first config from a spec and writes it, never over a file, then runs the diagnostic
-   * pass over it (F9 `stainlex init`).
+   * Sets stainlex up: imports a detected project, or guesses a first config from a spec, then runs
+   * the diagnostic pass over it (F9 `stainlex init`). A project already set up is left as it is.
    *
    * @param request - where to write, the spec, the `--org` value and the threshold.
    * @returns the findings of the guess and of the pass, what was written, and whether the run failed.
-   * @throws DomainException for a refusal: no spec, more than one spec, or a config and
-   *   `stainlex.init.yml` that both exist (`initConfigExists`, exit `2`).
+   * @throws DomainException for a refusal: no spec, more than one spec, or an import git could not
+   *   undo.
    */
   init(request: IInitRequest): Promise<IInitOutcome>;
 
@@ -213,6 +215,24 @@ export interface IStainlexCore {
   ): Promise<void>;
 
   /**
+   * Writes the docs site, serves it with its own Astro dev server, and writes it again after every
+   * settled change to the config and spec files, until `signal` aborts (F45 `stainlex docs`, M20 task
+   * 1555).
+   *
+   * @param request - the run's inputs and threshold; its targets are replaced by the docs target.
+   * @param listener - hears each build, each fault and what the server prints.
+   * @param signal - ends the run.
+   * @returns once the dev server, with every process it started, has ended.
+   * @throws DomainException when the config has no docs target or no output path for it, when the
+   *   site's packages are not installed, or when the dev server ends by itself.
+   */
+  serveDocs(
+    request: IBuildRequest,
+    listener: IDocsServeListener,
+    signal: AbortSignal,
+  ): Promise<void>;
+
+  /**
    * Reads the config and the spec, classifies every key and extension, and reports how each is
    * handled, changing no file (F46 `stainlex migrate`).
    *
@@ -221,6 +241,18 @@ export interface IStainlexCore {
    * @throws DomainException for a deliberate failure, such as a missing spec.
    */
   migrate(request: IMigrateRequest): Promise<IMigrateOutcome>;
+
+  /**
+   * Classifies one config key path without reading any file: the status `stainlex migrate` would give it, its owner
+   * and phase, its diagnostic, and the key it is read as or was probably meant to be (M11 task 845).
+   *
+   * @param keyPath - the key, as a config writes it, for example `targets.typescript.package_name`.
+   * @returns the key's classification.
+   * @remarks
+   * The same judgement as `migrate`'s report, from the same classification service, so `stainlex explain <key>` and
+   * `stainlex migrate` cannot disagree about a key.
+   */
+  describeConfigKey(keyPath: string): IConfigKeyClassification;
 
   /**
    * Adopts a Stainless-generated repository in a scratch clone (F46 `stainlex adopt`, M7 design

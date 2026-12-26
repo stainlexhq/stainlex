@@ -2,6 +2,7 @@ import type { IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { IDocumentedSchemaParts } from './interfaces/i-documented-schema-parts.js';
 import type { IMethodMappingServices } from './interfaces/i-method-mapping-services.js';
 import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
@@ -38,7 +39,11 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
+import { CliTargetModelService } from './services/cli-target-model.service.js';
+import { OpenApiPublicationModelService } from './services/openapi-publication-model.service.js';
+import { McpExposureService } from './services/mcp-exposure.service.js';
 import { TargetOptionModelService } from './services/target-option-model.service.js';
+import { TypeScriptTargetModelService } from './services/typescript-target-model.service.js';
 import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
@@ -116,7 +121,12 @@ export function createSdkModelModule(
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     streamingHandlerService: shared.streamingHandlerService,
     testSettingsService: new TestSettingsService(keyPathService),
-    targetOptionModelService: new TargetOptionModelService(),
+    targetOptionModelService: new TargetOptionModelService(
+      new TypeScriptTargetModelService(),
+      new CliTargetModelService(),
+    ),
+    openApiPublicationModelService: new OpenApiPublicationModelService(),
+    documentedSchemaParts: createDocumentedSchemaParts(shared, openapiModule),
   });
   return { sdkModelBuilderService, modelNamingService, extensionScanService };
 }
@@ -199,6 +209,7 @@ function createMethodMappingServices(
     methodConfigReadService,
   });
   return {
+    endpointShapeService,
     modelReferenceService,
     methodConfigReadService,
     webSocketMethodService,
@@ -224,7 +235,7 @@ function createResourceTreeService(
   clientOptionModelService: ClientOptionModelService,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService } = shared;
-  const methodBindingService = createMethodBindingService(shared);
+  const methodBindingService = createMethodBindingService(shared, mapping.endpointShapeService);
   return new ResourceTreeService({
     resourceTreeReportService: new ResourceTreeReportService(keyPathService),
     modelNamingService,
@@ -237,6 +248,7 @@ function createResourceTreeService(
       aliasMethodMappingService: new AliasMethodMappingService(mapping.methodConfigReadService),
       webSocketMethodService: mapping.webSocketMethodService,
       webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
+      mcpExposureService: new McpExposureService(),
     }),
     clientOptionModelService,
   });
@@ -358,4 +370,12 @@ function createReadmeExampleService(keyPathService: KeyPathService): ReadmeExamp
     new ReadmeExampleFitService(keyPathService),
     new ResponsePropertyService(keyPathService),
   );
+}
+
+/** Picks the services the documentation's schemas are typed with, once they are asked for (R76). */
+function createDocumentedSchemaParts(
+  { typeReferenceService, specPointerService }: ISdkModelSharedServices,
+  { referenceResolverService }: IOpenapiModule,
+): IDocumentedSchemaParts {
+  return { typeReferenceService, specPointerService, referenceResolverService };
 }

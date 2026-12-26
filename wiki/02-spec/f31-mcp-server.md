@@ -3,7 +3,7 @@ id: F31
 title: MCP server
 status: specified
 area: target
-phase: 5
+phase: 3
 depends_on: [F6, F20, F21, F34, F38, F39, F45]
 stainless_keys: [targets.typescript.options.mcp_server, targets.typescript.options.mcp_server.package_name, targets.typescript.options.mcp_server.enable_code_tool, targets.typescript.options.mcp_server.enable_docs_tool, targets.typescript.options.mcp_server.generate_cloudflare_worker, targets.typescript.options.mcp_server.instructions, targets.typescript.options.mcp_server.oauth_resource_metadata, targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers, targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported, targets.typescript.options.mcp_server.code_exec_permissions, targets.typescript.options.mcp_server.code_exec_permissions.allow_http_gets, targets.typescript.options.mcp_server.code_exec_permissions.allowed_methods, targets.typescript.options.mcp_server.code_exec_permissions.blocked_methods, targets.typescript.options.mcp_server.oauth_authorization_flow, targets.typescript.options.mcp_server.oauth_authorization_flow.token_url, targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url, targets.typescript.options.mcp_server.oauth_authorization_flow.scopes, "resources.*.mcp", "resources.*.mcp.tags", "resources.*.methods.*.mcp", "resources.*.methods.*.mcp.tags", "resources.*.methods.*.mcp.tool_name", "resources.*.methods.*.mcp.description", targets.typescript.options.mcp_server.enable_get_agentic_help_tool, targets.typescript.options.mcp_server.host.stainless, targets.typescript.options.mcp_server.publish.github.release_assets, targets.typescript.options.mcp_server.publish.release.branch, targets.typescript.options.mcp_server.publish.release.prerelease, targets.node.options.mcp_server]
 ---
@@ -115,10 +115,38 @@ next to the SDK at the same version.
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
 
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** `tools/check-no-hosted-stainless.mjs` bans `api.stainless.com`, `stlmcp.com`, `vscode.stainless.com`, `stldocs.app`, `@stainless/sdk-json` and `@stainless-api/docs`, beside its four earlier identifiers, in every `--sdk-output` scan. Bare `stainless.com` stays allowed, because a user's own homepage or schema URL may name it, so acceptance 5's `stainless.com` means the hosted hosts only.
+
+**2026-12-25 (M9 lane A, R49): what `mcp: false` and the permissions decide.** A hidden method is always refused by name, whatever the permissions are. Any `mcp: false`, like any permission, also refuses a raw request that matches no known method. The gate judges requests, not names, so a hidden method's request stays allowed while an exposed method sends the same one; the build then raises `MCP/HiddenMethodReachable` (Warning) naming both. `allow_http_gets: false` stops GETs being allowed as a group: a GET that `allowed_methods` matches stays allowed, and with nothing in `allowed_methods` no method is. `blocked_methods` wins over both.
+
 **2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
 - **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).
 - **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).
 - **The docs dependency on F45.** "Built from the SDK's SDKJSON" is replaced by the minimal local docs index F31 owns ([D131](../06-decisions/decision-log-phase-3.md), proposed): `packages/docs-index` builds it from the SDK model, core writes it into the package, and F45 later builds SDKJSON on the same records. The `depends_on` change is made by the phase renumber (M8 task 713).
+
+**2026-12-26 (M9 task 767, rulings D190–D199): what the built server does.** Where this note and the text above differ, the
+note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp-server.md).
+- **Part of the TypeScript target (D190),** not a target package of its own.
+- **Local only (D191).** Code and documentation search run on the user's machine. The hosted values of
+  `--code-execution-mode` and `--docs-search-mode`, and the other flags of older servers, are accepted, and a line says that
+  they have no effect (D193).
+- **The code tool (D192).** One Deno process for each call, over stdin and stdout, with no write, subprocess or environment
+  access beyond the names it needs. It reaches no host but the server's own gate.
+- **Permissions are enforced on requests (D195),** which replaces "static analysis" above. A gate outside the sandbox judges
+  every request by method and path, then adds the credential, so code never holds the key. A block wins over an allow. It
+  still is not a security boundary around the API: whoever holds the key can call the API without the server. The
+  sandbox's security test is open.
+- **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.
+- **Over HTTP, a caller's headers can only narrow what the operator allows (D196).** The OAuth flow is the Worker's; the Node
+  server publishes only the resource metadata. In progress: tasks 751, 752 and 759.
+- **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; Docker in progress (758).
+- **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
+  `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
+  allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three wait for
+  task 740: today a build reports `mcp_server` as a whole, and `enable_all_resources` as `Config/UndocumentedKey`.
+- **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
+- **Preview until task 740.** `mcp_server` raises `Config/NotYetHonoured` as an Error, and the build writes the server and
+  exits 1.
 
 ---
 

@@ -93,6 +93,8 @@ const property = (wireName: string, isRequired: boolean, isReadOnly = false): IP
   deprecation: null,
   excludedTargets: [],
   terraform: null,
+  defaultValue: null,
+  cliDataAliases: [],
 });
 
 /** An object of the properties, extra-properties type and keywords given. */

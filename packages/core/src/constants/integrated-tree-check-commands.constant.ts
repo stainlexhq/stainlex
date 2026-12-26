@@ -1,6 +1,18 @@
-import { goMergeEnvironment } from '@stainlex/repo';
+import { goMergeEnvironment, type IIntegratedTreeCheckOutcome } from '@stainlex/repo';
+import { cliTarget } from '@stainlex/target-cli';
 import { pythonTarget } from '@stainlex/target-python';
-import { goTarget, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit';
+import {
+  checkConfigDirectoryToken,
+  goTarget,
+  type IToolCommand,
+  ToolchainKind,
+} from '@stainlex/writer-kit';
+
+/** The Go merge's pinned environment, as a command's variables. */
+const goVetEnvironment = Object.entries(goMergeEnvironment).map(([name, value]) => ({
+  name,
+  value,
+}));
 
 /**
  * The type check post-merge vetting runs over an integrated tree, for each target whose writer
@@ -15,6 +27,7 @@ import { goTarget, type IToolCommand, ToolchainKind } from '@stainlex/writer-kit
  *   toolchain (stack decisions v3, S10 and S11). Both read the SDK's own `pyproject.toml` settings.
  * - Go: `go vet ./...`, with the Go merge's pinned environment (offline, no `GOFLAGS`, `GOENV=off`,
  *   `linux`/`amd64`), so a verdict never depends on the machine (P3).
+ * - CLI: the same, in the check-only `go.work` that gives it the Go SDK of the same run (M10 task 835).
  *
  * The choice of these commands is stainlex's own, UNCONFIRMED against Stainless.
  */
@@ -33,8 +46,39 @@ export const integratedTreeCheckCommands: ReadonlyMap<string, readonly IToolComm
         command: 'go',
         toolchain: ToolchainKind.go,
         args: ['vet', './...'],
-        env: Object.entries(goMergeEnvironment).map(([name, value]) => ({ name, value })),
+        env: goVetEnvironment,
+      },
+    ],
+  ],
+  [
+    cliTarget,
+    [
+      {
+        command: 'go',
+        toolchain: ToolchainKind.go,
+        args: ['vet', './...'],
+        env: [
+          ...goVetEnvironment.filter(({ name }) => name !== 'GOWORK'),
+          { name: 'GOWORK', value: `${checkConfigDirectoryToken}/go.work` },
+        ],
       },
     ],
   ],
 ]);
+
+/**
+ * The vetting outcome of a target with no language profile, such as M20's docs site: nothing is
+ * type-checked, so the tree passes with no command, output, error or flagged path (M20 task 1543).
+ * The site's own check, `astro build`, runs in `build`, not in post-merge vetting.
+ */
+export const notTypeCheckedOutcome: IIntegratedTreeCheckOutcome = {
+  isPassed: true,
+  command: '',
+  outputExcerpt: '',
+  flaggedPaths: [],
+  errors: [],
+  unresolvedModuleErrors: [],
+  isUnresolvedImportCascading: false,
+  isCheckedAgainstDependency: false,
+  treeModuleNames: [],
+};

@@ -3,7 +3,7 @@ id: F32
 title: OpenAPI target (decorated spec)
 status: specified
 area: target
-phase: 4
+phase: 5
 depends_on: [F1, F5, F36, F37, F40]
 stainless_keys: [targets.openapi, "targets.openapi.options.files.*", "targets.openapi.options.files.*.with"]
 ---
@@ -70,6 +70,13 @@ SDKs' own docs.
 3. Two builds from the same inputs produce byte-identical files.
 
 ---
+
+**2026-12-26 (M20 tasks 1556, 1557 and 1561): built in M20, as a preview.** `packages/targets/openapi` writes the three default
+files, or exactly the entries of `options.files`. The input copy is byte for byte for UTF-8 input; the other files keep
+the comments, order and digits of everything the transforms do not touch. A spec of several files is published as one
+bundled file (`Docs/SpecBundled`). `openapi.with-code-samples.yml` has no transforms in it; ask for both with
+`options.files`. Until task 1568 `build` skips the target with `Config/NotYetHonoured`, and no command writes the files. The
+phase in the front matter stays until the target ships.
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F5](f05-openapi-transforms.md), [F36](f36-code-samples.md),
 [F37](f37-custom-code-preservation.md), [F40](f40-preview-builds-and-ci.md)

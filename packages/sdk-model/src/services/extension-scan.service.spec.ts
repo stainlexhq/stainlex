@@ -9,6 +9,7 @@ import {
   KeyOwnershipRegistryService,
   keyOwnership,
   KeyPathService,
+  partlyHonouredKeys,
   publishedSpecKeys,
   undocumentedEffectKeys,
   UnhonouredKeyReportService,
@@ -47,7 +48,13 @@ const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership
 const unhonouredKeyReportService = new UnhonouredKeyReportService(
   keyOwnershipRegistryService,
   keyPathService,
-  { honouredKeys, undocumentedEffectKeys, publishedSpecKeys, documentedDefaultKeys },
+  {
+    honouredKeys,
+    partlyHonouredKeys,
+    undocumentedEffectKeys,
+    publishedSpecKeys,
+    documentedDefaultKeys,
+  },
 );
 const extensionValueService = new ExtensionValueService(openapiModule.referenceResolverService);
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-extension-scan-'));
@@ -162,11 +169,11 @@ const accountSchema = [
 ];
 
 describe('the extension catalogue', () => {
-  it('holds F8 table rows: 29 unique extensions, each with a placement and an owner', () => {
+  it('holds F8 table rows and F30 data alias: 30 unique extensions, each with a placement and an owner', () => {
     const names = extensionCatalogue.map(({ name }) => name);
 
-    expect(extensionCatalogue).toHaveLength(29);
-    expect(new Set(names).size).toBe(29);
+    expect(extensionCatalogue).toHaveLength(30);
+    expect(new Set(names).size).toBe(30);
     expect(
       extensionCatalogue.every(({ placements, owner }) => placements.length > 0 && owner !== ''),
     ).toBe(true);
@@ -598,6 +605,58 @@ describe('ExtensionScanService', () => {
         '/components/schemas/Account/properties/tags/items/x-stainless-deprecation-message',
       ],
     ]);
+  });
+});
+
+describe('ExtensionScanService: the x-stainlex- family and foreign annotations (task 1506)', () => {
+  it('warns on an unknown x-stainlex- extension', async () => {
+    const diagnostics = await scan([...accountSchema, '      x-stainlex-bogus: true']);
+
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'Config/UndocumentedKey',
+      severity: DiagnosticSeverity.warning,
+      message: 'x-stainlex-bogus is not a documented stainlex extension.',
+    });
+    expect(diagnostics[0]?.location.spec?.jsonPointer).toBe(
+      '/components/schemas/Account/x-stainlex-bogus',
+    );
+  });
+
+  it('does not alias x-stainlex-skip to x-stainless-skip', async () => {
+    const diagnostics = await scan([...accountSchema, '      x-stainlex-skip: true'], {
+      honoured: ['x-stainless-skip'],
+    });
+
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Config/UndocumentedKey']);
+  });
+
+  it('notes unread x-fern- annotations once with their count', async () => {
+    const diagnostics = await scan([
+      ...accountSchema,
+      '      x-fern-sdk-group-name: accounts',
+      '        ',
+      '    Other:',
+      '      type: object',
+      '      x-fern-type-name: Other',
+      '      x-speakeasy-name-override: Different',
+    ]);
+
+    expect(diagnostics.map(({ code, severity, message }) => [code, severity, message])).toEqual([
+      [
+        'Import/ForeignAnnotationsUnread',
+        DiagnosticSeverity.note,
+        '2 x-fern-* annotations are not read: stainlex converts them to config once, at import.',
+      ],
+      [
+        'Import/ForeignAnnotationsUnread',
+        DiagnosticSeverity.note,
+        '1 x-speakeasy-* annotation is not read: stainlex converts them to config once, at import.',
+      ],
+    ]);
+    expect(diagnostics[0]?.location.spec?.jsonPointer).toBe(
+      '/components/schemas/Account/x-fern-sdk-group-name',
+    );
   });
 });
 

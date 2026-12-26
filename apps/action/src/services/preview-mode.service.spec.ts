@@ -87,7 +87,7 @@ describe('the preview mode on a fixture pull request (M6 task 587)', () => {
     commitFixture('test/fixtures/acme/m0', specRepository);
     // After the spec repository's commit, so the SDK repository stays untracked in it.
     commitFixture('test/fixtures/breaking/sdk-repo', join(specRepository, 'out/typescript'));
-    const configPath = join(specRepository, 'stainless.yml');
+    const configPath = join(specRepository, 'stainlex.yml');
     writeFileSync(configPath, renameModel(readFileSync(configPath, 'utf8')));
     const inputs: IActionInputs = {
       values: new Map([['output_dir', previewDirectory]]),

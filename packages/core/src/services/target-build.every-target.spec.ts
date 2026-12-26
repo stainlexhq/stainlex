@@ -1,24 +1,33 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { SpecPointerService } from '@stainlex/openapi';
 import { NpmRegistryPublisher, ReleaseDoctorService } from '@stainlex/release';
-import { ModelNamingService, npmRegistry, RegistryAuthMethod } from '@stainlex/sdk-model';
+import {
+  type ISdkModel,
+  ModelNamingService,
+  npmRegistry,
+  RegistryAuthMethod,
+} from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
   createWriterKitModule,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetReleaseState,
+  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
 import { createStubLanguageProfile } from '../../../writer-kit/src/services/language-profile.spec-support.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
@@ -27,22 +36,33 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
-/** A second writer beside TypeScript: one source file, no checks, no README check, no package files. */
-const stubWriter: ITargetWriter = {
+/**
+ * A second writer beside TypeScript: one source file, no checks, no README check, no package files.
+ * It reads SDKJSON, as M20's docs target will, so the build hands it one (M8 task 720).
+ */
+const stubWriter: ISdkTargetWriter = {
   target: 'stub',
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
+  ownedPaths: null,
+  isSdkJsonNeeded: () => true,
   languageProfile: createStubLanguageProfile('stub'),
   inspect: () => ({ shapes: [], warnings: [] }),
   write: () => Promise.resolve([{ path: 'client.stub', content: 'stub\n' }]),
@@ -56,7 +76,7 @@ const stubWriter: ITargetWriter = {
  */
 describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   const temporaryRoot = mkdtempSync(join(tmpdir(), 'stainlex-every-target-'));
-  const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
+  const { typeScriptWriter, codeSnippetService } = createTypescriptModule(new ModelNamingService());
   const writers = [typeScriptWriter, stubWriter];
   const childProcessService = new ChildProcessService(new EnvService(), 1_000);
   const writerKitModule = createWriterKitModule(writers, { nextFloat: () => 0.5 });
@@ -67,6 +87,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     1_000,
   );
   const targetCheckService = new TargetCheckService({
+    projectCheckService: createUnusedProjectCheckService(),
     checkCommandRunnerService,
     readmeBlockCheckService: new ReadmeBlockCheckService(
       new ReadmeBlockUnitService(),
@@ -74,6 +95,7 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       checkCommandRunnerService,
       1_000,
     ),
+    snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
     mockServer: createMockServerModule(childProcessService).mockServer,
     pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
       processRunner: childProcessService,
@@ -83,30 +105,53 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       listener: silentCheckEnvironmentListener,
     }),
   });
-  const targetBuildService = new TargetBuildService({
-    writerArtefacts: writers.map((writer) => ({
-      writer,
-      artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
-      registryPublishers: writer === typeScriptWriter ? [new NpmRegistryPublisher()] : [],
-    })),
+  /** Every part but the writers, shared with the dependent-target build below. */
+  const dependentBuildParts = {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
+    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
+      {
+        language: 'typescript',
+        codeSnippetService,
+        languageProfile: typeScriptWriter.languageProfile,
+      },
+    ]),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     shapeMemberService: new ShapeMemberService(),
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),
       new SkippedMemberCascadeService(new ShapeMemberService()),
       new SkippedReadmeExampleService(new ShapeMemberService()),
     ),
+  };
+  const targetBuildService = new TargetBuildService({
+    ...dependentBuildParts,
+    writerArtefacts: writers.map((writer) => ({
+      writer,
+      artefactsModule: createArtefactsModule(writer.languageProfile, new SpecPointerService()),
+      registryPublishers: writer === typeScriptWriter ? [new NpmRegistryPublisher()] : [],
+    })),
   });
   let check: MockInstance<TargetCheckService['check']>;
+  let typescriptWrite: MockInstance<ISdkTargetWriter['write']>;
+  let stubWrite: MockInstance<ISdkTargetWriter['write']>;
   let outcome: ITargetsOutcome;
   let buildInputs: ITargetBuildInputs;
+  let buildSources: IBuildSources;
 
   beforeAll(async () => {
+    // Calls through: only records the sources the acme build's SDK-model stage passes.
+    const reportUnwritableShapes = vi.spyOn(TargetBuildService.prototype, 'reportUnwritableShapes');
     const acmeInputs = await buildAcmeTargetInputs();
+    const [, recordedSources] = reportUnwritableShapes.mock.calls[0] ?? [];
+    if (recordedSources === undefined) {
+      throw new Error('the acme build did not reach its SDK-model stage');
+    }
+    buildSources = recordedSources;
+    reportUnwritableShapes.mockRestore();
     const inputs: ITargetBuildInputs = {
       ...acmeInputs,
       model: {
@@ -122,10 +167,17 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
               },
             ],
           })),
-          { target: 'stub', packageName: 'acme-stub', registries: [] },
+          {
+            target: 'stub',
+            packageName: 'acme-stub',
+            directory: '.',
+            registries: [],
+            releaseAssetPattern: null,
+          },
         ],
       },
       enabledTargets: ['typescript', 'stub'],
+      configuredTargets: ['typescript', 'stub'],
       blockedTargets: [],
       targetModels: [],
       targetOutputPaths: writers.map(({ target }) => ({
@@ -134,6 +186,8 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       })),
     };
     buildInputs = inputs;
+    typescriptWrite = vi.spyOn(typeScriptWriter, 'write');
+    stubWrite = vi.spyOn(stubWriter, 'write');
     check = vi
       .spyOn(targetCheckService, 'check')
       .mockResolvedValue({ outcome: TargetCheckOutcome.passed, uncheckedReason: null });
@@ -182,6 +236,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
     );
     expect(existsSync(join(temporaryRoot, 'stub', 'bin/publish-npm'))).toBe(false);
+  });
+
+  it('hands SDKJSON only to the writer that needs it, built from the TypeScript target', () => {
+    const stubContext = stubWrite.mock.calls[0]?.[1];
+    expect(stubContext?.sdkJson?.docs.languages).toEqual(['typescript', 'http']);
+    expect(stubContext?.sdkJson?.readme.typescript).toBe(readWritten('typescript', 'README.md'));
+    expect(typescriptWrite.mock.calls[0]?.[1].sdkJson).toBeNull();
   });
 
   it('checks both targets the same way, each with its own README', () => {
@@ -236,5 +297,173 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       false,
     ]);
     expect(unchecked.writtenTargets[0]?.uncheckedReason).toBe('Go was not found');
+  });
+
+  it('gives a dependent target its dependency’s skips before it inspects, and its releases when it writes (M8 task 733)', async () => {
+    // An earlier test restores the check spy; this one runs no toolchain either.
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+    });
+    const goStub: ISdkTargetWriter = { ...stubWriter, target: 'go' };
+    const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
+    const cliWrite = vi.fn<ISdkTargetWriter['write']>(() => Promise.resolve([]));
+    const cliStub: ISdkTargetWriter = {
+      ...stubWriter,
+      target: 'cli',
+      inspect: cliInspect,
+      write: cliWrite,
+    };
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [goStub, cliStub].map((writer) => ({
+        writer,
+        artefactsModule: null,
+        registryPublishers: [],
+      })),
+    });
+    const goSkippedModel = {
+      ...buildInputs.model,
+      resources: buildInputs.model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) =>
+          method.name === 'create' ? { ...method, excludedTargets: ['go'] } : method,
+        ),
+      })),
+    };
+    const isCliExcluded = (model: ISdkModel | undefined): boolean[] =>
+      (model?.resources ?? []).flatMap(({ methods }) =>
+        methods.map(({ excludedTargets }) => excludedTargets.includes('cli')),
+      );
+
+    const report = dependentBuildService.reportUnwritableShapes(
+      goSkippedModel,
+      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      new DiagnosticCollector(diagnosticCatalogue),
+      false,
+    );
+    const cliModel = report.targetModels.find(({ target }) => target === 'cli')?.model;
+    expect(isCliExcluded(cliInspect.mock.calls[0]?.[0])).toEqual([false, true]);
+    expect(isCliExcluded(cliModel)).toEqual([false, true]);
+
+    await dependentBuildService.buildTargets(
+      {
+        ...buildInputs,
+        model: goSkippedModel,
+        enabledTargets: ['go', 'cli'],
+        targetModels: report.targetModels,
+        targetOutputPaths: ['go', 'cli'].map((target) => ({
+          target,
+          outputPath: join(temporaryRoot, `dependent-${target}`),
+        })),
+      },
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+    expect(isCliExcluded(cliWrite.mock.calls[0]?.[0])).toEqual([false, true]);
+    expect(cliWrite.mock.calls[0]?.[1].dependencyReleases).toEqual(new Map());
+  });
+
+  it('does not build the CLI when the checks of its Go SDK fail, and says so (M10 task 835)', async () => {
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.failed,
+      uncheckedReason: null,
+    });
+    const cliWrite = vi.fn<ISdkTargetWriter['write']>(() => Promise.resolve([]));
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [
+        { ...stubWriter, target: 'go' },
+        { ...stubWriter, target: 'cli', write: cliWrite },
+      ].map((writer) => ({ writer, artefactsModule: null, registryPublishers: [] })),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const { error, failedTargets, writtenTargets } = await dependentBuildService.buildTargets(
+      {
+        ...buildInputs,
+        enabledTargets: ['go', 'cli'],
+        targetOutputPaths: ['go', 'cli'].map((target) => ({
+          target,
+          outputPath: join(temporaryRoot, `failed-${target}`),
+        })),
+      },
+      collector,
+    );
+
+    expect({ error, failedTargets, writtenTargets }).toEqual({
+      error: null,
+      failedTargets: ['go', 'cli'],
+      writtenTargets: [],
+    });
+    expect(cliWrite).not.toHaveBeenCalled();
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Build/DependencyFailed',
+        target: 'cli',
+        message:
+          'The cli target is not built, because the go target it is built on failed its checks.',
+      }),
+    ]);
+  });
+
+  it('blocks the CLI when the Go SDK it wraps is refused, and names the refusal (M10 task 812)', () => {
+    const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
+    const goStub: ISdkTargetWriter = {
+      ...stubWriter,
+      target: 'go',
+      inspect: () => ({
+        shapes: [
+          {
+            kind: UnwritableShapeKind.notYetWritten,
+            specPointer: null,
+            configKeyPath: null,
+            owner: 'F23',
+            description: 'a client the Go SDK cannot write',
+          },
+        ],
+        warnings: [],
+      }),
+    };
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [goStub, { ...stubWriter, target: 'cli', inspect: cliInspect }].map(
+        (writer) => ({ writer, artefactsModule: null, registryPublishers: [] }),
+      ),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const report = dependentBuildService.reportUnwritableShapes(
+      buildInputs.model,
+      { ...buildSources, enabledTargets: ['go', 'cli'] },
+      collector,
+      true,
+    );
+
+    expect(report.blockedTargets).toEqual(['go', 'cli']);
+    expect(cliInspect).not.toHaveBeenCalled();
+    const [goFinding, cliFinding, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(cliFinding).toMatchObject({ code: 'Unsupported/NotYetWritten', target: 'cli' });
+    expect(cliFinding?.message).toContain(
+      'The cli target is not built, because the go target it is built on is not.',
+    );
+    expect(cliFinding?.message).toContain(goFinding?.message ?? 'no finding');
+  });
+
+  it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    const sdkPath = join(temporaryRoot, 'typescript');
+    const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
+    const rebuild = (): Promise<ITargetsOutcome> =>
+      targetBuildService.buildTargets(inputs, new DiagnosticCollector(diagnosticCatalogue));
+    mkdirSync(join(sdkPath, 'node_modules', 'zod'), { recursive: true });
+    mkdirSync(join(sdkPath, 'dist'));
+    writeFileSync(join(sdkPath, 'dist', 'index.js'), 'built');
+    writeFileSync(join(sdkPath, '.prism.log'), 'listening');
+
+    expect((await rebuild()).error).toBeNull();
+
+    expect(existsSync(join(sdkPath, 'dist'))).toBe(false);
+    expect(existsSync(join(sdkPath, 'package.json'))).toBe(true);
+    writeFileSync(join(sdkPath, 'mine.ts'), 'mine');
+    expect((await rebuild()).error?.message).toMatch(/holds 'mine\.ts'/);
   });
 });

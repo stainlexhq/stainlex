@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman setup
 
+<!-- generated:start -->
 Install the pinned Postman converter, `openapi-to-postmanv2` 6.4.6, into the stainlex cache. Do this once. Generating a collection then works offline.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -19,6 +19,8 @@ stainlex postman setup [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `postman_setup` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets postman`.
 <!-- generated:end -->
 
 ## Rules

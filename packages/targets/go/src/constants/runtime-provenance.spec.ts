@@ -46,6 +46,7 @@ const emptySlots = new Map(
     'retry-imports',
     'idempotency-header',
     'escape-html',
+    'log-credentials',
     'security-schemes',
     'oauth-scopes',
     goSseHandlersSlot,
@@ -157,6 +158,8 @@ describe('the optional runtime files (M5c task 458-P, review N2)', () => {
       );
       const files = await createGoModule(modelNamingService).goWriter.write(model, {
         generatorVersion: '0.0.0-test',
+        sdkJson: null,
+        dependencyReleases: new Map(),
       });
       const written = new Set(files.map(({ path }) => path));
 

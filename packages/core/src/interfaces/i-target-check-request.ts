@@ -12,15 +12,29 @@ export interface ITargetCheckRequest {
   model: ISdkModel;
   /** The prepared SDK directory. */
   sdkPath: string;
-  /** The spec the mock server serves while the test step runs. */
-  mockSpecPath: string;
+  /**
+   * The spec the mock server serves while the test step runs, or `null` for a target with no
+   * language profile, which writes no mock spec.
+   */
+  mockSpecPath: string | null;
   /** The README the target ships, whose blocks are type-checked, or `null` when it has none. */
   readmeContent: string | null;
   /** Whether the test step is skipped (`--skip-tests`); the lint step still runs. */
   isTestStepSkipped: boolean;
+  /** Whether a target's own project check is skipped (`ITargetBuildInputs.isProjectCheckSkipped`). */
+  isProjectCheckSkipped?: boolean;
   /**
    * Whether `build --offline` is on: a check environment is taken only from the cache, and a cold one
    * fails the target (M18 task 1350).
    */
   isOffline: boolean;
+  /**
+   * Finds the output path of a target this one is built on, for its check-only configs (M8 task
+   * 733): `ICheckConfigContext.resolveDependencyOutputPath`.
+   *
+   * @param target - the dependency's target, for example `go`.
+   * @returns its output path.
+   * @throws MissingOutputPathException when the dependency has none.
+   */
+  resolveDependencyOutputPath(target: string): string;
 }

@@ -8,13 +8,13 @@ depends_on: [F1, F3, F5]
 stainless_keys: ["resources.*.models", "resources.*.models.*.type", "resources.*.models.*.openapi_uri", "resources.*.models.*.deduplicate", "resources.*.models.*.force_generation", "resources.*.models.*.force_params_generation", "resources.*.models.*.param_model", "resources.*.models.*.skip", "resources.*.models.*.only", "resources.*.models.*.deprecated", "resources.*.models.*.to", "resources.*.use_namespace_in_type_names", custom_casings, constants, constants.package, settings.normalizer, prefer_title_over_refnames, settings.prefer_title_over_refnames, settings.suggest_all_potential_models, "custom_casings.*", "custom_casings.*.initialism", "custom_casings.*.snake", "custom_casings.*.pascal", "custom_casings.*.capital", "custom_casings.*.camel", "custom_casings.*.singular", "custom_casings.*.plural", "resources.$shared", "resources.*.models.*", x-stainless-model, x-stainless-model.path, x-stainless-skip, x-stainless-model-skip, x-stainless-model-only, x-stainless-param, x-stainless-any, x-stainless-naming, "x-stainless-naming.*.type_name", x-stainless-variantName, x-stainless-renameMap, x-stainless-const, x-stainless-enum-deprecations, x-enum-descriptions, "settings.sort_schema_properties"]
 open_in_later_phase:
   - criterion: `batch-params-type-reuse` (100 rows): one instance, and the same SDK writes it inline in beta
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: `X`/`XParam` (40 rows): Anthropic and Cloudflare contradict each other, so no both-sided rule is built
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: `param_model` and `force_params_generation`: no source
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -395,3 +395,5 @@ Beta's ten numbered names lose their number.
 Later dated notes: [Models and naming dated notes](f07-models-and-naming-notes.md).
 
 **Update, 2026-12-23 (M18 task 1368, field order).** The SDK model orders the fields of every declared model, of the inline objects of models, parameters and responses, and of every method's non-path parameters as Stainless does, for every target (`orderSchemaFields`, `applySchemaPropertyOrder` in `packages/sdk-model/src/constants/schema-property-order.constant.ts`): required first, then optional; in each group `id` and then `token` lead, then the rest by wire name. Positional and path parameters keep their place first; the others are sorted one location block at a time, query, then body, then header (fix round 1, re-rule R32: grid-js-sdk `417cbde7` writes its `Header param` block after the `Body param` one, `transfer-in.ts:76-98`, `quotes.ts:391-477`; H writes query before body, `resources/workspaces/sessions/messages.py:185-194`). `settings.sort_schema_properties: false` keeps spec order (the key is F7's; `ISdkModel.sortsSchemaProperties`). Seen: hypeman-ts `22f83f9d` `instances.ts:743-769`, grid-js-sdk `417cbde7` `quotes.ts:391-471` (body fields; its header block follows at `:473-477`), hypeman-go `0.21.0` `instance.go:1299-1350`, onebusaway-go `1.16.0` `agency.go:94-104`, lithic-go `0.116.0` `account.go:129-149` (`token` leads), honcho-python-core `9be4f056`, lithic-python `0.130.0`; isaacus-python `12b6674c` and isaacus-typescript `3c85fd30` keep spec order under `false`. Python's own pass (task 1329) and Go's `orderGoFields` are gone. UNCONFIRMED: which of `id` and `token` leads when both appear; query before body in one TypeScript params type (no TS pin has both); and the sort key: fields sort by wire name, so a field `x-stainless-param` renames sorts by its wire name, not the written one (no pin shows a rename that reorders).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

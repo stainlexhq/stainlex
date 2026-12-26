@@ -81,7 +81,11 @@ async function buildFixture(directory: string): Promise<IDerivedValuesBuild> {
     unwritableShapes,
     files:
       unwritableShapes.length === 0
-        ? await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' })
+        ? await typeScriptWriter.write(model, {
+            generatorVersion: '0.0.0-test',
+            sdkJson: null,
+            dependencyReleases: new Map(),
+          })
         : [],
   };
 }
@@ -104,6 +108,21 @@ describe('test values for shapes that were refused (F35, task 500)', () => {
       status: 0,
       output: '',
     });
+  });
+
+  it('fills one variant of a declared oneOf a body composes, beside the other fields, and the tests compile (R-H)', async () => {
+    const { unwritableShapes, files } = await buildFixture('composed-union-body');
+    const test = files.find(
+      (file) => file.path === 'tests/api-resources/payments.test.ts',
+    )?.content;
+
+    expect(unwritableShapes).toEqual([]);
+    expect(compileStrictly(files, temporaryDirectory, 'composedunion')).toEqual({
+      status: 0,
+      output: '',
+    });
+    expect(test).toContain("client.payments.create({ card_number: 'card_number', amount: 0 })");
+    expect(test).not.toContain('sort_code');
   });
 
   it('derives a list that two parts of one allOf both declare with the same item type', async () => {

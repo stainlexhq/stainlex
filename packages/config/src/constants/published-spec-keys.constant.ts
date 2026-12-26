@@ -4,8 +4,10 @@ import { keyOwnership } from './key-ownership.constant.js';
  * Documented `stainless.yml` keys that change the published OpenAPI spec, not the SDK (F36, F2).
  *
  * @remarks
- * Until stainlex honours one of these, it raises a `Config/NotYetHonoured` **Note** for every target:
- * Stainless writes the code samples into the spec it publishes for docs platforms
+ * These are honoured only when the config generates the `openapi` target, which writes that spec (F32,
+ * M20 task 1547). Otherwise each raises a **Note**, never an Error: `Docs/OpenApiTargetMissing` when the
+ * target is not enabled, `Config/NotYetHonoured` while it has no shipped writer. Stainless
+ * writes the code samples into the spec it publishes for docs platforms
  * ([F36](../../../../wiki/02-spec/f36-code-samples.md)), and no pinned SDK whose config sets them shows a
  * trace of them. Honcho sets `code_samples: mintlify` (H `openapi.stainless.yml:166-167@d0fe5da`) and
  * honcho-python-core@9be4f05 holds no `codeSamples`, `code_samples` or `mintlify`; knock sets

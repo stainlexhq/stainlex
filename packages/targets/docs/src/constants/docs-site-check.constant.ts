@@ -1,0 +1,46 @@
+import { docsOwnedPath } from './docs-target.constant.js';
+
+/** The folder `astro build` writes to, unless the user's config names another. */
+export const docsBuiltSitePath = 'dist';
+
+/** The runtime's own check of the built site and of the HTTP samples. */
+export const docsVerifyScriptPath = `${docsOwnedPath}verify.mjs`;
+
+/** Every step runs with Astro's usage data off (P8). */
+export const docsCheckEnvironment: Readonly<Record<string, string>> = {
+  ASTRO_TELEMETRY_DISABLED: '1',
+};
+
+/** An address nothing answers, so that a request through it fails at once. */
+const deadProxy = 'http://127.0.0.1:9';
+
+/** The hosts a build may still reach under `--offline`: this machine. */
+const localHosts = 'localhost,127.0.0.1,::1';
+
+/**
+ * What every step gets under `--offline`, on top of the package manager's own flag. The package managers
+ * read the first ones, so none fetches a package or another version of itself. The proxy stops what the
+ * site's own config and pages ask for with Node's `fetch` or `http`.
+ */
+export const docsOfflineEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+  YARN_ENABLE_NETWORK: '0',
+  COREPACK_ENABLE_NETWORK: '0',
+  NODE_USE_ENV_PROXY: '1',
+  HTTP_PROXY: deadProxy,
+  http_proxy: deadProxy,
+  HTTPS_PROXY: deadProxy,
+  https_proxy: deadProxy,
+  NO_PROXY: localHosts,
+  no_proxy: localHosts,
+};
+
+/** How many of the first lines of a failed step's output a finding shows: npm names the problem there. */
+export const docsOutputHeadLines = 8;
+
+/** How many of its last lines a finding shows: Astro and Yarn name the problem there. */
+export const docsOutputTailLines = 20;
+
+/** How many missing pages or bad samples a finding names; the rest are counted. */
+export const docsListedProblems = 10;

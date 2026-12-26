@@ -177,6 +177,8 @@ export default tseslint.config(
     files: [
       'apps/**/*.ts',
       'packages/**/*.ts',
+      // CommonJS templates of the generated MCP server (M9 task 747).
+      'packages/targets/typescript/runtime/mcp-server/**/*.cts',
       'tools/**/*.ts',
       'test/**/*.ts',
       // Test helpers shared across packages, written as `.mts` so every package can import them.
@@ -284,6 +286,13 @@ export default tseslint.config(
     },
   },
 
+  // The process's own stdout and stderr as the reporter's output streams (M11 task 841): the reporter writes through
+  // them at a shell and through buffers in a nested run, so the streams it writes to are named in this one file.
+  {
+    files: ['apps/cli/src/constants/process-output-streams.constant.ts'],
+    rules: { 'no-restricted-properties': ['error', processEnvRestriction] },
+  },
+
   // A Worker has no reporter: the Workers runner's one anomaly line (a held run lease or a failed run, which no Slack
   // card reports) goes to the Worker's logs through `console.error`, and nothing else prints.
   {
@@ -360,6 +369,20 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-wrapper-object-types': 'off',
+    },
+  },
+
+  // The MCP server's templates import packages of the generated server (`mcpServerDependencies`), which are
+  // never in this repository's lockfile (stack decisions v8, S21), so they cannot be type-checked here. The
+  // skeleton e2e suite type-checks them where those packages are installed (`mcp-skeleton.e2e.spec.ts`).
+  {
+    files: ['packages/targets/typescript/runtime/mcp-server/**/*.{ts,cts}'],
+    extends: [tseslint.configs.disableTypeChecked],
+    // stdout carries the MCP protocol, so the server reports on stderr, through `console.error`.
+    // It reads its own `MCP_SERVER_` variables, as any program does; EnvService is stainlex's, not the server's.
+    rules: {
+      'no-console': ['error', { allow: ['error'] }],
+      'no-restricted-properties': ['error', ...processStreamRestrictions],
     },
   },
 

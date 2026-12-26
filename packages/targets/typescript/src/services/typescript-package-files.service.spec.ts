@@ -84,6 +84,7 @@ const connectMethod: IWebSocketMethodModel = {
   description: null,
   summary: null,
   excludedTargets: [],
+  cli: { isEnabled: true },
   configKeyPath: 'resources.realtime.methods.connect',
   securityAlternatives: [],
 };
@@ -98,6 +99,7 @@ const unwrapMethod: IWebhookUnwrapMethodModel = {
   summary: null,
   deprecation: null,
   excludedTargets: [],
+  cli: { isEnabled: true },
   configKeyPath: 'resources.webhooks.methods.unwrap',
   eventSpecPointers: ['/webhooks/cardCreated/post'],
 };
@@ -306,6 +308,7 @@ describe('TypeScriptPackageFilesService', () => {
           sdkPath: join(tmpdir(), 'acme sdk'),
           configDirectory: join(tmpdir(), 'acme check'),
           resolvePackageDirectory: (packageName) => join(tmpdir(), 'toolchain', packageName),
+          resolveDependencyOutputPath: (target) => join(tmpdir(), target),
         },
       );
       const tsconfig = checkFiles.find(({ path }) => path === 'tsconfig.json')?.content ?? '{}';
@@ -396,6 +399,7 @@ describe('TypeScriptPackageFilesService', () => {
           sdkPath,
           configDirectory: join(tmpdir(), 'acme check'),
           resolvePackageDirectory: (packageName) => join(toolchain, packageName),
+          resolveDependencyOutputPath: (target) => join(tmpdir(), target),
         },
       );
       const readCheckFile = (path: string): IParsedTsconfig =>
@@ -448,7 +452,15 @@ describe('TypeScriptPackageFilesService', () => {
   it('jest.config.ts escapes a scoped, dotted package name in its module mapper', () => {
     const scopedModel = {
       ...model,
-      targetPackages: [{ target: 'typescript', packageName: '@acme/sdk.node', registries: [] }],
+      targetPackages: [
+        {
+          target: 'typescript',
+          packageName: '@acme/sdk.node',
+          directory: '.',
+          releaseAssetPattern: null,
+          registries: [],
+        },
+      ],
     };
     const scopedFiles = createPackageFilesService().build(scopedModel, sourcePaths);
     const jestConfig = scopedFiles.find((file) => file.path === 'jest.config.ts')?.content;
@@ -516,6 +528,7 @@ describe('TypeScriptPackageFilesService', () => {
       sdkPath,
       configDirectory,
       resolvePackageDirectory: (packageName) => installed.get(packageName) ?? '',
+      resolveDependencyOutputPath: (target) => join(tmpdir(), target),
     });
 
     /**

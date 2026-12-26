@@ -22,13 +22,17 @@ describe('TypeScript tests for a [scheme, {}] root security (M18 task 1430, R51)
       '  - BearerAuth: []',
       '  - BearerAuth: []\n  - {}',
     );
-    const config = readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8').replace(
+    const config = readFileSync(join(fixtureDirectory, 'stainlex.yml'), 'utf8').replace(
       'api_key: { type: string,',
       'api_key: { type: string, nullable: true,',
     );
     const model = await buildModel(temporaryDirectory, spec, config);
 
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
 
     const accountsTest = files.find(({ path }) => path === 'tests/api-resources/accounts.test.ts');
     expect(accountsTest?.content).toContain("apiKey: 'My API Key',");

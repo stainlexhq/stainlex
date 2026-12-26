@@ -176,7 +176,14 @@ const passingSpecOutcome: ISpecOutcome = {
 };
 
 /** The result's list keys an outcome that wrote, skipped and applied nothing prints empty. */
-const emptyReportLists = { writtenTargets: [], failedTargets: [], skipped: [], applied: [] };
+const emptyReportParts = {
+  writtenTargets: [],
+  failedTargets: [],
+  skipped: [],
+  applied: [],
+  import: null,
+  existingConfig: null,
+};
 
 /**
  * Runs one command line against a fake pipeline.
@@ -256,6 +263,7 @@ const writtenTypescriptTarget: IWrittenTarget = {
   fileCount: 3,
   hasCheckCommands: true,
   uncheckedReason: null,
+  ownedOutput: null,
 };
 
 describe('CliProgramService build checks (M18 task 1350)', () => {
@@ -278,6 +286,7 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
             fileCount: 3,
             hasCheckCommands: true,
             uncheckedReason: 'uv was not found',
+            ownedOutput: null,
           },
         ],
       }),
@@ -379,7 +388,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 7,
+        schemaVersion: 8,
         isFailing: expectedIsFailing,
       });
     },
@@ -402,7 +411,7 @@ describe('CliProgramService', () => {
     const members = printed.anyOf as SchemaObject[];
 
     expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
-    expect(members).toHaveLength(10);
+    expect(members).toHaveLength(11);
     for (const member of members) {
       expect(member).not.toHaveProperty('$schema');
       expect(member).not.toHaveProperty('title');
@@ -503,7 +512,7 @@ describe('CliProgramService', () => {
     const { exitCode, reporter } = await runCli(['studio']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 3 (F43).\n');
+    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 4 (F43).\n');
   });
 
   it('prints the version and exits 0', async () => {
@@ -567,10 +576,10 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 7,
+      schemaVersion: 8,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
-      ...emptyReportLists,
+      ...emptyReportParts,
       error: {
         code: 'missingOutputPath',
         message: expect.stringContaining('targets.typescript.output_path') as unknown,

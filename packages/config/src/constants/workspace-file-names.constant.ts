@@ -10,6 +10,28 @@ import { join } from 'node:path';
 export const stainlexDirectoryName = '.stainlex';
 
 /**
+ * What `.stainlex/.gitignore` holds: everything ignored but itself and the workspace file (M19
+ * design §2.3a), so runtime state and `--allow-dirty`'s backups stay out of git.
+ *
+ * @remarks
+ * Written by `workspace init` and by the import, each only when the folder has no `.gitignore`; the
+ * one place the text is spelled.
+ */
+export const stainlexGitignoreText = '*\n!.gitignore\n!workspace.json\n';
+
+/**
+ * The stainlex config file's name (D166), which the Stainless import renames `stainless.yml` to
+ * (M19 design appendix §5.2, C1).
+ */
+export const stainlexConfigFileName = 'stainlex.yml';
+
+/**
+ * The suffix of a per-project stainlex config, `<name>.stainlex.yml`: what each of several
+ * `<name>.stainless.yml` files becomes (M19 design appendix §5.2, C2).
+ */
+export const stainlexPerProjectConfigSuffix = '.stainlex.yml';
+
+/**
  * The directory a Stainless workspace file sits in; the project root is its parent.
  *
  * @remarks

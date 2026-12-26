@@ -3,6 +3,7 @@ import type {
   IMethodModel,
   IMethodStreamingModel,
   IModelDefinition,
+  IParameterModel,
   IResourceModel,
   ISdkModel,
   IWebhookUnwrapMethodModel,
@@ -13,14 +14,17 @@ import type { ReadmeSectionKind } from '../enums/readme-section-kind.enum.js';
 import type { IApiMdMethodOwner } from '../interfaces/i-api-md-method-owner.js';
 import type { IArtefactSupport } from '../interfaces/i-artefact-support.js';
 import type { IRenderedArgument } from '../interfaces/i-rendered-argument.js';
+import type { ISnippetParts } from '../interfaces/i-snippet-parts.js';
+import type { ITargetWarning } from '../interfaces/i-target-warning.js';
 import type { IWrittenResource } from '../interfaces/i-written-resource.js';
+import type { ISdkJsonDeclarationWriter } from './sdk-json-declaration-writer.port.js';
 
 /**
  * What the files beside an SDK's source (the README and `api.md`) need to know of one target's
  * language: how it names things, how it writes a literal, and what it writes and where.
  *
  * @remarks
- * Each target writer provides one (`ITargetWriter.languageProfile`), so the artefacts read a
+ * Each target writer provides one (`ISdkTargetWriter.languageProfile`), so the artefacts read a
  * target's rules through this port and never import a target package. Every answer is the one the
  * target's own writer gives, so a README or `api.md` line never names a member the SDK lacks.
  */
@@ -71,6 +75,23 @@ export interface ILanguageProfile {
    * @returns `true` when the name is free in this target.
    */
   isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
+  /**
+   * Whether the client's class can be named after an organization: a class name starts with a letter,
+   * and is no name the target reserves. `init` asks before it guesses `organization.name`.
+   *
+   * @param organizationName - the name as `organization.name` would hold it, cased with the default
+   *   casing a config with no `custom_casings` has.
+   * @returns `true` when the target can declare the class.
+   */
+  isClientNameWritable(organizationName: string): boolean;
+  /**
+   * Whether an SDK can have this package name: the target can import it, and it hides no module the
+   * SDK or its tests use. `init` asks before it guesses a package name.
+   *
+   * @param packageName - the package name as the target's `package_name` would hold it.
+   * @returns `true` when the name is usable.
+   */
+  isPackageNameWritable(packageName: string): boolean;
   /**
    * Writes the key of a field in an object literal: as written when it is an identifier, quoted
    * otherwise.
@@ -145,6 +166,19 @@ export interface ILanguageProfile {
    * @returns those not excluded from the target, in order.
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[];
+  /**
+   * Lists the parameters a method's signature takes, each named, and placed as a positional or a
+   * keyword argument, as the target writes it, for a call the shared renderer writes (F34, F36).
+   *
+   * @remarks
+   * Required of every profile, so `MethodCallRenderService` has one source and no fallback that
+   * would silently name an argument the SDK lacks. A profile that writes its own call
+   * (`hasOwnSnippetCall`, Go) is not asked: it answers with the SDK model's written parameters.
+   *
+   * @param method - a method the target writes.
+   * @returns the parameters in the method's order, without those excluded from the target.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[];
   /**
    * Lists the webhook-unwrap methods the target writes for one resource (F17).
    *
@@ -222,6 +256,13 @@ export interface ILanguageProfile {
    *   feature for.
    */
   renderReadmeSection?(kind: ReadmeSectionKind, model: ISdkModel): string | null;
+  /**
+   * Writes the README's "MCP Server" section, for a target whose SDK ships an MCP server (F31, M9 task 756).
+   *
+   * @param model - the SDK model.
+   * @returns the section, or `null` when the SDK has no MCP server. A target that leaves it out has none.
+   */
+  renderMcpServerSection?(model: ISdkModel): string | null;
   /**
    * Writes the whole `CONTRIBUTING.md`, for a target whose guide is not the TypeScript one the
    * artefacts package writes by default (F34, F23).
@@ -338,4 +379,41 @@ export interface ILanguageProfile {
    * @returns the entry's line.
    */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string;
+  /**
+   * The language a snippet is keyed by in SDKJSON (`snippets['<language>.default']`), such as
+   * `typescript`, `python` or `go`; `null` for a profile that writes no snippet (F36, D173).
+   */
+  readonly snippetLanguage: string | null;
+  /**
+   * Whether the profile writes a snippet's call and client construction itself, from
+   * `ISnippetParts.valueSource` (Go: the module's names and the surface's forms), instead of taking
+   * them from the shared renderers (`MethodCallRenderService`, `ClientConstructionRenderService`).
+   * `true` leaves `ISnippetParts.call` and `clientConstruction` `null` (F36, D173).
+   */
+  readonly hasOwnSnippetCall: boolean;
+  /**
+   * Writes one method's snippet: a whole program in the README's form, its import, the client's
+   * construction, the call and a use of the result (F36, D173, E-10).
+   *
+   * @param parts - the method, its values, and the call and construction in README form when the
+   *   shared renderers write them.
+   * @returns the snippet, LF line ends, no trailing LF; or, when the target cannot write the call,
+   *   the findings that say why (`Test/ValueOmitted` for a value, the target's `Unsupported/*` code
+   *   otherwise), never empty.
+   */
+  renderSnippet(parts: ISnippetParts): string | readonly ITargetWarning[];
+  /**
+   * Writes the language's SDKJSON declarations, `decls[<snippetLanguage>]` (F45, D172); absent for a
+   * profile that writes none, whose `decls` entry is `{}`.
+   *
+   * @remarks
+   * Optional, because a target with no SDK source (the CLI until M10) has none to read back. The
+   * TypeScript, Python and Go profiles have one (M20 task 1570).
+   */
+  readonly declarationWriter?: ISdkJsonDeclarationWriter;
+  /**
+   * The class the SDK raises for an error response: by status code, `5XX` for every other server error, and `default`
+   * for any status not named (F16, F45, M20 task 1573). Absent for a profile whose target raises none.
+   */
+  readonly errorClassNames?: Readonly<Record<string, string>>;
 }

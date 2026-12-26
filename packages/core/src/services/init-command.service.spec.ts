@@ -17,7 +17,6 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createStainlexCore } from '../core.module.js';
 import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
-import { InitConfigExistsException } from '../exceptions/init-config-exists.exception.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
 import type { IInitRequest } from '../interfaces/i-init-request.js';
 import type { IStainlexCore } from '../interfaces/i-stainlex-core.js';
@@ -72,6 +71,9 @@ function requestFor(directory: string): IInitRequest {
     isPushing: false,
     isResuming: false,
     org: null,
+    from: null,
+    apiName: null,
+    isDirtyAllowed: false,
   };
 }
 
@@ -122,8 +124,8 @@ describe('InitCommandService', () => {
     expect(countErrors(outcome)).toBe(0);
     expect(outcome).toMatchObject({
       configPath: 'stainlex.yml',
-      workspaceFilePath: '.stainless/workspace.json',
-      diff: null,
+      workspaceFilePath: '.stainlex/workspace.json',
+      existingConfigPath: null,
       isFailing: false,
     });
     const relint = await createCore().lint({ ...requestFor(directory), configOverride: null });
@@ -152,7 +154,7 @@ describe('InitCommandService', () => {
     expect(config).toMatch(/^ {2}python:/mu);
     expect(config).toMatch(/^ {2}go:/mu);
     expect(config).not.toMatch(/^ {2}typescript:/mu);
-    const workspace = readFileSync(join(directory, '.stainless/workspace.json'), 'utf8');
+    const workspace = readFileSync(join(directory, '.stainlex/workspace.json'), 'utf8');
     expect(workspace).toContain('sdks/python');
     expect(workspace).toContain('sdks/go');
     expect(workspace).not.toContain('sdks/typescript');
@@ -198,7 +200,7 @@ describe('InitCommandService', () => {
     await createCore().init(requestFor(first));
     await createCore().init(requestFor(second));
 
-    for (const file of ['stainlex.yml', '.stainless/workspace.json']) {
+    for (const file of ['stainlex.yml', '.stainlex/workspace.json']) {
       const bytes = readFileSync(join(first, file));
       expect(bytes.equals(readFileSync(join(second, file)))).toBe(true);
       expect(bytes.includes(13)).toBe(false);
@@ -250,31 +252,62 @@ describe('InitCommandService', () => {
     );
   });
 
-  it('writes stainlex.init.yml and a diff beside an existing config, touching nothing', async () => {
-    const directory = createPetstoreDirectory('alongside');
+  it('changes nothing and names the config when the project is already set up', async () => {
+    const directory = createPetstoreDirectory('already-set-up');
     const existing = 'organization: { name: mine }\n';
-    writeFileSync(join(directory, 'stainless.yml'), existing);
+    mkdirSync(join(directory, 'config'));
+    writeFileSync(join(directory, 'config', 'stainlex.yml'), existing);
+    mkdirSync(join(directory, '.stainlex'));
+    writeFileSync(
+      join(directory, '.stainlex', 'workspace.json'),
+      '{ "stainless_config": "../config/stainlex.yml" }\n',
+    );
 
     const outcome = await createCore().init(requestFor(directory));
 
-    expect(readFileSync(join(directory, 'stainless.yml'), 'utf8')).toBe(existing);
-    expect(existsSync(join(directory, '.stainless', 'workspace.json'))).toBe(false);
-    expect(outcome).toMatchObject({ configPath: 'stainlex.init.yml', workspaceFilePath: null });
-    expect(outcome.diff).toContain('--- stainless.yml\n+++ stainlex.init.yml\n');
-    expect(outcome.diff).toContain('- organization: { name: mine }');
-    expect(outcome.diff).toContain('+ organization:');
+    expect(outcome).toMatchObject({
+      existingConfigPath: 'config/stainlex.yml',
+      configPath: null,
+      isFailing: false,
+    });
+    expect(existsSync(join(directory, 'stainlex.yml'))).toBe(false);
   });
 
-  it('refuses with exit 2 when stainlex.init.yml exists', async () => {
-    const directory = createPetstoreDirectory('refused');
-    writeFileSync(join(directory, 'stainless.yml'), 'organization: { name: mine }\n');
-    writeFileSync(join(directory, 'stainlex.init.yml'), 'kept\n');
+  it('names each option it did not apply to a project that is already set up', async () => {
+    const directory = createPetstoreDirectory('options-not-applied');
+    await createCore().init(requestFor(directory));
+    const before = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
 
-    const refusal = createCore().init(requestFor(directory));
+    const asked = await createCore().init({
+      ...requestFor(directory),
+      targets: ['typescript', 'python'],
+      org: 'Other',
+    });
+    const held = await createCore().init({ ...requestFor(directory), targets: ['typescript'] });
 
-    await expect(refusal).rejects.toBeInstanceOf(InitConfigExistsException);
-    await expect(refusal).rejects.toMatchObject({ exitCode: 2 });
-    expect(readFileSync(join(directory, 'stainlex.init.yml'), 'utf8')).toBe('kept\n');
+    expect(asked.diagnostics).toHaveLength(1);
+    expect(asked.diagnostics[0]).toMatchObject({
+      code: 'Init/OptionNotApplied',
+      severity: DiagnosticSeverity.warning,
+    });
+    expect(asked.diagnostics[0]?.message).toContain('--target python, --org Other not applied');
+    expect(asked.diagnostics[0]?.fix).toContain('stainlex.yml');
+    expect(asked.isFailing).toBe(false);
+    expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(before);
+    expect(held.diagnostics).toEqual([]);
+  });
+
+  it('guesses a config beside a workspace file that names none', async () => {
+    const directory = createPetstoreDirectory('workspace-only');
+    mkdirSync(join(directory, '.stainlex'));
+    writeFileSync(
+      join(directory, '.stainlex', 'workspace.json'),
+      '{ "openapi_spec": "../openapi.yml" }\n',
+    );
+
+    const outcome = await createCore().init(requestFor(directory));
+
+    expect(outcome).toMatchObject({ existingConfigPath: null, configPath: 'stainlex.yml' });
   });
 
   it('lists default-only operations in unspecified_endpoints and reports them as ignored Notes', async () => {

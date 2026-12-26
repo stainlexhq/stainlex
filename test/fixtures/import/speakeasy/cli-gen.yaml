@@ -1,0 +1,13 @@
+configVersion: 2.0.0
+generation:
+  sdkClassName: Acme
+cli:
+  version: 0.2.0
+  cliName: acme
+  packageName: github.com/acme/acme-cli
+  envVarPrefix: ACME
+  generateRelease: true
+  removeStutter: true
+  interactiveTheme:
+    accent: '#3366ff'
+  enableCustomCodeRegions: false

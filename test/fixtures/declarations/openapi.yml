@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info: { title: Declarations API, version: 1.0.0 }
+security:
+  - BearerAuth: []
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - { name: page_size, in: query, description: How many to return., schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Account' } }
+                  next_cursor: { type: string, nullable: true }
+                  has_more: { type: boolean }
+    post:
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, contacts, account_type]
+              properties:
+                zip_code: { type: string, deprecated: true, description: Use address instead. }
+                name: { type: string, minLength: 1, maxLength: 64, pattern: '^[a-z]+$', description: The account's name. }
+                account_type: { type: string, enum: [personal, business] }
+                nickname: { type: string, nullable: true }
+                address: { $ref: '#/components/schemas/Address' }
+                metadata: { type: object, additionalProperties: { type: string } }
+                contacts:
+                  type: array
+                  description: Who to reach.
+                  items:
+                    type: object
+                    required: [email]
+                    properties:
+                      phone: { type: string }
+                      email: { type: string }
+                limits:
+                  type: object
+                  properties:
+                    daily: { type: number, minimum: 0, description: The daily limit. }
+      responses:
+        '200':
+          description: The created account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+  /accounts/import:
+    post:
+      operationId: importAccounts
+      parameters:
+        - { name: Batch-Token, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } }
+      responses: { '204': { description: Accepted. } }
+  /accounts/{account_id}:
+    parameters:
+      - { name: account_id, in: path, required: true, description: The account's ID., schema: { type: string } }
+    get:
+      operationId: getAccount
+      responses:
+        '200':
+          description: The account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+    patch:
+      operationId: updateAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { name: { type: string }, address: { $ref: '#/components/schemas/Address' } } }
+      responses:
+        '200':
+          description: The updated account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+    delete:
+      operationId: deleteAccount
+      responses: { '204': { description: Gone. } }
+  /accounts/{account_id}/summary:
+    get:
+      operationId: summarizeAccount
+      parameters:
+        - { name: account_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balance]
+                properties:
+                  note: { type: string, nullable: true, description: A note. }
+                  old_total: { type: number, deprecated: true }
+                  balance:
+                    type: object
+                    required: [amount]
+                    properties:
+                      currency: { type: string, enum: [GBP, EUR] }
+                      amount: { type: integer, minimum: 0 }
+  /accounts/{account_id}/cards/{card_id}:
+    get:
+      operationId: getCard
+      parameters:
+        - { name: account_id, in: path, required: true, schema: { type: string } }
+        - { name: card_id, in: path, required: true, schema: { type: string } }
+        - { name: expand, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: The card.
+          content:
+            application/json:
+              schema: { type: object, required: [last4], properties: { last4: { type: string } } }
+  /pets/{pet_id}:
+    get:
+      operationId: getPet
+      parameters:
+        - { name: pet_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The pet.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } }
+  /pets:
+    post:
+      operationId: adoptPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pet]
+              properties: { pet: { $ref: '#/components/schemas/Pet' } }
+      responses: { '204': { description: Adopted. } }
+  /messages:
+    post:
+      operationId: createMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [model], properties: { model: { type: string }, stream: { type: boolean } } }
+      responses:
+        '200':
+          description: The message, or a stream of its events.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Message' } }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Account:
+      type: object
+      description: An account.
+      required: [id, status]
+      properties:
+        id: { type: string, description: The ID. }
+        status: { $ref: '#/components/schemas/Status' }
+        address: { $ref: '#/components/schemas/Address' }
+        closed_at: { type: string, format: date-time, nullable: true }
+        legacy_id: { type: string, deprecated: true }
+        owner:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+    Address:
+      type: object
+      required: [city]
+      properties:
+        city: { type: string }
+        lines: { type: array, items: { type: string } }
+    Status: { type: string, enum: [open, closed] }
+    Pet:
+      oneOf:
+        - $ref: '#/components/schemas/Cat'
+        - $ref: '#/components/schemas/Dog'
+      discriminator: { propertyName: kind, mapping: { cat: '#/components/schemas/Cat', dog: '#/components/schemas/Dog' } }
+    Cat: { type: object, required: [kind], properties: { kind: { type: string, enum: [cat] }, lives: { type: integer } } }
+    Dog: { type: object, required: [kind], properties: { kind: { type: string, enum: [dog] }, good: { type: boolean } } }
+    Message: { type: object, required: [id], properties: { id: { type: string } } }

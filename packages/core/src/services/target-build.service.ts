@@ -10,6 +10,7 @@ import type { IRegistryPublisher } from '@stainlex/release';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type ISdkJson,
   type ITargetInspection,
   type ITargetWriter,
   TargetConfigurationException,
@@ -17,7 +18,9 @@ import {
 
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
+import type { IBuiltTarget } from '../interfaces/i-built-target.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
+import type { IPreparedTarget } from '../interfaces/i-prepared-target.js';
 import type { ISelectedTarget } from '../interfaces/i-selected-target.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
@@ -25,8 +28,14 @@ import type { ITargetBuildParts } from '../interfaces/i-target-build-parts.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
 import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
-import type { IWrittenTarget } from '../interfaces/i-written-target.js';
+import { addToShapeReport } from './add-to-shape-report.function.js';
+import { reportFailedDependency } from './failed-dependency.function.js';
+import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
+import { ScaffoldReportService } from './scaffold-report.service.js';
+import { TargetCommitService } from './target-commit.service.js';
+import { toTargetsOutcome } from './targets-outcome.function.js';
+import { toWrittenTarget } from './written-target.function.js';
 
 /**
  * The write-targets stage of a build: for each target to build, write its files and artefacts into
@@ -64,10 +73,19 @@ import { buildArtefactFiles } from './target-artefact-files.function.js';
  *   (design §3C, G22, G47-I5).
  */
 export class TargetBuildService {
+  private readonly targetCommitService: TargetCommitService;
+
+  private readonly scaffoldReportService = new ScaffoldReportService();
+
   /**
    * @param parts - the writers, the artefacts, the output writer, the check runner and the mock.
    */
-  constructor(private readonly parts: ITargetBuildParts) {}
+  constructor(private readonly parts: ITargetBuildParts) {
+    this.targetCommitService = new TargetCommitService(
+      parts.outputFileWriterService,
+      parts.targetCheckService,
+    );
+  }
 
   /**
    * Asks each enabled, shipped target's writer to inspect the SDK model once, and reports each shape
@@ -100,18 +118,28 @@ export class TargetBuildService {
       targetModels: [],
       skippedMembers: [],
     };
-    for (const { writer } of this.parts.writerArtefacts) {
-      if (sources.enabledTargets.includes(writer.target)) {
-        const inspection = this.inspectOrReport(writer, model, sources, collector);
-        const outcome =
-          inspection === null
-            ? null
-            : this.resolveOutcome(writer, model, inspection, isSkippingUnsupported);
-        if (outcome !== null) {
-          this.reportInspection(writer, outcome, sources, collector);
-        }
-        this.addToReport(report, writer.target, outcome);
+    const enabledWriters = this.parts.writerArtefacts
+      .map(({ writer }) => writer)
+      .filter(({ target }) => sources.enabledTargets.includes(target));
+    for (const writer of enabledWriters) {
+      // A dependent target (the CLI) first takes its dependency's skips (M8 task 733).
+      const targetModel = this.parts.dependencyTargetService.cascadeExclusions(
+        writer.target,
+        model,
+        report.targetModels,
+      );
+      const { blockedTargets } = report;
+      const inspection = reportBlockedDependency(writer.target, blockedTargets, sources, collector)
+        ? null
+        : this.inspectOrReport(writer, targetModel, sources, collector);
+      const outcome =
+        inspection === null
+          ? null
+          : this.resolveOutcome(writer, targetModel, inspection, isSkippingUnsupported);
+      if (outcome !== null) {
+        this.reportInspection(writer, outcome, sources, collector);
       }
+      addToShapeReport(report, writer.target, outcome);
     }
     return report;
   }
@@ -130,27 +158,6 @@ export class TargetBuildService {
       return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
     }
     return { writtenModel: model, inspection, skippedMembers: [], readmeFallbacks: [] };
-  }
-
-  /**
-   * Files one target in the report: blocked when its writer refused the config or still lists a
-   * shape, else with the model it writes and the members left out of it.
-   *
-   * @param report - the report so far; extended in place.
-   * @param target - the target.
-   * @param outcome - its last inspection, or `null` when its writer refused the config.
-   */
-  private addToReport(
-    report: IUnwritableShapeReport,
-    target: string,
-    outcome: ITargetSkipOutcome | null,
-  ): void {
-    if (outcome === null || outcome.inspection.shapes.length > 0) {
-      report.blockedTargets.push(target);
-      return;
-    }
-    report.targetModels.push({ target, model: outcome.writtenModel });
-    report.skippedMembers.push(...outcome.skippedMembers);
   }
 
   /**
@@ -243,31 +250,43 @@ export class TargetBuildService {
     inputs: ITargetBuildInputs,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
-    const writtenTargets: IWrittenTarget[] = [];
-    const failedTargets: string[] = [];
+    const builtTargets: IBuiltTarget[] = [];
     try {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
+      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        model: inputs.model,
+        selectedTargets,
+        configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
+          inputs.configuredTargets.includes(writer.target),
+        ),
+        resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
+      });
       for (const { writer } of this.listEnabledTargets(inputs)) {
-        const selected = selectedTargets.find((candidate) => candidate.writer === writer);
-        const targetInputs = { ...inputs, model: this.resolveTargetModel(writer.target, inputs) };
-        const writtenTarget = selected
-          ? await this.buildTarget(selected, targetInputs, collector)
-          : null;
-        if (writtenTarget === null) {
-          failedTargets.push(writer.target);
-        } else {
-          writtenTargets.push(writtenTarget);
-        }
+        // A blocked target is not among the selected ones, and its refusal is reported already.
+        const selected = selectedTargets.find(
+          (candidate) =>
+            candidate.writer === writer &&
+            !reportFailedDependency(writer.target, builtTargets, collector),
+        );
+        const builtTarget = selected
+          ? await this.buildTarget(
+              selected,
+              { ...inputs, model: this.resolveTargetModel(writer.target, inputs) },
+              sdkJson,
+              collector,
+            )
+          : { target: writer.target, writtenTarget: null, isFailed: true };
+        builtTargets.push(builtTarget);
       }
     } catch (error) {
       if (!(error instanceof DomainException)) {
         throw error;
       }
-      return { writtenTargets, failedTargets, error };
+      return toTargetsOutcome(builtTargets, error);
     }
-    return { writtenTargets, failedTargets, error: null };
+    return toTargetsOutcome(builtTargets, null);
   }
 
   /**
@@ -298,64 +317,82 @@ export class TargetBuildService {
   }
 
   /**
-   * Prepares one target, checks it, and commits it only when its checks pass. Its files are the
-   * writer's, the artefacts, each of its registry publishers' and the release doctor's (F39, tasks
-   * 579 and 582).
+   * Prepares one target, checks it, and commits it only when its checks pass.
    *
-   * @returns the written target, or `null` when its checks failed and nothing was written.
+   * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
+   * @returns the written target and whether its checks failed. Then nothing was written, except for a writer
+   *   with owned paths, whose files stay (M20 D226).
    */
   private async buildTarget(
     selectedTarget: ISelectedTarget,
     inputs: ITargetBuildInputs,
+    sdkJson: ISdkJson | null,
     collector: DiagnosticCollector,
-  ): Promise<IWrittenTarget | null> {
+  ): Promise<IBuiltTarget> {
+    const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs, sdkJson);
+    const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
+    const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
+    this.scaffoldReportService.report(
+      selectedTarget.writer.target,
+      preparedTarget.prepared,
+      collector,
+    );
+    const { prepared } = preparedTarget;
+    const { target } = selectedTarget.writer;
+    const isFailed = checkResult.outcome === TargetCheckOutcome.failed;
+    if (isFailed && prepared.ownedPaths === null) {
+      return { target, writtenTarget: null, isFailed };
+    }
+    if (!isFailed && inputs.isTestStepSkipped) {
+      this.raiseTestsSkippedNote(target, collector);
+    }
+    const writtenTarget = toWrittenTarget(selectedTarget, prepared, checkResult);
+    return { target, writtenTarget, isFailed };
+  }
+
+  /**
+   * Writes one target's files into staging. Its files are the writer's, the artefacts, each of its
+   * registry publishers' and the release doctor's (F39, tasks 579 and 582).
+   *
+   * @param sourceFiles - the writer's files.
+   * @returns the staged files and the request that checks them.
+   */
+  private async prepareTarget(
+    selectedTarget: ISelectedTarget,
+    inputs: ITargetBuildInputs,
+    sourceFiles: readonly IOutputFile[],
+    collector: DiagnosticCollector,
+  ): Promise<IPreparedTarget> {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
-    const { outputFileWriterService } = this.parts;
-    const sourceFiles = await writer.write(inputs.model, {
-      generatorVersion: this.parts.generatorVersion,
-    });
-    const mockSpecFile = artefactsModule.mockSpecFileService.build(inputs.spec);
+    // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
+    const mockSpecFile =
+      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
     const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
     const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
-    const prepared = await outputFileWriterService.prepare(outputPath, [
-      ...sourceFiles,
-      ...artefactFiles,
-      ...publishFiles,
-    ]);
-    const checkResult = await this.parts.targetCheckService
-      .check(
-        {
-          selectedTarget,
-          model: inputs.model,
-          sdkPath: prepared.temporaryPath,
-          mockSpecPath: join(prepared.temporaryPath, mockSpecFile.path),
-          readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
-          isTestStepSkipped: inputs.isTestStepSkipped,
-          isOffline: inputs.isOffline,
-        },
-        collector,
-      )
-      .catch(async (error: unknown) => {
-        // The check's own failure is what the user must see. A temporary directory that cannot be
-        // deleted on top of it has a fresh random name, so no later run trips over it.
-        await outputFileWriterService.discard(prepared).catch(() => undefined);
-        throw error;
-      });
-    if (checkResult.outcome === TargetCheckOutcome.failed) {
-      await outputFileWriterService.discard(prepared);
-      return null;
-    }
-    await outputFileWriterService.commit(prepared);
-    if (inputs.isTestStepSkipped) {
-      this.raiseTestsSkippedNote(writer.target, collector);
-    }
-    return {
-      target: writer.target,
+    const prepared = await this.parts.outputFileWriterService.prepare(
       outputPath,
-      fileCount: prepared.files.length,
-      hasCheckCommands:
-        writer.checkCommands.length > 0 && checkResult.outcome === TargetCheckOutcome.passed,
-      uncheckedReason: checkResult.uncheckedReason,
+      [...sourceFiles, ...artefactFiles, ...publishFiles],
+      writer.ownedPaths,
+      writer.listScriptOutputs?.(inputs.model),
+    );
+    const sdkPath = prepared.ownedPaths === null ? prepared.temporaryPath : prepared.rootPath;
+    return {
+      prepared,
+      checkRequest: {
+        selectedTarget,
+        model: inputs.model,
+        sdkPath,
+        mockSpecPath: mockSpecFile === null ? null : join(sdkPath, mockSpecFile.path),
+        readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
+        isTestStepSkipped: inputs.isTestStepSkipped,
+        isProjectCheckSkipped: inputs.isProjectCheckSkipped ?? false,
+        isOffline: inputs.isOffline,
+        resolveDependencyOutputPath: (dependency) =>
+          this.parts.dependencyTargetService.resolveDependencyOutputPath(
+            dependency,
+            inputs.targetOutputPaths,
+          ),
+      },
     };
   }
 
@@ -372,6 +409,26 @@ export class TargetBuildService {
     return (
       inputs.targetModels.find((candidate) => candidate.target === target)?.model ?? inputs.model
     );
+  }
+
+  /**
+   * Runs a target's writer with what the build knows besides the SDK model.
+   *
+   * @param selectedTarget - the target whose writer runs.
+   * @param inputs - the SDK model the target writes, and what the targets it is built on have released.
+   * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
+   * @returns the writer's source files.
+   */
+  private async writeSourceFiles(
+    { writer }: ISelectedTarget,
+    { dependencyReleases = new Map(), model }: ITargetBuildInputs,
+    sdkJson: ISdkJson | null,
+  ): Promise<readonly IOutputFile[]> {
+    return writer.write(model, {
+      generatorVersion: this.parts.generatorVersion,
+      sdkJson: this.parts.sdkJsonBuildService.resolveForWriter(writer, model, sdkJson),
+      dependencyReleases,
+    });
   }
 
   /**

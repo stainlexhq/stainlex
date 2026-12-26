@@ -58,6 +58,16 @@ describe('OutputFileWriterService', () => {
     expect(await readFile(join(outputPath, 'empty.ts'), 'utf8')).toBe('');
   });
 
+  it('writes a verbatim file byte for byte, line endings and last line included', async () => {
+    const content = '\uFEFFa: 1\r\nb: "x"\r\n\r\nc: 2';
+
+    await writer.writeAtomically(outputPath, [
+      { ...file('openapi.yml', content), isVerbatim: true },
+    ]);
+
+    expect(await readFile(join(outputPath, 'openapi.yml'))).toEqual(Buffer.from(content, 'utf8'));
+  });
+
   it('writes nested files, creating their directories', async () => {
     await writer.writeAtomically(outputPath, [file('src/resources/users.ts', 'u\n')]);
 
@@ -104,6 +114,24 @@ describe('OutputFileWriterService', () => {
 
     expect(await fileSystem.listEntries(outputPath)).toHaveLength(5);
     expect(await listSiblings()).toEqual(['sdk']);
+  });
+
+  it('goes ahead over what the scripts of the target left, and removes it (R-L)', async () => {
+    const files = [file('go.mod'), file('src/index.ts')];
+    await writer.writeAtomically(outputPath, files);
+    await writeFile(join(outputPath, 'petstore'), 'a program');
+    await mkdir(join(outputPath, 'src', 'node_modules', 'zod'), { recursive: true });
+
+    await expect(writer.prepare(outputPath, files)).rejects.toThrow(/holds 'petstore'/);
+    await writer.commit(
+      await writer.prepare(outputPath, files, null, ['/petstore', 'node_modules']),
+    );
+
+    expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
+      'go.mod',
+      'src',
+      'src/index.ts',
+    ]);
   });
 
   it.each([
@@ -355,9 +383,9 @@ describe('OutputFileWriterService', () => {
       await writer.commit(prepared);
 
       expect(await fileSystem.listEntries(outputPath)).toEqual([
-        { path: 'package.json', isDirectory: false },
-        { path: 'src', isDirectory: true },
-        { path: 'src/index.ts', isDirectory: false },
+        { path: 'package.json', isDirectory: false, isLink: false },
+        { path: 'src', isDirectory: true, isLink: false },
+        { path: 'src/index.ts', isDirectory: false, isLink: false },
       ]);
       expect(await listSiblings()).toEqual(['sdk']);
     });

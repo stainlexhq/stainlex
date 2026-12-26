@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefacts';
+import { targetDependencies } from '@stainlex/config';
 import {
   DiagnosticCollector,
   DiagnosticSeverity,
@@ -14,9 +15,10 @@ import { ReleaseDoctorService } from '@stainlex/release';
 import {
   ArtefactKind,
   createWriterKitModule,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
+import { createSdkJsonModule } from '@stainlex/sdk-json';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { silentCheckEnvironmentListener } from '../constants/python-check-environment.constant.js';
@@ -28,25 +30,33 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
+import { DependencyTargetService } from './dependency-target.service.js';
 import { ShapeMemberService } from './shape-member.service.js';
 import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { SdkJsonBuildService } from './sdk-json-build.service.js';
 import { TargetBuildService } from './target-build.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
  * A writer whose language profile provides only the language-neutral artefacts, as the Python
  * skeleton's does (ruling ON-25): one source file, no checks.
  */
-const neutralWriter: ITargetWriter = {
+const neutralWriter: ISdkTargetWriter = {
   target: 'neutral',
   releaseState: TargetReleaseState.preview,
   reservedTypeNames: [],
   checkCommands: [],
   readmeCheckCommand: null,
+  snippetCheckCommand: null,
+  buildSnippetCheckFiles: () => [],
+  ownedPaths: null,
+  isSdkJsonNeeded: () => false,
   languageProfile: {
     ...createStubLanguageProfile('neutral'),
     artefactSupport: {
@@ -86,6 +96,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
     ],
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
@@ -93,6 +104,7 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         checkCommandRunnerService,
         1_000,
       ),
+      snippetCheckService: new SnippetCheckService(checkCommandRunnerService),
       mockServer: createMockServerModule(childProcessService).mockServer,
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: childProcessService,
@@ -103,8 +115,10 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
       }),
     }),
     generatorVersion: '0.0.0-test',
+    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     shapeMemberService: new ShapeMemberService(),
     unsupportedSkipService: new UnsupportedSkipService(
       new ShapeMemberService(),
@@ -122,9 +136,18 @@ describe('TargetBuildService writes only the artefacts a profile provides', () =
         ...acmeInputs,
         model: {
           ...acmeInputs.model,
-          targetPackages: [{ target: 'neutral', packageName: 'acme-neutral', registries: [] }],
+          targetPackages: [
+            {
+              target: 'neutral',
+              packageName: 'acme-neutral',
+              directory: '.',
+              releaseAssetPattern: null,
+              registries: [],
+            },
+          ],
         },
         enabledTargets: ['neutral'],
+        configuredTargets: ['neutral'],
         blockedTargets: [],
         targetModels: [],
         targetOutputPaths: [{ target: 'neutral', outputPath: join(temporaryRoot, 'neutral') }],

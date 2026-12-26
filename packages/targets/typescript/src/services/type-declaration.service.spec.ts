@@ -40,7 +40,7 @@ import { requireShape } from './unwritable-shape.spec-support.js';
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/shapes/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const typeScriptNamingService = new TypeScriptNamingService(new ModelNamingService());
 const nestedTypeDeclarationService = new NestedTypeDeclarationService(
   new SourceFileRendererService(),
@@ -86,6 +86,8 @@ const carriedNone = {
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  defaultValue: null,
+  cliDataAliases: [],
   isReadOnly: false,
   isWriteOnly: false,
   example: null,

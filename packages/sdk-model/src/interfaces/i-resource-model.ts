@@ -1,5 +1,6 @@
 import type { IDeprecationModel } from './i-deprecation-model.js';
 import type { IHeaderEntryModel } from './i-header-entry-model.js';
+import type { IMcpResourceExposureModel } from './i-mcp-resource-exposure-model.js';
 import type { IMethodModel } from './i-method-model.js';
 import type { IWebSocketMethodModel } from './i-web-socket-method-model.js';
 import type { IWebhookUnwrapMethodModel } from './i-webhook-unwrap-method-model.js';
@@ -60,4 +61,9 @@ export interface IResourceModel {
    * when no resource on the path sets any.
    */
   defaultHeaders: readonly IHeaderEntryModel[];
+  /**
+   * Whether its methods become MCP tools and the tags they carry, from its own `mcp` and every
+   * ancestor's (F31, D171, M8 task 708), so a writer never walks up the tree.
+   */
+  mcp: IMcpResourceExposureModel;
 }

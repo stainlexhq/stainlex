@@ -12,9 +12,13 @@ import {
 } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
 import { honouredKeys } from './constants/honoured-keys.constant.js';
+import { partlyHonouredKeys } from './constants/partly-honoured-keys.constant.js';
 import { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
+import { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
+import { stainlessConfigSchema } from './schemas/stainless-config.schema.js';
 import type { IConfigModule } from './interfaces/i-config-module.js';
+import { ConfigChoiceService } from './services/config-choice.service.js';
 import { ConfigDiagnosticService } from './services/config-diagnostic.service.js';
 import { ConfigLoaderService } from './services/config-loader.service.js';
 import { ConfigValidationService } from './services/config-validation.service.js';
@@ -23,6 +27,8 @@ import { EditionService } from './services/edition.service.js';
 import { EditionSwitchDiagnosticService } from './services/edition-switch-diagnostic.service.js';
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
+import { StainlexConfigSchemaService } from './services/stainlex-config-schema.service.js';
+import { StainlessFileScanService } from './services/stainless-file-scan.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
 import { WorkspaceDiscoveryService } from './services/workspace-discovery.service.js';
 import { WorkspaceFileReaderService } from './services/workspace-file-reader.service.js';
@@ -43,10 +49,16 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
   const ajv = new Ajv({ allErrors: true, allowUnionTypes: true });
   const keyPathService = new KeyPathService();
   const keyOwnershipRegistryService = new KeyOwnershipRegistryService(keyOwnership, keyPathService);
+  const stainlexConfigSchema = new StainlexConfigSchemaService(
+    stainlessConfigSchema,
+    stainlexKeySets,
+    keyPathService,
+  ).compose();
   const configDiagnosticService = new ConfigDiagnosticService();
   const workspaceDiscoveryService = new WorkspaceDiscoveryService(
     new WorkspaceFileReaderService(yamlSourceService, ajv, configDiagnosticService, keyPathService),
     configDiagnosticService,
+    new ConfigChoiceService(configDiagnosticService, new StainlessFileScanService()),
   );
   return {
     workspaceDiscoveryService,
@@ -59,8 +71,10 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
       keyPathService,
       configDiagnosticService,
     ),
+    stainlexConfigSchema,
     configValidationService: new ConfigValidationService(
       ajv,
+      stainlexConfigSchema,
       keyPathService,
       configDiagnosticService,
     ),
@@ -79,7 +93,13 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
-      { honouredKeys, undocumentedEffectKeys, publishedSpecKeys, documentedDefaultKeys },
+      {
+        honouredKeys,
+        partlyHonouredKeys,
+        undocumentedEffectKeys,
+        publishedSpecKeys,
+        documentedDefaultKeys,
+      },
     ),
   };
 }

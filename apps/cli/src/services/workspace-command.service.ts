@@ -31,10 +31,16 @@ export class WorkspaceCommandService {
   ): void {
     const workspace = program
       .command('workspace')
-      .description('Create or show the workspace file.');
+      .summary('Create or show the workspace file.')
+      .description(
+        'The group for the workspace file, `.stainlex/workspace.json`. `init` writes it and `status` shows what a run in this directory would use. Running it alone prints its help.',
+      );
     workspace
       .command('init')
-      .description('Write .stainless/workspace.json in the current directory; never overwrites.')
+      .summary('Write .stainlex/workspace.json in the current directory; never overwrites.')
+      .description(
+        'Writes `.stainlex/workspace.json` in the current directory. It never overwrites an existing file. Use it to pin the spec, the config and the output path of each target.',
+      )
       .addOption(
         new Option('--output-path <target=dir>', "a target's output directory; repeatable")
           .argParser((value: string, previous: ITargetOutputPath[]) =>
@@ -59,7 +65,10 @@ export class WorkspaceCommandService {
       });
     workspace
       .command('status')
-      .description('Print the workspace a run here would use.')
+      .summary('Print the workspace a run here would use.')
+      .description(
+        'Prints the workspace a run in this directory would use: the workspace file, the config, the specs, the targets and the pinned generator version. Use it to check what stainlex picks up before you build.',
+      )
       .action((_options, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const discovered = commandRun.stainlexCore.describeWorkspace(toBuildRequest(globals));

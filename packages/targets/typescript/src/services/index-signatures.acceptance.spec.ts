@@ -17,7 +17,7 @@ import { compileStrictly } from '../test-support/typescript-compile.spec-support
 const fixtureRoot = fileURLToPath(
   new URL('../../../../../test/fixtures/sdk-model/index-signatures/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));

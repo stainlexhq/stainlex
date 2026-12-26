@@ -5,7 +5,6 @@ import {
   createConfigModule,
   type IConfigModule,
   KeyPathService,
-  stainlessConfigSchema,
 } from '@stainlex/config';
 import { createConformanceModule, defaultConformanceDirectories } from '@stainlex/conformance';
 import { createDiagnosticsModule, type IDiagnosticsModule } from '@stainlex/diagnostics';
@@ -19,12 +18,12 @@ import {
 } from '@stainlex/source-positions';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 
-import { createInitMethod } from './init.wiring.js';
+import { createSetupMethods } from './init.wiring.js';
 import { createBuildPipeline, createConformanceBuildServices } from './build-pipeline.wiring.js';
 import { createTargetModules } from './target-build.wiring.js';
 import { createNodeFileWatcher } from './file-watcher.wiring.js';
 import { createDiffAndPreviewMethods } from './preview.wiring.js';
-import { createMigrateMethod } from './migrate.wiring.js';
+import { createDocsServeMethod } from './docs-serve.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { createPostmanMethods } from './postman.wiring.js';
@@ -40,7 +39,6 @@ import type { IConformanceWiring } from './interfaces/i-conformance-wiring.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { ILintWithInputs } from './interfaces/i-lint-with-inputs.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
-import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { BuildService } from './services/build.service.js';
 import { ChildProcessDriverRunner } from './services/child-process.driver-runner.js';
@@ -68,7 +66,8 @@ import { MissingTargetWriterException } from './exceptions/missing-target-writer
  *   server together; the check's `finally` stop then finds the mock server already exited. `kill`
  *   reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python
- *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers.
+ *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers, and
+ *   the docs site (M20 task 1546, preview, no conformance driver).
  *   `build`, `lint` and `watch` run a pipeline over the shipped writers only; `conformance` runs
  *   one over its target's writer (ON-22); `IMockServer` to Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
@@ -80,17 +79,17 @@ import { MissingTargetWriterException } from './exceptions/missing-target-writer
  */
 export function createStainlexCore(options: ICoreOptions): IStainlexCore {
   const { yamlSourceService } = createSourcePositionsModule();
-  const diagnosticsModule = createDiagnosticsModule();
   const configModule = createConfigModule(yamlSourceService);
   const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
   const sdkModelModule = createSdkModelModule(openapiModule, configModule);
   const { sdkModelBuilderService, modelNamingService } = sdkModelModule;
-  const { writers, shippedWriters, drivers } = createTargetModules(modelNamingService);
+  const { writers, shippedWriters, drivers, snippetSources } =
+    createTargetModules(modelNamingService);
   const childProcessService = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
   const pipelineParts: IPipelineParts = {
     configModule,
     openapiModule,
-    diagnosticsModule,
+    diagnosticsModule: createDiagnosticsModule(),
     sdkModelBuilderService,
     writerKitModule: createWriterKitModule(writers, options.random),
     childProcessService,
@@ -100,22 +99,24 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     modelNamingService,
     httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
     checkEnvironmentListener: options.checkEnvironmentListener ?? silentCheckEnvironmentListener,
+    snippetSources,
   };
   const buildPipeline = createBuildPipeline(pipelineParts, shippedWriters);
   const { buildService, checkCommandRunnerService } = buildPipeline;
-  const tools: IWriterCheckWiring = { writers, checkCommandRunnerService };
   return {
     version: stainlexVersion,
-    configSchema: stainlessConfigSchema,
-    ...createInitMethod(options, shippedWriters, modelNamingService, {
-      ...pipelineParts,
-      buildService,
-    }),
-    ...createBuildMethods(buildService),
+    configSchema: configModule.stainlexConfigSchema,
+    ...createSetupMethods(options, pipelineParts, buildPipeline, [
+      sdkModelModule,
+      yamlSourceService,
+      { writers, checkCommandRunnerService },
+      shippedWriters,
+    ]),
+    ...createBuildMethods(buildService, childProcessService),
     ...createWorkspaceAndWatchMethods(
       buildService,
       configModule,
-      diagnosticsModule,
+      pipelineParts.diagnosticsModule,
       pipelineParts.workspaceRelativePathService,
     ),
     ...createConformanceMethod({
@@ -128,11 +129,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
-    ...createMigrateMethod(pipelineParts, buildPipeline, [
-      sdkModelModule,
-      yamlSourceService,
-      tools,
-    ]),
+    ...createDocsServeMethod(pipelineParts, writers),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),
@@ -206,13 +203,18 @@ function createConformanceMethod(
  * Binds `build`, `lint` and `transformSpec` to the one build service.
  *
  * @param buildService - runs the pipeline for every command that reads a spec and a config.
+ * @param childProcessService - keeps every child of a `build --offline` off the network.
  * @returns the three pipeline methods.
  */
 function createBuildMethods(
   buildService: BuildService,
+  childProcessService: ChildProcessService,
 ): Pick<IStainlexCore, 'build' | 'lint' | 'transformSpec'> {
   return {
-    build: (request) => buildService.build(request),
+    build: (request) =>
+      request.isOffline === true
+        ? childProcessService.runOffline(() => buildService.build(request))
+        : buildService.build(request),
     lint: (request) => buildService.lint(request),
     transformSpec: (request) => buildService.transformSpec(request),
   };

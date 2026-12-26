@@ -1,0 +1,37 @@
+{
+  "name": "@stainlex/target-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../../.. --project unit packages/targets/docs/"
+  },
+  "dependencies": {
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
+    "rehype-parse": "9.0.1",
+    "rehype-raw": "7.0.0",
+    "rehype-remark": "10.0.1",
+    "rehype-sanitize": "6.0.0",
+    "rehype-stringify": "10.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "remark-stringify": "11.0.0",
+    "unified": "11.0.5"
+  }
+}

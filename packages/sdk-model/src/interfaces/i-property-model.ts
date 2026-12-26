@@ -44,6 +44,11 @@ export interface IPropertyModel {
    */
   example: JsonValue | null;
   /**
+   * The schema's `default`, else that of the schema its bare `$ref` chain ends at; `null` when there is none, as for a
+   * literal `null`. For the documentation only (F45, M20 task 1573): no SDK sends it.
+   */
+  defaultValue: JsonValue | null;
+  /**
    * Its purpose in a pagination scheme, from `x-stainless-pagination-property`, for example
    * `next_cursor_field`; `null` when it has none. Pagination itself is F13's (M1b).
    */
@@ -65,4 +70,10 @@ export interface IPropertyModel {
   excludedTargets: readonly string[];
   /** What its Terraform extensions say, or `null` when it has none (D31: carried only). */
   terraform: ITerraformPropertyModel | null;
+  /**
+   * The alternate names the CLI accepts for it in piped YAML or JSON input, from its schema's
+   * `x-stainless-cli-data-alias` (a name or a list of names; the value's shape is UNCONFIRMED), in
+   * written order; empty when it has none (F30, M10 A.23, M8 task 707; carried only).
+   */
+  cliDataAliases: readonly string[];
 }

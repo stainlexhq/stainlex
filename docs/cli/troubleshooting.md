@@ -61,22 +61,50 @@ See [Environment](environment.md#paths-and-toolchains).
 
 ## Config and spec
 
-### `error: No stainless config file at ./. Name one with --config, or add stainless.yml, stainlex.yml or *.stainless.yml.`
+### `error: No config file at ./. Run stainlex init to write a stainlex.yml, or name a config with --config.`
 
-**Cause:** There is no config in the working directory. `lint` also prints `0 diagnostic(s); the run failed.` before this line.
+**Cause:** There is no `stainlex.yml` in the working directory, or the file `--config` names is not there. `lint` also prints `0 diagnostic(s); the run failed.` before this line.
 
 **Fix:** Run from the project directory, name the file, or write a first config.
 
 ```sh
-stainlex --config path/to/stainless.yml lint
+stainlex --config path/to/stainlex.yml lint
 stainlex init --spec openapi.yml
 ```
 
 See [`stainlex lint`](commands/lint.md), [`stainlex init`](commands/init.md) and [Global flags](global-flags.md).
 
-### `error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.`
+### `error: stainless.yml is now stainlex.yml. Pass --config stainlex.yml`
 
-**Cause:** `init` writes a config. It never reads one.
+**Cause:** The project has moved, and a command, a CI step or `.stainlex/workspace.json` still names the old file.
+
+**Fix:** Use the name the message gives. In the GitHub Action that is `config_path`.
+
+```sh
+stainlex --config stainlex.yml lint
+```
+
+### `fatal Migration/NotMigrated`: this project has Stainless files and no `stainlex.yml`
+
+**Cause:** From 0.4.0, stainlex reads only `stainlex.yml`. The directory has a `stainless.yml`, a `*.stainless.yml` or a Stainless workspace file that was never moved.
+
+**Fix:** Commit your changes, then run this once in the project's root. It renames the files, and prints the commands that undo it.
+
+```sh
+stainlex init
+```
+
+When the message names a config in another folder, run the command it gives, for example `stainlex init --config api/stainless.yml`. To keep building until then, name the old file: `stainlex --config stainless.yml build`, or `config_path: stainless.yml` in the GitHub Action. See [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
+
+### `error Migration/LeftoverStainlessFile`: a Stainless file is still beside `stainlex.yml`
+
+**Cause:** `stainlex.yml` is the config, so the Stainless file is ignored. A change someone makes there has no effect.
+
+**Fix:** Move any change you still need into `stainlex.yml`, then remove the old file with `git rm stainless.yml`.
+
+### `error: init writes a config and does not read one, so --config can only name the Stainless config to import; name the spec with --spec.`
+
+**Cause:** `init` writes `stainlex.yml`. The only config it takes is a Stainless one to import.
 
 **Fix:**
 

@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex build
 
-Runs the full pipeline for every enabled target: emit, format, lint and test. Each SDK is written to its output path. With `--integrate`, each SDK is committed onto the `generated` branch of the clone at its `output_path` instead.
-
 <!-- generated:start -->
+Runs the full pipeline for every enabled target: emit, format, lint and test. Each SDK is written to its output path. Use it to generate the SDKs after you change the spec or the config. With `--integrate`, each SDK is committed onto the `generated` branch of the clone at its `output_path` instead.
+
 **Usage**
 
 ```sh
@@ -32,7 +32,7 @@ stainlex build [flags]
 
 - `--offline`
 
-  check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails
+  use no network: check each SDK only with what is already in the cache, installing nothing (Python's uv venv and pinned pyright, Go's modules and toolchain); a target whose environment is not cached fails
 
 - `--integrate`
 
@@ -53,6 +53,8 @@ stainlex build [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `build` tool of [`stainlex mcp`](mcp.md), served with `--allow write`. Below `--allow remote` it always runs with `--offline`.
 <!-- generated:end -->
 
 ## Rules
@@ -69,8 +71,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - When a check toolchain is missing (uv, Go), the SDK is still written with a `Toolchain/NotFound` Warning, and the
   summary says `not checked`. A failed online install is a `Toolchain/EnvironmentUnavailable` Warning, and is
   handled the same way.
-- `--offline` installs nothing. A Python environment or pinned pyright that is not cached is a
-  `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
+- `--offline` uses no network and installs nothing. A Python environment, pinned pyright, Go module or Go toolchain
+  that is not cached is a `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
 - `--skip-unsupported` leaves out each method or model a target cannot write yet, as `skip: [<target>]` in the config would, instead of not building that target. It is off by default.
   - Each member left out raises one `Unsupported/Skipped` warning.
   - A method that uses a skipped model, and a model that uses one, is left out too.

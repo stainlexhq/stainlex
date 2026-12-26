@@ -160,8 +160,12 @@ function buildModel(
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
+    documentedSchemas: { buildType: () => null, findSchema: () => null },
+    typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
+    cliTarget: null,
+    openapiPublication: null,
   };
 }
 

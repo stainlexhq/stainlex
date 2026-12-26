@@ -221,6 +221,7 @@ describe('WorkspaceRelativePathService', () => {
             fileCount: 3,
             hasCheckCommands: true,
             uncheckedReason: null,
+            ownedOutput: null,
           },
         ],
         scope,
@@ -232,6 +233,7 @@ describe('WorkspaceRelativePathService', () => {
         fileCount: 3,
         hasCheckCommands: true,
         uncheckedReason: null,
+        ownedOutput: null,
       },
     ]);
   });
@@ -240,7 +242,7 @@ describe('WorkspaceRelativePathService', () => {
     [
       'configFileNotFound',
       new ConfigFileNotFoundException(`${root}/custom.yml`),
-      'No stainless config file at custom.yml.',
+      'No config file at custom.yml. Run stainlex init to write a stainlex.yml, or name a config with --config.',
     ],
     [
       'specFileNotFound',

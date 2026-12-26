@@ -1,24 +1,35 @@
+import { join } from 'node:path';
+
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   buildSourceFileHeader,
+  type ICheckConfigContext,
   type IFormatter,
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
   type ITargetInspection,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type ITargetWriterContext,
   type IToolCommand,
+  snippetUnitDirectory,
   TargetReleaseState,
+  ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { hasPerEndpointSecurity } from '../constants/auth-scheme-shapes.constant.js';
+import {
+  buildSnippetCheckPyrightConfig,
+  snippetCheckPyrightConfigFileName,
+} from '../constants/snippet-check-pyright-config.constant.js';
 import { pythonCheckCommands } from '../constants/python-check-commands.constant.js';
+import { pythonScriptOutputs } from '../constants/python-script-outputs.constant.js';
 import { reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { hasJsonLinesMethod } from '../constants/runtime-templates.constant.js';
 import { pythonCommentMarker, pythonTarget } from '../constants/python-target.constant.js';
 import type { ISdkTestFiles } from '../interfaces/i-sdk-test-files.js';
+import type { IPythonDeclarationSource } from '../interfaces/i-python-declaration-source.js';
 import type { IPythonTypeModule } from '../interfaces/i-python-type-module.js';
 import type { IPythonWriterParts } from '../interfaces/i-python-writer-parts.js';
 
@@ -48,7 +59,7 @@ const pythonSourceSuffix = '.py';
  *   (`pythonCheckCommands`, M18 task 1350): a build runs them in the Python check environment core
  *   prepares when uv is found, and otherwise writes the SDK with one `Toolchain/NotFound` Warning.
  */
-export class PythonWriter implements ITargetWriter {
+export class PythonWriter implements ISdkTargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = pythonTarget;
@@ -56,10 +67,20 @@ export class PythonWriter implements ITargetWriter {
   /** The PascalCase keywords (`None`, `True`, `False`). */
   readonly reservedTypeNames = reservedTypeNames;
 
+  /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
+  readonly ownedPaths = null;
+
   readonly checkCommands: readonly ITargetCheckCommand[] = pythonCheckCommands;
 
   /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
   readonly readmeCheckCommand: IToolCommand | null = null;
+
+  /** pyright over the snippet units, with the check-only `pyrightconfig.json` (F36, task 717). */
+  readonly snippetCheckCommand: IToolCommand | null = {
+    command: 'pyright',
+    toolchain: ToolchainKind.pyright,
+    args: ['-p', snippetCheckPyrightConfigFileName],
+  };
 
   /**
    * @param parts - the layout, the scope check, the file builders, the runtime and the formatter.
@@ -79,6 +100,41 @@ export class PythonWriter implements ITargetWriter {
    */
   buildCheckConfigFiles(): readonly IOutputFile[] {
     return [];
+  }
+
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles}
+   *
+   * @remarks One `snippets/<stem>.py` per snippet, and the pyright config that finds the SDK.
+   */
+  buildSnippetCheckFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
+    const units = this.parts.snippetCheckUnitService.buildUnits(model).map(({ stem, content }) => ({
+      path: `${snippetUnitDirectory}/${stem}.py`,
+      content: `${content}\n`,
+    }));
+    return units.length === 0
+      ? []
+      : [
+          ...units,
+          {
+            path: snippetCheckPyrightConfigFileName,
+            content: buildSnippetCheckPyrightConfig(join(context.sdkPath, 'src')),
+          },
+        ];
+  }
+
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} The same for every SDK. */
+  listScriptOutputs(): readonly string[] {
+    return pythonScriptOutputs;
+  }
+
+  /**
+   * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
+   *
+   * @returns `false`: the Python SDK reads no SDKJSON.
+   */
+  isSdkJsonNeeded(): boolean {
+    return false;
   }
 
   /** {@inheritDoc ITargetWriter.inspect} */
@@ -106,6 +162,37 @@ export class PythonWriter implements ITargetWriter {
     }
     const testWarnings = this.parts.pythonTestFileService.listOmissionWarnings(model);
     return { ...inspection, warnings: [...inspection.warnings, ...testWarnings] };
+  }
+
+  /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570): what `write` writes, before formatting and without the runtime.
+   *
+   * @param sdkModel - the SDK model, as `write` takes it.
+   * @returns the resource and type modules, the written resources and the model they are written
+   *   from; `null` for a model with a shape `inspect` lists, which is not written.
+   */
+  buildDeclarationSource(sdkModel: ISdkModel): IPythonDeclarationSource | null {
+    const model = this.toWrittenModel(sdkModel);
+    const { pythonLayoutService, pythonUnwritableShapeFinder, modelFileService } = this.parts;
+    if (pythonUnwritableShapeFinder.inspect(model).shapes.length > 0) {
+      return null;
+    }
+    const locations = pythonLayoutService.listWrittenResources(model);
+    const modelsByName = modelFileService.mapModelsByName(model);
+    return {
+      model,
+      locations,
+      files: [
+        ...locations.map((location) =>
+          this.parts.resourceFileService.buildResourceFile(model, location, modelsByName),
+        ),
+        ...this.buildTypeModules(model).map(({ modulePath, content }) => ({
+          path: pythonLayoutService.toModuleFilePath(model, modulePath),
+          content,
+        })),
+      ],
+    };
   }
 
   /**

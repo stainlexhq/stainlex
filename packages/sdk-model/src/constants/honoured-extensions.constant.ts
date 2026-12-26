@@ -19,7 +19,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  * - Task 20 (F8) binds operations with `x-stainless-method`, applies `x-stainless-override-schema`
  *   and reads `x-stainless-auth` (config winning), and carries every other catalogued extension
  *   into a model field (D31: the Go, Terraform and docs fields are carried only, and a writer
- *   refuses a field that would change its output before its owner lands). `x-stainless-only` is
+ *   refuses a field that would change its output before its owner lands). `x-stainless-snippets`
+ *   and `x-stainless-examples` are no longer carried only: SDKJSON writes them (M8 task 721, D174). `x-stainless-only` is
  *   carried on a request body's media types; `x-stainless-go-rename-response-model` on a declared
  *   model. Elsewhere those two stay not honoured, as do the model extensions on a schema that is not a
  *   declared model, and `x-stainless-param` beyond a params type name.
@@ -47,6 +48,8 @@ import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
  *   model, which skips the schema it composes (ruling 9-a); and to a request body's own skip (F-5).
  *   A component also used anywhere else (a response root, an array item, a request body, a path
  *   parameter, a union entry the union collapses to) stays not honoured.
+ * - M8 task 707 (F30) carries `x-stainless-cli-data-alias` into `IPropertyModel.cliDataAliases`
+ *   (D31: carried only; M10's CLI writer reads it).
  */
 export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-any', scope: HonouredExtensionScope.anywhere },
@@ -88,4 +91,5 @@ export const honouredExtensions: readonly IHonouredExtension[] = [
   { name: 'x-stainless-collection-type', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-terraform-always-send', scope: HonouredExtensionScope.anywhere },
   { name: 'x-stainless-auth', scope: HonouredExtensionScope.anywhere },
+  { name: 'x-stainless-cli-data-alias', scope: HonouredExtensionScope.anywhere },
 ];

@@ -24,6 +24,7 @@ import type { IPreparedFixtures } from '../interfaces/i-prepared-fixtures.js';
 import type { IScenarioVariantRun } from '../interfaces/i-scenario-variant-run.js';
 import { ConformanceFixtureService } from './conformance-fixture.service.js';
 import { ScenarioSelectionService } from './scenario-selection.service.js';
+import { resolveDependencyStagings } from './resolve-dependency-stagings.function.js';
 import { resolveRunExecutable } from './resolve-run-executable.function.js';
 import { TargetExceptionService } from './target-exception.service.js';
 
@@ -102,6 +103,7 @@ export class ConformanceRunnerService {
    *   whether any result failed or any row is uncovered.
    * @throws ConformanceDriverMissingException when the target has no driver (exit `2`).
    * @throws ConformanceBuildVariantUnknownException when the driver has no such build variant (exit `2`).
+   * @throws ConformanceDriverMissingException when a dependency target of the driver has no driver (exit `2`).
    * @throws ToolchainNotFoundException when the driver's toolchain is not installed (exit `1`).
    * @throws ConformanceRuntimeInvalidException when `--runtime` is missing, has no version, or is
    *   given for a driver that does not run on Node (exit `2`).
@@ -125,6 +127,7 @@ export class ConformanceRunnerService {
     const variantRuns = buildVariants.map((buildVariant) => ({
       driver,
       buildVariant,
+      dependencies: resolveDependencyStagings(this.parts.drivers, driver, buildVariant),
       executable,
       isOffline: request.isOffline === true,
     }));
@@ -210,12 +213,13 @@ export class ConformanceRunnerService {
       const isRefused = await this.conformanceFixtureService.prepareFixture({
         driver,
         buildVariant,
+        dependencies: variantRun.dependencies,
         fixture,
         isOffline: variantRun.isOffline,
         directories: variantDirectories,
         isRefusalExpected: targetExceptionService.isRefusalExpected(
           scenariosOnFixture,
-          target,
+          [target, ...(driver.dependencyTargets ?? [])],
           buildVariant.name,
         ),
       });
@@ -443,6 +447,9 @@ export class ConformanceRunnerService {
     // A built binary is its own executable: the program its fixture's prepare commands wrote (ON-11).
     return this.parts.runScenario(loaded, {
       target: driver.target,
+      ...(driver.dependencyTargets === undefined
+        ? {}
+        : { dependencyTargets: driver.dependencyTargets }),
       fixtureDirectory,
       executable: executable ?? runCommand.command,
       runCommand,

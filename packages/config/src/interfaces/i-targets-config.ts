@@ -1,4 +1,6 @@
+import type { ICliTargetConfig } from './i-cli-target-config.js';
 import type { IGoTargetConfig } from './i-go-target-config.js';
+import type { IOpenApiTargetConfig } from './i-openapi-target-config.js';
 import type { IPythonTargetConfig } from './i-python-target-config.js';
 import type { ISkippableTargetConfig } from './i-skippable-target-config.js';
 import type { ITypeScriptTargetConfig } from './i-typescript-target-config.js';
@@ -35,10 +37,12 @@ export interface ITargetsConfig {
   readonly csharp?: ISkippableTargetConfig;
   /** The Terraform target. */
   readonly terraform?: ISkippableTargetConfig;
-  /** The CLI target. */
-  readonly cli?: ISkippableTargetConfig;
-  /** The OpenAPI target. */
-  readonly openapi?: ISkippableTargetConfig;
+  /** The CLI target (F30). */
+  readonly cli?: ICliTargetConfig;
+  /** The OpenAPI target (F32). */
+  readonly openapi?: IOpenApiTargetConfig;
+  /** The docs site, a stainlex-only target that takes only the keys every target shares (F45, M20 D226). */
+  readonly docs?: ISkippableTargetConfig;
   /** The SQL target. */
   readonly sql?: ISkippableTargetConfig;
 }

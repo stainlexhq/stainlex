@@ -10,11 +10,13 @@ import {
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { readmeMethodSlotRules } from '../constants/readme-method-slot-rules.constant.js';
+import { listComposedBodyFields } from '../constants/composed-body.constant.js';
 import { isSpreadBody, listSpreadBodyFields } from '../constants/whole-body-placement.constant.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
 import { TypeReferenceKind } from '../enums/type-reference-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
+import type { IModelDefinition } from '../interfaces/i-model-definition.js';
 import type { IReadmeExampleScope } from '../interfaces/i-readme-example-scope.js';
 import type { IReadmeExampleTarget } from '../interfaces/i-readme-example-target.js';
 import type { TypeReference } from '../interfaces/i-type-reference.js';
@@ -139,18 +141,19 @@ export class ReadmeExampleFitService {
    * @param slot - the slot's name; only `file_uploads` reads `file_param`.
    * @param request - the slot's keys over `default`'s.
    * @param method - the method the slot calls.
-   * @param context - where it reports.
+   * @param scope - the declared models and where it reports.
    * @returns the parameter's wire name; `null` when the README writes no file, which is reported:
    *   no `file_param` (`ReadmeExample/MissingParam`, OD-70, a `file_path` beside it included), one
    *   naming no parameter of the method (`ReadmeExample/UnknownProperty`), or one naming a
    *   parameter that is not itself a file (`ReadmeExample/InvalidParameter`). All three are Notes.
-   * @remarks A spread body's variant fields are parameters too (Task 111).
+   * @remarks A spread body's variant fields are parameters too (Task 111), as are the fields of the
+   *   models a body composes.
    */
   resolveFileParam(
     slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
-    context: IModelDeclarationContext,
+    { context, models }: IReadmeExampleScope,
   ): string | null {
     if (slot !== fileUploadsSlot) {
       return null;
@@ -169,7 +172,7 @@ export class ReadmeExampleFitService {
       });
       return null;
     }
-    const types = this.listParameterTypes(method, fileParam);
+    const types = this.listParameterTypes(method, fileParam, models);
     if (types.some(isFileType)) {
       return fileParam;
     }
@@ -220,16 +223,23 @@ export class ReadmeExampleFitService {
 
   /**
    * Finds the types a parameter name has on a method: a parameter's, else each spread body
-   * variant's field of that name (Task 111).
+   * variant's field of that name (Task 111), and each composed model's.
    *
    * @returns the types; none when the method takes no such parameter.
    */
-  private listParameterTypes(method: IMethodModel, wireName: string): readonly TypeReference[] {
+  private listParameterTypes(
+    method: IMethodModel,
+    wireName: string,
+    models: readonly IModelDefinition[],
+  ): readonly TypeReference[] {
     const parameter = method.parameters.find(
       (candidate) => candidate.wireName === wireName && !isSpreadBody(method, candidate),
     );
     return parameter === undefined
-      ? listSpreadBodyFields(method)
+      ? [
+          ...listSpreadBodyFields(method),
+          ...listComposedBodyFields(method, models).map(({ property }) => property),
+        ]
           .filter((field) => field.wireName === wireName)
           .map(({ type }) => type)
       : [parameter.type];

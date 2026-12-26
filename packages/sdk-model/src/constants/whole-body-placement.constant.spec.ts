@@ -41,6 +41,7 @@ const accountId: IParameterModel = {
   paginationPurpose: null,
   deprecation: null,
   excludedTargets: [],
+  cliDataAliases: [],
   example: null,
 };
 
@@ -58,6 +59,8 @@ function property(wireName: string): IPropertyModel {
     deprecation: null,
     excludedTargets: [],
     terraform: null,
+    defaultValue: null,
+    cliDataAliases: [],
     example: null,
   };
 }

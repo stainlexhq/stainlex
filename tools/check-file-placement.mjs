@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Enforces where a generator-source file lives, from what its name says it is, what a target
-// package may import, and that `artefacts` imports no target.
+// package may import (the SDK model, the writer kit and another target's `/naming` subpath), and that
+// `artefacts` imports no target.
 //
 // This is a harness rule, not a taste rule. An agent asked to "add a service" has to guess where it
 // goes unless something tells it, and a guess that passes review once becomes the precedent for the
@@ -136,6 +137,21 @@ const interfaceFolder = 'interfaces';
  */
 const targetAllowedPackages = ['@stainlex/sdk-model', '@stainlex/writer-kit'];
 
+/**
+ * The one part of another target a target may import: its naming subpath, such as
+ * `@stainlex/target-go/naming` (M8 task 711, D170). A dependent target (the CLI over the Go SDK, F30)
+ * must name what the target it depends on wrote, so it reuses that target's naming rules rather than
+ * copying them; the target's root, its writer and its pipeline stay out of reach. `@stainlex/sdk-json`
+ * is built by core, never read by a target, so it stays refused.
+ */
+const targetNamingSubpathPattern = /^@stainlex\/target-[a-z]+\/naming$/u;
+
+/**
+ * The target packages with no language profile (M20 R56): they render from the SDK model and SDKJSON
+ * alone, so they may not import even another target's naming subpath.
+ */
+const nonLanguageTargetPackagePaths = ['packages/targets/docs', 'packages/targets/openapi'];
+
 /** The scope every stainlex package is published under. */
 const generatorPackageScope = '@stainlex/';
 
@@ -205,9 +221,15 @@ function findTargetImportViolation(specifier, importingPath, targetPackagePath) 
 
   const packageName = specifier.split('/').slice(0, 2).join('/');
 
-  return targetAllowedPackages.includes(packageName)
+  if (nonLanguageTargetPackagePaths.includes(targetPackagePath)) {
+    return targetAllowedPackages.includes(packageName)
+      ? null
+      : `a target with no language profile may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}' (R56)`;
+  }
+
+  return targetAllowedPackages.includes(packageName) || targetNamingSubpathPattern.test(specifier)
     ? null
-    : `a target may import only ${targetAllowedPackages.join(', ')} of the stainlex packages, not '${specifier}'`;
+    : `a target may import only ${targetAllowedPackages.join(', ')} and a target's /naming subpath of the stainlex packages, not '${specifier}'`;
 }
 
 /**

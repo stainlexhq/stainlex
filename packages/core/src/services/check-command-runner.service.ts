@@ -8,7 +8,6 @@ import {
   type IToolchain,
   type ITargetCheckCommand,
   type IToolCommand,
-  TargetCheckStep,
   type TargetWriterRegistryService,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -22,16 +21,9 @@ import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
 import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-command-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
+import { toCheckStepDiagnostic } from './check-step-diagnostic.function.js';
 import type { ChildProcessService } from './child-process.service.js';
-
-/**
- * The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35).
- * A `Record` over the enum, so adding a step without a code does not compile.
- */
-const failureCodeByStep: Record<TargetCheckStep, string> = {
-  [TargetCheckStep.lint]: 'LinterCommandError',
-  [TargetCheckStep.test]: 'TestCommandError',
-};
+import { fillCheckPaths } from './fill-check-paths.function.js';
 
 /**
  * How much of a failing command's output is kept at each end: the diagnostic holds the first and the
@@ -103,8 +95,10 @@ export class CheckCommandRunnerService {
    * @throws CheckCommandUnavailableException when the command's package is not installed with
    *   stainlex (exit `1`, ruling F-1).
    * @remarks
-   * A toolchain that is not installed (`ToolchainNotFoundException`) is reported as a
-   * `Toolchain/NotFound` diagnostic and the step fails, never a raw `ENOENT`.
+   * - A toolchain that is not installed (`ToolchainNotFoundException`) is reported as a
+   *   `Toolchain/NotFound` diagnostic and the step fails, never a raw `ENOENT`.
+   * - A Go step an offline run cannot do because the module cache is cold is a
+   *   `Toolchain/EnvironmentUnavailable` Error, as a cold Python environment is, never a failure of the SDK.
    */
   async run(request: ICheckCommandRequest, collector: DiagnosticCollector): Promise<boolean> {
     const { target, step } = request;
@@ -174,10 +168,13 @@ export class CheckCommandRunnerService {
    */
   private async runStepCommand(
     request: ICheckCommandRequest,
-    checkCommand: ITargetCheckCommand,
+    declaredCommand: ITargetCheckCommand,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { target, step } = request;
+    const checkCommand =
+      request.checkPaths === undefined
+        ? declaredCommand
+        : fillCheckPaths(declaredCommand, request.checkPaths);
     const invocation = this.resolveInvocationOrReport(request, checkCommand, collector);
     if (invocation === null) {
       return false;
@@ -188,15 +185,9 @@ export class CheckCommandRunnerService {
     if (outcome.succeeded) {
       return true;
     }
-    collector.add({
-      code: failureCodeByStep[step],
-      severity: DiagnosticSeverity.error,
-      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}
-${outcome.outputExcerpt}`,
-      location: { spec: null, config: null, surface: null },
-      target,
-      fix: null,
-    });
+    collector.add(
+      toCheckStepDiagnostic(request, checkCommand, outcome, this.childProcessService.isOffline),
+    );
     return false;
   }
 

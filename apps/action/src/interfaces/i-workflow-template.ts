@@ -43,6 +43,8 @@ export interface IWorkflowJob {
 
 /** One step. */
 export interface IWorkflowStep {
+  /** Whether the job goes on when the step fails. */
+  readonly 'continue-on-error'?: boolean;
   /** The action the step runs. */
   readonly uses?: string;
   /** The shell commands the step runs, when it runs no action. */

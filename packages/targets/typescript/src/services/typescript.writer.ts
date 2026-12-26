@@ -6,12 +6,13 @@ import {
   type ILanguageProfile,
   type IOutputFile,
   type ITargetCheckCommand,
-  type ITargetWriter,
+  type ISdkTargetWriter,
   type ITargetWriterContext,
   TargetReleaseState,
   type ITargetInspection,
   type IToolCommand,
   type IUnwritableShape,
+  snippetUnitDirectory,
   TargetCheckStep,
   ToolchainKind,
   UnwritableSdkModelException,
@@ -21,8 +22,10 @@ import { isSecuritySelectionWritten } from '../constants/client-credentials-sche
 import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
+import { snippetCheckTsconfigFileName } from '../constants/snippet-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
+import { typescriptScriptOutputs } from '../constants/typescript-script-outputs.constant.js';
 import {
   typescriptCompilerCommand,
   typescriptTarget,
@@ -30,6 +33,7 @@ import {
 import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.constant.js';
 import type { IClientNamespaceSource } from '../interfaces/i-client-namespace-source.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
+import type { ITypeScriptDeclarationSource } from '../interfaces/i-typescript-declaration-source.js';
 import type { ITypeScriptSourceFile } from '../interfaces/i-typescript-source-file.js';
 import type { ITypeScriptWriterParts } from '../interfaces/i-typescript-writer-parts.js';
 
@@ -64,12 +68,15 @@ const isShippedAsWritten = ({ path }: IOutputFile): boolean => !path.endsWith('.
  * 6 or more CPUs and never raises it above Jest's default on smaller ones; it changes nothing the
  * SDK ships.
  */
-export class TypeScriptWriter implements ITargetWriter {
+export class TypeScriptWriter implements ISdkTargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
 
   readonly target = typescriptTarget;
 
   readonly reservedTypeNames = reservedTypeNames;
+
+  /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
+  readonly ownedPaths = null;
 
   readonly checkCommands: readonly ITargetCheckCommand[] = [
     {
@@ -93,6 +100,13 @@ export class TypeScriptWriter implements ITargetWriter {
     args: ['--noEmit', '--pretty', 'false', '-p', readmeCheckTsconfigFileName],
   };
 
+  /** tsc over the snippet units, with the check-only `tsconfig.snippets.json` (F36, task 717). */
+  readonly snippetCheckCommand: IToolCommand = {
+    command: typescriptCompilerCommand,
+    toolchain: ToolchainKind.nodePackage,
+    args: ['--noEmit', '--pretty', 'false', '-p', snippetCheckTsconfigFileName],
+  };
+
   /**
    * @param parts - the file builders, the renderer and the formatter.
    * @param languageProfile - the TypeScript language profile, built from the same services as
@@ -103,9 +117,26 @@ export class TypeScriptWriter implements ITargetWriter {
     readonly languageProfile: ILanguageProfile,
   ) {}
 
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} The same for every SDK. */
+  readonly listScriptOutputs = (): readonly string[] => typescriptScriptOutputs;
+
+  /**
+   * {@inheritDoc ITargetWriter.isSdkJsonNeeded}
+   *
+   * @returns `true` only when the config sets `mcp_server` (`typescriptTarget.mcpServer`), whose
+   *   docs-search index (M9) is projected from SDKJSON (M8 task 720, D172); an SDK without it needs
+   *   none, so its build builds none.
+   */
+  isSdkJsonNeeded(model: ISdkModel): boolean {
+    return (model.typescriptTarget?.mcpServer ?? null) !== null;
+  }
+
   /** {@inheritDoc ITargetWriter.inspect} */
   inspect(model: ISdkModel): ITargetInspection {
-    return this.parts.unwritableShapeFinderService.inspect(this.toWrittenModel(model));
+    const writtenModel = this.toWrittenModel(model);
+    const inspection = this.parts.unwritableShapeFinderService.inspect(writtenModel);
+    const mcpWarnings = this.parts.mcpServerWriterService.listWarnings(writtenModel);
+    return { ...inspection, warnings: [...inspection.warnings, ...mcpWarnings] };
   }
 
   /**
@@ -145,31 +176,54 @@ export class TypeScriptWriter implements ITargetWriter {
   }
 
   /**
+   * Writes the source the SDK's methods and types are declared in, for its SDKJSON declarations to be
+   * read back from (M20 task 1570): what `write` writes, before formatting and without the runtime.
+   *
+   * @param sdkModel - the SDK model, as `write` takes it.
+   * @returns the files, the written resources and the model they are written from; `null` for a
+   *   model with a shape `findUnwritableShapes` lists, which is not written.
+   */
+  buildDeclarationSource(sdkModel: ISdkModel): ITypeScriptDeclarationSource | null {
+    if (this.findUnwritableShapes(sdkModel).length > 0) {
+      return null;
+    }
+    const { clientFileService, resourceFileService, sourceFileRendererService } = this.parts;
+    const model = this.toWrittenModel(sdkModel);
+    const locations = this.listWrittenResources(model);
+    const pagesFile = this.parts.paginationFileService.buildPagesFile(model);
+    const files = [
+      clientFileService.buildClientClassFile(model),
+      ...locations.map((location) =>
+        resourceFileService.buildResourceFile(location, locations, model),
+      ),
+      ...resourceFileService.buildModelOnlyFiles(model),
+      resourceFileService.buildTopLevelFile(model),
+      ...(pagesFile === null ? [] : [pagesFile]),
+    ].map((sourceFile) => sourceFileRendererService.render(sourceFile));
+    return { model, locations, files };
+  }
+
+  /**
    * Writes the SDK's source files.
    *
    * @param sdkModel - the SDK model, with no shape `findUnwritableShapes` lists; the writer writes
    *   it with the declared models a TypeScript `type_name` renames renamed and the members excluded
    *   from TypeScript omitted.
-   * @param context - the generator version, stamped into every file's header.
+   * @param context - the generator version, stamped into every file's header, and the SDKJSON the MCP
+   *   server's docs index is projected from.
    * @returns the generated and runtime files, formatted, then the package files (`package.json`,
    *   the tsconfigs, Jest, the scripts and the CI workflow) as their service writes them: not
    *   formatted, with `settings.file_header` but no generated-file line, and an `exports` map
    *   built from the paths of the files above. The package files are built from `sdkModel` as
-   *   given, not the model the source is written from.
+   *   given, not the model the source is written from. The MCP server's files come last, only when
+   *   the config sets `mcp_server` (F31).
    * @throws UnwritableSdkModelException, as an internal guard, for a model with a shape
    *   `findUnwritableShapes` lists, which core never writes: a shape is refused, never written as
    *   code that compiles and cannot work (P1).
    */
   async write(sdkModel: ISdkModel, context: ITargetWriterContext): Promise<readonly IOutputFile[]> {
-    const [unwritableShape] = this.findUnwritableShapes(sdkModel);
+    this.refuseUnwritableModel(sdkModel);
     const model = this.toWrittenModel(sdkModel);
-    if (unwritableShape !== undefined) {
-      throw new UnwritableSdkModelException(
-        typescriptTarget,
-        unwritableShape.description,
-        `listed by findUnwritableShapes (${unwritableShape.owner}); core does not write such a model`,
-      );
-    }
     const {
       clientFileService,
       resourceFileService,
@@ -218,7 +272,24 @@ export class TypeScriptWriter implements ITargetWriter {
         sourceFiles.map(({ path }) => path),
       ),
       this.parts.surfacePositionService.buildFile(model),
+      ...(await this.parts.mcpServerWriterService.write(model, context)),
     ];
+  }
+
+  /**
+   * Refuses a model with a shape `findUnwritableShapes` lists.
+   *
+   * @throws UnwritableSdkModelException for the first such shape.
+   */
+  private refuseUnwritableModel(sdkModel: ISdkModel): void {
+    const [unwritableShape] = this.findUnwritableShapes(sdkModel);
+    if (unwritableShape !== undefined) {
+      throw new UnwritableSdkModelException(
+        typescriptTarget,
+        unwritableShape.description,
+        `listed by findUnwritableShapes (${unwritableShape.owner}); core does not write such a model`,
+      );
+    }
   }
 
   /**
@@ -245,9 +316,24 @@ export class TypeScriptWriter implements ITargetWriter {
     );
   }
 
-  /** {@inheritDoc ITargetWriter.buildCheckConfigFiles} */
+  /** {@inheritDoc ISdkTargetWriter.buildCheckConfigFiles} */
   buildCheckConfigFiles(model: ISdkModel, context: ICheckConfigContext): readonly IOutputFile[] {
     return this.parts.typeScriptPackageFilesService.buildCheckConfigFiles(model, context);
+  }
+
+  /**
+   * {@inheritDoc ISdkTargetWriter.buildSnippetCheckFiles}
+   *
+   * @remarks One `snippets/<stem>.ts` per snippet, compiled by `tsconfig.snippets.json`.
+   */
+  buildSnippetCheckFiles(model: ISdkModel): readonly IOutputFile[] {
+    const units = this.parts.snippetCheckUnitService.buildUnits(model).map(({ stem, content }) => ({
+      path: `${snippetUnitDirectory}/${stem}.ts`,
+      content: `${content}\n`,
+    }));
+    return units.length === 0
+      ? []
+      : [...units, this.parts.typeScriptPackageFilesService.buildSnippetCheckConfigFile()];
   }
 
   /**

@@ -12,6 +12,7 @@ import {
 
 import type { IYamlComment } from '../interfaces/i-yaml-comment.js';
 import type { IYamlPairLocation } from '../interfaces/i-yaml-pair-location.js';
+import type { IYamlValueEdit } from '../interfaces/i-yaml-value-edit.js';
 
 /**
  * Edits one key of a YAML document through the parser's document model, so comments, key order and
@@ -40,6 +41,25 @@ export class YamlEditService {
   setIn<TValue>(text: string, segments: readonly string[], value: TValue): string {
     const document = this.parse(text);
     document.setIn(segments, document.createNode(value));
+    return this.print(document);
+  }
+
+  /**
+   * Writes several values in one parse, each as `setIn` writes it, in the order given.
+   *
+   * @param text - the YAML document.
+   * @param edits - the keys and values; a later edit at the same key, or inside an earlier one's
+   *   value, wins.
+   * @returns the edited document.
+   * @remarks
+   * One parse and one print for the whole list, where `setIn` per edit would parse the document
+   * once per edit: an import lays hundreds of mapped keys over a guessed config (M19 design §4.2).
+   */
+  setEachIn<TValue>(text: string, edits: ReadonlyArray<IYamlValueEdit<TValue>>): string {
+    const document = this.parse(text);
+    for (const { segments, value } of edits) {
+      document.setIn(segments, document.createNode(value));
+    }
     return this.print(document);
   }
 

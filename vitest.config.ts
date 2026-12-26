@@ -21,21 +21,34 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.monitor-serve.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
+  'apps/cli/src/services/cli-program.docs.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
+  'apps/cli/src/services/offline-run.process.spec.ts',
   'apps/cli/src/services/release-shrinkwrap.install.spec.ts',
   'apps/cli/src/services/cli-program.adopt-push.spec.ts',
   'apps/cli/src/services/build-integrate.acceptance.spec.ts',
   'apps/cli/src/services/build-integrate.merge-config-branch.acceptance.spec.ts',
   'apps/action/src/services/build-mode.acceptance.spec.ts',
   'apps/action/src/services/merge-mode.acceptance.spec.ts',
+  'packages/targets/typescript/test/mcp-runner.spike.spec.ts',
+  'packages/targets/typescript/test/mcp-code-gate.process.spec.ts',
+  'packages/targets/typescript/test/mcp-code-tool.process.spec.ts',
+  'packages/targets/typescript/test/mcp-code-worker.process.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
+  'packages/core/src/services/target-check.cli.process.spec.ts',
+  'packages/release/src/services/goreleaser-hooks.process.spec.ts',
+  'packages/core/src/services/init-target.process.spec.ts',
+  'packages/core/src/services/import-build-compare.process.spec.ts',
   'packages/core/src/services/target-check.go.process.spec.ts',
   'packages/core/src/services/target-check.python.process.spec.ts',
   'packages/core/src/services/skip-unsupported.process.spec.ts',
+  'packages/core/src/services/snippet-type-check.process.spec.ts',
+  'packages/core/src/services/integration.docs-scaffold.spec.ts',
   'packages/core/src/services/integration.github-org.spec.ts',
   'packages/core/src/services/integration.skip-unsupported.spec.ts',
   'test/support/registry-fakes.spec.ts',
   'test/support/go-publish-by-tag.spec.ts',
+  'test/support/mcp-stdio-session.spec.ts',
   'apps/action/src/services/preview-mode.service.spec.ts',
   'apps/action/src/services/artefact-pack.service.spec.ts',
   'packages/migrate/src/services/wire-recording.service.spec.ts',
@@ -49,6 +62,7 @@ const processSpecs = [
   'packages/monitor/src/services/deno.script-sandbox.lock.spec.ts',
   'packages/monitor/src/services/step-executor.script.spec.ts',
   'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
+  'apps/cli/src/services/mcp.acceptance.spec.ts',
   'packages/postman/src/services/openapi-to-postman.collection-converter.process.spec.ts',
 ];
 
@@ -74,6 +88,10 @@ export default defineConfig({
   resolve: { conditions: ['source'] },
   ssr: { resolve: { conditions: ['source'] } },
   test: {
+    // The MCP SDK v2 client imports `eventsource`, whose `exports` has a `source` condition pointing at raw TypeScript.
+    // Externalised, Node would load that `.ts` from node_modules under the `source` condition above and refuse it, so
+    // both are inlined and Vite transforms them (M11 task 840, finding 5).
+    server: { deps: { inline: [/@modelcontextprotocol/, 'eventsource'] } },
     projects: [
       {
         extends: true,

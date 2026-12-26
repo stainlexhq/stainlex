@@ -47,7 +47,7 @@ import { TypeScriptPackageFilesService } from './typescript-package-files.servic
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 /** The 300-level fixture runs the whole spec stage on a large nested schema, which takes seconds. */
 const deepBuildTimeoutMs = 30_000;
 
@@ -77,7 +77,7 @@ afterAll(() => {
  * Builds the SDK model of the acme M0 fixture through the real pipeline, so the writer is tested
  * against the wire names, positional flags and params type names the SDK model really produces.
  *
- * @param directory - the fixture's directory, holding `openapi.yml` and `stainless.yml`.
+ * @param directory - the fixture's directory, holding `openapi.yml` and `stainlex.yml`.
  * @returns the fixture's SDK model.
  */
 async function buildFixtureModel(directory: string = fixtureDirectory): Promise<ISdkModel> {
@@ -87,7 +87,7 @@ async function buildFixtureModel(directory: string = fixtureDirectory): Promise<
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
+    join(directory, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -138,7 +138,7 @@ async function buildDeeplyNestedModel(depth: number): Promise<ISdkModel> {
   );
   const directory = mkdtempSync(join(deepFixtureDirectory, `depth-${String(depth)}-`));
   writeFileSync(join(directory, 'openapi.yml'), spec);
-  copyFileSync(join(fixtureDirectory, 'stainless.yml'), join(directory, 'stainless.yml'));
+  copyFileSync(join(fixtureDirectory, 'stainlex.yml'), join(directory, 'stainlex.yml'));
   return buildFixtureModel(directory);
 }
 

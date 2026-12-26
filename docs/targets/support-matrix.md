@@ -10,24 +10,31 @@ order: 2
 
 Everything not listed on this page is written.
 
-A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind.
+A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind, and apart from them the shapes a target only leaves out.
 
 ## Targets
 
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
+| `cli` | preview | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
+| `docs` | preview | not applicable: no language profile | not applicable: no language profile |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
+| `openapi` | preview | not applicable: no language profile | not applicable: no language profile |
 | `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |
 
-Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `cli`, `openapi`, `sql`.
+Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `sql`.
 
 ## Written with caveats
 
-- **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. go and python write none, and no setting of theirs asks for one.
+- **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. cli and go and python write none, and no setting of theirs asks for one.
 - **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
 
 ## Pagination
+
+**cli**: no pagination shape is refused.
+
+**docs**: no pagination shape is refused.
 
 **go**: refused:
 
@@ -35,6 +42,8 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 - `method.pageVerb`: pagination on this HTTP method is not supported
 - `method.paginationScheme`: this pagination scheme is not supported
 - `method.v1PaginationScheme`: this pagination scheme is not supported with the v1 Go surface
+
+**openapi**: no pagination shape is refused.
 
 **python**: refused:
 
@@ -54,9 +63,73 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 - `kind.paginatedMultipartBody`: paginated methods with a multipart body are not supported
 
+## cli: shapes not written yet
+
+9 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `cli`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
+| `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
+| `target.goModulePathNotAllowed` | the Go module path is not one Go allows | A mistake in the spec or settings, not an SDK shape |
+| `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
+| `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
+| `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
+| `target.homebrewTapInvalid` | the Homebrew tap is not a GitHub repository | A mistake in the spec or settings, not an SDK shape |
+
+### `cli`: Test value
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `testValue.testValue` | the spec allows no test value for a field | A mistake in the spec or settings, not an SDK shape |
+
+### `cli`: Unsatisfiable composition
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## cli: left out with a Warning
+
+The cli target is written without these 3 shapes, and a Warning names each method left out. They never stop it.
+
+| Row | Left out | Evidence |
+|---|---|---|
+| `method.unsupportedContentType` | a request body of this type is not supported | No Stainless SDK shows this shape |
+| `method.unsupportedCookie` | cookie parameters are not supported | No Stainless SDK shows this shape |
+| `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
+
+## cli: written in an unconfirmed form
+
+These 4 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
+
+| Row | Form |
+|---|---|
+| `U-1` | a `$client` method is a command at the root |
+| `U-12` | a parameter whose flag name is taken by another parameter, a flag of the command or a credential flag has its location before its name, as `--body-id` |
+| `U-2` | `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter` set defaults a flag overrides |
+| `U-3` | a streaming method prints one event per line |
+
+## docs: shapes not written yet
+
+6 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `docs`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `site.collidingPageName` | its page and the page of another name would be one file on Windows and macOS, as only letter case or an accent tells the names apart; rename one of the two in the config, for example `pets` to `pets_v2` | No Stainless SDK shows this shape |
+| `site.longPageName` | its name is longer than the 200 bytes a page address can hold; give it a shorter name in the config | No Stainless SDK shows this shape |
+| `site.nonJsonExampleResponse` | an example response that is not JSON is shown as plain text, with no tree | A Stainless SDK shows this shape |
+| `site.pageName` | its name cannot be part of a page address; rename it in the config, with letters, digits, `_` and `-` | No Stainless SDK shows this shape |
+| `site.secondSdkVersion` | only one SDK version is documented; side-by-side versions are not supported yet | No Stainless SDK shows this shape |
+| `site.webhookEventPage` | webhook events get no reference page and no overview; their unwrap methods are listed as methods | A Stainless SDK shows this shape |
+
 ## go: shapes not written yet
 
-57 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+58 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -90,6 +163,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `client.v1Streaming` | streaming methods are not supported with the v1 Go surface | No Stainless SDK shows this shape |
 | `client.webSocketMethod` | WebSocket methods are not supported | No Stainless SDK shows this shape |
 | `client.webhookMethods` | webhook-unwrap methods are not supported | No Stainless SDK shows this shape |
+| `method.bodyComposition` | a request body composed with allOf is not supported when two parts declare one field differently, two models share a field, a field takes the name of a composed model type, a composed model is not an object, or the body is not JSON | No Stainless SDK shows this shape |
 | `method.enumListParameter` | lists of this enum are not supported here | No Stainless SDK shows this shape |
 | `method.headerParameter` | header parameters of this kind are not supported | No Stainless SDK shows this shape |
 | `method.httpVerb` | this HTTP method is not supported | No Stainless SDK checked yet |
@@ -129,6 +203,19 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## openapi: shapes not written yet
+
+4 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `openapi`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `spec.aliases` | a file with transforms or code samples has the values of YAML aliases written out in place; the unchanged copy keeps its anchors and aliases | No Stainless SDK shows this shape |
+| `spec.everyProviderOff` | `openapi.code_samples` with every docs tool set to false writes no code sample file, with a Note | No Stainless SDK shows this shape |
+| `spec.hyphenatedCodeSamples` | a hand-written `x-code-samples` is published as `x-codeSamples`, with its samples as they are | No Stainless SDK shows this shape |
+| `spec.severalInputFiles` | a spec made of several files is published as one bundled `openapi.yml`, not as copies of its files | No Stainless SDK shows this shape |
 
 ## python: shapes not written yet
 

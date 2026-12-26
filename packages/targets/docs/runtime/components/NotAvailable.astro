@@ -1,0 +1,27 @@
+---
+import type { IEndpoint, ILanguageLink } from '../interfaces/i-reference-page.js';
+import Endpoint from './Endpoint.astro';
+
+interface Props {
+  /** The method and path. */
+  readonly endpoint: IEndpoint;
+  /** The name of the page's language, which does not have the method. */
+  readonly languageLabel: string;
+  /** The same method in the languages that have it. */
+  readonly links: readonly ILanguageLink[];
+}
+
+const { endpoint, languageLabel, links } = Astro.props;
+---
+
+<p><Endpoint endpoint={endpoint} /></p>
+<p>This method is not available in the {languageLabel} SDK. It is available in:</p>
+<ul>
+  {
+    links.map(({ label, href }) => (
+      <li>
+        <a href={href}>{label}</a>
+      </li>
+    ))
+  }
+</ul>

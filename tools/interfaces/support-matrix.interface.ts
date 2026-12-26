@@ -12,7 +12,17 @@ export interface ISupportMatrixEntry {
     owner: string;
     /** The evidence status: `seen`, `unseen`, `unsurveyed` or `notApplicable`. */
     evidence: string;
+    /** Whether the target leaves it out with a Warning, and is still written. */
+    isLeftOutWithWarning?: boolean;
   };
+}
+
+/** Something a target writes in a form no Stainless SDK shows (`IUnconfirmedForm`). */
+export interface ISupportMatrixForm {
+  /** Its id. */
+  id: string;
+  /** What is written, in the user's words. */
+  description: string;
 }
 
 /** One target with a writer, as the support matrix reads it. */
@@ -21,10 +31,37 @@ export interface ISupportMatrixTarget {
   name: string;
   /** The writer's release state, `shipped` or `preview`. */
   releaseState: string;
-  /** The artefact kinds the target's language profile writes. */
-  writtenArtefacts: readonly string[];
+  /**
+   * The artefact kinds the target's language profile writes, or `null` for a target with no
+   * language profile (M20's docs and OpenAPI targets), for which the SDK artefacts do not apply.
+   */
+  writtenArtefacts: readonly string[] | null;
   /** The target's refusal registry. */
   registry: readonly ISupportMatrixEntry[];
+  /** What it writes in an unconfirmed form; absent for none. */
+  unconfirmedForms?: readonly ISupportMatrixForm[];
+}
+
+/** What a language profile declares about its artefacts, as the support matrix reads it. */
+export interface ISupportMatrixArtefactSupport {
+  /** The artefact kinds the profile writes. */
+  writtenArtefacts: readonly string[];
+}
+
+/** A target's language profile, as the support matrix reads it (`ILanguageProfile`). */
+export interface ISupportMatrixLanguageProfile {
+  /** What the profile declares about its artefacts. */
+  artefactSupport: ISupportMatrixArtefactSupport;
+}
+
+/** A registered target writer, as the support matrix reads it (`ITargetWriter`). */
+export interface ISupportMatrixWriter {
+  /** The target name. */
+  target: string;
+  /** The release state, `shipped` or `preview`. */
+  releaseState: string;
+  /** The language profile; absent on a writer that is not a language SDK's (`isSdkTargetWriter`). */
+  languageProfile?: ISupportMatrixLanguageProfile;
 }
 
 /** An honoured config key that asks for a migration guide. */

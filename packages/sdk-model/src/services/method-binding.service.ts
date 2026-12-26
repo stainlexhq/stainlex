@@ -85,7 +85,7 @@ export class MethodBindingService {
     }
     const methodParameters = methodParameterService.buildParameters(source, endpoint, context);
     const envelope = responseEnvelopeService.buildResponseType(source, endpoint, context);
-    const { responseType, responseEnvelopeProperty, isResponseEnvelopePropertyRequired } = envelope;
+    const { responseType, isResponseSchemaComponent, ...unwrapping } = envelope;
     const paramsRoot = this.claimParamsRoot(source, endpoint, methodParameters, context);
     const responseTypeName = this.nameResponseType(responseType, source, context);
     const parameters = this.nameParameters(source, methodParameters, paramsRoot, context);
@@ -101,6 +101,7 @@ export class MethodBindingService {
       paramsTypeName: paramsRoot.name,
       paramsComposedModels: methodParameters.composedModels,
       bodyModelName: methodParameters.bodyModelName,
+      isBodyClosed: methodParameters.isBodyClosed,
       paramsObjectConstraints: methodParameters.objectConstraints,
       bodyParameterName: methodParameters.bodyParameterName,
       isBodySpread: isWholeBodySpread(parameters, methodParameters.bodyParameterName, streaming),
@@ -108,18 +109,17 @@ export class MethodBindingService {
       ...encodings,
       responseType: methodTypeNamingService.nameNestedResponse(
         responseType,
-        { name: responseTypeName, isComponentRoot: envelope.isResponseSchemaComponent },
+        { name: responseTypeName, isComponentRoot: isResponseSchemaComponent },
         source,
         context,
       ),
-      responseEnvelopeProperty,
-      isResponseEnvelopePropertyRequired,
+      ...unwrapping,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
+      errorResponses: this.methodParts.errorResponseService.buildErrorResponses(endpoint, context),
       streaming,
       unconfiguredEventStream: this.buildEventStream(source, endpoint, context),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),
-      excludedTargets: [],
       deprecation: this.readDeprecation(endpoint, context),
       ...readOperationText(endpoint.operation),
       pagination: null,

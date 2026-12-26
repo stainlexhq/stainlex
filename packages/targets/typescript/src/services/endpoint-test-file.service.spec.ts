@@ -70,7 +70,7 @@ async function loadAcmeModel(): Promise<ISdkModel> {
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(fixtureDirectory, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);
@@ -127,6 +127,7 @@ function buildParameter(
     paginationPurpose: null,
     deprecation: null,
     excludedTargets: [],
+    cliDataAliases: [],
   };
 }
 
@@ -152,6 +153,7 @@ function buildMethod(
     requestEncoding: null,
     jsonEncodedParts: [],
     responseType: null,
+    responseEnvelopePointer: null,
     responseEnvelopeProperty: null,
     isResponseEnvelopePropertyRequired: false,
     responseTypeName: null,
@@ -169,12 +171,14 @@ function buildMethod(
     isDocumented: true,
     snippets: [],
     responseStatuses: ['200'],
+    errorResponses: [],
     securityAlternatives: [],
     examples: [],
     requestMediaTypes: [],
     responseMediaTypes: [],
     paramsComposedModels: [],
     bodyModelName: null,
+    isBodyClosed: false,
     unconfiguredEventStream: null,
     paramsObjectConstraints: null,
     pagination: null,
@@ -182,6 +186,8 @@ function buildMethod(
     skipTestReason: null,
     pythonSkipTestReason: null,
     docsResponseProperty: null,
+    cli: { isEnabled: true },
+    mcp: { isExposed: true, tags: [], toolName: null, description: null },
   };
 }
 
@@ -205,6 +211,7 @@ function buildThingsModel(
     isDocumented: true,
     isStandaloneApi: false,
     webhookUnwrapMethods: [],
+    mcp: { isExposed: true, tags: [] },
     defaultHeaders: [],
   };
   return { model: { ...acme, resources: [resource], models }, resource };
@@ -385,6 +392,8 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          defaultValue: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -399,6 +408,8 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          defaultValue: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -487,6 +498,8 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          defaultValue: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,
@@ -501,6 +514,8 @@ describe('EndpointTestFileService', () => {
           excludedTargets: [],
           deprecation: null,
           terraform: null,
+          defaultValue: null,
+          cliDataAliases: [],
           isReadOnly: false,
           isWriteOnly: false,
           example: null,

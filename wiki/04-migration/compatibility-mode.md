@@ -11,8 +11,12 @@ sources:
 
 # Compatibility mode — reading `stainless.yml` as-is
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. **Compatibility mode** is the name for that behaviour. Every
+> **Note, 2026-12-25 (M19, D166, D180).** From 0.4.0 stainlex discovers only `stainlex.yml`, and `stainlex init`
+> renames a `stainless.yml` to it once. The format did not change, so §2 to §6 still hold for the keys. The discovery
+> rules in §1 and the advice in §7 are history: their notes say what replaced them.
+
+Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads the keys of a
+`stainless.yml` as Stainless defined them. **Compatibility mode** is the name for that behaviour. Every
 documented key is either honoured or explicitly diagnosed, and nothing is silently dropped
 ([P1](../01-principles/principles.md), decision D5 in the [decision log](../06-decisions/decision-log.md)).
 This page covers how stainlex:
@@ -32,6 +36,12 @@ schema), [F3](../02-spec/f03-editions.md) (editions) and [F46](../02-spec/f46-st
 ---
 
 ## 1. File discovery
+
+**Superseded, 2026-12-25 (M19 tasks 1501, 1533).** Discovery is `--config`, then the `stainless_config` of
+`.stainlex/workspace.json`, then `stainlex.yml` in the current directory ([F2](../02-spec/f02-config-file.md)).
+Stainless files alone stop the run with `Migration/NotMigrated`; beside a `stainlex.yml` they are
+`Migration/LeftoverStainlessFile`. Ruling R18 (two configs are ambiguous) is retired for a working tree. The rules
+below are those of 0.3 and earlier. They still decide how the base revision of a `diff` is read.
 
 Stainless tooling found its config in two ways. With a workspace file, it walked up the directory tree to
 `.stainless/workspace.json`, or to the legacy `stainless-workspace.json`. Without one, it looked in the
@@ -90,6 +100,7 @@ The first URL returned HTTP 522 on every attempt on 2026-10-28.
   bundled schema instead. Completion and validation keep working offline, without the dead URL.
 - **Rewriting the comment is opt-in.** `stainlex migrate --write` offers to point the comment at
   stainlex's schema. It never makes that change on its own.
+  *Note, 2026-12-25 (M19, D182):* the import now rewrites the comment to `https://stainlex.dev/schema/stainlex.json`.
   *Note, 2026-11-13 (M7 task 614):* this rewrite is deferred until stainlex's schema location is decided;
   `migrate --write` leaves the comment untouched and applies only the `targets.node` rename
   ([F46](../02-spec/f46-stainless-migration.md)).
@@ -221,6 +232,10 @@ reported. It is not a real Stainless key.
 ---
 
 ## 7. Should the file be renamed to `stainlex.yml`?
+
+**Superseded, 2026-12-25 (M19, D166).** Yes: `stainlex init` renames it, once, with `git mv`, so the file keeps its
+history. Do it in a commit of its own, before the first stainlex build. A rollback to the exported Stainless state is
+the undo `init` prints, or a `git revert`. The text below was the advice before 0.4.0.
 
 **Not during migration.** Stainlex reads `stainless.yml` permanently; the name is never deprecated.
 Keeping the name until the first stainlex release has passed [output parity](output-parity.md) has three

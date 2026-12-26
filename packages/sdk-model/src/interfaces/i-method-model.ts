@@ -3,7 +3,10 @@ import type { RequestEncoding } from '../enums/request-encoding.enum.js';
 import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IErrorResponseModel } from './i-error-response-model.js';
+import type { IMcpExposureModel } from './i-mcp-exposure-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
+import type { IMethodCliModel } from './i-method-cli-model.js';
 import type { IMethodExampleModel } from './i-method-example-model.js';
 import type { IMethodPaginationModel } from './i-method-pagination-model.js';
 import type { IMethodStreamingModel } from './i-method-streaming-model.js';
@@ -77,6 +80,12 @@ export interface IMethodModel {
    */
   bodyModelName: string | null;
   /**
+   * Whether `additionalProperties: false` closes the object request body whose fields are
+   * {@link parameters}, on its schema or on an `allOf` entry merged into it (`IObjectTypeReference.isClosed`).
+   * `false` for a body whose schema does not say, and for any other body, whose type says.
+   */
+  isBodyClosed: boolean;
+  /**
    * What the object request body whose fields are {@link parameters} says of its properties as a
    * whole (`minProperties`, `not`, …), for the values a generated test sends; `null` for any other
    * body, or one that says nothing (T4).
@@ -128,6 +137,13 @@ export interface IMethodModel {
    * envelope.
    */
   responseType: TypeReference | null;
+  /**
+   * The JSON pointer of the whole success response's schema, when the method returns one property of it
+   * ({@link responseEnvelopeProperty}); `null` when {@link responseType} is the response as the server
+   * sends it. No SDK writes its type: the documentation of the HTTP API shows it (F45, M20 task 1572), from
+   * `ISdkModel.documentedSchemas` (R76).
+   */
+  responseEnvelopePointer: string | null;
   /**
    * The property of the success response's envelope the method returns in place of the envelope
    * (`unwrap_response`, `settings.unwrap_response_fields`), or `null` when it returns the response
@@ -248,6 +264,12 @@ export interface IMethodModel {
    */
   responseStatuses: readonly string[];
   /**
+   * The error responses the operation declares, in spec order: its `4xx` and `5xx` statuses and, beside a success,
+   * `default`; empty when it declares none. For the documentation only (F45, M20 task 1573): an SDK raises its own
+   * error class for the status.
+   */
+  errorResponses: readonly IErrorResponseModel[];
+  /**
    * The alternatives of the operation's effective security, each the schemes (with their scopes) it
    * requires together (an AND set): the operation's own `security`, else the config's root
    * `security`, else the document's. An empty
@@ -296,4 +318,11 @@ export interface IMethodModel {
    * UNCONFIRMED.
    */
   docsResponseProperty: string | false | null;
+  /** How the method appears as a CLI command, from its `cli` block (F30, M8 task 707). */
+  cli: IMethodCliModel;
+  /**
+   * Whether the method becomes an MCP tool, its tags and its per-tool overrides, from its own `mcp`
+   * over its resource's (F31, D171, M8 task 708; carried until M9 honours the keys).
+   */
+  mcp: IMcpExposureModel;
 }

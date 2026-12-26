@@ -1,4 +1,4 @@
-import type { IAppliedPatch } from '@stainlex/core';
+import type { IAppliedPatch, IImportSummary } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import type { IJsonReportError } from './i-json-report-error.js';
@@ -28,7 +28,8 @@ export interface IJsonReport {
   writtenTargets: readonly IJsonWrittenTarget[];
   /**
    * The targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`) or
-   * a failed lint or test step.
+   * a failed lint or test step. The docs site is written before it is checked, so it is here when its
+   * check failed, although its files are written.
    */
   failedTargets: readonly string[];
   /**
@@ -43,4 +44,8 @@ export interface IJsonReport {
   applied: readonly IAppliedPatch[];
   /** The deliberate failure that ended the run, or `null`. */
   error: IJsonReportError | null;
+  /** What `init` imported (M19 design appendix §9); `null` for `build` and `lint`, and for an `init` that guessed from the spec. */
+  import: IImportSummary | null;
+  /** The config the project already had, when `init` found nothing to set up and changed no file; else `null`. */
+  existingConfig: string | null;
 }

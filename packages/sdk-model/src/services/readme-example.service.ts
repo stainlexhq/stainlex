@@ -8,9 +8,9 @@ import {
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
+import { listComposedBodyFieldNames } from '../constants/composed-body.constant.js';
 import {
   isParameterFilledBySdk,
-  isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
 } from '../constants/parameter-presence.constant.js';
@@ -18,6 +18,7 @@ import {
   isSpreadBody,
   listSpreadBodyFieldNames,
 } from '../constants/whole-body-placement.constant.js';
+import { listMissingParamNames } from '../constants/missing-readme-param.constant.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IReadmeExampleModel } from '../interfaces/i-readme-example-model.js';
@@ -133,10 +134,10 @@ export class ReadmeExampleService {
     }
     const fit = this.readmeExampleFitService;
     fit.reportSlotFit(slot, target, scope);
-    const fileParam = fit.resolveFileParam(slot, request, target.method, scope.context);
+    const fileParam = fit.resolveFileParam(slot, request, target.method, scope);
     const params = this.dropReadOnlyFields(
       slot,
-      this.keepKnownParams(slot, request, target.method, scope.context),
+      this.keepKnownParams(slot, request, target.method, scope),
       target,
       scope,
     );
@@ -147,7 +148,7 @@ export class ReadmeExampleService {
       ...params,
       ...Object.fromEntries(suppliedNames.map((name): [string, null] => [name, null])),
     };
-    return this.hasEveryNeededParam(slot, givenParams, target.method, scope.context)
+    return this.hasEveryNeededParam(slot, givenParams, target.method, scope)
       ? {
           ...this.toExampleModel(slot, request, target, {
             params,
@@ -333,13 +334,14 @@ export class ReadmeExampleService {
   /**
    * Keeps the params the method takes, reporting each other one. A body that spreads into its
    * variants (`IMethodModel.isBodySpread`) is taken as its variants' fields
-   * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for.
+   * (`listSpreadBodyFieldNames`), not as the body field, which the spread params type has no key for;
+   * one that composes declared models takes their fields too (`listComposedBodyFieldNames`).
    */
   private keepKnownParams(
     slot: ReadmeExampleName,
     request: IReadmeExampleSlotConfig,
     method: IMethodModel,
-    context: IModelDeclarationContext,
+    { context, models }: IReadmeExampleScope,
   ): IJsonObject {
     const known = new Set([
       ...method.parameters
@@ -350,6 +352,7 @@ export class ReadmeExampleService {
         )
         .map(({ wireName }) => wireName),
       ...listSpreadBodyFieldNames(method),
+      ...listComposedBodyFieldNames(method, models),
     ]);
     const filled = new Set(
       method.parameters.filter(isParameterFilledBySdk).map(({ wireName }) => wireName),
@@ -377,26 +380,15 @@ export class ReadmeExampleService {
     return Object.fromEntries(entries.filter(([name]) => known.has(name)));
   }
 
-  /**
-   * Whether the example gives every param the signature needs a value, reporting each it does not:
-   * each positional argument, and each params field the signature requires, soft-required ones
-   * included. A constant the SDK fills in is neither, nor is a body spread into its variants, whose
-   * fields the example gives instead (which variant they fit is the example author's to choose).
-   */
+  /** Whether the example gives every param it needs (`listMissingParamNames`), reporting each it does not. */
   private hasEveryNeededParam(
     slot: ReadmeExampleName,
     params: IJsonObject,
     method: IMethodModel,
-    context: IModelDeclarationContext,
+    { context, models }: IReadmeExampleScope,
   ): boolean {
-    const missing = method.parameters.filter(
-      (parameter) =>
-        !isSpreadBody(method, parameter) &&
-        (isPositionalArgument(parameter) ||
-          (isParamsField(parameter) && isParameterRequiredInSignature(parameter))) &&
-        params[parameter.wireName] === undefined,
-    );
-    for (const { wireName } of missing) {
+    const missingNames = listMissingParamNames(method, models, params);
+    for (const wireName of missingNames) {
       this.readmeExampleFitService.report(context, 'ReadmeExample/MissingParam', [slot, 'params'], {
         severity: DiagnosticSeverity.note,
         message: `The README example gives no ${wireName}, which ${method.name} requires, so the README has no example call.`,
@@ -404,6 +396,6 @@ export class ReadmeExampleService {
         target: null,
       });
     }
-    return missing.length === 0;
+    return missingNames.length === 0;
   }
 }

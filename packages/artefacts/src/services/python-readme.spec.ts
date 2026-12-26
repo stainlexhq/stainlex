@@ -32,7 +32,15 @@ function withPythonPackages(model: ISdkModel): ISdkModel {
   return {
     ...model,
     pythonTarget: { target: 'python', packageName: 'acme' },
-    targetPackages: [{ target: 'python', packageName: 'acme', registries: [] }],
+    targetPackages: [
+      {
+        target: 'python',
+        packageName: 'acme',
+        directory: '.',
+        registries: [],
+        releaseAssetPattern: null,
+      },
+    ],
   };
 }
 
