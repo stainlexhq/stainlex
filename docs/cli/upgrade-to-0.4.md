@@ -1,6 +1,6 @@
 ---
 title: Upgrade to stainlex 0.4
-description: "What changed in stainlex 0.4.0: only stainlex.yml is read. Run stainlex init once to move your stainless.yml, or pass --config to keep building."
+description: "What changed in stainlex 0.4.0: only stainlex.yml is read. Run stainlex init once to move your stainless.yml, or pass --config to keep building. A config with mcp_server now gets an MCP server."
 order: 8
 group: Reference
 ---
@@ -30,6 +30,22 @@ the hash of the config file.
 | `stainless.yml` beside `stainlex.yml` was refused as ambiguous. | `stainlex.yml` is read, and the leftover is the error `Migration/LeftoverStainlessFile`. | Move any change you still need into `stainlex.yml`, then `git rm` the leftover. |
 | `init` wrote `stainlex.init.yml` beside an existing config. | It never does. In a project that is set up it changes nothing. | Delete a `stainlex.init.yml` you no longer need. |
 | `--format json` printed `schemaVersion: 7`. | It prints `schemaVersion: 8`. | Update scripts that check the number. `stainlex schema --result` prints the new schema. |
+
+## If your config has `mcp_server`
+
+Up to 0.3, `targets.typescript.options.mcp_server` (or the same key under `targets.node`) did nothing but raise the error
+`Config/NotYetHonoured`. From 0.4.0 it writes an [MCP server](../targets/mcp-server.md) into your SDK.
+
+- **The SDK gains a folder,** `packages/mcp-server`. Its README, `jest.config.ts` and two of its scripts change with it. The
+  code in `src/` stays the same.
+- **The error is gone,** so a build that had no other error now exits 0. If you ignore `Config/NotYetHonoured` for this key
+  under `diagnostics.ignored`, delete that entry.
+- **A setting that cannot work is an error.** With both tools off, the build raises `MCP/NoToolsEnabled`. With
+  `oauth_resource_metadata` and an API that takes no bearer token, it raises `MCP/OAuthWithoutBearer`. The SDK is still
+  written.
+- **Files in `mcp_server.publish.github.release_assets`** are attached to the SDK's release.
+
+To keep the SDK as it was, set `mcp_server: false` or delete the key.
 
 ## In CI
 

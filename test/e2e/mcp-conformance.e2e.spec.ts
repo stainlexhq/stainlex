@@ -190,7 +190,7 @@ describe.skipIf(isMcpInstallSkipped)('the conformance of the generated MCP serve
         ', options: { mcp_server: { enable_code_tool: false, enable_docs_tool: false } }',
       );
 
-      expect(codes).toContain('MCP/NoToolsEnabled');
+      expect(codes).toEqual(['MCP/NoToolsEnabled']);
     },
     conformanceTimeoutMs,
   );

@@ -48,7 +48,7 @@ export const isMcpInstallSkipped = !isStoreSeeded && environment.CI === undefine
  * @param directory - the scratch directory the fixture is copied to.
  * @param options - text added to the config's `typescript` target, such as `, options: { mcp_server: true }`.
  * @param replacements - further changes to the copy: a file, a text that is in it once, and the text to put there.
- * @returns the codes of the Error findings.
+ * @returns the codes of the Error findings. The build exits 1 when there is one, and 0 when there is none.
  */
 export async function buildMcpFixtureSdk(
   directory: string,
@@ -64,11 +64,13 @@ export async function buildMcpFixtureSdk(
     const path = join(directory, file);
     writeFileSync(path, replaceOnce(readFileSync(path, 'utf8'), text, replacement));
   }
-  const { result } = await runJson(directory, ['build', '--skip-tests']);
+  const { outcome, result } = await runJson(directory, ['build', '--skip-tests']);
   expect(result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
-  return result.diagnostics
+  const errorCodes = result.diagnostics
     .filter(({ severity }) => severity === DiagnosticSeverity.error)
     .map(({ code }) => code);
+  expect(outcome.exitCode).toBe(errorCodes.length === 0 ? 0 : 1);
+  return errorCodes;
 }
 
 /**

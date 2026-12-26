@@ -247,13 +247,10 @@ export class UnhonouredKeyReportService {
     );
   }
 
-  /** Tells whether a key is a container above an honoured key, and not one that is reported all the same. */
+  /** Tells whether a key is a container above an honoured key. */
   private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
-    return (
-      !this.matchesAny(this.rules.partlyHonouredKeys, documentedTokens) &&
-      this.rules.honouredKeys.some((keyPattern) =>
-        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
-      )
+    return this.rules.honouredKeys.some((keyPattern) =>
+      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
     );
   }
 

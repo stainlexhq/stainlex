@@ -81,7 +81,7 @@ export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
       },
     );
   });
-  // Not its exit status: until M9 task 740 a build with `mcp_server` writes the SDK and then fails.
+  // Not its exit status: a server is all the caller needs, and only its absence stops the seed.
   const sdkPath = join(directory, 'sdk');
   const outputPath = join(fixturePath, 'out/typescript');
   if (!existsSync(join(outputPath, 'packages/mcp-server/package.json'))) {

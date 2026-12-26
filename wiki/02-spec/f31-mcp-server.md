@@ -6,6 +6,7 @@ area: target
 phase: 3
 depends_on: [F6, F20, F21, F34, F38, F39, F45]
 stainless_keys: [targets.typescript.options.mcp_server, targets.typescript.options.mcp_server.package_name, targets.typescript.options.mcp_server.enable_code_tool, targets.typescript.options.mcp_server.enable_docs_tool, targets.typescript.options.mcp_server.generate_cloudflare_worker, targets.typescript.options.mcp_server.instructions, targets.typescript.options.mcp_server.oauth_resource_metadata, targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers, targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported, targets.typescript.options.mcp_server.code_exec_permissions, targets.typescript.options.mcp_server.code_exec_permissions.allow_http_gets, targets.typescript.options.mcp_server.code_exec_permissions.allowed_methods, targets.typescript.options.mcp_server.code_exec_permissions.blocked_methods, targets.typescript.options.mcp_server.oauth_authorization_flow, targets.typescript.options.mcp_server.oauth_authorization_flow.token_url, targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url, targets.typescript.options.mcp_server.oauth_authorization_flow.scopes, "resources.*.mcp", "resources.*.mcp.tags", "resources.*.methods.*.mcp", "resources.*.methods.*.mcp.tags", "resources.*.methods.*.mcp.tool_name", "resources.*.methods.*.mcp.description", targets.typescript.options.mcp_server.enable_get_agentic_help_tool, targets.typescript.options.mcp_server.host.stainless, targets.typescript.options.mcp_server.publish.github.release_assets, targets.typescript.options.mcp_server.publish.release.branch, targets.typescript.options.mcp_server.publish.release.prerelease, targets.node.options.mcp_server]
+stainlex_keys: [targets.typescript.options.mcp_server.enable_all_resources]
 ---
 
 # F31 — MCP server
@@ -144,11 +145,14 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
 - **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; Docker in progress (758).
 - **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
   `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
-  allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three wait for
-  task 740: today a build reports `mcp_server` as a whole, and `enable_all_resources` as `Config/UndocumentedKey`.
+  allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three are
+  raised since task 740.
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
-- **Preview until task 740.** `mcp_server` raises `Config/NotYetHonoured` as an Error, and the build writes the server and
-  exits 1.
+- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
+  `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
+  (Warning) naming the SDK's value. `publish.github.release_assets` are attached to the SDK's release, by paths from the
+  repository's root (UNCONFIRMED against Stainless). `enable_all_resources` is in `stainlex_keys` because public Stainless
+  configs set it and no Stainless document or schema names it; stainlex did not invent it.
 
 ---
 
