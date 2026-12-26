@@ -12,6 +12,8 @@ export interface IHttpResponseRow {
   status: string | undefined;
   /** The media type it is sent as; `undefined` for a response without a body, or when it is not known. */
   mediaType: string | undefined;
+  /** The other media types it may be sent as; `undefined` when there is none. */
+  otherMediaTypes: string[] | undefined;
   /** Its description, when only that says what the response is. */
   docstring?: string;
 }

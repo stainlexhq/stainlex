@@ -63,6 +63,11 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
    */
   mediaType?: string;
   /**
+   * In `decls.http`, the other media types a request body or a response may be sent as, in spec order; absent when
+   * there is none. Stainlex's own field.
+   */
+  otherMediaTypes?: readonly string[];
+  /**
    * In `decls.http`, the OpenAPI `style` and `explode` a parameter's list or object is written with, such as
    * `style: form, explode: false`, when they are not the default for its place. Stainlex's own field.
    */

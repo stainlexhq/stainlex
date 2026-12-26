@@ -1,4 +1,8 @@
-import type { ISdkJson, ISdkJsonTypeDeclaration } from '@stainlex/writer-kit';
+import type {
+  ISdkJson,
+  ISdkJsonHttpMethodDeclaration,
+  ISdkJsonTypeDeclaration,
+} from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildInlineSdkJson } from '../../test/fixture-sdk-json.js';
@@ -42,8 +46,31 @@ paths:
     put:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [user], properties: { user: { $ref: '#/components/schemas/User' } } } } } }
       responses: { '204': { description: Done. } }
+  /many:
+    get:
+      responses:
+        '200': { description: Found., content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '202': { description: Still looking., content: { application/json: { schema: { type: object, properties: { retry: { type: integer } } } } } }
+        '203': { description: A note., content: { text/plain: { schema: { type: string } } } }
+        '204': { description: Nothing there. }
+        '304': { description: Not changed. }
+        '404': { description: No such thing. }
+  /moved:
+    get:
+      responses: { '302': { description: The address is in Location. } }
+  /offers:
+    post:
+      requestBody: { required: true, content: { application/xml: { schema: { $ref: '#/components/schemas/Mix' } }, application/json: { schema: { $ref: '#/components/schemas/Mix' } } } }
+      responses:
+        '200': { description: The offer., content: { application/json: { schema: { $ref: '#/components/schemas/User' } }, application/xml: { schema: { $ref: '#/components/schemas/User' } } } }
+        '201': { description: A new offer., content: { application/json: { schema: { $ref: '#/components/schemas/User' } }, text/csv: { schema: { type: string } } } }
+  /attach:
+    post:
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, description: The scan and its label., properties: { scan: { $ref: '#/components/schemas/Scan' } }, oneOf: [{ type: object, properties: { b: { type: string } } }, { type: object, properties: { c: { type: string } } }] } } } }
+      responses: { '204': { description: Kept. } }
 components:
   schemas:
+    Scan: { type: object, properties: { file: { type: string, format: binary } } }
     User:
       type: object
       required: [id, password]
@@ -59,7 +86,7 @@ organization: { name: acme }
 environments: { production: https://api.acme.example }
 resources:
   things:
-    models: { user: User, mix: Mix, derived: Derived }
+    models: { user: User, mix: Mix, derived: Derived, scan: Scan }
     methods:
       open: post /open
       form: post /form
@@ -68,6 +95,10 @@ resources:
       mix: post /mix
       user: put /user
       list: get /list
+      many: get /many
+      moved: get /moved
+      offers: post /offers
+      attach: { endpoint: post /attach, body_param_name: upload }
 targets:
   typescript: { package_name: acme }
 `;
@@ -141,6 +172,58 @@ describe('what an HTTP page must not leave out', () => {
     });
     expect(listChildren(`${toPath('undecided')} > (response)`)).toEqual(['code']);
     expect(sdkJson.resources.things?.methods.undecided?.errorResponses).toEqual([]);
+  });
+});
+
+describe('a call with more than one answer or encoding', () => {
+  /** Lists the rows of what a method responds with. */
+  const listRows = (name: string): ISdkJsonTypeDeclaration[] =>
+    (
+      sdkJson.decls.http?.[toPath(name)] as ISdkJsonHttpMethodDeclaration | undefined
+    )?.responseChildren.map(find) ?? [];
+
+  it('has a row for each success and each redirect, and none for an error', () => {
+    expect(
+      listRows('many').map(({ status, typeText, docstring }) => [status, typeText, docstring]),
+    ).toEqual([
+      ['200', 'User', undefined],
+      ['202', 'object', 'Still looking.'],
+      ['203', 'string', 'A note.'],
+      ['204', 'no body', 'Nothing there.'],
+      ['304', 'no body', 'Not changed.'],
+    ]);
+    expect(listChildren(`${toPath('many')} > (response) 2`)).toEqual(['retry']);
+    expect(
+      sdkJson.resources.things?.methods.many?.errorResponses.map(({ status }) => status),
+    ).toEqual(['404']);
+  });
+
+  it('shows a call that only redirects', () => {
+    expect(listRows('moved')).toMatchObject([
+      { status: '302', typeText: 'no body', docstring: 'The address is in Location.' },
+    ]);
+  });
+
+  it('names the other media types of a request body and of each response', () => {
+    expect(find(`${toPath('offers')} > (param) body`)).toMatchObject({
+      mediaType: 'application/json',
+      otherMediaTypes: ['application/xml'],
+    });
+    expect(
+      listRows('offers').map(({ mediaType, otherMediaTypes }) => [mediaType, otherMediaTypes]),
+    ).toEqual([
+      ['application/json', ['application/xml']],
+      ['application/json', ['text/csv']],
+    ]);
+    expect(find(`${toPath('form')} > (param) body`).otherMediaTypes).toBeUndefined();
+    expect(find(`${toPath('form')} > (response)`).otherMediaTypes).toBeUndefined();
+  });
+
+  it('keeps the description of a body before the sentence on what it cannot show', () => {
+    const { docstring = '' } = find(`${toPath('attach')} > (param) body`);
+    const [description, sentence] = docstring.split('\n\n');
+    expect(description).toBe('The scan and its label.');
+    expect(sentence).toContain('This body holds a file inside a model');
   });
 });
 

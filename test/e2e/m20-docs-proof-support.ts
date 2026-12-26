@@ -28,8 +28,7 @@ import { planDocsSiteSeed } from '../../tools/seed-docs-site-cache.mjs';
 import { buildEnvironment, repositoryRoot } from './docs-site-e2e-support.ts';
 import { parseCliReport } from './e2e-support.js';
 
-/** The docs fixtures of task 1562: a real spec each, with its three SDKs, the docs site and the published spec. */
-export const docsFixtureNames = ['petstore-v3', 'spotify', 'honcho'];
+export { docsFixtureNames } from '../support/determinism-fixtures.mts';
 
 /** The SDK languages of every docs fixture. */
 export const sdkLanguages = ['typescript', 'python', 'go'];

@@ -18,6 +18,7 @@ import {
 import { toErrorDeclarationPath } from '../constants/error-declaration-path.constant.js';
 import { listResponses } from '../constants/http-response-rows.constant.js';
 import { toHttpTypeText } from '../constants/http-type-text.constant.js';
+import { listOtherMediaTypes } from '../constants/other-media-types.constant.js';
 import { unmodelledBodyTexts } from '../constants/unmodelled-body-text.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { HttpObjectPartService } from './http-object-part.service.js';
@@ -48,7 +49,8 @@ const compositeKinds: readonly TypeReferenceKind[] = [
  *   target skips is left out. The response is the server's: the envelope an SDK unwraps, the page an SDK iterates.
  * - **Parameters** are grouped by place, one row for each of `path`, `query`, `header`, `cookie` and `body` that has
  *   any. A body that is not an object is the `body` row itself. One the SDK model cannot describe is a row that says so.
- * - **Responses** carry their status and media type; one without a body, and a lone `default`, have a row too.
+ * - **Responses** carry their status and media types. Every success and redirect has a row, one without a body too, and
+ *   so has a lone `default`.
  * - **Order.** The methods in the request's order, then the models, parameters, responses and errors, each before what
  *   is below it (P3).
  */
@@ -181,26 +183,13 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
     const [unmodelled] = method.unmodelledShapes;
     const about = {
       mediaType: method.requestMediaType ?? undefined,
+      otherMediaTypes: listOtherMediaTypes(method.requestMediaTypes, method.requestMediaType),
       ...(unmodelled === undefined ? {} : { docstring: unmodelledBodyTexts[unmodelled.kind] }),
     };
     const whole = fields.find(({ wireName }) => wireName === method.bodyParameterName);
     const path = `${methodPath} > (param) ${ParameterLocation.body}`;
     if (whole !== undefined) {
-      const typeText = toHttpTypeText(whole.type);
-      this.httpTypeDeclarationService.addType(
-        {
-          stainlessPath: path,
-          ident: ParameterLocation.body,
-          text: `${ParameterLocation.body}: ${typeText}`,
-          typeText,
-          optional: !whole.isRequired,
-          ...toFieldDocumentation(whole, sdkJsonHttpLanguage),
-          ...about,
-        },
-        whole.type,
-        walk,
-      );
-      return [path];
+      return [this.addWholeBody(whole, path, about, walk)];
     }
     const composedModels = method.paramsComposedModels;
     if (fields.length === 0 && composedModels.length === 0) {
@@ -234,6 +223,33 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
       }),
     );
     return [path];
+  }
+
+  /** Declares a request body sent whole, by its type; what it cannot show is said after its own description. */
+  private addWholeBody(
+    whole: IParameterModel,
+    stainlessPath: string,
+    about: Partial<ISdkJsonTypeDeclaration>,
+    walk: IHttpDeclarationWalk,
+  ): string {
+    const ident = ParameterLocation.body;
+    const typeText = toHttpTypeText(whole.type);
+    const documentation = toFieldDocumentation(whole, sdkJsonHttpLanguage);
+    const texts = [documentation.docstring, about.docstring].filter((text) => text !== undefined);
+    return this.httpTypeDeclarationService.addType(
+      {
+        stainlessPath,
+        ident,
+        text: `${ident}: ${typeText}`,
+        typeText,
+        optional: !whole.isRequired,
+        ...documentation,
+        ...about,
+        ...(texts.length === 0 ? {} : { docstring: texts.join('\n\n') }),
+      },
+      whole.type,
+      walk,
+    );
   }
 
   /** Declares a request body the SDK model cannot describe, so the page says there is one. */

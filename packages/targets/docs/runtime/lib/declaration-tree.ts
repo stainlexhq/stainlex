@@ -79,6 +79,7 @@ function toNode(
     typeText: declaration.typeText,
     typeHref: modelPath === undefined ? undefined : walk.resolveModelHref(modelPath),
     mediaType: declaration.mediaType,
+    otherMediaTypes: declaration.otherMediaTypes ?? [],
     status: declaration.status,
     isOptional: declaration.optional === true,
     isReadOnly: declaration.readOnly === true,

@@ -61,6 +61,11 @@ export interface IFixtureSource {
    * `--spec`; null to discover it.
    */
   readonly postmanSpecFileName: string | null;
+  /**
+   * The directory of the spec the fixture's workspace file names as `../../../openapi/<directory name>/`, copied to
+   * that place beside the scratch copy. Absent for a fixture that holds its own spec.
+   */
+  readonly specDirectory?: string;
 }
 
 /** What a finished child process left behind, reduced to what the build check reads. */
