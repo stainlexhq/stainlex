@@ -839,13 +839,24 @@ describe('createStainlexCore().describeConfigKey (M11 task 845)', () => {
     });
   });
 
-  it('describes openapi.code_samples as not yet honoured by F36', () => {
-    expect(core.describeConfigKey('openapi.code_samples')).toMatchObject({
-      keyPath: 'openapi.code_samples',
+  it.each(['openapi.code_samples', 'openapi.code_sample_languages'])(
+    'describes %s as honoured, since the openapi target ships',
+    (keyPath) => {
+      expect(core.describeConfigKey(keyPath)).toMatchObject({
+        keyPath,
+        status: MigrationKeyStatus.honoured,
+        owner: 'F36',
+        diagnosticCode: null,
+        nearestDocumentedKey: null,
+      });
+    },
+  );
+
+  it('describes targets.go.options.code_style as not yet honoured by F23', () => {
+    expect(core.describeConfigKey('targets.go.options.code_style')).toMatchObject({
       status: MigrationKeyStatus.notYetHonoured,
-      owner: 'F36',
+      owner: 'F23',
       diagnosticCode: 'Config/NotYetHonoured',
-      nearestDocumentedKey: null,
     });
   });
 });

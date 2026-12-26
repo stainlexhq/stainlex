@@ -14,6 +14,7 @@ export declare function buildMcpSdk(
   repositoryRoot: string,
   directory: string,
   packageManager: string,
+  onlineEnvironment?: NodeJS.ProcessEnv | null,
 ): Promise<string>;
 
 /** Bootstraps and builds that SDK with one package manager, online, so that its cache holds what it fetched. */

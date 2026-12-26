@@ -17,8 +17,6 @@ import type { IDocsWriterParts } from '../interfaces/i-docs-writer-parts.js';
  * `src/stainlex/` of the user's Astro project and writes the rest once, as scaffold files (D222).
  *
  * @remarks
- * - Preview until the proof (task 1568), so `build`, `lint` and `watch` do not build it yet
- *   (ruling ON-22).
  * - It reads every enabled language's snippets and declarations from SDKJSON, never another target
  *   (D221), so it always asks core for SDKJSON.
  * - What its check runs depends on the user's site, so it has a `projectCheck` and no check commands.
@@ -28,10 +26,7 @@ export class DocsWriter implements ITargetWriter {
   readonly target = docsTarget;
 
   /** {@inheritDoc ITargetWriter.releaseState} */
-  readonly releaseState = TargetReleaseState.preview;
-
-  /** {@inheritDoc ITargetWriter.checkCommands} None: `projectCheck` runs what the site needs. */
-  readonly checkCommands: readonly ITargetCheckCommand[] = [];
+  readonly releaseState = TargetReleaseState.shipped;
 
   /** {@inheritDoc ITargetWriter.projectCheck} Installs and builds the site, then checks its pages. */
   readonly projectCheck: IProjectCheck;
@@ -44,6 +39,11 @@ export class DocsWriter implements ITargetWriter {
    */
   constructor(private readonly parts: IDocsWriterParts) {
     this.projectCheck = parts.docsSiteCheckService;
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} None: `projectCheck` runs what the site needs. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return [];
   }
 
   /**

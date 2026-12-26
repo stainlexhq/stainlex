@@ -223,8 +223,7 @@ describe.skipIf(isMcpInstallSkipped)('the conformance of the generated MCP serve
         ', options: { mcp_server: { enable_code_tool: false, enable_docs_tool: false } }',
       );
 
-      // The first is raised for every `mcp_server` until task 740; then assert the failing exit too.
-      expect([...codes].sort()).toEqual(['Config/NotYetHonoured', 'MCP/NoToolsEnabled']);
+      expect(codes).toEqual(['MCP/NoToolsEnabled']);
     },
     conformanceTimeoutMs,
   );

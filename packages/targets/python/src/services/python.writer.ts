@@ -70,8 +70,6 @@ export class PythonWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
   readonly ownedPaths = null;
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = pythonCheckCommands;
-
   /** No README check yet: the README block check is TypeScript-shaped (M5 task 423). */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
@@ -92,6 +90,11 @@ export class PythonWriter implements ISdkTargetWriter {
     readonly languageProfile: ILanguageProfile,
     private readonly formatter: IFormatter,
   ) {}
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} The same for every model. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return pythonCheckCommands;
+  }
 
   /**
    * No check-only configs: the check commands run in the SDK itself, under its own `pyproject.toml`.

@@ -446,7 +446,8 @@ describe('stainlex migrate', () => {
 
   it('tells the next step that is true for the source and the mode', async () => {
     const fern = mkdtempSync(join(temporaryRoot, 'next-'));
-    cpSync(join(importFixtures, 'fern', 'cli-generator'), fern, { recursive: true });
+    // Its spec holds an operation that TypeScript cannot write yet, so the import ends with an Error.
+    cpSync(join(importFixtures, 'fern', 'annotations'), fern, { recursive: true });
     const stainless = prepareDirectory('');
 
     const preview = await runCli(stainless, ['migrate']);

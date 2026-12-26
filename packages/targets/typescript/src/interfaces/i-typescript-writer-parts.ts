@@ -6,6 +6,7 @@ import type { ClientFileService } from '../services/client-file.service.js';
 import type { ClientNamespaceService } from '../services/client-namespace.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
 import type { FileHeaderService } from '../services/file-header.service.js';
+import type { McpCheckCommandService } from '../services/mcp-check-command.service.js';
 import type { McpNamingService } from '../services/mcp-naming.service.js';
 import type { McpServerWriterService } from '../services/mcp-server-writer.service.js';
 import type { MemberExclusionService } from '../services/member-exclusion.service.js';
@@ -69,6 +70,8 @@ export interface ITypeScriptWriterParts {
   typeScriptPackageFilesService: TypeScriptPackageFilesService;
   /** Writes the MCP server package, `packages/mcp-server/**`, when `mcp_server` is set (F31). */
   mcpServerWriterService: McpServerWriterService;
+  /** Lists the commands that check the MCP server's package (F31). */
+  mcpCheckCommandService: McpCheckCommandService;
   /** Names the MCP server, and so the bundle its build packs. */
   mcpNamingService: McpNamingService;
   /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
@@ -93,6 +96,7 @@ export type TypeScriptBaseWriterParts = Omit<
   ITypeScriptWriterParts,
   | 'formatter'
   | 'mcpNamingService'
+  | 'mcpCheckCommandService'
   | 'mcpServerWriterService'
   | 'typeScriptPackageFilesService'
   | 'snippetCheckUnitService'

@@ -1,6 +1,7 @@
 import type { IMockServer } from '@stainlex/mock-server';
 
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
+import type { CheckWorkspaceService } from '../services/check-workspace.service.js';
 import type { ProjectCheckService } from '../services/project-check.service.js';
 import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
 import type { ReadmeBlockCheckService } from '../services/readme-block-check.service.js';
@@ -22,4 +23,6 @@ export interface ITargetCheckParts {
   pythonCheckEnvironmentService: PythonCheckEnvironmentService;
   /** Runs the check of a target that is part of the user's own project (M20 task 1553). */
   projectCheckService: ProjectCheckService;
+  /** Checks the package a target writes beside its SDK (M9 task 765). */
+  checkWorkspaceService: CheckWorkspaceService;
 }

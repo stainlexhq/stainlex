@@ -352,7 +352,7 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportTargets('docs-target.yml', ['typescript', 'docs'])).toEqual([]);
   });
 
-  it('judges targets.node.options.mcp_server by the node target, not by Python', () => {
+  it('judges a targets.node key by the node target, not by Python', () => {
     const report = (
       generatedTargets: readonly string[],
       selectedTargets?: readonly string[],
@@ -373,34 +373,24 @@ describe('UnhonouredKeyReportService', () => {
     };
 
     expect(summarise(report(['python']))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.publish.jsr'],
     ]);
     expect(report(['node', 'python'])).toEqual([
       expect.objectContaining({
         code: 'Config/NotYetHonoured',
         severity: DiagnosticSeverity.error,
         message:
-          'targets.node.options.mcp_server is not honoured yet; it would change the typescript output, which must match Stainless.',
+          'targets.node.publish.jsr is not honoured yet; it would change the typescript output, which must match Stainless.',
         target: 'node',
       }),
     ]);
     // `build --target python` builds Python alone: node is not generated in that run (R41).
     expect(summarise(report(['node', 'python'], ['python']))).toEqual([
-      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.options.mcp_server'],
+      ['Config/NotYetHonoured', DiagnosticSeverity.note, 'targets.node.publish.jsr'],
     ]);
   });
 
-  it('honours mcp_server.instructions, and still reports the mcp_server around it (R48)', () => {
-    const service = configModule.unhonouredKeyReportService;
-    for (const target of ['typescript', 'node']) {
-      const mcpServer = `targets.${target}.options.mcp_server`;
-      expect(service.isHonouredKey(`${mcpServer}.instructions`)).toBe(true);
-      expect(service.isHonouredKey(mcpServer)).toBe(false);
-      expect(service.isHonouredKey(`${mcpServer}.package_name`)).toBe(false);
-    }
-  });
-
-  it("judges the vendored Honcho config's node mcp_server by the --target selection (R41, F2)", () => {
+  it("honours the vendored Honcho config's node mcp_server, enable_all_resources included (F31, D198)", () => {
     const report = (selectedTargets?: readonly string[]): readonly IDiagnostic[] => {
       const collector = new DiagnosticCollector(diagnosticCatalogue);
       const document = configModule.configLoaderService.load(
@@ -418,13 +408,11 @@ describe('UnhonouredKeyReportService', () => {
       });
       return collector
         .list()
-        .filter(({ message }) => message.startsWith('targets.node.options.mcp_server is'));
+        .filter(({ message }) => message.startsWith('targets.node.options.mcp_server'));
     };
 
-    expect(report(['python']).map(({ severity }) => severity)).toEqual([DiagnosticSeverity.note]);
-    expect(report().map(({ severity, target }) => [severity, target])).toEqual([
-      [DiagnosticSeverity.error, 'node'],
-    ]);
+    expect(report(['python'])).toEqual([]);
+    expect(report()).toEqual([]);
   });
 
   it('honours the streaming handlers and a method streaming block (F14), but not method_name (MB-7)', () => {

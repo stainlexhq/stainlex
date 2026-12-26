@@ -82,8 +82,6 @@ export class GoWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
   readonly ownedPaths = null;
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = goCheckCommands;
-
   /** The skeleton writes no README, so there are no README code blocks to check. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
@@ -108,6 +106,11 @@ export class GoWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.listScriptOutputs} The mock server's log alone: Go keeps its caches elsewhere. */
   listScriptOutputs(): readonly string[] {
     return [`/${mockLogFileName}`];
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} The same for every model. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return goCheckCommands;
   }
 
   /**

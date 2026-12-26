@@ -356,12 +356,7 @@ export class TargetBuildService {
       // Raised only after the commit, so a target that fails to commit leaves no Note (F04, F42).
       collector.add(toTestsSkippedDiagnostic(target));
     }
-    const writtenTarget = toWrittenTarget(
-      selectedTarget,
-      prepared,
-      checkResult,
-      inputs.isTestStepSkipped,
-    );
+    const writtenTarget = toWrittenTarget(preparedTarget.checkRequest, prepared, checkResult);
     return { target, writtenTarget, isFailed };
   }
 
@@ -401,6 +396,7 @@ export class TargetBuildService {
         readmeContent: artefactFiles.find(({ path }) => path === readmeFilePath)?.content ?? null,
         isTestStepSkipped: inputs.isTestStepSkipped,
         isProjectCheckSkipped: inputs.isProjectCheckSkipped ?? false,
+        isWorkspaceCheckSkipped: inputs.isWorkspaceCheckSkipped === true,
         isOffline: inputs.isOffline,
         ...this.parts.dependencyTargetService.describeDependencies(writer.target, inputs),
       },

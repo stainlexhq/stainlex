@@ -71,6 +71,8 @@ const writtenFixtureNames: readonly string[] = [
   'client-quiet-static',
   'json-media-types',
   'log-secret-fields',
+  'mcp',
+  'mcp-oauth',
   'pagination',
   'pagination-body-cursor',
   'pagination-body-cursor-two-way',

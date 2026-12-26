@@ -20,7 +20,7 @@ import {
   toPosixPath,
 } from '@stainlex/config';
 import { fixtureConfigName, runsDirectoryName } from '@stainlex/conformance';
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { YamlEditService } from '@stainlex/source-positions';
 import {
@@ -41,7 +41,6 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import type { IDriverBuildStaging } from '../interfaces/i-driver-build-staging.js';
 import type { IFixturePreparation } from '../interfaces/i-fixture-preparation.js';
-import { isFixtureBuildFailing, listFixtureBuildErrors } from './fixture-build-errors.function.js';
 import { resolveToolInvocation } from './resolve-tool-invocation.function.js';
 
 /**
@@ -119,6 +118,7 @@ export class ConformanceFixtureService {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: true,
+      isWorkspaceCheckSkipped: true,
       isIntegrating: false,
       isPushing: false,
       isResuming: false,
@@ -126,7 +126,7 @@ export class ConformanceFixtureService {
     if (preparation.isRefusalExpected && this.isRefused(outcome, driver)) {
       return true;
     }
-    if (isFixtureBuildFailing(outcome) || model === null) {
+    if (outcome.isFailing || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
     }
     await this.writeDriver(driver, model, fixtureRoot);
@@ -352,7 +352,7 @@ export class ConformanceFixtureService {
    */
   private isRefused(outcome: IBuildOutcome, driver: IConformanceDriver): boolean {
     const targets = [this.resolveConfigTarget(driver), ...(driver.dependencyTargets ?? [])];
-    const errors = listFixtureBuildErrors(outcome);
+    const errors = this.listErrors(outcome);
     return (
       outcome.error === null &&
       errors.length > 0 &&
@@ -360,6 +360,14 @@ export class ConformanceFixtureService {
         ({ code, target }) =>
           code === 'Unsupported/NotYetWritten' && target !== null && targets.includes(target),
       )
+    );
+  }
+
+  /** The build's Error and Fatal diagnostics, in its order. */
+  private listErrors(outcome: IBuildOutcome): IDiagnostic[] {
+    return outcome.diagnostics.filter(
+      ({ severity }) =>
+        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
     );
   }
 
@@ -447,7 +455,7 @@ export class ConformanceFixtureService {
    * ended on, else that it stopped before the SDK model.
    */
   private describeBuildFailure(outcome: IBuildOutcome): string {
-    const [firstError] = listFixtureBuildErrors(outcome);
+    const [firstError] = this.listErrors(outcome);
     if (firstError !== undefined) {
       return `${firstError.code}: ${firstError.message}`;
     }

@@ -60,6 +60,7 @@ export class ProjectCheckService {
     return {
       outcome: isFailed ? TargetCheckOutcome.failed : TargetCheckOutcome.passed,
       uncheckedReason: null,
+      ...(result.checkedSummary === undefined ? {} : { checkedSummary: result.checkedSummary }),
     };
   }
 

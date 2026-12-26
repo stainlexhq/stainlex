@@ -6,8 +6,8 @@ import type { IProjectCheckResult } from '../interfaces/i-project-check-result.j
  * run depend on that project: its package manager, its lockfile and its own scripts (M20 task 1553).
  *
  * @remarks
- * A writer that has one (`ITargetWriter.projectCheck`) is checked by it alone: its `checkCommands`
- * are not run. It starts no process itself and reports nothing itself, so core keeps the one spawn path
+ * A writer that has one (`ITargetWriter.projectCheck`) is checked by it alone: its `resolveCheckCommands`
+ * is not asked. It starts no process itself and reports nothing itself, so core keeps the one spawn path
  * and the one collector.
  */
 export interface IProjectCheck {

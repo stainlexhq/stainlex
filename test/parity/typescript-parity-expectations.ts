@@ -113,7 +113,8 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // `targets.python.readme_title` (F34) beside the four target-free and TypeScript keys. 5 → 3 (task
     // 1374, measured 2026-12-23): that key is honoured (1a42f7cdb) and so is `organization.github_org`.
     // 3 → 2 (task 1375): `openapi.code_samples` is a Note, as it changes the published spec, not the SDK.
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 2 }],
+    // 2 → 1 (M9 task 740): `mcp_server` is honoured; left: `readme.example_requests.nested_params.response_property`.
+    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,

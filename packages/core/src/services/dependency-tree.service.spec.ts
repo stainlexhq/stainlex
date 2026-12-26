@@ -13,9 +13,10 @@ const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-dependency-tree-'));
 const generatedTree = join(scratchRoot, 'go');
 const integratedTree = `${generatedTree}-integrated`;
 // The archive is stubbed, so both trees are there from the start. An empty Go folder is refused.
-mkdirSync(generatedTree);
-writeFileSync(join(generatedTree, 'go.mod'), 'module acme\n');
-mkdirSync(integratedTree);
+for (const tree of [generatedTree, integratedTree]) {
+  mkdirSync(tree);
+  writeFileSync(join(tree, 'go.mod'), 'module acme\n');
+}
 
 /** The Go SDK's clone in a run. */
 const goClone: IIntegrationClone = {

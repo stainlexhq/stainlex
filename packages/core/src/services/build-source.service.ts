@@ -351,7 +351,8 @@ export class BuildSourceService {
   }
 
   /**
-   * Stage 6: reports every unhonoured key, every opt-out key at an ambiguous placement and every
+   * Stage 6: reports every unhonoured key, every MCP server key that cannot be followed as written
+   * (F31), every opt-out key at an ambiguous placement and every
    * edition switch that is on and unhonoured. It needs the
    * validated config to know which targets are generated; an invalid config is already a failing
    * run, so its keys are not reported a second time.
@@ -369,7 +370,8 @@ export class BuildSourceService {
     if (config === null || editions === null) {
       return;
     }
-    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
+    const { editionService, mcpServerKeyReportService, unhonouredKeyReportService } =
+      this.parts.configModule;
     const { shippedTargets } = this.parts;
     const enabledTargets = this.listEnabledTargets(config);
     unhonouredKeyReportService.report({
@@ -379,17 +381,19 @@ export class BuildSourceService {
       selectedTargets,
       collector,
     });
+    const generatedTargets = unhonouredKeyReportService.listGeneratedTargets(
+      enabledTargets,
+      shippedTargets,
+      selectedTargets,
+    );
+    mcpServerKeyReportService.report({ configDocument, config, generatedTargets, collector });
     editionService.reportAmbiguousPlacements(config, configDocument.positions, collector);
     editionService.reportUnhonouredSwitches(
       {
         config,
         editions,
         positions: configDocument.positions,
-        generatedTargets: unhonouredKeyReportService.listGeneratedTargets(
-          enabledTargets,
-          shippedTargets,
-          selectedTargets,
-        ),
+        generatedTargets,
       },
       collector,
     );

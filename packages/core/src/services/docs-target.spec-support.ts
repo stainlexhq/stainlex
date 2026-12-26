@@ -14,7 +14,7 @@ import { SystemClock } from './system.clock.js';
 
 /**
  * Builds a docs site through the real target wiring, with the docs target as the only one enabled, as
- * `targets: { docs: {} }` gives. The writer is a preview until task 1568, so `build` does not run it yet.
+ * `targets: { docs: {} }` gives.
  *
  * @param inputs - a build's inputs, whose targets are replaced by the docs target.
  * @param sitePath - the site's root.

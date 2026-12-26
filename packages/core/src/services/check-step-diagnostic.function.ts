@@ -2,7 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import {
   goCacheMissPattern,
   goToolchainMissPattern,
-  type IToolCommand,
+  type ITargetCheckCommand,
   TargetCheckStep,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -32,7 +32,7 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
  */
 export function toCheckStepDiagnostic(
   { target, step, earlierDependencies = [] }: ICheckCommandRequest,
-  checkCommand: IToolCommand,
+  checkCommand: Omit<ITargetCheckCommand, 'step'>,
   outcome: ICheckCommandOutcome,
   isOffline: boolean,
 ): IDiagnostic {
@@ -43,7 +43,7 @@ export function toCheckStepDiagnostic(
       goToolchainMissPattern.test(outcome.outputExcerpt));
   const summary = isGoCacheCold
     ? `The ${target} SDK was not checked: this run is offline, and the Go module cache lacks a module or toolchain the SDK needs. Run the same command once without --offline, or run \`go mod download\` in the SDK, then try again.`
-    : `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}`;
+    : `The ${target} ${toStepName(step, checkCommand)} failed (${outcome.summary}): ${checkCommand.command}`;
   return {
     code: isGoCacheCold ? 'Toolchain/EnvironmentUnavailable' : failureCodeByStep[step],
     severity: DiagnosticSeverity.error,
@@ -68,4 +68,12 @@ function toBuildTogetherFix(target: string, dependencies: readonly string[]): st
   }
   const targetFlags = [...dependencies, target].map((name) => `--target ${name}`).join(' ');
   return `The ${target} target was checked against the ${dependencies.join(' and ')} target of an earlier run, which may not fit it. Build both: ${targetFlags}.`;
+}
+
+/** Names the step in the message, with the package it checks when that is not the SDK itself. */
+function toStepName(
+  step: TargetCheckStep,
+  { workspace }: Pick<ITargetCheckCommand, 'workspace'>,
+): string {
+  return workspace === undefined ? `${step} step` : `${workspace.subject} ${step} step`;
 }

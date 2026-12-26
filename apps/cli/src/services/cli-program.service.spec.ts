@@ -287,6 +287,41 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
     expect(reporter.stdout).not.toContain('tests passed');
   });
 
+  it('never says that all passed when the check of the MCP server did not (R93)', async () => {
+    const packageCheckNote = 'the MCP server failed its check';
+    const summarise = async (target: Partial<IWrittenTarget>): Promise<string> => {
+      const { reporter } = await runCli(['build'], () =>
+        Promise.resolve({
+          ...passingOutcome,
+          writtenTargets: [{ ...writtenTypescriptTarget, packageCheckNote, ...target }],
+        }),
+      );
+      return reporter.stdout;
+    };
+
+    const full = await summarise({});
+    expect(full).toContain(
+      `(3 files); the SDK passed its lint and its tests, but ${packageCheckNote}.`,
+    );
+    expect(full).not.toContain('lint and tests passed');
+    expect(await summarise({ areTestsSkipped: true })).toContain(
+      `(3 files); the SDK passed its lint, its tests were not run, and ${packageCheckNote}.`,
+    );
+  });
+
+  it('says what the check of a docs site looked at, never that its tests passed', async () => {
+    const checkedSummary = 'the site was not built; only its HTTP samples were checked';
+    const { reporter } = await runCli(['build', '--skip-tests'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [{ ...writtenTypescriptTarget, target: 'docs', checkedSummary }],
+      }),
+    );
+
+    expect(reporter.stdout).toContain(`(3 files); ${checkedSummary}.`);
+    expect(reporter.stdout).not.toContain('tests passed');
+  });
+
   it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
     const { reporter } = await runCli(['build'], () =>
       Promise.resolve({

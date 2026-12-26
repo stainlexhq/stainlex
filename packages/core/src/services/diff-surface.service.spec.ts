@@ -209,7 +209,7 @@ describe('DiffSurfaceService: whose baseline each target is checked against (M6 
       readers: targets.map((target) => new EmptySurfaceReader(target)),
       breakingClassifierService: new NoChangeClassifier(),
       baselineCompileCheckService: baselineCheck,
-      checkCommandsByTarget: new Map(),
+      resolveCheckCommands: (): readonly [] => [],
       pythonCheckEnvironmentService: environments,
       writers: [pythonWriter, cliWriter],
       createConfigBuilder:

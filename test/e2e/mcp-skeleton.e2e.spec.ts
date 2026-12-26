@@ -21,9 +21,6 @@ import { listFiles } from '../support/tree-manifest.mts';
  * gains `packages/mcp-server`, and nothing else; the package compiles offline from the seeded store; and the
  * shared MCP client lists its two tools over stdio.
  *
- * Until M9 task 740 honours `mcp_server`, the build that sets it writes the SDK and still fails, on
- * `Config/NotYetHonoured` alone, which the suite asserts, so 740 changes that one expectation.
- *
  * The package is installed inside the repository's scratch directory, so `tsc` finds `@types/node` in a
  * `node_modules` above it, as it does in an SDK, whose root declares it.
  */
@@ -127,9 +124,9 @@ describe('the generated MCP server skeleton (F31, M8 task 727)', () => {
     expect(mcpFiles.size).toBeGreaterThan(plainFiles.size);
   });
 
-  it('reports mcp_server as not yet honoured, and nothing else as an error', () => {
+  it('builds with mcp_server set and no error (M9 task 740)', () => {
     expect(plainErrors).toEqual([]);
-    expect(mcpErrors).toEqual(['Config/NotYetHonoured']);
+    expect(mcpErrors).toEqual([]);
   });
 
   it('writes the docs index from SDKJSON, one record per method', () => {

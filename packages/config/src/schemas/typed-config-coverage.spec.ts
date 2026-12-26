@@ -67,7 +67,8 @@ function memberNames(members: Readonly<Record<string, true>>): string[] {
   return Object.keys(members).sort();
 }
 
-const mcpServerMembers: MemberList<IMcpServerConfig> = {
+// `enable_all_resources` comes from the F31 key set, not from the Stainless schema this spec walks.
+const mcpServerMembers: MemberList<Omit<IMcpServerConfig, 'enable_all_resources'>> = {
   package_name: true,
   enable_code_tool: true,
   enable_docs_tool: true,

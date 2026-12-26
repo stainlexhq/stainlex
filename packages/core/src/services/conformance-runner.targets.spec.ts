@@ -200,10 +200,7 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
     expect(report.isFailing).toBe(false);
   });
 
-  it.each([
-    ['mcp_server itself, whose server is not finished, builds', 'mcp_server', true],
-    ['any other key fails the fixture', 'browser', false],
-  ])('a NotYetHonoured error on %s (M9 task 762)', async (_, option, isBuilt) => {
+  it('a NotYetHonoured error on mcp_server fails the fixture, as on any key (M9 task 740)', async () => {
     const { parts } = createParts([mcpDriver]);
     const diagnostic: IDiagnostic = {
       code: 'Config/NotYetHonoured',
@@ -215,7 +212,7 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
           file: 'stainlex.yml',
           line: 1,
           column: 1,
-          keyPath: `targets.typescript.options.${option}`,
+          keyPath: 'targets.typescript.options.mcp_server',
         },
         surface: null,
       },
@@ -229,9 +226,7 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
         Promise.resolve({ outcome, model }),
     }).run({ ...request, scenarioPatterns: ['*'], target: 'mcp' });
 
-    await (isBuilt
-      ? expect(run).resolves.toMatchObject({ isFailing: false })
-      : expect(run).rejects.toBeInstanceOf(ConformanceFixtureBuildException));
+    await expect(run).rejects.toBeInstanceOf(ConformanceFixtureBuildException);
   });
 
   it('refuses an unknown dependency variant', async () => {

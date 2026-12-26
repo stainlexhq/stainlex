@@ -36,6 +36,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
@@ -45,7 +46,7 @@ import { createUnusedProjectCheckService } from './project-check.spec-support.js
 const stubWriter: ITargetWriter = {
   target: 'stub',
   releaseState: TargetReleaseState.preview,
-  checkCommands: [],
+  resolveCheckCommands: () => [],
   ownedPaths: ['src/x/'],
   isSdkJsonNeeded: () => true,
   inspect: () => ({ shapes: [], warnings: [] }),
@@ -77,6 +78,7 @@ function createNonSdkTargetBuildService(
     writerArtefacts: [{ writer, artefactsModule: null, registryPublishers: [] }],
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
+      checkWorkspaceService: createUnusedCheckWorkspaceService(),
       projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(

@@ -12,7 +12,6 @@ import {
 } from './constants/edition-registry.constant.js';
 import { keyOwnership } from './constants/key-ownership.constant.js';
 import { honouredKeys } from './constants/honoured-keys.constant.js';
-import { partlyHonouredKeys } from './constants/partly-honoured-keys.constant.js';
 import { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 import { stainlexKeySets } from './constants/stainlex-key-sets.constant.js';
 import { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
@@ -27,6 +26,7 @@ import { EditionService } from './services/edition.service.js';
 import { EditionSwitchDiagnosticService } from './services/edition-switch-diagnostic.service.js';
 import { KeyOwnershipRegistryService } from './services/key-ownership-registry.service.js';
 import { KeyPathService } from './services/key-path.service.js';
+import { McpServerKeyReportService } from './services/mcp-server-key-report.service.js';
 import { StainlexConfigSchemaService } from './services/stainlex-config-schema.service.js';
 import { StainlessFileScanService } from './services/stainless-file-scan.service.js';
 import { UnhonouredKeyReportService } from './services/unhonoured-key-report.service.js';
@@ -90,12 +90,12 @@ export function createConfigModule(yamlSourceService: YamlSourceService): IConfi
       keyPathService,
       ambiguousKeyPlacements,
     ),
+    mcpServerKeyReportService: new McpServerKeyReportService(),
     unhonouredKeyReportService: new UnhonouredKeyReportService(
       keyOwnershipRegistryService,
       keyPathService,
       {
         honouredKeys,
-        partlyHonouredKeys,
         undocumentedEffectKeys,
         publishedSpecKeys,
         documentedDefaultKeys,

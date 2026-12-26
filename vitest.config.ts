@@ -11,6 +11,7 @@ const processSpecs = [
   'packages/core/src/services/child-process.service.spec.ts',
   'packages/core/src/services/child-process.spawn-refusal.spec.ts',
   'packages/core/src/services/check-command-runner.service.spec.ts',
+  'packages/core/src/services/check-workspace.process.spec.ts',
   'packages/core/src/services/child-process.driver-runner.spec.ts',
   'packages/core/src/services/driver-compile.acceptance.spec.ts',
   'packages/core/src/services/prism-launch.acceptance.spec.ts',

@@ -234,26 +234,25 @@ export class UnhonouredKeyReportService {
 
   /**
    * Tells whether a key is honoured as the report judges it: it is an honoured key, or a container
-   * above one (`client_settings`, `organization`), so it is never a finding of its own.
+   * above one (`client_settings`, `organization`), so it is never a finding of its own. A key that changes the
+   * published OpenAPI spec is honoured too: with no config at hand, whether its target is enabled is not judged.
    *
    * @param keyPath - the key, as written; a `node` target name is read as `typescript`.
-   * @returns `true` when the report raises nothing on the key itself.
+   * @returns `true` when the report raises nothing on the key itself, with the `openapi` target enabled.
    */
   isHonouredKey(keyPath: string): boolean {
     const documentedTokens = this.keyOwnershipRegistryService.parseAsDocumented(keyPath);
     return (
       this.isHonoured(this.keyPathService.parse(keyPath), documentedTokens) ||
+      this.matchesAny(this.rules.publishedSpecKeys, documentedTokens) ||
       this.isAboveHonouredKey(documentedTokens)
     );
   }
 
-  /** Tells whether a key is a container above an honoured key, and not one that is reported all the same. */
+  /** Tells whether a key is a container above an honoured key. */
   private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
-    return (
-      !this.matchesAny(this.rules.partlyHonouredKeys, documentedTokens) &&
-      this.rules.honouredKeys.some((keyPattern) =>
-        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
-      )
+    return this.rules.honouredKeys.some((keyPattern) =>
+      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
     );
   }
 
@@ -347,12 +346,11 @@ export class UnhonouredKeyReportService {
     ) {
       return resolveNoWriterTier(ownerTargets);
     }
-    const ruleTier = this.resolveRuleTier(tokens);
-    if (ruleTier !== null) {
-      return ruleTier;
-    }
-    return resolveOutputEffectTier(
-      scope.generatedTargets.filter((target) => targetOwner === '' || target === targetOwner),
+    return (
+      this.resolveRuleTier(tokens) ??
+      resolveOutputEffectTier(
+        scope.generatedTargets.filter((target) => targetOwner === '' || target === targetOwner),
+      )
     );
   }
 

@@ -105,6 +105,7 @@ The CLI needs Node 24.18 or later.
 
 ## Topics
 
+- [What's new in 0.4](whats-new-0.4.md)
 - [Global flags](global-flags.md)
 - [Output formats](output-formats.md)
 - [Exit codes](exit-codes.md)

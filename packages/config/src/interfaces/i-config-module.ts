@@ -5,6 +5,7 @@ import type { ConfigValidationService } from '../services/config-validation.serv
 import type { DiagnosticIgnoreRuleService } from '../services/diagnostic-ignore-rule.service.js';
 import type { EditionService } from '../services/edition.service.js';
 import type { KeyOwnershipRegistryService } from '../services/key-ownership-registry.service.js';
+import type { McpServerKeyReportService } from '../services/mcp-server-key-report.service.js';
 import type { UnhonouredKeyReportService } from '../services/unhonoured-key-report.service.js';
 import type { WorkspaceDiscoveryService } from '../services/workspace-discovery.service.js';
 import type { WorkspaceFileWriterService } from '../services/workspace-file-writer.service.js';
@@ -29,6 +30,8 @@ export interface IConfigModule {
   diagnosticIgnoreRuleService: DiagnosticIgnoreRuleService;
   /** Resolves editions and says which edition switches are on. */
   editionService: EditionService;
+  /** Says what the MCP server's keys that cannot be followed as written do instead (F31, D198). */
+  mcpServerKeyReportService: McpServerKeyReportService;
   /** Reports every key stainlex does not honour or does not know (P1). */
   unhonouredKeyReportService: UnhonouredKeyReportService;
 }
