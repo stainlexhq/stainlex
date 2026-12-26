@@ -28,7 +28,7 @@ import { parse } from 'yaml';
 import { EnvService } from '@stainlex/core';
 
 import { docsSiteDependencies } from '../packages/targets/docs/src/constants/docs-site-dependencies.constant.ts';
-import { resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
+import { installScriptsOff, resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
 
 /**
  * The files whose content decides what the seed holds: the constant and the committed lockfile. CI hashes
@@ -137,7 +137,7 @@ export function seedDocsSiteCache(repositoryRoot) {
     const outcome = spawnSync(command, args, {
       cwd,
       stdio: 'inherit',
-      env: { ...environment, ...resolveFrozenCacheEnvironment(environment) },
+      env: { ...environment, ...resolveFrozenCacheEnvironment(environment), ...installScriptsOff },
       shell: process.platform === 'win32',
     });
     if (outcome.status !== 0) {

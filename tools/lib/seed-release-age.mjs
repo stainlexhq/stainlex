@@ -3,7 +3,7 @@
 // An offline install without a lockfile resolves again, from the metadata the seed left. It must choose what the seed
 // chose, so both measure a version's age from one moment, the cutoff, which the first seed records beside the metadata.
 // pnpm takes the rule as minutes before now, so each run passes the minutes since the cutoff, and no version published
-// after it is ever chosen, however old the seed has become.
+// after it is ever chosen, however old the seed has become. npm takes the cutoff as it is, for its own cache beside pnpm's.
 //
 // The rule needs to know when a version was published. pnpm skips it for a package whose cached metadata is the short
 // form, with no `time`, and takes the newest version. An install frozen to a lockfile writes that form while it checks
@@ -19,6 +19,12 @@ const seedAgeLimitMinutes = 1440;
 export const cutoffMarkerName = '.seed-cutoff';
 
 const minuteMs = 60_000;
+
+/** Keeps the packages' own install scripts from running: a seed only fetches. */
+export const installScriptsOff = {
+  npm_config_ignore_scripts: 'true',
+  pnpm_config_ignore_scripts: 'true',
+};
 
 /** The folders pnpm keeps a package's metadata in, one file per package, whatever form it asked for. */
 const metadataFolderPattern = /^v\d+$/u;
@@ -63,6 +69,8 @@ export function resolveReleaseAgeEnvironment(environment, now) {
     ...(cutoff === null
       ? {}
       : {
+          // npm takes the moment itself, and asks for the metadata with publish times whenever it is set.
+          npm_config_before: cutoff.toISOString(),
           pnpm_config_minimum_release_age: String(
             Math.ceil((now.getTime() - cutoff.getTime()) / minuteMs),
           ),
@@ -76,7 +84,8 @@ export function resolveReleaseAgeEnvironment(environment, now) {
  *
  * @param {Readonly<Record<string, string | undefined>>} environment - the process's environment.
  * @param {Date} now - the time of the seed.
- * @returns {Record<string, string>} the variables, as `resolveReleaseAgeEnvironment` gives an offline install.
+ * @returns {Record<string, string>} the variables, as `resolveReleaseAgeEnvironment` gives an offline install, and no
+ *   install scripts.
  */
 export function openSeed(environment, now) {
   const cacheDirectory = findCacheDirectory(environment)?.[1];
@@ -85,7 +94,7 @@ export function openSeed(environment, now) {
     mkdirSync(cacheDirectory, { recursive: true });
     writeFileSync(join(cacheDirectory, cutoffMarkerName), `${cutoff.toISOString()}\n`);
   }
-  return resolveReleaseAgeEnvironment(environment, now);
+  return { ...resolveReleaseAgeEnvironment(environment, now), ...installScriptsOff };
 }
 
 /**
