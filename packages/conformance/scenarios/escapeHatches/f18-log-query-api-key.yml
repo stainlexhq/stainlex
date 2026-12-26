@@ -14,6 +14,16 @@ expect:
   outcomes: [{ result: [{ id: r1 }] }]
   logs: { present: [sending request, api_key=***], absent: [secret_q] }
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The log of --debug is HTTP text, with <REDACTED> for a credential.
+    expect:
+      requests:
+        - method: GET
+          path: /records/search
+          query: { api_key: { equals: secret_q } }
+      outcomes: [{ result: [{ id: r1 }] }]
+      logs: { present: [GET /records/search?api_key=<REDACTED>], absent: [secret_q] }
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.

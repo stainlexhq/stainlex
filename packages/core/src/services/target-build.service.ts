@@ -264,14 +264,11 @@ export class TargetBuildService {
         resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
       });
       for (const { writer } of this.listEnabledTargets(inputs)) {
-        const failedTargets = builtTargets
-          .filter(({ isFailed }) => isFailed)
-          .map(({ target }) => target);
         // A blocked target is not among the selected ones, and its refusal is reported already.
         const selected = selectedTargets.find(
           (candidate) =>
             candidate.writer === writer &&
-            !reportFailedDependency(writer.target, failedTargets, collector),
+            !reportFailedDependency(writer.target, builtTargets, collector),
         );
         const builtTarget = selected
           ? await this.buildTarget(

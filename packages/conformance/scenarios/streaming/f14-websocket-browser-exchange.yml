@@ -25,3 +25,7 @@ divergences: []
 targetExceptions:
   - { target: python, kind: notApplicable, owner: F21, reason: browser-only }
   - { target: go, kind: notApplicable, owner: F21, reason: browser-only }
+  - target: cli
+    kind: notApplicable
+    owner: F21
+    reason: "the call opens the class built on the browser's own WebSocket, and a command-line tool never runs in a browser"

@@ -10,7 +10,7 @@ import type { ICliClientFlag } from '../interfaces/i-cli-client-flag.js';
 import { toCommandName } from './cli-command-name.constant.js';
 
 /** The flag that picks an environment, for a client with more than one. */
-const environmentFlagName = 'environment';
+export const environmentFlagName = 'environment';
 
 /**
  * The names the root command's own flags take (M10 design §3.7), with those `urfave/cli` adds to it.

@@ -1,5 +1,6 @@
 import { targetDependencies } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
+import type { IBuiltTarget } from '../interfaces/i-built-target.js';
 
 /**
  * Reports that a target is not built because the build of one it is built on failed (F30, M10 task 835): the Go
@@ -7,18 +8,20 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
  * dependency is `reportBlockedDependency`'s, before anything is written.
  *
  * @param target - the target about to be built.
- * @param failedTargets - the targets that failed so far; a dependency is built before its dependents.
+ * @param builtTargets - the targets built so far; a dependency is built before its dependents.
  * @param collector - receives the Error; it already holds the dependency's own.
  * @returns whether a dependency failed, and so the target too.
  */
 export function reportFailedDependency(
   target: string,
-  failedTargets: readonly string[],
+  builtTargets: readonly IBuiltTarget[],
   collector: DiagnosticCollector,
 ): boolean {
   const dependency = targetDependencies
     .get(target)
-    ?.find((candidate) => failedTargets.includes(candidate));
+    ?.find((candidate) =>
+      builtTargets.some(({ target: built, isFailed }) => isFailed && built === candidate),
+    );
   if (dependency === undefined) {
     return false;
   }

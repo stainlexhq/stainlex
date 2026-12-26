@@ -30,3 +30,8 @@ expect:
     - result: [{ id: card_1 }, { id: card_2 }, { id: card_3 }]
     - result: [[{ id: card_1 }, { id: card_2 }], [{ id: card_3 }]]
 divergences: []
+targetExceptions:
+  - target: cli
+    kind: notApplicable
+    owner: F30
+    reason: 'the call asks each page it holds for the next one by hand; a command is one process that ends once it has printed, so no page is left to ask'

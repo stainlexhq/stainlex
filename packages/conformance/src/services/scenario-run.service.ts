@@ -45,6 +45,8 @@ import type { RequestLogComparisonService } from './request-log-comparison.servi
  *    whose `editions` list the edition the fixture builds under for that target: the one it writes
  *    at `targets.<target>.edition`, else that target's oldest registered edition, as F3 resolves a
  *    missing edition. A target with no registered edition and none written selects no divergence.
+ *    A target that wraps another's SDK, as the CLI wraps Go's, takes that target's divergence when it has
+ *    none of its own (M10 task 819): it sends what that SDK sends.
  *    Its `routes`, `timeoutMs` and `expect` replace the scenario's routes, `scenarioTimeoutMs` and
  *    expectation, each only when it gives one (`expect` always does).
  * 2. Each file argument (`{ $file: … }` in a call's `args`) is written, as the byte cycle of its
@@ -92,7 +94,10 @@ export class ScenarioRunService {
    * @returns the outcome (`pass`, `fail` or `divergence`), and one sentence per failure.
    */
   async run(loaded: ILoadedScenario, context: IScenarioRunContext): Promise<IScenarioResult> {
-    const divergence = this.selectDivergence(loaded, context.target);
+    const divergence = this.selectDivergence(loaded, [
+      context.target,
+      ...(context.dependencyTargets ?? []),
+    ]);
     const { scenario } = loaded;
     const attemptInput = await this.toAttemptInput(loaded, context, divergence);
     let attempt = await this.runAttempt(loaded, context, attemptInput);
@@ -217,12 +222,28 @@ export class ScenarioRunService {
    * The divergence that applies to the run (F20 policy rule 2, M5 task 401), or `undefined`.
    *
    * @param loaded - the scenario, with the target editions its fixture writes.
-   * @param target - the target being run.
+   * @param targets - the target being run, then the targets whose SDKs it wraps.
+   * @returns the divergence of the first target that has one.
+   */
+  private selectDivergence(
+    loaded: ILoadedScenario,
+    targets: readonly string[],
+  ): IDivergence | undefined {
+    return targets
+      .map((target) => this.findDivergence(loaded, target))
+      .find((divergence) => divergence !== undefined);
+  }
+
+  /**
+   * One target's divergence, or `undefined`.
+   *
+   * @param loaded - the scenario, with the target editions its fixture writes.
+   * @param target - the target.
    * @returns the first divergence naming the target whose `editions` list the edition the fixture
    *   builds under: the one it writes for the target, else the target's oldest registered edition
    *   (the registry lists each scope oldest first); `undefined` when there is neither.
    */
-  private selectDivergence(loaded: ILoadedScenario, target: string): IDivergence | undefined {
+  private findDivergence(loaded: ILoadedScenario, target: string): IDivergence | undefined {
     const buildEdition =
       loaded.fixtureEditions.find((fixtureEdition) => fixtureEdition.target === target)?.edition ??
       editionRegistry.find(({ scope }) => scope === target)?.edition;

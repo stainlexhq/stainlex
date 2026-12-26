@@ -4,6 +4,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import {
   noResponseResult,
+  listContentTypeHeaders,
   prependResourceHeaders,
   toDecodedResult,
   toOptionsMergeLine,
@@ -242,7 +243,10 @@ export class GoServiceRenderer {
       toOptionsMergeLine(method),
       ...toRawBodyOptionLines(method),
       ...toSecurityLines(method, context.model.client),
-      ...prependResourceHeaders(result.preludeLines, resource.defaultHeaders),
+      ...prependResourceHeaders(result.preludeLines, [
+        ...resource.defaultHeaders,
+        ...listContentTypeHeaders(method),
+      ]),
       ...toPathLines(method.path, pathValues, result.errorReturn),
       ...toRequestLines(method, paramsArgument, result),
       '}',

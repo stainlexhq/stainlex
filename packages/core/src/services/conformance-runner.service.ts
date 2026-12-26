@@ -219,7 +219,7 @@ export class ConformanceRunnerService {
         directories: variantDirectories,
         isRefusalExpected: targetExceptionService.isRefusalExpected(
           scenariosOnFixture,
-          target,
+          [target, ...(driver.dependencyTargets ?? [])],
           buildVariant.name,
         ),
       });
@@ -447,6 +447,9 @@ export class ConformanceRunnerService {
     // A built binary is its own executable: the program its fixture's prepare commands wrote (ON-11).
     return this.parts.runScenario(loaded, {
       target: driver.target,
+      ...(driver.dependencyTargets === undefined
+        ? {}
+        : { dependencyTargets: driver.dependencyTargets }),
       fixtureDirectory,
       executable: executable ?? runCommand.command,
       runCommand,

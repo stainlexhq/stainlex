@@ -6,6 +6,7 @@ export {
   defaultGoToolchain,
   goSdkDirectoryName,
 } from './constants/go-conformance-driver.constant.js';
+export { listCredentialNames } from './constants/go-credential-names.constant.js';
 export { goModuleRequirements, goModuleSums } from './constants/go-module-requirements.constant.js';
 export { goAutoPagingSuffix } from './constants/go-pagination.constant.js';
 export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.constant.js';
@@ -20,6 +21,7 @@ export {
 } from './constants/go-written-scope.constant.js';
 export { GoSurface } from './enums/go-surface.enum.js';
 export { UnfilledTemplateSlotException } from './exceptions/unfilled-template-slot.exception.js';
+export type { IGoCredentialNames } from './interfaces/i-go-credential-names.js';
 export type { IGoModuleRequirement } from './interfaces/i-go-module-requirement.js';
 export type { IGoModuleSum } from './interfaces/i-go-module-sum.js';
 export type { IGoNamingContext } from './interfaces/i-go-naming-context.js';

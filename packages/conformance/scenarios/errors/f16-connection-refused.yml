@@ -1,0 +1,15 @@
+fixture: client-core-static
+description: 'F16 contract 1: a connection refused on every attempt raises the connection error, after 3 attempts on the client defaults.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c1
+    responses: [{ action: refuse }, { action: refuse }, { action: refuse }]
+calls: [{ target: cards.retrieve, args: { card_id: c1 }, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+    - { method: GET, path: /cards/c1 }
+  outcomes: [{ error: { kind: connection } }]
+divergences: []
