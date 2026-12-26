@@ -151,7 +151,11 @@ describe('the sandbox spike (F31, M9 task 777)', { timeout: 120_000 }, () => {
     ['a file', `Deno.readTextFile('../../stainless.yml')`, /NotCapable.*read access/u],
     ['a written file', `Deno.writeTextFile('x', '')`, /NotCapable.*write access/u],
     ['another program', `new Deno.Command(Deno.execPath()).output()`, /NotCapable.*run access/u],
-    ['storage for a later call', `localStorage.setItem('a', 'b')`, /Error|AlreadyExists|NotADirectory/u],
+    [
+      'storage for a later call',
+      `localStorage.setItem('a', 'b')`,
+      /Error|AlreadyExists|NotADirectory/u,
+    ],
   ])('refuses %s', async (_, expression, refusal) => {
     const { value } = await run(`async function run() { return await ${expression}; }`);
 
