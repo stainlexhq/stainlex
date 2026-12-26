@@ -13,6 +13,9 @@
 // at one directory it caches (`pnpm_config_store_dir`, `pnpm_config_cache_dir`) and the test run reads
 // the same two variables.
 //
+// The bootstrap resolves versions under the release-age rule, and the offline installs repeat it with the same cutoff
+// (`tools/lib/seed-release-age.mjs`, R86).
+//
 // It then installs the generated MCP server's dependencies (`mcpServerDependencies`, M8 task 702) the same
 // way, from a `package.json` rendered from that constant with every range made exact (a generated server
 // declares `^1.32.3`; the seed holds 1.32.3) and installed `--frozen-lockfile` against the committed
@@ -31,8 +34,10 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { EnvService } from '@stainlex/core';
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
+import { openSeed, resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
 import { docsSiteSeedCacheKeyInputs } from './seed-docs-site-cache.mjs';
 
 /**
@@ -45,11 +50,17 @@ export const seedCacheKeyInputs = [
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
   'tools/seeds/mcp-server-pnpm-lock.yaml',
+  // The seeds themselves: a cache that an older one filled is not used again (R86).
+  'tools/seed-sdk-store.mjs',
+  'tools/seed-docs-site-cache.mjs',
+  'tools/lib/seed-release-age.mjs',
   // It fills the caches of npm and Yarn beside the store, in the same cache entry.
   'tools/seed-mcp-package.mjs',
   // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
   ...docsSiteSeedCacheKeyInputs,
 ];
+
+const environment = new EnvService().resolveProcessEnvironment();
 
 /**
  * Makes every caret range of a dependency list exact.
@@ -122,13 +133,15 @@ export function planSeed(repositoryRoot, scratchRoot) {
  * Runs one planned command, inheriting this process's output and environment.
  *
  * @param {{ command: string, args: string[], cwd: string }} step - the command.
+ * @param {Readonly<Record<string, string>>} [variables] - what to set on top of the environment.
  * @throws {Error} when it does not exit 0.
  */
-function runStep({ command, args, cwd }) {
+function runStep({ command, args, cwd }, variables = {}) {
   // `shell` on Windows only: there pnpm is `pnpm.cmd`, which spawn cannot start without one.
   const outcome = spawnSync(command, args, {
     cwd,
     stdio: 'inherit',
+    env: { ...environment, ...variables },
     shell: process.platform === 'win32',
   });
   if (outcome.status !== 0) {
@@ -149,11 +162,11 @@ export function seedSdkStore(repositoryRoot) {
     cpSync(plan.fixtureDirectory, join(scratchRoot, 'fixture'), { recursive: true });
     runStep(plan.buildCommand);
     cpSync(plan.generatedOutputPath, plan.sdkPath, { recursive: true });
-    runStep(plan.installCommand);
+    runStep(plan.installCommand, openSeed(environment, new Date()));
     mkdirSync(plan.mcpServerPath, { recursive: true });
     writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
     copyFileSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));
-    runStep(plan.mcpServerInstallCommand);
+    runStep(plan.mcpServerInstallCommand, resolveFrozenCacheEnvironment(environment));
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });
   }
