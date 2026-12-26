@@ -55,6 +55,7 @@ export {
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { snippetUnitDirectory } from './constants/snippet-unit-directory.constant.js';
+export { findHandWrittenCode } from './constants/hand-written-code.constant.js';
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,

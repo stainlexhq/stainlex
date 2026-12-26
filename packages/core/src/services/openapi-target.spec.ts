@@ -249,6 +249,35 @@ describe('the OpenAPI target', () => {
     });
   });
 
+  it('writes a hand-written node snippet as the x-codeSamples entry of the TypeScript SDK', async () => {
+    const workspace = join(directory, 'node-snippet');
+    copyAcmeWorkspace(workspace, [
+      '  openapi: { options: { files: { docs.json: { with: [code-samples, transforms] } } } }',
+      'openapi:',
+      '  transforms:',
+      '    - command: merge',
+      '      args:',
+      '        target: $.paths["/accounts"].post',
+      '        value: { x-stainless-snippets: { node: "// node mine" } }',
+      '  code_samples: mintlify',
+    ]);
+    const outputPath = join(directory, 'node-snippet-output');
+
+    await buildOpenApiTarget(
+      await buildAcmeTargetInputs(workspace),
+      outputPath,
+      new DiagnosticCollector(diagnosticCatalogue),
+    );
+
+    expect(JSON.parse(readFileSync(join(outputPath, 'docs.json'), 'utf8'))).toMatchObject({
+      paths: {
+        '/accounts': {
+          post: { 'x-codeSamples': [{ lang: 'JavaScript', source: '// node mine' }] },
+        },
+      },
+    });
+  });
+
   it('publishes a spec of 2,000 operations in time that grows in a straight line', async () => {
     const measure = async (count: number): Promise<number> => {
       const paths = Object.fromEntries(
