@@ -39,6 +39,10 @@ These notes continue the [F37 page](f37-custom-code-preservation.md), which is a
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
 
-**Note, 2026-12-26 (R-L).** What a target's own generated scripts leave in its `output_path` (a compiled program,
-`node_modules`, `dist`, caches, lock files, a mock log) no longer makes a plain `build` refuse it. The build removes them with
-the output it replaces. Anything else is still refused (G41).
+**Note, 2026-12-26 (R-L, R90).** What a target's own generated scripts leave in its `output_path` (a compiled program,
+`node_modules`, `dist`, caches, a man page, a mock log) no longer makes a plain `build` refuse it. The build removes them with
+the output it replaces. Anything else is still refused (G41). Each pattern names no more than its script writes: a folder is
+named whole only when a package manager, a tool's cache or the build fills it (`node_modules`, `.venv`, `dist`); any other
+is a file, so `man/guide.md` or `<program>/custom.go` is refused and kept. **Lock files are carried over:** `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `uv.lock`,
+`requirements.lock` and `requirements-dev.lock` go into the new output byte for byte, unless the build writes that file itself, as it does `go.sum`
+and Python's `requirements-dev.lock`.

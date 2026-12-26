@@ -47,22 +47,32 @@ const toFlag = (argument: string, fields: Partial<ICliFlagEntry> = {}): ICliFlag
 const commandMap: ICliCommandMap = {
   binaryName: 'stub',
   clientFlags: [{ option: 'api_key', flag: '--api-key' }],
-  commands: ['echo', 'crash', 'note', 'logged', 'fail', 'hang', 'lines', 'download', 'fetch'].map(
-    (name) => ({
-      target: name,
-      commandPath: [name],
-      flags: [
-        toFlag('text'),
-        toFlag('url'),
-        toFlag('name', { isInBody: true }),
-        toFlag('tags', { isInBody: true }),
-        toFlag('body', { isInBody: true, isWholeBody: true }),
-        toFlag('file', { isInBody: true, isFile: true }),
-      ],
-      bodyInput: CliBodyInput.stdin,
-      streamArgument: 'stream',
-    }),
-  ),
+  commands: [
+    'echo',
+    'crash',
+    'note',
+    'logged',
+    'fail',
+    'half',
+    'stubborn',
+    'hang',
+    'lines',
+    'download',
+    'fetch',
+  ].map((name) => ({
+    target: name,
+    commandPath: [name],
+    flags: [
+      toFlag('text'),
+      toFlag('url'),
+      toFlag('name', { isInBody: true }),
+      toFlag('tags', { isInBody: true }),
+      toFlag('body', { isInBody: true, isWholeBody: true }),
+      toFlag('file', { isInBody: true, isFile: true }),
+    ],
+    bodyInput: CliBodyInput.stdin,
+    streamArgument: 'stream',
+  })),
 };
 
 describe('the CLI conformance driver, on a stand-in for the CLI (M10 task 818)', () => {
@@ -237,6 +247,24 @@ describe('the CLI conformance driver, on a stand-in for the CLI (M10 task 818)',
     expect(faults).toEqual([]);
     expect(outcomes).toMatchObject([{ error: { kind: 'abort' } }]);
     expect(isCliRunning()).toBe(false);
+  });
+
+  // Windows has no signal to send, so the driver ends the command there.
+  it.skipIf(process.platform === 'win32')(
+    'reports a command that ignores the interrupt as a fault',
+    async () => {
+      const { faults } = await runDriver([
+        { target: 'stubborn', mode: 'abortAfterMs', abortAfterMs: 200 },
+      ]);
+
+      expect(faults).toEqual(['call 0: the CLI ignored the interrupt and ended with exit code 0']);
+    },
+  );
+
+  it('reports what a failed command printed on standard output as a fault', async () => {
+    const { faults } = await runDriver([{ target: 'half' }]);
+
+    expect(faults).toEqual(['call 0: the CLI failed, but wrote to standard output: {"id":']);
   });
 
   it('stops reading as head does, and the command ends', async () => {

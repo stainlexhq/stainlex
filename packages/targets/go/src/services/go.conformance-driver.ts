@@ -102,7 +102,7 @@ export class GoConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * One command, `go -C conformance build -o ../build/driver[.exe] .`, run in the fixture root: in a
+   * One command, `go -C conformance build -trimpath -o ../build/driver[.exe] .`, run in the fixture root: in a
    * source checkout (the repository root holds `.cache/`) against the seeded module proxy; outside one,
    * from the installed package, on the user's own Go environment with `goPackageEnvironment`, online on
    * first use (M18 task 1355, design 3 §9.5). Under `--offline` outside a checkout, Go may use only its
@@ -128,7 +128,15 @@ export class GoConformanceDriver implements IConformanceDriver {
     const build: IConformancePrepareCommand = {
       command: 'go',
       toolchain: ToolchainKind.go,
-      args: ['-C', 'conformance', 'build', '-o', `../build/${goDriverBinaryName}`, '.'],
+      args: [
+        '-C',
+        'conformance',
+        'build',
+        '-trimpath',
+        '-o',
+        `../build/${goDriverBinaryName}`,
+        '.',
+      ],
       env,
     };
     if (isSourceCheckout || !isOffline) {

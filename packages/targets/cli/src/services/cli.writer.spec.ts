@@ -113,15 +113,26 @@ describe('CliWriter (M10 task 816)', () => {
     ]);
   });
 
-  it('lets a build go over the program of scripts/build, under both its names (R-L)', () => {
+  it('lets a build go over the program of scripts/build, under both its names, and its man page, and no user file (R-L, R90)', () => {
     const { cliWriter } = createCliModule(new ModelNamingService());
     const scriptOutputs = cliWriter.listScriptOutputs(model);
 
-    expect(
-      ['petstore', 'petstore.exe', '.stdy.log', 'cmd/petstore/custom.go'].map((path) =>
-        isScriptOutput(path, scriptOutputs),
-      ),
-    ).toEqual([true, true, true, false]);
+    const listAccepted = (paths: readonly string[], isDirectory: boolean): readonly string[] =>
+      paths.filter((path) => isScriptOutput({ path, isDirectory, isLink: false }, scriptOutputs));
+    const scriptFiles = [
+      'petstore',
+      'petstore.exe',
+      '.stdy.log',
+      'man/man1/petstore.1',
+      'man/man1/petstore.1.gz',
+    ];
+    const userFiles = ['cmd/petstore/custom.go', 'petstore/custom.go', 'man/guide.md'];
+
+    expect(listAccepted([...scriptFiles, ...userFiles], false)).toEqual(scriptFiles);
+    expect(listAccepted(['petstore', 'man', 'man/man1', 'man/man2'], true)).toEqual([
+      'man',
+      'man/man1',
+    ]);
   });
 
   it('is byte-identical across two runs, with LF line ends only', async () => {

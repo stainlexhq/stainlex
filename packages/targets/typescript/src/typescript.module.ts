@@ -21,6 +21,7 @@ import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { FileHeaderService } from './services/file-header.service.js';
+import { McpNamingService } from './services/mcp-naming.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
@@ -107,6 +108,7 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
         writerParts.fileHeaderService,
         new TypeScriptExportsMapService(),
       ),
+      mcpNamingService: new McpNamingService(),
       mcpServerWriterService: createMcpServerWriterService({
         fileHeaderService: writerParts.fileHeaderService,
         formatter: prettierFormatter,

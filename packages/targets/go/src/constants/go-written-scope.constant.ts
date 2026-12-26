@@ -8,9 +8,11 @@ import {
   type IParameterModel,
   type IPropertyModel,
   type IResourceModel,
+  type ISecuritySchemeModel,
   isParameterFilledBySdk,
   ParameterLocation,
   RequestEncoding,
+  SecuritySchemeKind,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -733,3 +735,12 @@ export const listProblemParameterTypes = (method: IMethodModel, problem: string)
   method.parameters
     .filter(({ location, wireName }) => problem === `${location} parameter ${wireName}`)
     .map(({ type }) => type);
+
+/**
+ * Whether a scheme fetches an OAuth2 client-credentials token, and so needs a token manager.
+ *
+ * @param scheme - a security scheme.
+ * @returns whether the SDK sends a token request for it.
+ */
+export const isTokenScheme = ({ kind, tokenUrl }: ISecuritySchemeModel): boolean =>
+  kind === SecuritySchemeKind.oauth2 && tokenUrl !== null;

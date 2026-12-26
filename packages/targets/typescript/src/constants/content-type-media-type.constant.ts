@@ -1,9 +1,4 @@
-import {
-  type IMethodModel,
-  jsonMediaType,
-  RequestEncoding,
-  toMediaTypeEssence,
-} from '@stainlex/sdk-model';
+import { type IMethodModel, RequestEncoding, resolveNamedJsonMediaType } from '@stainlex/sdk-model';
 
 /**
  * Resolves the `Content-Type` a method sends in place of the runtime's default
@@ -11,7 +6,7 @@ import {
  *
  * @param method - the method.
  * @returns the request body's media type, as the spec writes it, when its essence is not
- *   `application/json` (`application/merge-patch+json`); `null` when the runtime's default is sent,
+ *   `application/json` (`application/merge-patch+json`) nor a range of JSON types; `null` when the runtime's default is sent,
  *   the method sends no body, or the body is multipart: the runtime's `FormData` body sets its own
  *   `Content-Type` with the boundary, which a header the method set would lose (F15).
  * @remarks
@@ -20,11 +15,9 @@ import {
  * `Content-Type` for such a method is UNCONFIRMED: this is stainlex's rule (ruling M2-Q46, D79).
  */
 export const resolveContentTypeMediaType = (method: IMethodModel): string | null => {
-  const { requestMediaType } = method;
-  if (method.requestEncoding === RequestEncoding.multipart) {
-    return null;
+  const { requestEncoding, requestMediaType } = method;
+  if (requestEncoding === RequestEncoding.json) {
+    return resolveNamedJsonMediaType(method);
   }
-  return requestMediaType !== null && toMediaTypeEssence(requestMediaType) !== jsonMediaType
-    ? requestMediaType
-    : null;
+  return requestEncoding === RequestEncoding.multipart ? null : requestMediaType;
 };

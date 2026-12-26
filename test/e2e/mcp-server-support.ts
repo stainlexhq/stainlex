@@ -6,7 +6,7 @@ import { expect } from 'vitest';
 
 import {
   copyFixture,
-  offlineInstallEnvironment,
+  frozenInstallEnvironment,
   repositoryRoot,
   runBin,
   runJson,
@@ -98,7 +98,7 @@ export async function installMcpServer(serverDirectory: string): Promise<void> {
     isWindows ? 'cmd.exe' : 'pnpm',
     isWindows ? ['/d', '/s', '/c', 'pnpm', ...installArgs] : installArgs,
     serverDirectory,
-    offlineInstallEnvironment,
+    frozenInstallEnvironment,
   );
   requireSuccess('pnpm install', install);
   const compile = await runTool(
