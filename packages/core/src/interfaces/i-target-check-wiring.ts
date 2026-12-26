@@ -1,4 +1,5 @@
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
+import type { CheckWorkspaceService } from '../services/check-workspace.service.js';
 import type { ChildProcessService } from '../services/child-process.service.js';
 import type { ProjectCheckService } from '../services/project-check.service.js';
 import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
@@ -25,4 +26,6 @@ export interface ITargetCheckWiring {
   pythonCheckEnvironmentService: PythonCheckEnvironmentService;
   /** Runs a target's own project check (M20 task 1553). */
   readonly projectCheckService: ProjectCheckService;
+  /** Checks the package a target writes beside its SDK (M9 task 765). */
+  checkWorkspaceService: CheckWorkspaceService;
 }

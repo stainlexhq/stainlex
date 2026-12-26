@@ -2,7 +2,7 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import {
   goCacheMissPattern,
   goToolchainMissPattern,
-  type IToolCommand,
+  type ITargetCheckCommand,
   TargetCheckStep,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -32,7 +32,7 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
  */
 export function toCheckStepDiagnostic(
   { target, step }: ICheckCommandRequest,
-  checkCommand: IToolCommand,
+  checkCommand: Omit<ITargetCheckCommand, 'step'>,
   outcome: ICheckCommandOutcome,
   isOffline: boolean,
 ): IDiagnostic {
@@ -41,9 +41,11 @@ export function toCheckStepDiagnostic(
     checkCommand.toolchain === ToolchainKind.go &&
     (goCacheMissPattern.test(outcome.outputExcerpt) ||
       goToolchainMissPattern.test(outcome.outputExcerpt));
+  const { workspace } = checkCommand;
+  const checkedPackage = workspace === undefined ? '' : `${workspace.subject} `;
   const summary = isGoCacheCold
     ? `The ${target} SDK was not checked: this run is offline, and the Go module cache lacks a module or toolchain the SDK needs. Run the same command once without --offline, or run \`go mod download\` in the SDK, then try again.`
-    : `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}`;
+    : `The ${target} ${checkedPackage}${step} step failed (${outcome.summary}): ${checkCommand.command}`;
   return {
     code: isGoCacheCold ? 'Toolchain/EnvironmentUnavailable' : failureCodeByStep[step],
     severity: DiagnosticSeverity.error,

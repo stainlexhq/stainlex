@@ -67,12 +67,9 @@ describe('PythonWriter', () => {
     expect(pythonWriter.target).toBe('python');
     expect(pythonWriter.reservedTypeNames).toEqual(['False', 'None', 'True']);
     expect(
-      pythonWriter.checkCommands.map(({ step, command, toolchain, args }) => [
-        step,
-        command,
-        toolchain,
-        ...args,
-      ]),
+      pythonWriter
+        .resolveCheckCommands()
+        .map(({ step, command, toolchain, args }) => [step, command, toolchain, ...args]),
     ).toEqual([
       ['lint', 'pyright', 'pyright'],
       ['lint', 'mypy', 'python', '-m', 'mypy', '.'],

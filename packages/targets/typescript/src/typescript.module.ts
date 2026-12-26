@@ -21,6 +21,7 @@ import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { FileHeaderService } from './services/file-header.service.js';
+import { McpCheckCommandService } from './services/mcp-check-command.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
@@ -99,15 +100,17 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
     typeScriptLanguageProfile,
     typeServices,
   );
+  const typeScriptPackageFilesService = new TypeScriptPackageFilesService(
+    writerParts.fileHeaderService,
+    new TypeScriptExportsMapService(),
+  );
   const typeScriptWriter: TypeScriptWriter = new TypeScriptWriter(
     {
       ...writerParts,
       snippetCheckUnitService: new SnippetCheckUnitService(codeSnippetService),
       formatter: prettierFormatter,
-      typeScriptPackageFilesService: new TypeScriptPackageFilesService(
-        writerParts.fileHeaderService,
-        new TypeScriptExportsMapService(),
-      ),
+      typeScriptPackageFilesService,
+      mcpCheckCommandService: new McpCheckCommandService(typeScriptPackageFilesService),
       mcpNamingService: new McpNamingService(),
       mcpServerWriterService: createMcpServerWriterService({
         fileHeaderService: writerParts.fileHeaderService,
@@ -129,7 +132,7 @@ export function createTypescriptModule(modelNamingService: ModelNamingService): 
 
 /**
  * Wires every service the writer is built from except its formatter, its package files service and
- * its MCP server writer: the resource services, which it builds around the type services the module
+ * its MCP server's writer and check: the resource services, which it builds around the type services the module
  * has already built.
  *
  * @param typeScriptNamingService - cases the names every writer service uses.

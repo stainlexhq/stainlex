@@ -293,7 +293,16 @@ export class TypescriptParityRun {
   private async build(): Promise<IBuildRefusal | null> {
     const run = await childProcessService.run({
       command: process.execPath,
-      args: [cliPath, 'build', '--format', 'json', '--skip-tests', '--target', 'typescript'],
+      args: [
+        cliPath,
+        'build',
+        '--format',
+        'json',
+        '--skip-tests',
+        '--offline',
+        '--target',
+        'typescript',
+      ],
       cwd: this.projectDirectory,
       environment: {},
       timeoutMs: childTimeoutMs,

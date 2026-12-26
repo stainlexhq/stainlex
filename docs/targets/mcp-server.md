@@ -54,6 +54,9 @@ targets:
 npx @stainlex/cli build --skip-tests
 ```
 
+The build also compiles the server once, to check it. The first time, npm downloads the packages for that into stainlex's
+cache. Without `--skip-tests` it starts the server too, and asks for its tools. It runs no code of an agent.
+
 The server is in `sdks/typescript/packages/mcp-server`, and its `README.md` is written for the people who will use it.
 
 **4. Install and compile** the SDK and the server:
@@ -255,6 +258,8 @@ For what else moves with an SDK, see the
 
 | What you see | What to do |
 |---|---|
+| `The MCP server of the typescript SDK was written but not checked` | The packages for the check could not be installed. Build once with access to the npm registry. The SDK and the server are written |
+| The build reports `The typescript MCP server lint step failed` | The server does not compile. The SDK is written and works without it. Please report it to stainlex |
 | `The API client needs BOOKSHOP_API_KEY` | Set the variable under `env` in the client's settings, and restart the server |
 | `Running code needs Deno, which was not found` | Install the server with its optional packages, or install Deno, or set `DENO_PATH` to the full path of the program |
 | `this server does not let code call …` | The method is hidden or not allowed. See [above](#what-an-agent-may-do-and-how-to-limit-it) |

@@ -321,6 +321,8 @@ export class BuildService {
         request.isProjectCheckSkipped === true ||
         request.isIntegrating ||
         request.scratchOutputRoot !== undefined,
+      isWorkspaceCheckSkipped:
+        request.isWorkspaceCheckSkipped === true || request.scratchOutputRoot !== undefined,
       isOffline: request.isOffline ?? false,
     };
     return this.writeTargets(request, run, targetInputs);

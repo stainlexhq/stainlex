@@ -43,6 +43,8 @@ Up to 0.3, `targets.typescript.options.mcp_server` (or the same key under `targe
 - **A setting that cannot work is an error.** With both tools off, the build raises `MCP/NoToolsEnabled`. With
   `oauth_resource_metadata` and an API that takes no bearer token, it raises `MCP/OAuthWithoutBearer`. The SDK is still
   written.
+- **The build checks the server.** The first time, it downloads npm packages into the stainlex cache. Where it cannot, as with
+  `--offline`, it prints a warning, and the SDK is written.
 - **Files in `mcp_server.publish.github.release_assets`** are attached to the SDK's release.
 
 To keep the SDK as it was, set `mcp_server: false` or delete the key.

@@ -106,7 +106,7 @@ describe('CliWriter (M10 task 816)', () => {
     expect(others).toEqual([]);
     expect(workspace?.path).toBe('go.work');
     expect(workspace?.content).toContain('use (\n\t"/out/petstore-cli"\n\t"/out/petstore-go"\n)\n');
-    expect(cliWriter.checkCommands.map(({ args }) => args.slice(2).join(' '))).toEqual([
+    expect(cliWriter.resolveCheckCommands().map(({ args }) => args.slice(2).join(' '))).toEqual([
       'build ./...',
       'vet ./...',
       'test ./...',

@@ -1,3 +1,4 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IPreparedOutput } from '@stainlex/writer-kit';
 
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
@@ -9,12 +10,14 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  * Describes a target whose files were committed.
  *
  * @param selectedTarget - the target and its output path.
+ * @param model - the SDK model it was written from.
  * @param prepared - its committed output.
  * @param checkResult - how its checks ended; `failed` only for a target with owned paths.
  * @returns the written target.
  */
 export function toWrittenTarget(
   { writer, outputPath }: ISelectedTarget,
+  model: ISdkModel,
   prepared: IPreparedOutput,
   checkResult: ITargetCheckResult,
 ): IWrittenTarget {
@@ -23,7 +26,7 @@ export function toWrittenTarget(
     outputPath,
     fileCount: prepared.files.length,
     hasCheckCommands:
-      (writer.checkCommands.length > 0 || writer.projectCheck !== undefined) &&
+      (writer.resolveCheckCommands(model).length > 0 || writer.projectCheck !== undefined) &&
       checkResult.outcome === TargetCheckOutcome.passed,
     uncheckedReason: checkResult.uncheckedReason,
     ownedOutput:

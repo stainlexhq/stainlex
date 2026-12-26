@@ -118,6 +118,7 @@ export class ConformanceFixtureService {
       allowRemoteRefs: false,
       failOn: FailOnThreshold.error,
       isTestStepSkipped: true,
+      isWorkspaceCheckSkipped: true,
       isIntegrating: false,
       isPushing: false,
       isResuming: false,

@@ -27,7 +27,7 @@ const stubWriters: readonly ISdkTargetWriter[] = ['typescript', 'python'].map((t
   target,
   releaseState: TargetReleaseState.shipped,
   reservedTypeNames: [],
-  checkCommands: [],
+  resolveCheckCommands: () => [],
   readmeCheckCommand: null,
   snippetCheckCommand: null,
   buildSnippetCheckFiles: () => [],

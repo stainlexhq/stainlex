@@ -329,7 +329,7 @@ export class TypeScriptPackageFilesService {
    * @returns `dependencies` when there is one, then the fields `buildDevAndPeerFields` writes, in
    *   the order npm writes them.
    */
-  private buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
+  buildDependencyFields(model: ISdkModel): ISdkPackageDependencyFields {
     return {
       ...(hasWrittenVerifiedWebhookMethod(model) ? { dependencies: sdkWebhookDependencies } : {}),
       ...this.buildDevAndPeerFields(model),

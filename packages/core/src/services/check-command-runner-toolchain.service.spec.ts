@@ -20,7 +20,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
-import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
+import type { ICheckStepRequest } from '../interfaces/i-check-step-request.js';
+import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -28,6 +29,8 @@ import { EnvService } from './env.service.js';
 const commandTimeoutMs = 45_000;
 
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
+
+const model = await buildAcmeSdkModel();
 
 describe('CheckCommandRunnerService toolchains', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
@@ -52,7 +55,7 @@ describe('CheckCommandRunnerService toolchains', () => {
     const pythonWriter: ISdkTargetWriter = {
       ...typeScriptWriter,
       target: 'python-stub',
-      checkCommands: [
+      resolveCheckCommands: () => [
         {
           step: TargetCheckStep.lint,
           command: 'ruff',
@@ -67,8 +70,9 @@ describe('CheckCommandRunnerService toolchains', () => {
       snippetCheckCommand: null,
       buildSnippetCheckFiles: () => [],
     };
-    const pythonRequest = (): ICheckCommandRequest => ({
+    const pythonRequest = (): ICheckStepRequest => ({
       target: 'python-stub',
+      model,
       step: TargetCheckStep.lint,
       workingDirectory: outputPath,
       environment: {},
@@ -138,7 +142,7 @@ describe('CheckCommandRunnerService toolchains', () => {
       const goWriter: ISdkTargetWriter = {
         ...pythonWriter,
         target: 'go-stub',
-        checkCommands: [
+        resolveCheckCommands: () => [
           {
             step: TargetCheckStep.lint,
             command: 'go',
@@ -165,7 +169,9 @@ describe('CheckCommandRunnerService toolchains', () => {
         commandTimeoutMs,
       );
 
-      expect(goRunner.reportMissingToolchain('go-stub', collector, [])).toBe('Go was not found');
+      expect(goRunner.reportMissingToolchain('go-stub', model, collector, [])).toBe(
+        'Go was not found',
+      );
       expect(collector.list()).toHaveLength(1);
       expect(collector.list()[0]).toMatchObject({
         code: 'Toolchain/NotFound',
@@ -182,14 +188,14 @@ describe('CheckCommandRunnerService toolchains', () => {
         commandTimeoutMs,
       );
 
-      expect(foundRunner.reportMissingToolchain('python-stub', collector, [])).toBeNull();
+      expect(foundRunner.reportMissingToolchain('python-stub', model, collector, [])).toBeNull();
       expect(collector.list()).toEqual([]);
     });
 
     it('runs every command of a step in order and stops at the first failure', async () => {
       const failingWriter: ISdkTargetWriter = {
         ...pythonWriter,
-        checkCommands: [
+        resolveCheckCommands: () => [
           {
             step: TargetCheckStep.lint,
             command: 'first',
@@ -226,7 +232,7 @@ describe('CheckCommandRunnerService toolchains', () => {
       snippetCheckCommand: null,
       buildSnippetCheckFiles: () => [],
       target: 'python-env-stub',
-      checkCommands: [
+      resolveCheckCommands: () => [
         {
           step: TargetCheckStep.lint,
           command: 'pyright',
@@ -272,6 +278,7 @@ describe('CheckCommandRunnerService toolchains', () => {
       const passed = await environmentRunner.run(
         {
           target: 'python-env-stub',
+          model,
           step: TargetCheckStep.lint,
           workingDirectory: outputPath,
           environment: {},
@@ -294,7 +301,7 @@ describe('CheckCommandRunnerService toolchains', () => {
 
     it('does not look for the toolchains the environment provides', () => {
       expect(
-        environmentRunner.reportMissingToolchain('python-env-stub', collector, [
+        environmentRunner.reportMissingToolchain('python-env-stub', model, collector, [
           ToolchainKind.python,
           ToolchainKind.pyright,
         ]),

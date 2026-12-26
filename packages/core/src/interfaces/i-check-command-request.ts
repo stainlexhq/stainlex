@@ -31,4 +31,9 @@ export interface ICheckCommandRequest {
    * target whose commands need none.
    */
   checkEnvironment?: ICheckEnvironment;
+  /**
+   * Where a `nodePackage` command is looked for instead of stainlex's own installation: the folders of a check
+   * workspace. Absent for a command that checks the SDK itself.
+   */
+  commandDirectories?: readonly string[];
 }

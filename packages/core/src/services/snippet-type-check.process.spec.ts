@@ -38,6 +38,7 @@ import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /** The basic snippet fixture of M8 task 715: accounts and messages, in the three languages. */
@@ -136,6 +137,7 @@ async function checkSdk(
   }
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const check = new TargetCheckService({
+    checkWorkspaceService: createUnusedCheckWorkspaceService(),
     projectCheckService: createUnusedProjectCheckService(),
     checkCommandRunnerService: runner,
     readmeBlockCheckService: new ReadmeBlockCheckService(

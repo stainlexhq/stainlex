@@ -132,7 +132,7 @@ targets:
 const docsWriter: ITargetWriter = {
   target: 'docs',
   releaseState: TargetReleaseState.preview,
-  checkCommands: [],
+  resolveCheckCommands: () => [],
   ownedPaths: null,
   isSdkJsonNeeded: () => true,
   inspect: () => ({ shapes: [], warnings: [] }),

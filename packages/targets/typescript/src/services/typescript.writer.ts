@@ -1,5 +1,3 @@
-import { availableParallelism } from 'node:os';
-
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type ICheckConfigContext,
@@ -13,15 +11,14 @@ import {
   type IToolCommand,
   type IUnwritableShape,
   snippetUnitDirectory,
-  TargetCheckStep,
   ToolchainKind,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import { isSecuritySelectionWritten } from '../constants/client-credentials-scheme.constant.js';
-import { resolveJestWorkerCount } from '../constants/jest-worker-count.constant.js';
 import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
+import { sdkCheckCommands } from '../constants/sdk-check-commands.constant.js';
 import { snippetCheckTsconfigFileName } from '../constants/snippet-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
@@ -61,12 +58,6 @@ const isShippedAsWritten = ({ path }: IOutputFile): boolean => !path.endsWith('.
  * with Node, so checking an SDK needs no network and no shell. They run from a directory holding
  * check-only configs that point them at the output (ruling G42), so `tsconfig.json` and Jest's
  * config there are those configs, not the SDK's own.
- *
- * Jest runs `min(4, max(CPUs - 1, 1))` workers (`resolveJestWorkerCount`): each ts-jest worker
- * type-checks the whole SDK, about 830 MB for Cloudflare's 3,400 methods, and Jest's default of one
- * worker per core but one took 11 GB on the benchmark. The cap lowers the count on machines with
- * 6 or more CPUs and never raises it above Jest's default on smaller ones; it changes nothing the
- * SDK ships.
  */
 export class TypeScriptWriter implements ISdkTargetWriter {
   readonly releaseState = TargetReleaseState.shipped;
@@ -77,21 +68,6 @@ export class TypeScriptWriter implements ISdkTargetWriter {
 
   /** {@inheritDoc ITargetWriter.ownedPaths} The SDK writer owns its whole output path. */
   readonly ownedPaths = null;
-
-  readonly checkCommands: readonly ITargetCheckCommand[] = [
-    {
-      step: TargetCheckStep.lint,
-      command: typescriptCompilerCommand,
-      toolchain: ToolchainKind.nodePackage,
-      args: ['--noEmit', '-p', 'tsconfig.json'],
-    },
-    {
-      step: TargetCheckStep.test,
-      command: 'jest/bin/jest.js',
-      toolchain: ToolchainKind.nodePackage,
-      args: ['--ci', `--maxWorkers=${resolveJestWorkerCount(availableParallelism())}`],
-    },
-  ];
 
   /** tsc over the README units, with the check-only `tsconfig.readme.json` (Gate TS-6, OD-61). */
   readonly readmeCheckCommand: IToolCommand = {
@@ -116,6 +92,11 @@ export class TypeScriptWriter implements ISdkTargetWriter {
     private readonly parts: ITypeScriptWriterParts,
     readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} An SDK with an MCP server has that package's too (F31). */
+  resolveCheckCommands(model: ISdkModel): readonly ITargetCheckCommand[] {
+    return [...sdkCheckCommands, ...this.parts.mcpCheckCommandService.listCheckCommands(model)];
+  }
 
   /** {@inheritDoc ITargetWriter.listScriptOutputs} Only the MCP bundle's name differs between SDKs. */
   readonly listScriptOutputs = (model: ISdkModel): readonly string[] =>

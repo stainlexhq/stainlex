@@ -40,6 +40,7 @@ import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
@@ -114,11 +115,12 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
   const offlineEnv = Object.entries(planGoSeed(repositoryRoot).offlineEnv).map(
     ([name, value]): IToolEnvironmentVariable => ({ name, value }),
   );
+  const offlineCommands = goWriter.resolveCheckCommands().map((command): ITargetCheckCommand => ({
+    ...command,
+    env: [...offlineEnv, ...(command.env ?? [])],
+  }));
   const offlineWriter = Object.assign(goWriter, {
-    checkCommands: goWriter.checkCommands.map((command): ITargetCheckCommand => ({
-      ...command,
-      env: [...offlineEnv, ...(command.env ?? [])],
-    })),
+    resolveCheckCommands: (): readonly ITargetCheckCommand[] => offlineCommands,
   });
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([offlineWriter]),
@@ -189,6 +191,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     writeFileSync(join(sdkPath, mockSpecFile.path), mockSpecFile.content);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const check = new TargetCheckService({
+      checkWorkspaceService: createUnusedCheckWorkspaceService(),
       projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: runner,
       readmeBlockCheckService: new ReadmeBlockCheckService(

@@ -42,8 +42,6 @@ export class CliWriter implements ISdkTargetWriter {
   /** {@inheritDoc ITargetWriter.ownedPaths} `null`, as every SDK writer's. */
   readonly ownedPaths = null;
 
-  readonly checkCommands: readonly ITargetCheckCommand[] = cliCheckCommands;
-
   /** None: a CLI README holds shell commands, which no compiler checks. */
   readonly readmeCheckCommand: IToolCommand | null = null;
 
@@ -60,6 +58,11 @@ export class CliWriter implements ISdkTargetWriter {
   /** {@inheritDoc ISdkTargetWriter.languageProfile} */
   get languageProfile(): ILanguageProfile {
     return this.parts.cliLanguageProfile;
+  }
+
+  /** {@inheritDoc ITargetWriter.resolveCheckCommands} The same for every model. */
+  resolveCheckCommands(): readonly ITargetCheckCommand[] {
+    return cliCheckCommands;
   }
 
   /** {@inheritDoc ITargetWriter.listScriptOutputs} What its `.gitignore` names. */

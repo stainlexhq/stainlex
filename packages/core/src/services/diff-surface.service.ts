@@ -164,7 +164,7 @@ export class DiffSurfaceService {
         buildConfigFiles: this.parts.createConfigBuilder(target, head.model),
         baseConfigFiles:
           repositoryPath === null ? this.parts.createConfigBuilder(target, base.model) : null,
-        checkCommands: this.parts.checkCommandsByTarget.get(target) ?? [],
+        checkCommands: this.parts.resolveCheckCommands(target, head.model),
         checkEnvironment: lease.environment ?? undefined,
       };
       const { baselineCompileCheckService } = this.parts;

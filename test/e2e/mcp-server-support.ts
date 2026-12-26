@@ -43,7 +43,7 @@ export const seededDeno = join(
 export const isMcpInstallSkipped = !isStoreSeeded && environment.CI === undefined;
 
 /**
- * Builds the acme M0 fixture's TypeScript SDK with the built CLI.
+ * Builds the acme M0 fixture's TypeScript SDK with the built CLI, offline: the suites compile the server themselves.
  *
  * @param directory - the scratch directory the fixture is copied to.
  * @param options - text added to the config's `typescript` target, such as `, options: { mcp_server: true }`.
@@ -64,7 +64,7 @@ export async function buildMcpFixtureSdk(
     const path = join(directory, file);
     writeFileSync(path, replaceOnce(readFileSync(path, 'utf8'), text, replacement));
   }
-  const { outcome, result } = await runJson(directory, ['build', '--skip-tests']);
+  const { outcome, result } = await runJson(directory, ['build', '--skip-tests', '--offline']);
   expect(result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
   const errorCodes = result.diagnostics
     .filter(({ severity }) => severity === DiagnosticSeverity.error)

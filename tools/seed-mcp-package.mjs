@@ -57,10 +57,17 @@ export function resolvePackageCaches(environment) {
  * @param {string} repositoryRoot - the stainlex checkout, with the CLI built.
  * @param {string} directory - an existing directory outside the checkout, so that no manager finds a workspace above.
  * @param {string} packageManager - the SDK's package manager.
+ * @param {NodeJS.ProcessEnv | null} onlineEnvironment - the environment of a build that may use the network, which then
+ * installs with npm what `build` checks the server with; `null` for an offline build, which leaves the server unchecked.
  * @returns {Promise<string>} the SDK's directory.
  * @throws {Error} with the CLI's output when it wrote no server.
  */
-export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
+export async function buildMcpSdk(
+  repositoryRoot,
+  directory,
+  packageManager,
+  onlineEnvironment = null,
+) {
   const fixturePath = join(directory, 'fixture');
   cpSync(join(repositoryRoot, 'test/fixtures/acme/m0'), fixturePath, { recursive: true });
   const configPath = join(fixturePath, 'stainlex.yml');
@@ -74,8 +81,8 @@ export async function buildMcpSdk(repositoryRoot, directory, packageManager) {
   const output = await new Promise((resolve) => {
     execFile(
       process.execPath,
-      [cliPath, 'build', '--skip-tests'],
-      { cwd: fixturePath },
+      [cliPath, 'build', '--skip-tests', ...(onlineEnvironment === null ? ['--offline'] : [])],
+      { cwd: fixturePath, ...(onlineEnvironment === null ? {} : { env: onlineEnvironment }) },
       (_error, stdout, stderr) => {
         resolve(`${stdout}${stderr}`);
       },
@@ -113,7 +120,19 @@ export async function seedMcpPackage(repositoryRoot, packageManager) {
   const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-seed-mcp-'));
   const environment = new EnvService().resolveProcessEnvironment();
   try {
-    const sdkPath = await buildMcpSdk(repositoryRoot, scratchRoot, packageManager);
+    const sdkPath = await buildMcpSdk(
+      repositoryRoot,
+      scratchRoot,
+      packageManager,
+      // `mcp-build-check.e2e.spec.ts` installs those packages again, from npm's cache.
+      packageManager === 'npm'
+        ? {
+            ...environment,
+            ...resolvePackageCaches(environment),
+            STAINLEX_CACHE_DIR: join(scratchRoot, 'cache'),
+          }
+        : null,
+    );
     if (packageManager !== 'yarn') {
       leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
     }

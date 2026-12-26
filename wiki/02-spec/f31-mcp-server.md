@@ -147,6 +147,10 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
   allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three are
   raised since task 740.
+- **`build` checks the package (task 765, 2026-12-27).** It compiles the SDK and then the server with the server's own
+  `tsconfig.json`, starts it over stdio and lists its tools. On petstore-v3 that adds about 6 s, and 12 s more the first time, for npm (one
+  Windows machine, 2026-12-27). A failure is an Error, and the SDK is written. It does not
+  run the code tool: the sandbox's acceptance checks (tasks 749 and 779) stay open, awaiting a review by a person.
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
 - **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
   `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
