@@ -56,20 +56,6 @@ const methodsWithoutSample: Readonly<Record<string, Readonly<Record<string, read
       'petstore-v3': ['pets.upload_image'],
       honcho: ['workspaces.sessions.messages.upload'],
     },
-    // Go has none for a required list, enum or model.
-    go: {
-      'petstore-v3': ['pets.create', 'pets.update', 'pets.find_by_status', 'pets.find_by_tags'],
-      spotify: ['search.query'],
-      honcho: [
-        'workspaces.search',
-        'workspaces.peers.search',
-        'workspaces.sessions.search',
-        'workspaces.sessions.messages.create',
-        'workspaces.sessions.peers.add',
-        'workspaces.sessions.peers.set',
-        'workspaces.sessions.peers.remove',
-      ],
-    },
   };
 
 /** The samples of `sdk.json`, to break one. */
