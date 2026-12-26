@@ -47,6 +47,7 @@ export {
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
 export { isScriptOutput, mockLogFileName } from './constants/script-output.constant.js';
+export { toRequiredValueCause } from './constants/omitted-snippet-cause.constant.js';
 export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,

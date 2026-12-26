@@ -9,6 +9,8 @@ import {
 } from '@stainlex/writer-kit';
 
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
+import { toOmittedSnippetDiagnostics } from './omitted-snippet-diagnostics.function.js';
+import { RecordingSnippetRenderer } from './recording-snippet-renderer.service.js';
 
 /**
  * Builds SDKJSON once per build for the writers that read it (F31, F45, D172, M8 task 720).
@@ -24,6 +26,8 @@ import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-reques
  *   SDK language (P3). Only core holds every target's snippet renderer, so the builder runs here,
  *   never in a target (R56).
  *   A target that cannot write its model is left out, so its refusal stops no other target's build.
+ * - **What it lacks.** The code samples a language has none of are reported here, once a build, since every
+ *   place that shows samples reads them from SDKJSON (R-N, `toOmittedSnippetDiagnostics`).
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -56,13 +60,20 @@ export class SdkJsonBuildService {
       .filter(({ languageProfile }) => written.includes(languageProfile.target))
       .map((source) => ({
         ...source,
+        codeSnippetService: new RecordingSnippetRenderer(source.codeSnippetService),
         targetModel: request.resolveTargetModel(source.languageProfile.target),
       }));
-    return this.sdkJsonService.build(
+    const sdkJson = this.sdkJsonService.build(
       model,
       sources,
       this.collectReadmes({ ...request, configuredTargets: writtenTargets }),
     );
+    for (const { codeSnippetService, languageProfile } of sources) {
+      toOmittedSnippetDiagnostics(languageProfile.target, codeSnippetService).forEach((finding) =>
+        request.collector.add(finding),
+      );
+    }
+    return sdkJson;
   }
 
   /**

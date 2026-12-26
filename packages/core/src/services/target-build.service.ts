@@ -255,6 +255,7 @@ export class TargetBuildService {
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
       const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        collector,
         model: inputs.model,
         selectedTargets,
         configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
