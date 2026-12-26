@@ -111,6 +111,7 @@ describe('TypeScriptPackageFilesService repository scripts and CI workflow (F34,
     }
     expect(workflow.match(/runs-on: ubuntu-latest/g)).toHaveLength(3);
     expect(workflow.match(/uses: actions\/setup-node@/g)).toHaveLength(3);
+    expect(workflow.match(/node-version: '24'/g)).toHaveLength(3);
     expect(workflow.match(/run: bash \.\/scripts\/bootstrap/g)).toHaveLength(3);
     expect(workflow).toContain('run: bash ./scripts/lint');
     expect(workflow).toContain('run: bash ./scripts/build-all');
