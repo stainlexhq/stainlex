@@ -8,4 +8,10 @@ export interface IHttpResponseRow {
   typeText: string;
   /** The type whose fields it shows, or `null` for a body that has none, such as a file. */
   type: TypeReference | null;
+  /** Its status as the spec has it; `undefined` when the spec declares none. */
+  status: string | undefined;
+  /** The media type it is sent as; `undefined` for a response without a body, or when it is not known. */
+  mediaType: string | undefined;
+  /** Its description, when only that says what the response is. */
+  docstring?: string;
 }

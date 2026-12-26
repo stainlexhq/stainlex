@@ -65,6 +65,8 @@ function toNode(
     name: declaration.key ?? declaration.ident,
     typeText: declaration.typeText,
     typeHref: modelPath === undefined ? undefined : walk.resolveModelHref(modelPath),
+    mediaType: declaration.mediaType,
+    status: declaration.status,
     isOptional: declaration.optional === true,
     isNullable: declaration.nullable === true,
     isDeprecated: deprecated !== undefined && deprecated !== false,

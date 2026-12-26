@@ -52,4 +52,11 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
    * own; absent beside `modelPath` (R76). Stainlex's own field.
    */
   schemaPath?: string;
+  /**
+   * In `decls.http`, the media type a request body or a response is sent as; absent for any other declaration, and for a
+   * response without a body. Stainlex's own field.
+   */
+  mediaType?: string;
+  /** In `decls.http`, the status of a response, as the spec has it. Stainlex's own field. */
+  status?: string;
 }

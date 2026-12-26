@@ -88,14 +88,17 @@ export class SdkJsonSnippetService {
     return snippets;
   }
 
-  /** Keys each method's HTTP snippet by path, in tree order; a method with none has no entry. */
+  /**
+   * Keys each method's HTTP snippet by path, in tree order; a method with none has no entry, nor has one whose request
+   * the SDK model cannot describe, as its snippet would leave that part out.
+   */
   private toHttpSnippets(
     tree: ISdkJsonResourceTree,
     render: (located: ILocatedResourceMethod) => string | null,
   ): Record<string, ISdkJsonSnippetSet> {
     return Object.fromEntries(
       tree.methods.flatMap(({ located, stainlessPath }) => {
-        const content = render(located);
+        const content = located.method.unmodelledShapes.length === 0 ? render(located) : null;
         return content === null ? [] : [[stainlessPath, { default: { content } }]];
       }),
     );

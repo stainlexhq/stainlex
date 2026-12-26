@@ -82,10 +82,11 @@ function printDescription({ description, summary }: IDocsMethod): string[] {
  * @param error - the error.
  * @returns the blocks.
  */
-function printError({ status, className, description, body }: IErrorEntry): string[] {
+function printError({ status, className, mediaType, description, body }: IErrorEntry): string[] {
   return [
     heading(3, status, className === undefined ? '' : ` ${toCodeSpan(className)}`),
     ...(description === undefined ? [] : [toMarkdownBlock(description)]),
+    ...(mediaType === undefined ? [] : [`Media type ${toCodeSpan(mediaType)}`]),
     ...(body.length === 0 ? [] : [printDeclarationTree(body, false)]),
   ];
 }

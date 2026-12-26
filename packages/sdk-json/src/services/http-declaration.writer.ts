@@ -1,5 +1,7 @@
 import {
+  findSuccessStatus,
   type IDocumentedSchemas,
+  type IErrorResponseModel,
   type IMethodModel,
   type IParameterModel,
   ParameterLocation,
@@ -11,12 +13,14 @@ import {
   type ISdkJsonDeclarationWriter,
   type ISdkJsonHttpMethodDeclaration,
   type ISdkJsonLocatedMethod,
+  type ISdkJsonTypeDeclaration,
   sdkJsonHttpLanguage,
   toFieldDocumentation,
 } from '@stainlex/writer-kit';
 
 import { toErrorDeclarationPath } from '../constants/error-declaration-path.constant.js';
 import { toHttpTypeText } from '../constants/http-type-text.constant.js';
+import { unmodelledBodyTexts } from '../constants/unmodelled-body-text.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { IHttpResponseRow } from '../interfaces/i-http-response-row.js';
 import type { HttpTypeDeclarationService } from './http-type-declaration.service.js';
@@ -35,6 +39,9 @@ const bodyTexts: ReadonlyMap<ResponseKind, string> = new Map([
   [ResponseKind.text, 'string'],
 ]);
 
+/** What is written of a response without a body. */
+const noBodyText = 'no body';
+
 /**
  * Writes `decls.http` in SDKJSON: every documented method and every model as the HTTP API has them (F45, R59, M20 task
  * 1572).
@@ -43,7 +50,8 @@ const bodyTexts: ReadonlyMap<ResponseKind, string> = new Map([
  * - **The wire, not an SDK.** Names are those on the wire, a parameter is required when the API says so, and nothing a
  *   target skips is left out. The response is the server's: the envelope an SDK unwraps, the page an SDK iterates.
  * - **Parameters** are grouped by place, one row for each of `path`, `query`, `header`, `cookie` and `body` that has
- *   any. A body that is not an object is the `body` row itself.
+ *   any. A body that is not an object is the `body` row itself. One the SDK model cannot describe is a row that says so.
+ * - **Responses** carry their status and media type; one without a body, and a lone `default`, have a row too.
  * - **Order.** The methods in the request's order, then the models, parameters, responses and errors, each before what
  *   is below it (P3).
  */
@@ -97,12 +105,13 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
         ...this.addBody(method, stainlessPath, walk),
       ],
       responseChildren: listResponses(method, walk.documentedSchemas).map(
-        ({ typeText, type }, index) =>
+        ({ type, typeText, ...row }, index) =>
           this.httpTypeDeclarationService.addType(
             {
               stainlessPath: `${stainlessPath} > (response)${index === 0 ? '' : ` ${index + 1}`}`,
               text: typeText,
               typeText,
+              ...row,
             },
             type,
             walk,
@@ -163,6 +172,11 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
   /** Declares the request body: its fields, or its type when it is sent whole; none when there is no body. */
   private addBody(method: IMethodModel, methodPath: string, walk: IHttpDeclarationWalk): string[] {
     const fields = method.parameters.filter(({ location }) => location === ParameterLocation.body);
+    const [unmodelled] = method.unmodelledShapes;
+    const about = {
+      mediaType: method.requestMediaType ?? undefined,
+      ...(unmodelled === undefined ? {} : { docstring: unmodelledBodyTexts[unmodelled.kind] }),
+    };
     const whole = fields.find(({ wireName }) => wireName === method.bodyParameterName);
     const path = `${methodPath} > (param) ${ParameterLocation.body}`;
     if (whole !== undefined) {
@@ -175,6 +189,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
           typeText,
           optional: !whole.isRequired,
           ...toFieldDocumentation(whole, sdkJsonHttpLanguage),
+          ...about,
         },
         whole.type,
         walk,
@@ -183,7 +198,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
     }
     const composedModels = method.paramsComposedModels;
     if (fields.length === 0 && composedModels.length === 0) {
-      return [];
+      return unmodelled === undefined ? [] : [this.addUnmodelledBody(method, path, about, walk)];
     }
     const composedFields = this.httpTypeDeclarationService
       .listFields(
@@ -199,6 +214,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
         text: `${ParameterLocation.body}: object`,
         typeText: 'object',
         optional: !method.isRequestBodyRequired,
+        ...about,
         children: [],
       },
       walk,
@@ -209,6 +225,28 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
       }),
     );
     return [path];
+  }
+
+  /** Declares a request body the SDK model cannot describe, so the page says there is one. */
+  private addUnmodelledBody(
+    method: IMethodModel,
+    stainlessPath: string,
+    about: Partial<ISdkJsonTypeDeclaration>,
+    walk: IHttpDeclarationWalk,
+  ): string {
+    const ident = ParameterLocation.body;
+    return this.httpTypeDeclarationService.addType(
+      {
+        stainlessPath,
+        ident,
+        text: `${ident}: any`,
+        typeText: 'any',
+        optional: !method.isRequestBodyRequired,
+        ...about,
+      },
+      null,
+      walk,
+    );
   }
 
   /** Gives a declaration typed by a model that model's children, a model's alias's first. */
@@ -237,19 +275,54 @@ function listResponses(
   method: IMethodModel,
   documentedSchemas: IDocumentedSchemas,
 ): IHttpResponseRow[] {
-  const { streaming, unconfiguredEventStream, responseKind, responseEnvelopePointer } = method;
-  const stream = streaming ?? unconfiguredEventStream;
-  const streams: IHttpResponseRow[] =
-    stream === null
-      ? []
-      : [{ typeText: `stream of ${toHttpTypeText(stream.eventType)}`, type: stream.eventType }];
-  if (stream !== null && stream.paramDiscriminator === null) {
-    return streams;
+  const { streaming, unconfiguredEventStream, undecidedResponse } = method;
+  if (undecidedResponse !== null) {
+    return [toUndecidedRow(undecidedResponse, documentedSchemas)];
   }
+  const status = findSuccessStatus(method.responseStatuses);
+  const stream = streaming ?? unconfiguredEventStream;
+  const mediaType = method.responseMediaType ?? undefined;
+  if (stream === null) {
+    return listBodies(method, documentedSchemas, status);
+  }
+  const { eventType, paramDiscriminator } = stream;
+  const row = { typeText: `stream of ${toHttpTypeText(eventType)}`, type: eventType, status };
+  return paramDiscriminator === null
+    ? [{ ...row, mediaType }]
+    : [...listBodies(method, documentedSchemas, status), { ...row, mediaType: undefined }];
+}
+
+/** Lists the body of a response that is no stream, one without a body among them; none when no success is declared. */
+function listBodies(
+  method: IMethodModel,
+  documentedSchemas: IDocumentedSchemas,
+  status: string | undefined,
+): IHttpResponseRow[] {
+  const { responseEnvelopePointer, responseKind, responseMediaType } = method;
   const type =
     responseEnvelopePointer === null
       ? method.responseType
       : documentedSchemas.buildType(responseEnvelopePointer);
-  const typeText = type === null ? bodyTexts.get(responseKind) : toHttpTypeText(type);
-  return typeText === undefined ? streams : [{ typeText, type }, ...streams];
+  if (type === null && status === undefined) {
+    return [];
+  }
+  const bodyText = responseMediaType === null ? noBodyText : (bodyTexts.get(responseKind) ?? 'any');
+  const typeText = type === null ? bodyText : toHttpTypeText(type);
+  return [{ typeText, type, status, mediaType: responseMediaType ?? undefined }];
+}
+
+/** Describes a `default` response that may be the success. */
+function toUndecidedRow(
+  { status, mediaType, description, schemaPointer }: IErrorResponseModel,
+  documentedSchemas: IDocumentedSchemas,
+): IHttpResponseRow {
+  const type = schemaPointer === null ? null : documentedSchemas.buildType(schemaPointer);
+  const bodyText = mediaType === null ? noBodyText : 'any';
+  return {
+    typeText: type === null ? bodyText : toHttpTypeText(type),
+    type,
+    status,
+    mediaType: mediaType ?? undefined,
+    docstring: description ?? undefined,
+  };
 }

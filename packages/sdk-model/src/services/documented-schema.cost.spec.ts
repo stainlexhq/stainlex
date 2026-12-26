@@ -10,7 +10,10 @@ const nestedErrorApi = writeNestedErrorApi(50, 8);
 
 /** Has the model carry no error response, as before the docs showed them. */
 function leaveErrorsOut(): void {
-  vi.spyOn(ErrorResponseService.prototype, 'buildErrorResponses').mockReturnValue([]);
+  vi.spyOn(ErrorResponseService.prototype, 'buildErrorResponses').mockReturnValue({
+    errorResponses: [],
+    undecidedResponse: null,
+  });
 }
 
 /** Times the model build alone. */
@@ -23,6 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The retries are for a busy machine alone: the fault this guards against made a build a thousand times slower.
 describe('what the docs cost an SDK build (R76)', () => {
   it('types no schema more for the declared errors', async () => {
     const { specYaml, configYaml } = writeNestedErrorApi(3, 4);
@@ -35,7 +39,7 @@ describe('what the docs cost an SDK build (R76)', () => {
     expect(withErrors).toBe(buildType.mock.calls.length);
   });
 
-  it('takes at most 1.5 times as long with them', async () => {
+  it('takes at most 1.5 times as long with them', { retry: 3 }, async () => {
     const [without, withErrors]: [number[], number[]] = [[], []];
     for (let run = 0; run < 8; run += 1) {
       withErrors.push(await timeBuild());

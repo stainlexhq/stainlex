@@ -116,11 +116,16 @@ describe('the errors of a method (M20 task 1573)', () => {
   const errorMethod: IDocsMethod = {
     ...createMethod,
     errorResponses: [
-      { status: '404', description: 'No such pet.', declaration: '(error) /problem' },
-      { status: '418', description: null, declaration: null },
-      { status: '503', description: null, declaration: null },
-      { status: '5XX', description: null, declaration: null },
-      { status: 'default', description: null, declaration: null },
+      {
+        status: '404',
+        mediaType: 'application/problem+json',
+        description: 'No such pet.',
+        declaration: '(error) /problem',
+      },
+      { status: '418', mediaType: null, description: null, declaration: null },
+      { status: '503', mediaType: null, description: null, declaration: null },
+      { status: '5XX', mediaType: null, description: null, declaration: null },
+      { status: 'default', mediaType: null, description: null, declaration: null },
     ],
   };
   const errorNames = { '404': 'NotFoundError', '5XX': 'InternalServerError', default: 'APIError' };
@@ -180,6 +185,8 @@ describe('the errors of a method (M20 task 1573)', () => {
         '### 404 `NotFoundError`',
         '',
         'No such pet.',
+        '',
+        'Media type `application/problem+json`',
         '',
         '- [`Pet`](/docs/api/typescript/resources/pets/#model-pet)',
         '  - **`name`** `string`: Constraints: `default: Rex`, `maxLength: 9`',

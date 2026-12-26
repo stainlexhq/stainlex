@@ -572,6 +572,7 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) pets > (method) delete > (param) path > (property) petId | HttpDeclProperty | petId: integer
 (resource) pets > (method) delete > (param) header | HttpDeclReference | header
 (resource) pets > (method) delete > (param) header > (property) api_key | HttpDeclProperty | api_key: string
+(resource) pets > (method) delete > (response) | HttpDeclReference | no body
 (resource) pets > (method) update_with_form > (param) path | HttpDeclReference | path
 (resource) pets > (method) update_with_form > (param) path > (property) petId | HttpDeclProperty | petId: integer
 (resource) pets > (method) update_with_form > (param) query | HttpDeclReference | query
@@ -610,6 +611,7 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) store.orders > (method) retrieve > (response) | HttpDeclReference | Order
 (resource) store.orders > (method) delete > (param) path | HttpDeclReference | path
 (resource) store.orders > (method) delete > (param) path > (property) orderId | HttpDeclProperty | orderId: integer
+(resource) store.orders > (method) delete > (response) | HttpDeclReference | no body
 (resource) users > (method) create > (param) body | HttpDeclReference | body: object
 (resource) users > (method) create > (param) body > (property) id | HttpDeclProperty | id: integer
 (resource) users > (method) create > (param) body > (property) email | HttpDeclProperty | email: string
@@ -636,10 +638,13 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) users > (method) update > (param) body > (property) phone | HttpDeclProperty | phone: string
 (resource) users > (method) update > (param) body > (property) userStatus | HttpDeclProperty | userStatus: integer
 (resource) users > (method) update > (param) body > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) update > (response) | HttpDeclReference | no body
 (resource) users > (method) delete > (param) path | HttpDeclReference | path
 (resource) users > (method) delete > (param) path > (property) username | HttpDeclProperty | username: string
+(resource) users > (method) delete > (response) | HttpDeclReference | no body
 (resource) users > (method) login > (param) query | HttpDeclReference | query
 (resource) users > (method) login > (param) query > (property) password | HttpDeclProperty | password: string
 (resource) users > (method) login > (param) query > (property) username | HttpDeclProperty | username: string
-(resource) users > (method) login > (response) | HttpDeclReference | string"
+(resource) users > (method) login > (response) | HttpDeclReference | string
+(resource) users > (method) logout > (response) | HttpDeclReference | no body"
 `;

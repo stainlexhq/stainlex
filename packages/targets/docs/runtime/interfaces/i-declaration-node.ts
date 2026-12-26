@@ -9,6 +9,10 @@ export interface IDeclarationNode {
   readonly typeText: string | undefined;
   /** The link to the model it is typed by, when that model has a section on a page. */
   readonly typeHref: string | undefined;
+  /** The media type it is sent as; `undefined` for anything but a body. */
+  readonly mediaType: string | undefined;
+  /** Its status; `undefined` for anything but a response. */
+  readonly status: string | undefined;
   /** Whether it may be left out. */
   readonly isOptional: boolean;
   /** Whether it may be null. */

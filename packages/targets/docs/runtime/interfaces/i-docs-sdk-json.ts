@@ -94,6 +94,8 @@ export interface IDocsMethod {
 export interface IDocsErrorResponse {
   /** The status as the spec has it: `404`, `4XX` or `default`. */
   readonly status: string;
+  /** The media type of its body, or `null` when it has none. */
+  readonly mediaType: string | null;
   /** Its description, Markdown from the spec, or `null`. */
   readonly description: string | null;
   /** The path of its body's declaration in `decls.http`, or `null` when it has no JSON body. */
@@ -179,4 +181,8 @@ export interface IDocsDeclaration {
   readonly modelPath?: string;
   /** The path of the schema it is typed by, when that is no model. */
   readonly schemaPath?: string;
+  /** The media type a request body or a response is sent as. */
+  readonly mediaType?: string;
+  /** The status of a response. */
+  readonly status?: string;
 }

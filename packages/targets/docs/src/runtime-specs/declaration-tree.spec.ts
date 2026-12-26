@@ -46,6 +46,14 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
   union: { ident: 'Animal', childrenParentSchema: 'union', children: ['parent', 'owner'] },
   problem: { typeText: 'Problem', schemaPath: '(schema) Problem', children: ['code', 'cause'] },
   code: { ident: 'code', typeText: 'string' },
+  form: {
+    ident: 'body',
+    typeText: 'any',
+    optional: false,
+    mediaType: 'application/x-www-form-urlencoded',
+    docstring: 'Not described.',
+  },
+  accepted: { typeText: 'no body', status: '202' },
   cause: {
     ident: 'cause',
     typeText: 'Problem',
@@ -126,6 +134,18 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
         '  - **`cause`** `Problem`: The fields of `Problem` are listed above',
       ].join('\n'),
     );
+  });
+
+  it('carries the media type and the status, and prints them', () => {
+    const nodes = build('form', 'accepted');
+    expect(nodes).toMatchObject([
+      { mediaType: 'application/x-www-form-urlencoded', status: undefined },
+      { mediaType: undefined, status: '202' },
+    ]);
+    expect(printDeclarationTree(nodes, true).split('\n')).toEqual([
+      '- **`body`** `any` (required): Media type `application/x-www-form-urlencoded` · Not described.',
+      '- `no body` (required): Status `202`',
+    ]);
   });
 
   it('names a union’s variants', () => {

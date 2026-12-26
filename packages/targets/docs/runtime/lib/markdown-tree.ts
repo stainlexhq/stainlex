@@ -12,10 +12,12 @@ import { toCodeSpan, toInlineText, toLinkTarget } from './markdown-text.js';
  */
 function printNode(node: IDeclarationNode, isInput: boolean, isVariant: boolean): string {
   const { name, typeText, typeHref, deprecationMessage, description, constraints } = node;
-  const { enumValues, shownSchema } = node;
+  const { enumValues, shownSchema, status, mediaType } = node;
   const type = typeText === undefined ? undefined : toCodeSpan(typeText);
   const flags = listNodeFlags(node, isInput, isVariant);
   const details = [
+    ...(status === undefined ? [] : [`Status ${toCodeSpan(status)}`]),
+    ...(mediaType === undefined ? [] : [`Media type ${toCodeSpan(mediaType)}`]),
     ...(deprecationMessage === undefined
       ? []
       : [`Deprecated: ${toInlineText(deprecationMessage)}`]),

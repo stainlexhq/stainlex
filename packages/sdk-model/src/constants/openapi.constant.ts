@@ -35,6 +35,16 @@ export const listErrorStatuses = (statuses: readonly string[]): string[] =>
   );
 
 /**
+ * Whether an operation's `default` response is the only sign of what a call answers with: no other status is a success,
+ * so it may be the success, an error, or both.
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns `true` when it is.
+ */
+export const isDefaultUndecided = (statuses: readonly string[]): boolean =>
+  statuses.includes('default') && findSuccessStatus(statuses) === undefined;
+
+/**
  * Whether an operation's declared statuses include one a server answers with success: a `2xx` code,
  * the `2XX` range (`findSuccessStatus`), or `default`, which may be one (T16).
  *

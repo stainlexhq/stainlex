@@ -1,0 +1,133 @@
+import type { ISdkJson, ISdkJsonTypeDeclaration } from '@stainlex/writer-kit';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { buildInlineSdkJson } from '../../test/fixture-sdk-json.js';
+
+const specYaml = `
+openapi: 3.0.3
+info: { title: Wire API, version: 1.0.0 }
+paths:
+  /open:
+    post:
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string } }, additionalProperties: true } } } }
+      responses: { '202': { description: Accepted. } }
+  /form:
+    post:
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { a: { type: string } } } } } }
+      responses: { '201': { description: Created., content: { application/vnd.acme+json: { schema: { $ref: '#/components/schemas/User' } } } } }
+  /text:
+    post:
+      requestBody: { required: true, content: { text/plain: { schema: { type: string } } } }
+      responses:
+        '200': { description: Text., content: { text/plain: { schema: { type: string } } } }
+        '418': { description: Teapot., content: { text/plain: { schema: { type: string } } } }
+  /undecided:
+    get:
+      responses: { default: { description: A problem., content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } } }
+  /mix:
+    post:
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Mix' }, { type: object, properties: { d: { type: string } } }] } } } }
+      responses: { '200': { description: Derived., content: { application/json: { schema: { $ref: '#/components/schemas/Derived' } } } } }
+  /user:
+    put:
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [user], properties: { user: { $ref: '#/components/schemas/User' } } } } } }
+      responses: { '204': { description: Done. } }
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, password]
+      properties: { id: { type: string, readOnly: true }, password: { type: string, writeOnly: true }, name: { type: string } }
+    Problem: { type: object, properties: { code: { type: string } } }
+    Mix: { type: object, properties: { a: { type: string } }, oneOf: [{ type: object, properties: { b: { type: string } } }, { type: object, properties: { c: { type: string } } }] }
+    Derived: { allOf: [{ $ref: '#/components/schemas/Mix' }, { type: object, properties: { e: { type: string } } }] }
+`;
+
+const configYaml = `
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  things:
+    models: { user: User, mix: Mix, derived: Derived }
+    methods:
+      open: post /open
+      form: post /form
+      text: { endpoint: post /text, body_param_name: content }
+      undecided: get /undecided
+      mix: post /mix
+      user: put /user
+targets:
+  typescript: { package_name: acme }
+`;
+
+let sdkJson: ISdkJson;
+
+/** Finds the path of a method. */
+const toPath = (name: string): string => `(resource) things > (method) ${name}`;
+
+/** Finds an HTTP declaration. */
+function find(path: string): ISdkJsonTypeDeclaration {
+  const declaration = sdkJson.decls.http?.[path];
+  if (declaration === undefined) {
+    throw new Error(`no declaration ${path}`);
+  }
+  return declaration as ISdkJsonTypeDeclaration;
+}
+
+/** Lists the names of a declaration's children, or their types where they have none. */
+const listChildren = (path: string): Array<string | undefined> =>
+  find(path).children.map((child) => find(child).ident ?? find(child).typeText);
+
+beforeAll(async () => {
+  sdkJson = await buildInlineSdkJson(specYaml, configYaml);
+}, 120_000);
+
+describe('what an HTTP page must not leave out', () => {
+  it('has a row for a body the SDK model cannot describe, and no snippet without it', () => {
+    const body = find(`${toPath('open')} > (param) body`);
+    expect(body).toMatchObject({
+      typeText: 'any',
+      optional: false,
+      mediaType: 'application/json',
+    });
+    expect(body.docstring).toContain('stainlex cannot describe');
+    expect(sdkJson.snippets['http.curl']?.[toPath('open')]).toBeUndefined();
+    expect(sdkJson.snippets['http.curl']?.[toPath('mix')]).toBeDefined();
+  });
+
+  it('says how a body and a response are encoded, and the status', () => {
+    expect(find(`${toPath('form')} > (param) body`)).toMatchObject({
+      typeText: 'object',
+      mediaType: 'application/x-www-form-urlencoded',
+    });
+    expect(find(`${toPath('text')} > (param) body`).mediaType).toBe('text/plain');
+    expect(find(`${toPath('form')} > (response)`)).toMatchObject({
+      typeText: 'User',
+      status: '201',
+      mediaType: 'application/vnd.acme+json',
+    });
+  });
+
+  it('has a row for a response without a body', () => {
+    const response = find(`${toPath('open')} > (response)`);
+    expect(response).toMatchObject({ typeText: 'no body', status: '202' });
+    expect(response.mediaType).toBeUndefined();
+  });
+
+  it('gives the media type of an error body, one that is not JSON among them', () => {
+    expect(sdkJson.resources.things?.methods.text?.errorResponses).toEqual([
+      { status: '418', mediaType: 'text/plain', description: 'Teapot.', declaration: null },
+    ]);
+  });
+
+  it('shows a response declared only as default, which may be the success', () => {
+    expect(find(`${toPath('undecided')} > (response)`)).toMatchObject({
+      typeText: 'Problem',
+      status: 'default',
+      mediaType: 'application/problem+json',
+      docstring: 'A problem.',
+    });
+    expect(listChildren(`${toPath('undecided')} > (response)`)).toEqual(['code']);
+    expect(sdkJson.resources.things?.methods.undecided?.errorResponses).toEqual([]);
+  });
+});
