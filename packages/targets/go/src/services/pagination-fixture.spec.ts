@@ -196,6 +196,25 @@ describe('the shared pagination fixture with a Go target (M5 task 452)', () => {
     ).toMatchSnapshot();
   });
 
+  it.each(['', ', enable_v2: true'])(
+    'pages a cursor_id list back when its request carries the previous parameter (F13 contract 2, options "%s")',
+    async (options) => {
+      const model = await buildModel(options, 'pagination-cursor-id');
+      const files = await goWriter.write(model, context);
+
+      expect(
+        files.find(({ path }) => path === 'packages/pagination/pagination.go')?.content,
+      ).toContain(
+        [
+          '\tif r.cfg.Request.URL.Query().Has("ending_before") {',
+          '\t\tvalue := reflect.ValueOf(items[0])',
+          '\t\tfield := value.FieldByName("ID")',
+          '\t\terr = cfg.Apply(option.WithQuery("ending_before", field.Interface().(string)))',
+        ].join('\n'),
+      );
+    },
+  );
+
   it("writes L's forward cursor_id page on v1 and refuses nothing (task 464-P)", async () => {
     const model = await buildModel('', 'pagination-single');
     const files = await goWriter.write(model, context);

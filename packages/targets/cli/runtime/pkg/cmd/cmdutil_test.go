@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"net/http"
@@ -366,6 +367,30 @@ func TestShowTextEndsItsLine(t *testing.T) {
 	require.NoError(t, ShowText(&output, "a"))
 	require.NoError(t, ShowText(&output, "b\n"))
 	assert.Equal(t, "a\nb\n", output.String())
+}
+
+func TestShowSentTextPrintsABodyAsItWasSent(t *testing.T) {
+	for _, body := range []string{"oops", "<html>\r\n<b>502 Bad Gateway</b>\r\n</html>", "502 Bad Gateway", "a\n\nb"} {
+		var output bytes.Buffer
+		require.NoError(t, ShowSentText(&output, []byte(body)))
+		assert.Equal(t, body+"\n", output.String())
+	}
+	var output bytes.Buffer
+	require.NoError(t, ShowSentText(&output, nil))
+	assert.Empty(t, output.String(), "no body prints no line")
+}
+
+func TestShowSentTextCutsAVeryLongBody(t *testing.T) {
+	var whole bytes.Buffer
+	require.NoError(t, ShowSentText(&whole, bytes.Repeat([]byte("a"), sentTextLimit)))
+	assert.Equal(t, strings.Repeat("a", sentTextLimit)+"\n", whole.String())
+
+	// The last character that fits takes two bytes, and the limit is between them.
+	var cut bytes.Buffer
+	body := strings.Repeat("a", sentTextLimit-1) + strings.Repeat("é", 500)
+	require.NoError(t, ShowSentText(&cut, []byte(body)))
+	assert.Equal(t, strings.Repeat("a", sentTextLimit-1)+fmt.Sprintf(
+		"\n[cut: this body is %d bytes long, and only its first %d are shown]\n", len(body), sentTextLimit-1), cut.String())
 }
 
 // usePager makes this test binary the pager.

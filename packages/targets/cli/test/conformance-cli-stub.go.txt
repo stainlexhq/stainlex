@@ -1,0 +1,66 @@
+// A stand-in for a compiled CLI, for the specs of the conformance driver: each command ends in one way a
+// real CLI can end. It is compiled as `cli`, beside the driver.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"slices"
+	"strings"
+	"time"
+)
+
+func main() {
+	if path := os.Getenv("STUB_PID_FILE"); path != "" {
+		_ = os.WriteFile(path, []byte(fmt.Sprint(os.Getpid())), 0o644)
+	}
+	index := slices.IndexFunc(os.Args[1:], func(arg string) bool { return !strings.HasPrefix(arg, "-") }) + 1
+	flags := os.Args[index+1:]
+	switch os.Args[index] {
+	case "echo":
+		stdin, _ := io.ReadAll(os.Stdin)
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"args": os.Args[1:], "stdin": string(stdin)})
+	case "crash":
+		panic("a fault of the CLI")
+	case "note":
+		fmt.Fprintln(os.Stderr, "Note: something the user should know")
+		fmt.Println("{}")
+	case "logged":
+		log.Printf("Response:\nHTTP/1.1 201 Created\r\nX-Request-Id: req_1\r\n")
+		log.Printf("Response body:\n{}")
+		fmt.Println("{}")
+	case "fail":
+		fmt.Fprint(os.Stderr, strings.TrimPrefix(flags[0], "--text="))
+		os.Exit(1)
+	case "hang":
+		time.Sleep(time.Hour)
+	case "lines":
+		for count := 1; ; count++ {
+			if _, err := fmt.Println(count); err != nil {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	case "download":
+		for _, flag := range flags {
+			if path, isOutput := strings.CutPrefix(flag, "--output="); isOutput {
+				_ = os.WriteFile(path, []byte("0123456789"), 0o644)
+				return
+			}
+		}
+		fmt.Print("0123456789")
+		time.Sleep(time.Hour)
+	case "fetch":
+		response, err := http.Get(strings.TrimPrefix(flags[0], "--url="))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		defer response.Body.Close()
+		_, _ = io.Copy(os.Stdout, response.Body)
+	}
+}

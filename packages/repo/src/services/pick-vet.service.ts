@@ -44,6 +44,9 @@ import type { MergeVetComparisonService } from './merge-vet-comparison.service.j
  * comparison and raised once per run as `Repo/MergeVetEnvironment`. So is a new error that follows
  * from an unresolved third-party import in its own file, of an unknown or untyped kind, where the
  * checker's unresolved imports cascade (Python; G2 round 2, fix round 1).
+ * A CLI is checked against the Go SDK of the same run, so the tree before it may fail only for that SDK's
+ * changes: it is no baseline, and the merge is judged as if it passed (M10 task 835). A CLI whose custom code was
+ * broken before is reported again rather than passed over.
  * When the tree before it passes or is empty, in order:
  * 1. the generated tree passes: the merge broke the build (`failed`);
  * 2. a file the merged check flags that the generated tree lacks (custom code): the merge broke
@@ -83,7 +86,9 @@ export class PickVetService {
     if (mergedCheck.isPassed) {
       return { verdict: MergeVetVerdict.passed, merged: mergedCheck };
     }
-    const parentCheck = (await this.hasBaseline(repositoryPath, parent))
+    const isBaseline =
+      !mergedCheck.isCheckedAgainstDependency && (await this.hasBaseline(repositoryPath, parent));
+    const parentCheck = isBaseline
       ? (await this.checkRevision(vetting, repositoryPath, parent, [])).outcome
       : null;
     if (parentCheck !== null && !parentCheck.isPassed) {

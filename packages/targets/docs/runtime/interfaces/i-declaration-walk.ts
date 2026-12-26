@@ -9,4 +9,6 @@ export interface IDeclarationWalk {
   readonly declarations: Readonly<Record<string, IDocsDeclaration>>;
   /** Finds a model's link. */
   readonly resolveModelHref: ModelHrefResolver;
+  /** The paths of the schemas that are no models whose fields are shown already; the walk adds to it. */
+  readonly shownSchemas: Set<string>;
 }

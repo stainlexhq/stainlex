@@ -6,14 +6,22 @@ import {
 import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import {
+  authorizationFlowStatement,
   bundleDenoStatement,
   bundleStatement,
+  callerCredentialsStatement,
+  codeRunsStatement,
   codeToolDescription,
+  describeSettingsHeaders,
   docsToolDescription,
+  examplePublicUrlOption,
   mcpReadmeSectionPlan,
+  oauthResourceStatement,
   permissionsStatement,
   publicDeploymentChecklist,
+  remoteFlagsStatement,
   remoteIntroduction,
+  unsignedCallerStatement,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
@@ -89,7 +97,9 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         ),
       [McpReadmeSectionKind.cloudflareWorker]: () => null,
       [McpReadmeSectionKind.publicDeployment]: () =>
-        `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
+        request.mcpServer.oauthAuthorizationFlow !== null
+          ? null
+          : `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
       [McpReadmeSectionKind.permissions]: () => `## Permissions\n\n${permissionsStatement}`,
       [McpReadmeSectionKind.license]: () =>
         `## License\n\n${toMarkdownText(request.model.client.license.name)}`,
@@ -140,14 +150,29 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         (option) =>
           `| ${toCodeSpan(this.mcpNamingService.toCredentialHeader(model.client, option))} | ${toMarkdownText(option.name)} | ${toCodeSpan(option.environmentVariable)} |`,
       );
+    if (mcpServer.oauthAuthorizationFlow !== null) {
+      return `## Running it remotely\n\n${authorizationFlowStatement}`;
+    }
+    const isSignInDescribed = mcpServer.oauthResourceMetadata !== null;
+    const callers = isSignInDescribed ? oauthResourceStatement : unsignedCallerStatement;
     return [
       '## Running it remotely',
       remoteIntroduction,
       toCodeBlock(
         'sh',
-        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000`,
+        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000${isSignInDescribed ? ` ${examplePublicUrlOption}` : ''}`,
       ),
-      ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join('\n'),
+      ...(rows.length === 0
+        ? []
+        : [
+            `${callerCredentialsStatement} ${callers}`,
+            ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join(
+              '\n',
+            ),
+          ]),
+      describeSettingsHeaders(this.mcpNamingService.settingsHeaders),
+      remoteFlagsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [codeRunsStatement] : []),
     ].join('\n\n');
   }
 }

@@ -2,6 +2,7 @@ import type { IConfigModule, KeyPathService } from '@stainlex/config';
 import type { IOpenapiModule } from '@stainlex/openapi';
 
 import { honouredExtensions } from './constants/honoured-extensions.constant.js';
+import type { IDocumentedSchemaParts } from './interfaces/i-documented-schema-parts.js';
 import type { IMethodMappingServices } from './interfaces/i-method-mapping-services.js';
 import type { IModelBuilderParts } from './interfaces/i-model-builder-parts.js';
 import type { ISdkModelBuilderParts } from './interfaces/i-sdk-model-builder-parts.js';
@@ -125,6 +126,7 @@ export function createSdkModelModule(
       new CliTargetModelService(),
     ),
     openApiPublicationModelService: new OpenApiPublicationModelService(),
+    documentedSchemaParts: createDocumentedSchemaParts(shared, openapiModule),
   });
   return { sdkModelBuilderService, modelNamingService, extensionScanService };
 }
@@ -368,4 +370,12 @@ function createReadmeExampleService(keyPathService: KeyPathService): ReadmeExamp
     new ReadmeExampleFitService(keyPathService),
     new ResponsePropertyService(keyPathService),
   );
+}
+
+/** Picks the services the documentation's schemas are typed with, once they are asked for (R76). */
+function createDocumentedSchemaParts(
+  { typeReferenceService, specPointerService }: ISdkModelSharedServices,
+  { referenceResolverService }: IOpenapiModule,
+): IDocumentedSchemaParts {
+  return { typeReferenceService, specPointerService, referenceResolverService };
 }

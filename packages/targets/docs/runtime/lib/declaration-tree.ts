@@ -49,12 +49,18 @@ function toNode(
   if (declaration === undefined) {
     return undefined;
   }
-  const { childrenParentSchema, children = [], deprecated, modelPath } = declaration;
+  const { childrenParentSchema, children = [], deprecated, modelPath, schemaPath } = declaration;
   const isEnum = childrenParentSchema === 'enum';
   // Only the first model on the way down is expanded. A model inside a model is linked, so a field opens one model at
   // most, however the models of a large API refer to one another.
   const isInsideModel = ancestors.some((ancestor) => isModel(walk, ancestor));
-  const isExpanded = !isEnum && (modelPath === undefined || !isInsideModel);
+  // A schema that is no model has no section to link to, so its fields are shown where the page meets it first.
+  const isShown =
+    schemaPath !== undefined && ancestors.length > 0 && walk.shownSchemas.has(schemaPath);
+  const isExpanded = !isEnum && !isShown && (modelPath === undefined || !isInsideModel);
+  if (schemaPath !== undefined) {
+    walk.shownSchemas.add(schemaPath);
+  }
   return {
     name: declaration.key ?? declaration.ident,
     typeText: declaration.typeText,
@@ -73,6 +79,7 @@ function toNode(
           return value === undefined ? [] : [toEnumValue(value)];
         })
       : [],
+    shownSchema: isShown && children.length > 0 ? walk.declarations[schemaPath]?.ident : undefined,
     isUnion: childrenParentSchema === 'union',
     children: isExpanded ? toNodes(walk, children, [...ancestors, path]) : [],
   };
@@ -125,17 +132,19 @@ export function listNodeFlags(
  * @remarks
  * A named model is expanded where it is met first: the type a method responds with, or a field of its body. Inside a
  * model, another one is a link to its own section, so the pages of an API grow with its size and not with how its
- * models refer to each other.
+ * models refer to each other. A schema that is no model is expanded once per page for the same reason.
  *
  * @param paths - the top rows' paths: a method's `paramsChildren` or `responseChildren`, or a model's own path.
  * @param declarations - `decls` of the page's language.
  * @param resolveModelHref - finds a model's link.
+ * @param shownSchemas - the schemas the page's earlier trees have expanded, which this one adds to.
  * @returns the rows.
  */
 export function buildDeclarationNodes(
   paths: readonly string[],
   declarations: Readonly<Record<string, IDocsDeclaration>>,
   resolveModelHref: ModelHrefResolver,
+  shownSchemas = new Set<string>(),
 ): IDeclarationNode[] {
-  return toNodes({ declarations, resolveModelHref }, paths, []);
+  return toNodes({ declarations, resolveModelHref, shownSchemas }, paths, []);
 }

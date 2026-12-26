@@ -16,4 +16,7 @@ export const typescriptOptionHonouredKeys: readonly string[] = [
   'targets.typescript.options.mcp_server.publish.docker.image_name',
   'targets.typescript.options.mcp_server.publish.docker.registry',
   'targets.typescript.options.mcp_server.publish.docker.release_environment',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported',
 ];

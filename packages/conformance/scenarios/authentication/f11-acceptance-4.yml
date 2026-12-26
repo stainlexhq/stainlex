@@ -69,3 +69,8 @@ expect:
     - { result: { id: r1 } }
   origins: [https://auth.conformance.invalid, https://api.conformance.invalid]
 divergences: []
+targetExceptions:
+  - target: cli
+    kind: notApplicable
+    owner: F30
+    reason: 'ten calls at once share one token through one client object; each command is a process of its own, so there is no client object to share between calls'

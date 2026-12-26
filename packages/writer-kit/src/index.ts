@@ -52,6 +52,7 @@ export {
   scriptOpeningLines,
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
+export { isScriptOutput, mockLogFileName } from './constants/script-output.constant.js';
 export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,
@@ -128,6 +129,7 @@ export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
 export type { ICliCommandEntry } from './interfaces/i-cli-command-entry.js';
 export type { ICliCommandMap } from './interfaces/i-cli-command-map.js';
 export type { ICliFlagEntry } from './interfaces/i-cli-flag-entry.js';
+export type { ICliClientFlagEntry } from './interfaces/i-cli-client-flag-entry.js';
 export type { IMcpDriverManifest } from './interfaces/i-mcp-driver-manifest.js';
 export type { IMcpScenarioStep } from './interfaces/i-mcp-scenario-step.js';
 export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';

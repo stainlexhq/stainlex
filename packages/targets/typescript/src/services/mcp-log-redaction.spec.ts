@@ -52,6 +52,10 @@ describe("the MCP server's log redaction", () => {
     ],
     ['authorization=Bearer abc, page 2', 'authorization=[redacted]'],
     ['x-api-key: abc, page 2', 'x-api-key: [redacted], page 2'],
+    [
+      'x-stainless-mcp-client-permissions: abc, page 2',
+      'x-stainless-mcp-client-permissions: [redacted], page 2',
+    ],
     ['token: Bearer abc, page 2', 'token: [redacted], page 2'],
     ["password='a b' page=2", 'password=[redacted] page=2'],
     ['{"password":"a \\"b', '{"password":[redacted]'],

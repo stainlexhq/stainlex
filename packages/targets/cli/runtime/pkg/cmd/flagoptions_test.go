@@ -728,3 +728,21 @@ func TestANumberKeepsItsDigitsOnEveryRoute(t *testing.T) {
 		}
 	}
 }
+
+func TestPipedEmptyObjectIsTheWholeBody(t *testing.T) {
+	flags := func() []cli.Flag {
+		return []cli.Flag{
+			&requestflag.Flag[string]{Name: "session-id", Required: true, PathParam: "session_id"},
+			&requestflag.Flag[map[string]any]{Name: "body", Required: true, BodyRoot: true},
+		}
+	}
+	id := []string{"create", "--session-id", "s1"}
+
+	sent := testCall{flags: flags(), args: id, kind: ApplicationJSON, piped: "{}"}.send(t)
+	assert.Equal(t, "{}", sent.body)
+	assert.Equal(t, "application/json", sent.header.Get("Content-Type"))
+
+	// Data that only names the path gives no body, so the body is still missing: an empty one could delete things.
+	missing := testCall{flags: flags(), args: id[:1], kind: ApplicationJSON, piped: `{"session_id": "s1"}`}.fail(t)
+	assert.Contains(t, missing, `Required flag "body" not set`)
+}

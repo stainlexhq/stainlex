@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -12,6 +12,7 @@ import {
   diagnosticCatalogue,
   DiagnosticSeverity,
 } from '@stainlex/diagnostics';
+import { targetDependencies } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   isSdkTargetWriter,
@@ -27,15 +28,18 @@ import {
   integratedTreeCheckCommands,
   notTypeCheckedOutcome,
 } from '../constants/integrated-tree-check-commands.constant.js';
+import type { DependencyOutputPathResolver, IVettedTarget } from '../interfaces/i-vetted-target.js';
 import type { IVettingCheck } from '../interfaces/i-vetting-check.js';
 import { CheckEnvironmentUnavailableException } from '../exceptions/check-environment-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
 import type { ITreeErrorLine } from '../interfaces/i-tree-error-line.js';
 import type { CheckCommandRunnerService } from './check-command-runner.service.js';
+import { fillCheckPaths } from './fill-check-paths.function.js';
 import { readGoImportPath } from './go-import-path.function.js';
 import type { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { listTreeModuleNames } from './tree-module-names.function.js';
 
 /** The name prefix of the directory a vetting check's check-only configs are written to. */
 const configDirectoryPrefix = 'stainlex-vet-config-';
@@ -146,6 +150,8 @@ export class IntegratedTreeCheckService {
    * @param model - the SDK model the run built.
    * @param isOffline - whether the run is offline, so the pinned pyright is not installed.
    * @param collector - receives the Warning of a pinned pyright that could not be installed.
+   * @param resolveDependencyOutputPath - finds the output of a target this one is built on (the CLI's Go SDK);
+   *   by default there is none, and a target that asks is refused.
    * @returns the check the merge chain runs over each merged pick. It chooses each target's command
    *   once, so every tree it vets, a merged one and its parent, is checked by the same checker, and a
    *   failed pyright install is tried and warned of once.
@@ -154,6 +160,7 @@ export class IntegratedTreeCheckService {
     model: ISdkModel,
     isOffline: boolean,
     collector: DiagnosticCollector,
+    resolveDependencyOutputPath: DependencyOutputPathResolver = refuseDependencyOutputPath,
   ): IIntegratedTreeCheck {
     const checksByTarget = new Map<string, Promise<IVettingCheck>>();
     return {
@@ -168,7 +175,11 @@ export class IntegratedTreeCheckService {
         const vettingCheck =
           checksByTarget.get(writer.target) ?? this.selectCheck(writer, isOffline, collector);
         checksByTarget.set(writer.target, vettingCheck);
-        return this.runCheck(model, request, writer, await vettingCheck);
+        return this.runCheck(
+          { model, writer, resolveDependencyOutputPath },
+          request,
+          await vettingCheck,
+        );
       },
     };
   }
@@ -199,18 +210,17 @@ export class IntegratedTreeCheckService {
   /**
    * Runs a chosen check over one tree, from the check-only configs its writer builds.
    *
-   * @param model - the SDK model the check-only configs are built from.
+   * @param vettedTarget - the writer, the SDK model its check-only configs are built from, and what finds the
+   *   output of a target it is built on.
    * @param request - the target and the tree.
-   * @param writer - the target's writer.
    * @param vettingCheck - the command, and for pyright the environment it runs in.
    * @returns whether it passed, the command as typed, and the excerpt of what it printed.
    * @throws CheckCommandUnavailableException when the command cannot start or times out.
    */
   private async runCheck(
-    model: ISdkModel,
+    { model, writer, resolveDependencyOutputPath }: IVettedTarget,
     request: IIntegratedTreeCheckRequest,
-    writer: ISdkTargetWriter,
-    { command, checkEnvironment }: IVettingCheck,
+    { command, checkEnvironment, isRunInTree }: IVettingCheck,
   ): Promise<IIntegratedTreeCheckOutcome> {
     const { target, treeDirectory } = request;
     const configDirectory = await mkdtemp(join(tmpdir(), configDirectoryPrefix));
@@ -220,15 +230,16 @@ export class IntegratedTreeCheckService {
         configDirectory,
         resolvePackageDirectory: (packageName) =>
           this.checkCommandRunnerService.resolveInstalledPath(target, packageName),
-        resolveDependencyOutputPath: refuseDependencyOutputPath,
+        resolveDependencyOutputPath,
       });
       for (const file of configFiles) {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
-      const workingDirectory = configFiles.length === 0 ? treeDirectory : configDirectory;
+      const workingDirectory =
+        isRunInTree || configFiles.length === 0 ? treeDirectory : configDirectory;
       const outcome = await this.checkCommandRunnerService.runCommand(
         { target, step: TargetCheckStep.lint, workingDirectory, environment: {}, checkEnvironment },
-        command,
+        fillCheckPaths(command, { sdkPath: treeDirectory, configDirectory }),
       );
       const { errors, unresolvedModuleErrors } = await this.splitErrors(
         outcome.output,
@@ -250,7 +261,10 @@ export class IntegratedTreeCheckService {
         errors,
         unresolvedModuleErrors,
         isUnresolvedImportCascading: importCascadingToolchains.includes(command.toolchain),
-        treeModuleNames: await this.listTreeModuleNames(command, treeDirectory),
+        isCheckedAgainstDependency: targetDependencies.has(target),
+        treeModuleNames: importCascadingToolchains.includes(command.toolchain)
+          ? await listTreeModuleNames(treeDirectory)
+          : [],
       };
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
@@ -291,34 +305,6 @@ export class IntegratedTreeCheckService {
     const listTexts = (isWanted: boolean): string[] =>
       errorLines.filter((_, index) => isUnresolved[index] === isWanted).map(({ text }) => text);
     return { errors: listTexts(false), unresolvedModuleErrors: listTexts(true) };
-  }
-
-  /**
-   * Lists the top-level Python modules a tree holds, so vetting can tell an unresolved local import
-   * from a third-party one (G2 round 2, fix round 1): each directory and `.py` or `.pyi` file at its
-   * root and under `src/`, a src layout's import root.
-   *
-   * @param command - the check, whose toolchain says whether its unresolved imports cascade.
-   * @param treeDirectory - the tree.
-   * @returns the names without extension, sorted and each once; empty for a check whose unresolved
-   *   imports do not cascade, which needs none.
-   */
-  private async listTreeModuleNames(
-    command: IToolCommand,
-    treeDirectory: string,
-  ): Promise<readonly string[]> {
-    if (!importCascadingToolchains.includes(command.toolchain)) {
-      return [];
-    }
-    const roots = [treeDirectory, join(treeDirectory, 'src')];
-    const entries = await Promise.all(
-      roots.map((root) => readdir(root, { withFileTypes: true }).catch(() => [])),
-    );
-    const names = entries
-      .flat()
-      .filter((entry) => entry.isDirectory() || /\.pyi?$/u.test(entry.name))
-      .map((entry) => entry.name.replace(/\.pyi?$/u, ''));
-    return [...new Set(names)].sort();
   }
 
   /**
@@ -412,7 +398,7 @@ export class IntegratedTreeCheckService {
     const commands = integratedTreeCheckCommands.get(writer.target) ?? [];
     const lintCommand = writer.checkCommands.find(({ step }) => step === TargetCheckStep.lint);
     if (lintCommand !== undefined && commands.length === 0) {
-      return { command: lintCommand };
+      return { command: lintCommand, isRunInTree: false };
     }
     const [lastCommand] = commands.slice(-1);
     if (lastCommand === undefined) {
@@ -424,7 +410,7 @@ export class IntegratedTreeCheckService {
         return check;
       }
     }
-    return { command: lastCommand };
+    return { command: lastCommand, isRunInTree: true };
   }
 
   /**
@@ -448,7 +434,7 @@ export class IntegratedTreeCheckService {
     collector: DiagnosticCollector,
   ): Promise<IVettingCheck | null> {
     if (command.toolchain !== ToolchainKind.pyright) {
-      return this.isToolchainPresent(command.toolchain) ? { command } : null;
+      return this.isToolchainPresent(command.toolchain) ? { command, isRunInTree: true } : null;
     }
     if (!this.isToolchainPresent(ToolchainKind.python)) {
       return null;
@@ -456,7 +442,11 @@ export class IntegratedTreeCheckService {
     try {
       const pyright = await this.pythonCheckEnvironmentService.ensurePyright(isOffline);
       const pythonInterpreter = this.toolchain.resolve(ToolchainKind.python);
-      return { command, checkEnvironment: { pythonInterpreter, pyright } };
+      return {
+        command,
+        checkEnvironment: { pythonInterpreter, pyright },
+        isRunInTree: true,
+      };
     } catch (error) {
       return this.recoverFromPyrightFailure(error, target, isOffline, collector);
     }

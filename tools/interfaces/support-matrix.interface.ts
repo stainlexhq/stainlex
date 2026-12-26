@@ -12,6 +12,8 @@ export interface ISupportMatrixEntry {
     owner: string;
     /** The evidence status: `seen`, `unseen`, `unsurveyed` or `notApplicable`. */
     evidence: string;
+    /** Whether the target leaves it out with a Warning, and is still written. */
+    isLeftOutWithWarning?: boolean;
   };
 }
 

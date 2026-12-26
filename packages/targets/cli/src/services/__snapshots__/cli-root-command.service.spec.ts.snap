@@ -241,9 +241,9 @@ func RedactURL(address *url.URL) string {
 }
 
 // RedactError returns an error's message with the address of a request that failed redacted, as
-// [RedactURL] does.
+// [RedactURL] does, and with the flags in place of the options the Go SDK names.
 func RedactError(err error) string {
-	message := err.Error()
+	message := clientFlagNames.Replace(err.Error())
 	var requestErr *url.Error
 	if !errors.As(err, &requestErr) || requestErr.URL == "" {
 		return message

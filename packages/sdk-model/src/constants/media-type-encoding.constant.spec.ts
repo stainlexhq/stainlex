@@ -2,7 +2,44 @@ import { describe, expect, it } from 'vitest';
 
 import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
-import { toRequestEncoding, toResponseKind } from './media-type-encoding.constant.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
+import {
+  resolveNamedJsonMediaType,
+  toAcceptMediaType,
+  toRequestEncoding,
+  toResponseKind,
+} from './media-type-encoding.constant.js';
+
+describe('resolveNamedJsonMediaType (R-F)', () => {
+  it.each([
+    ['application/vnd.api+json', 'application/vnd.api+json'],
+    ['application/merge-patch+json; charset=utf-8', 'application/merge-patch+json; charset=utf-8'],
+    ['application/json', null],
+    ['Application/JSON; charset=utf-8', null],
+    ['multipart/form-data', null],
+    ['application/octet-stream', null],
+    [null, null],
+  ])('reads %s as %s', (requestMediaType, expected) => {
+    const method = {
+      requestMediaType,
+      requestEncoding: toRequestEncoding(requestMediaType),
+    } as IMethodModel;
+
+    expect(resolveNamedJsonMediaType(method)).toBe(expected);
+  });
+});
+
+describe('toAcceptMediaType (R-K)', () => {
+  it.each([
+    ['image/png', 'image/png'],
+    ['Application/PDF; version=1', 'Application/PDF; version=1'],
+    ['application/*', 'application/*'],
+    ['*/*', '*/*'],
+    ['string', '*/*'],
+  ])('asks for %s with %s', (mediaType, accept) => {
+    expect(toAcceptMediaType(mediaType)).toBe(accept);
+  });
+});
 
 describe('toRequestEncoding and toResponseKind (F15)', () => {
   it.each([

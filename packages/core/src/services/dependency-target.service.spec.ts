@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { targetDependencies } from '@stainlex/config';
+import { type ITargetOutputPath, targetDependencies } from '@stainlex/config';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -116,6 +116,17 @@ describe('DependencyTargetService', () => {
     expect(service.cascadeExclusions('python', acmeModel, [{ target: 'go', model: goModel }])).toBe(
       acmeModel,
     );
+  });
+
+  it('refuses to integrate the CLI without its Go SDK, saying what to do (M10 task 835)', () => {
+    const toPaths = (...targets: string[]): ITargetOutputPath[] =>
+      targets.map((target) => ({ target, outputPath: join(outputRoot, target) }));
+
+    expect(() => service.requireDependencies(toPaths('cli', 'python'))).toThrow(
+      'The cli target is built on the go target, which this run does not build. Build both: add --target go, or leave --target out to build every target.',
+    );
+    expect(service.requireDependencies(toPaths('cli', 'go'))).toEqual(toPaths('cli', 'go'));
+    expect(service.requireDependencies(toPaths('python'))).toEqual(toPaths('python'));
   });
 
   it('resolves the Go output path for the CLI check', () => {

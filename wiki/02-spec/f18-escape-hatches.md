@@ -254,3 +254,13 @@ credentials redacted.
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 5 pass as the conformance scenarios `f18-acceptance-1` to `-5-b` (`escapeHatches` row); the deeper log redaction is task 236 (OM-3). `.asResponse()` and `_thenUnwrap` are phase 2 (OD-76) and do not hold the page.
 
 **Status note, 2026-11-12 (M5c task 496): `.asResponse()` and `_thenUnwrap` are built.** They are no longer phase 2. The TypeScript runtime's `APIPromise` (`runtime/src/core/api-promise.ts`) has had both since task 495 wrote the file fresh from the pinned evidence (`typescript-output-observed.md` row 7: `core/api-promise.ts:38-42` for `_thenUnwrap`, `:55-57` for `asResponse`, `:71-74` for `withResponse`). `asResponse()` resolves the request's own `Response` without reading its body, and settles to the request's failure without parsing. `_thenUnwrap(transform)` is a new `APIPromise` over the same response promise whose parse step maps the parsed body and attaches the request ID, so `asResponse()` stays unread and `withResponse()` gives the mapped body. Task 496 adds the runtime unit tests for these (same `Response` object, status and headers, no parse, failure passthrough, a throwing transform, one parse per unwrapped promise). The writer output is unchanged, so no parity row or determinism hash moves.
+
+**Status note, 2026-12-26 (M10, CB-2, contract 8).** What every log hides, in all four targets that log: the values of
+`access_token`, `client_secret`, `refresh_token` and `authorization`, in a JSON, form, multipart or text body, in an
+address and in a header, whatever the SDK's own schemes are.
+- **Go and the CLI** log bodies, so the OAuth2 token response was the danger. `option.WithDebugLog` also hides the API's
+  own credential headers and query parameters now, which it printed before.
+- **Python** also hid nothing in a body, in the URL of its retry line, or in the URL that httpx quotes in a logged
+  traceback. It hides all three.
+- **TypeScript** also hid nothing in a body sent as text or multipart.
+- Scenarios: `f18-log-oauth-token-request` and `f18-log-secret-fields`.

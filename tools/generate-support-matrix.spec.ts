@@ -146,6 +146,47 @@ describe('generate-support-matrix', () => {
     expect(renderSupportMatrix(input)).not.toContain('unconfirmed form');
   });
 
+  it('lists a shape that is left out with a Warning apart, and never counts it as refused (M10 task 823)', () => {
+    const input = inputWith('seen');
+    const [python, ...others] = input.targets;
+    const [zulu, ...refused] = python?.registry ?? [];
+    if (python === undefined || zulu === undefined) {
+      throw new Error('the input has no target with a row');
+    }
+    const leftOut = { ...zulu, row: { ...zulu.row, isLeftOutWithWarning: true } };
+    const page = renderSupportMatrix({
+      ...input,
+      targets: [{ ...python, registry: [leftOut, ...refused] }, ...others],
+    });
+    const [refusals = '', leftOutSection = ''] = page.split('## python: left out with a Warning');
+
+    expect(refusals).toContain('1 shapes are refused, in 1 kinds.');
+    expect(refusals).not.toContain('method.zulu');
+    expect(leftOutSection).toContain('| `method.zulu` | zulu \\| thing |');
+    expect(renderSupportMatrix(input)).not.toContain('left out with a Warning');
+  });
+
+  it('lists what the CLI refuses, leaves out and writes in an unconfirmed form', async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const [, afterRefusals = ''] = page.split('## cli: shapes not written yet');
+    const [refusals = '', afterLeftOut = ''] = afterRefusals.split(
+      '## cli: left out with a Warning',
+    );
+    const [leftOut = '', forms = ''] = afterLeftOut.split('## cli: written in an unconfirmed form');
+
+    expect(refusals).toContain('target.commandNameCollision');
+    expect(refusals).not.toContain('method.unsupported');
+    for (const row of ['ContentType', 'Cookie', 'MethodType']) {
+      expect(leftOut).toContain(`method.unsupported${row}`);
+    }
+    for (const row of ['U-1', 'U-2', 'U-3']) {
+      expect(forms).toContain(`| \`${row}\` |`);
+    }
+  });
+
   it('changes the page when a registry row changes', () => {
     expect(renderSupportMatrix(inputWith('seen'))).not.toBe(
       renderSupportMatrix(inputWith('unseen')),

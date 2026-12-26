@@ -25,7 +25,7 @@ const valueExpressions: ReadonlyMap<string, (flagName: string) => string> = new 
  * client (F30, M10 task 799; design §3.7).
  *
  * @remarks
- * - The Go names are `clientName`, `sendsStainlessHeaders` and `listClientOptions`.
+ * - The Go names are `clientName`, `sendsStainlessHeaders`, `clientFlagNames` and `listClientOptions`.
  * - Each option's flag is read from `listClientFlags`, the one list `cmd.go` declares the flags by.
  * - An empty text sets nothing, so an empty environment variable does not send an empty credential.
  */
@@ -47,12 +47,13 @@ export class CliClientOptionsService {
       ...this.buildEnvironmentLines(context),
       ...listClientFlags(model).flatMap((flag) => this.buildOptionLines(flag, context)),
     ];
-    const usesStrconv = optionLines.some((line) => line.includes('strconv.'));
     const lines = [
       'package cmd',
       '',
       'import (',
-      ...(usesStrconv ? ['\t"strconv"', ''] : []),
+      ...(optionLines.some((line) => line.includes('strconv.')) ? ['\t"strconv"'] : []),
+      '\t"strings"',
+      '',
       ...toImportLines([
         { name: null, path: `${identity.sdkModulePath}/option` },
         { name: null, path: 'github.com/urfave/cli/v3' },
@@ -65,6 +66,8 @@ export class CliClientOptionsService {
       '// sendsStainlessHeaders is whether each request names the command that made it, in X-Stainless headers.',
       `const sendsStainlessHeaders = ${String(!model.client.isStainlessHeadersOmitted)}`,
       '',
+      ...this.buildFlagNameLines(context),
+      '',
       '// listClientOptions returns the SDK options that the global flags, or their environment variables, set.',
       'func listClientOptions(root *cli.Command) []option.RequestOption {',
       '\tvar options []option.RequestOption',
@@ -73,6 +76,30 @@ export class CliClientOptionsService {
       '}',
     ];
     return { path: 'pkg/cmd/clientoptions.go', content: `${header}${lines.join('\n')}\n` };
+  }
+
+  /**
+   * What a user types for each option of the Go SDK, whose errors name its own functions: "set option.WithAPIKey"
+   * means nothing in a shell (M10 task 825). A longer name comes first, as one may start with another.
+   */
+  private buildFlagNameLines({ model, namingContext }: ICliWriteContext): string[] {
+    const names = listClientFlags(model).map(({ flagName, option }) => ({
+      functionName: `option.${this.goNamingService.toOptionFunctionName(option, namingContext)}`,
+      typedName:
+        option.environmentVariable === null
+          ? `--${flagName}`
+          : `--${flagName} (or ${option.environmentVariable})`,
+    }));
+    names.sort((first, second) => second.functionName.length - first.functionName.length);
+    return [
+      "// clientFlagNames replaces the Go SDK's options in its errors with the flags that set them.",
+      'var clientFlagNames = strings.NewReplacer(',
+      ...names.map(
+        ({ functionName, typedName }) =>
+          `\t${toGoStringLiteral(functionName)}, ${toGoStringLiteral(typedName)},`,
+      ),
+      ')',
+    ];
   }
 
   /** The option of the environment `--environment` names; nothing for a client with one environment. */

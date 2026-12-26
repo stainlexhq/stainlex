@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { GoSurface } from '@stainlex/target-go/naming';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import { type IOutputFile, isScriptOutput } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../../python/test/fixture-model.js';
@@ -111,6 +111,17 @@ describe('CliWriter (M10 task 816)', () => {
       'vet ./...',
       'test ./...',
     ]);
+  });
+
+  it('lets a build go over the program of scripts/build, under both its names (R-L)', () => {
+    const { cliWriter } = createCliModule(new ModelNamingService());
+    const scriptOutputs = cliWriter.listScriptOutputs(model);
+
+    expect(
+      ['petstore', 'petstore.exe', '.stdy.log', 'cmd/petstore/custom.go'].map((path) =>
+        isScriptOutput(path, scriptOutputs),
+      ),
+    ).toEqual([true, true, true, false]);
   });
 
   it('is byte-identical across two runs, with LF line ends only', async () => {

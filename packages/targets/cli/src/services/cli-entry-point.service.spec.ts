@@ -67,14 +67,11 @@ describe('CliEntryPointService (M10 task 805)', () => {
     );
   });
 
-  it('reads an API error’s body as each Go surface gives it', () => {
-    const v1 = service.buildMainFile(buildCliWriteContext(model)).content;
-    const v2 = service.buildMainFile(
-      buildCliWriteContext(withGoTarget({ enableV2: true })),
-    ).content;
+  it('reads an API error’s body from its response, not from what the SDK read of it (CB-1)', () => {
+    const { content } = service.buildMainFile(buildCliWriteContext(model));
 
-    expect(v1).toContain('body := apiErr.JSON.RawJSON()');
-    expect(v2).toContain('body := apiErr.RawJSON()');
+    expect(content).toContain('body, err := io.ReadAll(apiErr.Response.Body)');
+    expect(content).not.toContain('RawJSON');
   });
 
   it('sorts its imports as gofmt does, wherever the module paths fall', () => {

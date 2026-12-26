@@ -1,0 +1,49 @@
+fixture: client-core-static
+description: "F12 contracts 2, 3 and 6: cards.export's default_request_options timeout 2000 ends each of the client's 3 attempts against a 3 s delay, each sends x-stainless-timeout 2, and the call ends in the timeout error."
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/export
+    responses:
+      - { action: delayHeaders, status: 200, delayMs: 3000, body: { id: e1 } }
+      - { action: delayHeaders, status: 200, delayMs: 3000, body: { id: e1 } }
+      - { action: delayHeaders, status: 200, delayMs: 3000, body: { id: e1 } }
+calls: [{ target: cards.export, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
+    - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
+    - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
+  outcomes: [{ error: { kind: timeout } }]
+divergences:
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go ends the call at the first attempt that times out (`send` in runtime/common/internal/requestconfig),
+    # against F12 contracts 3 and 6. Found by this scenario on 2026-12-26 and not ruled on yet: whether
+    # Stainless's Go SDKs do the same is UNCONFIRMED. The CLI does as its Go SDK does.
+    expect:
+      requests:
+        - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
+      outcomes: [{ error: { kind: timeout } }]
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python sends the read timeout as x-stainless-read-timeout, and no x-stainless-timeout
+    # (O _base_client.py:452-457@b90fe1f), as in f12-acceptance-6.
+    expect:
+      requests:
+        - {
+            method: GET,
+            path: /cards/export,
+            headers: { x-stainless-read-timeout: { equals: '2' } },
+          }
+        - {
+            method: GET,
+            path: /cards/export,
+            headers: { x-stainless-read-timeout: { equals: '2' } },
+          }
+        - {
+            method: GET,
+            path: /cards/export,
+            headers: { x-stainless-read-timeout: { equals: '2' } },
+          }
+      outcomes: [{ error: { kind: timeout } }]

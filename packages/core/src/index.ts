@@ -21,6 +21,7 @@ export { LintFixConfigIoException } from './exceptions/lint-fix-config-io.except
 export { LintFixNotConvergingException } from './exceptions/lint-fix-not-converging.exception.js';
 export { LintFixTargetNotConfigException } from './exceptions/lint-fix-target-not-config.exception.js';
 export { ReleaseRepositoryUrlException } from './exceptions/release-repository-url.exception.js';
+export { DependencyOutputMissingException } from './exceptions/dependency-output-missing.exception.js';
 export { MissingOutputPathException } from './exceptions/missing-output-path.exception.js';
 export { MissingTargetWriterException } from './exceptions/missing-target-writer.exception.js';
 export { TargetSelectionInvalidException } from './exceptions/target-selection-invalid.exception.js';
