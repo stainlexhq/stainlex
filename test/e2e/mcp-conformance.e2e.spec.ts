@@ -15,7 +15,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
-  offlineInstallEnvironment,
+  frozenInstallEnvironment,
   repositoryRoot,
   resolveSuiteScratchRoot,
 } from './e2e-support.js';
@@ -159,7 +159,7 @@ function stageRealApis(): string {
 describe.skipIf(isMcpInstallSkipped)('the conformance of the generated MCP server (F31)', () => {
   beforeAll(() => {
     rmSync(scratchRoot, { recursive: true, force: true });
-    for (const [name, value] of Object.entries(offlineInstallEnvironment)) {
+    for (const [name, value] of Object.entries(frozenInstallEnvironment)) {
       vi.stubEnv(name, value);
     }
   });
