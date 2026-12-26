@@ -119,8 +119,9 @@ export class CliConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * `go -C cli build -modfile=../cli.go.mod -o ../build/cli ./cmd/...`, which holds the CLI's one program, then
-   * `go -C conformance build -o ../build/driver .`, in the fixture root.
+   * `go -C cli build -trimpath -modfile=../cli.go.mod -o ../build/cli ./cmd/...`, which holds the CLI's one
+   * program, then `go -C conformance build -trimpath -o ../build/driver .`, in the fixture root. Each run has a
+   * fixture root of its own, and `-trimpath` keeps its path out of the build cache's keys.
    */
   prepareCommands(): readonly IConformancePrepareCommand[] {
     const env: IToolEnvironmentVariable[] = [
@@ -135,6 +136,7 @@ export class CliConformanceDriver implements IConformanceDriver {
           '-C',
           cliSdkDirectoryName,
           'build',
+          '-trimpath',
           `-modfile=../${cliBuildModfileName}`,
           '-o',
           `../build/${cliBuiltBinaryName}`,
@@ -145,7 +147,15 @@ export class CliConformanceDriver implements IConformanceDriver {
       {
         command: 'go',
         toolchain: ToolchainKind.go,
-        args: ['-C', 'conformance', 'build', '-o', `../build/${cliDriverBinaryName}`, '.'],
+        args: [
+          '-C',
+          'conformance',
+          'build',
+          '-trimpath',
+          '-o',
+          `../build/${cliDriverBinaryName}`,
+          '.',
+        ],
         env,
       },
     ];

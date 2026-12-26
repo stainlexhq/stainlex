@@ -119,3 +119,10 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
     'We take backwards-compatibility seriously and work hard to ensure you can rely on a smooth upgrade experience.',
   ],
 };
+
+/**
+ * What the Middleware section adds for an API with client credentials (F18 contract 7): a credential that a
+ * middleware sets on every request would replace the token request's own, and go to the token host.
+ */
+export const goTokenMiddlewareWarning =
+  'The middleware also sees the request for an OAuth2 token, which may go to another host: compare\n`req.URL.Host` before adding a credential.';

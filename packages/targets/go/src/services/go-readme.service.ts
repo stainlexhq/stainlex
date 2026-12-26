@@ -6,10 +6,14 @@ import {
   goReadmeExampleSections,
   goUsageSentence,
 } from '../constants/go-readme-example.constant.js';
-import { goSharedReadmeText } from '../constants/go-shared-readme-text.constant.js';
+import {
+  goSharedReadmeText,
+  goTokenMiddlewareWarning,
+} from '../constants/go-shared-readme-text.constant.js';
 import { goV1ReadmeText } from '../constants/go-v1-readme-text.constant.js';
 import { goV2ReadmeText } from '../constants/go-v2-readme-text.constant.js';
 import { derivedModuleHost } from '../constants/go-target.constant.js';
+import { isTokenScheme } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -131,8 +135,8 @@ export class GoReadmeService {
 
   /**
    * Writes a section whose text holds more than the module's names: the introduction, the
-   * installation, the requirements, the usage and the versioning, whose feedback link names the
-   * repository.
+   * installation, the requirements, the usage, the middleware and the versioning, whose feedback link
+   * names the repository.
    *
    * @param kind - a kind of the plan.
    * @param model - the SDK model.
@@ -159,6 +163,7 @@ export class GoReadmeService {
       [ReadmeSectionKind.requirements]: () =>
         `## Requirements\n\nThis library requires Go ${goVersion}+.`,
       [ReadmeSectionKind.usage]: () => `## Usage\n\n${goUsageSentence}`,
+      [ReadmeSectionKind.middleware]: () => this.buildMiddleware(model, identity),
       [ReadmeSectionKind.versioning]: () => this.buildVersioning(identity),
     };
     return dynamicSections[kind]?.();
@@ -184,6 +189,21 @@ export class GoReadmeService {
       `<a href="${goDocumentationHost}/${modulePath}"><img src="${goDocumentationHost}/badge/${modulePath}.svg" alt="Go Reference"></a>`,
       `The ${libraryName} library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
     ].join('\n\n');
+  }
+
+  /**
+   * Writes the Middleware section, with a warning when the API has client credentials.
+   *
+   * @param model - the SDK model, whose security schemes say whether the SDK fetches a token.
+   * @param identity - the module's identity.
+   * @returns the section.
+   */
+  private buildMiddleware(model: ISdkModel, identity: IGoModuleIdentity): string {
+    const lines = goSharedReadmeText[ReadmeSectionKind.middleware] ?? [];
+    const text = this.fillPlaceholders(lines.join('\n'), identity);
+    return model.client.securitySchemes.some((scheme) => isTokenScheme(scheme))
+      ? `${text}\n\n${goTokenMiddlewareWarning}`
+      : text;
   }
 
   /**

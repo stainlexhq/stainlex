@@ -40,6 +40,9 @@ function jsonLinesHandler(
 
 const runtimeTestsDirectory = fileURLToPath(new URL('../../runtime/tests/', import.meta.url));
 
+/** What the logs of the four targets show of a secret, which `test_logs.py` reads. */
+const logSecretCasesPath = join(repositoryRoot, 'test/fixtures/log-secrets/cases.json');
+
 /** The runtime's stand-in for the package name, which its tests import. */
 const packageNamePlaceholder = /_stainlex_pkg/g;
 
@@ -146,6 +149,9 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
           .replace(environmentVariablePrefixPlaceholder, skeletonEnvironmentVariablePrefix),
       })),
     );
+    writeFiles(sdkDirectory, [
+      { path: 'tests/log-secrets.json', content: readFileSync(logSecretCasesPath, 'utf8') },
+    ]);
     pythons = new Map([
       [2, await installPython(root, 2)],
       [1, await installPython(root, 1)],

@@ -15,6 +15,7 @@ describe('resolveNamedJsonMediaType (R-F)', () => {
   it.each([
     ['application/vnd.api+json', 'application/vnd.api+json'],
     ['application/merge-patch+json; charset=utf-8', 'application/merge-patch+json; charset=utf-8'],
+    ['application/*+json', null],
     ['application/json', null],
     ['Application/JSON; charset=utf-8', null],
     ['multipart/form-data', null],
