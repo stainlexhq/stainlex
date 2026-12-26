@@ -1,5 +1,6 @@
 import type { ClientShapeService } from '../services/client-shape.service.js';
 import type { EndpointTestFileService } from '../services/endpoint-test-file.service.js';
+import type { McpShapeFinderService } from '../services/mcp-shape-finder.service.js';
 import type { MethodOwnedTypeService } from '../services/method-owned-type.service.js';
 import type { MethodShapeService } from '../services/method-shape.service.js';
 import type { MethodTypeDeclarationService } from '../services/method-type-declaration.service.js';
@@ -47,4 +48,6 @@ export interface IUnwritableShapeFinderParts {
   typePositionService: TypePositionService;
   /** Lists the TypeScript naming overrides TypeScript refuses (F7). */
   namingOverrideShapeService: NamingOverrideShapeService;
+  /** Lists what the generated MCP server cannot be written with (F31, M9 task 760). */
+  mcpShapeFinderService: McpShapeFinderService;
 }

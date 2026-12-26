@@ -17,6 +17,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
+import { nothingLeftOut } from '../constants/nothing-left-out.constant.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { IPreparedTarget } from '../interfaces/i-prepared-target.js';
@@ -155,7 +156,7 @@ export class TargetBuildService {
     if (isSkippingUnsupported) {
       return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
     }
-    return { writtenModel: model, inspection, skippedMembers: [], readmeFallbacks: [] };
+    return { writtenModel: model, inspection, ...nothingLeftOut };
   }
 
   /**
@@ -180,6 +181,9 @@ export class TargetBuildService {
     const findings = [
       ...outcome.skippedMembers.map((skippedMember) =>
         targetFindingMapperService.toSkippedMemberDiagnostic(skippedMember, sources),
+      ),
+      ...outcome.mcpHiddenMembers.map((hiddenMember) =>
+        targetFindingMapperService.toMcpHiddenMemberDiagnostic(hiddenMember, sources),
       ),
       ...targetFindingMapperService.toReadmeFallbackDiagnostics(outcome.readmeFallbacks, sources),
       ...shapes.map((shape) =>

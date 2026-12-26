@@ -21,6 +21,7 @@ import { ClientShapeService } from './services/client-shape.service.js';
 import type { ComposedTypeService } from './services/composed-type.service.js';
 import { CredentialReferenceService } from './services/credential-reference.service.js';
 import { FileHeaderService } from './services/file-header.service.js';
+import { McpShapeFinderService } from './services/mcp-shape-finder.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
@@ -366,5 +367,6 @@ function createUnwritableShapeFinderService(
     ),
     typeShapeService,
     namingOverrideShapeService: new NamingOverrideShapeService(),
+    mcpShapeFinderService: new McpShapeFinderService(resourceLayoutService),
   });
 }

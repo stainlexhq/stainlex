@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ITargetInspection, ITargetWriter, IUnwritableShape } from '@stainlex/writer-kit';
 
+import { nothingLeftOut } from '../constants/nothing-left-out.constant.js';
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IMemberSkips } from '../interfaces/i-member-skips.js';
 import type { IRefusedMember } from '../interfaces/i-refused-member.js';
@@ -54,7 +55,12 @@ export class UnsupportedSkipService {
     firstInspection: ITargetInspection,
   ): ITargetSkipOutcome {
     const { skippedMemberCascadeService } = this;
-    const skips: IMemberSkips = { target: writer.target, skippedMembers: [], droppedSchemes: [] };
+    const skips: IMemberSkips = {
+      target: writer.target,
+      skippedMembers: [],
+      mcpHiddenMembers: [],
+      droppedSchemes: [],
+    };
     const seenShapes: IUnwritableShape[] = [];
     let writtenModel = model;
     let inspection = firstInspection;
@@ -65,8 +71,7 @@ export class UnsupportedSkipService {
         return {
           writtenModel: model,
           inspection: { ...firstInspection, shapes: seenShapes },
-          skippedMembers: [],
-          readmeFallbacks: [],
+          ...nothingLeftOut,
         };
       }
       skippedMemberCascadeService.closeOverModelUses(model, skips);
@@ -81,6 +86,9 @@ export class UnsupportedSkipService {
       writtenModel: { ...writtenModel, readmeExamples },
       inspection,
       skippedMembers: skips.skippedMembers,
+      mcpHiddenMembers: skips.mcpHiddenMembers.filter(
+        ({ name }) => !skips.skippedMembers.some((skipped) => skipped.name === name),
+      ),
       readmeFallbacks: fallbacks,
     };
   }
@@ -105,18 +113,24 @@ export class UnsupportedSkipService {
     if (members.includes(null)) {
       return false;
     }
-    const skipCount = skips.skippedMembers.length + skips.droppedSchemes.length;
+    const skipCount = this.countSkips(skips);
     shapes.forEach((shape, index) => {
       const member = members[index];
       if (member !== null && member !== undefined) {
         this.addMemberSkip(shape, member, model, skips);
       }
     });
-    return skips.skippedMembers.length + skips.droppedSchemes.length > skipCount;
+    return this.countSkips(skips) > skipCount;
+  }
+
+  /** Counts what the skips leave out, to see whether a pass added any. */
+  private countSkips({ skippedMembers, mcpHiddenMembers, droppedSchemes }: IMemberSkips): number {
+    return skippedMembers.length + mcpHiddenMembers.length + droppedSchemes.length;
   }
 
   /**
-   * Skips one refused member, once: a method or model itself; a pagination scheme dropped, with each
+   * Skips one refused member, once: a method or model itself, or, for a refusal of the generated MCP
+   * server alone, the method there; a pagination scheme dropped, with each
    * method the target writes that uses it.
    */
   private addMemberSkip(
@@ -130,11 +144,14 @@ export class UnsupportedSkipService {
       this.dropScheme(refusal, member.name, model, skips);
       return;
     }
-    const isSkipped = skips.skippedMembers.some(
+    // A refusal of the MCP server alone leaves the method out of the server, and the SDK keeps it (F31).
+    const members =
+      refusal.mcpServerAdvice === undefined ? skips.skippedMembers : skips.mcpHiddenMembers;
+    const isSkipped = members.some(
       (skipped) => skipped.kind === kind && skipped.name === member.name,
     );
     if (!isSkipped) {
-      skips.skippedMembers.push({
+      members.push({
         ...member,
         kind,
         target: skips.target,

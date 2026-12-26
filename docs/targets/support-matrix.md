@@ -355,7 +355,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## typescript: shapes not written yet
 
-42 shapes are refused, in 42 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+44 shapes are refused, in 44 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `typescript`: Alias cycle
 
@@ -608,3 +608,10 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | Row | Not supported | Evidence |
 |---|---|---|
 | `kind.webhookKeyOptionType` | a webhook key option must be a string | A mistake in the spec or settings, not an SDK shape |
+
+### `typescript`: MCP server (TypeScript option)
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `mcpServer.mcpCredentialWithoutEnvironmentVariable` | no environment variable can fill a credential | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpToolNameCollision` | another method already has its tool name | A mistake in the spec or settings, not an SDK shape |

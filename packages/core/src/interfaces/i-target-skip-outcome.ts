@@ -17,6 +17,11 @@ export interface ITargetSkipOutcome {
   inspection: ITargetInspection;
   /** The methods and models left out, in the order they were found; none for a blocked target. */
   skippedMembers: readonly ISkippedMember[];
+  /**
+   * The methods left out of the generated MCP server that the SDK keeps (F31, M9 task 760), in the order they were
+   * found; none for a blocked target.
+   */
+  mcpHiddenMembers: readonly ISkippedMember[];
   /** The README examples moved off a skipped method, one per skipped method; none for a blocked target. */
   readmeFallbacks: readonly IReadmeExampleFallback[];
 }

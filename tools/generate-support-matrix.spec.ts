@@ -193,6 +193,20 @@ describe('generate-support-matrix', () => {
     }
   });
 
+  it("groups the refusals of the MCP server option under the option's own heading", async () => {
+    const page = await readFile(
+      join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),
+      'utf8',
+    );
+    const [, group = ''] = page.split('### `typescript`: MCP server (TypeScript option)\n');
+
+    expect(group.split('\n#', 1)[0]?.match(/^\| `[^`]+`/gmu)).toEqual([
+      '| `mcpServer.mcpCredentialWithoutEnvironmentVariable`',
+      '| `mcpServer.mcpToolNameCollision`',
+    ]);
+    expect(page).not.toContain('kind.mcp');
+  });
+
   it('lists the docs rows in the support matrix', async () => {
     const page = await readFile(
       join(repositoryRoot, 'docs', 'targets', 'support-matrix.md'),

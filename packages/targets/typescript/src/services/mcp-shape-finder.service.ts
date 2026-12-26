@@ -1,0 +1,98 @@
+import type { IClientModel, IMethodModel, ISdkModel } from '@stainlex/sdk-model';
+import { type IUnwritableShape, toRowShape } from '@stainlex/writer-kit';
+
+import { typeScriptMcpRefusalRows } from '../constants/typescript-mcp-refusal-rows.constant.js';
+import type { IMcpNamedTool } from '../interfaces/i-mcp-named-tool.js';
+import type { ResourceLayoutService } from './resource-layout.service.js';
+
+/**
+ * Finds what the generated MCP server cannot be written with although the SDK can (F31, M9 task 760).
+ *
+ * @remarks
+ * An SDK without `mcp_server` is never judged. Only a `tool_name` the config sets is compared: what Stainless derives
+ * for a method that sets none is UNCONFIRMED (`wiki/03-stainless-reference/targets/mcp.md`), and a derived name
+ * nothing shows to a user must not stop a build.
+ */
+export class McpShapeFinderService {
+  /**
+   * @param resourceLayoutService - lists the resources and methods the SDK has.
+   */
+  constructor(private readonly resourceLayoutService: ResourceLayoutService) {}
+
+  /**
+   * Lists the shapes.
+   *
+   * @param model - the SDK model, as the TypeScript writer writes it.
+   * @returns one shape per credential option no environment variable can fill, then one per exposed method whose tool
+   *   name an earlier one has, each in the SDK's order; none without `mcp_server`.
+   */
+  listShapes(model: ISdkModel): readonly IUnwritableShape[] {
+    return (model.typescriptTarget?.mcpServer ?? null) === null
+      ? []
+      : [...this.listCredentialShapes(model.client), ...this.listToolNameShapes(model)];
+  }
+
+  /** Refuses each credential that neither a variable nor a default can fill. */
+  private listCredentialShapes(client: IClientModel): IUnwritableShape[] {
+    return client.options
+      .filter(
+        ({ credentialRole, defaultValue, environmentVariable }) =>
+          credentialRole !== null && environmentVariable === null && defaultValue === null,
+      )
+      .map(({ name }) => {
+        const configKeyPath = `client_settings.opts.${name}`;
+        const variable = `${client.environmentVariablePrefix}_${name.toUpperCase()}`;
+        return toRowShape(typeScriptMcpRefusalRows.mcpCredentialWithoutEnvironmentVariable, {
+          description: `client option ${name}: a credential with no environment variable`,
+          specPointer: null,
+          configKeyPath,
+          userDetail: name,
+          mcpServerAdvice: `Add \`read_env: ${variable}\` to \`${configKeyPath}\``,
+        });
+      });
+  }
+
+  /** Refuses each tool whose name an earlier one has, so that leaving it out keeps the first. */
+  private listToolNameShapes(model: ISdkModel): IUnwritableShape[] {
+    const tools = this.listNamedTools(model);
+    return tools.flatMap(({ configKeyPath, name, toolName }, index) => {
+      const first = tools.findIndex((tool) => tool.toolName === toolName);
+      const holder = tools[first];
+      return first === index || holder === undefined
+        ? []
+        : [
+            toRowShape(typeScriptMcpRefusalRows.mcpToolNameCollision, {
+              description: `method ${name}: its tool name ${toolName} is also the tool name of ${holder.name}`,
+              specPointer: null,
+              configKeyPath,
+              subject: name,
+              userDetail: toolName,
+              mcpServerAdvice: `\`${holder.name}\` has that name too: set \`mcp: { tool_name: <another name> }\` on one of the two`,
+            }),
+          ];
+    });
+  }
+
+  /** Lists the exposed methods that set a tool name, the client's own first, then each resource's. */
+  private listNamedTools(model: ISdkModel): IMcpNamedTool[] {
+    return [
+      ...this.toNamedTools(model.client.methods, []),
+      ...this.resourceLayoutService
+        .listWrittenResources(model)
+        .flatMap(({ names, resource }) => this.toNamedTools(resource.methods, names)),
+    ];
+  }
+
+  private toNamedTools(
+    methods: readonly IMethodModel[],
+    resourceNames: readonly string[],
+  ): IMcpNamedTool[] {
+    return this.resourceLayoutService
+      .listWrittenMethods(methods)
+      .flatMap(({ configKeyPath, mcp, name }) =>
+        mcp.isExposed && mcp.toolName !== null
+          ? [{ configKeyPath, name: [...resourceNames, name].join('.'), toolName: mcp.toolName }]
+          : [],
+      );
+  }
+}

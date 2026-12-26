@@ -44,4 +44,10 @@ export interface IUnwritableShape {
    * gives it (task 1312). With `subject`, core words the finding's message from it.
    */
   userPhrase?: string;
+  /**
+   * How to change the config, in the user's words, as one sentence without its full stop. Set only on a shape that
+   * stops the generated MCP server and not the SDK (F31, M9 task 760): the finding then speaks of the server, and
+   * `--skip-unsupported` leaves the method out of the server alone, as `mcp: false` would.
+   */
+  mcpServerAdvice?: string;
 }

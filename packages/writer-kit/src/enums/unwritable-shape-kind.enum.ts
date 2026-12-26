@@ -189,4 +189,14 @@ export enum UnwritableShapeKind {
    * re-owns. Unconfirmed name.
    */
   notYetWritten = 'notYetWritten',
+  /**
+   * Two methods the generated MCP server exposes whose `mcp.tool_name` is the same (F31, M9 task 760). It stops
+   * the server, not the SDK (`IUnwritableShape.mcpServerAdvice`).
+   */
+  mcpToolNameCollision = 'mcpToolNameCollision',
+  /**
+   * A credential option with neither a `read_env` nor a default, for an SDK with an MCP server (F31, M9 task 760):
+   * the server over stdio and its bundle take credentials from environment variables alone.
+   */
+  mcpCredentialWithoutEnvironmentVariable = 'mcpCredentialWithoutEnvironmentVariable',
 }
