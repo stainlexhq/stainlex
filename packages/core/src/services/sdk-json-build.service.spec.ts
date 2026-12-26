@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createArtefactsModule } from '@stainlex/artefacts';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import { SpecPointerService } from '@stainlex/openapi';
 import { createSdkJsonModule, type ISdkJsonSnippetSource } from '@stainlex/sdk-json';
 import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
@@ -102,8 +107,10 @@ function buildRequest(
   model: ISdkModel,
   selected: readonly IWriterArtefacts[],
   resolvedTargets: string[] = [],
+  collector = new DiagnosticCollector(diagnosticCatalogue),
 ): ISdkJsonBuildRequest {
   return {
+    collector,
     model,
     selectedTargets: selected,
     configuredTargets,
@@ -124,6 +131,62 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     expect(sdkJson?.docs.languages).toEqual(['typescript', 'python', 'http']);
     expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript', 'python']);
     expect(sdkJson?.readme.typescript).toContain('npm install acme');
+  });
+
+  it('reports the samples a language has none of, once per cause, and none in a build with no samples (R-N)', () => {
+    const refused = {
+      code: 'Test/ValueOmitted',
+      specPointer: null,
+      description: 'method pets.create: the snippet is not written, because tag is a union',
+      cause: 'a required value is a union',
+    };
+    const render = vi
+      .spyOn(pythonModule.codeSnippetService, 'renderMethodSnippets')
+      .mockReturnValue({
+        language: 'python',
+        defaultSnippet: null,
+        customSnippets: [],
+        warnings: [refused, { ...refused, description: 'the same, for another field' }],
+      });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    sdkJsonBuildService.buildIfNeeded(buildRequest(plainModel, configuredTargets, [], collector));
+    expect(collector.list()).toEqual([]);
+
+    sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, configuredTargets, [], collector));
+    const { length: methodCount } = render.mock.calls;
+    render.mockRestore();
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Docs/CodeSamplesNotWritten',
+        severity: DiagnosticSeverity.note,
+        target: 'python',
+        message: `${String(methodCount)} of ${String(methodCount)} methods have no python code sample, because a required value is a union.`,
+        detail: expect.stringContaining('accounts.retrieve, ') as string,
+      }),
+    ]);
+  });
+
+  it('reports the curl and PowerShell samples left out too, with the same code (R-N)', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const model = { ...mcpModel, client: { ...mcpModel.client, environments: [] } };
+
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(model, configuredTargets, [], collector),
+    );
+
+    expect(sdkJson?.snippets['http.curl']).toEqual({});
+    expect(
+      collector
+        .list()
+        .filter(({ target }) => target === null)
+        .map(({ code, message }) => `${code}: ${message.replace(/^\d+ of \d+/u, 'N of N')}`),
+    ).toEqual(
+      ['curl', 'PowerShell'].map(
+        (form) =>
+          `Docs/CodeSamplesNotWritten: N of N methods have no ${form} code sample, because the config names no environment to send it to.`,
+      ),
+    );
   });
 
   it('builds the same SDKJSON whichever target is selected', () => {

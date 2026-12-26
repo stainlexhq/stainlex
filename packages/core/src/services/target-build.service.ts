@@ -33,8 +33,8 @@ import { reportFailedDependency } from './failed-dependency.function.js';
 import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
 import { ScaffoldReportService } from './scaffold-report.service.js';
+import { toTestsSkippedDiagnostic } from './tests-skipped-diagnostic.function.js';
 import { TargetCommitService } from './target-commit.service.js';
-import { reportTestsSkipped } from './tests-skipped-note.function.js';
 import { toTargetsOutcome } from './targets-outcome.function.js';
 import { toWrittenTarget } from './written-target.function.js';
 
@@ -257,6 +257,7 @@ export class TargetBuildService {
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
       const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        collector,
         model: inputs.model,
         selectedTargets,
         configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
@@ -345,7 +346,8 @@ export class TargetBuildService {
       return { target, writtenTarget: null, isFailed };
     }
     if (!isFailed && inputs.isTestStepSkipped) {
-      reportTestsSkipped(target, collector);
+      // Raised only after the commit, so a target that fails to commit leaves no Note (F04, F42).
+      collector.add(toTestsSkippedDiagnostic(target));
     }
     const writtenTarget = toWrittenTarget(
       selectedTarget,

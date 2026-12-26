@@ -31,7 +31,9 @@ describe('buildLlmsTxt', () => {
     expect(text).toContain('- [TypeScript](/docs/api/typescript/index.md)');
     expect(text).toContain('- [Python](/docs/api/python/index.md)');
     expect(text).not.toContain('Available languages');
-    expect(text).toMatch(/- \[Python\]\([^)]*\)\n\n#+ [^\n]+\n\n- \[pets\]/u);
+    expect(text).toMatch(
+      /- \[Python\]\([^)]*\)\n\n#+ [^\n]+\n\n- \[Overview\]\(\/docs\/api\/index\.md\)\n- \[pets\]/u,
+    );
   });
 
   it('writes absolute links when site is set and a Base URL line otherwise', () => {

@@ -1,0 +1,173 @@
+import { type TestValue, TestValueKind } from '@stainlex/writer-kit';
+
+import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
+import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
+import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { goTestScalarTypes, isOfGoTestType } from './go-test-literal.constant.js';
+
+/** A Go expression, or why a value has none. */
+export type GoSampleText = string | IGoTestOmission;
+
+/** The Go types an unknown JSON value is held as: v2's `any` and v1's `interface{}`. */
+export const goUnknownTypes: ReadonlySet<string> = new Set(['any', 'interface{}']);
+
+/** What precedes a list's items in a Go type. */
+export const goListPrefix = '[]';
+
+/** What precedes a map's values in a Go type. */
+export const goMapPrefix = 'map[string]';
+
+/** Writes a scalar as an untyped Go constant. */
+const toPlainLiteral = (value: string | number | boolean): string =>
+  typeof value === 'string' ? toGoStringLiteral(value) : String(value);
+
+/**
+ * Leaves a field's value out of a sample.
+ *
+ * @param field - the field.
+ * @param reason - what the value is, worded to follow `is`.
+ * @returns the omission.
+ */
+export const omitSampleValue = ({ wireName }: IGoSampleField, reason: string): IGoTestOmission => ({
+  wireName,
+  reason,
+});
+
+/**
+ * Leaves out a value whose Go type the sample writer has no literal for.
+ *
+ * @param field - the field.
+ * @param goType - its Go type.
+ * @returns the omission.
+ */
+export const omitUnwrittenType = (field: IGoSampleField, goType: string): IGoTestOmission =>
+  omitSampleValue(field, `a ${goType}, which the Go sample writer does not write`);
+
+/**
+ * Leaves out a value that is not of its field's Go type.
+ *
+ * @param field - the field.
+ * @param goType - its Go type.
+ * @returns the omission.
+ */
+export const omitMismatch = (field: IGoSampleField, goType: string): IGoTestOmission =>
+  omitSampleValue(field, `a value the sample has none of type ${goType} for`);
+
+/**
+ * Reads a value as a scalar of a Go type.
+ *
+ * @param field - the field.
+ * @param value - its value, not an ambiguous one.
+ * @param goType - a type of `goTestScalarTypes`.
+ * @returns the scalar, or why it is none.
+ */
+export const readSampleScalar = (
+  field: IGoSampleField,
+  value: TestValue,
+  goType: string,
+): string | number | boolean | IGoTestOmission => {
+  if (value.kind === TestValueKind.omitted) {
+    return omitSampleValue(field, value.reason);
+  }
+  const scalar = value.kind === TestValueKind.scalar ? value.value : null;
+  return isOfGoTestType(scalar, goType) ? scalar : omitMismatch(field, goType);
+};
+
+/**
+ * Writes a value as a bare scalar of a Go type.
+ *
+ * @param field - the field.
+ * @param value - its value.
+ * @param goType - a type of `goTestScalarTypes`.
+ * @returns the literal, or why there is none.
+ */
+export const writeSampleScalar = (
+  field: IGoSampleField,
+  value: TestValue,
+  goType: string,
+): GoSampleText => {
+  const scalar = readSampleScalar(field, value, goType);
+  return typeof scalar === 'object' ? scalar : toPlainLiteral(scalar);
+};
+
+/**
+ * Writes a map entry: its quoted key, then its value.
+ *
+ * @param key - the key.
+ * @param text - the value's text.
+ * @returns the entry, or the value's omission.
+ */
+export const toMapEntry = (key: string, text: GoSampleText): GoSampleText =>
+  typeof text === 'string' ? `${toGoStringLiteral(key)}: ${text}` : text;
+
+/**
+ * Joins a list's or a map's elements into its literal.
+ *
+ * @param typeName - the literal's type.
+ * @param parts - the elements.
+ * @returns the literal, or the first omission among the elements.
+ */
+export const joinSampleLiteral = (
+  typeName: string,
+  parts: readonly GoSampleText[],
+): GoSampleText => {
+  const texts: string[] = [];
+  for (const part of parts) {
+    if (typeof part !== 'string') {
+      return part;
+    }
+    texts.push(part);
+  }
+  return `${typeName}{${texts.join(', ')}}`;
+};
+
+/**
+ * Names a type from outside the SDK's package: `[]Pet` is `[]acme.Pet`, and `shared.Pet` stays.
+ *
+ * @param goType - the type as the SDK's package names it.
+ * @param context - the SDK, whose package it is.
+ * @returns the type as a sample names it.
+ */
+export const qualifySampleType = (
+  goType: string,
+  { packageName }: Pick<IGoSdkContext, 'packageName'>,
+): string => {
+  const base = goType.slice(goType.lastIndexOf(']') + 1);
+  const isBuiltIn = goTestScalarTypes.has(base) || goUnknownTypes.has(base);
+  const prefix = goType.slice(0, goType.length - base.length);
+  return isBuiltIn || base.includes('.') ? goType : `${prefix}${packageName}.${base}`;
+};
+
+/**
+ * Writes a JSON value of a field that takes any.
+ *
+ * @param field - the field.
+ * @param value - its value.
+ * @param goType - a type of `goUnknownTypes`.
+ * @returns the expression, or why there is none.
+ */
+export const writeUnknownValue = (
+  field: IGoSampleField,
+  value: TestValue,
+  goType: string,
+): GoSampleText => {
+  const write = (item: TestValue): GoSampleText => writeUnknownValue(field, item, goType);
+  switch (value.kind) {
+    case TestValueKind.scalar:
+      return value.value === null ? 'nil' : toPlainLiteral(value.value);
+    case TestValueKind.list:
+      return joinSampleLiteral(`${goListPrefix}${goType}`, value.items.map(write));
+    case TestValueKind.object:
+      return joinSampleLiteral(
+        `${goMapPrefix}${goType}`,
+        value.entries.map((entry) => toMapEntry(entry.wireName, write(entry.value))),
+      );
+    case TestValueKind.ambiguous:
+      return write(value.value);
+    case TestValueKind.omitted:
+      return omitSampleValue(field, value.reason);
+    case TestValueKind.file:
+      return omitSampleValue(field, 'a file inside a JSON value');
+  }
+};

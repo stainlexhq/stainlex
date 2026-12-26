@@ -12,7 +12,7 @@ export interface ISdkJsonSnippetSource {
   /** The snippet language, the profile's `snippetLanguage`, such as `typescript`. */
   language: string;
   /** The target's snippet renderer. */
-  codeSnippetService: CodeSnippetService;
+  codeSnippetService: Pick<CodeSnippetService, 'renderMethodSnippets'>;
   /** The target's profile: its target name and its optional declaration writer. */
   languageProfile: ILanguageProfile;
   /**

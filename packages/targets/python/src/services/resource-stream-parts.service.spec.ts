@@ -102,7 +102,9 @@ describe('ResourceStreamPartsService: JSON Lines and switch-less streams (M5a ta
       '            cast_to=AsyncJSONLDecoder[BatchResult],\n            stream=True,\n        )\n',
     );
     expect(content).toContain('from .._decoders.jsonl import JSONLDecoder, AsyncJSONLDecoder\n');
-    expect(content).not.toContain('Accept');
+    expect(content).toContain(
+      '        extra_headers = {"Accept": "application/x-jsonl", **(extra_headers or {})}\n',
+    );
     expect(content).toMatchSnapshot('streaming resources/batches.py');
   });
 

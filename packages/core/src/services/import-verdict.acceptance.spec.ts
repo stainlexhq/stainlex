@@ -93,7 +93,7 @@ const cases: readonly IImportVerdictCase[] = [
     errors: [],
   },
   {
-    // The spec holds one operation TypeScript cannot write yet: no import could settle that.
+    // The spec holds one operation TypeScript cannot write yet: true of the spec, and no import could settle it.
     name: 'fern/annotations',
     source: ImportSource.fern,
     prepare: copyProject('fern/annotations'),

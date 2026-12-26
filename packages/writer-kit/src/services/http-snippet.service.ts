@@ -13,9 +13,10 @@ import { buildSnippetUrl, toQueryPrefix } from '../constants/http-snippet-url.co
 import { renderJsonText } from '../constants/json-text.constant.js';
 import { quoteForShell } from '../constants/shell-quote.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
-import type { ICurlCredentials } from '../interfaces/i-curl-credentials.js';
+import { omitHttpSnippet } from '../constants/http-snippet-omission.constant.js';
 import type { ICurlQueryCredential } from '../interfaces/i-curl-query-credential.js';
-import type { ICurlSnippetOutcome } from '../interfaces/i-curl-snippet-outcome.js';
+import type { IHttpSnippetOutcome } from '../interfaces/i-http-snippet-outcome.js';
+import type { IPowerShellRequest } from '../interfaces/i-power-shell-request.js';
 import type { IHttpSnippetValue } from '../interfaces/i-http-snippet-value.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import type { HttpSnippetValueService } from './http-snippet-value.service.js';
@@ -29,6 +30,10 @@ const bodyIndent = '        ';
 
 /** The characters curl reads as a URL glob (`{a,b}`, `[1-3]`), which `-g` turns off. */
 const curlGlobPattern = /[{}[\]]/u;
+
+/** The two forms, as the findings name them. */
+const curlForm = 'curl';
+const powerShellForm = 'PowerShell';
 
 /**
  * Writes one method's HTTP snippets, target-neutral (F36, D173, E-10): curl, for SDKJSON's
@@ -81,31 +86,14 @@ export class HttpSnippetService {
    *
    * @param model - the SDK model.
    * @param located - the method and the resources that reach it.
-   * @returns the snippet, or `null` with no finding when the method is `document: false`, the client
-   *   has no environment, a required value cannot be sent or the body's encoding has no curl form
-   *   here; or `null` with the finding of a credential variable that is not a shell name.
+   * @returns the snippet; or `null` with why (`renderSnippet`), or because a path value or the body has no
+   *   curl form here.
    */
-  renderCurlSnippet(model: ISdkModel, located: ILocatedResourceMethod): ICurlSnippetOutcome {
-    const environment = model.client.environments[0];
-    const { method } = located;
-    if (environment === undefined || !method.isDocumented) {
-      return { snippet: null, warnings: [] };
-    }
-    const { credentials, warnings } = resolveHttpCredentials(model, located);
-    if (warnings.length > 0) {
-      return { snippet: null, warnings };
-    }
-    const values = this.httpSnippetValueService.resolveValues(model, located);
-    const snippet =
-      values === null
-        ? null
-        : this.assembleCurl(
-            environment.baseUrl,
-            method,
-            values,
-            renderCurlCredentials(credentials),
-          );
-    return { snippet, warnings: [] };
+  renderCurlSnippet(model: ISdkModel, located: ILocatedResourceMethod): IHttpSnippetOutcome {
+    return this.renderSnippet(model, located, curlForm, (request) => {
+      const bodyLines = this.renderBody(request.method, request.values);
+      return bodyLines === null ? null : this.assembleCurl(request, bodyLines);
+    });
   }
 
   /**
@@ -114,46 +102,85 @@ export class HttpSnippetService {
    *
    * @param model - the SDK model.
    * @param located - the method and the resources that reach it.
-   * @returns the snippet, LF line ends, no trailing LF; `null` when curl writes none
-   *   (`renderCurlSnippet` says why), or when the request has no PowerShell form
-   *   (`PowerShellSnippetService`).
+   * @returns the snippet, LF line ends, no trailing LF; `null` when it is left out
+   *   (`renderPowerShellSnippet` says why).
    */
   renderPowerShell(model: ISdkModel, located: ILocatedResourceMethod): string | null {
-    const environment = model.client.environments[0];
-    const { method } = located;
-    if (environment === undefined || !method.isDocumented) {
-      return null;
-    }
-    const { credentials, warnings } = resolveHttpCredentials(model, located);
-    const values = this.httpSnippetValueService.resolveValues(model, located);
-    const url = values === null ? null : buildSnippetUrl(environment.baseUrl, method.path, values);
-    return values === null || url === null || warnings.length > 0
-      ? null
-      : this.powerShellSnippetService.render({ method, url, values, credentials });
+    return this.renderPowerShellSnippet(model, located).snippet;
   }
 
   /**
-   * Assembles the snippet from its values and credentials: the URL, the headers and credentials,
-   * then the body.
+   * Writes a method's PowerShell snippet, with the findings that leave it out.
    *
-   * @returns the snippet, or `null` when a path value or the body has no curl form here.
+   * @param model - the SDK model.
+   * @param located - the method and the resources that reach it.
+   * @returns the snippet; or `null` with why (`renderSnippet`), or because the request has no PowerShell
+   *   form (`PowerShellSnippetService`).
    */
-  private assembleCurl(
-    baseUrl: string,
-    method: IMethodModel,
-    values: readonly IHttpSnippetValue[],
-    credentials: ICurlCredentials,
-  ): string | null {
-    const bodyLines = this.renderBody(method, values);
-    const url = buildSnippetUrl(baseUrl, method.path, values);
-    if (bodyLines === null || url === null) {
-      return null;
+  renderPowerShellSnippet(model: ISdkModel, located: ILocatedResourceMethod): IHttpSnippetOutcome {
+    return this.renderSnippet(model, located, powerShellForm, (request) =>
+      this.powerShellSnippetService.render(request),
+    );
+  }
+
+  /**
+   * Gathers a request's URL, values and credentials, and writes it in one form.
+   *
+   * @returns the snippet; `null` with no finding for a `document: false` method; or `null` with why: the
+   *   client has no environment, a credential's variable is not a shell name, a required value cannot be
+   *   sent, or the form cannot write the request.
+   */
+  private renderSnippet(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+    form: string,
+    write: (request: IPowerShellRequest) => string | null,
+  ): IHttpSnippetOutcome {
+    if (!located.method.isDocumented) {
+      return { snippet: null, warnings: [] };
     }
-    const optionLines = [...this.renderHeaderOptions(values), ...credentials.optionLines];
+    const { credentials, warnings } = resolveHttpCredentials(model, located);
+    if (warnings.length > 0) {
+      return { snippet: null, warnings };
+    }
+    const request = this.buildRequest(model, located);
+    if (typeof request === 'string') {
+      return omitHttpSnippet(located, form, request);
+    }
+    const snippet = write({ ...request, credentials });
+    return snippet === null
+      ? omitHttpSnippet(located, form, `the request's body or headers have no ${form} form here`)
+      : { snippet, warnings: [] };
+  }
+
+  /** Gathers a request's URL and values, or says why it cannot be sent. */
+  private buildRequest(
+    model: ISdkModel,
+    located: ILocatedResourceMethod,
+  ): Omit<IPowerShellRequest, 'credentials'> | string {
+    const { method } = located;
+    const [environment] = model.client.environments;
+    if (environment === undefined) {
+      return 'the config names no environment to send it to';
+    }
+    const values = this.httpSnippetValueService.resolveValues(model, located);
+    if (typeof values === 'string') {
+      return values;
+    }
+    const url = buildSnippetUrl(environment.baseUrl, method.path, values);
+    return url === null ? 'a path value is neither text nor a number' : { method, url, values };
+  }
+
+  /** Assembles the snippet: the URL, the headers and credentials, then the body. */
+  private assembleCurl(
+    { url, method, values, credentials }: IPowerShellRequest,
+    bodyLines: readonly string[],
+  ): string {
+    const { optionLines, queryPairs } = renderCurlCredentials(credentials);
     return this.joinOptions(
-      this.quoteUrl(url, credentials.queryPairs),
+      this.quoteUrl(url, queryPairs),
       method,
-      optionLines,
+      [...this.renderHeaderOptions(values), ...optionLines],
       bodyLines,
     );
   }

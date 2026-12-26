@@ -1,5 +1,5 @@
 fixture: json-media-types
-description: 'F19, R-F: a JSON body is sent as the media type its operation names, application/vnd.api+json or application/merge-patch+json, and as application/json only when the spec says so.'
+description: 'F19, R-F: a JSON body is sent as the media type its operation names, application/vnd.api+json or application/merge-patch+json, and as application/json only when the spec says so; a response is asked for by the type its spec names.'
 client: {}
 routes:
   - method: POST
@@ -23,7 +23,10 @@ expect:
   requests:
     - method: POST
       path: /articles
-      headers: { content-type: { equals: application/vnd.api+json }, x-articles: { equals: '1' } }
+      headers:
+        accept: { equals: application/vnd.api+json }
+        content-type: { equals: application/vnd.api+json }
+        x-articles: { equals: '1' }
       body: { json: { title: one } }
     - method: PATCH
       path: /articles/a1

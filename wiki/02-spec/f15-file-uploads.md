@@ -336,4 +336,5 @@ which cover acceptance 1 to 5. Still owed:
 
 **Note, 2026-12-26 (R-K).** Every target asks for a binary response by the media type its spec declares, Go too, which sent
 `application/binary` as its one pin does and got a 406 from a server that checks `Accept`. A Go JSON Lines stream asks for
-the type its spec names as well. A `content` key that is no media type is asked for as `*/*`.
+the type its spec names as well. A `content` key that is no media type is asked for as `*/*`. The same goes for a
+response of another JSON type (`application/scim+json`) in Go and Python, and for Python's JSON Lines streams.

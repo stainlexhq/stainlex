@@ -222,13 +222,24 @@ export async function runJson(
   environment: Readonly<Record<string, string>> = {},
 ): Promise<ICliRun> {
   const outcome = await runCli(cwd, [...args, '--format', 'json'], timeoutMs, environment);
-  const parsed: unknown = JSON.parse(outcome.stdout);
+  return { outcome, result: parseCliReport(outcome.stdout) };
+}
+
+/**
+ * Parses what `--format json` printed, and validates it against `cliResultSchema`.
+ *
+ * @param stdout - the output.
+ * @returns the result.
+ * @throws Error when it is no JSON, or does not fit the schema.
+ */
+export function parseCliReport(stdout: string): IJsonReport {
+  const parsed: unknown = JSON.parse(stdout);
   if (!validateCliResult(parsed)) {
     throw new Error(
       `the result does not fit the result schema: ${ajv.errorsText(validateCliResult.errors)}`,
     );
   }
-  return { outcome, result: parsed };
+  return parsed;
 }
 
 /**
