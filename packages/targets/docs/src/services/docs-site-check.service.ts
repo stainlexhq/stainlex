@@ -13,6 +13,7 @@ import {
 import {
   docsBuiltSitePath,
   docsCheckEnvironment,
+  docsCheckedSummaries,
   docsOfflineEnvironment,
   docsVerifyScriptPath,
 } from '../constants/docs-site-check.constant.js';
@@ -52,7 +53,7 @@ export class DocsSiteCheckService implements IProjectCheck {
   /** {@inheritDoc IProjectCheck.check} */
   async check(context: IProjectCheckContext): Promise<IProjectCheckResult> {
     if (context.isTestStepSkipped) {
-      return this.verify(context, []);
+      return this.verify(context, [], docsCheckedSummaries.samplesOnly);
     }
     const packageManager = await this.docsPackageManagerService.resolve(context);
     if (packageManager === null) {
@@ -65,7 +66,12 @@ export class DocsSiteCheckService implements IProjectCheck {
     const stopped =
       (await this.install(context, packageManager)) ?? (await this.build(context, packageManager));
     return (
-      stopped ?? this.verify(context, [docsBuiltSitePath, `--built-after=${String(startedAt)}`])
+      stopped ??
+      this.verify(
+        context,
+        [docsBuiltSitePath, `--built-after=${String(startedAt)}`],
+        docsCheckedSummaries.site,
+      )
     );
   }
 
@@ -124,6 +130,7 @@ export class DocsSiteCheckService implements IProjectCheck {
   private async verify(
     context: IProjectCheckContext,
     siteArgs: readonly string[],
+    checkedSummary: string,
   ): Promise<IProjectCheckResult> {
     const bash = context.findToolchain(ToolchainKind.bash);
     const outcome = await this.run(context, ToolchainKind.nodePackage, [
@@ -131,9 +138,16 @@ export class DocsSiteCheckService implements IProjectCheck {
       ...siteArgs,
       `--bash=${bash ?? ''}`,
     ]);
+    const findings = this.docsCheckFindingService.readVerification(outcome);
+    // A Note, unlike the Error of the same code, is a site that was built to another folder.
+    const isSiteMissing = findings.some(
+      ({ code, severity }) =>
+        code === 'Docs/IntegrationMissing' && severity === DiagnosticSeverity.note,
+    );
     return {
-      findings: this.docsCheckFindingService.readVerification(outcome),
+      findings,
       uncheckedReason: null,
+      checkedSummary: isSiteMissing ? docsCheckedSummaries.siteElsewhere : checkedSummary,
     };
   }
 

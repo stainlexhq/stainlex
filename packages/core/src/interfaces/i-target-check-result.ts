@@ -11,4 +11,6 @@ export interface ITargetCheckResult {
    * `outcome` is `notChecked`; otherwise `null`. The build summary prints it (M18 task 1350).
    */
   uncheckedReason: string | null;
+  /** What a target's own project check looked at (`IProjectCheckResult.checkedSummary`); absent for check commands. */
+  checkedSummary?: string;
 }
