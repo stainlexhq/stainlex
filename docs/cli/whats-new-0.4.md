@@ -29,7 +29,7 @@ npx @stainlex/cli build --target typescript
 ```
 
 - The `search_docs` tool searches your API's methods and examples. The index is in the package.
-- `--tools=all` adds one tool for each method of your API.
+- It can also give the assistant one tool for each method of your API; the guide names the option.
 - It runs with Node on the user's machine, or over HTTP on a server of yours.
 - It can also be a Cloudflare Worker, where users sign in on a web page.
 - <!-- after 758 --> It can be published as a Docker image, for a client on the same machine or over HTTP.
@@ -44,7 +44,7 @@ Guide: [Generate an MCP server](../targets/mcp-server.md).
 
 ## A command-line tool for your API
 
-stainlex writes a Go program with one command for each method, on top of your Go SDK. It has completion, a man page,
+The tool is a Go program with one command for each method, on top of your Go SDK. It has completion, a man page,
 paging, and output as JSON, YAML or plain text.
 
 ```sh
