@@ -10,11 +10,16 @@ import {
   isPositionalArgument,
   mcpServerPackageDirectory,
   ParameterLocation,
+  RequestEncoding,
 } from '@stainlex/sdk-model';
-import type { IOutputFile } from '@stainlex/writer-kit';
+import type { IOutputFile, ITargetWarning } from '@stainlex/writer-kit';
 
+import { mcpToolNameLimit } from '../constants/mcp-tool-name-limit.constant.js';
 import { mcpToolTextLimits } from '../constants/mcp-tool-text-limits.constant.js';
-import { withheldHeaderPattern } from '../constants/mcp-withheld-header.constant.js';
+import {
+  withheldFieldPattern,
+  withheldHeaderPattern,
+} from '../constants/mcp-withheld-header.constant.js';
 import {
   findSpreadBodyUnion,
   findWholeBodyField,
@@ -27,6 +32,7 @@ import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-buil
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 import type { IMcpToolInput } from '../interfaces/i-mcp-tool-input.js';
 import type { IMcpToolMethod } from '../interfaces/i-mcp-tool-method.js';
+import type { IMcpWarningSource } from '../interfaces/i-mcp-warning-source.js';
 import type { McpInputSchemaService } from './mcp-input-schema.service.js';
 import type { McpToolNamingService } from './mcp-tool-naming.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -58,7 +64,7 @@ const annotationsByHttpMethod: Partial<Record<HttpMethod, IMcpToolAnnotations>> 
  *   not among them.
  * - The file is data and not TypeScript, because the compiler would take long over a literal of this size.
  */
-export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
+export class McpEndpointToolsFileService implements IMcpServerFileBuilder, IMcpWarningSource {
   /**
    * @param resourceLayoutService - lists the resources and methods the SDK has.
    * @param typeScriptNamingService - cases the method names.
@@ -86,6 +92,33 @@ export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
     return Promise.resolve([
       { path: `${mcpServerPackageDirectory}/src/endpoint-tools.json`, content },
     ]);
+  }
+
+  /**
+   * Lists the tools that do not have the name the config gives them.
+   *
+   * @param model - the SDK model, as the TypeScript writer writes it.
+   * @returns one `MCP/ToolNameChanged` per such tool, in the SDK's order, located at its `tool_name`.
+   */
+  listWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    const methods =
+      (model.typescriptTarget?.mcpServer ?? null) === null ? [] : this.listExposedMethods(model);
+    const names = this.mcpToolNamingService.nameTools(methods);
+    return methods.flatMap(({ method, resourceNames }, index) => {
+      const name = names[index] ?? '';
+      const { toolName } = method.mcp;
+      return toolName === null || toolName === name
+        ? []
+        : [
+            {
+              code: 'MCP/ToolNameChanged',
+              specPointer: null,
+              configKeyPath: `${method.configKeyPath}.mcp.tool_name`,
+              description: `The tool name \`${toolName}\` of \`${[...resourceNames, method.name].join('.')}\` cannot be used as it is, so the MCP server offers the tool as \`${name}\`. Use letters, digits, \`_\` and \`-\`, at most ${String(mcpToolNameLimit.length)} of them, and a name that no other tool has`,
+              detail: 'Owner: F31, phase 3 (M9 task 770).',
+            },
+          ];
+    });
   }
 
   /** Lists the exposed methods, the client's own first, then each resource's, depth first. */
@@ -131,7 +164,7 @@ export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
       annotations: annotationsByHttpMethod[method.httpMethod] ?? {},
       inputSchema: this.buildInputSchema(
         method,
-        inputs.filter(({ parameter }) => !this.isWithheld(parameter, model.client)),
+        inputs.filter(({ parameter }) => !this.isWithheld(parameter, method, model.client)),
         definitions,
       ),
       positional: inputs
@@ -163,8 +196,20 @@ export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
     );
   }
 
-  /** Whether an input would set a header that only the server's API client may. */
-  private isWithheld({ location, wireName }: IParameterModel, client: IClientModel): boolean {
+  /** Whether an input would set what only the server's API client may, or what the server refuses in every request. */
+  private isWithheld(
+    { location, wireName }: IParameterModel,
+    { requestEncoding }: IMethodModel,
+    client: IClientModel,
+  ): boolean {
+    const isFormField =
+      location === ParameterLocation.body &&
+      (requestEncoding === RequestEncoding.formUrlEncoded ||
+        requestEncoding === RequestEncoding.multipart);
+    const isField = location === ParameterLocation.query || isFormField;
+    if (isField && withheldFieldPattern.test(wireName)) {
+      return true;
+    }
     const name = wireName.toLowerCase().replaceAll('_', '-');
     const isCredential = client.securitySchemes.some(
       ({ apiKeyLocation, apiKeyName }) =>
@@ -204,7 +249,7 @@ export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
       properties: Object.fromEntries([
         ...inputs.map(({ inputName, parameter }) => [
           inputName,
-          this.toInputSchema(parameter, definitions),
+          this.toInputSchema({ inputName, parameter }, definitions),
         ]),
         ...composed.map((field) => [field.wireName, this.toFieldSchema(field, definitions)]),
       ]) as Record<string, IMcpJsonSchema>,
@@ -233,12 +278,18 @@ export class McpEndpointToolsFileService implements IMcpServerFileBuilder {
     return defaultValue === null ? schema : { ...schema, default: defaultValue };
   }
 
-  /** Writes one argument. One in the path is never empty, or the request would be that of a shorter path. */
+  /**
+   * Writes one argument. One in the path is never empty, or the request would be that of a shorter path. One whose name
+   * is not the API's says which it is, or a model could not know what to put there.
+   */
   private toInputSchema(
-    parameter: IParameterModel,
+    { inputName, parameter }: IMcpToolInput,
     definitions: ReadonlyMap<string, IModelDefinition>,
   ): IMcpJsonSchema {
-    const schema = this.toFieldSchema(parameter, definitions);
+    const { wireName, description } = parameter;
+    const texts = [inputName === wireName ? '' : wireName, description ?? ''];
+    const field = { ...parameter, description: texts.filter((text) => text !== '').join(': ') };
+    const schema = this.toFieldSchema(field, definitions);
     const isPathText = parameter.location === ParameterLocation.path && schema.type === 'string';
     return isPathText ? { ...schema, minLength: Math.max(1, schema.minLength ?? 0) } : schema;
   }

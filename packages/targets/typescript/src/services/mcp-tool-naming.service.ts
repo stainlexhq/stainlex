@@ -19,8 +19,10 @@ const wordStartPattern = /(?<=[a-z\d])(?=[A-Z])/gu;
  * Names the endpoint tools of the generated MCP server and their inputs (F31, M9 task 770).
  *
  * @remarks
- * A name that is taken is not refused: the later one ends in a hash of the method's dotted name, so every method has its
- * tool. The names the config sets are given out first, so a derived one never takes them.
+ * A name that is taken is not refused: the tool's name ends in a hash of the method's dotted name, so every method has its
+ * tool. When two methods want one name, both have the hash. A name then never moves to another method when the API grows,
+ * and clients remember by name what a person approved. The names the config sets are given out first, so a derived one
+ * never takes them.
  */
 export class McpToolNamingService {
   /**
@@ -33,14 +35,19 @@ export class McpToolNamingService {
   nameTools(methods: readonly IMcpToolMethod[]): readonly string[] {
     const taken = new Set(serverToolNames);
     const names = new Map<IMcpToolMethod, string>();
-    const configured = methods.filter(({ method }) => method.mcp.toolName !== null);
-    const derived = methods.filter(({ method }) => method.mcp.toolName === null);
-    for (const toolMethod of [...configured, ...derived]) {
-      const { method, resourceNames } = toolMethod;
-      const name =
-        method.mcp.toolName?.replaceAll(unsafeCharacterPattern, '_') ??
-        this.toSnakeCase([method.name, ...resourceNames].join('_'));
-      names.set(toolMethod, this.claimName(name, [...resourceNames, method.name].join('.'), taken));
+    const isConfigured = ({ method }: IMcpToolMethod): boolean =>
+      (method.mcp.toolName ?? '') !== '';
+    const configured = methods.filter(isConfigured);
+    const derived = methods.filter((toolMethod) => !isConfigured(toolMethod));
+    for (const group of [configured, derived]) {
+      const wanted = group.map((toolMethod) => this.toWantedName(toolMethod));
+      const counts = this.countNames(wanted);
+      group.forEach((toolMethod, index) => {
+        const { method, resourceNames } = toolMethod;
+        const name = wanted[index] ?? '';
+        const subject = [...resourceNames, method.name].join('.');
+        names.set(toolMethod, this.claimName(name, subject, taken, counts.get(name) !== 1));
+      });
     }
     return methods.map((toolMethod) => names.get(toolMethod) ?? '');
   }
@@ -57,10 +64,7 @@ export class McpToolNamingService {
    * @returns each with its name in the tool.
    */
   nameInputs(parameters: readonly IParameterModel[]): readonly IMcpToolInput[] {
-    const counts = new Map<string, number>();
-    for (const { name } of parameters) {
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
+    const counts = this.countNames(parameters.map(({ name }) => name));
     const taken = new Set<string>();
     return parameters.map((parameter) => {
       const { location, name, wireName } = parameter;
@@ -72,10 +76,27 @@ export class McpToolNamingService {
     });
   }
 
-  /** Takes a name, cut to the limit, or with a hash of what it is for when another has it. */
-  private claimName(name: string, subject: string, taken: Set<string>): string {
+  /** Gives the name a tool would have if it were alone: the config's, in safe characters, or the derived one. */
+  private toWantedName({ method, resourceNames }: IMcpToolMethod): string {
+    const { name, mcp } = method;
+    return (mcp.toolName ?? '') === ''
+      ? this.toSnakeCase([name, ...resourceNames].join('_'))
+      : (mcp.toolName ?? '').replaceAll(unsafeCharacterPattern, '_');
+  }
+
+  private countNames(names: readonly string[]): ReadonlyMap<string, number> {
+    const counts = new Map<string, number>();
+    for (const name of names) {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** Takes a name, cut to the limit, or with a hash of what it is for when another has it or wants it. */
+  private claimName(name: string, subject: string, taken: Set<string>, isShared = false): string {
     const { length } = mcpToolNameLimit;
-    let claimed = name.length <= length ? name : this.addHash(name, name);
+    const alone = name.length <= length ? name : this.addHash(name, name);
+    let claimed = isShared ? this.addHash(name, subject) : alone;
     for (let attempt = subject; taken.has(claimed); attempt = `${attempt}.`) {
       claimed = this.addHash(name, attempt);
     }

@@ -50,6 +50,12 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     ),
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
+  const endpointToolsFileService = new McpEndpointToolsFileService(
+    parts.resourceLayoutService,
+    parts.typeScriptNamingService,
+    new McpToolNamingService(),
+    new McpInputSchemaService(),
+  );
   return new McpServerWriterService(
     [
       new McpPackageFilesService(sourceFiles, mcpNamingService),
@@ -58,15 +64,10 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
       createMcpReadmeService(),
       ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
-      new McpEndpointToolsFileService(
-        parts.resourceLayoutService,
-        parts.typeScriptNamingService,
-        new McpToolNamingService(),
-        new McpInputSchemaService(),
-      ),
+      endpointToolsFileService,
     ],
     parts.fileHeaderService,
     parts.formatter,
-    new McpExposureWarningService(parts.resourceLayoutService),
+    [new McpExposureWarningService(parts.resourceLayoutService), endpointToolsFileService],
   );
 }

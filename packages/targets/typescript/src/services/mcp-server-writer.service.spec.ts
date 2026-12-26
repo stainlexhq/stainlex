@@ -115,6 +115,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/mcp-tool.ts',
       'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/options.ts',
+      'packages/mcp-server/src/request-rules.ts',
       'packages/mcp-server/src/request-templates.ts',
       'packages/mcp-server/src/secret-mask.ts',
       'packages/mcp-server/src/server.ts',
@@ -230,7 +231,7 @@ describe('McpServerWriterService', () => {
       [rootBuilder],
       writerParts.fileHeaderService,
       writerParts.formatter,
-      new McpExposureWarningService(writerParts.resourceLayoutService),
+      [new McpExposureWarningService(writerParts.resourceLayoutService)],
     );
     const [writtenScript, writtenPaths] = await rootWriterService.write(mcpModel, context);
 

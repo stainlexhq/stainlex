@@ -2,14 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ModelNamingService } from '@stainlex/sdk-model';
+import { type IMethodModel, type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type {
   EndpointTool,
   EndpointToolFile,
 } from '../../runtime/mcp-server/src/endpoint-tools.js';
-import { buildMcpFileRequest } from '../test-support/mcp-server.spec-support.js';
+import type { IMcpToolMethod } from '../interfaces/i-mcp-tool-method.js';
+import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
+import type { ITargetWarning } from '@stainlex/writer-kit';
 import { buildModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { McpEndpointToolsFileService } from './mcp-endpoint-tools-file.service.js';
 import { McpInputSchemaService } from './mcp-input-schema.service.js';
@@ -27,6 +29,23 @@ const service = new McpEndpointToolsFileService(
   new McpInputSchemaService(),
 );
 
+/** Builds what the naming reads of a method. */
+const toNamed = (dottedName: string, toolName: string | null = null): IMcpToolMethod => {
+  const resourceNames = dottedName.split('.');
+  const name = resourceNames.pop() ?? '';
+  const method = { name, mcp: { toolName } } as IMethodModel;
+  return { method, resourceNames, propertyPath: resourceNames };
+};
+const nameAll = (...methods: readonly IMcpToolMethod[]): Readonly<Record<string, string>> => {
+  const names = new McpToolNamingService().nameTools(methods);
+  return Object.fromEntries(
+    methods.map(({ method, resourceNames }, index) => [
+      [...resourceNames, method.name].join('.'),
+      names[index] ?? '',
+    ]),
+  );
+};
+
 const memberExclusionService = new MemberExclusionService(new ParamsFieldNamingService());
 
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-mcp-endpoint-tools-'));
@@ -40,7 +59,9 @@ const spec = `
 openapi: 3.1.0
 info: { title: Acme, version: 1.0.0 }
 components:
-  securitySchemes: { Key: { type: apiKey, in: header, name: X-Api-Key } }
+  securitySchemes:
+    Key: { type: apiKey, in: header, name: X-Api-Key }
+    Token: { type: apiKey, in: query, name: token }
   schemas:
     Folder:
       type: object
@@ -60,6 +81,9 @@ paths:
         - { name: Authorization, in: header, schema: { type: string } }
         - { name: x_api_key, in: header, schema: { type: string } }
         - { name: dry_run, in: query, schema: { type: boolean, default: false } }
+        - { name: token, in: query, schema: { type: string } }
+        - { name: _method, in: query, schema: { type: string } }
+        - { name: X-Forwarded-For, in: header, schema: { type: string } }
       requestBody:
         required: true
         content:
@@ -81,7 +105,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { type: object, properties: { id: { type: string }, scan: { type: boolean }, 'tags[]': { type: string } } }
+            schema: { type: object, properties: { id: { type: string }, scan: { type: boolean }, 'tags[]': { type: string }, größe: { type: string, description: How big it is. }, 色: { type: string } } }
       ${done}
     delete: { ${done} }
   /videos/{id}/assets:
@@ -101,8 +125,8 @@ paths:
   /hidden: { get: { ${done} } }
 `;
 
-/** Builds the file's text; the `list` method of the config's `video` resource takes the given extra text. */
-async function buildContent(listKeys = ''): Promise<string> {
+/** Builds the SDK model; the `list` method of the config's `video` resource takes the given extra text. */
+async function buildVideoModel(listKeys: string): Promise<ISdkModel> {
   const model = await buildModel(
     scratchDirectory,
     spec,
@@ -110,7 +134,9 @@ async function buildContent(listKeys = ''): Promise<string> {
 organization: { name: acme }
 environments: { production: https://api.acme.example }
 client_settings:
-  opts: { api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: Key } } }
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: Key } }
+    token: { type: string, read_env: ACME_TOKEN, auth: { security_scheme: Token } }
 resources:
   $client: { methods: { ${longName}: post /archive } }
   secrets: { methods: { list: { endpoint: get /hidden, mcp: false } } }
@@ -129,6 +155,15 @@ targets:
   );
   // As the writer hands it on, with a query and a body field of one name told apart.
   const written = memberExclusionService.omitExcludedMembers(model);
+  return {
+    ...written,
+    typescriptTarget: { target: 'typescript', packageName: 'acme', mcpServer: defaultMcpServer },
+  };
+}
+
+/** Builds the file's text. */
+async function buildContent(listKeys = ''): Promise<string> {
+  const written = await buildVideoModel(listKeys);
   const [file] = await service.buildFiles(buildMcpFileRequest(written));
   expect(file?.path).toBe('packages/mcp-server/src/endpoint-tools.json');
   return file?.content ?? '';
@@ -247,16 +282,30 @@ describe('McpEndpointToolsFileService (F31, D199, M9 task 770)', () => {
   it('tells inputs of one name apart by where they travel, and maps them back', () => {
     const tool = findTool('video.update');
 
-    expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual([
-      'body_id',
-      'body_scan',
-      'path_id',
-      'query_scan',
-      'tags',
-    ]);
+    expect(Object.keys(tool.inputSchema.properties ?? {}).sort()).toEqual(
+      [
+        'body_id',
+        'body_scan',
+        'gr_e',
+        'path_id',
+        'query_scan',
+        'tags',
+        expect.stringMatching(/^_/u),
+      ].sort(),
+    );
     expect(tool.inputSchema.properties).toMatchObject({ path_id: { minLength: 1 } });
     expect(tool.positional).toEqual(['path_id']);
-    expect(tool.renamed).toEqual({ body_id: 'id', tags: 'tags[]' });
+    expect(tool.renamed).toMatchObject({ body_id: 'id', tags: 'tags[]' });
+  });
+
+  it('says what the API calls an input that has another name here', () => {
+    const { properties } = findTool('video.update').inputSchema;
+
+    expect(properties).toMatchObject({
+      body_id: { description: 'id' },
+      gr_e: { description: 'größe: How big it is.' },
+    });
+    expect(Object.values(properties ?? {})).toContainEqual({ type: 'string', description: '色' });
   });
 
   it('takes a file as base64 text, and says where the files are', () => {
@@ -267,6 +316,47 @@ describe('McpEndpointToolsFileService (F31, D199, M9 task 770)', () => {
       others: { type: 'array', items: { type: 'object', required: ['data'] } },
     });
     expect(tool.files).toEqual([['file'], ['others', '*']]);
+  });
+
+  it('ends each derived name that two methods want in a hash, so that no name moves when one is added', () => {
+    const before = nameAll(toNamed('users.groups.delete'));
+    const after = nameAll(toNamed('users_groups.delete'), toNamed('users.groups.delete'));
+    const swapped = nameAll(toNamed('users.groups.delete'), toNamed('users_groups.delete'));
+
+    expect(before['users.groups.delete']).toBe('delete_users_groups');
+    expect(Object.values(after)).toEqual([
+      expect.stringMatching(/^delete_users_groups_[\da-f]{6}$/u),
+      expect.stringMatching(/^delete_users_groups_[\da-f]{6}$/u),
+    ]);
+    expect(swapped).toEqual(after);
+  });
+
+  it('does the same for a long name, and for two configured ones', () => {
+    const long = 'x'.repeat(70);
+    const names = [
+      ...Object.values(nameAll(toNamed(`a_b.${long}`), toNamed(`a.b.${long}`))),
+      ...Object.values(nameAll(toNamed('a.b', 'same'), toNamed('c.d', 'same'))),
+    ];
+
+    expect(new Set(names).size).toBe(4);
+    expect(names.every((name) => /_[\da-f]{6}$/u.test(name) && name.length <= 64)).toBe(true);
+  });
+
+  it('warns of a configured tool_name that the tool cannot have as it is', async () => {
+    const build = async (toolName: string): Promise<readonly ITargetWarning[]> =>
+      service.listWarnings(await buildVideoModel(`, mcp: { tool_name: ${toolName} }`));
+
+    expect(await build('search docs')).toEqual([
+      expect.objectContaining({
+        code: 'MCP/ToolNameChanged',
+        configKeyPath: 'resources.video.methods.list.mcp.tool_name',
+        description: expect.stringMatching(
+          /`search docs`.*`video\.list`.*`search_docs_[\da-f]{6}`/u,
+        ) as string,
+      }),
+    ]);
+    expect(await build('拿取')).toHaveLength(1);
+    expect(await build('find-videos')).toEqual([]);
   });
 
   it('ends a name that another tool has in a hash, so that no two tools share one', async () => {
