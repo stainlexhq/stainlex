@@ -100,42 +100,55 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(calls).toContain('npm install --prefix ../oidc/ npm@11.6.2');
   });
 
-  describe('the access level of its package.json', () => {
+  describe('the access level it names (R89)', () => {
     const token = { NPM_TOKEN: 'npm_SENTINEL_0123456789' };
-    /** Publishes 1.1.0 of a package whose `package.json` names an access level. */
-    const publishWithAccess = (
-      access: string,
+    const noLevel = 'oidc-npm publish --tag latest';
+    const publicLevel = 'oidc-npm publish --tag latest --access public';
+    /** Publishes 1.1.0 of a package whose `package.json` has the given `publishConfig`. */
+    const findCall = (
       publishedVersions: readonly string[],
-      credentials: Readonly<Record<string, string>>,
+      variables: Readonly<Record<string, string>>,
+      publishConfig?: Readonly<Record<string, string>>,
     ): string | null => {
       const scratch = createScratchSdk(script, '1.1.0');
       scratchDirectories.push(scratch);
-      const manifest = { name: '@acme/sdk', version: '1.1.0', publishConfig: { access } };
+      const manifest = { name: '@acme/sdk', version: '1.1.0', publishConfig };
       writeFileSync(join(scratch, 'sdk/package.json'), JSON.stringify(manifest));
-      const { run, calls } = runPublishScript(scratch, publishedVersions, credentials);
-      expect(run.status, run.stderr).toBe(0);
+      const { run, calls } = runPublishScript(scratch, publishedVersions, variables);
       expect(`${run.stdout}${run.stderr}`).not.toContain(token.NPM_TOKEN);
+      expect(run.status, run.stderr).toBe(findPublishCall(calls) === null ? 1 : 0);
       return findPublishCall(calls);
     };
 
-    it('is that of a new package', () => {
-      expect(publishWithAccess('public', [], token)).toBe('oidc-npm publish --tag latest');
+    it('is public for a package npm says it does not have', () => {
+      expect(findCall([], token)).toBe(publicLevel);
+      expect(findCall([], token, { registry: 'https://npm.acme.example/' })).toBe(publicLevel);
     });
 
-    // npm changes the level of a package it has when a publish names one, which would open a private package.
-    it('never makes a package that npm has already public', () => {
-      const kept = 'oidc-npm publish --tag latest --no-access';
-
-      expect(publishWithAccess('public', ['1.0.0'], token)).toBe(kept);
-      expect(publishWithAccess('public', ['1.0.0'], oidcCredentials)).toBe(kept);
-      // Trusted publishing cannot create a package, so one npm does not show without a token is private.
-      expect(publishWithAccess('public', [], oidcCredentials)).toBe(kept);
+    it('is none for a package npm has, which may be private', () => {
+      expect(findCall(['1.0.0'], token)).toBe(noLevel);
     });
 
-    it('is left as it is when it restricts the package', () => {
-      expect(publishWithAccess('restricted', ['1.0.0'], token)).toBe(
-        'oidc-npm publish --tag latest',
-      );
+    it("is none where the user set one, in package.json or in npm's config", () => {
+      expect(findCall([], token, { access: 'restricted' })).toBe(noLevel);
+      expect(findCall(['1.0.0'], token, { access: 'restricted' })).toBe(noLevel);
+      expect(findCall(['1.0.0'], token, { access: 'public' })).toBe(noLevel);
+      expect(findCall([], { ...token, STUB_NPM_ACCESS: 'restricted' })).toBe(noLevel);
+    });
+
+    it('is none when npm view answers nothing, which does not say that the package is new', () => {
+      expect(findCall([], { ...token, STUB_VIEW_ANSWER: '' })).toBe(noLevel);
+    });
+
+    it('is none with trusted publishing, which cannot create a package', () => {
+      expect(findCall([], oidcCredentials)).toBe(noLevel);
+      expect(findCall(['1.0.0'], oidcCredentials)).toBe(noLevel);
+    });
+
+    it.each(['E401', 'E403'])('publishes nothing when npm view answers %s', (code) => {
+      const answer = JSON.stringify({ error: { code, summary: 'refused' } });
+
+      expect(findCall([], { ...token, STUB_VIEW_ANSWER: answer })).toBeNull();
     });
   });
 
@@ -191,7 +204,7 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(run.stdout).not.toContain(sentinel);
     expect(run.stderr).not.toContain(sentinel);
     expect(writtenFiles.filter((content) => content.includes(sentinel))).toEqual([]);
-    expect(findPublishCall(calls)).toBe('oidc-npm publish --tag latest');
+    expect(findPublishCall(calls)).toBe('oidc-npm publish --tag latest --access public');
   });
 
   it('fails naming NPM_TOKEN when there is neither a token nor the id-token permission', () => {

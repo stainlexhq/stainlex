@@ -25,6 +25,7 @@ import { findNpmCli } from '../../tools/lib/npm-cli.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { copyFixture, repositoryRoot, runJson, runTool } from './e2e-support.js';
 import type { IF39ReleaseRepository } from './interfaces/i-f39-release-repository.js';
+import type { IPublishScriptJob } from './interfaces/i-publish-script-job.js';
 
 /** A path as bash reaches it: forward slashes, so a Windows path survives a shell script. */
 const toPosix = (path: string): string => path.replaceAll('\\', '/');
@@ -107,8 +108,7 @@ export async function buildAcmePythonSdk(scratchRoot: string, name: string): Pro
  * @param script - the text of the generated `bin/publish-npm`.
  * @param version - the version the package declares.
  * @param registry - the started fake registry.
- * @param sdkTree - a released SDK's files, which replace the scratch SDK's `package.json` and script, or
- *   `undefined` to publish the scratch SDK's own.
+ * @param job - what the job releases and its variables; the scratch SDK's own files and a token unless given.
  * @returns how the script ended.
  * @remarks
  * The scratch SDK, `pnpm` and `jq` stubs are the release package's (task 579); only `npm` differs. Here it
@@ -121,7 +121,7 @@ export async function runPublishScriptAgainstFake(
   script: string,
   version: string,
   registry: IFakeNpmRegistry,
-  sdkTree?: string,
+  { sdkTree, variables = { NPM_TOKEN: fakeNpmToken } }: IPublishScriptJob = {},
 ): Promise<IChildProcessOutcome> {
   const scratch = createScratchSdk(script, version);
   if (sdkTree !== undefined) {
@@ -149,8 +149,8 @@ export async function runPublishScriptAgainstFake(
     writeFileSync(
       launcherPath,
       [
-        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN',
-        `export NPM_TOKEN='${fakeNpmToken}'`,
+        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_SERVER_URL GITHUB_REPOSITORY',
+        ...Object.entries(variables).map(([name, value]) => `export ${name}='${value}'`),
         `export HOME='${toPosix(home)}'`,
         `export STUB_LOG='${toPosix(join(scratch, 'calls.log'))}'`,
         `stubs='${toPosix(join(scratch, 'stubs'))}'`,

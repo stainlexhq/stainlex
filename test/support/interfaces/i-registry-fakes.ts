@@ -82,6 +82,8 @@ export interface IFakeNpmPackument {
 
 /** The fake npm registry. */
 export interface IFakeNpmRegistry extends IFakeRegistry {
+  /** The access level each publish named, refused ones included, in arrival order; `null` for none. */
+  readonly sentLevels: ReadonlyArray<string | null>;
   /**
    * Reads what the registry holds for a package.
    *

@@ -30,7 +30,9 @@ async function publishToNpmFake(request: IC7PublishRequest): Promise<IC7Publicat
     const { name, version } = readPackageJson(request.releasedTree);
     const released = { name, version };
     const script = readFileSync(join(request.releasedTree, 'bin/publish-npm'), 'utf8');
-    const run = await runPublishScriptAgainstFake(script, version, registry, request.releasedTree);
+    const run = await runPublishScriptAgainstFake(script, version, registry, {
+      sdkTree: request.releasedTree,
+    });
     if (run.exitCode !== 0) {
       throw new Error(`bin/publish-npm exited ${String(run.exitCode)}:\n${run.output}`);
     }

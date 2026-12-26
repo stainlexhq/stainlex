@@ -28,7 +28,7 @@ const { sdkModelBuilderService, modelNamingService } = createSdkModelModule(
 );
 
 /** The acme M0 fixture, which the package-files and artefacts specs build their model from. */
-const acmeFixtureDirectory = fileURLToPath(
+export const acmeFixtureDirectory = fileURLToPath(
   new URL('../../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 

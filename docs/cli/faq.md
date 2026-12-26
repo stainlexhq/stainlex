@@ -53,6 +53,10 @@ Add `--format json`. `stainlex schema --result` prints the schema of the result 
 
 0 is success, 1 is a diagnostic at or above `--fail-on` or a failed step, 2 is invalid usage, and 3 is an internal fault. See [Exit codes](exit-codes.md).
 
+## Is the npm package of my SDK public?
+
+The first publish with `bin/publish-npm` and an `NPM_TOKEN` creates a public package. For a private one, set `"publishConfig": { "access": "restricted" }` in the SDK's `package.json` before that. Later publishes never change who can see the package.
+
 ## How do I report a bug?
 
 Open an issue at <https://github.com/stainlexhq/stainlex/issues>. Say which command you ran, the output, and the output of `--version`. For exit 3, add the stack trace from `--debug`.

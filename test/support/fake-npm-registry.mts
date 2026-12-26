@@ -232,6 +232,7 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
 export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   const packuments: Packuments = new Map();
   const tarballs: Tarballs = new Map();
+  const sentLevels: Array<string | null> = [];
   const registry = await startRegistryServer((method, target, body) => {
     const path = decodeURIComponent(target.split('?')[0] ?? '');
     const tagRoute = distTagsPattern.exec(path)?.groups;
@@ -239,6 +240,7 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
       return answerDistTags(packuments, tagRoute, method, body);
     }
     if (method === 'PUT') {
+      sentLevels.push((JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody).access ?? null);
       return publish(packuments, path.slice(1), body, (incoming) =>
         acceptVersions(incoming, tarballs, registry.origin),
       );
@@ -247,6 +249,7 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   });
   return {
     ...registry,
+    sentLevels,
     readPackument: (name) => packuments.get(name),
     restrictPackage: (name): void => {
       const held = packuments.get(name);

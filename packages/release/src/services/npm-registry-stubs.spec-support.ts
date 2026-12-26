@@ -13,12 +13,17 @@ const nodePath = process.execPath.replaceAll('\\', '/');
  * oldest first; empty means the package was never published): `view <name>@<version> version` prints
  * the version when it is published, `view <name> version --json` the last one as JSON. On
  * `install --prefix <dir>` it places a second stub at `<dir>/node_modules/.bin/npm` that records
- * `publish`. `config set <key> <value>` appends `<key>=<value>` to `$HOME/.npmrc`, as npm writes its
+ * `publish`. `STUB_VIEW_ANSWER`, when set, is what every `view` prints before it fails. `config get access`
+ * prints `STUB_NPM_ACCESS`, or npm's own `null`. `config set <key> <value>` appends `<key>=<value>` to `$HOME/.npmrc`, as npm writes its
  * user config.
  */
 const npmStub = `#!/usr/bin/env bash
 echo "npm $*" >> "$STUB_LOG"
 if [[ "$1" == "view" ]]; then
+  if [[ -n "\${STUB_VIEW_ANSWER+set}" ]]; then
+    echo -n "$STUB_VIEW_ANSWER"
+    exit 1
+  fi
   if [[ -z "$STUB_PUBLISHED_VERSIONS" ]]; then
     echo '{"error":{"code":"E404","summary":"not in this registry"}}'
     exit 1
@@ -40,6 +45,7 @@ if [[ "$1" == "install" ]]; then
   chmod +x "$3/node_modules/.bin/npm"
 fi
 if [[ "$1" == "pkg" ]]; then echo "package.json changed" >> "$STUB_LOG"; fi
+if [[ "$1" == "config" && "$2" == "get" ]]; then echo "\${STUB_NPM_ACCESS:-null}"; fi
 if [[ "$1" == "config" && "$2" == "set" ]]; then
   echo "$3=$4" >> "$HOME/.npmrc"
 fi
@@ -53,7 +59,7 @@ echo "$(basename "$0") $*" >> "$STUB_LOG"
 
 /**
  * The `jq` stub, for a machine without jq: covers the filters `bin/publish-npm` uses, with
- * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`), on a file or on stdin.
+ * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`, 4 on no input), on a file or on stdin.
  */
 const jqProgram = `
 const { readFileSync } = require('node:fs');
@@ -62,7 +68,11 @@ const flags = args.filter((arg) => arg.startsWith('-'));
 const [filter, file] = args.filter((arg) => !arg.startsWith('-'));
 let input;
 try {
-  input = JSON.parse(readFileSync(file ?? 0, 'utf8'));
+  const text = readFileSync(file ?? 0, 'utf8');
+  if (text.trim() === '') {
+    process.exit(flags.includes('-e') ? 4 : 0);
+  }
+  input = JSON.parse(text);
 } catch {
   process.exit(2);
 }

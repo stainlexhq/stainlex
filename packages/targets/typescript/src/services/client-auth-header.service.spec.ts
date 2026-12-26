@@ -160,7 +160,6 @@ function buildModel(
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
-    typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
   };

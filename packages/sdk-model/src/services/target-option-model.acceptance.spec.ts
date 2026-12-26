@@ -224,11 +224,11 @@ describe('the Python and Go target option models (task 320)', () => {
   });
 });
 
-describe('organization.github_org in the TypeScript, Python and Go repository (task 1374, F37)', () => {
+describe('organization.github_org in the Python and Go repository (task 1374, F37)', () => {
   /**
    * Builds the SDK model of a config whose organisation names a GitHub organisation.
    *
-   * @param productionRepoLine - the `production_repo` line of every target, or none.
+   * @param productionRepoLine - the `production_repo` line of both targets, or none.
    * @param githubOrg - the organisation's `github_org`.
    * @returns the model and every finding.
    */
@@ -247,9 +247,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
       '  go:',
       '    package_name: honcho',
       ...repoLines,
-      '  typescript:',
-      '    package_name: honcho',
-      ...repoLines,
       'resources:',
       '  cards:',
       '    methods:',
@@ -266,7 +263,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
     expect(model.goTarget?.productionRepo).toBe('other-org/honcho-python-core');
     expect(model.pythonTarget?.repositorySlug).toBe('other-org/honcho-python-core');
     expect(model.goTarget?.repositorySlug).toBe('other-org/honcho-python-core');
-    expect(model.typescriptTarget?.repositorySlug).toBe('other-org/honcho-python-core');
   });
 
   it('files a bare production_repo, with its #branch, under github_org', async () => {
@@ -276,7 +272,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
     expect(model.goTarget?.productionRepo).toBe('plastic-labs/honcho-python-core#next');
     expect(model.pythonTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
     expect(model.goTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
-    expect(model.typescriptTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
   });
 
   it('derives no repository from github_org alone', async () => {
@@ -286,7 +281,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
     expect(model.goTarget?.productionRepo).toBeUndefined();
     expect(model.pythonTarget?.repositorySlug).toBeNull();
     expect(model.goTarget?.repositorySlug).toBeNull();
-    expect(model.typescriptTarget?.repositorySlug).toBeNull();
   });
 
   it('treats an empty github_org as unset: a bare production_repo then names no repository (R44)', async () => {
@@ -296,7 +290,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
     expect(model.goTarget?.productionRepo).toBeUndefined();
     expect(model.pythonTarget?.repositorySlug).toBeNull();
     expect(model.goTarget?.repositorySlug).toBeNull();
-    expect(model.typescriptTarget?.repositorySlug).toBeNull();
   });
 
   it.each(['a\\b/c', "'c:/x'", '../x', 'acme/..'])(
@@ -306,7 +299,6 @@ describe('organization.github_org in the TypeScript, Python and Go repository (t
 
       expect(model.pythonTarget?.repositorySlug).toBeNull();
       expect(model.goTarget?.repositorySlug).toBeNull();
-      expect(model.typescriptTarget?.repositorySlug).toBeNull();
     },
   );
 });
