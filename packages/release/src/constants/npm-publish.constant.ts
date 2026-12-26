@@ -14,6 +14,22 @@ export const npmTokenVariable = 'NPM_TOKEN';
  */
 export const publishNpmVersion = '11.6.2';
 
+/** The steps of `bin/publish-npm` that choose how to log in to npm, and keep the choice in `LOGIN`. */
+const npmLoginSteps = `# A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
+# needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
+# is never printed, and the npm config holds a reference that npm expands, never the token itself.
+set +x
+LOGIN="token"
+if [[ -n "\${${npmTokenVariable}:-}" ]]; then
+  npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
+elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+  echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
+  exit 1
+else
+  LOGIN="oidc"
+fi
+set -x`;
+
 /**
  * Builds the text of `bin/publish-npm`.
  *
@@ -43,20 +59,7 @@ export function buildNpmPublishScript(buildCommand: string): string {
 
 set -euxo pipefail
 
-# A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
-# needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
-# is never printed, and the npm config holds a reference that npm expands, never the token itself.
-set +x
-LOGIN="token"
-if [[ -n "\${${npmTokenVariable}:-}" ]]; then
-  npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
-elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-  echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
-  exit 1
-else
-  LOGIN="oidc"
-fi
-set -x
+${npmLoginSteps}
 
 # Trusted publishing refuses a package whose \`repository\` is not the one that publishes it, so a package.json without
 # one gets this repository's.
