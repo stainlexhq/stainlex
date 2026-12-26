@@ -264,3 +264,26 @@ address and in a header, whatever the SDK's own schemes are.
   traceback. It hides all three.
 - **TypeScript** also hid nothing in a body sent as text or multipart.
 - Scenarios: `f18-log-oauth-token-request` and `f18-log-secret-fields`.
+
+**Status note, 2026-12-26 (review of CB-2, contracts 7 and 8).** One list of names, headers, addresses and texts, `test/fixtures/log-secrets/cases.json`, now gives the log line that every target's runtime tests expect, so the rule means the same in all four.
+- **Names.** A field is hidden when its name ends in `access_token`, `client_secret` or `refresh_token`, with `_`, `-` or
+  nothing between the words, in any case and after any prefix: `oauthAccessToken`, `auth[client-secret]`. So is one that
+  ends in `authorization`, after a separator or a change of case. `tokenCount`, `max_tokens`, `next_page_token` and
+  `preauthorization` show.
+- **The API's own query keys** are hidden in every address, form and body too, in any case, because a server may send the
+  request's query back in a `Link` or `Location` header or in a body's `next`. A body field that only shares its name with
+  such a key is hidden as well.
+- **`authorization` in a body** is hidden when it is a text, or a list that holds one. An object, such as the
+  authorization of a card payment, is walked.
+- **Where it looks.** JSON, forms and multipart bodies; an address or JSON quoted in a text or in a header's value; and
+  `Authorization: …` in any text, up to the end of its line. The user part of an address is dropped. Nothing else is
+  covered: XML, a name after `;` or `,`, a single-quoted key, an address that is itself
+  percent-encoded inside another, and, in Python and TypeScript, a multipart body that the caller wrote as one text.
+- **HTTP text** (Go and the CLI) is not parsed, so after a secret inside JSON that is itself a JSON string, or after a
+  quoted `Authorization: …`, the rest of the text or line is hidden too. Python and TypeScript cut JSON that they cannot
+  parse at its first secret.
+- **TypeScript** walks an object of any class as `JSON.stringify` sends it, and prints `options.path` redacted.
+- **Go middleware (contract 7).** A middleware also sees the request for an OAuth2 token. One that sets `Authorization` or
+  an API-key header on every request replaces that request's own credential, and sends its own to the token host, which may
+  be another company's. Compare `req.URL.Host` before adding a credential. The README of an SDK with client credentials
+  says so.
