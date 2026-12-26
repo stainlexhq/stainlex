@@ -17,6 +17,7 @@ import type { IPropertyModel } from '../interfaces/i-property-model.js';
 import type { ISchemaContext } from '../interfaces/i-schema-context.js';
 import type { ISpecContext } from '../interfaces/i-spec-context.js';
 import type { ITerraformPropertyModel } from '../interfaces/i-terraform-property-model.js';
+import type { PropertyExtensions } from '../interfaces/i-property-extensions.js';
 import type { SchemaDiagnosticService } from './schema-diagnostic.service.js';
 import type { SchemaExtensionService } from './schema-extension.service.js';
 
@@ -75,19 +76,18 @@ export class PropertyExtensionService {
    *   not a `$ref` or the chain dangles or loops; its example is read when the property's own schema
    *   has none (OD-57). The chain does not stop at a declared model, so for a property that names one
    *   it is the model's own example, a whole-model value, which the match check still guards.
-   * @returns its example, pagination purpose, deprecation, excluded targets and Terraform attribute.
+   * @returns its example, default, pagination purpose, deprecation, excluded targets and Terraform attribute.
    */
   readPropertyExtensions(
     node: OpenApiSchemaNode,
     jsonPointer: string,
     context: ISchemaContext,
     referenced: IOpenApiSchema | null,
-  ): Pick<
-    IPropertyModel,
-    'example' | 'paginationPurpose' | 'deprecation' | 'excludedTargets' | 'terraform'
-  > {
+  ): PropertyExtensions {
     return {
       example: this.readExample(node) ?? this.readExample(referenced ?? undefined),
+      defaultValue:
+        (typeof node === 'boolean' ? null : node.default) ?? referenced?.default ?? null,
       paginationPurpose: this.readPaginationPurpose(node, jsonPointer, context),
       ...this.schemaExtensionService.readUseExtensions(node, jsonPointer, context),
       terraform: typeof node === 'boolean' ? null : this.readTerraform(node, jsonPointer, context),

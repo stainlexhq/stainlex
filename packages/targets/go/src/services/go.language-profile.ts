@@ -64,6 +64,9 @@ const streamedResponseKinds: ReadonlySet<ResponseKind> = new Set([
 export class GoLanguageProfile implements ILanguageProfile {
   readonly target = goTarget;
 
+  /** {@inheritDoc ILanguageProfile.errorClassNames} The module's one error type, whatever the status. */
+  readonly errorClassNames: Readonly<Record<string, string>> = { default: 'Error' };
+
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = goTarget;
 

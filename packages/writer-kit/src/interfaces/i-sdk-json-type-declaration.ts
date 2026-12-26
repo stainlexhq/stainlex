@@ -34,7 +34,10 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
   deprecated?: string | boolean;
   /** Its description; absent when it has none. */
   docstring?: string;
-  /** What the spec limits it to: `minimum`, `maxLength`, `pattern`, `format`; absent for nothing. */
+  /**
+   * What the spec limits it to: `minimum`, `maxLength`, `pattern`, `format`, and its `default`, a list or an object as
+   * JSON (M20 task 1573); absent for nothing.
+   */
   constraints?: Readonly<Record<string, SdkJsonConstraintValue>>;
   /** The JSON pointer of its schema or parameter; absent when the SDK model gives none. */
   oasRef?: string;

@@ -30,6 +30,7 @@ import {
   constructorOptionNames,
   tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
+import { apiErrorClassNamesByStatus } from '../constants/api-error-class-names.constant.js';
 import { nodeCoreModuleNames } from '../constants/node-core-module-names.constant.js';
 import { toCallArguments } from '../constants/params-argument.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
@@ -87,6 +88,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'ts';
+
+  /** {@inheritDoc ILanguageProfile.errorClassNames} */
+  readonly errorClassNames = apiErrorClassNamesByStatus;
 
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = typescriptTarget;

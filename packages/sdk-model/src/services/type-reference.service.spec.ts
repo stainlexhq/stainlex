@@ -49,6 +49,7 @@ const carriedNone = {
   excludedTargets: [],
   example: null,
   terraform: null,
+  defaultValue: null,
   cliDataAliases: [],
   isReadOnly: false,
   isWriteOnly: false,

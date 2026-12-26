@@ -207,6 +207,7 @@ function createMethodMappingServices(
     methodConfigReadService,
   });
   return {
+    endpointShapeService,
     modelReferenceService,
     methodConfigReadService,
     webSocketMethodService,
@@ -232,7 +233,7 @@ function createResourceTreeService(
   clientOptionModelService: ClientOptionModelService,
 ): ResourceTreeService {
   const { keyPathService, modelNamingService } = shared;
-  const methodBindingService = createMethodBindingService(shared);
+  const methodBindingService = createMethodBindingService(shared, mapping.endpointShapeService);
   return new ResourceTreeService({
     resourceTreeReportService: new ResourceTreeReportService(keyPathService),
     modelNamingService,

@@ -411,4 +411,9 @@ export interface ILanguageProfile {
    * TypeScript, Python and Go profiles have one (M20 task 1570).
    */
   readonly declarationWriter?: ISdkJsonDeclarationWriter;
+  /**
+   * The class the SDK raises for an error response: by status code, `5XX` for every other server error, and `default`
+   * for any status not named (F16, F45, M20 task 1573). Absent for a profile whose target raises none.
+   */
+  readonly errorClassNames?: Readonly<Record<string, string>>;
 }

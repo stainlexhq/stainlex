@@ -98,6 +98,16 @@ export function toFencedBlock(info: string, content: string): string {
 }
 
 /**
+ * Says whether a body is JSON, for the highlighter; any other body is shown as plain text.
+ *
+ * @param contentType - the body's media type.
+ * @returns `true` for `application/json` and any `+json` type.
+ */
+export function isJsonMediaType(contentType: string): boolean {
+  return /[/+]json\b/iu.test(contentType);
+}
+
+/**
  * Makes a link target safe inside `(...)`: spaces, parentheses and angle brackets are percent-encoded.
  *
  * @param href - a target built from a page's path.

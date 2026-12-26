@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import type { IDeprecationModel, TypeReference } from '@stainlex/sdk-model';
 
 /**
@@ -13,6 +14,8 @@ export interface IDocumentedField {
   type: TypeReference | null;
   /** Its description, or `null`. */
   description: string | null;
+  /** Its default, or `null`; absent for a model, which has none. */
+  defaultValue?: JsonValue | null;
   /** Its deprecation, or `null`. */
   deprecation: IDeprecationModel | null;
 }

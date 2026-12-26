@@ -27,6 +27,18 @@ export interface IAuthenticationEntry {
   readonly scopes: readonly string[];
 }
 
+/** One error response of a method. */
+export interface IErrorEntry {
+  /** The status as the spec has it: `404`, `4XX` or `default`. */
+  readonly status: string;
+  /** The class the language's SDK raises for it; `undefined` on the HTTP page, and for an SDK that names none. */
+  readonly className: string | undefined;
+  /** Its description, Markdown from the spec. */
+  readonly description: string | undefined;
+  /** Its body, with the names on the wire in every language: an SDK does not type it. */
+  readonly body: readonly IDeclarationNode[];
+}
+
 /** What a method's page shows. A part with nothing to show is empty or `undefined`, and has no section. */
 export interface IMethodPage {
   /** The method and path. */
@@ -45,6 +57,8 @@ export interface IMethodPage {
   readonly parameters: readonly IDeclarationNode[];
   /** What the method responds with. */
   readonly responses: readonly IDeclarationNode[];
+  /** The error responses it declares. */
+  readonly errors: readonly IErrorEntry[];
   /** How the endpoint is authenticated; on the HTTP page only, as an SDK's client does it for its caller. */
   readonly authentication: readonly IAuthenticationEntry[];
   /** The code examples. */

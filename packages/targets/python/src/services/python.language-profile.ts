@@ -33,6 +33,7 @@ import { renderPythonContributingGuide } from '../constants/python-contributing.
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
+import { errorClassNamesByStatus } from '../constants/status-error-classes.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -102,6 +103,9 @@ export class PythonLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
+
+  /** {@inheritDoc ILanguageProfile.errorClassNames} */
+  readonly errorClassNames = errorClassNamesByStatus;
 
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = pythonTarget;

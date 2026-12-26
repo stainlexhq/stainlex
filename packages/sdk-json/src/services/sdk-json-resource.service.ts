@@ -13,6 +13,7 @@ import type {
   ISdkJsonSecurityRequirement,
 } from '@stainlex/writer-kit';
 
+import { toErrorDeclarationPath } from '../constants/error-declaration-path.constant.js';
 import { toSdkJsonTitle } from '../constants/sdk-json-title.constant.js';
 import type { ISdkJsonCollectedNodes } from '../interfaces/i-sdk-json-collected-nodes.js';
 import type { ISdkJsonResourceContent } from '../interfaces/i-sdk-json-resource-content.js';
@@ -165,6 +166,11 @@ export class SdkJsonResourceService {
       description: method.description,
       deprecated: this.toDeprecated(method.deprecation),
       security: this.listSecurity(method),
+      errorResponses: method.errorResponses.map(({ status, description, schemaPointer }) => ({
+        status,
+        description,
+        declaration: schemaPointer === null ? null : toErrorDeclarationPath(schemaPointer),
+      })),
     };
   }
 
