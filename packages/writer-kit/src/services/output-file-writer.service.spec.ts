@@ -116,6 +116,24 @@ describe('OutputFileWriterService', () => {
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
+  it('goes ahead over what the scripts of the target left, and removes it (R-L)', async () => {
+    const files = [file('go.mod'), file('src/index.ts')];
+    await writer.writeAtomically(outputPath, files);
+    await writeFile(join(outputPath, 'petstore'), 'a program');
+    await mkdir(join(outputPath, 'src', 'node_modules', 'zod'), { recursive: true });
+
+    await expect(writer.prepare(outputPath, files)).rejects.toThrow(/holds 'petstore'/);
+    await writer.commit(
+      await writer.prepare(outputPath, files, null, ['/petstore', 'node_modules']),
+    );
+
+    expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
+      'go.mod',
+      'src',
+      'src/index.ts',
+    ]);
+  });
+
   it.each([
     ['a .git directory', '.git/HEAD', /holds '\.git', a Git repository/],
     ['a .git file (a worktree)', '.git', /holds '\.git', a Git repository/],

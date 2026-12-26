@@ -16,7 +16,11 @@ import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { createGoModule } from '@stainlex/target-go';
 import { createPythonModule } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
-import { type ISdkTargetWriter, TargetWriterRegistryService } from '@stainlex/writer-kit';
+import {
+  type IOutputFile,
+  type ISdkTargetWriter,
+  TargetWriterRegistryService,
+} from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { useSeededCheckEnvironment } from '../../../../test/support/seeded-check-environment.mjs';
@@ -34,6 +38,7 @@ import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /** The basic snippet fixture of M8 task 715: accounts and messages, in the three languages. */
 const fixtureDirectory = fileURLToPath(
@@ -131,6 +136,7 @@ async function checkSdk(
   }
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const check = new TargetCheckService({
+    projectCheckService: createUnusedProjectCheckService(),
     checkCommandRunnerService: runner,
     readmeBlockCheckService: new ReadmeBlockCheckService(
       new ReadmeBlockUnitService(),
@@ -193,6 +199,25 @@ function withHandWrittenSnippet(model: ISdkModel, language: string, code: string
 }
 
 /**
+ * Makes every streaming method one that only streams, as `param_discriminator: null` does.
+ *
+ * @param model - the SDK model.
+ * @returns the model.
+ */
+function withStreamOnlyMessages(model: ISdkModel): ISdkModel {
+  return {
+    ...model,
+    resources: model.resources.map((resource) => ({
+      ...resource,
+      methods: resource.methods.map((method) => ({
+        ...method,
+        streaming: method.streaming && { ...method.streaming, paramDiscriminator: null },
+      })),
+    })),
+  };
+}
+
+/**
  * Type-checks the fixture's snippets with each language's own toolchain, from the seeded offline
  * caches (M8 task 717, M20 S6): `tsc`, pyright and `go vet`.
  */
@@ -247,6 +272,29 @@ describe('the snippet type check on a written SDK (M8 task 717)', () => {
       checkTimeoutMs,
     );
   }
+
+  it(
+    'type-checks the Go snippet of a method that only streams (R-J)',
+    async () => {
+      const model = withStreamOnlyMessages(await buildGoV2Model(fixtureDirectory, ['go']));
+      const buildFiles = vi.spyOn(goWriter, 'buildSnippetCheckFiles');
+
+      const { outcome, diagnostics } = await checkSdk(goWriter, model, 'go-stream-only');
+
+      const units = buildFiles.mock.results.flatMap(({ value }) => value as readonly IOutputFile[]);
+      vi.restoreAllMocks();
+      expect(units.map(({ content }) => content).join()).toContain(
+        'stream := client.Messages.NewStreaming(',
+      );
+      expect(
+        diagnostics
+          .filter(({ severity }) => severity === DiagnosticSeverity.error)
+          .map(({ code, message }) => `${code}: ${message}`),
+      ).toEqual([]);
+      expect(outcome).toBe(TargetCheckOutcome.passed);
+    },
+    checkTimeoutMs,
+  );
 
   it(
     'leaves a hand-written snippet that does not compile out of the check (R36)',

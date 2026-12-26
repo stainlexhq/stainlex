@@ -32,7 +32,7 @@ import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-buil
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
 import type { IMcpToolInput } from '../interfaces/i-mcp-tool-input.js';
 import type { IMcpToolMethod } from '../interfaces/i-mcp-tool-method.js';
-import type { IMcpWarningSource } from '../interfaces/i-mcp-warning-source.js';
+import type { IMcpWarningFinder } from '../interfaces/i-mcp-warning-finder.js';
 import type { McpInputSchemaService } from './mcp-input-schema.service.js';
 import type { McpToolNamingService } from './mcp-tool-naming.service.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
@@ -64,7 +64,7 @@ const annotationsByHttpMethod: Partial<Record<HttpMethod, IMcpToolAnnotations>> 
  *   not among them.
  * - The file is data and not TypeScript, because the compiler would take long over a literal of this size.
  */
-export class McpEndpointToolsFileService implements IMcpServerFileBuilder, IMcpWarningSource {
+export class McpEndpointToolsFileService implements IMcpServerFileBuilder, IMcpWarningFinder {
   /**
    * @param resourceLayoutService - lists the resources and methods the SDK has.
    * @param typeScriptNamingService - cases the method names.

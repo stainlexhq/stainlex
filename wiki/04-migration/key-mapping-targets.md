@@ -264,13 +264,18 @@ Kotlin takes the same keys as Java (raw 02).
 | `targets.cli.publish.homebrew.description` | honoured | [F39](../02-spec/f39-publishing.md) | 3 |  |
 | `targets.cli.publish.macos` | honoured | [F39](../02-spec/f39-publishing.md) | 3 | raw 02. Notarization uses the `MACOS_*` secrets. |
 | `targets.cli.publish.release_environment` | honoured | [F39](../02-spec/f39-publishing.md) | 3 | raw 02. |
-| `targets.openapi` | honoured | [F32](../02-spec/f32-openapi-target.md) | 5 | |
+| `targets.openapi` | honoured | [F32](../02-spec/f32-openapi-target.md) | 5 | Built early, in phase 3 (M20), as a preview: `build` skips it until task 1568. |
 | `targets.openapi.options.files.*` | honoured | [F32](../02-spec/f32-openapi-target.md) | 5 | For example `openapi.with-code-samples.yml`. |
 | `targets.openapi.options.files.*.with` | honoured | [F32](../02-spec/f32-openapi-target.md) | 5 | code-samples and/or transforms. |
 | `targets.sql` | honoured | [F33](../02-spec/f33-sql-target.md) | 6 | Experimental in Stainless. |
 | `targets.sql.extension_name` | honoured | [F33](../02-spec/f33-sql-target.md) | 6 | |
 | `targets.sql.options` | honoured | [F33](../02-spec/f33-sql-target.md) | 6 | No options are defined; an empty object is accepted. |
 | `targets.sql.publish.pgxn` | honoured | [F39](../02-spec/f39-publishing.md) | 6 | |
+
+**One stainlex-only target: `targets.docs`.** It turns the docs site on ([F45](../02-spec/f45-docs-site.md), M20). It is not a
+Stainless key, so it has no row above and is not in the counts. It takes only the generic target keys. A Stainless docs
+project was configured in its own `astro.config.ts`, not in `stainless.yml`; the
+[guide](../../docs/guides/docs-site/from-stainless-docs.md) maps those options.
 
 ---
 

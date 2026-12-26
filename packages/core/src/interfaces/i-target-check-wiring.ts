@@ -1,5 +1,6 @@
 import type { CheckCommandRunnerService } from '../services/check-command-runner.service.js';
 import type { ChildProcessService } from '../services/child-process.service.js';
+import type { ProjectCheckService } from '../services/project-check.service.js';
 import type { PythonCheckEnvironmentService } from '../services/python-check-environment.service.js';
 
 /**
@@ -22,4 +23,6 @@ export interface ITargetCheckWiring {
   resolveToolchainModulesDirectory: () => string | null;
   /** Prepares a Python target's check environment in the user cache (M18 task 1350). */
   pythonCheckEnvironmentService: PythonCheckEnvironmentService;
+  /** Runs a target's own project check (M20 task 1553). */
+  readonly projectCheckService: ProjectCheckService;
 }

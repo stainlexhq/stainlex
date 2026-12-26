@@ -51,6 +51,7 @@ export class TargetCheckService {
    *   environment is cold, and `notChecked`, with the reason, when a toolchain or environment could not
    *   be had: its checks are then not run and the SDK is written (H-17 (a)).
    * @remarks
+   * - A target with a project check is checked by that alone (`ProjectCheckService`).
    * - A Python target's checks run in the environment `PythonCheckEnvironmentService` prepares, held
    *   until they end (M18 task 1350).
    * - A toolchain or check environment that cannot be had raises one Warning; the checks are not run
@@ -62,6 +63,9 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<ITargetCheckResult> {
     const { writer } = request.selectedTarget;
+    if (writer.projectCheck !== undefined) {
+      return this.parts.projectCheckService.check(request, writer.projectCheck, collector);
+    }
     const lease = await this.parts.pythonCheckEnvironmentService.prepare(
       { writer, sdkPath: request.sdkPath, isOffline: request.isOffline },
       collector,

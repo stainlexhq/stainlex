@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initialSdkVersion, type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
+import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
@@ -16,12 +16,9 @@ const defaultRuntimeDirectory = fileURLToPath(new URL('../../runtime/', import.m
 /** The server name the templates carry, as a string literal, in place of the server's own. */
 const serverNamePlaceholder = "'stainlex-mcp-server'";
 
-/** The version the templates carry, as a string literal, in place of the package's own. */
-const serverVersionPlaceholder = "'0.0.0-stainlex'";
-
 /**
- * Copies one set of the MCP server's shipped templates into the SDK, with the server's name and version in
- * place of their placeholders (F31, D190).
+ * Copies one set of the MCP server's shipped templates into the SDK, with the server's name in place of its
+ * placeholder (F31, D190).
  *
  * @remarks
  * A new template ships as soon as it is in the set's folder. A set with an option of its own, such as the
@@ -63,9 +60,10 @@ export class McpRuntimeFilesService implements IMcpServerFileBuilder {
     return Promise.all(
       paths.map(async (path) => ({
         path: `${outputDirectory}/${path}`,
-        content: (await readFile(join(templateDirectory, path), 'utf8'))
-          .replaceAll(serverNamePlaceholder, () => JSON.stringify(serverName))
-          .replaceAll(serverVersionPlaceholder, () => JSON.stringify(initialSdkVersion)),
+        content: (await readFile(join(templateDirectory, path), 'utf8')).replaceAll(
+          serverNamePlaceholder,
+          () => JSON.stringify(serverName),
+        ),
       })),
     );
   }

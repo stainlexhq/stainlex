@@ -111,7 +111,9 @@ export class CliCommandRenderer {
     { identity, model }: ICliWriteContext,
   ): string[] {
     const { description, httpMethod, path, summary } = leaf.method;
-    const usage = toHelpText(description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`);
+    const usage = toHelpText(
+      description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`,
+    ).trim();
     const notes = [
       ...this.describeStream(leaf),
       ...this.describeHiddenFlags(flags, `${identity.binaryName} <flag> ${typedCommand}`, model),

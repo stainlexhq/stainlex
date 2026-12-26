@@ -1,0 +1,13 @@
+fixture: client-core-static
+description: "F10: the cards resource's default header X-Cards is sent on a call that sets no header of its own."
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards
+    responses: [{ action: respond, status: 200, body: [{ id: c1 }] }]
+calls: [{ target: cards.list, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /cards, rawQuery: '', headers: { x-cards: { equals: '1' } } }
+  outcomes: [{ result: [{ id: c1 }] }]
+divergences: []

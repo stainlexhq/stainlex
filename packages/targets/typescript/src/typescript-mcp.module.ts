@@ -40,13 +40,17 @@ export function createMcpReadmeService(): McpReadmeService {
  */
 export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerWriterService {
   const mcpNamingService = new McpNamingService();
+  const mcpCallerSettingsService = new McpCallerSettingsService(
+    parts.typeScriptNamingService,
+    mcpNamingService,
+  );
   const sourceFiles = [
     new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
     new McpCodeToolFileService(parts.typeScriptNamingService),
     new McpServerFileService(
       parts.typeScriptNamingService,
       mcpNamingService,
-      new McpCallerSettingsService(parts.typeScriptNamingService, mcpNamingService),
+      mcpCallerSettingsService,
     ),
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
@@ -68,6 +72,10 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     ],
     parts.fileHeaderService,
     parts.formatter,
-    [new McpExposureWarningService(parts.resourceLayoutService), endpointToolsFileService],
+    [
+      mcpCallerSettingsService,
+      new McpExposureWarningService(parts.resourceLayoutService),
+      endpointToolsFileService,
+    ],
   );
 }

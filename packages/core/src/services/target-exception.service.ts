@@ -51,18 +51,21 @@ export class TargetExceptionService {
    * which holds for every run variant.
    *
    * @param scenariosOnFixture - the selected scenarios that name the fixture.
-   * @param target - the target being run.
+   * @param targets - the target being run, then the targets whose SDKs are built with it: one of them
+   *   that refuses the fixture, as Go does for the CLI, stops the whole build (M10 task 819).
    * @param buildVariant - the build variant the fixture is built under.
    */
   isRefusalExpected(
     scenariosOnFixture: readonly ILoadedScenario[],
-    target: string,
+    targets: readonly string[],
     buildVariant: string,
   ): boolean {
-    return scenariosOnFixture.some(
-      (loaded) =>
-        findTargetException(loaded.scenario, target, buildVariant, undefined)?.kind ===
-        TargetExceptionKind.notWritten,
+    return scenariosOnFixture.some((loaded) =>
+      targets.some(
+        (target) =>
+          findTargetException(loaded.scenario, target, buildVariant, undefined)?.kind ===
+          TargetExceptionKind.notWritten,
+      ),
     );
   }
 

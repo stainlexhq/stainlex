@@ -2,10 +2,9 @@ import { toGoStringLiteral } from '@stainlex/target-go/naming';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
-  errorBodyExpressions,
+  errorFunctionLines,
   sdkImportName,
   skipFlagParsingLines,
-  toErrorFunctionLines,
   toRunFunctionLines,
 } from '../constants/cli-entry-point.constant.js';
 import { toImportLines } from '../constants/cli-go-source.constant.js';
@@ -17,7 +16,7 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
  *
  * @remarks
  * `main.go` needs these names of package `cmd`'s fixed runtime (task 799): `ValidateBaseURL`,
- * `ShowText`, and `ShowJSON` with its `DisplayOptions`.
+ * `ShowText`, `ShowSentText`, and `ShowJSON` with its `DisplayOptions`.
  */
 export class CliEntryPointService {
   /**
@@ -27,7 +26,7 @@ export class CliEntryPointService {
    * @param context - what the CLI is written from.
    * @returns `cmd/<binary>/main.go`.
    */
-  buildMainFile({ header, identity, model, namingContext }: ICliWriteContext): IOutputFile {
+  buildMainFile({ header, identity, model }: ICliWriteContext): IOutputFile {
     const { binaryName, modulePath, sdkModulePath } = identity;
     const baseUrlVariable = toGoStringLiteral(`${model.client.environmentVariablePrefix}_BASE_URL`);
     const lines = [
@@ -38,6 +37,7 @@ export class CliEntryPointService {
       '\t"context"',
       '\t"errors"',
       '\t"fmt"',
+      '\t"io"',
       '\t"net/http"',
       '\t"os"',
       '\t"strings"',
@@ -58,7 +58,7 @@ export class CliEntryPointService {
       '',
       ...skipFlagParsingLines,
       '',
-      ...toErrorFunctionLines(errorBodyExpressions[namingContext.surface]),
+      ...errorFunctionLines,
     ];
     return { path: `cmd/${binaryName}/main.go`, content: `${header}${lines.join('\n')}\n` };
   }

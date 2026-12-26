@@ -46,6 +46,7 @@ export {
   scriptOpeningLines,
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
+export { isScriptOutput, mockLogFileName } from './constants/script-output.constant.js';
 export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,
@@ -122,6 +123,7 @@ export type { IArtefactSupport } from './interfaces/i-artefact-support.js';
 export type { ICliCommandEntry } from './interfaces/i-cli-command-entry.js';
 export type { ICliCommandMap } from './interfaces/i-cli-command-map.js';
 export type { ICliFlagEntry } from './interfaces/i-cli-flag-entry.js';
+export type { ICliClientFlagEntry } from './interfaces/i-cli-client-flag-entry.js';
 export type { IMcpDriverManifest } from './interfaces/i-mcp-driver-manifest.js';
 export type { IMcpScenarioStep } from './interfaces/i-mcp-scenario-step.js';
 export type { IConformanceBuildVariant } from './interfaces/i-conformance-build-variant.js';
@@ -150,6 +152,12 @@ export type { IPackageManagerCommands } from './interfaces/i-package-manager-com
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IKeptScaffold } from './interfaces/i-kept-scaffold.js';
 export type { IKeptScaffoldFinding } from './interfaces/i-kept-scaffold-finding.js';
+export type { IProjectCheckContext } from './interfaces/i-project-check-context.js';
+export type {
+  IProjectCheckFinding,
+  IProjectCheckResult,
+} from './interfaces/i-project-check-result.js';
+export type { IProjectCommand } from './interfaces/i-project-command.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
@@ -228,6 +236,7 @@ export type { IFormatter } from './ports/formatter.port.js';
 export type { IGeneratedSource } from './ports/generated-source.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
+export type { IProjectCheck } from './ports/project-check.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ISdkJsonDeclarationWriter } from './ports/sdk-json-declaration-writer.port.js';
 export type { ISdkTargetWriter } from './ports/sdk-target-writer.port.js';

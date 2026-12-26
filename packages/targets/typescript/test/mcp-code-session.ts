@@ -66,6 +66,8 @@ export interface IPetstoreClient {
   apiKey: string | null;
   webhookSecret: string | null;
   region: string | null;
+  /** Sends a request itself, as code outside the sandbox does. */
+  request: (options: object) => Promise<object>;
   /** Builds a request, with the credentials. */
   buildRequest: (options: object) => Promise<object>;
 }
@@ -115,17 +117,29 @@ export interface ICallerOption {
   sentHeader: string | null;
 }
 
+/** What learns whether the API refuses a caller's token, as `token-watch.ts` declares it. */
+export interface ITokenWatch {
+  finish: (result: IToolResult) => IToolResult;
+}
+
 /** What gives the tool its client, as `ApiClientSource` of `api-client.ts` does. */
 export interface IClientSource {
   callerOptions: readonly ICallerOption[];
   getClient: () => IPetstoreClient;
 }
 
+/** Waits for a place to run code in, as `code-run-places.ts` gives it: nothing when the server is busy. */
+export type TakePlace = (signal: AbortSignal) => Promise<(() => void) | undefined>;
+
+/** Always has a place. */
+export const takeFreePlace: TakePlace = () => Promise.resolve(() => undefined);
+
 /** The compiled modules of the generated server that the specs load. */
 export interface ICodeModules {
   createCodeTool: (
     policy: ICallPolicy,
     clientSource: IClientSource,
+    takePlace: TakePlace,
     parts?: ICodeToolParts,
   ) => ICodeTool;
   runSandbox: (run: ICodeRun, start?: StartProcess) => Promise<ICodeResult>;
@@ -144,7 +158,9 @@ export interface ICodeModules {
     logger: Readonly<Record<string, () => object>>,
     isDebug: boolean,
     given?: ReadonlyMap<string, string>,
+    tokenWatch?: ITokenWatch,
   ) => IClientSource;
+  TokenWatch: new (token: string, askForSignIn: () => boolean) => ITokenWatch;
   ApiClient: new (options?: {
     defaultHeaders?: Readonly<Record<string, string>>;
     region?: string;
@@ -173,6 +189,7 @@ export function loadCodeModules(serverDirectory: string): ICodeModules {
     'code-settings',
     'server-settings',
     'secret-mask',
+    'token-watch',
   ];
   return Object.assign({}, ...names.map((name) => load(`./${name}.js`) as object)) as ICodeModules;
 }

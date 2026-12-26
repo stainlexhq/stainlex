@@ -3,6 +3,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
+import type { IProjectCheck } from './project-check.port.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
 import type { TargetReleaseState } from '../enums/target-release-state.enum.js';
 
@@ -30,6 +31,11 @@ export interface ITargetWriter {
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
   /**
+   * The check of a target that is part of the user's own project, whose commands depend on it (M20 task
+   * 1553). It replaces `checkCommands`. Absent for every other target.
+   */
+  readonly projectCheck?: IProjectCheck;
+  /**
    * The POSIX path prefixes under the output path this writer owns, or `null` when it owns the whole
    * output path, as every SDK writer does.
    *
@@ -40,6 +46,16 @@ export interface ITargetWriter {
    * (`IOutputFile.scaffold`). Such a target is committed first and checked in its output path.
    */
   readonly ownedPaths: readonly string[] | null;
+  /**
+   * What the target's own generated scripts leave in the output path, such as a compiled program,
+   * `node_modules` or a log (`scripts/build`, `scripts/bootstrap`). A build goes ahead over these, though it
+   * does not write them, and removes them with the output it replaces. Absent for a target whose scripts leave
+   * nothing, or that has none.
+   *
+   * @param model - the SDK model the scripts are written from.
+   * @returns the patterns, in the form `isScriptOutput` reads.
+   */
+  listScriptOutputs?(model: ISdkModel): readonly string[];
   /**
    * Whether this writer reads the SDKJSON document (`ITargetWriterContext.sdkJson`, M8 task 720) for
    * this model, so core builds it only when a selected writer needs it.

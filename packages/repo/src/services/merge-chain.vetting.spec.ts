@@ -78,6 +78,9 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
   /** Whether the machine lacks a package a custom file imports: an unresolved-module error. */
   isModuleMissing = false;
 
+  /** Whether the trees are a CLI's, checked against the Go SDK of the same run. */
+  isCheckedAgainstDependency = false;
+
   /**
    * Lists the files the scripted check flags in a tree.
    *
@@ -125,6 +128,7 @@ class ScriptedTreeCheck implements IIntegratedTreeCheck {
         ...(isNewModuleMissing ? [newMissingModuleError] : []),
       ],
       isUnresolvedImportCascading: false,
+      isCheckedAgainstDependency: this.isCheckedAgainstDependency,
       treeModuleNames: [],
     });
   }
@@ -268,6 +272,25 @@ describe('MergeChainService post-merge vetting (task 570-V)', () => {
     expect(outcome).toMatchObject({ conflict: null, landed: [first, second] });
     expect(listRaised()).toEqual([['Repo/MergeVetAlreadyFailing', 'warning']]);
     expect(collector.list()[0]?.message).toContain(`${first}, ${second}`);
+  });
+
+  it('never excuses a failure by an earlier one when the target is checked against another of the same run (M10 task 835)', async () => {
+    // The new Go SDK breaks this file, so the tree before the pick fails with the very same error.
+    commitOn('next', [[brokenPath, 'export const broken: number = "";\n']], 'custom code');
+    check.isCheckedAgainstDependency = true;
+    const nextBefore = git(repositoryPath, ['rev-parse', 'next']);
+    const pick = generate('listAccounts', '"a"');
+
+    const outcome = await pickVetted();
+
+    expect(outcome.landed).toEqual([]);
+    expect(outcome.conflict).toMatchObject({
+      conflictingCommit: pick,
+      conflictingPaths: [brokenPath],
+      isMergeVetFailure: true,
+    });
+    expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
+    expect(listRaised()).toEqual([['Repo/MergeVetFailed', 'warning']]);
   });
 
   it('skips the parent check on a first pick onto an empty tree, never calling it already failing', async () => {

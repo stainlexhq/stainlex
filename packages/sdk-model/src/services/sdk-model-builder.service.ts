@@ -5,21 +5,21 @@ import {
   PipelineStoppedException,
 } from '@stainlex/diagnostics';
 
+import { readMultipartSettings } from '../constants/multipart-settings.constant.js';
 import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
-import { ArrayFormat } from '../enums/array-format.enum.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IModelDeclarationContext } from '../interfaces/i-model-declaration-context.js';
 import type { IModelDefinition } from '../interfaces/i-model-definition.js';
-import type { IMultipartSettingsModel } from '../interfaces/i-multipart-settings-model.js';
 import type { IPackageConstantModel } from '../interfaces/i-package-constant-model.js';
 import type { IResourceTree } from '../interfaces/i-resource-tree.js';
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { ISdkModelBuilderParts } from '../interfaces/i-sdk-model-builder-parts.js';
 import type { ISdkModelSource } from '../interfaces/i-sdk-model-source.js';
+import { DocumentedSchemaService } from './documented-schema.service.js';
 
 /**
  * Builds the SDK model from a validated config and a loaded spec: the one contract between the
@@ -106,7 +106,7 @@ export class SdkModelBuilderService {
       configuredEndpointCount,
       specHash: this.parts.inputHashService.hashSpecSources(spec.sourceFiles),
       configHash: this.parts.inputHashService.md5Hex(configDocument.rawBytes),
-      multipartSettings: this.readMultipartSettings(context),
+      multipartSettings: readMultipartSettings(context.config),
       streamingHandlers: this.parts.streamingHandlerService.buildHandlers(context),
       ...this.buildArtefactFields(paged, context, source),
     };
@@ -173,11 +173,11 @@ export class SdkModelBuilderService {
   /**
    * Reads what the files beside an SDK's source need (F34, G47-I3): each target's package name,
    * the docs link, the README settings and the README examples, resolved to their methods; and the
-   * generated tests' settings (F35).
+   * generated tests' settings (F35). Beside them, what the documentation's schemas are typed from (R76).
    */
   private buildArtefactFields(
-    paged: Pick<ISdkModel, 'models' | 'client' | 'resources'>,
-    context: IModelDeclarationContext,
+    paged: Pick<ISdkModel, 'models' | 'client' | 'resources' | 'sortsSchemaProperties'>,
+    context: ISdkModelBuildContext,
     source: ISdkModelSource,
   ): Pick<
     ISdkModel,
@@ -192,6 +192,7 @@ export class SdkModelBuilderService {
     | 'readmeExamples'
     | 'readme'
     | 'testSettings'
+    | 'documentedSchemas'
   > {
     return {
       ...this.parts.targetOptionModelService.buildTargets(context, {
@@ -223,6 +224,11 @@ export class SdkModelBuilderService {
         source.extensionScanTargets.generatedTargets,
       ),
       testSettings: this.parts.testSettingsService.buildTestSettings(context),
+      documentedSchemas: new DocumentedSchemaService(
+        this.parts.documentedSchemaParts,
+        context,
+        paged,
+      ),
     };
   }
 
@@ -293,18 +299,6 @@ export class SdkModelBuilderService {
           isSwitchOn(EditionSwitch.perEndpointSecurity),
           declarationContext,
         ),
-    };
-  }
-
-  /**
-   * Reads `multipart_settings` (F15 contracts 3 and 4, M2-Q21, M2-Q44): its `array_format`, else
-   * `brackets`, TypeScript's documented default.
-   */
-  private readMultipartSettings(context: IModelDeclarationContext): IMultipartSettingsModel {
-    const configured = context.config.multipart_settings?.array_format;
-    return {
-      arrayFormat:
-        Object.values(ArrayFormat).find((format) => format === configured) ?? ArrayFormat.brackets,
     };
   }
 

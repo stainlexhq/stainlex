@@ -21,6 +21,7 @@ const processSpecs = [
   'apps/cli/src/services/cli-program.monitor-serve.spec.ts',
   'apps/cli/src/services/cli-program.acceptance.spec.ts',
   'apps/cli/src/services/cli-program.diff.spec.ts',
+  'apps/cli/src/services/cli-program.docs.spec.ts',
   'apps/cli/src/services/cli-program.release.spec.ts',
   'apps/cli/src/services/offline-run.process.spec.ts',
   'apps/cli/src/services/release-shrinkwrap.install.spec.ts',

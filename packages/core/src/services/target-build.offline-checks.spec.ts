@@ -43,6 +43,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /** A process runner that fails the spec if anything is started: an offline build with a cold cache installs nothing. */
 class RefusingProcessRunner implements IProcessRunner {
@@ -98,6 +99,7 @@ describe('TargetBuildService with --offline and a cold Python check environment'
       ],
       outputFileWriterService: writerKitModule.outputFileWriterService,
       targetCheckService: new TargetCheckService({
+        projectCheckService: createUnusedProjectCheckService(),
         checkCommandRunnerService,
         readmeBlockCheckService: new ReadmeBlockCheckService(
           new ReadmeBlockUnitService(),

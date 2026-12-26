@@ -1,0 +1,547 @@
+{
+  "tests": {
+    "repository": "trycourier/courier-cli",
+    "commit": "073a3adbb63ff19e6cde25ef8b4b51c1da90aca7",
+    "cacheDirectory": "courier-cli-073a3adb-source",
+    "include": [
+      "^cmd/",
+      "^pkg/cmd/",
+      "^internal/",
+      "^scripts/",
+      "^man/",
+      "^completions?/",
+      "^[.]goreleaser[.]ya?ml$",
+      "^go[.]mod$",
+      "^go[.]sum$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^[.]github/workflows/[^/]+[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "5320fc3f2b1335dad139b30b2a19eca0e71faa23b6c629739c698535cd736646"
+      },
+      {
+        "path": ".github/workflows/publish-release.yml",
+        "sha256": "c508ddef6564dd568a9d066c1981db6b48057eec588cd1257ab404bbefb828f2"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "b3d8e692fde3f2bacf260a909304b0e081b29cc72aea283c9144e044fb432ab8"
+      },
+      {
+        "path": ".github/workflows/release-please.yml",
+        "sha256": "4c65a210bdeaaa98e20e7190f0258a980d9ed0374268bbb26990da84b7f88cc2"
+      },
+      {
+        "path": ".goreleaser.yml",
+        "sha256": "8ed6f5e3885a74fdba1d38f283187f5c2e4db32e9ae14cc210ba409a3e03d5a0"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "a490d4a38a30b3b1f4e8389ec004969bfc221a71ed98dd3dabd6c66b023c00c1"
+      },
+      {
+        "path": "README.md",
+        "sha256": "d65211095a4d160675192cac9d34eea4ff281cb06c6fcd68e3b7de6fa58fb2c1"
+      },
+      {
+        "path": "cmd/courier/main.go",
+        "sha256": "8a9852c26fe89cc68d3f84e93041b1c6e333f38555e974dc995fc29e7f679ff1"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "0a95fec0c9eb5a879c7f2da4add4d22a44148d2039b822acebe71bcba4c03020"
+      },
+      {
+        "path": "go.sum",
+        "sha256": "6a165663d5b961433d78423dc8a2f98676e82879def7a25cb862a8fdd52ab871"
+      },
+      {
+        "path": "internal/apiform/encoder.go",
+        "sha256": "5be2d03af789bc6ba7cd648c55572c87c154c9100a42554be50cc7a29ee36c31"
+      },
+      {
+        "path": "internal/apiform/form.go",
+        "sha256": "ca13063978bcd8fb30fe047362faccb89a3c6e3afd2ccf03621fdad166057b2d"
+      },
+      {
+        "path": "internal/apiform/form_test.go",
+        "sha256": "9c929e1b9cad1160159741bb08a22f175fca6ce75e44dc613dad5f8ffa17b0e8"
+      },
+      {
+        "path": "internal/apiquery/encoder.go",
+        "sha256": "ef77d4d90ba75caa1710afeed8b65420889ebb4f825056ef110e67f0a9384313"
+      },
+      {
+        "path": "internal/apiquery/query.go",
+        "sha256": "dd58a903560bbd97fbec19c931903decba5d5f52a2ccd0f5cf6ccba37a45bc50"
+      },
+      {
+        "path": "internal/apiquery/query_test.go",
+        "sha256": "dddedb5629771aa2256970ce93bf1c753dbc7c2633ba6085783a57084b276220"
+      },
+      {
+        "path": "internal/autocomplete/autocomplete.go",
+        "sha256": "33a9b2801837f3d10c0d45788422791ae2f132532a7a4b87f040b743e996ef78"
+      },
+      {
+        "path": "internal/autocomplete/autocomplete_test.go",
+        "sha256": "671b2ad90ca678276aa63f40771a9072055346d7907dced3aa7e2aea21ffeabc"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/bash_autocomplete.bash",
+        "sha256": "0c64bd0b56ce8e23414f697afb7855e6ea8c3ae0d5e3da6d681e1fdd556f61b8"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/fish_autocomplete.fish",
+        "sha256": "1407e7af2632519f73c0afe9483d7db182a86107a94e15ea0f1a4cd19ebd31e5"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/pwsh_autocomplete.ps1",
+        "sha256": "19a6ead811833ef5552eb1b6a15054cdb7b69c30ac262cc6dae78efabfc5c577"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/zsh_autocomplete.zsh",
+        "sha256": "854e85c1c56aa0e0b0cc8f314843e4e9dde54c9c05330206b90429a2d53d37fb"
+      },
+      {
+        "path": "internal/binaryparam/binary_param.go",
+        "sha256": "70a65a230737ac705884669a6db7dcfa8196408feab022c4a6dbaa66b5feb841"
+      },
+      {
+        "path": "internal/binaryparam/binary_param_test.go",
+        "sha256": "2694eb6f5cc78b8ae465fefd633d579db430ee2b1b3ff47aceef9489f49fec3d"
+      },
+      {
+        "path": "internal/debugmiddleware/debug_middleware.go",
+        "sha256": "dff4f7e68d63601ff7837e637a89db57a874c1fe3a1a2f5ce41ec489e8e4b969"
+      },
+      {
+        "path": "internal/debugmiddleware/debug_middleware_test.go",
+        "sha256": "93ede501ab842b50551108eadbbe18b37afe06d6018f71d2af540c1abe0dd3f9"
+      },
+      {
+        "path": "internal/jsonview/explorer.go",
+        "sha256": "eacdaf3ce5573b77e897c84237ad89348206e3939994fab79f69a55da567c704"
+      },
+      {
+        "path": "internal/jsonview/explorer_test.go",
+        "sha256": "dcaa7da5f8711dc57aa10c1baee4bb141f51d39b09cfb8566f184ad0f0f1354c"
+      },
+      {
+        "path": "internal/jsonview/staticdisplay.go",
+        "sha256": "856e589adf7c0791446295df7772b384729f91e0e982c7be99c0efc0d5844252"
+      },
+      {
+        "path": "internal/jsonview/staticdisplay_test.go",
+        "sha256": "14dd82673223e2019d4cb37c94dedcf2d661d48d4f4f653b0ba2feb7505e7222"
+      },
+      {
+        "path": "internal/mocktest/mocktest.go",
+        "sha256": "8fe1a12eeda802b19363346b359c04fd26e4a1dd3128d9c776b1791c998c5292"
+      },
+      {
+        "path": "internal/requestflag/innerflag.go",
+        "sha256": "01c53d1a0560e977818c500eb077659c90dc3355982b90f31a38ceeb52ae4f7b"
+      },
+      {
+        "path": "internal/requestflag/innerflag_test.go",
+        "sha256": "ba6b6141a378d7a81e75cc3398a37efca1b0cb041cff585aa5dc8a4bb8571dea"
+      },
+      {
+        "path": "internal/requestflag/requestflag.go",
+        "sha256": "f718bd506d83dff02b368f5c5df9447e19e463abe07aec78c0fdb230b29d3aa2"
+      },
+      {
+        "path": "internal/requestflag/requestflag_test.go",
+        "sha256": "721a0d775de2d0d29f8140080496595acc57a0d8289ff456bfeb80e44dc8a54b"
+      },
+      {
+        "path": "pkg/cmd/audience.go",
+        "sha256": "9a148bc3b24e4cc8d56ac146034b3b1fdcf64c362c74bc9223e5ca84574fe57b"
+      },
+      {
+        "path": "pkg/cmd/audience_test.go",
+        "sha256": "9606d7acf70b0159026545c358ed458ccfa6009762a7ae7150cde5966540ac13"
+      },
+      {
+        "path": "pkg/cmd/auditevent.go",
+        "sha256": "a0eb6745a622b53f8d5cc3ced8852c872dc061fd902f05694d81f5b768e81ce8"
+      },
+      {
+        "path": "pkg/cmd/auditevent_test.go",
+        "sha256": "12746e3b9428f635f4a3eac17669492808f3b2edfc479487764e94d62d1277c6"
+      },
+      {
+        "path": "pkg/cmd/auth.go",
+        "sha256": "2d863b3f922018107d86e8d664e38205731624ae2dcf404d2e586174fd668d99"
+      },
+      {
+        "path": "pkg/cmd/auth_test.go",
+        "sha256": "dd0d12bedccdd832c27b6bc24880a63ea673a3a8eda8011a1076065b8baa15be"
+      },
+      {
+        "path": "pkg/cmd/automation.go",
+        "sha256": "1658e70cd0befddb5744df0f6d5108ace4ba987abdb945008a669beb3452b738"
+      },
+      {
+        "path": "pkg/cmd/automation_test.go",
+        "sha256": "21e56694b5ad8782b8ed17fefe06c452a411cc4b39690e007d67ff84319572ca"
+      },
+      {
+        "path": "pkg/cmd/automationinvoke.go",
+        "sha256": "c6d6594ed6cea24cd50357ae74b11a6ef819d164577555c8ff540730adce702a"
+      },
+      {
+        "path": "pkg/cmd/automationinvoke_test.go",
+        "sha256": "0836b7c533469ca5dad5df0eef19992353b6676bf351d400a90b4ff2dbb54b50"
+      },
+      {
+        "path": "pkg/cmd/automationrun.go",
+        "sha256": "6bfc16416c5f62b1a83b447c98a252acd85f11887b91ca693b29ea6f7f9fa136"
+      },
+      {
+        "path": "pkg/cmd/automationrun_test.go",
+        "sha256": "14f9f5a17a501aa23d7b52dfed4eb64ad3df39782dc47bf9a2f5ce366b5b360b"
+      },
+      {
+        "path": "pkg/cmd/brand.go",
+        "sha256": "e3a10dc247c018fbd90da9d23443b51e521434ae138c4468e1b2cbfe84025e2e"
+      },
+      {
+        "path": "pkg/cmd/brand_test.go",
+        "sha256": "e6a895d6a26e89a2e8a2615eb05122cce501d909e8891e9ef6de1c982008421a"
+      },
+      {
+        "path": "pkg/cmd/broadcast.go",
+        "sha256": "b23d58cad07e00c4e5153d3bfd5e56d49d1d0e55f52e873301859a33724bc8c6"
+      },
+      {
+        "path": "pkg/cmd/broadcast_test.go",
+        "sha256": "0b4f55281af3fe6e800d4e7b46f1c237c0425df8b0f283c32af5154272ad48ac"
+      },
+      {
+        "path": "pkg/cmd/bulk.go",
+        "sha256": "d79599b9800f77f09dde51db08f667b0f0bc25ed592a7f26563c733e7151df9a"
+      },
+      {
+        "path": "pkg/cmd/bulk_test.go",
+        "sha256": "0e96242805516f62f3844f424e1b8022db90239daa6399e90d8877aa0b513fb2"
+      },
+      {
+        "path": "pkg/cmd/cmd.go",
+        "sha256": "2e11c25b0e55aec4b5b44af7f9787e38075741f4281ff7f79d3c16ec874f96cd"
+      },
+      {
+        "path": "pkg/cmd/cmdutil.go",
+        "sha256": "8f63b23c4fe8b1c1384ad276f0c010b1dd32f8a37314dd63629b1f1cb8b5e13e"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_test.go",
+        "sha256": "737453f6c5513ca2317c982edfdefdffc7e929c86770b9d0b008126a19593667"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_unix.go",
+        "sha256": "3b60c4df0b06f23eff421cc693aa1f5f48a1e129b271b8a27a15e69c65362784"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_windows.go",
+        "sha256": "df3ae75c40860d50217da7bc53f45bab88d4cfff164975bd0c3f86fafee8879e"
+      },
+      {
+        "path": "pkg/cmd/digestschedule.go",
+        "sha256": "e568f3a68ce6e37a2fdc018d8bf0442e1aa0a5b40c4ff069849a951d4f0d97fa"
+      },
+      {
+        "path": "pkg/cmd/digestschedule_test.go",
+        "sha256": "9258d60df08fb36cea5785900161c82f5e2e571196dc0b68644c3977c9c6a4a1"
+      },
+      {
+        "path": "pkg/cmd/feedback.go",
+        "sha256": "9d9539e7095d86fb7474fd1267efb893ee3237ac3b2ef99ae315c8c9bf6f38bf"
+      },
+      {
+        "path": "pkg/cmd/feedback_test.go",
+        "sha256": "53bbc6b274ce12d864b0718d131a25d373a11c24caf01db727a00357f87936ef"
+      },
+      {
+        "path": "pkg/cmd/flagoptions.go",
+        "sha256": "ec02c3921942793a1d57e0a0f7e030618d3d5322a188cb3b688c39b65b70bc68"
+      },
+      {
+        "path": "pkg/cmd/flagoptions_test.go",
+        "sha256": "b41b66ab65aeb50f5feb5a86f24191ed97c0ba480cc09e741cb7552fcb4bd6df"
+      },
+      {
+        "path": "pkg/cmd/inbound.go",
+        "sha256": "1045562e28418859c88637d536cb46b83e036c29d90fa006d4b4e38222ff38fc"
+      },
+      {
+        "path": "pkg/cmd/inbound_test.go",
+        "sha256": "6f66a9487983879769e2957da434dd991077d6ab5a746091c5238485cffecb35"
+      },
+      {
+        "path": "pkg/cmd/journey.go",
+        "sha256": "15e9776fe77c70b3942b4bf8a0056b02aa6297084b14b97f9ee74f3a73a9b8e0"
+      },
+      {
+        "path": "pkg/cmd/journey_test.go",
+        "sha256": "6daff4acc09bff49e73edbc14b1e67074f4fcce9f376e75e4f766c5fad3e2337"
+      },
+      {
+        "path": "pkg/cmd/journeyrun.go",
+        "sha256": "2b2cfe886da75d8d4c8486e56accc144f3004e01eb95fdef4a42a04ee9842db4"
+      },
+      {
+        "path": "pkg/cmd/journeyrun_test.go",
+        "sha256": "2efe1fdb49f655cb7da2b5c784f57e862cabb22986ef628d2f4b54fe75148405"
+      },
+      {
+        "path": "pkg/cmd/journeytemplate.go",
+        "sha256": "4f00c2bc70ed2fcb6eff6c8f36812af948e43f1fd4bd5984672857f8186f0ac6"
+      },
+      {
+        "path": "pkg/cmd/journeytemplate_test.go",
+        "sha256": "165d2f940f36c77b3c9d02a956d2826c61596bb0bb348b70b1dc31385d9523e9"
+      },
+      {
+        "path": "pkg/cmd/list.go",
+        "sha256": "33c68a216984d71acb6871e522fd7df74815cc7a2459dbc29b190267f95ef6e2"
+      },
+      {
+        "path": "pkg/cmd/list_test.go",
+        "sha256": "8f6334a9b4705dabff65cd378ae20c7782cb5a1e74b53c0c598f4ce305f66ff8"
+      },
+      {
+        "path": "pkg/cmd/listsubscription.go",
+        "sha256": "e487f26f02aec5ec04d07ced3b3ba0111dba16d051d1fa53352140c1b1750905"
+      },
+      {
+        "path": "pkg/cmd/listsubscription_test.go",
+        "sha256": "cf141f021ab9b6f46a60e2ba3b9e55d67a5c0d7a3bec342e00c1911c06e74f97"
+      },
+      {
+        "path": "pkg/cmd/message.go",
+        "sha256": "21db61dfe7ddf46e34ef0a20ba22070aec4a406eac951199e30efd0f126b1cea"
+      },
+      {
+        "path": "pkg/cmd/message_test.go",
+        "sha256": "e03255cd98de232eb1015e35aeb62223bd2868a6335f8da4b9d4e20d06b1940d"
+      },
+      {
+        "path": "pkg/cmd/notification.go",
+        "sha256": "168ca471dbcb193832a7a8751b7e4de376f3f294d4c3d8119ac051828e843d53"
+      },
+      {
+        "path": "pkg/cmd/notification_test.go",
+        "sha256": "6f11246ecbe3f04b0da827955040079c61788f6b98862c6beab32d4f80ad35f2"
+      },
+      {
+        "path": "pkg/cmd/notificationcheck.go",
+        "sha256": "563731487adb8f898c03599470a6b2acb84e1cbeca552f11beba6ea1b755315e"
+      },
+      {
+        "path": "pkg/cmd/notificationcheck_test.go",
+        "sha256": "9ea0a8c6292ac62ed4c1f918e4c65c71d36f52493118dc4d02f1b5c55994ed21"
+      },
+      {
+        "path": "pkg/cmd/notificationpreviewrun.go",
+        "sha256": "98d1f8c94a12e01675fe58c6a1c71bacd7bfdfd9d377c1d7f3e52c711b86aecf"
+      },
+      {
+        "path": "pkg/cmd/notificationpreviewrun_test.go",
+        "sha256": "bd510109bb3ee8dca12003f1700cef423c5b67fda1543de6b9c45b2deb6e718f"
+      },
+      {
+        "path": "pkg/cmd/preview.go",
+        "sha256": "c811c186d86687253e7a93929e909816fed58bcd78b0fe1fa0905e83d9735edf"
+      },
+      {
+        "path": "pkg/cmd/preview_test.go",
+        "sha256": "06cd3cd4155db7c6e5443318ec89e362bce7dc30e96f7fac1226a8db76e488fb"
+      },
+      {
+        "path": "pkg/cmd/profile.go",
+        "sha256": "b2e578d5f5751193b32a8f6de86223899dabff56d9418f49ee63e0b125512e21"
+      },
+      {
+        "path": "pkg/cmd/profile_test.go",
+        "sha256": "b7e29ba3161360ce10a741c26347d9928eeb0c6f6eaf66f44f1b1307da731c34"
+      },
+      {
+        "path": "pkg/cmd/profilelist.go",
+        "sha256": "cb3a4eb93ff35b39371e7a1cd1ba6e7d319b5353dcbb6535ab2fcb74f47e3de3"
+      },
+      {
+        "path": "pkg/cmd/profilelist_test.go",
+        "sha256": "3d20829bf102eaf48a9fb945140043bf7a2bc05833dffa98db695337b9830ab1"
+      },
+      {
+        "path": "pkg/cmd/provider.go",
+        "sha256": "0a836695fe6640c47589aee9351204d5b0cd6f061ee7eb2f48efa1405b8fdcad"
+      },
+      {
+        "path": "pkg/cmd/provider_test.go",
+        "sha256": "9300d5345fe11b9a7863c80abf63a7bd1359bbe3d0324915fef334ca34009371"
+      },
+      {
+        "path": "pkg/cmd/providercatalog.go",
+        "sha256": "7eeadcb02a9f794e65d0a4b9cda08d71a60037ee84c3f07ca2ebaeae2b385793"
+      },
+      {
+        "path": "pkg/cmd/providercatalog_test.go",
+        "sha256": "4be5a716862230e9cbad0e7b55d264de4e3566fb825d3a21d665d74b1afb5f0b"
+      },
+      {
+        "path": "pkg/cmd/request.go",
+        "sha256": "3d79050c6ccebb1618daf045688ad0b33746222296a7e97b4658efcf399079ef"
+      },
+      {
+        "path": "pkg/cmd/request_test.go",
+        "sha256": "795bc4315f77733282948ff1f234319f694a172c4c34ec2f7d6a6f42cdad5a82"
+      },
+      {
+        "path": "pkg/cmd/routingstrategy.go",
+        "sha256": "31810f79b887fc6fd2e797a21927f31ce27a9d6bcbd7ee891b22adf5b9cb2cb5"
+      },
+      {
+        "path": "pkg/cmd/routingstrategy_test.go",
+        "sha256": "2233cc481e94fad912fb256d25e39c438d5f7e835d0fdb24b0c484fdb47faacf"
+      },
+      {
+        "path": "pkg/cmd/send.go",
+        "sha256": "e94702dccf8c9a8a364575e4875bf6e7b848e76691b925853732691bcecc1164"
+      },
+      {
+        "path": "pkg/cmd/send_test.go",
+        "sha256": "55efa5d180a14c0b04ed7075b8d3b1ca0e8d9d4cbd735c655d65932dce6f41f1"
+      },
+      {
+        "path": "pkg/cmd/suggest.go",
+        "sha256": "e4900ae5529b27493d146f6f066202fabbe8b162b66f603b7439b8e114d9d4b7"
+      },
+      {
+        "path": "pkg/cmd/tenant.go",
+        "sha256": "294d03f6a005cc12221aef65a534f09402703f053dc2530115a7aea20cf5a7b7"
+      },
+      {
+        "path": "pkg/cmd/tenant_test.go",
+        "sha256": "9d0899c560b2b8ace4923d8b9e8142fd63ada82ec26b8827caed3940efdcb7c4"
+      },
+      {
+        "path": "pkg/cmd/tenantpreferenceitem.go",
+        "sha256": "311eb7856475b19c54e4e2f88a2a213602397e8ebe1849d7ada9954166913cf2"
+      },
+      {
+        "path": "pkg/cmd/tenantpreferenceitem_test.go",
+        "sha256": "bdaa992f5cb57df813b1cc5a68552e8c259cefb0f0941d439cc56b120c0bb79f"
+      },
+      {
+        "path": "pkg/cmd/tenanttemplate.go",
+        "sha256": "8906f5cf9df20e00d3054472f5e82e7668a97b8027ef89e80919216c77aa73cb"
+      },
+      {
+        "path": "pkg/cmd/tenanttemplate_test.go",
+        "sha256": "f9e77286c7d9b7fcda5b6d4ecf619aa1fb0f59953824cb56a83257667b9404ed"
+      },
+      {
+        "path": "pkg/cmd/tenanttemplateversion.go",
+        "sha256": "622d9c9928100815afea1f3c7942a4f2441819d95fe85b62372d854f44b2852a"
+      },
+      {
+        "path": "pkg/cmd/tenanttemplateversion_test.go",
+        "sha256": "ac2939528249ee19e391af1238963270ac4cdc882130fd715e2fd4ce3d55d9e2"
+      },
+      {
+        "path": "pkg/cmd/translation.go",
+        "sha256": "8d80b87977c339f9488a4464faff38be7dcb0f1d80bd371b6f1b2dce5e50ed8a"
+      },
+      {
+        "path": "pkg/cmd/translation_test.go",
+        "sha256": "fa94994431cd12bb844e4d17e85361e1b046e5e2ac05aeb83005112af487e0f8"
+      },
+      {
+        "path": "pkg/cmd/userpreference.go",
+        "sha256": "cffeea27255e1a377241403d362561cdfb73d446d0d57eaa5d9472c0c4d6d2b2"
+      },
+      {
+        "path": "pkg/cmd/userpreference_test.go",
+        "sha256": "9fae1989f62158f9f1645cdefa3ed565f5a1acb27cc6650af38748d344176d5e"
+      },
+      {
+        "path": "pkg/cmd/usertenant.go",
+        "sha256": "d5545de42ead632a383feee17c9f4ec1da15dbb38dd51e7674934c12e7e8e836"
+      },
+      {
+        "path": "pkg/cmd/usertenant_test.go",
+        "sha256": "6df3891f477d267ffefb78fdb85e08d7ad73c85b579744449bcb38dce745ceed"
+      },
+      {
+        "path": "pkg/cmd/usertoken.go",
+        "sha256": "5db91a95463a9be0b44ca27e0340003e0522e224d9e67fa45d604fee5e4a172d"
+      },
+      {
+        "path": "pkg/cmd/usertoken_test.go",
+        "sha256": "481b58554d7db2780adf7de7b0b739ce07127da78c58bf5fe617b1cca9661726"
+      },
+      {
+        "path": "pkg/cmd/version.go",
+        "sha256": "545baa14eb57cbaea1c16f05d945249e872980c709a5948e6f63c8aed5dc4df3"
+      },
+      {
+        "path": "pkg/cmd/workspacepreference.go",
+        "sha256": "ca1534cc84c2349a3b9b08292224e4ab2c3878878b0274fc6f1f6dcf39846268"
+      },
+      {
+        "path": "pkg/cmd/workspacepreference_test.go",
+        "sha256": "0340b65c14e77ab8bb6fc964261ad625a36541370de12b068310b47154577bd0"
+      },
+      {
+        "path": "pkg/cmd/workspacepreferencetopic.go",
+        "sha256": "1169b4760e1cf33cd5f10902119ef4d4377f2d20b0382fb424fcd11ddb66d39f"
+      },
+      {
+        "path": "pkg/cmd/workspacepreferencetopic_test.go",
+        "sha256": "43e5a8a0c2ce31a826d8b04202b97f80908fc3d63dd98a88d27839b653d15fa6"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "076a1bd527caebae118987ad49030a5e792d7b92312c569b89a6a397d6d92687"
+      },
+      {
+        "path": "scripts/build",
+        "sha256": "c6bd1036fe4f4fdae2a7963d23d1d36a69b41e48e5422bc3ca65e3515e650282"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "35728cb37259dcf5b62bfca3a4df2e6cda353232ebac6591776158db6536c424"
+      },
+      {
+        "path": "scripts/link",
+        "sha256": "e64397947f94a5b9bec506a842a0eae2cfd0a05a3b5b98d95906394caf70049d"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "af731f881ea7df729c46b5157bc53660758ff481adb7f9d9c9e88552d6e99dcf"
+      },
+      {
+        "path": "scripts/run",
+        "sha256": "cf63c20bd7b747ece5683ab1c9d5f51761faab3ae0685a1608607cfcc8df072b"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "bbf9783de578a71e6917a41cde023cf1cf6b6d7d5988277130c4eb41ceb98c97"
+      },
+      {
+        "path": "scripts/unlink",
+        "sha256": "2ceeb83ab3d5fb193ae2285e8fdd002212ef47a0258e12d998f05d397f8d0468"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "51cf94ad06c8f8c1363e18ae6d3491c0e0a6bc5d8856eb8ea0e37249fe64ca2a"
+      }
+    ]
+  }
+}

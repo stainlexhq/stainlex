@@ -24,6 +24,7 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
  *   uses. It reads its own environment variables; they are listed for the server's messages, and the required ones so
  *   that a missing one is named before the class refuses in terms of its constructor.
  * - **Callers.** What a caller of the HTTP transport can set of that client, and in which headers (M9 task 751).
+ * - **OAuth.** `oauth_resource_metadata`, and whether `oauth_authorization_flow` is set (M9 task 752).
  */
 export class McpServerFileService implements IMcpServerFileBuilder {
   /**
@@ -47,6 +48,7 @@ export class McpServerFileService implements IMcpServerFileBuilder {
     ];
     const headers = client.isStainlessHeadersOmitted ? {} : mcpHeaders;
     const content = `import type { AuthorizationOptions, ClientOption, SettingsHeaders } from './caller';
+import type { OAuthSettings } from './oauth-resource';
 import type { ToolKind } from './options';
 
 export { ${client.className} as ApiClient } from ${packageName};
@@ -85,6 +87,12 @@ export const authorizationOptions: AuthorizationOptions = ${JSON.stringify(this.
 
 /** The headers in which an HTTP caller gives settings. */
 export const settingsHeaders: SettingsHeaders = ${JSON.stringify(this.mcpNamingService.settingsHeaders)};
+
+/** Where an HTTP caller signs in, when the server describes that. */
+export const oauthSettings: OAuthSettings | null = ${JSON.stringify(mcpServer.oauthResourceMetadata)};
+
+/** Whether users sign in through the server itself, which only the generated Cloudflare Worker does. */
+export const isAuthorizationFlowConfigured: boolean = ${String(mcpServer.oauthAuthorizationFlow !== null)};
 `;
     return Promise.resolve([
       { path: `${mcpServerPackageDirectory}/src/server-settings.ts`, content },

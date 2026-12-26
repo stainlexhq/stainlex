@@ -13,6 +13,7 @@ import type { IConfigImporter } from './ports/config-importer.port.js';
 import { FernAnnotationFindingService } from './services/fern-annotation-finding.service.js';
 import { FernAnnotationRulesService } from './services/fern-annotation-rules.service.js';
 import { FernClientRuleService } from './services/fern-client-rule.service.js';
+import { FernCliTargetMapperService } from './services/fern-cli-target-mapper.service.js';
 import { FernConfigFileReaderService } from './services/fern-config-file-reader.service.js';
 import { FernConfigFragmentService } from './services/fern-config-fragment.service.js';
 import { FernGeneratorMapperService } from './services/fern-generator-mapper.service.js';
@@ -192,6 +193,7 @@ function createFernImporter(
 ): FernConfigImporter {
   const { yamlSourceService, gitRepositoryService } = parts;
   const findingService = new FernAnnotationFindingService();
+  const fernCliTargetMapperService = new FernCliTargetMapperService();
   const rulesService = new FernAnnotationRulesService({
     findingService,
     paginationRuleService: new FernPaginationRuleService(),
@@ -203,7 +205,10 @@ function createFernImporter(
     fernProjectReaderService: new FernProjectReaderService({
       yamlSourceService,
       fernConfigFileReaderService: new FernConfigFileReaderService(),
-      fernProjectMapperService: new FernProjectMapperService(new FernGeneratorMapperService()),
+      fernProjectMapperService: new FernProjectMapperService(
+        new FernGeneratorMapperService(fernCliTargetMapperService),
+        fernCliTargetMapperService,
+      ),
     }),
     fernConfigFragmentService: new FernConfigFragmentService(),
     annotationRules: rulesService.rules,

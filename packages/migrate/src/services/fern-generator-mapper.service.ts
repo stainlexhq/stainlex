@@ -3,13 +3,20 @@ import { resolve } from 'node:path';
 import { toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
-import { fernGeneratorPrefix, fernGeneratorTargets } from '../constants/fern-project.constant.js';
+import {
+  cliTargetName,
+  fernGeneratorPrefix,
+  fernGeneratorTargets,
+  noFernCliSettings,
+} from '../constants/fern-project.constant.js';
+import type { IFernCliSettings } from '../interfaces/i-fern-cli-settings.js';
 import type { IFernFileLocation } from '../interfaces/i-fern-file-location.js';
 import type { IFernGeneratorContext } from '../interfaces/i-fern-generator-context.js';
 import type { IFernGenerator } from '../interfaces/i-fern-generator.js';
 import type { IFernGeneratorOutput } from '../interfaces/i-fern-generator-output.js';
 import type { IFernGeneratorsFile } from '../interfaces/i-fern-generators-file.js';
 import type { IFernTarget } from '../interfaces/i-fern-target.js';
+import type { FernCliTargetMapperService } from './fern-cli-target-mapper.service.js';
 import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
 import {
   reportNoEquivalent,
@@ -33,6 +40,11 @@ const noOutput: IFernGeneratorOutput = { location: null, packageName: null, path
  * Rust CLI are findings, never keys (P1).
  */
 export class FernGeneratorMapperService {
+  /**
+   * @param cliTargetMapperService - maps the CLI generator's own settings.
+   */
+  public constructor(private readonly cliTargetMapperService: FernCliTargetMapperService) {}
+
   /**
    * Maps every generator of every group.
    *
@@ -123,11 +135,14 @@ export class FernGeneratorMapperService {
     }
     const context: IFernGeneratorContext = { generator, target, baseName, location };
     this.reportDetails(context, collector);
-    return [this.toTarget(context)];
+    return [this.toTarget(context, this.mapConfig(context, collector))];
   }
 
   /** The target a generator maps to. */
-  private toTarget({ generator, target, location }: IFernGeneratorContext): IFernTarget {
+  private toTarget(
+    { generator, target, location }: IFernGeneratorContext,
+    cliSettings: IFernCliSettings,
+  ): IFernTarget {
     const output = generator.output ?? noOutput;
     const isLocal = output.location === 'local-file-system' && output.path !== null;
     return {
@@ -136,11 +151,11 @@ export class FernGeneratorMapperService {
       registry: output.location,
       outputPath: isLocal ? toPosixPath(resolve(location.directory, output.path ?? '')) : null,
       productionRepo: generator.githubRepository,
-      binaryName: null,
+      ...cliSettings,
     };
   }
 
-  /** The findings about a generator that are not keys: its version, config, publishing and mode. */
+  /** The findings about a generator that are not keys: its version, publishing and mode. */
   private reportDetails(context: IFernGeneratorContext, collector: DiagnosticCollector): void {
     const { generator, location } = context;
     if (generator.version !== null) {
@@ -154,9 +169,22 @@ export class FernGeneratorMapperService {
         { file: location.file, line: generator.line },
       );
     }
-    this.reportConfigKeys(context, collector);
     this.reportRegistry(context, collector);
     this.reportMode(context, collector);
+  }
+
+  /** The CLI's own settings; none for an SDK generator, whose `config` keys are reported. */
+  private mapConfig(
+    context: IFernGeneratorContext,
+    collector: DiagnosticCollector,
+  ): IFernCliSettings {
+    const { generator, target, location } = context;
+    if (target === cliTargetName) {
+      const site = { file: location.file, line: generator.line };
+      return this.cliTargetMapperService.mapGenerator(generator, site, collector);
+    }
+    this.reportConfigKeys(context, collector);
+    return noFernCliSettings;
   }
 
   /** Warns about generator `config` keys that have no stainlex key. */

@@ -3,6 +3,8 @@ import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import {
   nothingToDo,
+  speakeasyCliChannelReasons,
+  speakeasyCliCommandChange,
   speakeasyKeyReasons,
   speakeasyNotImportedGenerationKeys,
   speakeasyOtherLanguageBlocks,
@@ -20,6 +22,10 @@ type GenKeyHandler = (value: JsonValue, key: ISpeakeasyGenKey) => readonly IConf
 
 /** The `gen.yaml` top-level keys with their own rows: `generation` and the language block. */
 const generationKey = 'generation';
+/** The language block of a CLI, and its two keys with rows of their own. */
+const cliKind = 'cli';
+const distributionKey = 'distribution';
+const homebrewChannel = 'homebrew';
 /** The GitHub repository URL forms: `https://github.com/<owner>/<repo>[.git]` and `git@github.com:<owner>/<repo>.git`. */
 const githubRepository = /^(?:https?:\/\/|git@)github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/;
 
@@ -38,6 +44,8 @@ const githubRepository = /^(?:https?:\/\/|git@)github\.com[/:]([^/]+)\/([^/]+?)(
  *   value is a Go module path: `targets.go.module_path` and `targets.cli.options.go_module_path_override`.
  *   UNCONFIRMED for Go: the CLI row is M10 design §7; the Go row follows it, since the field is the
  *   same.
+ * - `cli.distribution` is one row per release channel: a Homebrew tap that is switched on is
+ *   `targets.cli.publish.homebrew.tap_repo`, and every other channel is reported.
  */
 export class SpeakeasyGenMappingService {
   private readonly generationHandlers = new Map<string, GenKeyHandler>([
@@ -98,7 +106,9 @@ export class SpeakeasyGenMappingService {
     const block = isJsonObject(gen.root[targetKind]) ? gen.root[targetKind] : {};
     const fragments: IConfigFragment[] = [
       ...this.mapLeaves(generation, [generationKey], this.generationHandlers, base),
-      ...this.mapLeaves(block, [targetKind], this.blockHandlers, base),
+      ...(targetKind === cliKind
+        ? this.mapCliBlock(block, base)
+        : this.mapLeaves(block, [targetKind], this.blockHandlers, base)),
     ];
     if (!Object.hasOwn(generation, 'repoUrl') && request.lockRepoUrl !== null) {
       fragments.push(
@@ -239,7 +249,7 @@ export class SpeakeasyGenMappingService {
 
   /** `packageName` as the package name, or the Go module path for Go and the CLI. */
   private mapPackageName(value: JsonValue, key: ISpeakeasyGenKey): readonly IConfigFragment[] {
-    if (key.targetKind === 'cli') {
+    if (key.targetKind === cliKind) {
       return this.set(['targets', 'cli', 'options', 'go_module_path_override'], value);
     }
     if (key.targetKind === 'go') {
@@ -249,6 +259,51 @@ export class SpeakeasyGenMappingService {
       return this.set(['targets', 'go', 'options', 'go_module_path_override'], value);
     }
     return this.set(['targets', key.targetKind, 'package_name'], value);
+  }
+
+  /** The `cli` block: its settings and release channels, and what changes for the CLI's users. */
+  private mapCliBlock(block: IJsonObject, base: ISpeakeasyGenContext): readonly IConfigFragment[] {
+    const { [distributionKey]: distribution = {}, ...settings } = block;
+    this.speakeasyFindingService.noEquivalent(
+      base.file,
+      [cliKind],
+      speakeasyCliCommandChange,
+      base.collector,
+    );
+    return [
+      ...this.mapLeaves(settings, [cliKind], this.blockHandlers, base),
+      ...(isJsonObject(distribution) ? this.mapCliDistribution(distribution, base) : []),
+    ];
+  }
+
+  /** `cli.distribution`: the Homebrew tap, and a finding for every other channel. */
+  private mapCliDistribution(
+    distribution: IJsonObject,
+    base: ISpeakeasyGenContext,
+  ): readonly IConfigFragment[] {
+    return Object.entries(distribution).flatMap(([channel, value]) => {
+      const settings = isJsonObject(value) ? value : {};
+      const segments = [cliKind, distributionKey, channel];
+      if (settings.enabled !== true) {
+        this.speakeasyFindingService.notImported(
+          base.file,
+          segments,
+          { why: 'this release channel is switched off', fix: nothingToDo },
+          base.collector,
+        );
+        return [];
+      }
+      if (channel === homebrewChannel && typeof settings.tap === 'string' && settings.tap !== '') {
+        return this.set(['targets', cliKind, 'publish', homebrewChannel, 'tap_repo'], settings.tap);
+      }
+      this.speakeasyFindingService.noEquivalent(
+        base.file,
+        segments,
+        speakeasyCliChannelReasons[channel] ?? 'this release channel has no usable setting',
+        base.collector,
+      );
+      return [];
+    });
   }
 
   /** `cli.generateRelease`: release files are always written, so there is nothing to set. */

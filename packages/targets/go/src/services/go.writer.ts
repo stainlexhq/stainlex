@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   buildSourceFileHeader,
+  mockLogFileName,
   type ICheckConfigContext,
   type ILanguageProfile,
   type IOutputFile,
@@ -103,6 +104,11 @@ export class GoWriter implements ISdkTargetWriter {
    * @param parts - the writer's services and its language profile.
    */
   constructor(private readonly parts: IGoWriterParts) {}
+
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} The mock server's log alone: Go keeps its caches elsewhere. */
+  listScriptOutputs(): readonly string[] {
+    return [`/${mockLogFileName}`];
+  }
 
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}

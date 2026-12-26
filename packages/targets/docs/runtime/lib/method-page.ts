@@ -84,6 +84,7 @@ function resolveErrorClass(
  */
 function listErrors(method: IDocsMethod, scope: IReferenceScope): IErrorEntry[] {
   const { sdk, language } = scope;
+  const shownSchemas = new Set<string>();
   return method.errorResponses.map(({ status, description, declaration }) => ({
     status,
     className: resolveErrorClass(status, sdk.metadata[language]?.errorClassNames),
@@ -92,6 +93,7 @@ function listErrors(method: IDocsMethod, scope: IReferenceScope): IErrorEntry[] 
       declaration === null ? [] : [declaration],
       sdk.decls[httpLanguage] ?? {},
       (path) => resolveModelHref(path, scope),
+      shownSchemas,
     ),
   }));
 }

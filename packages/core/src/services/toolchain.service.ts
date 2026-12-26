@@ -1,4 +1,4 @@
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,6 +40,12 @@ const appExecutionAliasPattern = /[\\/]WindowsApps[\\/]/i;
  */
 const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
 
+/** The programs npm and Corepack install as command files on Windows. */
+const nodeScriptKinds: readonly ToolchainKind[] = [ToolchainKind.pnpm, ToolchainKind.yarn];
+
+/** The script a command file runs, relative to its own folder: `"%dp0%\node_modules\pnpm\bin\pnpm.mjs" %*`. */
+const commandFileScriptPattern = /"%(?:~dp0|dp0%)\\?([^"%]+\.[cm]?js)"/;
+
 /**
  * Resolves the executable each toolchain runs on (`IToolchain`).
  *
@@ -52,6 +58,8 @@ const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
  *   Node (`npmCliScriptPaths`). That is the npm bundled with the running Node, not a global npm
  *   the user upgraded separately. A script, not an executable, because Windows installs `npm` as a
  *   `.cmd` file that the process runner never starts.
+ * - pnpm and Yarn come from `STAINLEX_TOOLCHAIN_PNPM` or `_YARN`, or `PATH`. Windows installs them as `.cmd`
+ *   files, which are never started: the Node script such a file names is returned instead.
  * - Python, uv, Go and bash come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV`, `_GO` or `_BASH` when set, otherwise the
  *   first match on `PATH`. A variable that is set wins even when it names nothing, so a typo is
  *   reported rather than silently replaced by another install. On Windows the override must carry
@@ -203,7 +211,11 @@ export class ToolchainService implements IToolchain {
     if (kind === ToolchainKind.deno) {
       return this.findDeno(toolchain, pathValue);
     }
-    const found = this.findOnPath(toolchain.executableNames ?? [], pathValue);
+    const names = toolchain.executableNames ?? [];
+    const found = this.findOnPath(names, pathValue);
+    if (found === null && nodeScriptKinds.includes(kind)) {
+      return this.findCommandFileScript(names, pathValue);
+    }
     if (found !== null || kind !== ToolchainKind.bash) {
       return found;
     }
@@ -272,6 +284,29 @@ export class ToolchainService implements IToolchain {
         const found = this.toExecutablePath(join(directory, `${name}${executableSuffix}`));
         if (found !== null && !wslLauncherPattern.test(found)) {
           return found;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Finds the Node script a Windows command file runs, such as the `pnpm.cmd` that npm and Corepack
+   * install: Windows cannot start such a file without a shell.
+   *
+   * @param names - the program names.
+   * @param pathValue - the `PATH` value.
+   * @returns the absolute path of the script the first command file names, or `null` when there is none.
+   */
+  private findCommandFileScript(names: readonly string[], pathValue: string): string | null {
+    const directories = pathValue.split(delimiter).filter((directory) => isAbsolute(directory));
+    for (const directory of directories) {
+      for (const name of names) {
+        const commandFile = join(directory, `${name}.cmd`);
+        const text = this.isNonEmptyFile(commandFile) ? readFileSync(commandFile, 'utf8') : '';
+        const script = commandFileScriptPattern.exec(text)?.[1];
+        if (script !== undefined && this.isNonEmptyFile(join(directory, script))) {
+          return join(directory, script);
         }
       }
     }

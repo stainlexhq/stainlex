@@ -32,6 +32,7 @@ import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /** The repository root, where the seeded wheelhouse, interpreters and pyright live. */
@@ -141,6 +142,7 @@ describe('TargetCheckService on a written Python SDK (M18 task 1350)', () => {
     }
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const check = new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: runner,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),

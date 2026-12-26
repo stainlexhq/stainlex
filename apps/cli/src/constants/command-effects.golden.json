@@ -228,6 +228,11 @@
     ]
   },
   {
+    "path": "docs",
+    "effect": "unservable",
+    "optionEffects": []
+  },
+  {
     "path": "adopt",
     "effect": "remote",
     "optionEffects": [

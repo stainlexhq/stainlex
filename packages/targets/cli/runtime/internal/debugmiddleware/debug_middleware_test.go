@@ -344,3 +344,76 @@ func TestAServerCannotControlTheTerminalThroughTheLog(t *testing.T) {
 		assert.NotContains(t, logged.String(), control)
 	}
 }
+
+func TestNoSecretFieldOfABodyIsLogged(t *testing.T) {
+	// Each body carries one secret under the name that %s stands for, and one field that stays.
+	bodies := map[string]string{
+		"a JSON field":          `{"visible":1,"%s":"s3cret"}`,
+		"a spaced JSON field":   `{ "%s" : "s3\"cret" , "visible": 1 }`,
+		"a nested JSON field":   `{"visible":1,"items":[{"%s":"s3cret"}]}`,
+		"a JSON object":         `{"visible":1,"%s":{"value":"s3cret","list":["s3cret"]}}`,
+		"a JSON text in a text": `{"visible":1,"raw":"{\"%s\":\"s3cret\"}"}`,
+		"a line of an event":    "event: visible\ndata: {\"%s\":\"s3cret\"}\n\n",
+		"JSON cut short":        `{"visible":1,"%s":"s3cre`,
+		"a form field":          `visible=1&%s=s3cret`,
+		"a nested form field":   `visible=1&auth[%s]=s3cret&auth.%s=s3cret`,
+		"an address in a JSON":  `{"visible":"https://a.invalid/x?%s=s3cret\u0026%s=s3cret"}`,
+		"a part of a multipart": "--b\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\ns3\r\ncret\r\n--b\r\nvisible\r\n--b--\r\n",
+	}
+	for _, name := range []string{"access_token", "refresh_token", "client_secret", "authorization", "Client_Secret"} {
+		for form, template := range bodies {
+			t.Run(name+" in "+form, func(t *testing.T) {
+				logged := captureLog(t)
+				body := strings.ReplaceAll(template, "%s", name)
+				req := newRequest(t, http.MethodPost, "https://example.com/token", strings.NewReader(body))
+				var sent []byte
+				resp, err := NewRequestLogger(Credentials{}).Middleware()(req, func(req *http.Request) (*http.Response, error) {
+					var err error
+					sent, err = io.ReadAll(req.Body)
+					require.NoError(t, err)
+					return respondWith(http.Header{}, strings.NewReader(body))(req)
+				})
+				require.NoError(t, err)
+				received, err := io.ReadAll(resp.Body)
+				require.NoError(t, err)
+
+				assert.NotContains(t, logged.String(), "s3")
+				assert.NotContains(t, logged.String(), `\"cret`, "a quote in a secret does not end it")
+				assert.NotContains(t, logged.String(), "\ncret", "a line end in a secret does not end it")
+				assert.Equal(t, 2, strings.Count(logged.String(), "visible"), logged.String())
+				assert.GreaterOrEqual(t, strings.Count(logged.String(), redacted), 2)
+				assert.Equal(t, body, string(sent))
+				assert.Equal(t, body, string(received))
+			})
+		}
+	}
+}
+
+func TestASecretThatALongBodyIsCutInIsNotLogged(t *testing.T) {
+	logged := captureLog(t)
+	req := newRequest(t, http.MethodGet, "https://example.com/token", nil)
+	body := `{"visible":1,"access_token":"` + strings.Repeat("s3cret", bodyLogLimit) + `"}`
+	resp, err := NewRequestLogger(Credentials{}).Middleware()(req, respondWith(http.Header{}, strings.NewReader(body)))
+	require.NoError(t, err)
+	_, err = io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	assert.NotContains(t, logged.String(), "s3cret")
+	assert.Contains(t, logged.String(), `{"visible":1,"access_token":"`+redacted)
+	assert.Contains(t, logged.String(), "[cut: this body is ")
+}
+
+func TestNoSecretOfAHeaderOrAnAddressIsLogged(t *testing.T) {
+	logged := captureLog(t)
+	req := newRequest(t, http.MethodGet, "https://example.com/x?access_token=s3cret&visible=1&client%5Fsecret=s3cret", nil)
+	for _, name := range []string{"Authorization", "Proxy-Authorization", "Access-Token", "X-Acme-Refresh-Token", "X-Client-Secret"} {
+		req.Header.Set(name, "s3cret")
+	}
+	header := http.Header{"Location": {"https://a.invalid/#access_token=s3cret&visible=1"}, "Authorization": {"s3cret"}}
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, respondWith(header, http.NoBody))
+	require.NoError(t, err)
+
+	assert.NotContains(t, logged.String(), "s3cret")
+	assert.Equal(t, 2, strings.Count(logged.String(), "visible=1"), logged.String())
+	assert.Equal(t, "s3cret", req.URL.Query().Get("access_token"), "the API still receives the address")
+}

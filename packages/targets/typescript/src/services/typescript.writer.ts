@@ -25,6 +25,7 @@ import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.
 import { snippetCheckTsconfigFileName } from '../constants/snippet-check-tsconfig.constant.js';
 import { topLevelTestFilePath } from '../constants/resource-file-paths.constant.js';
 import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
+import { typescriptScriptOutputs } from '../constants/typescript-script-outputs.constant.js';
 import {
   typescriptCompilerCommand,
   typescriptTarget,
@@ -115,6 +116,9 @@ export class TypeScriptWriter implements ISdkTargetWriter {
     private readonly parts: ITypeScriptWriterParts,
     readonly languageProfile: ILanguageProfile,
   ) {}
+
+  /** {@inheritDoc ITargetWriter.listScriptOutputs} The same for every SDK. */
+  readonly listScriptOutputs = (): readonly string[] => typescriptScriptOutputs;
 
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}

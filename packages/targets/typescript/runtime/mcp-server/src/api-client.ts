@@ -10,6 +10,7 @@ import {
   requiredVariables,
   unsuppliedOptions,
 } from './server-settings';
+import type { TokenWatch } from './token-watch';
 
 /** How much the SDK's client logs. */
 type ClientLogLevel = NonNullable<ApiClient['logLevel']>;
@@ -41,11 +42,13 @@ export class ApiClientSource {
    * @param logger the server's logger, which the client's log lines go to.
    * @param isDebug whether the client logs everything. Otherwise its own environment variable or default decides.
    * @param given the options an HTTP caller gave, by name. They go to this client and nowhere else.
+   * @param tokenWatch told how the API answers, when that caller sent a token of its own.
    */
   constructor(
     private readonly logger: Logger,
     isDebug: boolean,
     private readonly given?: ReadonlyMap<string, string>,
+    readonly tokenWatch?: TokenWatch,
   ) {
     this.logLevel = isDebug ? 'debug' : undefined;
   }
@@ -78,7 +81,9 @@ export class ApiClientSource {
     const given = this.given ?? new Map<string, string>();
     const isSigned = clientOptions.some(({ name, isCredential }) => isCredential && given.has(name));
     const withheld = clientOptions.filter(
-      ({ name, isCredential }) => isSigned && isCredential && !given.has(name),
+      // One that the environment does not set keeps its default, which is no secret of whoever runs the server.
+      ({ name, isCredential, variable }) =>
+        isSigned && isCredential && !given.has(name) && variable !== null && isSet(variable),
     );
     checkOptions({ given, withheld, isOverHttp: this.given !== undefined });
     // The client decides what it logs, so this logger lets every line through.
@@ -90,6 +95,7 @@ export class ApiClientSource {
         ...Object.fromEntries(given),
         defaultHeaders: clientHeaders,
         logLevel: this.logLevel,
+        ...(this.tokenWatch === undefined ? {} : { fetch: this.tokenWatch.fetch }),
         // Not the default, `console`: some of its methods write to stdout, which carries the protocol.
         logger: {
           error: (message, ...details) => logger.error({ details }, message),
@@ -105,6 +111,11 @@ export class ApiClientSource {
       );
     }
   }
+}
+
+/** Whether the environment has a value for a variable. */
+function isSet(variable: string): boolean {
+  return (process.env[variable] ?? '').trim() !== '';
 }
 
 /** Where the options of a client come from. */
@@ -131,7 +142,7 @@ function checkOptions({ given, withheld, isOverHttp }: OptionSources): void {
   const missing = requiredVariables.filter((variable) => {
     const readers = clientOptions.filter((option) => option.variable === variable);
     const isGiven = readers.length > 0 && readers.every(({ name }) => isSettled(name));
-    return !isGiven && (process.env[variable] ?? '').trim() === '';
+    return !isGiven && !isSet(variable);
   });
   if (missing.length > 0) {
     throw new ApiClientError(

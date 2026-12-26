@@ -8,34 +8,29 @@ import {
 import type { AddressInfo } from 'node:net';
 
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { CancelledNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { Logger } from 'pino';
 
-import { type CallerRules, readCaller } from './caller';
-import { runLimitSeconds } from './code-limits';
+import { type Caller, type CallerRules, describeCredentials, readCaller } from './caller';
+import { readPermissions } from './caller-permissions';
 import { checkHost, checkOrigin, isLoopback } from './http-guard';
+import { httpLimits } from './http-limits';
+import { listen } from './http-listener';
 import { errorCodes, HttpRefusal } from './http-refusal';
 import { mcpMethods } from './methods';
+import type { MethodPermissions } from './methods-resolver';
+import { type OAuthResource, passedTokenNotice, prepareOAuthResource } from './oauth-resource';
 import { applyQueryOptions, type ServerOptions } from './options';
+import { type CallKey, RunningCalls } from './running-calls';
 import type { CreateServer } from './server';
-import { authorizationOptions, clientOptions, settingsHeaders } from './server-settings';
-
-/** What one HTTP request may use. */
-const httpLimits = {
-  /** How many bytes its headers may have. */
-  headerBytes: 16 * 1024,
-  /** How long its headers may take to arrive, in milliseconds. */
-  headerMilliseconds: 10_000,
-  /** How long all of it may take to arrive. */
-  arrivalMilliseconds: 30_000,
-  /** How many bytes its body may have. */
-  bodyBytes: 4 * 1024 * 1024,
-  /** How long its answer may take: a run of code, with some room around it. */
-  answerMilliseconds: (runLimitSeconds + 30) * 1000,
-  /** How long the requests that still run may take once the server is told to stop. */
-  stopMilliseconds: 25_000,
-  /** How many characters of its path are logged. */
-  loggedPathCharacters: 200,
-};
+import {
+  authorizationOptions,
+  clientOptions,
+  isAuthorizationFlowConfigured,
+  oauthSettings,
+  settingsHeaders,
+} from './server-settings';
+import { TokenWatch } from './token-watch';
 
 const sessionHeader = 'mcp-session-id';
 
@@ -45,6 +40,8 @@ const protocolHeaders = [
   'authorization',
   'content-type',
   'last-event-id',
+  'mcp-method',
+  'mcp-name',
   'mcp-protocol-version',
   sessionHeader,
 ];
@@ -59,12 +56,16 @@ interface HttpContext {
   ownNames: readonly string[];
   /** Whether `Host` is checked. It cannot be when others reach the server under a name it was not told. */
   isHostChecked: boolean;
+  /** How the server describes itself to clients that have to sign in. With it, every message needs a credential. */
+  oauthResource: OAuthResource | undefined;
+  runningCalls: RunningCalls;
 }
 
 /** One request, and what it is answered with. */
 interface RouteContext extends HttpContext {
   path: string;
   query: URLSearchParams;
+  sessionId: string;
 }
 
 /**
@@ -80,6 +81,11 @@ export async function serveOverHttp(
   createServer: CreateServer,
   logger: Logger,
 ): Promise<void> {
+  if (isAuthorizationFlowConfigured) {
+    throw new Error(
+      'This server was generated with oauth_authorization_flow, and only the Cloudflare Worker generated for it signs users in that way. Deploy that Worker, or use --transport=stdio.',
+    );
+  }
   const context: HttpContext = {
     options,
     createServer,
@@ -96,12 +102,18 @@ export async function serveOverHttp(
       ...(options.publicUrl === undefined ? [] : [new URL(options.publicUrl).hostname]),
     ],
     isHostChecked: true,
+    oauthResource:
+      oauthSettings === null ? undefined : (
+        prepareOAuthResource(oauthSettings, options.publicUrl, authorizationOptions.bearer)
+      ),
+    runningCalls: new RunningCalls(),
   };
   const listener = createHttpServer(
     {
       maxHeaderSize: httpLimits.headerBytes,
       headersTimeout: httpLimits.headerMilliseconds,
       requestTimeout: httpLimits.arrivalMilliseconds,
+      connectionsCheckingInterval: httpLimits.checkMilliseconds,
     },
     (request, response) => {
       void answer(request, response, context);
@@ -113,22 +125,6 @@ export async function serveOverHttp(
   announce(listener, context);
 }
 
-/** Starts to listen, and waits until it does. */
-async function listen(listener: HttpServer, { host, port, socket }: ServerOptions): Promise<void> {
-  if (socket !== undefined && process.platform === 'win32' && !/^\\\\[.?]\\pipe\\/.test(socket)) {
-    throw new Error(
-      '--socket: Windows has named pipes in place of socket files. Use one, such as \\\\.\\pipe\\mcp-server, or use --port.',
-    );
-  }
-  await new Promise<void>((resolve, reject) => {
-    listener.once('error', reject);
-    listener.listen(socket === undefined ? { host, port } : { path: socket }, () => {
-      listener.off('error', reject);
-      resolve();
-    });
-  });
-}
-
 /** Whether only programs on this machine can reach the server. */
 function isLocalOnly(listener: HttpServer): boolean {
   const address = listener.address() as AddressInfo | string;
@@ -136,22 +132,27 @@ function isLocalOnly(listener: HttpServer): boolean {
 }
 
 /** Says where the server listens, and who can reach it there. */
-function announce(listener: HttpServer, { logger, isHostChecked }: HttpContext): void {
+function announce(listener: HttpServer, { logger, isHostChecked, oauthResource }: HttpContext): void {
   const address = listener.address() as AddressInfo | string;
+  const passedToken = oauthResource === undefined ? '' : ` ${passedTokenNotice}`;
   if (typeof address === 'string') {
-    logger.info(`Listening on the socket ${address}. Only programs on this machine can reach it.`);
+    logger.info(
+      `Listening on the socket ${address}. Only programs on this machine can reach it.${passedToken}`,
+    );
     return;
   }
   const host = address.family === 'IPv6' ? `[${address.address}]` : address.address;
   const place = `Listening on http://${host}:${address.port}`;
   if (isLocalOnly(listener)) {
-    logger.info(`${place}. Only programs on this machine can reach it.`);
+    logger.info(`${place}. Only programs on this machine can reach it.${passedToken}`);
   } else {
     const unchecked =
       isHostChecked ? '' : ', and without --public-url the Host header of requests is not checked';
-    logger.warn(
-      `${place}, WHICH OTHER MACHINES CAN REACH${unchecked}. A caller that sends no credential uses those in this server's environment, so set none there, or let only people you trust reach the server.`,
-    );
+    const shared =
+      oauthResource === undefined ?
+        " A caller that sends no credential uses those in this server's environment, so set none there, or let only people you trust reach the server."
+      : '';
+    logger.warn(`${place}, WHICH OTHER MACHINES CAN REACH${unchecked}.${shared}${passedToken}`);
   }
 }
 
@@ -208,12 +209,17 @@ async function answer(
     );
   });
   try {
-    await route(request, response, { ...context, path, query: new URLSearchParams(query.join('?')) });
+    await route(request, response, {
+      ...context,
+      path,
+      query: new URLSearchParams(query.join('?')),
+      sessionId,
+    });
   } catch (error) {
     if (!(error instanceof HttpRefusal)) {
       logError(logger, error);
     }
-    refuse(request, response, error);
+    refuse(request, response, error, context.oauthResource);
   }
 }
 
@@ -231,6 +237,10 @@ async function route(
 ): Promise<void> {
   if (context.path === '/health' && request.method === 'GET') {
     response.setHeader('content-type', 'text/plain').end('OK');
+    return;
+  }
+  if (context.oauthResource?.paths.includes(context.path) === true) {
+    describeToAnyone(request, response, context.oauthResource);
     return;
   }
   if (context.path !== '/') {
@@ -252,6 +262,26 @@ async function route(
     throw new HttpRefusal(405, 'This server keeps no session, so it has no other method than POST.');
   }
   await answerMessage(request, response, context);
+}
+
+/** Gives the description of the server, also to a page of any origin: it is the same for everyone, and no secret. */
+function describeToAnyone(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { document }: OAuthResource,
+): void {
+  response
+    .setHeader('access-control-allow-origin', '*')
+    .setHeader('access-control-allow-methods', 'GET')
+    .setHeader('access-control-allow-headers', '*');
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204).end();
+  } else if (request.method === 'GET') {
+    response.setHeader('content-type', 'application/json').end(document);
+  } else {
+    response.setHeader('allow', 'GET');
+    throw new HttpRefusal(405, 'This path has no other method than GET.');
+  }
 }
 
 /** Lets a page of an allowed origin send what the protocol needs, and read the answer. */
@@ -276,21 +306,30 @@ function allowOrigin(
 async function answerMessage(
   request: IncomingMessage,
   response: ServerResponse,
-  { options, rules, createServer, logger, query }: RouteContext,
+  context: RouteContext,
 ): Promise<void> {
-  const caller = readCaller(request.headersDistinct, rules);
-  if (caller.droppedVariables.length > 0) {
-    logger.warn(
-      `A caller gave variables that no caller can set, and they have no effect: ${describeNames(caller.droppedVariables)}`,
-    );
-  }
+  const { options, createServer, logger, query, runningCalls, sessionId } = context;
+  const { caller, permissions } = admitCaller(request, context);
   const { tools, toolFilters } = selectTools(options, query);
   const message = await readMessage(request);
+  const toCallKey = (requestId: unknown): CallKey => ({ caller: caller.identity, sessionId, requestId });
+  const cancellation = CancelledNotificationSchema.safeParse(message);
+  if (cancellation.success) {
+    runningCalls.cancel(toCallKey(cancellation.data.params.requestId));
+  }
+  const closeServer = (): void => {
+    server.close().catch((error: unknown) => {
+      logError(logger, error);
+    });
+  };
+  const tokenWatch = watchToken(request, response, { ...context, caller, closeServer });
   const server = await createServer({
     tools,
     toolFilters,
-    permissions: caller.permissions,
+    permissions,
     callerOptions: caller.options,
+    caller: caller.identity,
+    tokenWatch,
   });
   if (response.destroyed) {
     return;
@@ -301,17 +340,74 @@ async function answerMessage(
   const timer = setTimeout(() => {
     response.destroy();
   }, httpLimits.answerMilliseconds);
+  const cancel = (): void => {
+    closeServer();
+    if (!response.headersSent) {
+      response.writeHead(202).end();
+    }
+  };
+  const forgetCall = 'id' in message ? runningCalls.add(toCallKey(message.id), cancel) : undefined;
   // Also when the client leaves. That aborts the signal of a call that still runs.
   response.once('close', () => {
     clearTimeout(timer);
-    server.close().catch((error: unknown) => {
-      logError(logger, error);
-    });
+    forgetCall?.();
+    closeServer();
   });
-  // Without a generator of session ids it keeps no session.
-  const transport = new StreamableHTTPServerTransport({});
+  // Without a generator of session ids it keeps no session. An answer in one piece begins only once the call has ended,
+  // so until then it can still become a 401.
+  const transport = new StreamableHTTPServerTransport({ enableJsonResponse: tokenWatch !== undefined });
   await server.connect(transport);
   await transport.handleRequest(request, response, message);
+}
+
+/** Who sent a request that is let in. */
+interface AdmittedCaller {
+  caller: Caller;
+  /** What it limits itself to, if it does. */
+  permissions: MethodPermissions | undefined;
+}
+
+/** Reads who calls, and what the caller limits itself to once it has signed in where it must. */
+function admitCaller(
+  request: IncomingMessage,
+  { rules, logger, oauthResource }: RouteContext,
+): AdmittedCaller {
+  const caller = readCaller(request.headersDistinct, rules, request.socket.remoteAddress);
+  if (caller.droppedVariables.length > 0) {
+    logger.warn(
+      `A caller gave variables that no caller can set, and they have no effect: ${describeNames(caller.droppedVariables)}`,
+    );
+  }
+  if (oauthResource !== undefined && !caller.isSignedIn) {
+    throw new HttpRefusal(401, `Sign in first. This server takes ${describeCredentials(rules)}.`);
+  }
+  return { caller, permissions: readPermissions(request.headersDistinct, rules) };
+}
+
+/** What it takes to answer a call with 401 after it has begun. */
+interface WatchContext extends RouteContext {
+  caller: Caller;
+  closeServer: () => void;
+}
+
+/** Watches the caller's own token, when there is one and the caller can get another. */
+function watchToken(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { rules, caller, oauthResource, closeServer }: WatchContext,
+): TokenWatch | undefined {
+  const token = caller.options.get(rules.authorization.bearer ?? '');
+  if (oauthResource === undefined || token === undefined) {
+    return undefined;
+  }
+  return new TokenWatch(token, () => {
+    if (response.headersSent || response.destroyed) {
+      return false;
+    }
+    refuse(request, response, new TokenRefusal(), oauthResource);
+    closeServer();
+    return true;
+  });
 }
 
 /** Applies the query of a request, which can only take tools away. */
@@ -381,8 +477,20 @@ async function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-/** Answers a request that is refused, or that failed, with a JSON-RPC error. */
-function refuse(request: IncomingMessage, response: ServerResponse, error: unknown): void {
+/** Refuses a token that the API has refused, so that the client gets a new one. */
+class TokenRefusal extends HttpRefusal {
+  constructor() {
+    super(401, 'The API does not accept this token, or no longer. Sign in again.');
+  }
+}
+
+/** Answers a request that is refused, or that failed, with a JSON-RPC error. A 401 also says where to sign in. */
+function refuse(
+  request: IncomingMessage,
+  response: ServerResponse,
+  error: unknown,
+  oauthResource: OAuthResource | undefined,
+): void {
   if (response.headersSent || response.destroyed) {
     response.destroy();
     return;
@@ -391,6 +499,13 @@ function refuse(request: IncomingMessage, response: ServerResponse, error: unkno
     error instanceof HttpRefusal ? error : (
       new HttpRefusal(500, 'The MCP server could not answer this request. Try again.')
     );
+  if (status === 401 && oauthResource !== undefined) {
+    const reason = error instanceof TokenRefusal ? 'error="invalid_token", ' : '';
+    response.setHeader(
+      'www-authenticate',
+      `Bearer ${reason}resource_metadata="${oauthResource.metadataUrl}"`,
+    );
+  }
   if (!request.complete) {
     // What is left of the body is dropped, or the client may lose the answer with the connection.
     response.setHeader('connection', 'close');

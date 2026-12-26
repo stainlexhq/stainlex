@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +51,7 @@ describe('the shared streaming fixtures with a Go target (M5 task 456)', () => {
     fixture: string,
     isV2: boolean,
     editConfig: (config: string) => string = (config) => config,
+    editSpec: (spec: string) => string = (spec) => spec,
   ): Promise<ISdkModel> {
     const source = join(repositoryRoot, 'packages/conformance/fixtures', fixture);
     const directory = join(
@@ -58,7 +59,8 @@ describe('the shared streaming fixtures with a Go target (M5 task 456)', () => {
       `${fixture}-${isV2 ? 'v2' : 'v1'}-${String(Math.random()).slice(2)}`,
     );
     mkdirSync(directory);
-    copyFileSync(join(source, 'openapi.yml'), join(directory, 'openapi.yml'));
+    const spec = readFileSync(join(source, 'openapi.yml'), 'utf8');
+    writeFileSync(join(directory, 'openapi.yml'), editSpec(spec));
     const config = readFileSync(join(source, 'stainless.yml'), 'utf8').replace(
       /typescript: \{[^}]*\}/,
       goTargetConfig(isV2),
@@ -104,6 +106,17 @@ describe('the shared streaming fixtures with a Go target (M5 task 456)', () => {
 
     expect(files.find(({ path }) => path === 'event.go')?.content).toMatchSnapshot('event.go');
     expect(files.map(({ path }) => path)).not.toContain('packages/jsonl/jsonl.go');
+  });
+
+  it('asks for a JSON Lines stream by the media type its spec names (R-K)', async () => {
+    const model = await buildGoModel('streaming', true, undefined, (spec) =>
+      spec.replaceAll('application/x-jsonl', 'application/x-ndjson'),
+    );
+    const files = await goWriter.write(model, context);
+
+    expect(files.find(({ path }) => path === 'batch.go')?.content).toContain(
+      'option.WithHeader("Accept", "application/x-ndjson")',
+    );
   });
 
   it('refuses the shapes no pin shows on v2, each by name', async () => {

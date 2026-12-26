@@ -18,18 +18,19 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
 );
 const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
-const shippedTargets = ['typescript'];
 
 /**
  * Loads a fixture and reports its unhonoured and undocumented keys.
  *
  * @param fixtureName - file name under `test/fixtures/config/`.
  * @param enabledTargets - the targets the config enables.
+ * @param shippedTargets - the targets with a writer.
  * @returns the diagnostics, in output order.
  */
 function reportFixture(
   fixtureName: string,
   enabledTargets: readonly string[] = ['typescript'],
+  shippedTargets: readonly string[] = ['typescript'],
 ): readonly IDiagnostic[] {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(
@@ -159,6 +160,10 @@ describe('UnhonouredKeyReportService', () => {
     expect(diagnostics.find(({ code }) => code === 'Config/UndocumentedKey')?.fix).toBe(
       'Did you mean targets.go.options.enable_v2?',
     );
+  });
+
+  it('honours every key the CLI target reads (F30, F39, M10 task 825)', () => {
+    expect(summarise(reportFixture('cli-every-key.yml', ['go', 'cli'], ['go', 'cli']))).toEqual([]);
   });
 
   it('targets.python.skip true raises no target Warning', () => {

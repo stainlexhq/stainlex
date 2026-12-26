@@ -66,6 +66,7 @@ describe('DocsScaffoldFileService', () => {
 
     expect(manifest).toMatchObject({
       name: 'acme-docs',
+      version: '0.0.0',
       private: true,
       type: 'module',
       scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },

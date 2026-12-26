@@ -157,10 +157,10 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
   const profile = goWriter.languageProfile;
   let root: string;
 
-  /** Builds the cards model with a config. */
-  const buildModel = async (config: string): Promise<ISdkModel> => {
+  /** Builds the cards model with a config, and the cards spec unless another is given. */
+  const buildModel = async (config: string, spec = cardsSpec): Promise<ISdkModel> => {
     const directory = mkdtempSync(join(root, 'cards-'));
-    writeFileSync(join(directory, 'openapi.yml'), cardsSpec);
+    writeFileSync(join(directory, 'openapi.yml'), spec);
     writeFileSync(join(directory, 'stainless.yml'), config);
     return buildFixtureModel(directory, ['go']);
   };
@@ -230,6 +230,45 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
 
     expect(listBlocks(usage)[0]).toContain(
       '\tcard, err := client.Cards.New(context.TODO(), acme.CardNewParams{\n\t\tName: "Pinned",\n\t})\n',
+    );
+  });
+
+  it('writes Usage around a method that only streams as a loop over its events (R-J)', async () => {
+    const config = cardsConfig(', enable_v2: true', readmeExamples)
+      .replace('    methods:\n', '    methods:\n      watch: get /cards/events\n')
+      .replace(
+        / {4}headline:[^]*? {4}errors:/u,
+        '    headline: { type: request, endpoint: get /cards/events, params: { since: card_1 } }\n    errors:',
+      );
+    const spec = cardsSpec.replace(
+      '  /cards/{card_id}:\n',
+      `  /cards/events:
+    get:
+      parameters: [{ name: since, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } }
+  /cards/{card_id}:
+`,
+    );
+    const usage = profile.renderReadmeSection?.(
+      ReadmeSectionKind.usage,
+      await buildModel(config, spec),
+    );
+
+    expect(listBlocks(usage ?? null)[0]).toContain(
+      [
+        '\tstream := client.Cards.WatchStreaming(context.TODO(), acme.CardWatchParams{',
+        '\t\tSince: acme.String("card_1"),',
+        '\t})',
+        '\tfor stream.Next() {',
+        '\t\tevent := stream.Current()',
+        '\t\tfmt.Printf("%+v\\n", event)',
+        '\t}',
+        '\tif err := stream.Err(); err != nil {',
+        '\t\tpanic(err.Error())',
+        '\t}',
+        '}',
+      ].join('\n'),
     );
   });
 

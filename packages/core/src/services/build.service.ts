@@ -83,6 +83,18 @@ export class BuildService {
   }
 
   /**
+   * Runs `build` and also returns the local files it read, for `stainlex docs` to watch next.
+   *
+   * @param request - the run's inputs and threshold.
+   * @returns the outcome, the files read, sorted, and whether that is every input.
+   */
+  async buildCollectingInputs(request: IBuildRequest): Promise<ILintWithInputs> {
+    const run = this.createRun(request, BuildStage.writeTargets);
+    const outcome = await this.run(request, run);
+    return this.parts.buildInputService.toLintWithInputs(outcome, run);
+  }
+
+  /**
    * Runs `build` and also returns the SDK model it wrote from, for the conformance run, which
    * writes each fixture's driver from it (F20).
    *
@@ -305,6 +317,10 @@ export class BuildService {
       targetModels,
       targetOutputPaths: sources.workspace.targetOutputPaths,
       isTestStepSkipped: request.isTestStepSkipped,
+      isProjectCheckSkipped:
+        request.isProjectCheckSkipped === true ||
+        request.isIntegrating ||
+        request.scratchOutputRoot !== undefined,
       isOffline: request.isOffline ?? false,
     };
     return this.writeTargets(request, run, targetInputs);

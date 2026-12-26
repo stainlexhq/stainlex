@@ -1,8 +1,7 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { Script } from 'node:vm';
 
 import { HttpRefusal } from './http-refusal.js';
-import type { MethodPermissions } from './methods-resolver.js';
 
 /** One option of the API client, and what a caller of the HTTP transport can do with it. */
 export interface ClientOption {
@@ -44,7 +43,7 @@ export interface CallerRules {
   options: readonly ClientOption[];
   authorization: AuthorizationOptions;
   settingsHeaders: SettingsHeaders;
-  /** Whether the two settings headers count. Otherwise they are not read. */
+  /** Whether the two settings headers count. Otherwise a request with either is refused. */
   areSettingsAllowed: boolean;
   /** The names of the SDK's methods, which the patterns of the permissions match. */
   methodNames: readonly string[];
@@ -54,22 +53,27 @@ export interface CallerRules {
 export interface Caller {
   /** The values of the client's options that the caller gave, by name. */
   options: ReadonlyMap<string, string>;
-  /** Whether one of them is a credential. No credential of the server is used then. */
+  /** Whether one of them may be a credential. No credential of the server is used then. */
   isSigned: boolean;
-  /** What the caller limits itself to, if it does. */
-  permissions: MethodPermissions | undefined;
+  /** Whether one of them is a credential of the API, so that the caller counts as signed in. */
+  isSignedIn: boolean;
+  /**
+   * Tells callers apart while their calls run: those with other credentials, and those without any by their address. It
+   * is a keyed hash, so no credential can be read from it.
+   */
+  identity: string;
   /** The variables that have no effect, by name. */
   droppedVariables: readonly string[];
 }
 
 /** The headers of a request, each with every value it was sent with. */
-type RequestHeaders = IncomingMessage['headersDistinct'];
+export type RequestHeaders = IncomingMessage['headersDistinct'];
 
-/** How long the patterns of one list may take, in milliseconds. */
-const patternLimitMilliseconds = 200;
+/** What the name of a variable says when it holds a credential. */
+const credentialNamePattern = /key|token|secret|passw|credential|auth|signature|private/i;
 
-/** How many patterns a list may have. */
-const patternLimit = 50;
+/** The key of the hashes that tell callers apart. It ends with the process, as they do. */
+const identityKey = randomBytes(32);
 
 /**
  * Reads who calls from the headers of a request.
@@ -77,10 +81,11 @@ const patternLimit = 50;
  * What cannot be read refuses the request. Ignored, a credential would leave the caller with the server's own, and a
  * limit would leave it with more than it asked for.
  *
+ * @param address where the request comes from.
  * @throws HttpRefusal saying which header to correct, never what it holds.
  */
-export function readCaller(headers: RequestHeaders, rules: CallerRules): Caller {
-  const { options: known, settingsHeaders, areSettingsAllowed } = rules;
+export function readCaller(headers: RequestHeaders, rules: CallerRules, address = ''): Caller {
+  const { options: known } = rules;
   const options = new Map<string, string>();
   const setOption = (name: string, value: string): void => {
     if ((options.get(name) ?? value) !== value) {
@@ -88,12 +93,12 @@ export function readCaller(headers: RequestHeaders, rules: CallerRules): Caller 
     }
     options.set(name, value);
   };
+  refuseSettings(headers, rules);
   for (const [name, value] of [...readAuthorization(headers, rules), ...readOptionHeaders(headers, known)]) {
     setOption(name, value);
   }
   const droppedVariables: string[] = [];
-  const variables = areSettingsAllowed ? readVariables(headers, settingsHeaders.environment) : [];
-  for (const [variable, value] of variables) {
+  for (const [variable, value] of readVariables(headers, rules.settingsHeaders.environment)) {
     const taken = selectOptions(variable, known);
     if (taken.length === 0) {
       droppedVariables.push(variable);
@@ -102,15 +107,44 @@ export function readCaller(headers: RequestHeaders, rules: CallerRules): Caller 
       setOption(name, value);
     }
   }
+  const credentials = known.filter(({ name, isCredential }) => isCredential && options.has(name));
+  if (credentials.length === 0 && droppedVariables.some((name) => credentialNamePattern.test(name))) {
+    throw new HttpRefusal(
+      401,
+      `The ${rules.settingsHeaders.environment} header has a variable that looks like a credential, and no caller can set it, so the call would be made without it. This server takes ${describeCredentials(rules)}.`,
+    );
+  }
   return {
     options,
-    isSigned: known.some(({ name, isCredential }) => isCredential && options.has(name)),
-    permissions:
-      areSettingsAllowed ?
-        readPermissions(headers, settingsHeaders.permissions, rules.methodNames)
-      : undefined,
+    isSigned: credentials.length > 0,
+    isSignedIn: credentials.some(({ callerHeader }) => callerHeader !== null),
+    identity: toIdentity(
+      credentials.map(({ name }) => [name, options.get(name) ?? '']),
+      address,
+    ),
     droppedVariables,
   };
+}
+
+/** Makes what tells one caller from another, of its credentials or else of its address. */
+function toIdentity(credentials: ReadonlyArray<readonly [string, string]>, address: string): string {
+  return createHmac('sha256', identityKey)
+    .update(JSON.stringify(credentials.length === 0 ? address : credentials))
+    .digest('hex');
+}
+
+/** Refuses the two settings headers when they are turned off. Ignored, a call would run without what they ask for. */
+function refuseSettings(
+  headers: RequestHeaders,
+  { areSettingsAllowed, settingsHeaders: { environment, permissions } }: CallerRules,
+): void {
+  const sent = [environment, permissions].filter((name) => headers[name] !== undefined);
+  if (!areSettingsAllowed && sent.length > 0) {
+    throw new HttpRefusal(
+      400,
+      `This server does not take the ${sent.join(' and ')} header. Leave it out, and send a credential in a header of its own.`,
+    );
+  }
 }
 
 /** Names every way a caller can send a credential, for a message. */
@@ -187,8 +221,17 @@ function readBasicPair(value: string): [string, string] {
   return [pair.slice(0, colon), pair.slice(colon + 1)];
 }
 
-/** Reads a header that holds a JSON object; nothing when it was not sent. */
-function readObject(headers: RequestHeaders, name: string): ReadonlyArray<[string, unknown]> | undefined {
+/** A text in JSON, and the colon after it when it is a name. */
+const jsonTextPattern = /"(?:[^"\\]|\\.)*"(\s*:)?/g;
+
+/**
+ * Reads a header that holds a JSON object without further objects in it; nothing when it was not sent. An object that has
+ * a name twice is refused, because JSON keeps only the last of the two, and the first may be a limit.
+ */
+export function readObject(
+  headers: RequestHeaders,
+  name: string,
+): ReadonlyArray<[string, unknown]> | undefined {
   const text = readHeader(headers, name, 400);
   if (text === undefined) {
     return undefined;
@@ -202,7 +245,12 @@ function readObject(headers: RequestHeaders, name: string): ReadonlyArray<[strin
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new HttpRefusal(400, `The ${name} header must hold a JSON object.`);
   }
-  return Object.entries(value);
+  const entries = Object.entries(value);
+  const names = [...text.matchAll(jsonTextPattern)].filter(([, colon]) => colon !== undefined);
+  if (names.length !== entries.length) {
+    throw new HttpRefusal(400, `The ${name} header must have each name once, and no object in another.`);
+  }
+  return entries;
 }
 
 /** Reads the environment variables a caller gives. */
@@ -228,86 +276,4 @@ function selectOptions(variable: string, known: readonly ClientOption[]): readon
     );
   }
   return options;
-}
-
-/** The keys of the permissions header, spelled as in the configuration the server is generated with. */
-const permissionKeys = ['allow_http_gets', 'allowed_methods', 'blocked_methods'];
-
-/** Reads what a caller limits itself to. Its patterns become the names they match. */
-function readPermissions(
-  headers: RequestHeaders,
-  header: string,
-  methodNames: readonly string[],
-): MethodPermissions | undefined {
-  const entries = readObject(headers, header);
-  if (entries === undefined) {
-    return undefined;
-  }
-  if (entries.some(([key]) => !permissionKeys.includes(key))) {
-    throw new HttpRefusal(400, `The ${header} header may only have ${permissionKeys.join(', ')}.`);
-  }
-  const given = new Map(entries);
-  const allowHttpGets = given.get('allow_http_gets');
-  if (allowHttpGets !== undefined && typeof allowHttpGets !== 'boolean') {
-    throw new HttpRefusal(400, `allow_http_gets in the ${header} header must be true or false.`);
-  }
-  const readNames = (key: string): readonly string[][] | undefined =>
-    given.has(key) ? matchPatterns(given.get(key), methodNames, `${key} in the ${header} header`) : undefined;
-  const allowedMethods = readNames('allowed_methods');
-  const blockedMethods = readNames('blocked_methods');
-  const unmatched = blockedMethods?.findIndex((names) => names.length === 0) ?? -1;
-  if (unmatched !== -1) {
-    throw new HttpRefusal(
-      400,
-      `Value ${unmatched + 1} of blocked_methods in the ${header} header matches no method, so it would block nothing. Patterns are case-sensitive and use the SDK's names, such as ${methodNames[0] ?? 'users.list'}.`,
-    );
-  }
-  return {
-    allowHttpGets,
-    allowedMethods: allowedMethods?.flat().map(toExactPattern),
-    blockedMethods: blockedMethods?.flat().map(toExactPattern),
-  };
-}
-
-/** Lists the names each pattern matches. It runs in a context of its own, because only there can it be stopped. */
-const matchScript = new Script(`{
-  const { patterns, names } = JSON.parse(input);
-  JSON.stringify(patterns.map((pattern) => {
-    const expression = new RegExp(pattern);
-    return names.filter((name) => expression.test(name));
-  }));
-}`);
-
-/**
- * Gives the names that each pattern of a caller matches. A pattern can be written so that it takes for ever, which would
- * stop the server for everyone, so the time is limited.
- */
-function matchPatterns(patterns: unknown, names: readonly string[], source: string): string[][] {
-  if (
-    !Array.isArray(patterns) ||
-    patterns.length > patternLimit ||
-    patterns.some((pattern) => typeof pattern !== 'string' || pattern.trim() === '')
-  ) {
-    throw new HttpRefusal(
-      400,
-      `${source} must be a list of at most ${patternLimit} regular expressions, none of them empty.`,
-    );
-  }
-  try {
-    const matched: unknown = matchScript.runInNewContext(
-      { input: JSON.stringify({ patterns, names }) },
-      { timeout: patternLimitMilliseconds },
-    );
-    return JSON.parse(String(matched)) as string[][];
-  } catch {
-    throw new HttpRefusal(
-      400,
-      `${source} has a value that is not a regular expression, or one that takes too long. Write simple ones, such as ^users\\.list$.`,
-    );
-  }
-}
-
-/** Writes the pattern that matches one name and no other. */
-function toExactPattern(name: string): string {
-  return `^${name.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')}$`;
 }

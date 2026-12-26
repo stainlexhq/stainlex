@@ -1,0 +1,11 @@
+organization: { name: conformance }
+environments:
+  production: https://api.conformance.invalid
+# An operation whose bodies hold OAuth2 secrets, which no log may show (F18 contract 8, CB-2).
+resources:
+  sessions:
+    models: { session: Session }
+    methods:
+      create: post /sessions
+targets:
+  typescript: { package_name: conformance-log-secret-fields }

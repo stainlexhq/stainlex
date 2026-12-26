@@ -61,6 +61,7 @@ describe('createTargetBuildWiring binds the PyPI publisher to the Python target 
         generatorVersion: '0.0.0-test',
         specPointerService: new SpecPointerService(),
         checkEnvironmentListener: silentCheckEnvironmentListener,
+        clock: { now: () => new Date(0) },
         snippetSources: [],
       },
       new ChildProcessService(new EnvService(), 1_000),

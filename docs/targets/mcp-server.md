@@ -1,0 +1,265 @@
+---
+title: Generate an MCP server
+description: "Generate an MCP server for your API with stainlex, so an AI assistant can look the API up and call it: how to turn it on, connect a client, limit what an agent may do, and move from Stainless."
+order: 3
+---
+
+# Generate an MCP server
+
+An MCP server lets an AI assistant, such as Claude, Cursor or VS Code's agent, use your API. (MCP is the
+[Model Context Protocol](https://modelcontextprotocol.io).) stainlex writes one next to your TypeScript SDK. It runs on the
+machine of the person who uses it, and it calls your API through that SDK.
+
+**This feature is a preview.** `stainlex build` writes the server, but it still reports the setting as an error and exits
+with code 1.
+
+- [Write and connect your first server](#write-and-connect-your-first-server)
+- [What an agent may do, and how to limit it](#what-an-agent-may-do-and-how-to-limit-it)
+- [Which credential goes where](#which-credential-goes-where)
+- [How safe is it to run the agent's code?](#how-safe-is-it-to-run-the-agents-code)
+- [Settings](#settings)
+- [Give it to your users](#give-it-to-your-users)
+- [Run it remotely](#run-it-remotely)
+- [Move from a Stainless MCP server](#move-from-a-stainless-mcp-server)
+- [When something goes wrong](#when-something-goes-wrong)
+
+This page is about a server for **your** API. To let an agent run the stainlex commands themselves, see
+[stainlex mcp](../agents/stainlex-mcp.md).
+
+## Write and connect your first server
+
+You need Node 24 or later, pnpm, bash (on Windows, Git Bash) and an OpenAPI spec. The examples use a small bookshop API;
+the [docs site guide](../guides/docs-site/index.md#write-your-first-site) has such a spec to copy.
+
+**1. Set stainlex up,** in the folder of the spec. Skip this if you have a `stainlex.yml`:
+
+```sh
+npx @stainlex/cli init --org Bookshop
+```
+
+**2. Turn the server on.** In `stainlex.yml`, add two lines to the TypeScript target:
+
+```yaml
+targets:
+  typescript:
+    package_name: bookshop
+    edition: typescript.2025-10-10
+    options:
+      mcp_server: true
+```
+
+**3. Build:**
+
+```sh
+npx @stainlex/cli build --skip-tests
+```
+
+The build prints `Config/NotYetHonoured` for `mcp_server` and ends with exit code 1. That is the preview. The line
+`Wrote typescript to sdks/typescript` says that the files are there. The server is in
+`sdks/typescript/packages/mcp-server`, and its `README.md` is written for the people who will use it.
+
+**4. Install and compile** the SDK and the server:
+
+```sh
+cd sdks/typescript
+./scripts/bootstrap
+./scripts/build-all
+```
+
+This also installs [Deno](https://deno.com), which runs the agent's code.
+
+**5. Connect a client.** With Claude Code, in the folder where you work, limited to requests that only read:
+
+```sh
+claude mcp add --scope project bookshop --env BOOKSHOP_API_KEY=your-key -- node /path/to/sdks/typescript/packages/mcp-server/dist/index.js --code-allow-http-gets
+```
+
+It writes `.mcp.json`. Most other clients take the same thing as JSON:
+
+```json
+{
+  "mcpServers": {
+    "bookshop": {
+      "command": "node",
+      "args": [
+        "/path/to/sdks/typescript/packages/mcp-server/dist/index.js",
+        "--code-allow-http-gets"
+      ],
+      "env": { "BOOKSHOP_API_KEY": "your-key" }
+    }
+  }
+}
+```
+
+Use the full path. **The file now holds a key: do not commit it.** The name of the variable is the `read_env` of the option in `stainlex.yml`.
+
+**6. Ask the assistant something**, such as "Which books does the shop have?". It has two tools:
+
+| Tool | What it does |
+|---|---|
+| `search_docs` | Searches the methods, parameters and examples of your API. The index is in the package, so nothing is sent anywhere |
+| `execute` | Runs TypeScript that the assistant writes, with a client of your SDK. One run can loop over pages, filter and combine, and return only the answer |
+
+## What an agent may do, and how to limit it
+
+**By default, everything your API key may do.** The agent's code can call every method of the SDK, the ones that delete
+and pay included, and it can also send requests to your API that no SDK method sends. Decide on this before you connect a
+client.
+
+**The strongest limit is the key.** Give the server a key that can do only what the agent needs. The server's own
+settings apply only to calls that go through the server.
+
+Then limit the methods. The server checks every request, not only the text of the code, and names of methods are as in
+the SDK, such as `books.delete`:
+
+| You want | Start the server with |
+|---|---|
+| Only read: every method that sends a GET | `--code-allow-http-gets` |
+| Only read, and also create books | `--code-allow-http-gets '--code-allowed-methods=^books\.create$'` |
+| Only the methods you name | `--code-allow-http-gets=false '--code-allowed-methods=^books\.create$'` |
+| Everything but some methods | `'--code-blocked-methods=^books\.delete$'` |
+| No calls at all, only the documentation | `--no-tools=code` |
+
+- The values are regular expressions. `list` matches every method with `list` in its name, so write `^books\.list$` for
+  one method.
+- A block always wins over an allow.
+- With any of these set, requests that match no SDK method are refused too.
+- A pattern that matches nothing gets a warning in the server's log at start, with the nearest name. Read it once: a
+  block with a typing mistake blocks nothing.
+- "Only GET" means "only read" when your API keeps to that. A GET that changes something is still allowed.
+
+To set the limits for everyone who uses your server, put them in `stainlex.yml`. Use single quotes, or YAML reads the
+backslash:
+
+```yaml
+mcp_server:
+  code_exec_permissions:
+    allow_http_gets: true
+    allowed_methods: ['^books\.create$']
+    blocked_methods: ['^books\.delete$']
+```
+
+A person who starts the server can change `allow_http_gets` and `allowed_methods` with the flags, because the server is
+theirs. Their blocks are added to yours.
+
+To hide one method from agents, set `mcp: false` on it. Code can then not call it, whatever the flags say. If another
+method sends the same request, that one still can, and the build warns you:
+
+```yaml
+resources:
+  books:
+    methods:
+      delete:
+        endpoint: delete /books/{id}
+        mcp: false
+```
+
+This is part of the preview too: the build reports `mcp` as not honoured yet, and applies it.
+
+**What comes back is data, not instructions.** Text from your API can hold anything, also a sentence that tells the
+assistant to do something. The server marks search results as quoted text and tells the assistant that they are not
+instructions. The results of `execute` come back as your API gave them. An assistant can still be misled, so do not rely
+on this: limit the key and the methods, and keep your client's own question before each call switched on for methods that
+change something.
+
+## Which credential goes where
+
+- **The API key goes into the environment of the server**, under `env` in the client's settings. Never write it into a
+  prompt, `stainlex.yml` or your spec.
+- **The server adds the key to a request after it has checked the request.** The agent's code does not get it: it sees a
+  stand-in, `held-by-the-mcp-server`. If the key appears in a result, the server hides it.
+- **The server starts without a key.** `search_docs` works, and `execute` says which variable is missing.
+- **Who sees the data:** results go to the assistant, and so to whoever runs its model. The server sends nothing to
+  stainlex or to Stainless.
+
+## How safe is it to run the agent's code?
+
+Each run is a separate Deno process that ends with the run. Deno lets it reach only the server itself, which passes
+allowed requests on to your API. It has no other network, starts no programs and writes no files. It may read only
+package files: the server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds, and a result 100,000 characters.
+
+**Do not take this as a promise against hostile code.** The security test of this sandbox is not finished. Run the server
+where a mistake is affordable, with a key that can do little, and do not let people you do not trust send it code.
+
+## Settings
+
+In `stainlex.yml`, `mcp_server` is `true` or a group of settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `package_name` | the SDK's name with `-mcp` | The npm name of the server |
+| `instructions` | none | Text the assistant gets after the server's own instructions, such as "Prices are in pence." |
+| `enable_docs_tool` | `true` | `false` leaves out `search_docs` |
+| `enable_code_tool` | `true` | `false` leaves out `execute` |
+| `code_exec_permissions` | no limit | See [above](#what-an-agent-may-do-and-how-to-limit-it) |
+
+Leave at least one tool on: a server with none does not start.
+
+The person who starts the server has these flags. Each is also an environment variable: `--docs-dir` is
+`MCP_SERVER_DOCS_DIR`.
+
+| Flag | What it does |
+|---|---|
+| `--tools`, `--no-tools` | The tools to offer or to leave out: `code`, `docs` |
+| `--code-allow-http-gets`, `--code-allowed-methods`, `--code-blocked-methods` | See [above](#what-an-agent-may-do-and-how-to-limit-it) |
+| `--docs-dir` | A folder of Markdown files for `search_docs` to search as well |
+| `--custom-instructions-path` | A text file that replaces the instructions |
+| `--debug`, `--log-format` | More log lines; `json` or `pretty`. The log goes to stderr |
+
+`--help` lists them all.
+
+## Give it to your users
+
+Your users start the server from npm, with `npx -y bookshop-mcp`. For that, publish the SDK, then the folder
+`packages/mcp-server/publish`, which the build fills. Both have the same version, and the server needs that version of the
+SDK. Publish that folder and not the one above it, which is marked private.
+
+The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
+
+The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the
+SDK, but not Deno, so `execute` also needs Deno installed on that computer. It is self-signed: it proves no publisher, and
+an assistant may call it unsigned.
+
+## Run it remotely
+
+<!-- pending: HTTP transport (M9 tasks 751, 752), Docker (758), Cloudflare Worker (759), endpoint tools (`--tools=all`). Write each part when its branch lands, from the code. -->
+
+**Not available yet.** Today the server talks to one client on the same machine, over standard input and output.
+`--transport=http` stops with a message that says so. These parts are being built, and this page will describe each one
+when it works:
+
+- the server over HTTP, with each caller's own credential, and OAuth;
+- a Docker image, and a Cloudflare Worker;
+- one tool for each endpoint, with `--tools=all`.
+
+The generated `README.md` already has a section about running it remotely. It does not apply yet.
+
+## Move from a Stainless MCP server
+
+The config is the same. `mcp_server` and its settings keep their names, and `targets.node` is read as
+`targets.typescript`. What the table says about Stainless is from its [MCP pages](https://web.archive.org/web/20260715140016/https://www.stainless.com/docs/mcp/)
+(archived 2026-07-15, read on 2026-12-26) and the servers it generated; its own docs pages are offline.
+
+| In Stainless | In stainlex |
+|---|---|
+| Two tools, `execute` and `search_docs` | The same names and inputs, so clients keep working. The order of search results can differ |
+| Code runs in Stainless's hosted sandbox, or on the user's machine | It always runs on the user's machine, in Deno. `--code-execution-mode=stainless-sandbox` is accepted and has no effect |
+| Search asks Stainless's API, or runs on the user's machine | It always runs on the user's machine. `--docs-search-mode=stainless-api` is accepted and has no effect |
+| `--stainless-api-key`, `--client`, `--capability`, `--tools=dynamic` | Accepted with no effect, each with a line that says so |
+| The filters `--resource`, `--operation`, `--tag` and `--tool` | No effect, with a line that says **they restrict nothing**. Use the `--code-` flags |
+| Hosting at `*.stlmcp.com` | No counterpart. stainlex hosts nothing |
+| The get-agentic-help tool | No counterpart. Stainless removed it as well |
+
+For what else moves with an SDK, see the
+[Stainless SDK migration guide](../cli/quickstarts/migrate-from-stainless.md).
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `Config/NotYetHonoured` for `mcp_server`, and exit code 1 | Expected in the preview. The server is written |
+| `The API client needs BOOKSHOP_API_KEY` | Set the variable under `env` in the client's settings, and restart the server |
+| `Running code needs Deno, which was not found` | Install the server with its optional packages, or install Deno, or set `DENO_PATH` to the full path of the program |
+| `this server does not let code call …` | The method is hidden or not allowed. See [above](#what-an-agent-may-do-and-how-to-limit-it) |
+| `The code was not run, because it does not fit the SDK` | The assistant's code has a type error. It gets the message and can correct the code itself |
+| `There is no tool to offer` | The settings and flags leave out both tools |

@@ -28,7 +28,8 @@ export interface IJsonReport {
   writtenTargets: readonly IJsonWrittenTarget[];
   /**
    * The targets not written: each has a shape it cannot write yet (`Unsupported/NotYetWritten`) or
-   * a failed lint or test step.
+   * a failed lint or test step. The docs site is written before it is checked, so it is here when its
+   * check failed, although its files are written.
    */
   failedTargets: readonly string[];
   /**
