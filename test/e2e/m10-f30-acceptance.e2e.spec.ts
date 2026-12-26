@@ -11,6 +11,7 @@ import {
   type IScriptedServerHandle,
   ScriptedAction,
 } from '../../packages/conformance/src/index.js';
+import { EnvService } from '../../packages/core/src/index.js';
 import { createSourcePositionsModule } from '../../packages/source-positions/src/index.js';
 import { GoSurface } from '../../packages/targets/go/src/enums/go-surface.enum.js';
 import { requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
@@ -113,7 +114,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
         const child = spawn(program, args, {
           cwd: directory,
           env: {
-            ...process.env,
+            ...new EnvService().resolveProcessEnvironment(),
             ACME_API_KEY: 'key',
             ...(server === null ? {} : { ACME_BASE_URL: server.origin }),
           },
@@ -169,7 +170,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     it.runIf(surface === GoSurface.v1)(
       'f30-acceptance-3 is not met: the CLI has no upload command, as the v1 Go SDK has no upload',
       async () => {
-        const upload = await run(['files', 'create']);
+        const upload = await run(['files', 'create', '--file', '@./a.png']);
 
         expect(upload.exitCode).toBe(3);
         expect(upload.stderr).toContain('unknown command "files"');

@@ -263,6 +263,20 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(await complete('create', '--name')).toContain('--name\t(required) ');
     });
 
+    it('exits 3 for an unknown command, also when a flag follows it', async () => {
+      const cli = requireCli();
+      for (const args of [
+        ['fils'],
+        ['fils', 'create', '--file', 'a'],
+        ['orders', 'creat', '--name', 'n'],
+      ]) {
+        const { exitCode, stderr, stdout } = await cli.run(args);
+        expect({ exitCode, stdout }, args.join(' ')).toEqual({ exitCode: 3, stdout: '' });
+        expect(stderr).toMatch(/^unknown command "/u);
+      }
+      expect((await cli.run(['orders', 'create', '--nme', 'n'])).exitCode).toBe(1);
+    });
+
     it('fills the first path parameter from a positional argument', async () => {
       await run('orders', 'delete', 'o9');
       expect(received.at(-1)?.target).toBe('DELETE /orders/o9');

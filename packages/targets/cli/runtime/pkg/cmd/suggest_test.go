@@ -53,6 +53,39 @@ func TestHelpAfterAnArgument(t *testing.T) {
 	assert.Contains(t, output.String(), "acme pets retrieve - Get a pet")
 }
 
+func TestUnknownCommandBeforeAFlag(t *testing.T) {
+	tests := map[string]struct {
+		args []string
+		want string // empty when the fault is another
+	}{
+		"of the root":          {[]string{"files", "create", "--file", "a"}, `unknown command "files". To list the commands: acme --help`},
+		"of a group":           {[]string{"pets", "creat", "--name", "a"}, `unknown command "creat". Did you mean "create"? To list the commands: acme pets --help`},
+		"a wrong flag":         {[]string{"pets", "create", "--nme", "a"}, ""},
+		"a wrong flag, before": {[]string{"--frmat", "json", "pets"}, ""},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			var output bytes.Buffer
+			root := &cli.Command{
+				Name: "acme", HideHelpCommand: true, Writer: &output, ErrWriter: &bytes.Buffer{},
+				ExitErrHandler: func(context.Context, *cli.Command, error) {},
+				Commands: []*cli.Command{{Name: "pets", Commands: []*cli.Command{
+					{Name: "create", Flags: []cli.Flag{&cli.StringFlag{Name: "name"}}, Action: func(context.Context, *cli.Command) error { return nil }},
+					{Name: "delete"},
+				}}},
+			}
+			assert.Error(t, root.Run(t.Context(), append([]string{"acme"}, test.args...)))
+			err := FindUnknownCommand(root)
+			if test.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, test.want)
+			assert.Empty(t, output.String())
+		})
+	}
+}
+
 func TestMeasureSimilarity(t *testing.T) {
 	assert.InDelta(t, 0.944, measureSimilarity("martha", "marhta"), 0.001)
 	assert.InDelta(t, 0.767, measureSimilarity("dixon", "dicksonx"), 0.001)
