@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 
 import type { ITargetOutputPath } from '@stainlex/config';
 import {
@@ -11,6 +11,8 @@ import {
 import { DependencyOutputMissingException } from '../exceptions/dependency-output-missing.exception.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IExcludedMembers } from '../interfaces/i-excluded-members.js';
+import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
+import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import type { ITargetModel } from '../interfaces/i-target-model.js';
 
 /**
@@ -96,6 +98,30 @@ export class DependencyTargetService {
   }
 
   /**
+   * Describes the targets a target is built on, for its checks.
+   *
+   * @param target - the target that is checked.
+   * @param inputs - the targets the run builds, and each target's output path.
+   * @returns the ones this run does not build, whose output is from an earlier run, and how to find the
+   *   output path of any.
+   */
+  describeDependencies(
+    target: string,
+    {
+      enabledTargets,
+      targetOutputPaths,
+    }: Pick<ITargetBuildInputs, 'enabledTargets' | 'targetOutputPaths'>,
+  ): Pick<ITargetCheckRequest, 'earlierDependencies' | 'resolveDependencyOutputPath'> {
+    return {
+      earlierDependencies: this.listDependencies(target).filter(
+        (dependency) => !enabledTargets.includes(dependency),
+      ),
+      resolveDependencyOutputPath: (dependency) =>
+        this.resolveDependencyOutputPath(target, dependency, targetOutputPaths),
+    };
+  }
+
+  /**
    * Finds a dependency's output path, for its dependent's check-only configs.
    *
    * @param target - the target that is checked, for example `cli`.
@@ -103,7 +129,8 @@ export class DependencyTargetService {
    * @param targetOutputPaths - each target's output path.
    * @returns the dependency's output path.
    * @throws MissingOutputPathException when the dependency has none.
-   * @throws DependencyOutputMissingException when nothing is there: no run has built the dependency yet.
+   * @throws DependencyOutputMissingException when nothing is there, or an empty folder: no run has
+   *   built the dependency yet.
    */
   resolveDependencyOutputPath(
     target: string,
@@ -114,7 +141,7 @@ export class DependencyTargetService {
     if (outputPath === undefined) {
       throw new MissingOutputPathException(dependency);
     }
-    if (!existsSync(outputPath)) {
+    if (!existsSync(outputPath) || readdirSync(outputPath).length === 0) {
       throw new DependencyOutputMissingException(target, dependency);
     }
     return outputPath;

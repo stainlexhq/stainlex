@@ -322,6 +322,6 @@ Stainlex writes the release files into the CLI's repository: a GoReleaser config
 
 - **No flags** for retries, the timeout, extra headers or an idempotency key. There is no command for a request that the spec does not describe.
 - **Methods that get no command:** webhooks, WebSockets, methods with cookie parameters, and request bodies of an unsupported type. A method that the Go SDK cannot have, the CLI cannot have either. If the Go target refuses one, set `targets.go.options.enable_v2: true`, which takes more shapes, or build with `--skip-unsupported`. The [support matrix](support-matrix.md) lists every shape.
-- **`--target cli` alone** needs a Go SDK that an earlier build wrote. With `--integrate`, build both targets in one run.
+- **`--target cli` alone** needs a Go SDK that an earlier build wrote. When that SDK is older than your config, the check fails to compile: build both, with `--target go --target cli`. With `--integrate`, build both targets in one run.
 - **`stainlex diff` and `stainlex adopt`** do not compare the commands of two versions. `diff` says so in a warning, and compares the Go SDK. `adopt` cannot take over an existing CLI repository.
 - **Streaming** prints one event per line, as JSON, whatever `--format` says.

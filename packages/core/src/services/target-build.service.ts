@@ -395,12 +395,7 @@ export class TargetBuildService {
         isTestStepSkipped: inputs.isTestStepSkipped,
         isProjectCheckSkipped: inputs.isProjectCheckSkipped ?? false,
         isOffline: inputs.isOffline,
-        resolveDependencyOutputPath: (dependency) =>
-          this.parts.dependencyTargetService.resolveDependencyOutputPath(
-            writer.target,
-            dependency,
-            inputs.targetOutputPaths,
-          ),
+        ...this.parts.dependencyTargetService.describeDependencies(writer.target, inputs),
       },
     };
   }

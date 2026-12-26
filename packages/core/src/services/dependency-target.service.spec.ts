@@ -1,3 +1,4 @@
+import { mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -129,6 +130,15 @@ describe('DependencyTargetService', () => {
     expect(service.requireDependencies(toPaths('python'))).toEqual(toPaths('python'));
   });
 
+  it('says which dependency the run does not build, for the hint of a failed check', () => {
+    const listEarlier = (...enabledTargets: string[]): readonly string[] | undefined =>
+      service.describeDependencies('cli', { enabledTargets, targetOutputPaths: [] })
+        .earlierDependencies;
+
+    expect(listEarlier('cli')).toEqual(['go']);
+    expect(listEarlier('go', 'cli')).toEqual([]);
+  });
+
   it('resolves the Go output path for the CLI check', () => {
     // Any folder that exists stands for a Go SDK an earlier run built.
     const goOutputPath = tmpdir();
@@ -144,5 +154,8 @@ describe('DependencyTargetService', () => {
     expect(() => resolve(join(goOutputPath, 'stainlex-never-built'))).toThrow(
       'Build both: add --target go',
     );
+    const emptyPath = mkdtempSync(join(tmpdir(), 'stainlex-empty-go-'));
+    expect(() => resolve(emptyPath)).toThrow('Build both: add --target go');
+    rmdirSync(emptyPath);
   });
 });

@@ -31,7 +31,7 @@ const failureCodeByStep: Record<TargetCheckStep, string> = {
  *   Errors.
  */
 export function toCheckStepDiagnostic(
-  { target, step }: ICheckCommandRequest,
+  { target, step, earlierDependencies = [] }: ICheckCommandRequest,
   checkCommand: IToolCommand,
   outcome: ICheckCommandOutcome,
   isOffline: boolean,
@@ -51,6 +51,21 @@ export function toCheckStepDiagnostic(
 ${outcome.outputExcerpt}`,
     location: { spec: null, config: null, surface: null },
     target,
-    fix: null,
+    fix: isGoCacheCold ? null : toBuildTogetherFix(target, earlierDependencies),
   };
+}
+
+/**
+ * Says to build a target with the ones it is built on, whose earlier output may be older than it.
+ *
+ * @param target - the target whose check failed.
+ * @param dependencies - the targets it is built on that this run did not build.
+ * @returns the fix, or `null` when this run built them all.
+ */
+function toBuildTogetherFix(target: string, dependencies: readonly string[]): string | null {
+  if (dependencies.length === 0) {
+    return null;
+  }
+  const targetFlags = [...dependencies, target].map((name) => `--target ${name}`).join(' ');
+  return `The ${target} target was checked against the ${dependencies.join(' and ')} target of an earlier run, which may not fit it. Build both: ${targetFlags}.`;
 }
