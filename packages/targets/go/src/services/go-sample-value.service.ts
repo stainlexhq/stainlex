@@ -221,8 +221,7 @@ export class GoSampleValueService {
   private isOpenEnum(position: IGoSamplePosition): boolean {
     const model = this.findModel(position);
     return (
-      model !== undefined &&
-      this.parts.goTypeService.toOpenEnum(model, position.context) !== null
+      model !== undefined && this.parts.goTypeService.toOpenEnum(model, position.context) !== null
     );
   }
 
