@@ -39,6 +39,7 @@ if [[ "$1" == "install" ]]; then
   printf '#!/usr/bin/env bash\\necho "oidc-npm $*" >> "$STUB_LOG"\\n' > "$3/node_modules/.bin/npm"
   chmod +x "$3/node_modules/.bin/npm"
 fi
+if [[ "$1" == "pkg" ]]; then echo "package.json changed" >> "$STUB_LOG"; fi
 if [[ "$1" == "config" && "$2" == "set" ]]; then
   echo "$3=$4" >> "$HOME/.npmrc"
 fi
@@ -51,7 +52,7 @@ echo "$(basename "$0") $*" >> "$STUB_LOG"
 `;
 
 /**
- * The `jq` stub, for a machine without jq: covers the five filters `bin/publish-npm` uses, with
+ * The `jq` stub, for a machine without jq: covers the filters `bin/publish-npm` uses, with
  * jq's `-r` (raw strings) and `-e` (exit 1 on `null` or `false`), on a file or on stdin.
  */
 const jqProgram = `
@@ -70,6 +71,8 @@ const filters = {
   '.': () => input,
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
+  '.repository': () => (isObject ? input.repository ?? null : process.exit(5)),
+  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.error.code == "E404"': () => (isObject ? input.error?.code === 'E404' : process.exit(5)),
 };
@@ -116,11 +119,11 @@ export function createScratchSdk(script: string, version: string): string {
  *
  * @param scratch - the scratch directory from {@link createScratchSdk}.
  * @param publishedVersions - the versions on the stub registry, oldest first.
- * @param credentials - `NPM_TOKEN` or `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, as the job would set them.
+ * @param credentials - `NPM_TOKEN` or `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, and the job's repository, as the job would set them.
  * @returns the run, and the calls the stubs recorded, one per line.
  * @remarks
  * A launcher script sets the environment, so the spec never reads `process.env`: it drops any
- * credential the machine has, exports the stubs' settings, `HOME` and the given credentials, and puts the
+ * credential and repository the machine's job has, exports the stubs' settings, `HOME` and the given credentials, and puts the
  * stubs first on `PATH` (as a POSIX path, through `cygpath` where bash runs on Windows).
  */
 export function runPublishScript(
@@ -139,7 +142,7 @@ export function runPublishScript(
   writeFileSync(
     launcherPath,
     [
-      'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+      'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_SERVER_URL GITHUB_REPOSITORY',
       ...exports,
       `stubs='${toPosix(join(scratch, 'stubs'))}'`,
       'if command -v cygpath > /dev/null; then stubs="$(cygpath -u "$stubs")"; fi',

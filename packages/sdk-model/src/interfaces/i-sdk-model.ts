@@ -61,6 +61,11 @@ export interface ISdkModel {
    */
   targetPackages: readonly ITargetPackageModel[];
   /**
+   * The TypeScript target's options beyond its package, from `targets.typescript` (or the deprecated
+   * `targets.node`): its repository (F39). `null` when the target is absent or skipped.
+   */
+  typescriptTarget: ITypeScriptTargetModel | null;
+  /**
    * The Python target's package and options, from `targets.python` and `client_settings.python`
    * (F22), or `null` when `targets.python` is absent or skipped. Nothing is defaulted.
    */

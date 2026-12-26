@@ -14,6 +14,9 @@ import { notFoundReply, startRegistryServer, toJsonReply } from './registry-fake
 /** The status the real registry answers a publish of an existing version with. */
 const conflictStatus = 403;
 
+/** The status the real registry answers a new private package of an account without a paid plan with. */
+const paymentRequiredStatus = 402;
+
 /** Matches the dist-tags routes: `/-/package/<name>/dist-tags` and `.../dist-tags/<tag>`. */
 const distTagsPattern = /^\/-\/package\/(?<name>.+)\/dist-tags(?:\/(?<tag>[^/]+))?$/;
 
@@ -96,6 +99,15 @@ function acceptVersions(
   );
 }
 
+/** Resolves who may see a package after a publish: as npm was told, else as before, else private for a scoped name. */
+function resolveAccess(
+  name: string,
+  incoming: IFakeNpmPublishBody,
+  held: IFakeNpmPackument | undefined,
+): string {
+  return incoming.access ?? held?.access ?? (name.startsWith('@') ? 'restricted' : 'public');
+}
+
 /**
  * Stores a published packument and its tarballs, refusing any version the registry already holds.
  *
@@ -103,7 +115,8 @@ function acceptVersions(
  * @param name - the package name.
  * @param body - the published packument as JSON.
  * @param accept - marks the incoming versions and keeps their tarballs; called only when none is refused.
- * @returns `200`, or `403` naming the repeated versions with nothing changed.
+ * @returns `200`, `403` naming the repeated versions, or `402` for a new package with a scope that is not published
+ *   publicly; nothing changes with the last two. A level the body names becomes the package's.
  */
 function publish(
   packuments: Packuments,
@@ -121,8 +134,15 @@ function publish(
       error: `You cannot publish over the previously published versions: ${repeated.join(', ')}.`,
     });
   }
+  const access = resolveAccess(name, incoming, held);
+  if (held === undefined && access !== 'public') {
+    return toJsonReply(paymentRequiredStatus, {
+      error: 'You must sign up for private packages',
+    });
+  }
   packuments.set(name, {
     name,
+    access,
     versions: { ...held?.versions, ...accept(incoming) },
     'dist-tags': { ...held?.['dist-tags'], ...incoming['dist-tags'] },
   });
@@ -199,7 +219,8 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
  * - `PUT /<name>` publishes the packument in the body and keeps each attached tarball; each version is
  *   marked `_hasShrinkwrap` from whether its tarball holds `npm-shrinkwrap.json`, and its `dist` points at
  *   the kept bytes, as npmjs does. A version the registry already holds is refused with `403` and nothing
- *   changes, as the real registry does;
+ *   changes, as the real registry does. A new package with a scope is refused with `402` unless the body's `access` is
+ *   `public`, as npmjs does for an account without a paid plan (R81);
  * - `GET /<name>` is the packument, `404` before any publish. The full and the abbreviated
  *   (`application/vnd.npm.install-v1+json`) requests get the same document, flag and `dist` included;
  * - `GET /<name>/-/<basename>-<version>.tgz` is a kept tarball, `404` for any other file;
@@ -224,5 +245,14 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
     }
     return answerGet(packuments, tarballs, path);
   });
-  return { ...registry, readPackument: (name) => packuments.get(name) };
+  return {
+    ...registry,
+    readPackument: (name) => packuments.get(name),
+    restrictPackage: (name): void => {
+      const held = packuments.get(name);
+      if (held !== undefined) {
+        packuments.set(name, { ...held, access: 'restricted' });
+      }
+    },
+  };
 }

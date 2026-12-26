@@ -1,5 +1,5 @@
 import type { PackageManager } from '@stainlex/sdk-model';
-import { packageManagerCommands } from '@stainlex/writer-kit';
+import { npmWorkflowNodeVersion, packageManagerCommands } from '@stainlex/writer-kit';
 
 import type { ICiJobStep } from '../interfaces/i-ci-job-step.js';
 
@@ -90,7 +90,7 @@ function buildJob(
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '${npmWorkflowNodeVersion}'
 ${packageManagerCommands[packageManager].setupSteps}      - name: Bootstrap
         run: bash ./scripts/bootstrap
       - name: Build
@@ -105,7 +105,7 @@ ${finalLines}`;
  * @param packageManager - the package manager the jobs bootstrap with.
  * @remarks
  * Observed in AN at `sdk-v0.85.0` (AN-M2c 5): three jobs named `lint`, `build` and `test`, on Node
- * 20, each bootstrapping and running `build-all`. UNCONFIRMED: the triggers, the `actions/checkout`
+ * 20 (`npmWorkflowNodeVersion` here), each bootstrapping and running `build-all`. UNCONFIRMED: the triggers, the `actions/checkout`
  * and `actions/setup-node` versions, `ubuntu-latest`, and the final step of each job (`lint` and
  * `test` run the SDK's own scripts, as AN's `lint` and `test` scripts exist) are stainlex's own, as
  * the observation did not record them. The publish, release-doctor and breaking-change workflows

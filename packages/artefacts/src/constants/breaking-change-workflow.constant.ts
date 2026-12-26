@@ -1,5 +1,6 @@
 import { pythonBaselineTests, typescriptBaselineTests } from '@stainlex/surface';
 import {
+  npmWorkflowNodeVersion,
   observedSetupGoActionReference,
   observedSetupNodeActionReference,
 } from '@stainlex/writer-kit';
@@ -13,12 +14,13 @@ export const breakingChangeWorkflowPath = '.github/workflows/detect-breaking-cha
 export const breakingChangeScriptPath = 'scripts/detect-breaking-changes';
 
 /**
- * The Node setup of the TypeScript job: `actions/setup-node` at its observed tag, Node 20
- * (`an-ts .github/workflows/detect-breaking-changes.yml:24-26@4368602`, task 531).
+ * The Node setup of the TypeScript job: `actions/setup-node` at its observed tag
+ * (`an-ts .github/workflows/detect-breaking-changes.yml:24-26@4368602`, task 531, with Node 20). The job installs the
+ * SDK's packages, so it takes the Node that can.
  */
 export const nodeSetupSteps = `      - uses: ${observedSetupNodeActionReference}
         with:
-          node-version: '20'
+          node-version: '${npmWorkflowNodeVersion}'
 `;
 
 /**

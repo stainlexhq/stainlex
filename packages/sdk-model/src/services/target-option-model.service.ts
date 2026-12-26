@@ -22,6 +22,7 @@ import type { IRegistryPublishingModel } from '../interfaces/i-registry-publishi
 import type { ISdkModel } from '../interfaces/i-sdk-model.js';
 import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defaults.js';
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
+import type { ITypeScriptTargetModel } from '../interfaces/i-typescript-target-model.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
 const packagedTargets = ['typescript', 'python', 'go'] as const satisfies ReadonlyArray<
@@ -41,7 +42,7 @@ const nodeNpmPublishKey = 'targets.node.publish.npm';
 const pypiPublishKey = 'targets.python.publish.pypi';
 
 /**
- * Reads the Python and Go targets' package and options from the config (F22, F23, task 320).
+ * Reads the TypeScript, Python and Go targets' package and options from the config (F21, F22, F23, task 320).
  *
  * @remarks
  * Every field is filled only from the config: a key the config leaves out is `undefined` on the
@@ -51,11 +52,11 @@ const pypiPublishKey = 'targets.python.publish.pypi';
  */
 export class TargetOptionModelService {
   /**
-   * Builds every target's package and the Python and Go target models.
+   * Builds every target's package and the TypeScript, Python and Go target models.
    *
    * @param context - the validated config, its document and the collector.
    * @param editionDefaults - what the editions switch on for the Python and Go targets (F3).
-   * @returns `targetPackages` and the two models, each `null` when its target is absent or
+   * @returns `targetPackages` and the three models, each `null` when its target is absent or
    *   skipped.
    * @remarks
    * Raises `TypeScript/PublishingWithoutOIDC` (Warning, Stainless's own code) at
@@ -67,7 +68,7 @@ export class TargetOptionModelService {
   buildTargets(
     context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     editionDefaults: ITargetEditionDefaults,
-  ): Pick<ISdkModel, 'targetPackages' | 'pythonTarget' | 'goTarget'> {
+  ): Pick<ISdkModel, 'targetPackages' | 'typescriptTarget' | 'pythonTarget' | 'goTarget'> {
     const { config } = context;
     const targetPackages = this.listTargetPackages(config);
     const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
@@ -75,6 +76,7 @@ export class TargetOptionModelService {
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
     return {
       targetPackages,
+      typescriptTarget: this.buildTypeScriptTarget(config),
       pythonTarget,
       goTarget: this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault),
     };
@@ -265,6 +267,27 @@ export class TargetOptionModelService {
         fix: 'Use edition python.2025-11-20 or later, or set targets.python.options.use_uv to true.',
       });
     }
+  }
+
+  /**
+   * Builds the TypeScript target model.
+   *
+   * @param config - the validated config, in which validation has already renamed a deprecated
+   *   `targets.node` to `targets.typescript` (F21).
+   * @returns the model from `targets.typescript`, or `null` when it is absent or skipped.
+   */
+  private buildTypeScriptTarget(config: IStainlessConfig): ITypeScriptTargetModel | null {
+    const typescript = config.targets?.typescript;
+    if (typescript === undefined || this.isSkipped(typescript)) {
+      return null;
+    }
+    return {
+      target: 'typescript',
+      packageName: typescript.package_name,
+      repositorySlug: resolveRepositorySlug(
+        resolveProductionRepo(typescript.production_repo, config.organization.github_org),
+      ),
+    };
   }
 
   /**

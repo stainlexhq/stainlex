@@ -100,6 +100,80 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(calls).toContain('npm install --prefix ../oidc/ npm@11.6.2');
   });
 
+  describe('the access level of its package.json', () => {
+    const token = { NPM_TOKEN: 'npm_SENTINEL_0123456789' };
+    /** Publishes 1.1.0 of a package whose `package.json` names an access level. */
+    const publishWithAccess = (
+      access: string,
+      publishedVersions: readonly string[],
+      credentials: Readonly<Record<string, string>>,
+    ): string | null => {
+      const scratch = createScratchSdk(script, '1.1.0');
+      scratchDirectories.push(scratch);
+      const manifest = { name: '@acme/sdk', version: '1.1.0', publishConfig: { access } };
+      writeFileSync(join(scratch, 'sdk/package.json'), JSON.stringify(manifest));
+      const { run, calls } = runPublishScript(scratch, publishedVersions, credentials);
+      expect(run.status, run.stderr).toBe(0);
+      expect(`${run.stdout}${run.stderr}`).not.toContain(token.NPM_TOKEN);
+      return findPublishCall(calls);
+    };
+
+    it('is that of a new package', () => {
+      expect(publishWithAccess('public', [], token)).toBe('oidc-npm publish --tag latest');
+    });
+
+    // npm changes the level of a package it has when a publish names one, which would open a private package.
+    it('never makes a package that npm has already public', () => {
+      const kept = 'oidc-npm publish --tag latest --no-access';
+
+      expect(publishWithAccess('public', ['1.0.0'], token)).toBe(kept);
+      expect(publishWithAccess('public', ['1.0.0'], oidcCredentials)).toBe(kept);
+      // Trusted publishing cannot create a package, so one npm does not show without a token is private.
+      expect(publishWithAccess('public', [], oidcCredentials)).toBe(kept);
+    });
+
+    it('is left as it is when it restricts the package', () => {
+      expect(publishWithAccess('restricted', ['1.0.0'], token)).toBe(
+        'oidc-npm publish --tag latest',
+      );
+    });
+  });
+
+  describe('the repository of its package.json, which npm compares with the one that publishes', () => {
+    const job = {
+      ...oidcCredentials,
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'acme/acme-typescript',
+    };
+    /** Publishes a package whose `package.json` has the given fields, and lists what was run. */
+    const listCalls = (
+      fields: Readonly<Record<string, string>>,
+      variables: Readonly<Record<string, string>>,
+    ): readonly string[] => {
+      const scratch = createScratchSdk(script, '1.1.0');
+      scratchDirectories.push(scratch);
+      const manifest = { name: '@acme/sdk', version: '1.1.0', ...fields };
+      writeFileSync(join(scratch, 'sdk/package.json'), JSON.stringify(manifest));
+      const { run, calls } = runPublishScript(scratch, [], variables);
+      expect(run.status, run.stderr).toBe(0);
+      return calls;
+    };
+    const isEdit = (call: string): boolean => call.startsWith('npm pkg');
+
+    it('is this repository when it has none, before the build reads it', () => {
+      expect(listCalls({}, job).slice(0, 3)).toEqual([
+        'npm pkg set repository.type=git repository.url=git+https://github.com/acme/acme-typescript.git',
+        'package.json changed',
+        'pnpm run build',
+      ]);
+    });
+
+    it('stays the one it has, and stays absent outside GitHub Actions', () => {
+      expect(listCalls({ repository: 'github:acme/other' }, job).some(isEdit)).toBe(false);
+      expect(listCalls({}, { NPM_TOKEN: 'secret-token' }).some(isEdit)).toBe(false);
+    });
+  });
+
   it('never prints NPM_TOKEN or writes it to disk: the npm config holds a reference npm expands', () => {
     const sentinel = 'npm_SENTINEL_0123456789';
     const { run, calls } = publish('1.0.0', [], { NPM_TOKEN: sentinel });

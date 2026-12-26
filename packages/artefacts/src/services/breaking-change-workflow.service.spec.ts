@@ -168,7 +168,7 @@ describe('BreakingChangeWorkflowService', () => {
           steps: [
             fetchDepthStep,
             checkoutStep,
-            { uses: 'actions/setup-node@v3', with: { 'node-version': '20' } },
+            { uses: 'actions/setup-node@v3', with: { 'node-version': '24' } },
             { name: 'Install dependencies', run: 'yarn install' },
             detectStep,
           ],
