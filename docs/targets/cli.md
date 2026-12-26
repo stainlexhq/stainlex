@@ -186,6 +186,15 @@ bookshop books:covers create b1 --file @cover.png
 cat cover.png | bookshop books:covers create b1 --file -
 ```
 
+A command that uploads a file as `multipart/form-data` needs version 2 of the Go SDK, because version 1 refuses the method. Set it in `stainlex.yml`:
+
+```yaml
+targets:
+  go:
+    options:
+      enable_v2: true
+```
+
 Any other parameter takes the content of a file with `@`:
 
 | You write | What is sent |
