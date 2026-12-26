@@ -169,7 +169,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     it.runIf(surface === GoSurface.v1)(
       'f30-acceptance-3 is not met: the CLI has no upload command, as the v1 Go SDK has no upload',
       async () => {
-        const upload = await run(['files', 'create', '--file', '@./a.png']);
+        const upload = await run(['files', 'create']);
 
         expect(upload.exitCode).toBe(3);
         expect(upload.stderr).toContain('unknown command "files"');

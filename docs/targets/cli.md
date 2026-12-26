@@ -105,7 +105,7 @@ go build -C sdks/cli -o ../../bin/ ./cmd/bookshop
 ./bin/bookshop --help
 ```
 
-Do both again after each `stainlex build`, which writes `sdks/cli` anew. Keep the program out of `sdks/cli`: a build stops when it finds a file there that it did not write.
+Do both again after each `stainlex build`, which writes `sdks/cli` anew. Keep the program out of `sdks/cli`: a build deletes a program there, and stops when it finds any other file that it did not write.
 
 ### 4. Call the API
 
