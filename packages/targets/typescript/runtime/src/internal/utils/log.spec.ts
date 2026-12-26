@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { BaseStainlexClient } from '../../client-base';
@@ -18,6 +21,27 @@ type RecordingLogger = Logger & { lines: string[] };
 
 /** A stand-in client with a recording logger. */
 type LoggedClient = { client: BaseStainlexClient; logger: RecordingLogger };
+
+/** A text, and what a log line shows of it. */
+type LoggedText = { text: string; logged: string };
+
+/** The names, addresses and texts that the four targets' logs are tested with. */
+type LogSecretCases = {
+  ownQueryName: string;
+  secretNames: string[];
+  shownNames: string[];
+  secretHeaders: string[];
+  shownHeaders: string[];
+  addresses: LoggedText[];
+  texts: LoggedText[];
+};
+
+const cases = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../../../../../../../test/fixtures/log-secrets/cases.json', import.meta.url)),
+    'utf8',
+  ),
+) as LogSecretCases;
 
 /** Builds a logger that records `<level> <message> <details as JSON>` for each line. */
 function recordLines(): RecordingLogger {
@@ -236,6 +260,45 @@ describe('formatRequestDetails', () => {
     expect(JSON.stringify(body)).toBe('{"__proto__":{"api_key":"***"},"n":1}');
   });
 
+  it('walks an object of any class as it is sent, and one without a prototype (I3)', () => {
+    class SessionInput {
+      visible = 1;
+      client_secret = 's3cret';
+    }
+    class Wrapped {
+      toJSON(): object {
+        return { visible: 1, access_token: 's3cret' };
+      }
+    }
+    const bare = Object.assign(Object.create(null) as object, { visible: 1, refresh_token: 's3cret' });
+    for (const [body, name] of [
+      [new SessionInput(), 'client_secret'],
+      [new Wrapped(), 'access_token'],
+      [bare, 'refresh_token'],
+    ] as const) {
+      for (const [sent, logged] of [
+        [body, { visible: 1, [name]: '***' }],
+        [{ nested: [body] }, { nested: [{ visible: 1, [name]: '***' }] }],
+      ] as const) {
+        const options: FinalRequestOptions = { method: 'post', path: '/x', body: sent };
+
+        expect(formatRequestDetails({ options }, []).options?.body).toEqual(logged);
+      }
+    }
+  });
+
+  it('keeps a file, bytes and a stream of a body as they are, unread', () => {
+    const generate = async function* (): AsyncGenerator<Uint8Array> {
+      yield new Uint8Array(1);
+    };
+    const values = [new Blob(['a']), new Uint8Array(1), new ArrayBuffer(1), new ReadableStream(), generate()];
+    for (const value of values) {
+      const options: FinalRequestOptions = { method: 'post', path: '/x', body: value };
+
+      expect(formatRequestDetails({ options }, []).options?.body).toBe(value);
+    }
+  });
+
   it('keeps a nested value that is not a plain object or array as it is', () => {
     const when = new Date(0);
     const options: FinalRequestOptions = { method: 'post', path: '/x', body: { when, n: null } };
@@ -280,7 +343,7 @@ describe('formatRequestDetails', () => {
 
       it.each([
         ['an object body', { visible: 1, items: [{ [name]: 's3cret' }] }],
-        ['an object value', { visible: 1, [name]: { value: 's3cret' } }],
+        ['an object value', { visible: 1, [name]: { access_token: 's3cret' } }],
         ['a form body', new URLSearchParams({ visible: '1', [name]: 's3cret', [`auth[${name}]`]: 's3cret' })],
         ['a JSON text', `{"visible":1,"items":[{"${name}":"s3cret"}]}`],
         ['a cut JSON text', `{"visible":1,"${name}":"s3cre`],
@@ -324,6 +387,72 @@ describe('formatRequestDetails', () => {
   it('prints retryOfRequestLogID as retryOf, and only when it is set', () => {
     expect(formatRequestDetails({ retryOfRequestLogID: 'log_1' }, [])).toEqual({ retryOf: 'log_1' });
     expect(formatRequestDetails({ retryOfRequestLogID: undefined }, [])).toEqual({});
+  });
+});
+
+describe('the cases that every target logs alike', () => {
+  const names = [cases.ownQueryName];
+
+  /** What a line prints of a body sent as text, of the same text in a header, and in a message. */
+  const printText = (text: string): unknown[] => {
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body: text };
+    const details = formatRequestDetails({ options, headers: { 'x-echo': text }, message: text }, names);
+    return [
+      details.options?.body,
+      new Map(Object.entries(details.headers ?? {})).get('x-echo'),
+      details.message,
+    ];
+  };
+
+  it.each(cases.secretNames)('hides the value of %s', (name) => {
+    expect(printText(`{"${name}":"s3cret","n":"KEEP"}`)).toEqual(
+      Array(3).fill(`{"${name}":"***","n":"KEEP"}`),
+    );
+    expect(printText(`n=KEEP&${name}=s3cret`)).toEqual(Array(3).fill(`n=KEEP&${name}=***`));
+    const options: FinalRequestOptions = { method: 'get', path: '/x', query: { [name]: 's3cret' } };
+    expect(formatRequestDetails({ options }, names).options?.query).toEqual({ [name]: '***' });
+  });
+
+  it.each(cases.shownNames)('shows the value of %s', (name) => {
+    for (const text of [`{"${name}":"5"}`, `${name}=5`]) {
+      expect(printText(text)).toEqual([text, text, text]);
+    }
+  });
+
+  it.each(cases.texts)('logs $text as $logged', ({ text, logged }) => {
+    expect(printText(text)).toEqual([logged, logged, logged]);
+  });
+
+  it.each(cases.addresses)('logs the address $text as $logged', ({ text, logged }) => {
+    const options: FinalRequestOptions = { method: 'get', path: text };
+    const details = formatRequestDetails({ options, url: text, headers: { location: text } }, names);
+
+    expect([details.options?.path, details.url, details.headers]).toEqual([
+      logged,
+      logged,
+      { location: logged },
+    ]);
+  });
+
+  it('hides the headers that hold a secret, and no other', () => {
+    const toHeaders = (headerNames: string[], value: string): Record<string, string> =>
+      Object.fromEntries(headerNames.map((name) => [name, value]));
+
+    expect(
+      formatRequestDetails({ headers: toHeaders(cases.secretHeaders, 's3cret') }, names).headers,
+    ).toEqual(toHeaders(cases.secretHeaders, '***'));
+    expect(formatRequestDetails({ headers: toHeaders(cases.shownHeaders, '5') }, names).headers).toEqual(
+      toHeaders(cases.shownHeaders, '5'),
+    );
+  });
+
+  it('hides a secret in a text part of a multipart body', () => {
+    const body = new FormData();
+    body.append('metadata', '{"access_token":"s3cret","n":"KEEP"}');
+    const options: FinalRequestOptions = { method: 'post', path: '/x', body };
+
+    const printed = formatRequestDetails({ options }, names).options?.body as FormData;
+    expect(printed.get('metadata')).toBe('{"access_token":"***","n":"KEEP"}');
   });
 });
 
