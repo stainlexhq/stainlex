@@ -1,0 +1,15 @@
+fixture: honcho
+description: With --tools=all and a filter one method's tool is left, and it gives what the API answers.
+client: { env: { HONCHO_API_KEY: test-key }, mcpServerOptions: [--tools=all, '--no-tools=code,docs', --tool=deriver_status_workspaces] }
+routes: [{ method: GET, path: /v2/workspaces/ws_1/deriver/status, responses: [{ action: respond, status: 200, body: { total_work_units: 3 } }] }]
+calls:
+  - { target: tools/list, mode: mcpListTools }
+  - { target: deriver_status_workspaces, args: { workspace_id: ws_1 }, mode: mcpCallTool }
+expect:
+  requests:
+    - { method: GET, path: /v2/workspaces/ws_1/deriver/status, headers: { authorization: { equals: Bearer test-key } } }
+  outcomes:
+    - result:
+        - { name: deriver_status_workspaces, inputSchema: { type: object, properties: { workspace_id: { type: string, description: 'ID of the workspace', minLength: 1 }, observer_id: { type: [string, 'null'], description: 'Optional observer ID to filter by' }, sender_id: { type: [string, 'null'], description: 'Optional sender ID to filter by' }, session_id: { type: [string, 'null'], description: 'Optional session ID to filter by' } }, required: [workspace_id], additionalProperties: false } }
+    - resultText: { pattern: '^> [\s\S]*"total_work_units": ?3' }
+divergences: []

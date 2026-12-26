@@ -1,0 +1,15 @@
+fixture: petstore-v3
+description: With --tools=all and a filter one method's tool is left, and it gives what the API answers.
+client: { env: { PETSTORE_API_KEY: test-key }, mcpServerOptions: [--tools=all, '--no-tools=code,docs', --tool=inventory_store] }
+routes: [{ method: GET, path: /store/inventory, responses: [{ action: respond, status: 200, body: { available: 3 } }] }]
+calls:
+  - { target: tools/list, mode: mcpListTools }
+  - { target: inventory_store, args: {}, mode: mcpCallTool }
+expect:
+  requests:
+    - { method: GET, path: /store/inventory, headers: { api_key: { equals: test-key } } }
+  outcomes:
+    - result:
+        - { name: inventory_store, inputSchema: { type: object, properties: {}, additionalProperties: false } }
+    - resultText: { pattern: '^> [\s\S]*"available": ?3' }
+divergences: []
