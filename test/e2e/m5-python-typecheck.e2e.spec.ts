@@ -69,6 +69,8 @@ const writtenFixtureNames: readonly string[] = [
   'browser-dangerous-allow',
   'client-core-static',
   'client-quiet-static',
+  'json-media-types',
+  'log-secret-fields',
   'pagination',
   'pagination-body-cursor',
   'pagination-body-cursor-two-way',
