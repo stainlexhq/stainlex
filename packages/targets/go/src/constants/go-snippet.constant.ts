@@ -4,6 +4,7 @@ import {
   type ITargetWarning,
   readmeBlockOmittedCode,
   testValueOmittedCode,
+  toRequiredValueCause,
 } from '@stainlex/writer-kit';
 
 import type { IGoExampleTestTarget } from '../interfaces/i-go-example-test-target.js';
@@ -60,6 +61,7 @@ export function toGoSnippetOmissionWarnings(
     code: testValueOmittedCode,
     specPointer: method.specPointer,
     description: `${subject}: the snippet is not written, because ${wireName} is ${reason}`,
+    cause: toRequiredValueCause(reason),
   }));
 }
 
@@ -72,11 +74,13 @@ export function toGoSnippetOmissionWarnings(
  */
 export function toGoSnippetUncallableNote(parts: ISnippetParts): ITargetWarning {
   const { method, resourcePath } = parts.located;
+  const cause = 'the Go README form calls no client-level method, and no stream on v1';
   return {
     code: readmeBlockOmittedCode,
     severity: DiagnosticSeverity.note,
     specPointer: method.specPointer,
     configKeyPath: null,
-    description: `method ${[...resourcePath, method.name].join('.')}: the Go snippet is left out, because the Go README form calls no client-level method, and no stream on v1`,
+    description: `method ${[...resourcePath, method.name].join('.')}: the Go snippet is left out, because ${cause}`,
+    cause,
   };
 }

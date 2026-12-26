@@ -166,11 +166,14 @@ export class SdkJsonResourceService {
       description: method.description,
       deprecated: this.toDeprecated(method.deprecation),
       security: this.listSecurity(method),
-      errorResponses: method.errorResponses.map(({ status, description, schemaPointer }) => ({
-        status,
-        description,
-        declaration: schemaPointer === null ? null : toErrorDeclarationPath(schemaPointer),
-      })),
+      errorResponses: method.errorResponses.map(
+        ({ status, mediaType, description, schemaPointer }) => ({
+          status,
+          mediaType,
+          description,
+          declaration: schemaPointer === null ? null : toErrorDeclarationPath(schemaPointer),
+        }),
+      ),
     };
   }
 

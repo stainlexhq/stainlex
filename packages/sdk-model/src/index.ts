@@ -25,11 +25,13 @@ export {
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
+  findSuccessStatus,
   isJsonMediaType,
   jsonMediaType,
   toMediaTypeEssence,
 } from './constants/openapi.constant.js';
 export {
+  resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
   toAcceptMediaType,
 } from './constants/media-type-encoding.constant.js';
@@ -194,5 +196,6 @@ export {
   npmRegistry,
   pypiRegistry,
 } from './constants/package-registries.constant.js';
+export type { IErrorResponseModel } from './interfaces/i-error-response-model.js';
 export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
 export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';

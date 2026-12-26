@@ -110,13 +110,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
-    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
-      {
-        language: 'typescript',
-        codeSnippetService,
-        languageProfile: typeScriptWriter.languageProfile,
-      },
-    ]),
+    sdkJsonBuildService: new SdkJsonBuildService(
+      createSdkJsonModule().sdkJsonService,
+      [
+        {
+          language: 'typescript',
+          codeSnippetService,
+          languageProfile: typeScriptWriter.languageProfile,
+        },
+      ],
+      new UnsupportedSkipService(
+        new ShapeMemberService(),
+        new SkippedMemberCascadeService(new ShapeMemberService()),
+        new SkippedReadmeExampleService(new ShapeMemberService()),
+      ),
+    ),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -450,6 +458,11 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   });
 
   it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    // An earlier test makes every check fail.
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+    });
     const sdkPath = join(temporaryRoot, 'typescript');
     const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
     const rebuild = (): Promise<ITargetsOutcome> =>

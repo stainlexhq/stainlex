@@ -2,10 +2,17 @@ import { toLfText } from '@stainlex/writer-kit';
 
 import { templateSlotLinePattern } from '../constants/go-target.constant.js';
 import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
+import type { IGoOneLineFunction } from '../interfaces/i-go-one-line-function.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 
 /** One import line's path: the quoted string, after an optional local name. */
 const importPathPattern = /"([^"]+)"/;
+
+/**
+ * The longest a function of one statement is on one line: `gofmt` splits a longer one over three. Measured with
+ * the `gofmt` of Go 1.24: 104 characters stay on one line and 105 do not.
+ */
+const oneLineFunctionWidth = 104;
 
 /** The widest a generated comment's text runs before its words wrap. */
 const commentTextWidth = 80;
@@ -65,6 +72,17 @@ export class GoSourceService {
           )
           .join('')}`,
     );
+  }
+
+  /**
+   * Writes a function of one statement, on one line when `gofmt` leaves it there, else over three.
+   *
+   * @param fn - the function.
+   * @returns the text.
+   */
+  renderOneLineFunction({ signature, statement }: IGoOneLineFunction): string {
+    const line = `${signature} { ${statement} }`;
+    return line.length <= oneLineFunctionWidth ? line : `${signature} {\n\t${statement}\n}`;
   }
 
   /**

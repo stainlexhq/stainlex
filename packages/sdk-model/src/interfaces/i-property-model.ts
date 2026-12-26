@@ -44,7 +44,7 @@ export interface IPropertyModel {
    */
   example: JsonValue | null;
   /**
-   * The schema's `default`, else that of the schema its bare `$ref` chain ends at; `null` when there is none, as for a
+   * The schema's `default`, else that of the schema it refers to by a bare `$ref` or an `allOf` of one part; `null` when there is none, as for a
    * literal `null`. For the documentation only (F45, M20 task 1573): no SDK sends it.
    */
   defaultValue: JsonValue | null;

@@ -17,6 +17,7 @@ import { toHttpTypeText } from '../constants/http-type-text.constant.js';
 import { toSchemaDeclarationPath } from '../constants/schema-declaration-path.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { ObjectFields } from '../interfaces/i-object-fields.js';
+import type { HttpObjectPartService } from './http-object-part.service.js';
 
 /**
  * Declares types in HTTP terms for SDKJSON: a type's fields, a union's variants, an enum's values, each by the name it
@@ -33,6 +34,11 @@ import type { ObjectFields } from '../interfaces/i-object-fields.js';
  *   `schemaPath`, so the document grows with the spec and not with how often a schema is used (R76).
  */
 export class HttpTypeDeclarationService {
+  /**
+   * @param httpObjectPartService - lists what an object has, the models it composes among it.
+   */
+  constructor(private readonly httpObjectPartService: HttpObjectPartService) {}
+
   /**
    * Declares a model.
    *
@@ -67,12 +73,14 @@ export class HttpTypeDeclarationService {
    * @param field - the field.
    * @param parentPath - the path of what holds it.
    * @param walk - the run, which receives the declaration.
+   * @param about - what else is known of it, such as how a parameter is written.
    * @returns its path.
    */
   addField(
     field: IPropertyModel | IParameterModel,
     parentPath: string,
     walk: IHttpDeclarationWalk,
+    about: Partial<ISdkJsonTypeDeclaration> = {},
   ): string {
     const path = `${parentPath} > (property) ${field.wireName}`;
     const typeText = toHttpTypeText(field.type);
@@ -86,6 +94,8 @@ export class HttpTypeDeclarationService {
         optional: !field.isRequired,
         ...toFieldDocumentation(field, sdkJsonHttpLanguage),
         ...this.readReferenced(field, walk),
+        ...readDirection(field),
+        ...about,
         children: [],
       },
       walk,
@@ -229,8 +239,9 @@ export class HttpTypeDeclarationService {
     path: string,
     walk: IHttpDeclarationWalk,
   ): IDeclarationChildren {
-    const fields = this.listFields(object, walk);
-    const { additionalProperties, unmergedTypes } = object;
+    const fields = this.httpObjectPartService.listFields(object, walk);
+    const unmergedTypes = this.httpObjectPartService.listUnmergedTypes(object, walk);
+    const { additionalProperties } = object;
     if (fields.length === 0 && unmergedTypes.length === 0 && additionalProperties !== null) {
       return this.addChildren(additionalProperties, path, walk);
     }
@@ -243,31 +254,23 @@ export class HttpTypeDeclarationService {
   }
 
   /**
-   * Lists an object's fields, those of the models it composes first; its own win over one of the same name.
+   * Declares the parts of the models an object composes that are no fields, such as a `oneOf`.
    *
-   * @param object - the object.
-   * @param walk - the run, whose models are composed.
-   * @param composed - the models being read, so one that composes itself ends.
-   * @returns the fields.
+   * @param composedModels - the models.
+   * @param path - the object's path.
+   * @param walk - the run, which receives the declarations.
+   * @returns their paths.
    */
-  listFields(
-    object: Pick<ObjectFields, 'properties' | 'composedModels' | 'objectConstraints'>,
+  addComposedParts(
+    composedModels: ObjectFields['composedModels'],
+    path: string,
     walk: IHttpDeclarationWalk,
-    composed: readonly string[] = [],
-  ): IPropertyModel[] {
-    const required = object.objectConstraints?.composedRequired ?? [];
-    const inherited = object.composedModels.flatMap(({ name }) => {
-      const part = this.findObject(name, walk);
-      return part === null || composed.includes(name)
-        ? []
-        : this.listFields(part, walk, [...composed, name]);
-    });
-    const fields = new Map(
-      [...inherited, ...object.properties].map((field) => [field.wireName, field]),
+  ): string[] {
+    const types = this.httpObjectPartService.listUnmergedTypes(
+      { composedModels, unmergedTypes: [] },
+      walk,
     );
-    return [...fields.values()].map((field) =>
-      required.includes(field.wireName) ? { ...field, isRequired: true } : field,
-    );
+    return this.addVariants(types, path, walk);
   }
 
   /** Reads what a field takes from the schema it refers to, when that has no section of its own to say it. */
@@ -283,16 +286,6 @@ export class HttpTypeDeclarationService {
           nullable: type.isNullable || schema.type.isNullable,
           docstring: description ?? schema.description ?? undefined,
         };
-  }
-
-  /** Finds the object a composed schema is: a model, or a schema the SDK does not declare, through its aliases. */
-  private findObject(name: string, walk: IHttpDeclarationWalk): ObjectFields | null {
-    const definition = walk.definitions.get(name);
-    if (definition !== undefined) {
-      return definition;
-    }
-    const type = walk.documentedSchemas.findSchema(name)?.type;
-    return type?.kind === TypeReferenceKind.object ? type : null;
   }
 
   /** Declares the types a value may have, each by its text and its fields. */
@@ -333,4 +326,13 @@ export class HttpTypeDeclarationService {
     });
     return { children, childrenParentSchema: 'enum' };
   }
+}
+
+/** Reads which way a field travels; a parameter is always sent. */
+function readDirection(
+  field: IPropertyModel | IParameterModel,
+): Pick<ISdkJsonTypeDeclaration, 'readOnly' | 'writeOnly'> {
+  return 'isReadOnly' in field
+    ? { readOnly: field.isReadOnly || undefined, writeOnly: field.isWriteOnly || undefined }
+    : {};
 }

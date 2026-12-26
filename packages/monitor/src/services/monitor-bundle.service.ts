@@ -8,6 +8,7 @@ import type { IMonitorBundleOutcome } from '../interfaces/i-monitor-bundle-outco
 import type { IMonitorBundlePlan } from '../interfaces/i-monitor-bundle-plan.js';
 import type { IMonitorBundleRequest } from '../interfaces/i-monitor-bundle-request.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { MonitorBundlePlanService } from './monitor-bundle-plan.service.js';
@@ -100,7 +101,7 @@ export class MonitorBundleService {
     plan: IMonitorBundlePlan,
     loadDiagnostics: readonly IDiagnostic[],
   ): IMonitorBundleOutcome {
-    const root = outputDirectory.replace(/[\\/]+$/, '');
+    const root = trimTrailingSeparators(outputDirectory);
     const outputPath = resolve(this.parts.startDirectory ?? '.', outputDirectory);
     const written = new CheckFileWriterService(outputPath).writeAll(plan.files, false);
     if (!written.isFailing) {

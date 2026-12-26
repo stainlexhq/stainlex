@@ -47,6 +47,7 @@ export {
   stampScriptFileHeader,
 } from './constants/shell-script.constant.js';
 export { isScriptOutput, mockLogFileName } from './constants/script-output.constant.js';
+export { toRequiredValueCause } from './constants/omitted-snippet-cause.constant.js';
 export { quoteForShell } from './constants/shell-quote.constant.js';
 export {
   renderMockScriptLines,
@@ -115,7 +116,7 @@ export type { ICheckConfigContext } from './interfaces/i-check-config-context.js
 export type { IDependencyRelease } from './interfaces/i-dependency-release.js';
 export type { ICodeSnippetParts } from './interfaces/i-code-snippet-parts.js';
 export type { ICodeSnippetSet } from './interfaces/i-code-snippet-set.js';
-export type { ICurlSnippetOutcome } from './interfaces/i-curl-snippet-outcome.js';
+export type { IHttpSnippetOutcome } from './interfaces/i-http-snippet-outcome.js';
 export type { IChildProcessOutcome } from './interfaces/i-child-process-outcome.js';
 export type { IChildProcessRequest } from './interfaces/i-child-process-request.js';
 export type { IComposedTypeSource } from './interfaces/i-composed-type-source.js';

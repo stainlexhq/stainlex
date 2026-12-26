@@ -8,7 +8,7 @@ import { GoApiMdService } from './services/go-api-md.service.js';
 import { GoDeclarationWriter } from './services/go-declaration.writer.js';
 import type { GoNamingService } from './services/go-naming.service.js';
 import { GoReadmeService } from './services/go-readme.service.js';
-import { GoScalarTestValueTypeReader } from './services/go-scalar.test-value-type-reader.js';
+import { GoSampleTestValueTypeReader } from './services/go-sample.test-value-type-reader.js';
 import { GoSourceReaderService } from './services/go-source-reader.service.js';
 import { GoTypeReaderService } from './services/go-type-reader.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
@@ -75,12 +75,14 @@ export function createGoDeclarationWriter(
 
 /**
  * Builds the Go snippet renderer (F36, D173) over the writer's profile: the README's Usage program
- * around each method's call, its values read as the generated tests read them, scalars only
- * (`GoScalarTestValueTypeReader`).
+ * around each method's call, its values of any shape a params field takes (`GoSampleTestValueTypeReader`).
  *
  * @param languageProfile - the Go writer's profile.
  * @returns the renderer.
  */
 export function createGoCodeSnippetService(languageProfile: ILanguageProfile): CodeSnippetService {
-  return createCodeSnippetService(languageProfile, () => new GoScalarTestValueTypeReader());
+  return createCodeSnippetService(
+    languageProfile,
+    (model) => new GoSampleTestValueTypeReader(model),
+  );
 }

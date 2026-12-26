@@ -7,6 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 
 import { findHandWrittenCode } from '../constants/hand-written-code.constant.js';
+import { toRequiredValueCause } from '../constants/omitted-snippet-cause.constant.js';
 import { listSdkJsonExampleNames } from '../constants/sdk-json-snippet-keys.constant.js';
 import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
 import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
@@ -110,9 +111,10 @@ export class CodeSnippetService {
     const values = isWrittenByShared ? this.resolveValues(model, located, example) : null;
     const blocking = values?.blocking ?? [];
     if (blocking.length > 0) {
-      return blocking.map((cause) =>
-        this.parts.testValueFindingService.toOmissionWarning(cause, omissionConsequence),
-      );
+      return blocking.map((omitted) => ({
+        ...this.parts.testValueFindingService.toOmissionWarning(omitted, omissionConsequence),
+        cause: toRequiredValueCause(omitted.reason),
+      }));
     }
     return this.renderDefaultSnippet(model, located, example, values);
   }

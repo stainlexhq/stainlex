@@ -1,4 +1,5 @@
 import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
+import { mcpHonouredKeys } from './mcp-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
 import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
@@ -352,12 +353,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'resources.*.methods.*.only',
   'resources.*.methods.*.deprecated',
   'resources.*.methods.*.document',
-  'resources.*.mcp',
-  'resources.*.mcp.tags',
-  'resources.*.methods.*.mcp',
-  'resources.*.methods.*.mcp.tags',
-  'resources.*.methods.*.mcp.tool_name',
-  'resources.*.methods.*.mcp.description',
+  ...mcpHonouredKeys,
   'resources.*.methods.*.positional_params',
   'resources.*.methods.*.unwrap_response',
   'resources.*.methods.*.body_param_name',

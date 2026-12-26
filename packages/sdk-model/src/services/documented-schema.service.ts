@@ -1,5 +1,6 @@
 import { isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
+import { describeParameterStyle } from '../constants/parameter-style.constant.js';
 import { toQuietSchemaContext } from '../constants/quiet-schema-context.constant.js';
 import { sortTypeProperties } from '../constants/schema-property-order.constant.js';
 import { isObjectSchema, isPureUnion } from '../constants/schema-shape.constant.js';
@@ -74,6 +75,15 @@ export class DocumentedSchemaService implements IDocumentedSchemas {
   findSchema(name: string): IDocumentedSchema | null {
     const reference = this.#referencesByName.get(name);
     return reference === undefined ? null : this.typeOnce(reference);
+  }
+
+  /** {@inheritDoc IDocumentedSchemas.readParameterStyle} */
+  readParameterStyle(parameterPointer: string): string | null {
+    const { bundledDocument } = this.#context.spec;
+    const parameter = this.#parts.specPointerService.readAt(bundledDocument, parameterPointer);
+    return parameter !== undefined && isJsonObject(parameter)
+      ? describeParameterStyle(parameter)
+      : null;
   }
 
   /** Types the schema a reference points at, or gives what it has typed already. */
