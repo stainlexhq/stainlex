@@ -206,6 +206,8 @@ a Compose file. Check the image signature first with [Verify a release](#verify-
 | `preview` | Show what the working tree changes against a base: diagnostics, SDK diff, breaking changes ([F40](wiki/02-spec/f40-preview-builds-and-ci.md)) |
 | `release` | Show the release state of the repository ([F38](wiki/02-spec/f38-versioning-and-release.md)) |
 | `conformance` | Run the runtime conformance scenarios against a target |
+| `explain <subject>` | Explain a diagnostic code or a config key |
+| `mcp` | Serve these commands to a coding agent as MCP tools, read-only and offline by default ([guide](docs/agents/stainlex-mcp.md)) |
 | `schema`, `spec`, `workspace` | Print the config JSON schema, print the transformed spec, create or show the workspace file |
 
 Global options include `--format pretty|json|jsonl` and `--fail-on <severity>`. Run

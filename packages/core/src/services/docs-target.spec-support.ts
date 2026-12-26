@@ -9,6 +9,7 @@ import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { createTargetBuildWiring } from '../target-build.wiring.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { SystemClock } from './system.clock.js';
 
 /**
  * Builds a docs site through the real target wiring, with the docs target as the only one enabled, as
@@ -17,12 +18,17 @@ import { EnvService } from './env.service.js';
  * @param inputs - a build's inputs, whose targets are replaced by the docs target.
  * @param sitePath - the site's root.
  * @param collector - receives the findings.
+ * @param check - whether the site is checked, which installs and builds it, and whether that is offline.
  * @returns how the build ended.
  */
 export async function buildDocsSite(
   inputs: ITargetBuildInputs,
   sitePath: string,
   collector: DiagnosticCollector,
+  check: Pick<ITargetBuildInputs, 'isProjectCheckSkipped' | 'isOffline'> = {
+    isProjectCheckSkipped: true,
+    isOffline: false,
+  },
 ): Promise<ITargetsOutcome> {
   const writers = [createDocsModule().docsWriter];
   const { targetBuildService } = createTargetBuildWiring(
@@ -32,6 +38,7 @@ export async function buildDocsSite(
       generatorVersion: '0.0.0-test',
       specPointerService: new SpecPointerService(),
       checkEnvironmentListener: silentCheckEnvironmentListener,
+      clock: new SystemClock(),
       snippetSources: [],
     },
     new ChildProcessService(new EnvService(), 1_000),
@@ -45,6 +52,7 @@ export async function buildDocsSite(
       targetModels: [],
       targetOutputPaths: [{ target: 'docs', outputPath: sitePath }],
       isTestStepSkipped: false,
+      ...check,
     },
     collector,
   );

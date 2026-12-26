@@ -8,7 +8,7 @@ group: Get started
 # stainlex init
 
 <!-- generated:start -->
-Sets stainlex up in the working directory. Use it to start a project, or to finish moving one to stainlex. When it finds a Stainless, Fern, Speakeasy or Mintlify project it imports it into `stainlex.yml`; otherwise it guesses a first config from your OpenAPI spec. It then lints the result. **An import moves and removes files:** a Stainless project's files are renamed with `git mv`. It runs only when git can restore every file it changes, so commit first, and it prints the commands that undo it. It never commits, and it never overwrites a config: when the project is already set up, it changes nothing and says so. To see an import before it happens, run `stainlex migrate`.
+Sets stainlex up in the working directory. Use it to start a project, or to finish moving one to stainlex. When it finds a Stainless, Fern, Speakeasy or Mintlify project it imports it into `stainlex.yml`; otherwise it guesses a first config from your OpenAPI spec. To import a Stainless config of another folder, name it with `--config`. It then lints the result. **An import moves and removes files:** a Stainless project's files are renamed with `git mv`. It runs only when git can restore every file it changes, so commit first, and it prints the commands that undo it. It never commits, and it never overwrites a config: when the project is already set up, it changes nothing and says so. To see an import before it happens, run `stainlex migrate`.
 
 **Usage**
 
@@ -49,12 +49,14 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- Takes no `--config`, because it writes a config and does not read one. Name the spec with `--spec`.
-- `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Where the spec does not name something a target needs, `init` guesses it and prints one note per guess: the Python and Go package names, the Go module path (`github.com/<org>/<org>-go`), and the server URL (`https://api.example.com`). Check each before you publish. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
+- **A Stainless config in another folder.** `init` looks in the working directory only. Name a config elsewhere: `stainlex init --config api/stainless.yml`. Files, spec and lint are then found from the working directory, and the last line names the `--config` to pass from now on. Without the flag, `init` stops and prints this command when a folder below holds a Stainless config git tracks. It never guesses a second config for such a project.
+- `--config` takes nothing else, because `init` writes `stainlex.yml` and does not read one. Name the spec with `--spec`.
+- `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python` or `go`. Without it, only `typescript` is enabled. Where the spec does not name something a target needs, `init` guesses it and prints one note per guess: the Python and Go package names, the Go module path (`github.com/<org>/<org>-go`), and the server URL (`https://api.example.com`). Check each before you publish. A title no SDK can be named after, such as `123 Go!` or `Class`, gets `sdk` added, with a note. A server URL the spec writes relative, such as `/v1`, is kept, and is the error `Environment/InvalidURL` until you make it absolute in `stainlex.yml`. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
 - Each enabled target gets an `output_path` of `sdks/<target>` in `.stainlex/workspace.json`, under `targets.<target>.output_path`. It is where `build` writes that target; edit it there. Where a config already exists, no workspace file is written, so set the paths yourself.
 - An import moves the Stainless files to their stainlex names with `git mv`, and leaves the files of the other tools in place. It never commits, and it prints the commands that undo it.
 - The undo is printed for your shell: PowerShell on Windows, and a POSIX shell everywhere else, Git Bash included.
 - An import refuses, with exit 2, when git could not restore a file it would change. Commit or stash first, or pass `--allow-dirty`, which copies each touched file to `.stainlex/backup/` first.
+- **Several `<name>.stainless.yml` files** are all moved, to `<name>.stainlex.yml`. `init` lints none of them. The last line gives the command that builds each.
 - When the import has errors, the last line says what to do next. Stainless files stay until a second run finishes the import; for the other tools you fix `stainlex.yml` itself.
 - **Hand-written code samples are kept.** `x-codeSamples` in the spec become `x-stainless-snippets`, set by `openapi.transforms` in `stainlex.yml`, one per operation and language. stainlex prints them as written and never type-checks them, so check that they call your new SDK. Samples in a language stainlex takes no snippet for, such as `curl`, are listed in a warning. A Stainless project is not changed this way.
 - When `stainlex.yml` already exists and there is nothing left to import, it changes no file and exits 0. An option that asked for something the config does not hold, such as `--target python`, is named in a warning. Naming a source with `--from` then exits 2, because an import never replaces your config.
@@ -113,7 +115,7 @@ $ stainlex init --config stainlex.yml
 ```
 
 ```text
-error: init writes a config and does not read one, so it takes no --config; name the spec with --spec.
+error: init writes a config and does not read one, so --config can only name the Stainless config to import; name the spec with --spec.
 ```
 
 ## Exit codes
@@ -122,7 +124,7 @@ error: init writes a config and does not read one, so it takes no --config; name
 |---|---|
 | 0 | The files were written, and the lint found nothing at or above `--fail-on`. |
 | 1 | The import or the lint found a diagnostic at or above `--fail-on`. |
-| 2 | Invalid usage, such as `--config`, no spec found, or an import git could not undo. |
+| 2 | Invalid usage, such as a `--config` that names no Stainless config, no spec found, or an import git could not undo. |
 | 3 | Internal error. |
 
 ## JSON output

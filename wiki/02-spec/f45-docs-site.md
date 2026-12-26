@@ -71,6 +71,13 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   [OpenAPI extensions](../03-stainless-reference/openapi-extensions.md),
   [key mapping — extensions](../04-migration/key-mapping-extensions.md).
 
+**SDKJSON beyond Stainless's shape** (M20 tasks 1572 and 1573; all additive, UNCONFIRMED against Stainless's own output)
+- `decls.http` declares every method and model with the names on the wire. Parameters are grouped by place, and the
+  response is the one the server sends, before an SDK unwraps or pages it.
+- A declaration's `constraints` carry its `default`; a list or an object is written as JSON.
+- A method's `errorResponses` lists each declared error with its status, description and the path of its body in
+  `decls.http`. `metadata.<language>.errorClassNames` names the class the SDK raises, by status.
+
 **Limits** (for the hosting guide, M20 task 1560)
 - A resource's page holds all its models, about 6.5 KB of HTML each: 300 models in `$shared` make a page of about 2 MB.
 - A link in a description that starts with `/` is put below the site's `base` on the HTML page. The Markdown twin keeps

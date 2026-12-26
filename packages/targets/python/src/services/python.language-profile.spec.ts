@@ -34,6 +34,16 @@ describe('PythonLanguageProfile', () => {
     expect(profile.toClientOptionName('api_key', model.casing)).toBe('api_key');
   });
 
+  it('says which guessed names an SDK can have (review I6, M4)', () => {
+    expect(profile.isClientNameWritable('Accounts API')).toBe(true);
+    expect(profile.isClientNameWritable('123 Go!')).toBe(false);
+    expect(profile.isClientNameWritable('none')).toBe(false);
+    expect(profile.isPackageNameWritable('accounts')).toBe(true);
+    for (const name of ['class', 'httpx', 'pydantic', 'json', 'acme-sdk', '']) {
+      expect(profile.isPackageNameWritable(name), name).toBe(false);
+    }
+  });
+
   it('writes Python literals', () => {
     expect(profile.toScalarLiteral('a "b"')).toBe('"a \\"b\\""');
     expect(profile.toScalarLiteral(true)).toBe('True');

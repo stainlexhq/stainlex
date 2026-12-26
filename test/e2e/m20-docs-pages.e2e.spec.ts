@@ -39,29 +39,16 @@ const linkAttributes = ['href', 'src', 'action', 'formAction', 'xLinkHref'];
 let siteRoot: string | undefined;
 let pages = new Map<string, string>();
 
-/** HTTP declarations of one method, its parameters grouped by place (the shape task 1572 is to write). */
-const httpDeclarations: IDocsSdkJson['decls'][string] = {
-  '(resource) accounts > (method) create': {
-    paramsChildren: ['http header', 'http body'],
-    responseChildren: ['http response'],
-  },
-  'http header': { ident: 'Header', children: ['http key'] },
-  'http key': { key: 'Idempotency-Key', typeText: 'string', optional: true },
-  'http body': { ident: 'Body', children: ['http name'] },
-  'http name': { key: 'name', typeText: 'string', optional: false },
-  'http response': { typeText: 'object', children: ['http id'] },
-  'http id': { key: 'id', typeText: 'string', optional: false },
-};
-
 /**
  * Builds the document the pages show: every shape of a declaration, with the `x-stainless-examples` snippets and
- * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`. `accounts.create` alone has
- * HTTP declarations, which stand in for the ones task 1572 writes.
+ * responses that the SDKJSON fixture's spec has for the same method, `accounts.retrieve`, and the `items` resource of
+ * the HTTP declaration fixture, for its defaults and errors.
  */
 async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
-  const [declared, withExamples] = await Promise.all([
+  const [declared, withExamples, withErrors] = await Promise.all([
     buildFixtureSdkJson('declarations'),
     buildFixtureSdkJson('sdk-json', ['typescript', 'python']),
+    buildFixtureSdkJson('http-declarations', ['typescript']),
   ]);
   const path = '(resource) accounts > (method) retrieve';
   const snippets: Record<string, IDocsSdkJson['snippets'][string]> = { ...declared.snippets };
@@ -71,8 +58,19 @@ async function buildPagesSdkJson(): Promise<IDocsSdkJson> {
       snippets[key] = { ...snippets[key], [path]: set };
     }
   }
-  const decls = { ...declared.decls, http: httpDeclarations };
-  return { ...declared, snippets, snippetResponses: withExamples.snippetResponses, decls };
+  const decls = Object.fromEntries(
+    Object.entries(declared.decls).map(([language, declarations]) => [
+      language,
+      { ...declarations, ...withErrors.decls[language] },
+    ]),
+  );
+  return {
+    ...declared,
+    resources: { ...declared.resources, ...withErrors.resources },
+    decls,
+    snippets,
+    snippetResponses: withExamples.snippetResponses,
+  };
 }
 
 /** Reads a built page by its path under the site's base. */
@@ -159,20 +157,72 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
     expect(powerShell).toContain('Invoke-RestMethod');
   });
 
-  it('shows the trees on an HTTP page once SDKJSON declares the method for HTTP', () => {
+  it('shows both trees on the HTTP page, with the names on the wire', () => {
     const path = 'api/resources/accounts/methods/create';
     expect(listTexts(path, 'h2')).toEqual(['Authentication', 'Parameters', 'Returns', 'Example']);
     const names = listMainElements(path)
       .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
       .map(({ text }) => text);
-    expect(names).toEqual(['Header', 'Idempotency-Key', 'Body', 'name', 'id']);
+    expect(names.slice(0, 5)).toEqual(['body', 'account_type', 'contacts', 'email', 'phone']);
+    expect(names).toEqual(expect.arrayContaining(['city', 'closed_at', 'zip_code']));
+    expect(listTexts(path, 'code')).toEqual(
+      expect.arrayContaining(['"personal"', 'map of string', 'array of object']),
+    );
   });
 
-  it('leaves the tree sections out of an HTTP page without declarations', () => {
-    expect(listTexts('api/resources/accounts/methods/update', 'h2')).toEqual([
+  it('shows defaults, and each error with its class and its body', () => {
+    const path = 'api/typescript/resources/items/methods/create';
+    expect(listTexts(path, 'code')).toEqual(
+      expect.arrayContaining(['default: normal', 'default: 1', 'default: ["new"]']),
+    );
+    expect(listTexts(path, 'h2')).toContain('Errors');
+    const statuses = (page: string): string[] =>
+      listTexts(page, 'h3').map((text) => text.replace(/\s+/gu, ' '));
+    expect(statuses(path)).toEqual([
+      '400 BadRequestError',
+      '404 NotFoundError',
+      '5XX InternalServerError',
+      'default APIError',
+    ]);
+    const problem = listMainElements(path).find(
+      ({ tag, text }) => tag === 'a' && text.trim() === 'Problem',
+    );
+    expect(problem?.attributes.href).toBe('/docs/api/typescript/resources/$shared/#model-problem');
+    expect(statuses('api/resources/items/methods/create')).toEqual([
+      '400',
+      '404',
+      '5XX',
+      'default',
+    ]);
+    expect(listTexts('api/typescript/resources/items/methods/ping', 'h2')).not.toContain('Errors');
+  });
+
+  it('leaves out the section of a tree that is empty', () => {
+    expect(listTexts('api/resources/accounts/methods/delete', 'h2')).toEqual([
       'Authentication',
+      'Parameters',
       'Example',
     ]);
+  });
+
+  it('shows the same rows and example responses in the Markdown twin', () => {
+    for (const path of [
+      'api/resources/accounts/methods/create',
+      'api/go/resources/accounts/methods/create',
+      'api/typescript/resources/accounts/methods/retrieve',
+      'api/typescript/resources/items/methods/create',
+    ]) {
+      const twin = readFileSync(join(siteRoot ?? '', 'dist', path, 'index.md'), 'utf8');
+      const rows = [...twin.matchAll(/^ *- \*\*`([^`]+)`\*\*/gmu)].map(([, name]) => name);
+      const names = listMainElements(path)
+        .filter(({ tag, attributes }) => tag === 'code' && attributes.className === 'name')
+        .map(({ text }) => text);
+      expect(rows, path).toEqual(names);
+      expect(
+        [...twin.matchAll(/^## (.+)$/gmu)].map(([, title]) => title),
+        path,
+      ).toEqual(listTexts(path, 'h2').filter((title) => title !== 'Authentication'));
+    }
   });
 
   it('says which resource a method belongs to, in the heading and the browser tab', () => {

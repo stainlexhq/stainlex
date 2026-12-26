@@ -21,3 +21,19 @@ export const apiErrorClassNames: readonly string[] = [
   'PermissionDeniedError',
   'UnprocessableEntityError',
 ];
+
+/**
+ * The class `APIError.generate` in `runtime/src/core/error.ts` raises for each status, as SDKJSON lists them (F45, M20
+ * task 1573). Its spec fails when the two disagree.
+ */
+export const apiErrorClassNamesByStatus: Readonly<Record<string, string>> = {
+  '400': 'BadRequestError',
+  '401': 'AuthenticationError',
+  '403': 'PermissionDeniedError',
+  '404': 'NotFoundError',
+  '409': 'ConflictError',
+  '422': 'UnprocessableEntityError',
+  '429': 'RateLimitError',
+  '5XX': 'InternalServerError',
+  default: 'APIError',
+};

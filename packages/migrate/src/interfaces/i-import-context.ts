@@ -4,6 +4,11 @@
 export interface IImportContext {
   /** The directory `init` or `migrate` runs in, absolute. */
   startDirectory: string;
+  /**
+   * Where the project to import is, absolute, when `--config` names a Stainless config of another
+   * folder; the start directory when absent. Findings still name files from the start directory.
+   */
+  projectDirectory?: string;
   /** The API `--api` picked, or `null` when it was not passed. */
   apiName: string | null;
   /** The targets `--target` named, in the order given; they feed a source that names no targets. */

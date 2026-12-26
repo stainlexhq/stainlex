@@ -11,6 +11,7 @@ import type { IBuildRequest } from './i-build-request.js';
 import type { IConfigKeyClassification } from './i-config-key-classification.js';
 import type { IConformanceReport } from './i-conformance-report.js';
 import type { IConformanceRequest } from './i-conformance-request.js';
+import type { IDocsServeListener } from './i-docs-serve-listener.js';
 import type { IInitOutcome } from './i-init-outcome.js';
 import type { IInitRequest } from './i-init-request.js';
 import type { IDiffOutcome } from './i-diff-outcome.js';
@@ -210,6 +211,24 @@ export interface IStainlexCore {
     request: IPreviewRequest,
     onOutcome: (outcome: IPreviewOutcome) => void,
     onFault: (error: unknown) => void,
+    signal: AbortSignal,
+  ): Promise<void>;
+
+  /**
+   * Writes the docs site, serves it with its own Astro dev server, and writes it again after every
+   * settled change to the config and spec files, until `signal` aborts (F45 `stainlex docs`, M20 task
+   * 1555).
+   *
+   * @param request - the run's inputs and threshold; its targets are replaced by the docs target.
+   * @param listener - hears each build, each fault and what the server prints.
+   * @param signal - ends the run.
+   * @returns once the dev server, with every process it started, has ended.
+   * @throws DomainException when the config has no docs target or no output path for it, when the
+   *   site's packages are not installed, or when the dev server ends by itself.
+   */
+  serveDocs(
+    request: IBuildRequest,
+    listener: IDocsServeListener,
     signal: AbortSignal,
   ): Promise<void>;
 

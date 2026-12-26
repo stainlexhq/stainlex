@@ -1,3 +1,4 @@
+import type { DocsInstallAdviceService } from '../services/docs-install-advice.service.js';
 import type { DocsWriter } from '../services/docs.writer.js';
 
 /**
@@ -6,4 +7,6 @@ import type { DocsWriter } from '../services/docs.writer.js';
 export interface IDocsModule {
   /** The `docs` target writer, to register with the target writer registry. */
   docsWriter: DocsWriter;
+  /** Explains missing packages of a site, for `stainlex docs`. */
+  docsInstallAdviceService: DocsInstallAdviceService;
 }

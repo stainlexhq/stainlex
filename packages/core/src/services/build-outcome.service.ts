@@ -13,6 +13,7 @@ import type { IBuildRequest } from '../interfaces/i-build-request.js';
 import type { IBuildRun } from '../interfaces/i-build-run.js';
 import type { ISpecOutcome } from '../interfaces/i-spec-outcome.js';
 import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
+import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 import type { WorkspaceRelativePathService } from './workspace-relative-path.service.js';
 
 /**
@@ -63,14 +64,16 @@ export class BuildOutcomeService {
     if (targetsOutcome.error !== null) {
       this.workspaceRelativePathService.applyRelativePaths(targetsOutcome.error, run.pathScope);
     }
-    const writtenTargets = this.workspaceRelativePathService.toRelativeWrittenTargets(
-      targetsOutcome.writtenTargets,
-      run.pathScope,
-    );
+    const toRelative = (targets: readonly IWrittenTarget[]): IWrittenTarget[] =>
+      this.workspaceRelativePathService.toRelativeWrittenTargets(targets, run.pathScope);
+    const { writtenTargets, writtenFailedTargets } = targetsOutcome;
     return {
       diagnostics,
       ...targetsOutcome,
-      writtenTargets,
+      writtenTargets: toRelative(writtenTargets),
+      ...(writtenFailedTargets === undefined
+        ? {}
+        : { writtenFailedTargets: toRelative(writtenFailedTargets) }),
       isFailing,
       skippedMembers: run.skippedMembers,
     };

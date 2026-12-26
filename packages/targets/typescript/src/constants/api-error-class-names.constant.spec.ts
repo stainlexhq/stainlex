@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { apiErrorClassNames } from './api-error-class-names.constant.js';
+import {
+  apiErrorClassNames,
+  apiErrorClassNamesByStatus,
+} from './api-error-class-names.constant.js';
 
 /**
  * The runtime error file, read as text rather than imported: it imports `../internal/headers`
@@ -50,5 +53,19 @@ describe('apiErrorClassNames', () => {
 
   it('lists each class once', () => {
     expect(new Set(apiErrorClassNames).size).toBe(apiErrorClassNames.length);
+  });
+});
+
+describe('apiErrorClassNamesByStatus (M20 task 1573)', () => {
+  it('names the class the runtime raises for each status', () => {
+    const raised = [...runtimeErrorSource.matchAll(/case (\d{3}):\s+return new (\w+)\(/gu)].map(
+      ([, status = '', name = '']) => [status, name],
+    );
+    const { '5XX': serverError, default: otherError, ...byStatus } = apiErrorClassNamesByStatus;
+    expect(raised.length).toBeGreaterThan(5);
+    expect(byStatus).toEqual(Object.fromEntries(raised));
+    const [, runtimeServerError, runtimeOtherError] =
+      /status >= 500 \?\s+new (\w+)\([^)]*\)\s+: new (\w+)\(/u.exec(runtimeErrorSource) ?? [];
+    expect([serverError, otherError]).toEqual([runtimeServerError, runtimeOtherError]);
   });
 });

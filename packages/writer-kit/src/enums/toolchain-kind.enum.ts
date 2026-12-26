@@ -24,6 +24,12 @@ export enum ToolchainKind {
    */
   npm = 'npm',
   /**
+   * pnpm and Yarn, which install and build a user's docs site that uses them (M20 task 1553). On Windows
+   * each may resolve to its Node script, as `npm` does, for the same reason.
+   */
+  pnpm = 'pnpm',
+  yarn = 'yarn',
+  /**
    * bash, which runs a generated TypeScript SDK's own `scripts/bootstrap` and `scripts/build-all`
    * before a preview packs it (M6 task 587).
    */

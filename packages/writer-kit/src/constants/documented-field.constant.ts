@@ -1,3 +1,4 @@
+import type { JsonValue } from '@stainlex/config';
 import {
   type IDeprecationModel,
   type IPropertyModel,
@@ -44,12 +45,22 @@ function listConstraints(type: TypeReference | null): ConstraintEntry[] {
     : [];
 }
 
-/** Builds a declaration's constraints, or `undefined` when the spec sets none. */
+/** Writes a default as a constraint's value: a scalar as it is, a list or an object as JSON. */
+function toDefault(value: JsonValue): SdkJsonConstraintValue | null {
+  return typeof value === 'object' && value !== null ? JSON.stringify(value) : value;
+}
+
+/** Builds a declaration's constraints, its default last, or `undefined` when the spec sets none. */
 function toConstraints(
   type: TypeReference | null,
+  defaultValue: JsonValue,
 ): Record<string, SdkJsonConstraintValue> | undefined {
   const constraints: Record<string, SdkJsonConstraintValue> = {};
-  for (const [name, value] of listConstraints(type)) {
+  const entries: ConstraintEntry[] = [
+    ...listConstraints(type),
+    ['default', toDefault(defaultValue)],
+  ];
+  for (const [name, value] of entries) {
     if (value !== null) {
       constraints[name] = value;
     }
@@ -87,12 +98,12 @@ export function toFieldDocumentation(
   if (field === null) {
     return {};
   }
-  const { type, description, specPointer } = field;
+  const { type, description, specPointer, defaultValue = null } = field;
   return {
     nullable: type?.isNullable,
     deprecated: toDeprecated(field.deprecation, target) ?? undefined,
     docstring: description ?? undefined,
-    constraints: toConstraints(type),
+    constraints: toConstraints(type, defaultValue),
     oasRef: specPointer ?? undefined,
   };
 }

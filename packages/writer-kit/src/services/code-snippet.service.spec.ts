@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createCodeSnippetService, createHttpSnippetService } from '../code-snippet.module.js';
 import { testValueOmittedCode } from '../constants/test-value-omitted-code.constant.js';
+import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import { createStubLanguageProfile } from './language-profile.spec-support.js';
 import { PlainTestValueTypeReader } from './test-value-deriver.spec-support.js';
@@ -223,6 +224,34 @@ describe('CodeSnippetService', () => {
       codeSnippetService.renderMethodSnippets(snippetsModel, { ...located, method })
         ?.defaultSnippet,
     ).toBe('hand-written\n  as given');
+  });
+
+  it("reads node, the key of Stainless's own example, as typescript, whose own key wins", () => {
+    const located = locate(snippetsModel, 'accounts', 'create');
+    const typescriptSnippetService = createCodeSnippetService(
+      createStubLanguageProfile('typescript'),
+      () => new PlainTestValueTypeReader(new Map()),
+    );
+    const node = { target: 'node', code: '// node mine' };
+    const typescript = { target: 'typescript', code: '// typescript mine' };
+    const render = (snippets: IMethodModel['snippets']): ICodeSnippetSet | null =>
+      typescriptSnippetService.renderMethodSnippets(snippetsModel, {
+        ...located,
+        method: {
+          ...located.method,
+          snippets,
+          examples: [{ title: 'Mine', requests: snippets, response: null }],
+        },
+      });
+
+    expect(render([node])).toMatchObject({
+      defaultSnippet: node.code,
+      customSnippets: [{ name: 'Mine', content: node.code }],
+    });
+    expect(render([node, typescript])).toMatchObject({
+      defaultSnippet: typescript.code,
+      customSnippets: [{ name: 'Mine', content: typescript.code }],
+    });
   });
 
   it('raises Test/ValueOmitted with detail when a required value cannot be derived', () => {

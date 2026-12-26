@@ -70,6 +70,9 @@ const hostileResource: IDocsResource = {
       description: hostileText,
       deprecated: hostileText,
       security: [{ scheme: hostileText, scopes: [hostileText] }],
+      errorResponses: [
+        { status: hostileText, description: hostileText, declaration: 'hostile response' },
+      ],
     },
   },
   models: { thing: { name: 'thing', title: hostileText, stainlessPath: modelPath } },
@@ -98,7 +101,9 @@ export function addHostileResource(sdk: IDocsSdkJson): IDocsSdkJson {
     metadata: Object.fromEntries(
       Object.entries(sdk.metadata).map(([language, metadata]) => [
         language,
-        language === 'go' ? { ...metadata, install: hostileText } : metadata,
+        language === 'go'
+          ? { ...metadata, install: hostileText, errorClassNames: { default: hostileText } }
+          : metadata,
       ]),
     ),
     resources: { ...sdk.resources, [hostileResourceName]: hostileResource },

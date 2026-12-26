@@ -30,7 +30,10 @@ import {
   constructorOptionNames,
   tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
+import { apiErrorClassNamesByStatus } from '../constants/api-error-class-names.constant.js';
+import { nodeCoreModuleNames } from '../constants/node-core-module-names.constant.js';
 import { toCallArguments } from '../constants/params-argument.constant.js';
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
 import { toBaseClassName } from '../constants/tree-shaking.constant.js';
@@ -85,6 +88,9 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
 
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'ts';
+
+  /** {@inheritDoc ILanguageProfile.errorClassNames} */
+  readonly errorClassNames = apiErrorClassNamesByStatus;
 
   /** {@inheritDoc ILanguageProfile.snippetLanguage} */
   readonly snippetLanguage = typescriptTarget;
@@ -162,6 +168,30 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
       ...schemeNames.map((name) => this.typeScriptNamingService.toAuthHelperName(name, casing)),
     ];
     return !takenNames.includes(this.typeScriptNamingService.toCamelCase(optionName, casing));
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientNameWritable}
+   *
+   * @remarks
+   * TypeScript: a class name that starts with a letter and is no global type the SDK's source uses.
+   */
+  isClientNameWritable(organizationName: string): boolean {
+    const className = this.toTypeName(organizationName, {
+      initialisms: defaultInitialisms,
+      overrides: [],
+    });
+    return /^[A-Z]/i.test(className) && !reservedTypeNames.includes(className);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isPackageNameWritable}
+   *
+   * @remarks
+   * TypeScript: a name that is not empty and is no core module of Node, which npm refuses to publish.
+   */
+  isPackageNameWritable(packageName: string): boolean {
+    return packageName !== '' && !nodeCoreModuleNames.includes(packageName);
   }
 
   /**

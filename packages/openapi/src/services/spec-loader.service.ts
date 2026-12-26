@@ -59,23 +59,8 @@ export class SpecLoaderService {
     if (path === undefined) {
       throw new Error('the spec loader needs at least one root spec');
     }
-    const loadScope: ISpecLoadScope = {
-      allowRemoteRefs: request.allowRemoteRefs,
-      fetchesByUrl: new Map(),
-      readPaths: request.readPaths,
-    };
-    const roots: ILoadedRoot[] = [];
-    for (const rootPath of request.specPaths) {
-      roots.push(await this.loadRoot(rootPath, collector, loadScope));
-    }
-    const transformed = this.parts.specTransformService.apply(
-      this.parts.specCombinerService.combine(
-        roots.map((root) => root.bundled),
-        collector,
-      ),
-      request,
-      collector,
-    );
+    const { bundled: combined, openapiVersion } = await this.loadRoots(request, collector);
+    const transformed = this.parts.specTransformService.apply(combined, request, collector);
     const positions = this.parts.originMappedPositionIndexService.build(
       transformed,
       transformed.configOrigins,
@@ -98,8 +83,39 @@ export class SpecLoaderService {
       path,
       sourceFiles: transformed.sourceFiles,
       bundledDocument: transformed.data,
+      untransformedDocument: combined.data,
       document: normalised,
       positions,
+      openapiVersion,
+    };
+  }
+
+  /**
+   * Loads every root and combines them, before the transforms.
+   *
+   * @param request - the root specs, and whether remote references may be fetched.
+   * @param collector - receives every finding.
+   * @returns the one combined document and the first root's version.
+   * @throws PipelineStoppedException as {@link load} does.
+   */
+  private async loadRoots(
+    request: ISpecLoadRequest,
+    collector: DiagnosticCollector,
+  ): Promise<ILoadedRoot> {
+    const loadScope: ISpecLoadScope = {
+      allowRemoteRefs: request.allowRemoteRefs,
+      fetchesByUrl: new Map(),
+      readPaths: request.readPaths,
+    };
+    const roots: ILoadedRoot[] = [];
+    for (const rootPath of request.specPaths) {
+      roots.push(await this.loadRoot(rootPath, collector, loadScope));
+    }
+    return {
+      bundled: this.parts.specCombinerService.combine(
+        roots.map((root) => root.bundled),
+        collector,
+      ),
       openapiVersion: roots[0]?.openapiVersion ?? '3.0',
     };
   }

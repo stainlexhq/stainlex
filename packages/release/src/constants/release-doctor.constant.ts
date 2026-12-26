@@ -1,3 +1,5 @@
+import type { IRepositoryCheck } from '../interfaces/i-repository-check.js';
+
 /** Where the release doctor workflow is written (release workflow observed, §5.5). */
 export const releaseDoctorWorkflowPath = '.github/workflows/release-doctor.yml';
 
@@ -18,17 +20,26 @@ export const releaseDoctorScriptPath = 'bin/check-release-environment';
  * file, so a token never reaches the log.
  *
  * @param variableNames - the secrets to check, in the order they are checked.
+ * @param repositoryChecks - what the repository itself must have, checked after the secrets; only a CLI has any.
  * @returns the script.
  */
-export function buildReleaseDoctorScript(variableNames: readonly string[]): string {
-  const checks = variableNames
-    .map(
-      (variableName) => `if [[ -z "\${${variableName}:-}" ]]; then
+export function buildReleaseDoctorScript(
+  variableNames: readonly string[],
+  repositoryChecks: readonly IRepositoryCheck[] = [],
+): string {
+  const secretChecks = variableNames.map(
+    (variableName) => `if [[ -z "\${${variableName}:-}" ]]; then
   errors+=("The ${variableName} secret has not been set. Set it in this repository's secrets or your organization's secrets.")
 fi
 `,
-    )
-    .join('\n');
+  );
+  const otherChecks = repositoryChecks.map(
+    ({ problem, test }) => `if ! ${test}; then
+  errors+=("${problem}")
+fi
+`,
+  );
+  const checks = [...secretChecks, ...otherChecks].join('\n');
   return `#!/usr/bin/env bash
 
 set -euo pipefail

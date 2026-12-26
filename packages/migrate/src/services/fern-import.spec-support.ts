@@ -19,6 +19,7 @@ import { AnnotationFragmentMergeService } from './annotation-fragment-merge.serv
 import { FernAnnotationFindingService } from './fern-annotation-finding.service.js';
 import { FernAnnotationRulesService } from './fern-annotation-rules.service.js';
 import { FernClientRuleService } from './fern-client-rule.service.js';
+import { FernCliTargetMapperService } from './fern-cli-target-mapper.service.js';
 import { FernConfigFileReaderService } from './fern-config-file-reader.service.js';
 import { FernConfigFragmentService } from './fern-config-fragment.service.js';
 import { FernGeneratorMapperService } from './fern-generator-mapper.service.js';
@@ -74,11 +75,16 @@ export const fernAnnotationRulesService = new FernAnnotationRulesService({
 });
 
 /** The collaborators of the Fern importer, wired as `migrate.module.ts` wires them. */
+const fernCliTargetMapperService = new FernCliTargetMapperService();
+
 export const fernImporterParts: IFernConfigImporterParts = {
   fernProjectReaderService: new FernProjectReaderService({
     yamlSourceService,
     fernConfigFileReaderService: new FernConfigFileReaderService(),
-    fernProjectMapperService: new FernProjectMapperService(new FernGeneratorMapperService()),
+    fernProjectMapperService: new FernProjectMapperService(
+      new FernGeneratorMapperService(fernCliTargetMapperService),
+      fernCliTargetMapperService,
+    ),
   }),
   fernConfigFragmentService: new FernConfigFragmentService(),
   annotationRules: fernAnnotationRulesService.rules,
@@ -97,6 +103,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
     specLoaderService,
     bootstrapModule,
     isClientOptionNameFree: () => true,
+    guessOrganizationName: (title) => title,
   }),
   importedConfigMergeService: new ImportedConfigMergeService(
     bootstrapModule.initYamlEmitterService,

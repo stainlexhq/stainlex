@@ -26,6 +26,7 @@ order: 1
 | [`stainlex diff`](diff.md) | Diff the SDK public surface between two revisions of the spec and config. |
 | [`stainlex release`](release.md) | Show the release state of this repository. |
 | [`stainlex release status`](release-status.md) | Print the next version, the changelog preview and the maturity-ladder position. |
+| [`stainlex docs`](docs.md) | Write the docs site, serve it, and write it again on every change. |
 
 ### Migrate
 

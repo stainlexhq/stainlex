@@ -1,6 +1,7 @@
 import type { IStainlessConfig, ITargetOutputPath } from '@stainlex/config';
 import type { ISpecDocument } from '@stainlex/openapi';
 import type { ISdkModel } from '@stainlex/sdk-model';
+import type { IDependencyRelease } from '@stainlex/writer-kit';
 
 import type { ITargetModel } from './i-target-model.js';
 
@@ -36,6 +37,11 @@ export interface ITargetBuildInputs {
    * A target not listed writes `model`.
    */
   targetModels: readonly ITargetModel[];
+  /**
+   * What the targets others are built on have released, by target (M10 task 833): the Go SDK, for the CLI. Absent
+   * outside `build --integrate`, where no repository says it.
+   */
+  dependencyReleases?: ReadonlyMap<string, IDependencyRelease>;
   /** Where each target is written, from the workspace file. */
   targetOutputPaths: readonly ITargetOutputPath[];
   /**
@@ -43,6 +49,12 @@ export interface ITargetBuildInputs {
    * a `Build/TestsSkipped` Note is raised for each target built.
    */
   isTestStepSkipped: boolean;
+  /**
+   * Whether a target that is part of the user's own project (`ITargetWriter.projectCheck`, M20 task 1553)
+   * is written and not checked: its output path is a scratch folder, which has none of the user's files,
+   * or its dev server is about to show it. Absent is `false`.
+   */
+  isProjectCheckSkipped?: boolean;
   /**
    * Whether `build --offline` is on: each target's check environment is taken only from the cache,
    * and nothing is installed (M18 task 1350).

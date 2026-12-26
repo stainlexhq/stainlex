@@ -51,6 +51,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex diff`](commands/diff.md) | Diff the SDK public surface between two revisions of the spec and config. |
 | [`stainlex release`](commands/release.md) | Show the release state of this repository. |
 | [`stainlex release status`](commands/release-status.md) | Print the next version, the changelog preview and the maturity-ladder position. |
+| [`stainlex docs`](commands/docs.md) | Write the docs site, serve it, and write it again on every change. |
 
 ### Migrate
 

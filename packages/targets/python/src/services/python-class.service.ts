@@ -13,6 +13,7 @@ import {
 } from '../constants/python-docstring.constant.js';
 import { findFormattedValue, toAliasedAnnotation } from '../constants/formatted-param.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { toLibraryName } from '../constants/python-model-import.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
@@ -296,11 +297,12 @@ export class PythonClassService {
   private renderModelField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
     const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
     const isOptional = !field.isRequired || field.type.isNullable;
+    const optional = toLibraryName(pythonImports.optional, scope);
     const typed =
       isOptional && !field.type.isNullable
         ? {
-            text: `Optional[${annotation.text}]`,
-            imports: [pythonImports.optional, ...annotation.imports],
+            text: `${optional.text}[${annotation.text}]`,
+            imports: [...optional.imports, ...annotation.imports],
           }
         : annotation;
     return this.renderModelMember(field, typed, isOptional, scope);

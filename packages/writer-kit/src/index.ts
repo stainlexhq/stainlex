@@ -9,6 +9,7 @@ export {
 } from './constants/conformance-variants.constant.js';
 export { denoPinnedVersion } from './constants/deno-pinned-version.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { toVersionedGoModulePath } from './constants/versioned-go-module-path.constant.js';
 export {
   buildSurfacePositionsFile,
   surfacePositionsFilePath,
@@ -34,6 +35,10 @@ export {
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
+export {
+  renderCliJobSetupLines,
+  renderGoreleaserStepLines,
+} from './constants/cli-workflow-steps.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export {
   brewBootstrapLines,
@@ -61,6 +66,7 @@ export {
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { snippetUnitDirectory } from './constants/snippet-unit-directory.constant.js';
+export { findHandWrittenCode } from './constants/hand-written-code.constant.js';
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,
@@ -131,6 +137,7 @@ export type { IDocsSearchExample } from './interfaces/i-docs-search-example.js';
 export type { IDocsSearchLanguageEntry } from './interfaces/i-docs-search-language-entry.js';
 export type { IDocsSearchMethodEntry } from './interfaces/i-docs-search-method-entry.js';
 export type { IDocsSearchReadmeEntry } from './interfaces/i-docs-search-readme-entry.js';
+export type { IDeclarationChildren } from './interfaces/i-declaration-children.js';
 export type { IGeneratedDeclaration } from './interfaces/i-generated-declaration.js';
 export type { IGeneratedMember } from './interfaces/i-generated-member.js';
 export type { IGeneratedMethod } from './interfaces/i-generated-method.js';
@@ -143,6 +150,12 @@ export type { IPackageManagerCommands } from './interfaces/i-package-manager-com
 export type { IPreparedOutput } from './interfaces/i-prepared-output.js';
 export type { IKeptScaffold } from './interfaces/i-kept-scaffold.js';
 export type { IKeptScaffoldFinding } from './interfaces/i-kept-scaffold-finding.js';
+export type { IProjectCheckContext } from './interfaces/i-project-check-context.js';
+export type {
+  IProjectCheckFinding,
+  IProjectCheckResult,
+} from './interfaces/i-project-check-result.js';
+export type { IProjectCommand } from './interfaces/i-project-command.js';
 export type { IScaffoldRule } from './interfaces/i-scaffold-rule.js';
 export { ownedFileRecordName } from './constants/owned-file-record.constant.js';
 export type { IApiMdMethodOwner } from './interfaces/i-api-md-method-owner.js';
@@ -167,6 +180,8 @@ export type { ISdkJsonLanguageMetadata } from './interfaces/i-sdk-json-language-
 export type { ISdkJsonLocatedMethod } from './interfaces/i-sdk-json-located-method.js';
 export type { ISdkJsonLocatedModel } from './interfaces/i-sdk-json-located-model.js';
 export type { ISdkJsonMethod } from './interfaces/i-sdk-json-method.js';
+export type { ISdkJsonErrorResponse } from './interfaces/i-sdk-json-error-response.js';
+export type { ISdkJsonHttpMethodDeclaration } from './interfaces/i-sdk-json-http-method-declaration.js';
 export type { ISdkJsonMethodDeclaration } from './interfaces/i-sdk-json-method-declaration.js';
 export type { ISdkJsonModel } from './interfaces/i-sdk-json-model.js';
 export type { ISdkJsonResource } from './interfaces/i-sdk-json-resource.js';
@@ -219,6 +234,7 @@ export type { IFormatter } from './ports/formatter.port.js';
 export type { IGeneratedSource } from './ports/generated-source.port.js';
 export type { ILanguageProfile } from './ports/language-profile.port.js';
 export type { IProcessRunner } from './ports/process-runner.port.js';
+export type { IProjectCheck } from './ports/project-check.port.js';
 export type { IRandom } from './ports/random.port.js';
 export type { ISdkJsonDeclarationWriter } from './ports/sdk-json-declaration-writer.port.js';
 export type { ISdkTargetWriter } from './ports/sdk-target-writer.port.js';
@@ -228,6 +244,7 @@ export type { IToolchain } from './ports/toolchain.port.js';
 export { NodeFileSystem } from './services/node.file-system.js';
 export { ClientConstructionRenderService } from './services/client-construction-render.service.js';
 export { CodeSnippetService } from './services/code-snippet.service.js';
+export { toFieldDocumentation } from './constants/documented-field.constant.js';
 export { DeclarationTreeService } from './services/declaration-tree.service.js';
 export { DocsSearchService } from './services/docs-search.service.js';
 export { MethodCallRenderService } from './services/method-call-render.service.js';

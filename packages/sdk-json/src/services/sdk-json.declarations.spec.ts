@@ -192,6 +192,13 @@ describe.each(languages)('the %s declarations of SDKJSON (M20 task 1570)', (lang
     expect(currency?.children).toHaveLength(2);
   });
 
+  it('carries a default among the constraints (M20 task 1573)', () => {
+    const constraints = Object.values(decls[language] ?? {}).flatMap((declaration) =>
+      isMethod(declaration) ? [] : [(declaration as ISdkJsonTypeDeclaration).constraints],
+    );
+    expect(constraints).toContainEqual({ minimum: 1, maximum: 100, default: 20 });
+  });
+
   it('writes the same bytes on two runs', () => {
     expect(JSON.stringify(buildDecls(model)[language])).toBe(JSON.stringify(decls[language]));
   });
@@ -271,12 +278,24 @@ describe('the signatures (M20 task 1570)', () => {
     expect(names).toEqual(['after', 'page_size']);
   });
 
+  it('names the class each SDK raises for a status (M20 task 1573)', () => {
+    const { metadata } = sdkJsonService.build(model, sources, {});
+    expect(metadata.typescript?.errorClassNames['404']).toBe('NotFoundError');
+    expect(metadata.python?.errorClassNames).toMatchObject({
+      '404': 'NotFoundError',
+      default: 'APIStatusError',
+    });
+    expect(metadata.go?.errorClassNames).toEqual({ default: 'Error' });
+  });
+
   it('declares nothing for a model the target refuses', () => {
     const targetModel = { ...model, targetPackages: [], pythonTarget: null, goTarget: null };
     const refusing = sources
       .filter(({ language }) => language !== 'typescript')
       .map((source) => ({ ...source, targetModel }));
-    expect(sdkJsonService.build(model, refusing, {}).decls).toEqual({ python: {}, go: {} });
+    const { http, ...sdkDecls } = sdkJsonService.build(model, refusing, {}).decls;
+    expect(sdkDecls).toEqual({ python: {}, go: {} });
+    expect(http).not.toEqual({});
   });
 
   it('declares a method only in the languages that write it', () => {
@@ -319,10 +338,16 @@ describe('petstore-v3 (M20 task 1570)', () => {
       ...buildDecls(petstore),
       go: buildDecls(goPetstore).go ?? {},
     };
-    const outline = languages.map((language) =>
+    const outline = [...languages, 'http'].map((language) =>
       Object.values(petstoreDecls[language] ?? {})
         .map((declaration) => {
-          const { stainlessPath, kind, text } = declaration as ISdkJsonTypeDeclaration;
+          // An HTTP method has a name and no signature.
+          const {
+            stainlessPath,
+            kind,
+            ident,
+            text = ident,
+          } = declaration as Partial<ISdkJsonTypeDeclaration>;
           return `${stainlessPath} | ${kind} | ${text}`;
         })
         .join('\n'),

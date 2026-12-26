@@ -6,6 +6,7 @@ import {
   ParameterLocation,
 } from '@stainlex/sdk-model';
 
+import { findHandWrittenCode } from '../constants/hand-written-code.constant.js';
 import { listSdkJsonExampleNames } from '../constants/sdk-json-snippet-keys.constant.js';
 import type { ICodeSnippetParts } from '../interfaces/i-code-snippet-parts.js';
 import type { ICodeSnippetSet } from '../interfaces/i-code-snippet-set.js';
@@ -67,10 +68,10 @@ export class CodeSnippetService {
     if (language === null || !this.isSnippetWritten(located.method)) {
       return null;
     }
-    const handWritten = located.method.snippets.find(({ target }) => target === language);
+    const handWritten = findHandWrittenCode(located.method.snippets, language);
     if (handWritten !== undefined) {
       const customSnippets = this.listCustomSnippets(located.method, language);
-      return { language, defaultSnippet: handWritten.code, customSnippets, warnings: [] };
+      return { language, defaultSnippet: handWritten, customSnippets, warnings: [] };
     }
     const rendered = this.renderGeneratedSnippet(model, located);
     const customSnippets = this.listCustomSnippets(located.method, language);
@@ -90,11 +91,10 @@ export class CodeSnippetService {
    */
   private listCustomSnippets(method: IMethodModel, language: string): INamedSnippet[] {
     const names = listSdkJsonExampleNames(method.examples);
-    return method.examples.flatMap(({ requests }, index) =>
-      requests
-        .filter(({ target }) => target === language)
-        .map(({ code }) => ({ name: names[index] ?? '', content: code })),
-    );
+    return method.examples.flatMap(({ requests }, index) => {
+      const code = findHandWrittenCode(requests, language);
+      return code === undefined ? [] : [{ name: names[index] ?? '', content: code }];
+    });
   }
 
   /**

@@ -20,6 +20,7 @@ describe('createTargetModules', () => {
       'go',
       'cli',
       'docs',
+      'openapi',
     ]);
     expect(docsWriter).toMatchObject({
       releaseState: TargetReleaseState.preview,
@@ -30,4 +31,24 @@ describe('createTargetModules', () => {
     expect(shippedWriters.map(({ target }) => target)).not.toContain('docs');
     expect(drivers).toHaveLength(4);
   });
+
+  it('registers the openapi target as preview, owning its whole output', () => {
+    const openApiWriter = writers.find(({ target }) => target === 'openapi');
+
+    expect(openApiWriter).toMatchObject({
+      releaseState: TargetReleaseState.preview,
+      ownedPaths: null,
+      checkCommands: [],
+    });
+    expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
+    expect(shippedWriters.map(({ target }) => target)).not.toContain('openapi');
+  });
+
+  it.each(writers.filter(isSdkTargetWriter).map((writer) => [writer.target, writer] as const))(
+    'the %s target answers what init asks every shipped target about a name',
+    (_target, { languageProfile }) => {
+      expect(languageProfile.isClientNameWritable('Bookshop')).toBe(true);
+      expect(languageProfile.isClientOptionNameFree('api_key', ['api_key'])).toBe(true);
+    },
+  );
 });

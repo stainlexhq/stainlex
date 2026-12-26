@@ -10,3 +10,9 @@ export const npmRegistry = 'npm';
  * and of the publisher that writes its workflow. Declared once, like `npmRegistry`.
  */
 export const pypiRegistry = 'pypi';
+
+/**
+ * The name of the CLI's publisher (F39, M10 task 820): GoReleaser, which builds the program for each system
+ * and uploads it to the CLI's own GitHub release. Declared once, like `npmRegistry`.
+ */
+export const goreleaserRegistry = 'goreleaser';

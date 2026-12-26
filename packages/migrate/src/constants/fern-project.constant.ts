@@ -1,3 +1,5 @@
+import type { IFernCliSettings } from '../interfaces/i-fern-cli-settings.js';
+
 /**
  * Where a Fern project keeps its files, and what each Fern setting becomes (M19 design appendix �6.1,
  * `wiki/04-migration/from-fern-v1.md` �1��2).
@@ -30,15 +32,15 @@ export const fernExportCommand = 'fern export path/to/openapi.yml';
 /**
  * The generators Fern documents, by name without the optional `fernapi/` prefix, and the stainlex
  * target each becomes (https://buildwithfern.com/learn/sdks/legacy/reference/generators-yml lists the
-
- * four SDK names). The CLI is not here: Fern configures it only as an `sdk-config.yml` target
- * (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25).
+ * four SDK names, and the CLI generator's configuration page the fifth:
+ * https://buildwithfern.com/learn/cli-generator/legacy/get-started/configuration, retrieved 2026-12-26).
  */
 export const fernGeneratorTargets: Readonly<Record<string, string>> = {
   'fern-typescript-sdk': 'typescript',
   'fern-python-sdk': 'python',
   'fern-go-sdk': 'go',
   'fern-php-sdk': 'php',
+  'fern-cli-generator': 'cli',
 };
 
 /** The `fernapi/` prefix Fern's own generator images carry. */
@@ -100,8 +102,17 @@ export const generatorsKeysNoEquivalent: ReadonlyArray<readonly [key: string, wh
   ],
 ];
 
-/** The key of an `sdk-config.yml` target's `generation` block that holds the CLI binary name (the CLI generator quickstart). */
+/** The CLI settings of a target that is no CLI. */
+export const noFernCliSettings: IFernCliSettings = { binaryName: null, homebrewTap: null };
+
+/** The stainlex target Fern's CLI generator becomes. */
+export const cliTargetName = 'cli';
+
+/** The key that holds the CLI binary name, below `config` in `generators.yml` or `generation` in `sdk-config.yml`. */
 export const cliBinaryNameKey = 'binaryName';
+
+/** The key that holds the CLI's release channels, below `config` or `output`. */
+export const cliDistributionKey = 'distribution';
 
 /** The config file an import writes, next to the directory `init` runs in. */
 export const stainlexConfigFileName = 'stainlex.yml';

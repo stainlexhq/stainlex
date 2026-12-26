@@ -32,6 +32,11 @@ export interface IBuildRequest {
    */
   isTestStepSkipped: boolean;
   /**
+   * Whether a target that is part of the user's own project is not checked, as `stainlex docs` asks: see
+   * `ITargetBuildInputs.isProjectCheckSkipped`. Absent is `false`.
+   */
+  isProjectCheckSkipped?: boolean;
+  /**
    * Whether `build --offline` is on: each target's check environment (Python's uv venv and pinned
    * pyright) is taken only from the user cache, nothing is installed, and a cold one fails the target
    * with `Toolchain/EnvironmentUnavailable` (M18 task 1350, design 3 §9.2). Read by `build` only;

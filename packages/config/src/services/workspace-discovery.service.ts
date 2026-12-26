@@ -168,6 +168,17 @@ export class WorkspaceDiscoveryService {
   }
 
   /**
+   * Stops on a `--config` that names a Stainless config `init` has moved.
+   *
+   * @param path - the config, absolute.
+   * @param configOverride - the `--config` value as the user typed it.
+   * @throws ConfigFileMovedException with the option to pass.
+   */
+  assertOverrideNotMoved(path: string, configOverride: string): void {
+    this.configChoiceService.assertOverrideNotMoved(path, configOverride);
+  }
+
+  /**
    * Finds the spec in a directory when nothing names one: `openapi.yml`, else `openapi.json` (F2's
    * fallback).
    *

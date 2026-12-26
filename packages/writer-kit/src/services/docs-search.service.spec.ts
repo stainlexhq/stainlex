@@ -40,6 +40,7 @@ function toMethod(
     description: null,
     deprecated: false,
     security: [],
+    errorResponses: [],
   };
 }
 
