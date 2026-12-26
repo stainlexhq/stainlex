@@ -2,6 +2,7 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { dashboardUnwritableCode } from '../constants/dashboard.constant.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import { historyUnreadableCode } from '../constants/run-history.constant.js';
 import type { IDashboardPage } from '../interfaces/i-dashboard-page.js';
 import type { IMonitorDashboardRequest } from '../interfaces/i-monitor-dashboard-request.js';
@@ -12,9 +13,6 @@ import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { DashboardModelService } from './dashboard-model.service.js';
 import { HtmlDashboardService } from './html-dashboard.service.js';
-
-/** A trailing `/` or `\` of an output prefix, dropped before a page path is joined to it. */
-const trailingSeparator = /[/\\]+$/;
 
 /** The cause of a rejected write, as its message. */
 function describeError(error: unknown): string {
@@ -66,7 +64,7 @@ export class MonitorDashboardService {
         history,
       ),
     );
-    const prefix = request.outputPrefix.replace(trailingSeparator, '');
+    const prefix = trimTrailingSeparators(request.outputPrefix);
     const pages = this.pages.render(model, request.includesExcerpts);
     const plannedPaths = pages.map((page) => `${prefix}/${page.path}`);
     const results = await Promise.allSettled(pages.map((page) => this.writePage(prefix, page)));

@@ -100,6 +100,12 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/docs-markdown.ts',
       'packages/mcp-server/src/docs-search-index.ts',
       'packages/mcp-server/src/docs-search-tool.ts',
+      'packages/mcp-server/src/endpoint-arguments.ts',
+      'packages/mcp-server/src/endpoint-limits.ts',
+      'packages/mcp-server/src/endpoint-request-guard.ts',
+      'packages/mcp-server/src/endpoint-tool-result.ts',
+      'packages/mcp-server/src/endpoint-tools-handler.ts',
+      'packages/mcp-server/src/endpoint-tools.ts',
       'packages/mcp-server/src/gate-fetch.ts',
       'packages/mcp-server/src/http-guard.ts',
       'packages/mcp-server/src/http-limits.ts',
@@ -114,6 +120,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/oauth-resource.ts',
       'packages/mcp-server/src/options.ts',
+      'packages/mcp-server/src/request-rules.ts',
       'packages/mcp-server/src/request-templates.ts',
       'packages/mcp-server/src/running-calls.ts',
       'packages/mcp-server/src/secret-mask.ts',
@@ -124,6 +131,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/server-settings.ts',
       'packages/mcp-server/src/methods.ts',
       'packages/mcp-server/src/docs-index.json',
+      'packages/mcp-server/src/endpoint-tools.json',
     ]);
   });
 
@@ -156,7 +164,7 @@ describe('McpServerWriterService', () => {
       name: '@acme/$&-mcp',
       bin: { 'mcp-server': 'dist/index.js' },
       // The docs search reads its index and READMEs from `src/` at run time.
-      files: ['dist', 'src/docs-index.json', 'src/readmes'],
+      files: ['dist', 'src/docs-index.json', 'src/endpoint-tools.json', 'src/readmes'],
       dependencies: { acme: 'link:../..' },
       optionalDependencies: { deno: '2.9.9' },
       // Its SDK is a link, so it is `publish/` that is published.

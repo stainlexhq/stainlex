@@ -207,6 +207,38 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(api.credentials).toEqual(['Bearer sk-secret-expired', 'Bearer sk-secret-jane']);
       });
 
+      it.each([
+        ['retrieve_accounts', { account_id: '1' }],
+        ['create_accounts', { name: 'Jane' }],
+      ])('is answered with 401 through the endpoint tool %s too', async (name, input) => {
+        const server = await startWithOAuth([publicUrl, '--tools=all']);
+        const body = toToolCall(name, input);
+        const answer = await sendToMcpServer(server, { headers: expired, body });
+
+        expect(answer.status).toBe(401);
+        expect(answer.headers['www-authenticate']).toContain('error="invalid_token"');
+        expect(api.credentials).toEqual(['Bearer sk-secret-expired']);
+        const jane = { authorization: 'Bearer sk-secret-jane' };
+        expect((await sendToMcpServer(server, { headers: jane, body })).body).toContain(
+          'owner:jane',
+        );
+      });
+
+      it('has no endpoint tool repeat a write that may have been carried out', async () => {
+        const { status, body } = await sendToMcpServer(
+          await startWithOAuth([publicUrl, '--tools=all']),
+          {
+            headers: { authorization: 'Bearer sk-secret-lapsing' },
+            body: toToolCall('create_accounts', { name: 'Jane' }),
+          },
+        );
+
+        expect(status).toBe(200);
+        expect(body).toContain('Sign in again before the next call');
+        expect(body).toContain('The API answered with status 401');
+        expect(api.credentials).toHaveLength(2);
+      });
+
       it('never has a call repeated that may have changed something', async () => {
         const { status, body } = await sendToMcpServer(await startWithOAuth(), {
           headers: { authorization: 'Bearer sk-secret-expiring' },
