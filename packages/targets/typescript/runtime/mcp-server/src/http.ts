@@ -310,7 +310,7 @@ async function answerMessage(
 ): Promise<void> {
   const { options, createServer, logger, query, runningCalls, sessionId } = context;
   const { caller, permissions } = admitCaller(request, context);
-  const tools = selectTools(options, query);
+  const { tools, toolFilters } = selectTools(options, query);
   const message = await readMessage(request);
   const toCallKey = (requestId: unknown): CallKey => ({ caller: caller.identity, sessionId, requestId });
   const cancellation = CancelledNotificationSchema.safeParse(message);
@@ -325,6 +325,7 @@ async function answerMessage(
   const tokenWatch = watchToken(request, response, { ...context, caller, closeServer });
   const server = await createServer({
     tools,
+    toolFilters,
     permissions,
     callerOptions: caller.options,
     caller: caller.identity,
@@ -410,17 +411,17 @@ function watchToken(
 }
 
 /** Applies the query of a request, which can only take tools away. */
-function selectTools(options: ServerOptions, query: URLSearchParams): ServerOptions['tools'] {
-  let tools: ServerOptions['tools'];
+function selectTools(options: ServerOptions, query: URLSearchParams): ServerOptions {
+  let selected: ServerOptions;
   try {
-    ({ tools } = applyQueryOptions(options, query));
+    selected = applyQueryOptions(options, query);
   } catch (error) {
     throw new HttpRefusal(400, error instanceof Error ? error.message : 'The query cannot be read.');
   }
-  if (tools.length === 0) {
+  if (selected.tools.length === 0) {
     throw new HttpRefusal(400, 'The query leaves no tool of this server. Change tools or no_tools.');
   }
-  return tools;
+  return selected;
 }
 
 /** Names variables for the log. A caller chose the names, so only what looks like one is written, and not many. */

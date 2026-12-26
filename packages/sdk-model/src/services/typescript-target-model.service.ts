@@ -1,10 +1,12 @@
-import type {
-  IMcpCodeExecPermissionsConfig,
-  IMcpOAuthAuthorizationFlowConfig,
-  IMcpOAuthResourceMetadataConfig,
-  IMcpServerConfig,
-  IMcpServerPublishConfig,
-  IStainlessConfig,
+import {
+  type IMcpCodeExecPermissionsConfig,
+  type IMcpOAuthAuthorizationFlowConfig,
+  type IMcpOAuthResourceMetadataConfig,
+  type IMcpServerConfig,
+  type IMcpServerPublishConfig,
+  type IStainlessConfig,
+  resolveProductionRepo,
+  resolveRepositorySlug,
 } from '@stainlex/config';
 
 import { mcpServerPackageDirectory } from '../constants/target-package-directory.constant.js';
@@ -50,6 +52,9 @@ export class TypeScriptTargetModelService {
       packageName: typescript.package_name,
       // The schema requires package_name of an enabled target, so the fallback is never read.
       mcpServer: this.buildMcpServer(typescript.options?.mcp_server, typescript.package_name ?? ''),
+      repositorySlug: resolveRepositorySlug(
+        resolveProductionRepo(typescript.production_repo, config.organization.github_org),
+      ),
     };
   }
 

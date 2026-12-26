@@ -243,6 +243,12 @@ export async function startMcpFakeApi(): Promise<IMcpFakeApi> {
       response.writeHead(401).end('{"message":"expired"}');
       return;
     }
+    if (owner === 'lapsing') {
+      // The first request may have taken effect; the token is refused only for the next one.
+      response.setHeader('retry-after-ms', '1');
+      response.writeHead(credentials.length === 1 ? 503 : 401).end('{"message":"expired"}');
+      return;
+    }
     response.end(JSON.stringify({ id: '1', name: `owner:${owner}` }));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
