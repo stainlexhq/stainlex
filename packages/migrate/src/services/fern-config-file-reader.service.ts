@@ -7,7 +7,7 @@ import {
 } from '@stainlex/config';
 import type { IParsedYaml } from '@stainlex/source-positions';
 
-import { unsupportedSpecKeys } from '../constants/fern-project.constant.js';
+import { cliDistributionKey, unsupportedSpecKeys } from '../constants/fern-project.constant.js';
 import type { IFernConfigJson } from '../interfaces/i-fern-config-json.js';
 import type { IFernGenerator } from '../interfaces/i-fern-generator.js';
 import type { IFernGeneratorsFile } from '../interfaces/i-fern-generators-file.js';
@@ -179,6 +179,7 @@ export class FernConfigFileReaderService {
       delivery: this.text(output, 'delivery'),
       path: this.text(output, 'path'),
       githubRepository: this.text(this.object(output.github), 'repository'),
+      distribution: this.object(output[cliDistributionKey]),
     };
   }
 
@@ -193,6 +194,8 @@ export class FernConfigFileReaderService {
       {
         language,
         packageName: this.text(this.object(target.package), 'packageName'),
+        package: this.object(target.package),
+        generatorVersion: this.text(target, 'generatorVersion'),
         generation: this.object(target.generation),
         output: target.output === undefined ? null : this.toSdkConfigOutput(target.output),
         line,

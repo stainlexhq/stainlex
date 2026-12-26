@@ -141,6 +141,14 @@ Steps 1170-1180 above are the history of 0.1 and stay as written. From 0.1.3 on,
 7. **Hotfix.** Branch `hotfix/<name>` from `main`, open a PR into `main`, then go to step 4. The back-merge PR of
    step 6 brings it into `develop` automatically; merge it into any open `release/*` branch by hand.
 
+**Before step 2, on every minor release (M20 task 1561, 2026-12-26): bump the docs site's packages.** The versions a
+generated docs site installs are pinned in one place, `docsSiteDependencies`
+(`packages/targets/docs/src/constants/docs-site-dependencies.constant.ts`). On `develop`, move Starlight to its latest minor
+that is at least seven days old, and Astro and the other packages to versions that fit it. Then regenerate
+`tools/seeds/docs-site-pnpm-lock.yaml` as that file's comment says, raise `minimumStarlightVersion` in
+`runtime/lib/preconditions.ts` to match, and run the docs e2e specs (`m20-docs-*`). Users see the new versions as
+`Docs/DependencyOutdated`.
+
 A dry run or a rehearsal is still `gh workflow run Release --ref v<version> -f version=<version>` on an existing tag,
 with `dry-run` ticked (and `rehearse` for the image rehearsal).
 

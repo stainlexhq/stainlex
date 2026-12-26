@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { createDocsModule } from '@stainlex/target-docs';
@@ -9,6 +11,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ITargetBuildInputs } from '../interfaces/i-target-build-inputs.js';
 import { buildAcmeTargetInputs } from './acme-model.spec-support.js';
 import { buildDocsSite } from './docs-target.spec-support.js';
+
+/** The guard of generated output: M8 task 726's one list of hosted identifiers. */
+const hostedIdentifierChecker = fileURLToPath(
+  new URL('../../../../tools/check-no-hosted-stainless.mjs', import.meta.url),
+);
 
 /** The docs target through the real build wiring, with no SDK target enabled (M20 task 1552). */
 describe('the docs target alone', () => {
@@ -67,6 +74,21 @@ describe('the docs target alone', () => {
       docs: { languages: ['http'] },
       snippets: { 'http.curl': expect.any(Object) as object },
     });
+  });
+
+  it('names no @stainless package or hosted host in the whole site', async () => {
+    await buildDocsSite(inputs, sitePath, new DiagnosticCollector(diagnosticCatalogue));
+    const scan = (): number | null =>
+      spawnSync(process.execPath, [hostedIdentifierChecker, '--root', sitePath, '--sdk-output'])
+        .status;
+
+    expect(scan()).toBe(0);
+
+    // The control: the guard does read this folder. It reads this file as well, so the name is in two parts.
+    const hostedDocs = ['stldocs', 'app'].join('.');
+    writeFileSync(join(sitePath, 'src/content/docs/leak.md'), `https://acme.${hostedDocs}`);
+
+    expect(scan()).toBe(1);
   });
 
   it('writes sdk.json byte-identically for the same model', async () => {

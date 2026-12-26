@@ -86,6 +86,13 @@ endpoint page without writing them.
 
 **2026-12-25 (M8 task 721, D173, D174): acceptance 4 holds in SDKJSON.** A hand-written `x-stainless-snippets` entry replaces the generated `<language>.default` snippet verbatim, and each `x-stainless-examples` request adds a `custom:<name>` snippet (`CodeSnippetService`, `SdkJsonService`); `it('keeps x-stainless-snippets text verbatim')` and `it('adds a custom:<title> snippet and snippet response per example')` in `packages/sdk-json/src/services/sdk-json.acceptance.spec.ts`. No status change: the published-spec keys (`openapi.code_samples`) still wait on M20.
 
+**2026-12-26 (M20 tasks 1557 and 1561): honoured through `targets.openapi`.** `openapi.code_samples` and
+`openapi.code_sample_languages` change only the published spec, so the [OpenAPI target](f32-openapi-target.md) writes them, from
+the snippets of SDKJSON. Without that target, `Docs/OpenApiTargetMissing` says so; samples that are asked for and not
+written raise `Docs/CodeSamplesNotWritten`. For ReadMe the code goes to `x-readme.code-samples`, beside
+`samples-languages`, which holds names only. The target is a preview until task 1568: `build` does not run it, and both keys
+still raise `Config/NotYetHonoured`.
+
 **Depends on:** [F8](f08-openapi-extensions.md), [F21](f21-typescript.md), [F22](f22-python.md),
 [F23](f23-go.md), [F24](f24-java.md), [F25](f25-kotlin.md), [F26](f26-ruby.md), [F27](f27-php.md),
 [F28](f28-csharp.md), [F34](f34-readme-and-repo-scaffolding.md)

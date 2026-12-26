@@ -7,5 +7,6 @@ export const unwrittenOutcome: Omit<IInitOutcome, 'diagnostics' | 'isFailing'> =
   configPath: null,
   workspaceFilePath: null,
   existingConfigPath: null,
+  unnamedConfigPaths: [],
   import: null,
 };

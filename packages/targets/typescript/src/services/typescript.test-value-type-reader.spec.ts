@@ -37,6 +37,7 @@ const property = (wireName: string, isReadOnly: boolean): IPropertyModel => ({
   deprecation: null,
   excludedTargets: [],
   terraform: null,
+  defaultValue: null,
   cliDataAliases: [],
 });
 

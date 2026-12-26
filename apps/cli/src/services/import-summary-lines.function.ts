@@ -45,11 +45,12 @@ export function renderNextStepText(outcome: IInitOutcome): string {
 
 /** The next step itself. */
 function describeNextStep(outcome: IInitOutcome): string {
+  const { unnamedConfigPaths } = outcome;
   if (outcome.existingConfigPath !== null) {
-    return 'run `stainlex build`.';
+    return `run ${renderCommands('build', unnamedConfigPaths)}.`;
   }
   if (!outcome.isFailing) {
-    return 'review and commit these changes, then run `stainlex build`.';
+    return `review and commit these changes, then run ${renderCommands('build', unnamedConfigPaths)}.`;
   }
   const { configPath } = outcome;
   if (outcome.import?.source === ImportSource.stainless && !outcome.import.isSourceRetired) {
@@ -57,7 +58,21 @@ function describeNextStep(outcome: IInitOutcome): string {
   }
   return configPath === null
     ? 'fix the Errors above, then run `stainlex init` again.'
-    : `fix the Errors in ${configPath}, then run \`stainlex lint\`.`;
+    : `fix the Errors in ${configPath}, then run ${renderCommands('lint', unnamedConfigPaths)}.`;
+}
+
+/**
+ * A command as the user types it: once with nothing to name, else once per config discovery does not
+ * find by itself.
+ *
+ * @param command - the subcommand.
+ * @param configPaths - the configs to name.
+ * @returns the command, or the commands joined with "and", each in backticks.
+ */
+function renderCommands(command: string, configPaths: readonly string[]): string {
+  return configPaths.length === 0
+    ? `\`stainlex ${command}\``
+    : configPaths.map((path) => `\`stainlex --config ${path} ${command}\``).join(' and ');
 }
 
 /**

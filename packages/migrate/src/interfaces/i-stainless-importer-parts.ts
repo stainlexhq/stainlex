@@ -1,3 +1,5 @@
+import type { StainlessFileScanService } from '@stainlex/config';
+
 import type { StainlessConfigDerivationService } from '../services/stainless-config-derivation.service.js';
 import type { StainlessImportChecklistService } from '../services/stainless-import-checklist.service.js';
 import type { StainlessImportSourceService } from '../services/stainless-import-source.service.js';
@@ -7,6 +9,8 @@ import type { StainlessWorkspaceRewriteService } from '../services/stainless-wor
  * The collaborators of the Stainless importer (M19 design appendix §5.2).
  */
 export interface IStainlessImporterParts {
+  /** Finds the stainlex file a Stainless config was already moved to. */
+  stainlessFileScanService: StainlessFileScanService;
   /** Finds and reads the Stainless files. */
   stainlessImportSourceService: StainlessImportSourceService;
   /** Derives each config's stainlex name and text. */

@@ -1,6 +1,7 @@
 import type { CarriedExtensionService } from '../services/carried-extension.service.js';
 import type { DurationService } from '../services/duration.service.js';
 import type { EndpointShapeReportService } from '../services/endpoint-shape-report.service.js';
+import type { ErrorResponseService } from '../services/error-response.service.js';
 import type { MediaTypeChoiceService } from '../services/media-type-choice.service.js';
 import type { MethodParameterService } from '../services/method-parameter.service.js';
 import type { MethodTypeNamingService } from '../services/method-type-naming.service.js';
@@ -21,6 +22,8 @@ export interface IMethodMappingParts {
   methodParameterService: MethodParameterService;
   /** Types each method's response, unwrapping its envelope where the config asks (F6). */
   responseEnvelopeService: ResponseEnvelopeService;
+  /** Models the error responses each method's operation declares (F45). */
+  errorResponseService: ErrorResponseService;
   /** Names each method's params and response types, keeping every type name unique. */
   methodTypeNamingService: MethodTypeNamingService;
   /** Reads the operation's snippets, examples, request media types and naming overrides (F8). */

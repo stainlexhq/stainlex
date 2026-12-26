@@ -10,6 +10,7 @@ import {
   listMethodSections,
   resolveMethodHeading,
 } from '../../runtime/lib/method-page.js';
+import { printReferencePage } from '../../runtime/lib/markdown.js';
 import { locateModels } from '../../runtime/lib/model-locations.js';
 import { listOverviewSections } from '../../runtime/lib/overview-page.js';
 import { createPageLinker, listLanguageLinks } from '../../runtime/lib/page-links.js';
@@ -111,6 +112,84 @@ describe('resolveMethodHeading (M20 task 1549)', () => {
   });
 });
 
+describe('the errors of a method (M20 task 1573)', () => {
+  const errorMethod: IDocsMethod = {
+    ...createMethod,
+    errorResponses: [
+      { status: '404', description: 'No such pet.', declaration: '(error) /problem' },
+      { status: '418', description: null, declaration: null },
+      { status: '503', description: null, declaration: null },
+      { status: '5XX', description: null, declaration: null },
+      { status: 'default', description: null, declaration: null },
+    ],
+  };
+  const errorNames = { '404': 'NotFoundError', '5XX': 'InternalServerError', default: 'APIError' };
+  const buildErrorScope = (language: string): IReferenceScope => {
+    const scope = buildScope(language);
+    const metadata = {
+      typescript: { package_title: 'petstore', install: '', errorClassNames: errorNames },
+    };
+    const http = {
+      '(error) /problem': { typeText: 'Pet', modelPath: petPath, children: ['name'] },
+      name: { ident: 'name', typeText: 'string', constraints: { default: 'Rex', maxLength: 9 } },
+    };
+    return { ...scope, sdk: { ...sdk, metadata, decls: { ...sdk.decls, http } } };
+  };
+
+  it('names the class the SDK raises for each status, and shows the body', () => {
+    const page = buildMethodPage(errorMethod, buildErrorScope('typescript'));
+    expect(page.errors.map(({ status, className }) => [status, className])).toEqual([
+      ['404', 'NotFoundError'],
+      ['418', 'APIError'],
+      ['503', 'InternalServerError'],
+      ['5XX', 'InternalServerError'],
+      ['default', 'APIError'],
+    ]);
+    expect(page.errors[0]).toMatchObject({
+      description: 'No such pet.',
+      body: [{ typeText: 'Pet', typeHref: '/docs/api/typescript/resources/pets/#model-pet' }],
+    });
+    expect(page.errors[0]?.body[0]?.children[0]?.constraints).toEqual([
+      'default: Rex',
+      'maxLength: 9',
+    ]);
+    expect(listMethodSections(page).map(({ title }) => title)).toContain('Errors');
+  });
+
+  it('names no class on the HTTP page, and has no section without a declared error', () => {
+    const page = buildMethodPage(errorMethod, buildErrorScope('http'));
+    expect(page.errors.map(({ className }) => className)).toEqual(Array(5).fill(undefined));
+    const without = buildMethodPage(createMethod, buildErrorScope('http'));
+    expect(listMethodSections(without).map(({ title }) => title)).not.toContain('Errors');
+  });
+
+  it('prints them in the Markdown twin', () => {
+    const scope = buildErrorScope('typescript');
+    const resources = {
+      ...scope.sdk.resources,
+      pets: { ...pets, methods: { create: errorMethod } },
+    };
+    const route = buildReferenceRoutes(sdk, '/api').find(
+      ({ path }) => path === '/api/typescript/resources/pets/methods/create',
+    );
+    const text = route && printReferencePage(route, { ...scope, sdk: { ...scope.sdk, resources } });
+    expect(text).toContain(
+      [
+        '## Errors',
+        '',
+        '### 404 `NotFoundError`',
+        '',
+        'No such pet.',
+        '',
+        '- [`Pet`](/docs/api/typescript/resources/pets/#model-pet)',
+        '  - **`name`** `string`: Constraints: `default: Rex`, `maxLength: 9`',
+        '',
+        '### 418 `APIError`',
+      ].join('\n'),
+    );
+  });
+});
+
 describe('buildResourcePage (M20 task 1549)', () => {
   it('lists the methods, the sub-resources and the models with their fields', () => {
     const resource = findResource(sdk, ['pets']);
@@ -139,7 +218,11 @@ describe('buildResourcePage (M20 task 1549)', () => {
 
 describe('listOverviewSections (M20 task 1549)', () => {
   it('has an installation section only for a language with an install command', () => {
-    const install = { package_title: 'petstore', install: 'npm install petstore' };
+    const install = {
+      package_title: 'petstore',
+      install: 'npm install petstore',
+      errorClassNames: {},
+    };
     const titles = [install, { ...install, install: '' }, undefined].map((sdkPackage) =>
       listOverviewSections(sdkPackage).map(({ title }) => title),
     );

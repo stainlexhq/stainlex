@@ -8,7 +8,7 @@ paths:
       operationId: listAccounts
       parameters:
         - { name: after, in: query, schema: { type: string } }
-        - { name: page_size, in: query, description: How many to return., schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: page_size, in: query, description: How many to return., schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         '200':
           description: A page of accounts.

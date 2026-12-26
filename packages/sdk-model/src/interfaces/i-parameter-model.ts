@@ -77,8 +77,9 @@ export interface IParameterModel {
    */
   example: JsonValue | null;
   /**
-   * A path, query, header or cookie parameter's schema `default`, or `null` when it has none. A
-   * body parameter's is `null`: `x-stainless-useDefault` takes top-level parameters only.
+   * A path, query, header or cookie parameter's schema `default`, or a body field's
+   * ({@link IPropertyModel.defaultValue}); `null` when it has none, and for a body sent whole. It is sent only with
+   * {@link isDefaultSent}, which `x-stainless-useDefault` sets on top-level parameters only.
    */
   defaultValue: JsonValue | null;
   /**

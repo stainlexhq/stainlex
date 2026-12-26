@@ -2,7 +2,7 @@ import type { IOwnedTargetOutput } from './i-owned-target-output.js';
 
 /**
  * One target the build wrote: its lint and test steps passed, or it declares none, and its files
- * replaced its output path.
+ * replaced its output path. Under `writtenFailedTargets` its check failed after that.
  */
 export interface IWrittenTarget {
   /** The target name, for example `typescript`. */

@@ -207,6 +207,7 @@ export class PaginationSchemeService {
         description: typeof fragment.description === 'string' ? fragment.description : null,
         example: null,
         terraform: null,
+        defaultValue: null,
         cliDataAliases: [],
         deprecation: null,
         excludedTargets: [],

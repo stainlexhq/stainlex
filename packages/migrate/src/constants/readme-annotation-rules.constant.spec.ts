@@ -132,6 +132,29 @@ describe('readmeAnnotationRules', () => {
     ]);
   });
 
+  it('leaves the samples init converts to the conversion, and names no open ruling (review M1)', () => {
+    const { collector } = convert(
+      parseSpec(
+        [
+          'openapi: 3.0.3',
+          'info: { title: A, version: 1 }',
+          'paths:',
+          '  /pets:',
+          '    get:',
+          '      x-code-samples: [{ lang: python, source: sample }]',
+          '      x-readme: { code-samples: [{ language: curl, code: curl }] }',
+          '      responses: { "204": { description: ok } }',
+          '',
+        ].join('\n'),
+      ),
+    );
+
+    expect(collector.list()).toHaveLength(1);
+    expect(collector.list()[0]?.message).toContain('x-readme.code-samples');
+    expect(collector.list()[0]?.fix).toContain('x-stainless-snippets');
+    expect(collector.list()[0]?.fix).not.toContain('ruling');
+  });
+
   it('declares the code-sample keys on the rows that write them, and none on the rest', () => {
     const writers = readmeAnnotationRules.filter(({ configKeys }) => configKeys.length > 0);
 

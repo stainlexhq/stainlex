@@ -22,11 +22,18 @@ export const specGitRepositoryService = new GitRepositoryService(
   gitExecutable,
 );
 
+const stainlessFileScanService = new StainlessFileScanService();
+
 /** The Stainless importer, wired as `migrate.module.ts` wires it. */
 export const stainlessImporter = new StainlessConfigImporter({
-  stainlessImportSourceService: new StainlessImportSourceService(new StainlessFileScanService()),
+  stainlessFileScanService,
+  stainlessImportSourceService: new StainlessImportSourceService(
+    stainlessFileScanService,
+    specGitRepositoryService,
+  ),
   stainlessConfigDerivationService: new StainlessConfigDerivationService(
     new MigrationRewriteService(new YamlEditService()),
+    stainlessFileScanService,
   ),
   stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
   stainlessImportChecklistService: new StainlessImportChecklistService(specGitRepositoryService),

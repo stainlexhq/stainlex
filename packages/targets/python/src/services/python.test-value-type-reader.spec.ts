@@ -37,6 +37,7 @@ const property = (
   deprecation: null,
   excludedTargets,
   terraform: null,
+  defaultValue: null,
   cliDataAliases: [],
 });
 

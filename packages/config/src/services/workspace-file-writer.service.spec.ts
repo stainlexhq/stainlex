@@ -219,6 +219,15 @@ describe('WorkspaceFileWriterService', () => {
     expect(existsSync(join(root, '.stainlex'))).toBe(false);
   });
 
+  it('says where a named Stainless config went after init moved it, and writes nothing', () => {
+    const root = createTree({ 'api/stainlex.yml': '' });
+
+    expect(() =>
+      workspaceFileWriterService.write(requestFor(root, { configPath: 'api/stainless.yml' })),
+    ).toThrow('Pass `--config api/stainlex.yml`');
+    expect(existsSync(join(root, writtenFile))).toBe(false);
+  });
+
   it('refuses a named spec that does not exist with specFileNotFound, and writes nothing', () => {
     const root = createTree({ 'stainless.yml': '' });
     let thrown: unknown;

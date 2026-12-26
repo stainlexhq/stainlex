@@ -9,6 +9,7 @@ import {
 } from '@stainlex/diagnostics';
 import {
   type IImportPipelineRequest,
+  type IImportPlan,
   type IMigrationClassification,
   type IMigrationInputs,
   type IMigrationReport,
@@ -135,7 +136,7 @@ export class MigrateCommandService {
     run: IImportRun,
   ): IBuildRequest | null {
     const lintRequest: IBuildRequest = {
-      ...(run.applied === null ? request : this.dropMovedOverride(request, directory)),
+      ...(run.applied === null ? request : this.followMovedConfig(request, directory, run.plan)),
       failOn: FailOnThreshold.error,
       isTestStepSkipped: false,
       isIntegrating: false,
@@ -158,17 +159,27 @@ export class MigrateCommandService {
   }
 
   /**
-   * Drops a `--config` naming a Stainless file the import has just moved, so discovery finds the file
-   * under its new name.
+   * Follows a config the import has just moved to its new name: a `--config` naming it is dropped
+   * where discovery finds the file, and names the new file where discovery does not.
    *
    * @param request - the `migrate` request.
    * @param directory - the start directory, absolute.
+   * @param plan - the applied plan.
    * @returns the request to read the sources with.
    */
-  private dropMovedOverride(request: IMigrateRequest, directory: string): IMigrateRequest {
-    const { configOverride } = request;
-    const isMoved = configOverride !== null && !existsSync(resolve(directory, configOverride));
-    return isMoved ? { ...request, configOverride: null } : request;
+  private followMovedConfig(
+    request: IMigrateRequest,
+    directory: string,
+    plan: IImportPlan,
+  ): IMigrateRequest {
+    const configPath =
+      request.configOverride === null ? null : resolve(directory, request.configOverride);
+    if (configPath !== null && existsSync(configPath)) {
+      return request;
+    }
+    const isDiscovered = (plan.unnamedConfigPaths ?? []).length === 0;
+    const moved = plan.fileChanges.find(({ path }) => path === configPath)?.destination;
+    return { ...request, configOverride: isDiscovered ? null : (moved ?? plan.configPath) };
   }
 
   /**
@@ -187,7 +198,11 @@ export class MigrateCommandService {
   ): Promise<IImportRun | null> {
     const pipelineRequest: IImportPipelineRequest = {
       startDirectory: directory,
-      from: request.from,
+      ...this.parts.stainlessProjectService.resolveNamedProject(
+        directory,
+        request.configOverride,
+        request.from,
+      ),
       apiName: request.apiName,
       targets: request.targets,
       org: request.org,

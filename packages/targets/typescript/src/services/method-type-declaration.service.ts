@@ -3,13 +3,11 @@ import {
   type IMethodModel,
   type IModelTypeReference,
   type IParameterModel,
-  type IPrimitiveTypeReference,
   type IPropertyModel,
   isParameterRequiredInSignature,
   isParamsField,
   type IUnionTypeReference,
   ParameterLocation,
-  PrimitiveKind,
   ResponseKind,
   type TypeReference,
   TypeReferenceKind,
@@ -22,6 +20,7 @@ import {
 } from '../constants/params-argument.constant.js';
 import { paramDocPrefixByLocation } from '../constants/params-argument-names.constant.js';
 import {
+  discriminatorType,
   findWrittenDiscriminator,
   findWrittenStreaming,
   resolveSplitParamsBase,
@@ -39,16 +38,6 @@ export const streamedResponseKinds: readonly ResponseKind[] = [
   ResponseKind.sse,
   ResponseKind.jsonl,
 ];
-
-/** The type of a dual-mode method's discriminator in `<Base>Base` (F14, AN-M2b 10). */
-const discriminatorType: IPrimitiveTypeReference = {
-  kind: TypeReferenceKind.primitive,
-  primitive: PrimitiveKind.boolean,
-  format: null,
-  constraints: null,
-  isNullable: false,
-  isRecursionCut: false,
-};
 
 /**
  * Declares one method's own types (F6, F7, F14): its response type with an inferred name, its stream
@@ -312,6 +301,7 @@ export class MethodTypeDeclarationService {
       deprecation: parameter.deprecation,
       excludedTargets: parameter.excludedTargets,
       terraform: null,
+      defaultValue: null,
       cliDataAliases: [],
     }));
   }

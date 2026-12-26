@@ -119,6 +119,12 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       },
       group('release'),
       { path: 'release status', effect: CommandEffect.read, optionEffects: [] },
+      {
+        path: 'docs',
+        effect: CommandEffect.unservable,
+        unservedReason: runsUntilStopped,
+        optionEffects: [],
+      },
     ],
   },
   {

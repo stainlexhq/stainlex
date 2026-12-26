@@ -102,6 +102,7 @@ class RecordingCore {
     configPath: 'stainlex.yml',
     workspaceFilePath: '.stainless/workspace.json',
     existingConfigPath: null,
+    unnamedConfigPaths: [],
     import: null,
   };
 

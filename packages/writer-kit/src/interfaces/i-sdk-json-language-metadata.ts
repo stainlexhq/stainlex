@@ -12,4 +12,9 @@ export interface ISdkJsonLanguageMetadata {
   version: string;
   /** The command that installs the package, as the target's README writes it; `''` when it has none. */
   install: string;
+  /**
+   * The class the SDK raises for an error response, by status (`ILanguageProfile.errorClassNames`); `{}` when the target
+   * names none. Stainlex's own field.
+   */
+  errorClassNames: Readonly<Record<string, string>>;
 }

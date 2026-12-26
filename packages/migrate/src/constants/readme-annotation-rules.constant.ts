@@ -145,9 +145,9 @@ function convertOperationReadmeExtension(
   if (sampleNames.length > 0) {
     reportPartialMapping(
       collector,
-      `${pointer} sets x-readme.${sampleNames.join(', x-readme.')} for one operation: the hand-written samples stay in the spec and stainlex writes its own beside them, and one operation's languages are not a global setting.`,
-      'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
-      `${readmeReference}; UNCONFIRMED merge order (m8 challenge item 5).`,
+      `${pointer} sets x-readme.${sampleNames.join(', x-readme.')} for one operation, which only ReadMe reads: stainlex writes its own snippets there, in the languages of the SDKs you build.`,
+      'To print a hand-written sample instead, set it as x-stainless-snippets on the operation.',
+      readmeReference,
     );
   }
   const docsOnly = names.filter((name) => !operationSampleSettings.includes(name));
@@ -222,18 +222,18 @@ export const readmeAnnotationRules: readonly IAnnotationRule[] = [
     configKeys: [],
     convert: convertOperationReadmeExtension,
   },
-  ...['x-code-samples', 'x-samples-languages'].map((name): IAnnotationRule => ({
-    extensionName: name,
+  {
+    extensionName: 'x-samples-languages',
     placement: AnnotationPlacement.operation,
     configKeys: [],
     convert: (_value, pointer, collector): readonly IConfigFragment[] => {
       reportPartialMapping(
         collector,
-        `${pointer} sets ${name} for one operation: the hand-written samples stay in the spec and stainlex writes its own beside them.`,
-        'Check the published spec; whether hand-written samples feed generated snippets is an open maintainer ruling.',
-        `${readmeReference}; UNCONFIRMED merge order (m8 challenge item 5).`,
+        `${pointer} sets x-samples-languages for one operation, and stainlex writes a snippet in every language of the SDKs you build.`,
+        'Nothing to do if only your docs platform reads it: it stays in the spec.',
+        readmeReference,
       );
       return [];
     },
-  })),
+  },
 ];

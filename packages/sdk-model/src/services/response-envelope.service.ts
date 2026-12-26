@@ -2,6 +2,7 @@ import type { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 import type { IOpenApiSchema, OpenApiSchemaNode, SpecPointerService } from '@stainlex/openapi';
 
+import { toQuietSchemaContext } from '../constants/quiet-schema-context.constant.js';
 import { isObjectSchema } from '../constants/schema-shape.constant.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import { PrimitiveKind } from '../enums/primitive-kind.enum.js';
@@ -17,6 +18,7 @@ import type { TypeReferenceService } from './type-reference.service.js';
 /** A response returned as it is, before its type is set. */
 const responseAsItIs: IResponseEnvelopeOutcome = {
   responseType: null,
+  responseEnvelopeType: null,
   responseEnvelopeProperty: null,
   isResponseEnvelopePropertyRequired: false,
   isResponseSchemaComponent: false,
@@ -136,6 +138,11 @@ export class ResponseEnvelopeService {
       ]),
       isResponseSchemaComponent:
         typeof propertySchema === 'object' && propertySchema.$ref !== undefined,
+      responseEnvelopeType: this.typeReferenceService.buildTypeReference(
+        schema,
+        toQuietSchemaContext(responseContext),
+        location,
+      ),
       responseEnvelopeProperty: property,
       isResponseEnvelopePropertyRequired: parts.some(
         (part) => part.schema.required?.includes(property) === true,

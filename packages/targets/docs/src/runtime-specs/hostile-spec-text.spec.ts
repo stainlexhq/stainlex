@@ -5,7 +5,10 @@ import { buildLlmsTxt } from '../../runtime/lib/llms.js';
 import { printReferencePage } from '../../runtime/lib/markdown.js';
 import { toInlineText } from '../../runtime/lib/markdown-text.js';
 import { buildReferenceRoutes } from '../../runtime/lib/routes.js';
-import { buildPetstoreSdkJson } from '../test-support/docs-sdk-json.spec-support.js';
+import {
+  buildPetstoreSdkJson,
+  buildTwinScope,
+} from '../test-support/docs-sdk-json.spec-support.js';
 
 const hostileTitle = 'Create](javascript:alert(1)) [x';
 const hostileSummary =
@@ -43,14 +46,13 @@ function buildHostileSdkJson(): IDocsSdkJson {
 
 const sdk = buildHostileSdkJson();
 const routes = buildReferenceRoutes(sdk, '/api');
-const toHref = (path: string): string => `/docs${path}/index.md`;
 
 function print(path: string): string {
   const route = routes.find((candidate) => candidate.path === path);
   if (route === undefined) {
     throw new Error(`no route ${path}`);
   }
-  return printReferencePage(sdk, route, '/api', toHref);
+  return printReferencePage(route, buildTwinScope(sdk, route.language));
 }
 
 /** Says whether a text holds a control character other than a tab or a line feed. */
@@ -174,7 +176,7 @@ describe('honest but untidy spec text', () => {
     if (route === undefined) {
       throw new Error('no route');
     }
-    const text = printReferencePage(untidy, route, '/api', toHref);
+    const text = printReferencePage(route, buildTwinScope(untidy, route.language));
     expect(linesOutsideFences(text).filter((line) => line.startsWith('## '))).toEqual([
       '## Signature',
       '## Example',

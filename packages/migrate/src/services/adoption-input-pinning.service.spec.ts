@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { DiagnosticCollector, diagnosticCatalogue, type IDiagnostic } from '@stainlex/diagnostics';
+import { StainlessFileScanService } from '@stainlex/config';
 import { GitRepositoryService } from '@stainlex/repo';
 import { YamlEditService } from '@stainlex/source-positions';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -33,6 +34,7 @@ const layoutService = new AdoptionLayoutService({ gitRepositoryService });
 const datePairingService = new AdoptionDatePairingService({ gitRepositoryService });
 const stainlessConfigDerivationService = new StainlessConfigDerivationService(
   new MigrationRewriteService(new YamlEditService()),
+  new StainlessFileScanService(),
 );
 const service = new AdoptionInputPinningService({
   adoptionDatePairingService: datePairingService,

@@ -2,15 +2,13 @@
 import { Code } from '@astrojs/starlight/components';
 
 import type { IReferenceResponse } from '../interfaces/i-reference-snippet.js';
+import { isJsonMediaType } from '../lib/markdown-text.js';
 
 interface Props {
   readonly responses: readonly IReferenceResponse[];
 }
 
 const { responses } = Astro.props;
-
-/** Says whether a body is JSON, for the highlighter; any other body is shown as plain text. */
-const isJson = (contentType: string): boolean => /[/+]json\b/iu.test(contentType);
 ---
 
 {
@@ -20,7 +18,7 @@ const isJson = (contentType: string): boolean => /[/+]json\b/iu.test(contentType
       <p>
         Status <code>{status}</code>, <code>{contentType}</code>
       </p>
-      <Code code={content} lang={isJson(contentType) ? 'json' : 'plaintext'} frame="none" />
+      <Code code={content} lang={isJsonMediaType(contentType) ? 'json' : 'plaintext'} frame="none" />
     </>
   ))
 }

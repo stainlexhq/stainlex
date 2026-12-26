@@ -30,6 +30,9 @@ const arrayNames: readonly string[] = [
 /** The generics that map their first argument to their second. */
 const mapNames: readonly string[] = ['Dict', 'dict', 'Mapping'];
 
+/** A `typing` name the module imports under another, beside a nested class of its name (`toLibraryName`). */
+const renamedTypingPattern = /^(?:Typing)+(List|Dict|Iterable|Union|Optional)$/;
+
 /** The types an argument has only to say it was left out. */
 const omittedNames: readonly string[] = ['Omit', 'NotGiven'];
 
@@ -74,9 +77,10 @@ export class PythonTypeReaderService {
   /** Reads a generic: `Literal`'s arguments are values, any other's are types. */
   private readGeneric(
     text: string,
-    name: string,
+    writtenName: string,
     typeArguments: readonly string[],
   ): IGeneratedType {
+    const name = writtenName.replace(renamedTypingPattern, '$1');
     const isLiteral = name === 'Literal';
     const parts = isLiteral ? typeArguments.map(readLiteral) : this.readTypes(typeArguments);
     return { kind: toGenericKind(name), text, name, literal: null, parts, members: [] };

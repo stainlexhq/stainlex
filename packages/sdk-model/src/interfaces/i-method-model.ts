@@ -3,6 +3,7 @@ import type { RequestEncoding } from '../enums/request-encoding.enum.js';
 import type { ResponseKind } from '../enums/response-kind.enum.js';
 import type { ICodeSnippetModel } from './i-code-snippet-model.js';
 import type { IDeprecationModel } from './i-deprecation-model.js';
+import type { IErrorResponseModel } from './i-error-response-model.js';
 import type { IMcpExposureModel } from './i-mcp-exposure-model.js';
 import type { IMediaTypeModel } from './i-media-type-model.js';
 import type { IMethodCliModel } from './i-method-cli-model.js';
@@ -137,6 +138,12 @@ export interface IMethodModel {
    */
   responseType: TypeReference | null;
   /**
+   * The type of the whole success response, when the method returns one property of it
+   * ({@link responseEnvelopeProperty}); `null` when {@link responseType} is the response as the server
+   * sends it. No SDK writes it: it is what the documentation of the HTTP API shows (F45, M20 task 1572).
+   */
+  responseEnvelopeType: TypeReference | null;
+  /**
    * The property of the success response's envelope the method returns in place of the envelope
    * (`unwrap_response`, `settings.unwrap_response_fields`), or `null` when it returns the response
    * as it is.
@@ -255,6 +262,12 @@ export interface IMethodModel {
    * tell an operation no mock answers with success (only errors, or a `101` upgrade; T16).
    */
   responseStatuses: readonly string[];
+  /**
+   * The error responses the operation declares, in spec order: its `4xx` and `5xx` statuses and, beside a success,
+   * `default`; empty when it declares none. For the documentation only (F45, M20 task 1573): an SDK raises its own
+   * error class for the status.
+   */
+  errorResponses: readonly IErrorResponseModel[];
   /**
    * The alternatives of the operation's effective security, each the schemes (with their scopes) it
    * requires together (an AND set): the operation's own `security`, else the config's root

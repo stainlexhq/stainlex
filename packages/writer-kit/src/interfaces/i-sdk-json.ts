@@ -32,7 +32,7 @@ export interface ISdkJson {
   metadata: Readonly<Record<string, ISdkJsonLanguageMetadata>>;
   /** Per language: the README the target writes. */
   readme: Readonly<Record<string, string>>;
-  /** Per language, per `stainlessPath`; `{}` for a language whose profile has no declaration writer. */
+  /** Per language and for `http`, per path; `{}` for a language whose profile has no declaration writer. */
   decls: Readonly<Record<string, Readonly<Record<string, ISdkJsonDeclaration>>>>;
   /** Per snippet key (`<language>.default`, `http.curl`, `http.powershell`), per `stainlessPath` (E-17). */
   snippets: Readonly<Record<string, Readonly<Record<string, ISdkJsonSnippetSet>>>>;

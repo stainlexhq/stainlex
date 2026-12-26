@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IOutputFile,
+  type IProjectCheck,
   type ITargetCheckCommand,
   type ITargetInspection,
   type ITargetWriter,
@@ -20,7 +21,7 @@ import type { IDocsWriterParts } from '../interfaces/i-docs-writer-parts.js';
  *   (ruling ON-22).
  * - It reads every enabled language's snippets and declarations from SDKJSON, never another target
  *   (D221), so it always asks core for SDKJSON.
- * - Its check commands come with task 1553; until then the site is written and not checked.
+ * - What its check runs depends on the user's site, so it has a `projectCheck` and no check commands.
  */
 export class DocsWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.target} */
@@ -29,8 +30,11 @@ export class DocsWriter implements ITargetWriter {
   /** {@inheritDoc ITargetWriter.releaseState} */
   readonly releaseState = TargetReleaseState.preview;
 
-  /** {@inheritDoc ITargetWriter.checkCommands} None until task 1553. */
+  /** {@inheritDoc ITargetWriter.checkCommands} None: `projectCheck` runs what the site needs. */
   readonly checkCommands: readonly ITargetCheckCommand[] = [];
+
+  /** {@inheritDoc ITargetWriter.projectCheck} Installs and builds the site, then checks its pages. */
+  readonly projectCheck: IProjectCheck;
 
   /** {@inheritDoc ITargetWriter.ownedPaths} Only `src/stainlex/`: the rest of the site is the user's. */
   readonly ownedPaths: readonly string[] = [docsOwnedPath];
@@ -38,7 +42,9 @@ export class DocsWriter implements ITargetWriter {
   /**
    * @param parts - the services that build the site's files.
    */
-  constructor(private readonly parts: IDocsWriterParts) {}
+  constructor(private readonly parts: IDocsWriterParts) {
+    this.projectCheck = parts.docsSiteCheckService;
+  }
 
   /**
    * {@inheritDoc ITargetWriter.isSdkJsonNeeded}

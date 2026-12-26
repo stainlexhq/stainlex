@@ -72,11 +72,12 @@ export class ImportPipelineService {
     collector: DiagnosticCollector,
   ): Promise<IImportPipelinePlan | null> {
     const startDirectory = resolve(request.startDirectory);
+    const projectDirectory = resolve(request.projectDirectory ?? startDirectory);
     const match = this.parts.importDetectionService.detect(
       {
-        startDirectory,
+        startDirectory: projectDirectory,
         from: request.from,
-        isStainlexConfigPresent: this.findStainlexConfig(startDirectory) !== null,
+        isStainlexConfigPresent: this.findStainlexConfig(projectDirectory) !== null,
       },
       collector,
     );
@@ -92,7 +93,7 @@ export class ImportPipelineService {
       importer?.isConfigComplete === false
         ? await this.mergeOverGuess(planned, collector)
         : planned;
-    this.assertDiscoverable(startDirectory, plan);
+    this.assertDiscoverable(projectDirectory, plan);
     const completed = this.completeTargets(match, plan, collector);
     return { match, plan: await this.convertCodeSamples(match, completed, collector) };
   }
@@ -119,6 +120,17 @@ export class ImportPipelineService {
    */
   listWrites(plan: IImportPlan): readonly IPlannedFileWrite[] {
     return this.parts.importPlanApplyService.listWrites(plan);
+  }
+
+  /**
+   * Finds the Stainless configs git tracks in the folders below a directory. With one there, the
+   * project already has a config, so `init` must not guess a new one.
+   *
+   * @param startDirectory - the start directory, absolute.
+   * @returns the configs, relative to it and POSIX; empty when there is none.
+   */
+  findStainlessConfigsBelow(startDirectory: string): Promise<readonly string[]> {
+    return this.parts.stainlessImportSourceService.findConfigsBelow(startDirectory);
   }
 
   /**

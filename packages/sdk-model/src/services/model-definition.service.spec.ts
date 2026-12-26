@@ -211,6 +211,7 @@ const accountAliasDefinition: IModelDefinition = {
       example: null,
       deprecation: null,
       terraform: null,
+      defaultValue: null,
       cliDataAliases: [],
       isReadOnly: false,
       isWriteOnly: false,

@@ -49,7 +49,7 @@ Options:
   -h, --help      display help for command
 
 Commands:
-  init [options]  Write .stainless/workspace.json in the current directory;
+  init [options]  Write .stainlex/workspace.json in the current directory;
                   never overwrites.
 …
 ```

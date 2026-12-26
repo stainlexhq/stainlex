@@ -1,8 +1,12 @@
 import { createBootstrapModule, type IBootstrapModule } from '@stainlex/bootstrap';
+import { StainlessFileScanService } from '@stainlex/config';
 import {
   createImportPipelineService,
   createImportTargetCompletionService,
   createReadmeSettingsConfigService,
+  type ImportPipelineService,
+  type ImportTargetCompletionService,
+  type ISdkNameRules,
   PosixUndoShell,
   PowershellUndoShell,
   SpecCodeSamplesService,
@@ -10,10 +14,11 @@ import {
 import { GitRepositoryService } from '@stainlex/repo';
 import type { ISdkModelModule } from '@stainlex/sdk-model';
 import { YamlEditService, type YamlSourceService } from '@stainlex/source-positions';
-import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
+import { type ISdkTargetWriter, isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
+import type { IImportServices } from './interfaces/i-import-services.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IWriterCheckWiring } from './interfaces/i-writer-check-wiring.js';
@@ -23,6 +28,7 @@ import { EnvService } from './services/env.service.js';
 import { InitCommandService } from './services/init-command.service.js';
 import { InitImportService } from './services/init-import.service.js';
 import { InitOptionReportService } from './services/init-option-report.service.js';
+import { StainlessProjectService } from './services/stainless-project.service.js';
 
 /**
  * Binds the two setup entrances, `init` and `migrate` (with `adopt`), over one import pipeline (M19
@@ -56,6 +62,7 @@ export function createSetupMethods(
     sdkModelModule.modelNamingService,
   );
   const sdkWriters = shippedWriters.filter(isSdkTargetWriter);
+  const sdkNameRules = createSdkNameRules(sdkWriters);
   const importPipelineService = createImportPipelineService({
     configModule,
     gitRepositoryService: new GitRepositoryService(childProcessService, 'git'),
@@ -68,27 +75,72 @@ export function createSetupMethods(
       sdkWriters.every(({ languageProfile }) =>
         languageProfile.isClientOptionNameFree(optionName, schemeNames),
       ),
+    sdkNameRules,
   });
-  const initImportService = new InitImportService({
-    importPipelineService,
-    configModule,
-    diagnosticsModule: pipelineParts.diagnosticsModule,
-    buildService,
-    workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
-  });
+  const importServices = createImportServices(pipelineParts, buildService, importPipelineService);
   return {
     ...createInitMethod(options, shippedWriters, pipelineParts, [
       buildService,
       bootstrapModule,
-      initImportService,
-      yamlSourceService,
+      importServices,
+      createImportTargetCompletionService(yamlSourceService, sdkNameRules),
     ]),
     ...createMigrateMethod(pipelineParts, buildPipeline, [
       sdkModelModule,
       yamlSourceService,
       tools,
-      initImportService,
+      importServices,
     ]),
+  };
+}
+
+/**
+ * Builds the services both entrances import a project through.
+ *
+ * @param pipelineParts - the config and diagnostics modules and the path service.
+ * @param buildService - lints an imported config.
+ * @param importPipelineService - plans and applies an import.
+ * @returns the services.
+ */
+function createImportServices(
+  pipelineParts: IPipelineParts,
+  buildService: BuildService,
+  importPipelineService: ImportPipelineService,
+): IImportServices {
+  const stainlessProjectService = new StainlessProjectService(
+    new StainlessFileScanService(),
+    importPipelineService,
+  );
+  return {
+    stainlessProjectService,
+    initImportService: new InitImportService({
+      importPipelineService,
+      stainlessProjectService,
+      configModule: pipelineParts.configModule,
+      diagnosticsModule: pipelineParts.diagnosticsModule,
+      buildService,
+      workspaceRelativePathService: pipelineParts.workspaceRelativePathService,
+    }),
+  };
+}
+
+/**
+ * Combines the shipped writers' checks of a guessed name, so a guess works whichever targets the
+ * config enables, now or later.
+ *
+ * @param sdkWriters - the shipped SDK writers.
+ * @returns the rules.
+ */
+function createSdkNameRules(sdkWriters: readonly ISdkTargetWriter[]): ISdkNameRules {
+  return {
+    isClientNameWritable: (organizationName) =>
+      sdkWriters.every(({ languageProfile }) =>
+        languageProfile.isClientNameWritable(organizationName),
+      ),
+    isPackageNameWritable: (target, packageName) =>
+      sdkWriters
+        .filter((writer) => writer.target === target)
+        .every(({ languageProfile }) => languageProfile.isPackageNameWritable(packageName)),
   };
 }
 
@@ -99,19 +151,19 @@ export function createSetupMethods(
  * @param options - the front end's options: the assist providers `init` may ask (none by default).
  * @param writers - the shipped writers; `init` enables the ones `--target` names, else `initTargets`.
  * @param pipelineParts - the modules and services `init` shares with the rest of the pipeline.
- * @param initWiring - the build service, the bootstrap module, the import service `migrate` shares
- *   and the YAML parser.
+ * @param initWiring - the build service, the bootstrap module, the import services `migrate` shares
+ *   and the service that guesses the names nothing gives.
  * @returns the pipeline method.
  */
 function createInitMethod(
   options: ICoreOptions,
   writers: readonly ITargetWriter[],
   pipelineParts: IPipelineParts,
-  [buildService, bootstrapModule, initImportService, yamlSourceService]: readonly [
+  [buildService, bootstrapModule, importServices, importTargetCompletionService]: readonly [
     BuildService,
     IBootstrapModule,
-    InitImportService,
-    YamlSourceService,
+    IImportServices,
+    ImportTargetCompletionService,
   ],
 ): Pick<IStainlexCore, 'init'> {
   const { configModule, openapiModule, diagnosticsModule } = pipelineParts;
@@ -125,11 +177,11 @@ function createInitMethod(
       openapiModule.specPointerService,
       new YamlEditService(),
     ),
-    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    importTargetCompletionService,
     initOptionReportService: new InitOptionReportService(configModule, diagnosticsModule),
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     bootstrapModule,
-    initImportService,
+    ...importServices,
     writers,
     assistProviders: options.assistProviders ?? [],
   });

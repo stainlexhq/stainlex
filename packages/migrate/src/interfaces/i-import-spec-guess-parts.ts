@@ -1,4 +1,5 @@
 import type { IBootstrapModule } from '@stainlex/bootstrap';
+import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import type { SpecLoaderService } from '@stainlex/openapi';
 
 /**
@@ -19,4 +20,13 @@ export interface IImportSpecGuessParts {
    * @returns `true` when the name is free.
    */
   isClientOptionNameFree(optionName: string, schemeNames: readonly string[]): boolean;
+  /**
+   * Names the organization after the spec's title when the source names none
+   * (`ImportTargetCompletionService.guessOrganizationName`).
+   *
+   * @param title - the spec's `info.title`.
+   * @param collector - receives a Note when the title cannot be used as it is.
+   * @returns the name.
+   */
+  guessOrganizationName(title: string, collector: DiagnosticCollector): string;
 }

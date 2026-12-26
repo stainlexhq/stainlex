@@ -1,13 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, relative } from 'node:path';
 
-import {
-  stainlessConfigFileName,
-  stainlessPerProjectConfigSuffix,
-  stainlexConfigFileName,
-  stainlexPerProjectConfigSuffix,
-  toPosixPath,
-} from '@stainlex/config';
+import { type StainlessFileScanService, toPosixPath } from '@stainlex/config';
 import {
   type DiagnosticCollector,
   DiagnosticSeverity,
@@ -36,8 +30,12 @@ const lineFeedOnlyPattern = /(?:^|[^\r])\n/;
 export class StainlessConfigDerivationService {
   /**
    * @param migrationRewriteService - the node rename and the modeline rewrite.
+   * @param stainlessFileScanService - which names are Stainless names, and what each becomes.
    */
-  constructor(private readonly migrationRewriteService: MigrationRewriteService) {}
+  constructor(
+    private readonly migrationRewriteService: MigrationRewriteService,
+    private readonly stainlessFileScanService: StainlessFileScanService,
+  ) {}
 
   /**
    * Plans the rename and rewrite of every Stainless-named config among the paths.
@@ -55,14 +53,19 @@ export class StainlessConfigDerivationService {
     startDirectory: string,
     collector: DiagnosticCollector,
   ): IStainlessConfigMove[] {
-    const stainlessNamed = configPaths.filter((path) => this.isStainlessNamed(path));
+    const stainlessNamed = configPaths.filter((path) =>
+      this.stainlessFileScanService.isStainlessConfigName(path),
+    );
     return stainlessNamed.map((sourcePath) => {
       const sourceText = readFileSync(sourcePath, 'utf8');
       const isOnlyInDirectory =
         stainlessNamed.filter((path) => dirname(path) === dirname(sourcePath)).length === 1;
       return {
         sourcePath,
-        destinationPath: this.toDestination(sourcePath, isOnlyInDirectory),
+        destinationPath: this.stainlessFileScanService.toStainlexConfigPath(
+          sourcePath,
+          isOnlyInDirectory,
+        ),
         sourceText,
         text: this.deriveText(
           toPosixPath(relative(startDirectory, sourcePath)),
@@ -71,52 +74,6 @@ export class StainlessConfigDerivationService {
         ),
       };
     });
-  }
-
-  /**
-   * Finds the stainlex file an earlier, stopped import already moved a Stainless config to.
-   *
-   * @param sourcePath - the Stainless config, which is gone.
-   * @returns its stainlex name in the same directory (`stainlex.yml`, or `<name>.stainlex.yml` for a
-   *   per-project config) when that file exists; `null` otherwise, or for a name that is not a
-   *   Stainless name.
-   */
-  findImportedConfig(sourcePath: string): string | null {
-    if (!this.isStainlessNamed(sourcePath)) {
-      return null;
-    }
-    const candidates = [
-      this.toDestination(sourcePath, true),
-      this.toDestination(sourcePath, false),
-    ];
-    return candidates.find((path) => existsSync(path)) ?? null;
-  }
-
-  /**
-   * Tells whether a config has a Stainless name, which the import replaces.
-   *
-   * @param path - the config.
-   * @returns whether it is `stainless.yml` or a `<name>.stainless.yml`.
-   */
-  private isStainlessNamed(path: string): boolean {
-    const name = basename(path);
-    return name === stainlessConfigFileName || name.endsWith(stainlessPerProjectConfigSuffix);
-  }
-
-  /**
-   * Names a config's stainlex file.
-   *
-   * @param sourcePath - the Stainless config.
-   * @param isOnlyInDirectory - whether no other Stainless-named config shares its directory.
-   * @returns the destination, in the same directory.
-   */
-  private toDestination(sourcePath: string, isOnlyInDirectory: boolean): string {
-    const name = basename(sourcePath);
-    const isRenamedPerProject = name !== stainlessConfigFileName && !isOnlyInDirectory;
-    const stainlexName = isRenamedPerProject
-      ? `${name.slice(0, -stainlessPerProjectConfigSuffix.length)}${stainlexPerProjectConfigSuffix}`
-      : stainlexConfigFileName;
-    return join(dirname(sourcePath), stainlexName);
   }
 
   /**

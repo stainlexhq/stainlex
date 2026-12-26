@@ -179,6 +179,7 @@ export class WorkspaceFileWriterService {
    * The named config, or F2's fallback config file.
    *
    * @throws ConfigFileNotFoundException when the named config is not a file, or there is none.
+   * @throws ConfigFileMovedException when it is a Stainless config that `init` moved.
    */
   private resolveConfigPath(directory: string, configPath: string | null): string {
     if (configPath === null) {
@@ -186,6 +187,7 @@ export class WorkspaceFileWriterService {
     }
     const namedConfigPath = resolve(directory, configPath);
     if (!this.isFile(namedConfigPath)) {
+      this.workspaceDiscoveryService.assertOverrideNotMoved(namedConfigPath, configPath);
       throw new ConfigFileNotFoundException(toPosixPath(namedConfigPath));
     }
     return namedConfigPath;

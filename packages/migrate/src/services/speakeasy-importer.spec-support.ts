@@ -94,6 +94,7 @@ export function createSpeakeasyImporter(
       specLoaderService,
       bootstrapModule,
       isClientOptionNameFree: () => true,
+      guessOrganizationName: (title) => title,
     }),
     specAnnotationConversionService: new SpecAnnotationConversionService({
       annotatedNodeWalkService: new AnnotatedNodeWalkService(specPointerService),
@@ -201,6 +202,7 @@ export async function convertAnnotationFixture(name: string): Promise<ISpeakeasy
     specLoaderService,
     bootstrapModule,
     isClientOptionNameFree: (): boolean => true,
+    guessOrganizationName: (title: string): string => title,
   }).load(path, [], collector);
   if (spec === null) {
     throw new Error(`the fixture ${name} did not load`);

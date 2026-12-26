@@ -98,6 +98,27 @@ function toNodes(
 }
 
 /**
+ * Says in words what a row's type does not: whether it is required, optional, nullable or deprecated.
+ *
+ * @param node - the row.
+ * @param isInput - whether it is something a caller sends, where a required row is marked.
+ * @param isVariant - whether it is a union's variant, which is neither required nor optional.
+ * @returns the words.
+ */
+export function listNodeFlags(
+  node: IDeclarationNode,
+  isInput: boolean,
+  isVariant: boolean,
+): string[] {
+  return [
+    ...(isInput && !isVariant && !node.isOptional ? ['required'] : []),
+    ...(node.isOptional ? ['optional'] : []),
+    ...(node.isNullable ? ['nullable'] : []),
+    ...(node.isDeprecated ? ['deprecated'] : []),
+  ];
+}
+
+/**
  * Builds a parameter or response tree from the flat declarations of one language, in the order they list their
  * children, which is the SDKs' shared field order.
  *

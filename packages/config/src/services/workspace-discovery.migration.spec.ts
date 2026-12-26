@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
 import { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
+import { ConfigFileMovedException } from '../exceptions/config-file-moved.exception.js';
 import { ConfigFileNotFoundException } from '../exceptions/config-file-not-found.exception.js';
 import type { IWorkspace } from '../interfaces/i-workspace.js';
 
@@ -48,10 +49,13 @@ function discoverIn(
 }
 
 /** Runs a discovery that must stop, and returns what it recorded and threw. */
-function discoverUntilStopped(root: string): { thrown: unknown; diagnostics: IDiagnostic[] } {
+function discoverUntilStopped(
+  root: string,
+  configOverride: string | null = null,
+): { thrown: unknown; diagnostics: IDiagnostic[] } {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   try {
-    discoverIn(root, collector);
+    discoverIn(root, collector, configOverride);
   } catch (error) {
     return { thrown: error, diagnostics: [...collector.list()] };
   }
@@ -109,6 +113,8 @@ describe('WorkspaceDiscoveryService working-tree discovery (M19 design §2.2, §
     });
     expect(diagnostics[0]?.message).toContain('stainless.yml');
     expect(diagnostics[0]?.message).toContain('no stainlex.yml');
+    // `diff`, `preview` and `workspace status` print the message only, so it holds the command.
+    expect(diagnostics[0]?.message).toContain('Run `stainlex init`');
     expect(diagnostics[0]?.fix).toContain('Run `stainlex init`');
     expect(diagnostics[0]?.fix).toContain('--config stainless.yml');
     expect(diagnostics[0]?.fix).toContain('config_path');
@@ -185,6 +191,67 @@ describe('WorkspaceDiscoveryService working-tree discovery (M19 design §2.2, §
       severity: DiagnosticSeverity.warning,
     });
     expect(collector.list()[0]?.fix).toContain('Run `stainlex init`');
+  });
+
+  it.each([
+    ['api/stainless.yml', 'stainlex init --config api/stainless.yml'],
+    ['api/stainless/stainless.yml', 'stainlex init --config api/stainless/stainless.yml'],
+    ['stainless/stainless.yml', 'stainlex init'],
+    ['acme.stainless.yml', 'stainlex init'],
+  ])('names the command that moves --config %s, wherever the config sits', (config, command) => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    discoverIn(createProject({ [config]: '' }), collector, config);
+
+    const [diagnostic] = collector.list();
+    expect(diagnostic?.message).toContain(`Run \`${command}\``);
+    expect(diagnostic?.fix).toContain(`Run \`${command}\``);
+  });
+
+  it('names a plain init when the Stainless workspace file here points at the config', () => {
+    const root = createProject({
+      '.stainless/workspace.json': '{"stainless_config":"../api/stainless.yml"}',
+      'api/stainless.yml': '',
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    discoverIn(root, collector, 'api/stainless.yml');
+
+    expect(collector.list()[0]?.message).toContain('Run `stainlex init` ');
+  });
+
+  it.each([
+    ['stainless.yml', 'stainlex.yml', 'stainlex.yml'],
+    ['./api/stainless.yml', 'api/stainlex.yml', './api/stainlex.yml'],
+    ['openapi.stainless.yml', 'stainlex.yml', 'stainlex.yml'],
+    ['alpha.stainless.yml', 'alpha.stainlex.yml', 'alpha.stainlex.yml'],
+  ])('says where --config %s went, and warns of nothing', (named, moved, option) => {
+    const { thrown, diagnostics } = discoverUntilStopped(createProject({ [moved]: '' }), named);
+
+    expect(diagnostics).toEqual([]);
+    expect(thrown).toBeInstanceOf(ConfigFileMovedException);
+    expect((thrown as ConfigFileMovedException).message).toContain(`\`--config ${option}\``);
+    expect((thrown as ConfigFileMovedException).message).not.toContain('init');
+  });
+
+  it('says how to repoint a workspace file whose config moved', () => {
+    const { thrown, diagnostics } = discoverUntilStopped(
+      createProject({
+        '.stainlex/workspace.json': '{"stainless_config":"../api/stainless.yml"}',
+        'api/stainlex.yml': '',
+      }),
+    );
+
+    expect(diagnostics).toEqual([]);
+    expect((thrown as ConfigFileMovedException).message).toContain('`../api/stainlex.yml`');
+  });
+
+  it('does not say it read a --config stainless.yml that is not there', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    discoverIn(createProject({ 'openapi.yml': '' }), collector, 'stainless.yml');
+
+    expect(collector.list()).toEqual([]);
   });
 
   it('warns Migration/NotMigrated once for a workspace pointer at stainless.yml, and no leftover', () => {

@@ -11,6 +11,7 @@ import type { ITargetWriter } from '@stainlex/writer-kit';
 
 import type { BuildService } from '../services/build.service.js';
 import type { InitImportService } from '../services/init-import.service.js';
+import type { StainlessProjectService } from '../services/stainless-project.service.js';
 import type { InitOptionReportService } from '../services/init-option-report.service.js';
 
 /**
@@ -38,6 +39,8 @@ export interface IInitParts {
   specCodeSamplesService: SpecCodeSamplesService;
   /** Imports a detected source, and holds the config check and the findings merge (M19 design §3.1). */
   initImportService: InitImportService;
+  /** Finds a Stainless project outside the start directory. */
+  stainlessProjectService: StainlessProjectService;
   /** The registered writers: their targets are the ones `init` enables, and their profiles refuse the option names their clients use. */
   writers: readonly ITargetWriter[];
   /** The registered assist providers; none unless the front end registers one (D13). */

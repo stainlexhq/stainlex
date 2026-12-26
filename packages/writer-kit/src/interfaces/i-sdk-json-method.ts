@@ -1,3 +1,4 @@
+import type { ISdkJsonErrorResponse } from './i-sdk-json-error-response.js';
 import type { ISdkJsonSecurityRequirement } from './i-sdk-json-security-requirement.js';
 
 /**
@@ -35,4 +36,6 @@ export interface ISdkJsonMethod {
   deprecated: string | boolean;
   /** The schemes its security asks for, every alternative in order, each scheme once (U-7). */
   security: readonly ISdkJsonSecurityRequirement[];
+  /** The error responses it declares, in spec order; stainlex's own field. */
+  errorResponses: readonly ISdkJsonErrorResponse[];
 }

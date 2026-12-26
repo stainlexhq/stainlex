@@ -59,6 +59,7 @@ function property(wireName: string): IPropertyModel {
     deprecation: null,
     excludedTargets: [],
     terraform: null,
+    defaultValue: null,
     cliDataAliases: [],
     example: null,
   };

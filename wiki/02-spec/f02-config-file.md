@@ -24,11 +24,14 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
 **Must do**
 - **One config file: `stainlex.yml`** (D166, D180; it replaces "accept both filenames", D5).
   - Its format is `stainless.yml`'s, plus stainlex's own keys. A valid `stainless.yml` is a valid `stainlex.yml`.
-  - Stainless files with no `stainlex.yml` stop the run: Fatal `Migration/NotMigrated`, whose fix is `stainlex init`.
+  - Stainless files with no `stainlex.yml` stop the run: Fatal `Migration/NotMigrated`, whose message and fix name `stainlex init`.
   - A Stainless file beside `stainlex.yml` is the Error `Migration/LeftoverStainlessFile`. It is never read.
   - A path the user names (`--config`, `stainless_config`) is read whatever its name. A Stainless name raises
     `Migration/NotMigrated` at Warning. With `--config`, the project's Stainless workspace file is then read too, so
     a project that has not moved yet keeps building.
+  - The finding gives the command that moves the file: `stainlex init`, or `stainlex init --config <file>` for a config
+    `init` would not find from the current directory.
+  - A Stainless name whose file has moved is the error `configFileMoved` (exit `2`), which gives the new path.
   - YAML and JSON are both accepted.
 - **Discovery order** (first match wins). Each step is reported at Note level in verbose output:
   1. An explicit `--config` path.
@@ -47,7 +50,8 @@ belongs to [F13](f13-pagination.md). The full key → feature table is the
     current directory.
 - **A past revision may still be Stainless's.** The base side of `diff` and `preview` is read with the
   Stainless names as a fallback and no finding, because a revision from before the move holds nothing else. A
-  `--config` that names `stainlex.yml` finds the `stainless.yml` of that base.
+  `--config` that names `stainlex.yml` finds the `stainless.yml` of that base, else the one config the importer's
+  catalogue finds there. A revision with no config is `revisionConfigNotFound` (exit `2`).
 - **Validate the config against a published JSON schema**, and do it before any generation work starts.
   - The schema covers every documented `stainless.yml` key, plus stainlex additions marked as such.
   - Every violation is a `Config/*` diagnostic with the YAML line and column and the key path.

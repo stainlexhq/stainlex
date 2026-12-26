@@ -1,0 +1,31 @@
+---
+import type { IErrorEntry } from '../interfaces/i-reference-page.js';
+import DeclarationTree from './DeclarationTree.astro';
+import Description from './Description.astro';
+
+interface Props {
+  readonly errors: readonly IErrorEntry[];
+  /** The method they belong to. */
+  readonly owner: string;
+}
+
+const { errors, owner } = Astro.props;
+---
+
+{
+  errors.map(({ status, className, description, body }) => (
+    <>
+      <h3>
+        {status}
+        {className !== undefined && (
+          <>
+            {' '}
+            <code>{className}</code>
+          </>
+        )}
+      </h3>
+      {description !== undefined && <Description text={description} owner={owner} />}
+      {body.length > 0 && <DeclarationTree nodes={body} owner={owner} isInput={false} />}
+    </>
+  ))
+}

@@ -46,6 +46,8 @@ export interface IDocsLanguageMetadata {
   readonly package_title: string;
   /** The command that installs it; empty when there is none. */
   readonly install: string;
+  /** The class the SDK raises for an error response: by status code, `5XX` and `default`. */
+  readonly errorClassNames: Readonly<Record<string, string>>;
 }
 
 /** One resource, its methods, models and sub-resources. */
@@ -84,6 +86,18 @@ export interface IDocsMethod {
   readonly deprecated: string | boolean;
   /** The security schemes it asks for. */
   readonly security: readonly IDocsSecurityRequirement[];
+  /** The error responses it declares, in spec order. */
+  readonly errorResponses: readonly IDocsErrorResponse[];
+}
+
+/** One error response a method declares. */
+export interface IDocsErrorResponse {
+  /** The status as the spec has it: `404`, `4XX` or `default`. */
+  readonly status: string;
+  /** Its description, Markdown from the spec, or `null`. */
+  readonly description: string | null;
+  /** The path of its body's declaration in `decls.http`, or `null` when it has no JSON body. */
+  readonly declaration: string | null;
 }
 
 /** One scheme a method's security asks for. */
@@ -155,7 +169,7 @@ export interface IDocsDeclaration {
   readonly deprecated?: string | boolean;
   /** Its description, Markdown from the spec. */
   readonly docstring?: string;
-  /** What the spec limits it to, for example `minimum`. */
+  /** What the spec limits it to, for example `minimum`, and its `default`. */
   readonly constraints?: Readonly<Record<string, string | number | boolean>>;
   /** The paths of its fields, variants or values. */
   readonly children?: readonly string[];

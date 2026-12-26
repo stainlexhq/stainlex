@@ -221,5 +221,6 @@ export type { IImportFileSummary } from './interfaces/i-import-file-summary.js';
 export type { IPlannedFileWrite } from './interfaces/i-planned-file-write.js';
 export type { IImportSummary } from './interfaces/i-import-summary.js';
 export type { IImportPipelineRequest } from './interfaces/i-import-pipeline-request.js';
+export type { ISdkNameRules } from './interfaces/i-sdk-name-rules.js';
 export type { IImportPipelineWiringParts } from './interfaces/i-import-pipeline-wiring-parts.js';
 export { ImportConfigUndiscoverableException } from './exceptions/import-config-undiscoverable.exception.js';

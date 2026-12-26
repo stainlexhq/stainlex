@@ -30,6 +30,7 @@ import type { IJsonReport } from '../interfaces/i-json-report.js';
 import type { IOutputStreams } from '../interfaces/i-output-streams.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
+import { ignoreStreamErrors } from './ignore-stream-errors.function.js';
 import { renderInitText, renderNextStepText } from './import-summary-lines.function.js';
 
 /**
@@ -324,22 +325,20 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Drops stdout's output quietly once its reader has closed (`stainlex --help | head -1`, or a large
-   * `--format json` piped into `head`), so the run ends with the exit code it decides itself. Called once, by the
+   * Drops the output quietly once its reader has closed (`stainlex --help | head -1`, or a large
+   * `--format json` piped into `head`) or its terminal has, so the run ends with the exit code it decides itself. Called once, by the
    * entry point.
    *
    * @remarks
    * A write after the reader closed fails with `EPIPE`, which Node raises as an `error` event on stdout; unhandled,
    * it prints a stack trace and exits `1`. Nothing more can reach that reader, so every such failure is ignored and
    * the run goes on: a run that succeeds exits `0`, and one that fails keeps its `1` or `2`, so `set -o pipefail`
-   * still sees the failure. Any other stdout error is thrown again, as before.
+   * still sees the failure. A closed terminal fails with `EIO` on Linux, on stdout and stderr alike, which would
+   * end `stainlex docs` before it has stopped its dev server. Any other error is thrown again, as before.
    */
   ignoreClosedReader(): void {
-    process.stdout.on('error', (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EPIPE') {
-        throw error;
-      }
-    });
+    ignoreStreamErrors(process.stdout, ['EPIPE', 'EIO']);
+    ignoreStreamErrors(process.stderr, ['EIO']);
   }
 
   /**

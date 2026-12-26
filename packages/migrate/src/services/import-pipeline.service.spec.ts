@@ -44,6 +44,7 @@ const pipelineParts = createImportPipelineParts({
   ),
   undoShell: new PosixUndoShell(),
   isClientOptionNameFree: () => true,
+  sdkNameRules: { isClientNameWritable: () => true, isPackageNameWritable: () => true },
 });
 const pipeline = new ImportPipelineService(pipelineParts);
 let directoryCount = 0;
@@ -150,7 +151,8 @@ describe('ImportPipelineService', () => {
 
       const text = planned?.plan.configText ?? '';
       expect(planned?.match.source).toBe(source);
-      expect(text).toMatch(/target: .*\.get/u);
+      expect(text).toContain('target: $.paths\n');
+      expect(text).toMatch(/^ +get:\n +x-stainless-snippets:/mu);
       expect(text).toContain('python: client.first()');
       expect(
         collector.list().filter(({ message }) => message.includes('hand-written x-codeSamples (')),

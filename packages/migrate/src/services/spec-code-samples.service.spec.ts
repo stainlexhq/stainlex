@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { ITransformConfig } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -21,21 +22,25 @@ const { specLoaderService } = createOpenapiModule(
 const directory = mkdtempSync(join(tmpdir(), 'stainlex-code-samples-'));
 const configText = 'organization:\n  name: acme\n';
 
-/** Converts the samples of a spec whose `GET /pets/{id}` operation holds `operationLines`. */
+const specPath = join(directory, 'openapi.yml');
+
+/** Converts the samples of a spec whose `GET` of each path holds `operationLines`. */
 async function convert(
   operationLines: readonly string[],
+  paths: readonly string[] = ['/pets/{id}'],
 ): Promise<{ text: string; collector: DiagnosticCollector }> {
-  const specPath = join(directory, 'openapi.yml');
   writeFileSync(
     specPath,
     [
       'openapi: 3.0.3',
       'info: { title: Pets, version: 1.0.0 }',
       'paths:',
-      "  '/pets/{id}':",
-      '    get:',
-      "      responses: { '204': { description: ok } }",
-      ...operationLines.map((line) => `      ${line}`),
+      ...paths.flatMap((path) => [
+        `  ${JSON.stringify(path)}:`,
+        '    get:',
+        "      responses: { '204': { description: ok } }",
+        ...operationLines.map((line) => `      ${line}`),
+      ]),
       '',
     ].join('\n'),
   );
@@ -83,11 +88,15 @@ describe('SpecCodeSamplesService (user ruling N2)', () => {
             command: 'merge',
             reason: 'Hand-written x-codeSamples, converted once at import',
             args: {
-              target: '$.paths["/pets/{id}"].get',
+              target: '$.paths',
               value: {
-                'x-stainless-snippets': {
-                  python: 'client.pets.get("1")',
-                  typescript: 'await client.pets.get("1")',
+                '/pets/{id}': {
+                  get: {
+                    'x-stainless-snippets': {
+                      python: 'client.pets.get("1")',
+                      typescript: 'await client.pets.get("1")',
+                    },
+                  },
                 },
               },
             },
@@ -130,6 +139,37 @@ describe('SpecCodeSamplesService (user ruling N2)', () => {
     expect(warning?.message).toContain('python: its source is not text');
     expect(warning?.message).toContain('a sample with no lang: stainlex reads no');
     expect(warning?.message).toContain('python: the operation already has a python snippet');
+  });
+
+  it('writes a transform that reaches a path no JSONPath selects, and every operation after it', async () => {
+    const paths = ["/users('{id}')", '/users/{id}/[all]', '/users/^{id};v=1', '/pets/{id}'];
+    const { text } = await convert(['x-codeSamples: [{ lang: python, source: sample }]'], paths);
+    const { data } = yamlSourceService.parse('stainlex.yml', new TextEncoder().encode(text));
+    const { transforms } = (data as { openapi: { transforms: ITransformConfig[] } }).openapi;
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const spec = await specLoaderService.load(
+      {
+        specPaths: [specPath],
+        allowRemoteRefs: false,
+        readPaths: [],
+        transforms,
+        configPositions: null,
+      },
+      collector,
+    );
+
+    expect(collector.list().map(({ code }) => code)).not.toContain('Transform/Failed');
+    for (const path of paths) {
+      expect(spec?.bundledDocument.paths).toMatchObject({
+        [path]: {
+          get: {
+            responses: { '204': { description: 'ok' } },
+            'x-stainless-snippets': { python: 'sample' },
+          },
+        },
+      });
+    }
   });
 
   it('leaves the config as it is when no operation carries a sample', async () => {

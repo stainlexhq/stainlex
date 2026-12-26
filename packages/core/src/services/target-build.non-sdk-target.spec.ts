@@ -36,6 +36,7 @@ import { TargetCheckService } from './target-check.service.js';
 import { TargetFindingMapperService } from './target-finding-mapper.service.js';
 import { ToolchainService } from './toolchain.service.js';
 import { UnsupportedSkipService } from './unsupported-skip.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 /**
  * A target with no language profile, as M20's docs site and OpenAPI document are: only the
@@ -76,6 +77,7 @@ function createNonSdkTargetBuildService(
     writerArtefacts: [{ writer, artefactsModule: null, registryPublishers: [] }],
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService: new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
@@ -182,7 +184,12 @@ describe('TargetBuildService with a target writer that has no language profile',
     );
 
     expect(checkedPaths).toEqual([resolve(outputPath)]);
-    expect(outcome).toMatchObject({ writtenTargets: [], failedTargets: ['stub'], error: null });
+    expect(outcome).toMatchObject({
+      writtenTargets: [],
+      failedTargets: ['stub'],
+      writtenFailedTargets: [{ target: 'stub', outputPath, fileCount: 2, hasCheckCommands: false }],
+      error: null,
+    });
     expect(readFileSync(pagePath, 'utf8')).toBe('page\n');
   });
 

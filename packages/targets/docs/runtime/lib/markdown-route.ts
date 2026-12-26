@@ -6,7 +6,7 @@ import { createUrlResolver } from './links.js';
 import { printReferencePage } from './markdown.js';
 import { buildReferenceRoutes } from './routes.js';
 import { options } from './runtime-options.js';
-import { sdk } from './sdk.js';
+import { modelLocations, sdk } from './sdk.js';
 
 /**
  * Lists the reference pages that have a twin at a path built from a rest parameter.
@@ -37,9 +37,13 @@ export function serveReferenceMarkdown(
     throw new Error('Docs/RouteMissing: the SDK document lists no reference page.');
   }
   const toUrl = createUrlResolver(import.meta.env.BASE_URL, site?.origin);
-  const markdown = printReferencePage(sdk, page, options.basePath, (path) =>
-    toUrl(`${path}/index.md`),
-  );
+  const markdown = printReferencePage(page, {
+    sdk,
+    language: page.language,
+    basePath: options.basePath,
+    modelLocations,
+    toHref: (path) => toUrl(`${path}/index.md`),
+  });
   return new Response(markdown, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 }
 

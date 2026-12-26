@@ -8,7 +8,8 @@ import type { IBuildRequest } from './i-build-request.js';
  * @remarks
  * It extends the build request: the start directory is where `init` writes, `specOverrides` names the
  * spec (one at most), and `failOn` and `allowRemoteRefs` apply to the diagnostic pass that follows.
- * `configOverride` is not read: `init` writes a config, it does not load one.
+ * `configOverride` is read only when it names a Stainless config, the one to import; `init` writes a
+ * config, it does not load one.
  */
 export interface IInitRequest extends IBuildRequest {
   /** The `--org` value, or `null` to take the spec's `info.title`. */

@@ -146,7 +146,7 @@ documented key at exactly one owning feature.
 | **F44** | [Language server](f44-language-server.md) | platform | 4 | specified |
 | **F45** | [Docs site and API reference](f45-docs-site.md) | platform | 3 | specified |
 | **F46** | [Stainless migration](f46-stainless-migration.md) | platform | 2 | in-progress |
-| **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | specified |
+| **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | built |
 | **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | specified |
 | **F49** | [Postman collection generation and sync](f49-postman-collection.md) | platform | 3 | built |
 

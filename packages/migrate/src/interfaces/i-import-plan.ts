@@ -21,4 +21,9 @@ export interface IImportPlan {
   fileChanges: readonly IImportFileChange[];
   /** The steps outside the repository the user takes by hand, in a stable order. */
   checklist: readonly IImportChecklistItem[];
+  /**
+   * The imported configs a later command has to name with `--config`, absolute, because discovery
+   * finds none by itself; absent or empty when it does.
+   */
+  unnamedConfigPaths?: readonly string[];
 }

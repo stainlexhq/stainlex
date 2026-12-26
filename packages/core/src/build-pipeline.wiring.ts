@@ -36,6 +36,7 @@ export function createBuildPipeline(
       generatorVersion,
       specPointerService: openapiModule.specPointerService,
       checkEnvironmentListener: parts.checkEnvironmentListener,
+      clock: parts.clock,
       snippetSources: parts.snippetSources,
     },
     parts.childProcessService,
