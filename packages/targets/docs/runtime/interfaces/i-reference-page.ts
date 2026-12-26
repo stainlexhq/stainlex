@@ -33,6 +33,8 @@ export interface IErrorEntry {
   readonly status: string;
   /** The class the language's SDK raises for it; `undefined` on the HTTP page, and for an SDK that names none. */
   readonly className: string | undefined;
+  /** The media type of its body; `undefined` when it has none. */
+  readonly mediaType: string | undefined;
   /** Its description, Markdown from the spec. */
   readonly description: string | undefined;
   /** Its body, with the names on the wire in every language: an SDK does not type it. */

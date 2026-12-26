@@ -27,6 +27,10 @@ import { buildFixtureModel } from '../../../writer-kit/test/fixture-model.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
 import { SdkJsonBuildService } from './sdk-json-build.service.js';
+import { ShapeMemberService } from './shape-member.service.js';
+import { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
+import { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
+import { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /** The declaration fixture, which both targets write, as it is (no `mcp_server`) and with it added. */
 const fixtureDirectory = fileURLToPath(
@@ -51,6 +55,11 @@ const snippetSources: ISdkJsonSnippetSource[] = [
 const sdkJsonBuildService = new SdkJsonBuildService(
   createSdkJsonModule().sdkJsonService,
   snippetSources,
+  new UnsupportedSkipService(
+    new ShapeMemberService(),
+    new SkippedMemberCascadeService(new ShapeMemberService()),
+    new SkippedReadmeExampleService(new ShapeMemberService()),
+  ),
 );
 
 /** A selected target as the target build gives it: the writer and its own artefacts. */
@@ -90,6 +99,34 @@ function copyFixture(directory: string): void {
   );
   writeFileSync(join(directory, 'stainless.yml'), config);
 }
+
+/** An API with one method neither target can write: it takes a cookie parameter. */
+const cookieSpecYaml = `
+openapi: 3.0.3
+info: { title: Cookie API, version: 1.0.0 }
+paths:
+  /things:
+    get:
+      responses: { '200': { description: Things., content: { application/json: { schema: { type: array, items: { type: string } } } } } }
+  /track:
+    get:
+      parameters: [{ name: session, in: cookie, required: true, schema: { type: string } }, { name: filter, in: query, required: true, schema: { oneOf: [{ $ref: '#/components/schemas/A' }, { $ref: '#/components/schemas/B' }] } }]
+      responses: { '204': { description: Seen. } }
+components:
+  schemas:
+    A: { type: object, required: [a], properties: { a: { type: string, pattern: '^(?!x)[a-z]{40}$' } } }
+    B: { type: object, required: [b], properties: { b: { type: string, pattern: '^(?!x)[a-z]{40}$' } } }
+`;
+
+const cookieConfigYaml = `
+organization: { name: acme }
+environments: { production: https://api.acme.example }
+resources:
+  things: { methods: { list: get /things, track: get /track } }
+targets:
+  typescript: { package_name: acme }
+  python: { package_name: acme }
+`;
 
 /** M20's docs target as core sees it: no language profile, and it reads SDKJSON. */
 const docsWriter: ITargetWriter = {
@@ -220,6 +257,7 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
   it('leaves out a configured target that cannot write its model', () => {
     const [typescriptTarget] = configuredTargets;
     const selected = typescriptTarget === undefined ? [] : [typescriptTarget];
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
     const refuse = vi.spyOn(pythonModule.pythonWriter, 'inspect');
     refuse.mockReturnValue({
       shapes: [
@@ -233,9 +271,20 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
       ],
       warnings: [],
     });
-    const sdkJson = sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, selected));
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(mcpModel, selected, [], collector),
+    );
     expect(sdkJson?.docs.languages).toEqual(['typescript', 'http']);
     expect(Object.keys(sdkJson?.readme ?? {})).toEqual(['typescript']);
+    expect(collector.list()).toMatchObject([
+      {
+        code: 'Unsupported/Skipped',
+        severity: 'warning',
+        target: 'python',
+        message:
+          'The docs have no python pages or samples, as the python target cannot write this SDK yet: a shape.',
+      },
+    ]);
     refuse.mockImplementation(() => {
       throw new TargetConfigurationException('python', 'Go/ModulePathConflict', 'targets', 'no');
     });
@@ -244,7 +293,45 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     refuse.mockRestore();
   });
 
-  it('reads each target’s declarations from the model it writes', () => {
+  it('leaves one method a language cannot write out of that language alone, and says so once (R80, R-N)', async () => {
+    const directory = join(temporaryRoot, 'cookie');
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, 'openapi.yml'), cookieSpecYaml);
+    writeFileSync(join(directory, 'stainless.yml'), cookieConfigYaml);
+    const model = await buildFixtureModel(directory, ['typescript', 'python']);
+    const docsTarget = { writer: docsWriter, artefactsModule: null, registryPublishers: [] };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(model, [docsTarget], [], collector),
+    );
+
+    expect(sdkJson?.docs.languages).toEqual(['typescript', 'python', 'http']);
+    for (const language of ['typescript', 'python']) {
+      const paths = Object.keys(sdkJson?.decls[language] ?? {});
+      expect(paths).toContain('(resource) things > (method) list');
+      expect(paths).not.toContain('(resource) things > (method) track');
+      const samples = Object.keys(sdkJson?.snippets[`${language}.default`] ?? {});
+      expect(samples).toEqual(['(resource) things > (method) list']);
+    }
+    expect(sdkJson?.decls.http).toHaveProperty(['(resource) things > (method) track']);
+    // The curl and PowerShell samples belong to no target.
+    const findings = collector.list().filter(({ target }) => target !== null);
+    expect(findings.map(({ code, target }) => [code, target])).toEqual([
+      ['Unsupported/Skipped', 'typescript'],
+      ['Unsupported/Skipped', 'python'],
+    ]);
+    for (const { message } of findings) {
+      expect(message).toContain('leave out what the target cannot write yet: `things.track` (');
+    }
+  });
+
+  it('says nothing for a language that writes everything', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    sdkJsonBuildService.buildIfNeeded(buildRequest(mcpModel, configuredTargets, [], collector));
+    expect(collector.list().filter(({ code }) => code === 'Unsupported/Skipped')).toEqual([]);
+  });
+
+  it('reads each target’s declarations and samples from the model it writes', () => {
     const [typescriptTarget] = configuredTargets;
     const request = buildRequest(
       mcpModel,
@@ -260,6 +347,9 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
     const paths = Object.keys(sdkJson?.decls.typescript ?? {});
     expect(paths).toContain('(resource) accounts > (method) retrieve');
     expect(paths).not.toContain('(resource) pets > (method) retrieve');
+    const samples = Object.keys(sdkJson?.snippets['typescript.default'] ?? {});
+    expect(samples).toContain('(resource) accounts > (method) retrieve');
+    expect(samples).not.toContain('(resource) pets > (method) retrieve');
   });
 
   it('passes null to writers that do not need it', () => {

@@ -90,7 +90,7 @@ export const toCliBuildLines = ({ binaryName }: ICliModuleIdentity): string[] =>
 /**
  * What the CLI's own scripts leave in its folder, which `.gitignore` names and a build goes over
  * (`ITargetWriter.listScriptOutputs`): the program of `scripts/build`, under its Windows name too, the mock
- * server's log, and the manual pages a release writes.
+ * server's log, and the manual page that `@manpages` writes, compressed or not.
  *
  * @param identity - the CLI's names.
  * @returns the patterns, in `.gitignore`'s form.
@@ -98,8 +98,9 @@ export const toCliBuildLines = ({ binaryName }: ICliModuleIdentity): string[] =>
 export const listCliScriptOutputs = ({ binaryName }: ICliModuleIdentity): string[] => [
   `/${binaryName}`,
   `/${binaryName}.exe`,
-  mockLogFileName,
-  '/man',
+  `/${mockLogFileName}`,
+  `/man/man1/${binaryName}.1`,
+  `/man/man1/${binaryName}.1.gz`,
 ];
 
 /**

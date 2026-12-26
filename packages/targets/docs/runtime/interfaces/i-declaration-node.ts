@@ -9,8 +9,18 @@ export interface IDeclarationNode {
   readonly typeText: string | undefined;
   /** The link to the model it is typed by, when that model has a section on a page. */
   readonly typeHref: string | undefined;
+  /** The media type it is sent as; `undefined` for anything but a body. */
+  readonly mediaType: string | undefined;
+  /** How a parameter's list or object is written, such as `style: form, explode: false`; `undefined` when as usual. */
+  readonly parameterStyle: string | undefined;
+  /** Its status; `undefined` for anything but a response. */
+  readonly status: string | undefined;
   /** Whether it may be left out. */
   readonly isOptional: boolean;
+  /** Whether only the server sets it, so a caller does not send it. */
+  readonly isReadOnly: boolean;
+  /** Whether only a caller sends it, so no response has it. */
+  readonly isWriteOnly: boolean;
   /** Whether it may be null. */
   readonly isNullable: boolean;
   /** Whether it is deprecated. */

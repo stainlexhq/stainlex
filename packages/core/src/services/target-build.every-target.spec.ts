@@ -110,13 +110,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
-    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
-      {
-        language: 'typescript',
-        codeSnippetService,
-        languageProfile: typeScriptWriter.languageProfile,
-      },
-    ]),
+    sdkJsonBuildService: new SdkJsonBuildService(
+      createSdkJsonModule().sdkJsonService,
+      [
+        {
+          language: 'typescript',
+          codeSnippetService,
+          languageProfile: typeScriptWriter.languageProfile,
+        },
+      ],
+      new UnsupportedSkipService(
+        new ShapeMemberService(),
+        new SkippedMemberCascadeService(new ShapeMemberService()),
+        new SkippedReadmeExampleService(new ShapeMemberService()),
+      ),
+    ),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
@@ -474,11 +482,13 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     mkdirSync(join(sdkPath, 'dist'));
     writeFileSync(join(sdkPath, 'dist', 'index.js'), 'built');
     writeFileSync(join(sdkPath, '.prism.log'), 'listening');
+    writeFileSync(join(sdkPath, 'pnpm-lock.yaml'), 'resolved');
 
     expect((await rebuild()).error).toBeNull();
 
     expect(existsSync(join(sdkPath, 'dist'))).toBe(false);
     expect(existsSync(join(sdkPath, 'package.json'))).toBe(true);
+    expect(readFileSync(join(sdkPath, 'pnpm-lock.yaml'), 'utf8')).toBe('resolved');
     writeFileSync(join(sdkPath, 'mine.ts'), 'mine');
     expect((await rebuild()).error?.message).toMatch(/holds 'mine\.ts'/);
   });

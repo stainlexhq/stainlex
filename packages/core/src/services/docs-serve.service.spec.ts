@@ -249,7 +249,7 @@ describe('DocsServeService', () => {
 
     expect(failure.exitCode).toBe(2);
     expect(failure.message).toBe(
-      'There is no docs site to serve: no targets.docs in the config. Under `targets` in the config, have this line, and run `stainlex docs` again:\n  docs: {}',
+      'There is no docs site to serve: no targets.docs in the config. Under `targets` in the config, have this line:\n  docs: {}\nIn .stainlex/workspace.json, have the folder the site is written to, for example {"targets":{"docs":{"output_path":"../docs"}}}, relative to that file. Then run `stainlex docs` again.',
     );
     expect(launched).toEqual([]);
   });

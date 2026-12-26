@@ -116,7 +116,7 @@ export class MethodBindingService {
       ...unwrapping,
       responseTypeName,
       responseMediaType: endpoint.successResponse?.mediaType ?? null,
-      errorResponses: this.methodParts.errorResponseService.buildErrorResponses(endpoint, context),
+      ...this.methodParts.errorResponseService.buildErrorResponses(endpoint, context),
       streaming,
       unconfiguredEventStream: this.buildEventStream(source, endpoint, context),
       unmodelledShapes: this.listUnmodelledShapes(endpoint, methodParameters, context),

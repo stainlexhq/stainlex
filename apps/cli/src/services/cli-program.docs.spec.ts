@@ -148,7 +148,8 @@ describe('stainlex docs', () => {
     edit('stainlex.yml', (text) => replaceOnce(text, '  docs: {}\n', ''));
 
     expect(await runDocs()).toBe(ExitCode.usage);
-    expect(reporter.stderr).toContain('run `stainlex docs` again:\n  docs: {}');
+    expect(reporter.stderr).toContain('have this line:\n  docs: {}');
+    expect(reporter.stderr).toContain('{"targets":{"docs":{"output_path":"../docs"}}}');
     expect(existsSync(sitePath)).toBe(false);
   }, 120_000);
 

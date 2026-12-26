@@ -1,9 +1,11 @@
 import type { SpecPointerService } from '@stainlex/openapi';
 
+import { isDefaultUndecided, listErrorStatuses } from '../constants/openapi.constant.js';
 import { toQuietSchemaContext } from '../constants/quiet-schema-context.constant.js';
 import { toResponseSchemaPointer } from '../constants/response-schema-pointer.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IErrorResponseModel } from '../interfaces/i-error-response-model.js';
+import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
 import type { EndpointShapeService } from './endpoint-shape.service.js';
 
@@ -26,18 +28,38 @@ export class ErrorResponseService {
   ) {}
 
   /**
-   * Models an endpoint's error responses.
+   * Models an endpoint's error responses, and its `default` one when nothing says whether that is an error.
    *
    * @param endpoint - the endpoint.
    * @param context - the build context.
-   * @returns the responses, in spec order.
+   * @returns the error responses, in spec order, and the undecided one.
    */
-  buildErrorResponses(endpoint: IEndpoint, context: ISdkModelBuildContext): IErrorResponseModel[] {
-    const { operation, specPointer } = endpoint;
+  buildErrorResponses(
+    endpoint: IEndpoint,
+    context: ISdkModelBuildContext,
+  ): Pick<IMethodModel, 'errorResponses' | 'undecidedResponse'> {
+    const statuses = Object.keys(endpoint.operation.responses ?? {});
+    const undecided = isDefaultUndecided(statuses) ? ['default'] : [];
+    return {
+      errorResponses: this.buildResponses(endpoint, listErrorStatuses(statuses), context),
+      undecidedResponse: this.buildResponses(endpoint, undecided, context)[0] ?? null,
+    };
+  }
+
+  /** Models the responses of some statuses. */
+  private buildResponses(
+    { operation, specPointer }: IEndpoint,
+    statuses: readonly string[],
+    context: ISdkModelBuildContext,
+  ): IErrorResponseModel[] {
+    if (statuses.length === 0) {
+      return [];
+    }
     return this.endpointShapeService
-      .resolveErrorResponses(operation, specPointer, toQuietSchemaContext(context))
-      .map(({ description = '', body: { key, jsonSchema, schemaLocation } }) => ({
+      .resolveResponses(operation, statuses, specPointer, toQuietSchemaContext(context))
+      .map(({ description = '', body: { key, mediaType, jsonSchema, schemaLocation } }) => ({
         status: key,
+        mediaType,
         description: description === '' ? null : description,
         schemaPointer:
           jsonSchema === null
