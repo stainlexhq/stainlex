@@ -106,6 +106,21 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
 
 **2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** The same `--sdk-output` list as [F31](f31-mcp-server.md) bans `@stainless/sdk-json`, `@stainless-api/docs` (which covers `docs-ui` and `docs-search`), `stldocs.app` and `api.stainless.com` in docs output. A user's own `@stainless-api/` package scope stays allowed.
 
+**2026-12-26 (M20 task 1561): what M20 built, and what moved.** The text above is the target; this is the state.
+- **Versions move to M21 (D228).** The site documents one SDK version, the one being built. Several versions side by side,
+  under "Must do", is M21's. Stainless read only the first entry of its own `versions` option.
+- **Every page is twinned (D225).** Guides and reference pages have a Markdown twin at `<address>.md` and
+  `<address>/index.md`, where Stainless twinned the reference only. Guide twins are written by the site's build, so
+  `stainlex docs` does not serve them. From 2,000 entries on, `llms.txt` lists resources without their methods, so
+  acceptance 2 holds below that number.
+- **Live development is `stainlex docs`** (D226), not `stainlex preview --watch`. The guides are in the site's own
+  `src/content/docs/`, which the user owns.
+- **Preview until task 1568.** `stainlex build` leaves the target out (R61).
+- **A whole language can be missing.** An SDK target that cannot be written, because of one unsupported shape, is left out of
+  the site, and `stainlex docs` reports nothing. Found while writing the guide; open.
+- User guides: [docs site](../../docs/guides/docs-site/index.md), [hosting](../../docs/guides/docs-site/hosting.md),
+  [from Stainless docs](../../docs/guides/docs-site/from-stainless-docs.md).
+
 ---
 
 **Depends on:** [F8](f08-openapi-extensions.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),
