@@ -6,6 +6,7 @@ import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorEnvironmentsFile } from '../interfaces/i-monitor-environments-file.js';
 import type { IMonitorSettingsFile } from '../interfaces/i-monitor-settings-file.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import type { CheckFileInspectorService } from './check-file-inspector.service.js';
 import type { CheckFileReaderService } from './check-file-reader.service.js';
 import type { CheckFileSchemaService } from './check-file-schema.service.js';
@@ -57,7 +58,7 @@ export class CheckFileLoaderService {
    *   and is left out.
    */
   load(directory: string): ICheckFileLoad {
-    const root = directory.replace(/[\\/]+$/, '');
+    const root = trimTrailingSeparators(directory);
     const diagnostics: IDiagnostic[] = [];
     const checks: ILoadedCheck[] = [];
     const loadedSettings = this.loadSettings(`${root}/${settingsFileName}`, diagnostics);

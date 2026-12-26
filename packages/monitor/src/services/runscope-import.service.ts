@@ -8,6 +8,7 @@ import type { IRunscopeImportRequest } from '../interfaces/i-runscope-import-req
 import type { IRunscopeImportRun } from '../interfaces/i-runscope-import-run.js';
 import type { IRunscopeImportScope } from '../interfaces/i-runscope-import-scope.js';
 import type { IRunscopeImportSource } from '../interfaces/i-runscope-import-source.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { RunscopeBucketPullService } from './runscope-bucket-pull.service.js';
 import { toSlug } from './check-name.function.js';
@@ -65,7 +66,7 @@ export class RunscopeImportService {
       run.plannedFiles,
       request.isDryRun,
     );
-    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const directory = trimTrailingSeparators(request.outputDirectory);
     const withDirectory = (paths: readonly string[]): string[] =>
       paths.map((path) => `${directory}/${path}`);
     return {
