@@ -91,6 +91,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -162,14 +163,12 @@ func printError(app *cli.Command, err error, usage []byte) {
 func printAPIError(app *cli.Command, apiErr *sdk.Error) {
 	status := apiErr.StatusCode
 	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
-	body := apiErr.JSON.RawJSON()
-	if !gjson.Valid(body) {
-		if body != "" {
-			cmd.ShowText(os.Stderr, body)
-		}
+	body, err := io.ReadAll(apiErr.Response.Body)
+	if err != nil || !gjson.ValidBytes(body) {
+		cmd.ShowSentText(os.Stderr, body)
 		return
 	}
-	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
+	if err := cmd.ShowJSON(gjson.ParseBytes(body), cmd.DisplayOptions{
 		Format:           strings.ToLower(app.String("format-error")),
 		IsFormatExplicit: app.IsSet("format-error"),
 		Output:           os.Stderr,
@@ -2132,104 +2131,4 @@ cp "$copy/go.mod" "$copy/go.sum" .
 }
 `;
 
-exports[`CliWriter (M10 task 816) > writes the same CLI over the v2 Go SDK, but for the calls that differ 1`] = `
-{
-  "cmd/petstore/main.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
-
-package main
-
-import (
-	"bytes"
-	"context"
-	"errors"
-	"fmt"
-	"net/http"
-	"os"
-	"strings"
-
-	"example.com/petstore-cli/pkg/cmd"
-	sdk "example.com/petstore-go"
-	"github.com/tidwall/gjson"
-	"github.com/urfave/cli/v3"
-)
-
-func main() {
-	os.Exit(run(os.Args))
-}
-
-// run runs the command args name, and returns the exit code.
-func run(args []string) int {
-	app := cmd.Command
-	if len(args) > 1 && args[1] == "__complete" {
-		// The words to complete are not flags of this run.
-		skipFlagParsing(app)
-	} else if baseURL, ok := os.LookupEnv("PETSTORE_BASE_URL"); ok {
-		if err := cmd.ValidateBaseURL(baseURL, "PETSTORE_BASE_URL"); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-	}
-
-	var messages bytes.Buffer
-	app.ErrWriter = &messages
-	// Without a handler of its own, the library exits before the error is printed here.
-	app.ExitErrHandler = func(context.Context, *cli.Command, error) {}
-	err := app.Run(context.Background(), args)
-	if err == nil {
-		os.Stderr.Write(messages.Bytes())
-		return 0
-	}
-	printError(app, err, messages.Bytes())
-	var exitErr cli.ExitCoder
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	return 1
-}
-
-// skipFlagParsing makes a command and every command under it take flags as arguments.
-func skipFlagParsing(command *cli.Command) {
-	command.SkipFlagParsing = true
-	for _, child := range command.Commands {
-		skipFlagParsing(child)
-	}
-}
-
-// printError prints an API error's request, status and body; else the usage message the run left, or
-// the error itself.
-func printError(app *cli.Command, err error, usage []byte) {
-	var apiErr *sdk.Error
-	switch {
-	case errors.As(err, &apiErr):
-		printAPIError(app, apiErr)
-	case len(usage) > 0:
-		os.Stderr.Write(usage)
-	case err.Error() != "":
-		cmd.ShowText(os.Stderr, cmd.RedactError(err))
-	}
-}
-
-// printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is
-// not JSON.
-func printAPIError(app *cli.Command, apiErr *sdk.Error) {
-	status := apiErr.StatusCode
-	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
-	body := apiErr.RawJSON()
-	if !gjson.Valid(body) {
-		if body != "" {
-			cmd.ShowText(os.Stderr, body)
-		}
-		return
-	}
-	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
-		Format:           strings.ToLower(app.String("format-error")),
-		IsFormatExplicit: app.IsSet("format-error"),
-		Output:           os.Stderr,
-		Transform:        app.String("transform-error"),
-	}); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	}
-}
-",
-}
-`;
+exports[`CliWriter (M10 task 816) > writes the same CLI over the v2 Go SDK, but for the calls that differ 1`] = `{}`;

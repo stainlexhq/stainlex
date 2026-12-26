@@ -608,7 +608,7 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     });
   });
 
-  it('the shipped browser-only scenarios are notApplicable for python and go, and pass the audit', async () => {
+  it('the shipped browser-only scenarios are notApplicable for python, go and the cli, and pass the audit', async () => {
     const loaded = await scenarioLoaderService.loadAll(
       shippedScenariosRoot,
       shippedFixturesRoot,
@@ -636,6 +636,12 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
           kind: TargetExceptionKind.notApplicable,
           owner: 'F21',
           reason: 'browser-only',
+        },
+        {
+          target: 'cli',
+          kind: TargetExceptionKind.notApplicable,
+          owner: 'F21',
+          reason: expect.stringContaining('a command-line tool never runs in a browser') as string,
         },
       ]);
     }

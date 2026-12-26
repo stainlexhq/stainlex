@@ -164,8 +164,8 @@ func (s *tokenSource) token(ctx context.Context, scopes []string) (string, error
 
 // fetch asks the token endpoint for a token with the client credentials,
 // through the request pipeline of the request that needs it, so the HTTP client,
-// the retry policy and the timeout are the request's. It carries none of the
-// client's other credentials.
+// the middlewares, the retry policy and the timeout are the request's. It
+// carries none of the client's other credentials.
 func (s *tokenSource) fetch(ctx context.Context, scopes []string) (clientCredentialsToken, error) {
 	form := url.Values{"grant_type": {"client_credentials"}}
 	if len(scopes) > 0 {
@@ -176,6 +176,7 @@ func (s *tokenSource) fetch(ctx context.Context, scopes []string) (clientCredent
 		requestconfig.RequestOptionFunc(func(t *requestconfig.RequestConfig) error {
 			t.HTTPClient = s.config.HTTPClient
 			t.CustomHTTPDoer = s.config.CustomHTTPDoer
+			t.Middlewares = s.config.Middlewares
 			t.MaxRetries = s.config.MaxRetries
 			t.RequestTimeout = s.config.RequestTimeout
 			t.BaseURL = s.config.BaseURL

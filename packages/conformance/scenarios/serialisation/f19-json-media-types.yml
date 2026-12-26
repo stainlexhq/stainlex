@@ -1,0 +1,40 @@
+fixture: json-media-types
+description: 'F19, R-F: a JSON body is sent as the media type its operation names, application/vnd.api+json or application/merge-patch+json, and as application/json only when the spec says so.'
+client: {}
+routes:
+  - method: POST
+    path: /articles
+    responses:
+      - action: respond
+        status: 200
+        headers: { content-type: application/vnd.api+json }
+        body: { id: a1, title: one }
+  - method: PATCH
+    path: /articles/a1
+    responses: [{ action: respond, status: 200, body: { id: a1, title: two } }]
+  - method: PUT
+    path: /articles/a1
+    responses: [{ action: respond, status: 200, body: { id: a1, title: three } }]
+calls:
+  - { target: articles.create, args: { title: one }, mode: await }
+  - { target: articles.update, args: { article_id: a1, title: two }, mode: await }
+  - { target: articles.replace, args: { article_id: a1, title: three }, mode: await }
+expect:
+  requests:
+    - method: POST
+      path: /articles
+      headers: { content-type: { equals: application/vnd.api+json }, x-articles: { equals: '1' } }
+      body: { json: { title: one } }
+    - method: PATCH
+      path: /articles/a1
+      headers: { content-type: { equals: application/merge-patch+json } }
+      body: { json: { title: two } }
+    - method: PUT
+      path: /articles/a1
+      headers: { content-type: { equals: application/json } }
+      body: { json: { title: three } }
+  outcomes:
+    - { result: { id: a1, title: one } }
+    - { result: { id: a1, title: two } }
+    - { result: { id: a1, title: three } }
+divergences: []

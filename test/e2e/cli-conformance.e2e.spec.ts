@@ -6,6 +6,7 @@ import {
   createStainlexCore,
   CryptoRandom,
   EnvService,
+  type IConformanceReport,
   ScenarioOutcomeKind,
   SystemClock,
 } from '@stainlex/core';
@@ -63,13 +64,15 @@ describe('the generated CLI passes harness/harness-smoke-1 offline (M8 task 728,
         scenarioPatterns: ['harness/harness-smoke-1'],
         runtime: null,
         isIsolated: false,
-        buildVariant: null,
+        buildVariant: 'v2',
       });
       await core.stop();
 
       expect(
         report.results.map(({ id, outcome, failures }) => ({ id, outcome, failures })),
-      ).toEqual([{ id: 'harness-smoke-1', outcome: ScenarioOutcomeKind.pass, failures: [] }]);
+      ).toEqual([
+        { id: 'harness-smoke-1@v2/default', outcome: ScenarioOutcomeKind.pass, failures: [] },
+      ]);
       expect(report.isFailing).toBe(false);
       expect(
         JSON.parse(readFileSync(join(builtFixture, 'conformance', 'cli-command-map.json'), 'utf8')),
@@ -79,8 +82,17 @@ describe('the generated CLI passes harness/harness-smoke-1 offline (M8 task 728,
           {
             target: 'accounts.retrieve',
             commandPath: ['accounts', 'retrieve'],
-            flags: [{ argument: 'account_id', flag: '--account-id' }],
+            flags: [
+              {
+                argument: 'account_id',
+                flag: '--account-id',
+                isInBody: false,
+                isWholeBody: false,
+                isFile: false,
+              },
+            ],
             bodyInput: 'flags',
+            streamArgument: null,
           },
         ]) as object[],
       });
@@ -101,4 +113,59 @@ describe('the generated CLI passes harness/harness-smoke-1 offline (M8 task 728,
     },
     testTimeoutMs,
   );
+});
+
+/** How long one variant's run may take: about twenty-five fixtures each build a Go SDK, a CLI and a driver. */
+const conformanceTimeoutMs = 1_800_000;
+
+/** The shipped scenarios, each with one result per variant. */
+const scenarioCount = 142;
+
+/**
+ * What each variant does not run: the scenarios with a reason that holds for the CLI (`cliMissingOptions` and
+ * the scenario files), and those whose fixture the Go SDK refuses, so there is no CLI to run. v1 has no
+ * streaming method, so there `f14-acceptance-4` is one of the second kind.
+ */
+describe.each([
+  { variant: 'v1', notApplicableCount: 16, notWrittenCount: 61 },
+  { variant: 'v2', notApplicableCount: 17, notWrittenCount: 46 },
+])('every scenario against the generated CLI on Go $variant (M10 task 819)', (expected) => {
+  let report: IConformanceReport;
+
+  beforeAll(async () => {
+    requireGoModuleCache(repositoryRoot);
+    for (const [name, value] of Object.entries(planGoSeed(repositoryRoot).offlineEnv)) {
+      vi.stubEnv(name, value);
+    }
+    const core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
+    try {
+      report = await core.runConformance({
+        target: 'cli',
+        scenarioPatterns: null,
+        runtime: null,
+        isIsolated: true,
+        buildVariant: expected.variant,
+      });
+    } finally {
+      await core.stop();
+    }
+  }, conformanceTimeoutMs);
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('passes every scenario that runs', () => {
+    /** How many results have one outcome. */
+    const countOf = (outcome: ScenarioOutcomeKind): number =>
+      report.results.filter((result) => result.outcome === outcome).length;
+
+    expect(report.results).toHaveLength(scenarioCount);
+    expect(report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail)).toEqual(
+      [],
+    );
+    expect(report.isFailing).toBe(false);
+    expect(countOf(ScenarioOutcomeKind.notApplicable)).toBe(expected.notApplicableCount);
+    expect(countOf(ScenarioOutcomeKind.notWritten)).toBe(expected.notWrittenCount);
+  });
 });

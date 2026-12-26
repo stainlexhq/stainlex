@@ -268,6 +268,59 @@ describe('formatRequestDetails', () => {
     ).toBe('failed: /x?api%5Fkey=***&API%5fKEY=***&b=1 and /y?a=1&api_key=*** /z?my+key=***');
   });
 
+  describe.each(['access_token', 'refresh_token', 'client_secret', 'authorization', 'Client_Secret'])(
+    'the field %s, which holds a secret in any API',
+    (name) => {
+      /** What a line prints of a body, as text. */
+      const printBody = (body: unknown): string => {
+        const options = { method: 'post', path: '/x', body } as FinalRequestOptions;
+        const printed: unknown = formatRequestDetails({ options }, []).options?.body;
+        return printed instanceof FormData ? JSON.stringify([...printed]) : JSON.stringify(printed);
+      };
+
+      it.each([
+        ['an object body', { visible: 1, items: [{ [name]: 's3cret' }] }],
+        ['an object value', { visible: 1, [name]: { value: 's3cret' } }],
+        ['a form body', new URLSearchParams({ visible: '1', [name]: 's3cret', [`auth[${name}]`]: 's3cret' })],
+        ['a JSON text', `{"visible":1,"items":[{"${name}":"s3cret"}]}`],
+        ['a cut JSON text', `{"visible":1,"${name}":"s3cre`],
+        ['a form text', `${name}=s3cret&visible=1&auth[${name}]=s3cret`],
+      ])('is *** in %s', (_form, body) => {
+        const printed = printBody(body);
+
+        expect(printed).not.toContain('s3cre');
+        expect(printed).toContain('***');
+        expect(printed).toContain('visible');
+      });
+
+      it('is *** in a multipart body, whose own copy is kept', () => {
+        const body = new FormData();
+        body.append('visible', '1');
+        body.append(`auth[${name}]`, 's3cret');
+
+        expect(printBody(body)).toBe(`[["visible","1"],["auth[${name}]","***"]]`);
+        expect(body.get(`auth[${name}]`)).toBe('s3cret');
+      });
+
+      it('is *** in a query, an address, a header and a message', () => {
+        const query = { visible: 1, [name]: 's3cret' };
+        const options: FinalRequestOptions = { method: 'get', path: '/x', query };
+        const details = formatRequestDetails(
+          {
+            options,
+            url: `https://api.example.invalid/x?visible=1&${name}=s3cret`,
+            headers: { [`x-acme-${name}`.replace(/_/g, '-')]: 's3cret', [name]: 's3cret', visible: '1' },
+            message: `visible: ${name}=s3cret&b=1`,
+          },
+          ['x-acme-authorization'],
+        );
+
+        expect(JSON.stringify(details)).not.toContain('s3cret');
+        expect(JSON.stringify(details).match(/visible/g)).toHaveLength(4);
+      });
+    },
+  );
+
   it('prints retryOfRequestLogID as retryOf, and only when it is set', () => {
     expect(formatRequestDetails({ retryOfRequestLogID: 'log_1' }, [])).toEqual({ retryOf: 'log_1' });
     expect(formatRequestDetails({ retryOfRequestLogID: undefined }, [])).toEqual({});
