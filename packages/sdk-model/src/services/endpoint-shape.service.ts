@@ -9,14 +9,10 @@ import type {
 } from '@stainlex/openapi';
 
 import { listJsonEncodedParts } from '../constants/media-type-encoding.constant.js';
-import {
-  findSuccessStatus,
-  isJsonMediaType,
-  listErrorStatuses,
-} from '../constants/openapi.constant.js';
+import { findSuccessStatus, isJsonMediaType } from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
-import type { IEndpointErrorResponse } from '../interfaces/i-endpoint-error-response.js';
+import type { IEndpointResponse } from '../interfaces/i-endpoint-response.js';
 import type { IEndpointResolution } from '../interfaces/i-endpoint-resolution.js';
 import type { IEndpointShapeContext } from '../interfaces/i-endpoint-shape-context.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
@@ -74,21 +70,23 @@ export class EndpointShapeService {
   }
 
   /**
-   * Reads the error responses an operation declares (M20 task 1573).
+   * Reads responses an operation declares besides its success (M20 task 1573).
    *
    * @param operation - the operation.
+   * @param statuses - the keys of the responses to read.
    * @param operationPointer - the operation's JSON pointer.
    * @param context - the spec, and the collector that receives each `$ref` that points at nothing or loops.
-   * @returns the responses, in spec order; one whose `$ref` cannot be followed is left out.
+   * @returns the responses, in the order of the statuses; one whose `$ref` cannot be followed is left out.
    */
-  resolveErrorResponses(
+  resolveResponses(
     operation: IOpenApiOperation,
+    statuses: readonly string[],
     operationPointer: string,
     context: IEndpointShapeContext,
-  ): IEndpointErrorResponse[] {
+  ): IEndpointResponse[] {
     const operationSegments = this.specPointerService.parse(operationPointer) ?? [];
     const resolution: IEndpointResolution = { operationSegments, context };
-    return listErrorStatuses(Object.keys(operation.responses ?? {})).flatMap((status) => {
+    return statuses.flatMap((status) => {
       const resolved = this.resolveResponse(operation, status, resolution);
       return resolved === null
         ? []

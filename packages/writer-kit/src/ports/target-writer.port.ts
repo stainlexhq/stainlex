@@ -49,7 +49,8 @@ export interface ITargetWriter {
   /**
    * What the target's own generated scripts leave in the output path, such as a compiled program,
    * `node_modules` or a log (`scripts/build`, `scripts/bootstrap`). A build goes ahead over these, though it
-   * does not write them, and removes them with the output it replaces. Absent for a target whose scripts leave
+   * does not write them, and removes them with the output it replaces, except the lock files, which it carries
+   * over (R90). Each pattern names no more than its script writes, because what it names is deleted. Absent for a target whose scripts leave
    * nothing, or that has none.
    *
    * @param model - the SDK model the scripts are written from.

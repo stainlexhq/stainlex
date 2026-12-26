@@ -73,6 +73,7 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
           "errorResponses": [
             {
               "status": "404",
+              "mediaType": "application/json",
               "description": "No such account.",
               "declaration": "(error) /components/schemas/ErrorBody"
             }
@@ -675,7 +676,9 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         ],
         "stainlessPath": "(resource) $client > (method) health > (response)",
         "text": "object",
-        "typeText": "object"
+        "typeText": "object",
+        "status": "200",
+        "mediaType": "application/json"
       },
       "(resource) $client > (method) health > (response) > (property) status": {
         "kind": "HttpDeclProperty",
@@ -718,6 +721,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         "stainlessPath": "(resource) accounts > (method) retrieve > (response)",
         "text": "Account",
         "typeText": "Account",
+        "status": "200",
+        "mediaType": "application/json",
         "modelPath": "(resource) accounts > (model) account"
       },
       "(resource) accounts > (method) create > (param) body": {
@@ -727,6 +732,7 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         "text": "body: object",
         "typeText": "object",
         "optional": false,
+        "mediaType": "application/json",
         "children": [
           "(resource) accounts > (method) create > (param) body > (property) name"
         ]
@@ -751,6 +757,8 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         "stainlessPath": "(resource) accounts > (method) create > (response)",
         "text": "Account",
         "typeText": "Account",
+        "status": "201",
+        "mediaType": "application/json",
         "modelPath": "(resource) accounts > (model) account"
       },
       "(resource) accounts.cards > (method) list > (param) path": {
@@ -779,7 +787,9 @@ exports[`SdkJsonService (M8 task 718) > writes the fixture's SDKJSON 1`] = `
         "children": [],
         "stainlessPath": "(resource) accounts.cards > (method) list > (response)",
         "text": "array of string",
-        "typeText": "array of string"
+        "typeText": "array of string",
+        "status": "200",
+        "mediaType": "application/json"
       },
       "(error) /components/schemas/ErrorBody": {
         "kind": "HttpDeclReference",

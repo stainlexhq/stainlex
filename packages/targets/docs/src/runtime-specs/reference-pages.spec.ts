@@ -105,6 +105,28 @@ describe('buildMethodPage (M20 task 1549)', () => {
   });
 });
 
+describe('the authentication in the Markdown twin (R75)', () => {
+  /** Prints the twin of the page that creates a pet. */
+  const printTwin = (language: string, prefix: string): string => {
+    const path = `${prefix}/resources/pets/methods/create`;
+    const route = buildReferenceRoutes(sdk, '/api').find((candidate) => candidate.path === path);
+    return route === undefined ? '' : printReferencePage(route, buildScope(language));
+  };
+
+  it('is on the HTTP page as the page has it, and on no SDK’s', () => {
+    expect(printTwin('http', '/api')).toContain(
+      [
+        '## Authentication',
+        '',
+        '- API key, sent in `X-Api-Key`',
+        '- Unknown, with the scopes `write`',
+      ].join('\n'),
+    );
+    expect(printTwin('typescript', '/api/typescript')).toContain('# pets: create');
+    expect(printTwin('typescript', '/api/typescript')).not.toContain('Authentication');
+  });
+});
+
 describe('resolveMethodHeading (M20 task 1549)', () => {
   it('puts the resource before a title that is only the method’s name', () => {
     expect(resolveMethodHeading(createMethod, pets)).toBe('pets: create');
@@ -116,11 +138,16 @@ describe('the errors of a method (M20 task 1573)', () => {
   const errorMethod: IDocsMethod = {
     ...createMethod,
     errorResponses: [
-      { status: '404', description: 'No such pet.', declaration: '(error) /problem' },
-      { status: '418', description: null, declaration: null },
-      { status: '503', description: null, declaration: null },
-      { status: '5XX', description: null, declaration: null },
-      { status: 'default', description: null, declaration: null },
+      {
+        status: '404',
+        mediaType: 'application/problem+json',
+        description: 'No such pet.',
+        declaration: '(error) /problem',
+      },
+      { status: '418', mediaType: null, description: null, declaration: null },
+      { status: '503', mediaType: null, description: null, declaration: null },
+      { status: '5XX', mediaType: null, description: null, declaration: null },
+      { status: 'default', mediaType: null, description: null, declaration: null },
     ],
   };
   const errorNames = { '404': 'NotFoundError', '5XX': 'InternalServerError', default: 'APIError' };
@@ -180,6 +207,8 @@ describe('the errors of a method (M20 task 1573)', () => {
         '### 404 `NotFoundError`',
         '',
         'No such pet.',
+        '',
+        'Media type `application/problem+json`',
         '',
         '- [`Pet`](/docs/api/typescript/resources/pets/#model-pet)',
         '  - **`name`** `string`: Constraints: `default: Rex`, `maxLength: 9`',

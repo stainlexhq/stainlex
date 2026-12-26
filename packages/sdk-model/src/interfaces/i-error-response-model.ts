@@ -4,6 +4,8 @@
 export interface IErrorResponseModel {
   /** Its key in the operation's `responses`: a code such as `404`, a range such as `4XX`, or `default`. */
   status: string;
+  /** The media type of its body, such as `application/problem+json`, or `null` when it has none. */
+  mediaType: string | null;
   /** Its description, Markdown from the spec, or `null` for none or an empty one. */
   description: string | null;
   /**
