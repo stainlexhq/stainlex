@@ -49,6 +49,7 @@ export async function buildOpenApiTarget(
     writers,
     createWriterKitModule(writers, { nextFloat: () => 0.5 }),
     {
+      clock: { now: () => new Date(0) },
       generatorVersion: '0.0.0-test',
       specPointerService: new SpecPointerService(),
       checkEnvironmentListener: silentCheckEnvironmentListener,

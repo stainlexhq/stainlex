@@ -22,6 +22,8 @@ const executableByKind: Readonly<
   go: env.STAINLEX_TOOLCHAIN_GO ?? 'go',
   deno: 'deno',
   npm: 'npm',
+  pnpm: 'pnpm',
+  yarn: 'yarn',
   bash: 'bash',
   pyright: 'pyright',
 };
