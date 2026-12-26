@@ -121,6 +121,24 @@ describe('McpServerFileService', () => {
     });
   });
 
+  it('states the OAuth settings of the config, and neither without them', async () => {
+    const request = buildMcpFileRequest(model);
+    const oauthResourceMetadata = {
+      authorizationServers: ['https://auth.acme.example'],
+      scopesSupported: ['read'],
+    };
+    const oauthAuthorizationFlow = { tokenUrl: null, authorizationUrl: null, scopes: [] };
+    const mcpServer = { ...defaultMcpServer, oauthResourceMetadata, oauthAuthorizationFlow };
+    const [file] = await service.buildFiles({ ...request, mcpServer });
+
+    expect(file?.content).toContain(
+      `OAuthSettings | null = ${JSON.stringify(oauthResourceMetadata)};`,
+    );
+    expect(file?.content).toContain('isAuthorizationFlowConfigured: boolean = true;');
+    expect(await readConstant('oauthSettings')).toBeNull();
+    expect(await readConstant('isAuthorizationFlowConfigured')).toBe(false);
+  });
+
   it('states the API name and the instructions of the config', async () => {
     const request = buildMcpFileRequest(model);
     const buildContent = async (instructions: string | null): Promise<string | undefined> => {

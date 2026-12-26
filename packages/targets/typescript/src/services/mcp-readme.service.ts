@@ -6,6 +6,7 @@ import {
 import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import {
+  authorizationFlowStatement,
   bundleDenoStatement,
   bundleStatement,
   callerCredentialsStatement,
@@ -13,10 +14,12 @@ import {
   describeSettingsHeaders,
   docsToolDescription,
   mcpReadmeSectionPlan,
+  oauthResourceStatement,
   permissionsStatement,
   publicDeploymentChecklist,
   remoteFlagsStatement,
   remoteIntroduction,
+  unsignedCallerStatement,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
@@ -87,7 +90,9 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       [McpReadmeSectionKind.docker]: () => null,
       [McpReadmeSectionKind.cloudflareWorker]: () => null,
       [McpReadmeSectionKind.publicDeployment]: () =>
-        `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
+        request.mcpServer.oauthAuthorizationFlow !== null
+          ? null
+          : `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
       [McpReadmeSectionKind.permissions]: () => `## Permissions\n\n${permissionsStatement}`,
       [McpReadmeSectionKind.license]: () =>
         `## License\n\n${toMarkdownText(request.model.client.license.name)}`,
@@ -138,6 +143,11 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         (option) =>
           `| ${toCodeSpan(this.mcpNamingService.toCredentialHeader(model.client, option))} | ${toMarkdownText(option.name)} | ${toCodeSpan(option.environmentVariable)} |`,
       );
+    if (mcpServer.oauthAuthorizationFlow !== null) {
+      return `## Running it remotely\n\n${authorizationFlowStatement}`;
+    }
+    const callers =
+      mcpServer.oauthResourceMetadata === null ? unsignedCallerStatement : oauthResourceStatement;
     return [
       '## Running it remotely',
       remoteIntroduction,
@@ -145,7 +155,7 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         'sh',
         `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000`,
       ),
-      callerCredentialsStatement,
+      `${callerCredentialsStatement} ${callers}`,
       ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join('\n'),
       describeSettingsHeaders(this.mcpNamingService.settingsHeaders),
       remoteFlagsStatement,

@@ -84,7 +84,8 @@ export async function startMcpHttpServer(
     ],
     { cwd: serverDirectory, env: { ...getDefaultEnvironment(), ...env }, windowsHide: true },
   );
-  const exit = once(child, 'exit');
+  // Not `exit`, which can come before the last of its log.
+  const exit = once(child, 'close');
   let log = '';
   child.stderr.setEncoding('utf8').on('data', (text: string) => {
     log += text;
@@ -98,6 +99,7 @@ export async function startMcpHttpServer(
     { timeout: 60_000, interval: 50 },
   );
   if (child.exitCode !== null) {
+    await exit;
     throw new Error(`the server did not start; its log: ${log}`);
   }
   const port = Number(/Listening on http:\/\/\S+:(\d+)/u.exec(log)?.[1] ?? 0);

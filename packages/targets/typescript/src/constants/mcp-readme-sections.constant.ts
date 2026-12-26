@@ -35,7 +35,19 @@ export const remoteIntroduction =
 
 /** What a caller's own credentials do, above the table of their headers. */
 export const callerCredentialsStatement =
-  "A caller can send its own credentials with each request, as `Authorization: Bearer` or `Authorization: Basic` when the API has that scheme, or in these headers. None of the credentials in the server's environment is used for such a request. **A caller that sends none uses the server's**, so set none there when others can reach the server.";
+  "A caller can send its own credentials with each request, as `Authorization: Bearer` or `Authorization: Basic` when the API has that scheme, or in the headers below. None of the credentials in the server's environment is used for such a request.";
+
+/** What becomes of a caller without a credential. */
+export const unsignedCallerStatement =
+  "**A caller that sends none uses the server's**, so set none there when others can reach the server.";
+
+/** The same, for a server that describes where to sign in. */
+export const oauthResourceStatement =
+  'Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`.';
+
+/** All there is to say of HTTP when the users sign in through the server itself. */
+export const authorizationFlowStatement =
+  'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker generated for this server does that. The server in this package runs over stdio alone.';
 
 /** The flags of a server that is not used from this machine alone. */
 export const remoteFlagsStatement =
@@ -51,7 +63,7 @@ export const describeSettingsHeaders = ({
 /** The checklist of a server the public can reach, as the README lists it. */
 export const publicDeploymentChecklist: readonly string[] = [
   'Give the server a **scoped API key**, one that can do only what the server is for, never an administrator key.',
-  "Leave the credentials out of the **server's environment**, and let each user send their own: a caller without one uses the server's.",
+  "Leave the credentials out of the **server's environment**, and let each user send their own.",
   'Start it with **`--no-client-header-overrides`**, so a client cannot set values of the API client through headers.',
 ];
 

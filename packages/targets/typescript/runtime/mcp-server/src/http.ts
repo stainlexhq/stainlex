@@ -10,14 +10,21 @@ import type { AddressInfo } from 'node:net';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { Logger } from 'pino';
 
-import { type CallerRules, readCaller } from './caller';
+import { type CallerRules, describeCredentials, readCaller } from './caller';
 import { runLimitSeconds } from './code-limits';
 import { checkHost, checkOrigin, isLoopback } from './http-guard';
 import { errorCodes, HttpRefusal } from './http-refusal';
 import { mcpMethods } from './methods';
+import { type OAuthResource, prepareOAuthResource } from './oauth-resource';
 import { applyQueryOptions, type ServerOptions } from './options';
 import type { CreateServer } from './server';
-import { authorizationOptions, clientOptions, settingsHeaders } from './server-settings';
+import {
+  authorizationOptions,
+  clientOptions,
+  isAuthorizationFlowConfigured,
+  oauthSettings,
+  settingsHeaders,
+} from './server-settings';
 
 /** What one HTTP request may use. */
 const httpLimits = {
@@ -59,6 +66,8 @@ interface HttpContext {
   ownNames: readonly string[];
   /** Whether `Host` is checked. It cannot be when others reach the server under a name it was not told. */
   isHostChecked: boolean;
+  /** How the server describes itself to clients that have to sign in. With it, every message needs a credential. */
+  oauthResource: OAuthResource | undefined;
 }
 
 /** One request, and what it is answered with. */
@@ -80,6 +89,11 @@ export async function serveOverHttp(
   createServer: CreateServer,
   logger: Logger,
 ): Promise<void> {
+  if (isAuthorizationFlowConfigured) {
+    throw new Error(
+      'This server was generated with oauth_authorization_flow, and only the Cloudflare Worker generated for it signs users in that way. Deploy that Worker, or use --transport=stdio.',
+    );
+  }
   const context: HttpContext = {
     options,
     createServer,
@@ -96,6 +110,8 @@ export async function serveOverHttp(
       ...(options.publicUrl === undefined ? [] : [new URL(options.publicUrl).hostname]),
     ],
     isHostChecked: true,
+    oauthResource:
+      oauthSettings === null ? undefined : prepareOAuthResource(oauthSettings, options.publicUrl),
   };
   const listener = createHttpServer(
     {
@@ -136,7 +152,7 @@ function isLocalOnly(listener: HttpServer): boolean {
 }
 
 /** Says where the server listens, and who can reach it there. */
-function announce(listener: HttpServer, { logger, isHostChecked }: HttpContext): void {
+function announce(listener: HttpServer, { logger, isHostChecked, oauthResource }: HttpContext): void {
   const address = listener.address() as AddressInfo | string;
   if (typeof address === 'string') {
     logger.info(`Listening on the socket ${address}. Only programs on this machine can reach it.`);
@@ -149,9 +165,11 @@ function announce(listener: HttpServer, { logger, isHostChecked }: HttpContext):
   } else {
     const unchecked =
       isHostChecked ? '' : ', and without --public-url the Host header of requests is not checked';
-    logger.warn(
-      `${place}, WHICH OTHER MACHINES CAN REACH${unchecked}. A caller that sends no credential uses those in this server's environment, so set none there, or let only people you trust reach the server.`,
-    );
+    const shared =
+      oauthResource === undefined ?
+        " A caller that sends no credential uses those in this server's environment, so set none there, or let only people you trust reach the server."
+      : '';
+    logger.warn(`${place}, WHICH OTHER MACHINES CAN REACH${unchecked}.${shared}`);
   }
 }
 
@@ -213,6 +231,10 @@ async function answer(
     if (!(error instanceof HttpRefusal)) {
       logError(logger, error);
     }
+    if (error instanceof HttpRefusal && error.status === 401 && context.oauthResource !== undefined) {
+      const { metadataUrl } = context.oauthResource;
+      response.setHeader('www-authenticate', `Bearer resource_metadata="${metadataUrl}"`);
+    }
     refuse(request, response, error);
   }
 }
@@ -231,6 +253,10 @@ async function route(
 ): Promise<void> {
   if (context.path === '/health' && request.method === 'GET') {
     response.setHeader('content-type', 'text/plain').end('OK');
+    return;
+  }
+  if (context.oauthResource?.paths.includes(context.path) === true) {
+    describeToAnyone(request, response, context.oauthResource);
     return;
   }
   if (context.path !== '/') {
@@ -252,6 +278,26 @@ async function route(
     throw new HttpRefusal(405, 'This server keeps no session, so it has no other method than POST.');
   }
   await answerMessage(request, response, context);
+}
+
+/** Gives the description of the server, also to a page of any origin: it is the same for everyone, and no secret. */
+function describeToAnyone(
+  request: IncomingMessage,
+  response: ServerResponse,
+  { document }: OAuthResource,
+): void {
+  response
+    .setHeader('access-control-allow-origin', '*')
+    .setHeader('access-control-allow-methods', 'GET')
+    .setHeader('access-control-allow-headers', '*');
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204).end();
+  } else if (request.method === 'GET') {
+    response.setHeader('content-type', 'application/json').end(document);
+  } else {
+    response.setHeader('allow', 'GET');
+    throw new HttpRefusal(405, 'This path has no other method than GET.');
+  }
 }
 
 /** Lets a page of an allowed origin send what the protocol needs, and read the answer. */
@@ -276,13 +322,16 @@ function allowOrigin(
 async function answerMessage(
   request: IncomingMessage,
   response: ServerResponse,
-  { options, rules, createServer, logger, query }: RouteContext,
+  { options, rules, createServer, logger, query, oauthResource }: RouteContext,
 ): Promise<void> {
   const caller = readCaller(request.headersDistinct, rules);
   if (caller.droppedVariables.length > 0) {
     logger.warn(
       `A caller gave variables that no caller can set, and they have no effect: ${describeNames(caller.droppedVariables)}`,
     );
+  }
+  if (oauthResource !== undefined && !caller.isSigned) {
+    throw new HttpRefusal(401, `Sign in first. This server takes ${describeCredentials(rules)}.`);
   }
   const tools = selectTools(options, query);
   const message = await readMessage(request);

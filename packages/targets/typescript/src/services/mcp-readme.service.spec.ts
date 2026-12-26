@@ -124,6 +124,26 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     expect(readme).toContain('`--allowed-origins`');
   });
 
+  it('says of HTTP what is true with each OAuth setting', async () => {
+    const buildWith = async (parts: Partial<typeof defaultMcpServer>): Promise<string> => {
+      const mcpServer = { ...defaultMcpServer, ...parts };
+      const [file] = await readmeService.buildFiles({ ...buildMcpFileRequest(model), mcpServer });
+      return file?.content ?? '';
+    };
+    const signedIn = await buildWith({
+      oauthResourceMetadata: { authorizationServers: ['https://a.example'], scopesSupported: null },
+    });
+    expect(signedIn).toContain('`/.well-known/oauth-protected-resource`');
+    expect(signedIn).not.toContain("uses the server's");
+
+    const flow = await buildWith({
+      oauthAuthorizationFlow: { tokenUrl: null, authorizationUrl: null, scopes: [] },
+    });
+    expect(flow).toContain('Cloudflare Worker');
+    expect(flow).not.toMatch(/--port=3000|x-acme-api-key/u);
+    expect(await buildWith({})).not.toMatch(/OAuth|well-known/u);
+  });
+
   it('states what the permissions do and do not protect', async () => {
     const readme = await buildReadme(model);
 
