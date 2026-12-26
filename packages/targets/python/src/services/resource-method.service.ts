@@ -1,6 +1,7 @@
 import {
   type IHeaderEntryModel,
   type IMethodModel,
+  resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
 } from '@stainlex/sdk-model';
 
@@ -108,7 +109,9 @@ export class ResourceMethodService {
    *   v2.53.0), after the header merge (`A resources/beta/files.py:216-226@40155da`). Several
    *   headers in one line are UNCONFIRMED;
    * - the `Content-Type` of a JSON body whose media type is not `application/json`, which the runtime
-   *   would send (`resolveNamedJsonMediaType`), in the same line (UNCONFIRMED: no pinned SDK has one).
+   *   would send (`resolveNamedJsonMediaType`), in the same line, and before it the `Accept` of a
+   *   response of another JSON type or JSON Lines (`resolveNamedJsonAccept`; both UNCONFIRMED: no
+   *   pinned SDK has one).
    *
    * They come after the path guards and an `Accept` line, and before an upload's body
    * (`UploadBodyService.renderPrelude`; `A resources/beta/files.py:215-226,312-325@40155da`). For
@@ -121,9 +124,11 @@ export class ResourceMethodService {
     { headerArguments }: IResourceMethodParts,
   ): IPythonCodeBlock {
     const timeoutMs = method.requestDefaults?.timeoutMs ?? null;
+    const accept = resolveNamedJsonAccept(method);
     const mediaType = resolveNamedJsonMediaType(method);
     const headers = [
       ...resourceHeaders,
+      ...(accept === null ? [] : [{ name: 'Accept', value: accept }]),
       ...(mediaType === null ? [] : [{ name: 'Content-Type', value: mediaType }]),
     ].map(({ name, value }) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`);
     const merges = headerArguments.map((argument) => renderHeaderMerge(argument));

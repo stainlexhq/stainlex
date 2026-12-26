@@ -1,0 +1,109 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Go samples of required lists, enums and models on v1 (R-M) > writes each value as the SDK takes it 1`] = `
+"	response, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
+		Kind: petstore.F(petstore.KindCat),
+		Name: petstore.F("name"),
+		Owner: petstore.F(petstore.OwnerParam{
+			Address: petstore.F(petstore.AddressParam{
+				City:  petstore.F("city"),
+				Floor: petstore.F(int64(0)),
+			}),
+			Kinds: petstore.F([]string{"kinds"}),
+			Name:  petstore.F("name"),
+		}),
+		PhotoUrls: petstore.F([]string{"photo_urls"}),
+	})
+
+	response, err := client.Pets.Search(context.TODO(), petstore.PetSearchParams{
+		Filter: petstore.F[interface{}]("filter"),
+		Kind:   petstore.F(petstore.KindCat),
+		Labels: petstore.F(map[string]string{}),
+		Names:  petstore.F([]string{"names"}),
+		Order:  petstore.F(petstore.PetSearchParamsOrderNewest),
+		Owner: petstore.F(petstore.OwnerParam{
+			Address: petstore.F(petstore.AddressParam{
+				City:  petstore.F("city"),
+				Floor: petstore.F(int64(0)),
+			}),
+			Kinds: petstore.F([]string{"kinds"}),
+			Name:  petstore.F("name"),
+		}),
+		Owners: petstore.F([]petstore.OwnerParam{{
+			Address: petstore.F(petstore.AddressParam{
+				City:  petstore.F("city"),
+				Floor: petstore.F(int64(0)),
+			}),
+			Kinds: petstore.F([]string{"kinds"}),
+			Name:  petstore.F("name"),
+		}}),
+		Size: petstore.F(petstore.PetSearchParamsSizeSmall),
+	})
+
+	response, err := client.Pets.Import(context.TODO(), petstore.PetImportParams{
+		Owners: []petstore.OwnerParam{{
+			Address: petstore.F(petstore.AddressParam{
+				City:  petstore.F("city"),
+				Floor: petstore.F(int64(0)),
+			}),
+			Kinds: petstore.F([]string{"kinds"}),
+			Name:  petstore.F("name"),
+		}},
+	})
+"
+`;
+
+exports[`the Go samples of required lists, enums and models on v2 (R-M) > writes each value as the SDK takes it 1`] = `
+"	response, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
+		Pet: petstore.PetParam{
+			Kind: petstore.KindCat,
+			Name: "name",
+			Owner: petstore.OwnerParam{
+				Address: petstore.AddressParam{
+					City:  "city",
+					Floor: 0,
+				},
+				Kinds: []string{"kinds"},
+				Name:  "name",
+			},
+			PhotoUrls: []string{"photo_urls"},
+		},
+	})
+
+	response, err := client.Pets.Search(context.TODO(), petstore.PetSearchParams{
+		Filter: "filter",
+		Kind:   petstore.KindCat,
+		Labels: map[string]string{},
+		Names:  []string{"names"},
+		Order:  petstore.PetSearchParamsOrderNewest,
+		Owner: petstore.OwnerParam{
+			Address: petstore.AddressParam{
+				City:  "city",
+				Floor: 0,
+			},
+			Kinds: []string{"kinds"},
+			Name:  "name",
+		},
+		Owners: []petstore.OwnerParam{{
+			Address: petstore.AddressParam{
+				City:  "city",
+				Floor: 0,
+			},
+			Kinds: []string{"kinds"},
+			Name:  "name",
+		}},
+		Size: petstore.PetSearchParamsSizeSmall,
+	})
+
+	response, err := client.Pets.Import(context.TODO(), petstore.PetImportParams{
+		Owners: []petstore.OwnerParam{{
+			Address: petstore.AddressParam{
+				City:  "city",
+				Floor: 0,
+			},
+			Kinds: []string{"kinds"},
+			Name:  "name",
+		}},
+	})
+"
+`;

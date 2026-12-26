@@ -33,9 +33,9 @@ import { reportFailedDependency } from './failed-dependency.function.js';
 import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
 import { ScaffoldReportService } from './scaffold-report.service.js';
+import { toTestsSkippedDiagnostic } from './tests-skipped-diagnostic.function.js';
 import { TargetCommitService } from './target-commit.service.js';
 import { toTargetsOutcome } from './targets-outcome.function.js';
-import { raiseTestsSkippedNote } from './tests-skipped-note.function.js';
 import { toWrittenTarget } from './written-target.function.js';
 
 /**
@@ -256,15 +256,15 @@ export class TargetBuildService {
       // Sequential on purpose: each target's checks spawn a toolchain, and the mock's free port is
       // only free until the next target asks for one.
       const selectedTargets = this.selectTargets(inputs);
-      const sdkJsonRequest = {
+      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded({
+        collector,
         model: inputs.model,
         selectedTargets,
         configuredTargets: this.parts.writerArtefacts.filter(({ writer }) =>
           inputs.configuredTargets.includes(writer.target),
         ),
-        resolveTargetModel: (target: string): ISdkModel => this.resolveTargetModel(target, inputs),
-      };
-      const sdkJson = this.parts.sdkJsonBuildService.buildIfNeeded(sdkJsonRequest, collector);
+        resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
+      });
       for (const { writer } of this.listEnabledTargets(inputs)) {
         // A blocked target is not among the selected ones, and its refusal is reported already.
         const selected = selectedTargets.find(
@@ -346,7 +346,8 @@ export class TargetBuildService {
       return { target, writtenTarget: null, isFailed };
     }
     if (!isFailed && inputs.isTestStepSkipped) {
-      raiseTestsSkippedNote(target, collector);
+      // Raised only after the commit, so a target that fails to commit leaves no Note (F04, F42).
+      collector.add(toTestsSkippedDiagnostic(target));
     }
     const writtenTarget = toWrittenTarget(selectedTarget, prepared, checkResult);
     return { target, writtenTarget, isFailed };

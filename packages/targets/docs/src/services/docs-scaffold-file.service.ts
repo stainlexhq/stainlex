@@ -6,6 +6,7 @@ import {
   docsSiteNodeRange,
   docsSitePackages,
   docsSiteResolutions,
+  faviconSvg,
   homePageEquivalents,
 } from '../constants/docs-scaffold.constant.js';
 import { docsOwnedPath } from '../constants/docs-target.constant.js';
@@ -51,6 +52,7 @@ export class DocsScaffoldFileService {
           inspectKept: (text) => this.docsDependencyService.findOutdated(text),
         },
       },
+      this.toScaffold('public/favicon.svg', faviconSvg),
       this.toScaffold('src/content.config.ts', this.buildContentConfig(), contentConfigEquivalents),
       this.toScaffold(
         'src/content/docs/index.mdx',

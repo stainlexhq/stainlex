@@ -1,12 +1,9 @@
-import {
-  type DiagnosticCollector,
-  DiagnosticSeverity,
-  type IDiagnostic,
-} from '@stainlex/diagnostics';
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { ISdkJsonSnippetSource, SdkJsonService } from '@stainlex/sdk-json';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
+  createHttpSnippetService,
   type ISdkJson,
   isSdkTargetWriter,
   type ITargetInspection,
@@ -20,6 +17,9 @@ import {
 } from '../constants/docs-left-out.constant.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import type { IWriterArtefacts } from '../interfaces/i-writer-artefacts.js';
+import { toOmittedSnippetDiagnostics } from './omitted-snippet-diagnostics.function.js';
+import { RecordingHttpSnippetRenderer } from './recording-http-snippet-renderer.service.js';
+import { RecordingSnippetRenderer } from './recording-snippet-renderer.service.js';
 import type { UnsupportedSkipService } from './unsupported-skip.service.js';
 
 /**
@@ -37,6 +37,9 @@ import type { UnsupportedSkipService } from './unsupported-skip.service.js';
  *   never in a target (R56).
  *   A method or model a target cannot write yet is left out of that language alone, with one Warning per language
  *   (R80); a target that cannot write its client or package is left out, so its refusal stops no other target's build.
+ * - **What it lacks.** The code samples a language has none of are reported here, once a build, since every
+ *   place that shows samples reads them from SDKJSON (R-N, `toOmittedSnippetDiagnostics`). A method the language
+ *   leaves out (R80) has no sample to write, so it is not reported a second time.
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -56,31 +59,41 @@ export class SdkJsonBuildService {
    * Builds SDKJSON when a selected writer needs it.
    *
    * @param request - the model, the selected and the configured targets, and each target's model.
-   * @param collector - receives one `Unsupported/Skipped` Warning per language that lacks a method, a model or all of
-   *   them (R80).
    * @returns the SDKJSON, or `null` when no selected writer needs it.
    */
-  buildIfNeeded(request: ISdkJsonBuildRequest, collector: DiagnosticCollector): ISdkJson | null {
+  buildIfNeeded(request: ISdkJsonBuildRequest): ISdkJson | null {
     const { model, selectedTargets } = request;
     if (!selectedTargets.some(({ writer }) => writer.isSdkJsonNeeded(model))) {
       return null;
     }
     const targetModels = new Map<string, ISdkModel>();
     for (const { writer } of request.configuredTargets) {
-      const targetModel = this.resolveWritableModel(writer, request, collector);
+      const targetModel = this.resolveWritableModel(writer, request);
       if (targetModel !== null) {
         targetModels.set(writer.target, targetModel);
       }
     }
     const sources = this.snippetSources.flatMap((source) => {
       const targetModel = targetModels.get(source.languageProfile.target);
-      return targetModel === undefined ? [] : [{ ...source, targetModel }];
+      const codeSnippetService = new RecordingSnippetRenderer(source.codeSnippetService);
+      return targetModel === undefined ? [] : [{ ...source, codeSnippetService, targetModel }];
     });
-    return this.sdkJsonService.build(
+    const httpRenderer = new RecordingHttpSnippetRenderer(createHttpSnippetService());
+    const sdkJson = this.sdkJsonService.build(
       model,
       sources,
       this.collectReadmes(request.configuredTargets, targetModels),
+      httpRenderer,
     );
+    const findings = [
+      ...sources.flatMap(({ codeSnippetService, languageProfile: { target } }) =>
+        toOmittedSnippetDiagnostics(target, target, codeSnippetService.log),
+      ),
+      ...toOmittedSnippetDiagnostics('curl', null, httpRenderer.curlLog),
+      ...toOmittedSnippetDiagnostics('PowerShell', null, httpRenderer.powerShellLog),
+    ];
+    findings.forEach((finding) => request.collector.add(finding));
+    return sdkJson;
   }
 
   /**
@@ -109,13 +122,12 @@ export class SdkJsonBuildService {
   private resolveWritableModel(
     writer: ITargetWriter,
     request: ISdkJsonBuildRequest,
-    collector: DiagnosticCollector,
   ): ISdkModel | null {
     const report = (message: string): void => {
       if (
         this.snippetSources.some(({ languageProfile }) => languageProfile.target === writer.target)
       ) {
-        collector.add(toLeftOutDiagnostic(writer.target, message));
+        request.collector.add(toLeftOutDiagnostic(writer.target, message));
       }
     };
     const targetModel = request.resolveTargetModel(writer.target);

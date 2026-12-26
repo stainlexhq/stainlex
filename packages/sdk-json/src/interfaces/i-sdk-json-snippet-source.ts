@@ -12,11 +12,11 @@ export interface ISdkJsonSnippetSource {
   /** The snippet language, the profile's `snippetLanguage`, such as `typescript`. */
   language: string;
   /** The target's snippet renderer. */
-  codeSnippetService: CodeSnippetService;
+  codeSnippetService: Pick<CodeSnippetService, 'renderMethodSnippets'>;
   /** The target's profile: its target name and its optional declaration writer. */
   languageProfile: ILanguageProfile;
   /**
-   * The model the target writes, which its declarations are read from: its `--skip-unsupported`
+   * The model the target writes, which its declarations and snippets are read from: its `--skip-unsupported`
    * copy. Absent when it writes the SDK model itself.
    */
   targetModel?: ISdkModel;
