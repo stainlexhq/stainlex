@@ -5,21 +5,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
-import type {
-  IDocsMethod,
-  IDocsResource,
-  IDocsSdkJson,
-} from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
+import type { IDocsSdkJson } from '../../packages/targets/docs/runtime/interfaces/i-docs-sdk-json.ts';
 import {
   docsFixtureNames,
   type IDocsCliRun,
   type IDocsProject,
+  listMethods,
+  methodsWithoutSample,
   readSdkJson,
   readSpecText,
   removeDocsProject,
   resolveSpecFileName,
   runDocsCli,
   stageDocsProject,
+  toMethodName,
 } from './m20-docs-proof-support.ts';
 
 /**
@@ -71,20 +70,21 @@ function readOperations(text: string): Map<string, IOperation> {
   );
 }
 
-/** Lists the documented methods of `sdk.json`: the endpoint and the path its snippets are under. */
-function listMethods(sdk: IDocsSdkJson): IDocsMethod[] {
-  const visit = (resource: IDocsResource): IDocsMethod[] => [
-    ...Object.values(resource.methods),
-    ...Object.values(resource.subresources).flatMap(visit),
-  ];
-  return Object.values(sdk.resources).flatMap(visit);
-}
-
-/** The samples an operation must have: the default snippet of its method in every language that has one. */
-function listExpectedSamples(sdk: IDocsSdkJson, stainlessPath: string): ICodeSampleEntry[] {
+/**
+ * The samples an operation must have: the default snippet of its method in every configured language, but for the
+ * methods known to have none (`methodsWithoutSample`). A snippet missing from `sdk.json` too is a sample with no text.
+ */
+function listExpectedSamples(
+  sdk: IDocsSdkJson,
+  name: string,
+  stainlessPath: string,
+): ICodeSampleEntry[] {
   return Object.entries(sampleLanguages).flatMap(([key, lang]) => {
-    const sample = sdk.snippets[key]?.[stainlessPath]?.default;
-    return sample === undefined ? [] : [{ lang, source: sample.content }];
+    const [language = ''] = key.split('.');
+    const known = methodsWithoutSample[language]?.[name] ?? [];
+    return known.includes(toMethodName(stainlessPath))
+      ? []
+      : [{ lang, source: sdk.snippets[key]?.[stainlessPath]?.default?.content ?? '' }];
   });
 }
 
@@ -149,7 +149,7 @@ describe.each(docsFixtureNames)('the published specs of %s', (name) => {
     const methods = listMethods(sdk);
     expect(methods.length).toBeGreaterThan(10);
     for (const { endpoint, stainlessPath } of methods) {
-      const expected = listExpectedSamples(sdk, stainlessPath);
+      const expected = listExpectedSamples(sdk, name, stainlessPath);
       const actual = decorated.get(endpoint)?.['x-codeSamples'] ?? [];
       expect(new Map(actual.map(({ lang, source: code }) => [lang, code])), endpoint).toEqual(
         new Map(expected.map(({ lang, source: code }) => [lang, code])),

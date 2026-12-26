@@ -22,12 +22,14 @@ const localHosts = 'localhost,127.0.0.1,::1';
  * read the first ones, so none fetches a package or another version of itself. The proxy stops what the
  * site's own config and pages ask for with Node's `fetch` or `http`. Even with `--offline`, pnpm 11 asks the
  * registry how old each package of the lockfile is when its metadata cache does not know: with its usual
- * retries it would do so for eight minutes before it gives up, so it gets none.
+ * retries it would do so for eight minutes before it gives up, so it gets none. With no release age to hold a
+ * package to, it does not ask at all; offline it fetches nothing new, so the rule would guard nothing here.
  */
 export const docsOfflineEnvironment: Readonly<Record<string, string>> = {
   npm_config_offline: 'true',
   pnpm_config_offline: 'true',
   pnpm_config_fetch_retries: '0',
+  pnpm_config_minimum_release_age: '0',
   YARN_ENABLE_NETWORK: '0',
   COREPACK_ENABLE_NETWORK: '0',
   NODE_USE_ENV_PROXY: '1',
