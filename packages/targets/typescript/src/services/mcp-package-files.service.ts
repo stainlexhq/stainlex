@@ -74,7 +74,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       version: initialSdkVersion,
       private: true,
       description: `The MCP server for the ${model.client.className} API`,
-      ...buildNpmPackageFields(model),
+      ...buildNpmPackageFields(model, mcpServerPackageDirectory),
       type: 'commonjs',
       main: 'dist/index.js',
       types: 'dist/index.d.ts',

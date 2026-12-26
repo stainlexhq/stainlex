@@ -23,6 +23,13 @@ if (!existsSync(join(root, manifest.main))) {
 }
 const sdk = readManifest(sdkRoot);
 manifest.dependencies[sdk.name] = sdk.version;
+// npm compares the repository with the one that publishes. The SDK's is written in either form npm allows.
+if (!manifest.repository && sdk.repository) {
+  const repository =
+    typeof sdk.repository === 'string' ? { type: 'git', url: sdk.repository } : sdk.repository;
+  const directory = [repository.directory, 'packages/mcp-server'].filter(Boolean).join('/');
+  manifest.repository = { ...repository, directory };
+}
 // The server goes where the SDK goes, and is never more public than it.
 manifest.publishConfig = { ...sdk.publishConfig, ...manifest.publishConfig };
 if (sdk.publishConfig?.access === 'restricted') {

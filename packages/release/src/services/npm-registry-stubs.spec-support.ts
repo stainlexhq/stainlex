@@ -72,6 +72,7 @@ echo "published $PUBLISHED" >> "$STUB_LOG"
 STUB
   chmod +x "$3/node_modules/.bin/npm"
 fi
+if [[ "$1" == "pkg" ]]; then echo "package.json changed" >> "$STUB_LOG"; fi
 if [[ "$1" == "config" && "$2" == "set" ]]; then
   echo "$3=$4" >> "$HOME/.npmrc"
 fi
@@ -117,6 +118,7 @@ const filters = {
   '.': () => input,
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
+  '.repository': () => (isObject ? input.repository ?? null : process.exit(5)),
   '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.[$user] // "none"': () => input[user] ?? 'none',

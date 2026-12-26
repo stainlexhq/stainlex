@@ -212,6 +212,31 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
   });
 
+  // npm refuses a package whose `repository.url` is not the repository that publishes it with trusted publishing (C-2).
+  it('names the repository of the SDK when the config names none, with its own folder', () => {
+    const sdkManifestPath = join(sdkPath, 'package.json');
+    const sdkManifest = readFileSync(sdkManifestPath, 'utf8');
+    const stage = (repository: object | string): object => {
+      const edited = { ...(JSON.parse(sdkManifest) as object), repository };
+      writeFileSync(sdkManifestPath, JSON.stringify(edited));
+      const outcome = run('node', ['scripts/stage-package.cjs'], serverPath);
+      expect(outcome.status, outcome.output).toBe(0);
+      return readManifest(publishPath);
+    };
+    const url = 'git+https://github.com/acme/acme-typescript.git';
+    const directory = 'packages/mcp-server';
+
+    expect(readManifest(publishPath)).not.toHaveProperty('repository');
+    expect(stage({ type: 'git', url })).toMatchObject({
+      repository: { type: 'git', url, directory },
+    });
+    expect(stage('github:acme/acme-typescript')).toMatchObject({
+      repository: { type: 'git', url: 'github:acme/acme-typescript', directory },
+    });
+    writeFileSync(sdkManifestPath, sdkManifest);
+    expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
+  });
+
   it('never edits the source package.json, also when a pack fails', () => {
     const failed = run('npm', ['pack', '--pack-destination', './nope'], publishPath);
 
