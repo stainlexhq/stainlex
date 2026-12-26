@@ -44,14 +44,15 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     parts.typeScriptNamingService,
     mcpNamingService,
   );
+  const mcpServerFileService = new McpServerFileService(
+    parts.typeScriptNamingService,
+    mcpNamingService,
+    mcpCallerSettingsService,
+  );
   const sourceFiles = [
     new McpRuntimeFilesService(mcpServerTemplates, mcpNamingService),
     new McpCodeToolFileService(parts.typeScriptNamingService),
-    new McpServerFileService(
-      parts.typeScriptNamingService,
-      mcpNamingService,
-      mcpCallerSettingsService,
-    ),
+    mcpServerFileService,
     new McpMethodsFileService(parts.resourceLayoutService, parts.typeScriptNamingService),
   ];
   const endpointToolsFileService = new McpEndpointToolsFileService(
@@ -73,6 +74,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
     parts.fileHeaderService,
     parts.formatter,
     [
+      mcpServerFileService,
       mcpCallerSettingsService,
       new McpExposureWarningService(parts.resourceLayoutService),
       endpointToolsFileService,
