@@ -39,7 +39,36 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       postmanSpecFileName: null,
       dependencyTargets: [],
     }));
-  const postmanFixtures = [
+  return [
+    ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) =>
+      withConfig(name, 'typescript'),
+    ),
+    ...conformance,
+    withConfig('determinism/python', 'python'),
+    withConfig('determinism/go', 'go'),
+    // The CLI's checks need the Go SDK of the same run.
+    { ...withConfig('cli-acceptance', 'cli'), dependencyTargets: ['go'] },
+    {
+      name: 'init/petstore-swagger2',
+      directory: join(fixtures, 'openapi/petstore-swagger2'),
+      target: 'typescript',
+      initSpecFileName,
+      postmanSpecFileName: null,
+      dependencyTargets: [],
+    },
+    ...listPostmanFixtures(fixtures, conformanceFixtures),
+  ];
+}
+
+/**
+ * The Postman collection fixtures (F49, task 1409).
+ *
+ * @param fixtures - the test fixtures' directory.
+ * @param conformanceFixtures - the conformance fixtures' directory.
+ * @returns each fixture, in a fixed order.
+ */
+function listPostmanFixtures(fixtures: string, conformanceFixtures: string): IFixtureSource[] {
+  return [
     {
       name: 'postman/petstore-swagger2',
       directory: join(fixtures, 'openapi/petstore-swagger2'),
@@ -62,25 +91,6 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     initSpecFileName: null,
     dependencyTargets: [],
   }));
-  return [
-    ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) =>
-      withConfig(name, 'typescript'),
-    ),
-    ...conformance,
-    withConfig('determinism/python', 'python'),
-    withConfig('determinism/go', 'go'),
-    // The CLI's checks need the Go SDK of the same run.
-    { ...withConfig('cli-acceptance', 'cli'), dependencyTargets: ['go'] },
-    {
-      name: 'init/petstore-swagger2',
-      directory: join(fixtures, 'openapi/petstore-swagger2'),
-      target: 'typescript',
-      initSpecFileName,
-      postmanSpecFileName: null,
-      dependencyTargets: [],
-    },
-    ...postmanFixtures,
-  ];
 }
 
 /**

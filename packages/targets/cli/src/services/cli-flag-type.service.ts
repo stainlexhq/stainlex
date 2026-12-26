@@ -276,26 +276,40 @@ export class CliFlagTypeService {
     model: ISdkModel,
     enteredModels: readonly string[],
   ): string[] {
-    switch (type.kind) {
-      case TypeReferenceKind.enum:
-        return type.members.map(({ value }) => String(value));
-      case TypeReferenceKind.constant:
-        return [String(type.value)];
-      case TypeReferenceKind.union: {
-        const variantValues = type.variants
-          .filter(({ excludedTargets }) => !isExcludedFromCli(excludedTargets))
-          .map((variant) => this.listValues(variant.type, model, enteredModels));
-        return variantValues.every((values) => values.length > 0) ? variantValues.flat() : [];
-      }
-      case TypeReferenceKind.model: {
-        const definition = model.models.find(({ name }) => name === type.name);
-        return !definition?.nonObjectType || enteredModels.includes(type.name)
-          ? []
-          : this.listValues(definition.nonObjectType, model, [...enteredModels, type.name]);
-      }
-      default:
-        return [];
+    if (type.kind === TypeReferenceKind.enum) {
+      return type.members.map(({ value }) => String(value));
     }
+    if (type.kind === TypeReferenceKind.constant) {
+      return [String(type.value)];
+    }
+    if (type.kind === TypeReferenceKind.union) {
+      return this.listVariantValues(type, model, enteredModels);
+    }
+    return type.kind === TypeReferenceKind.model && !enteredModels.includes(type.name)
+      ? this.listModelValues(type.name, model, enteredModels)
+      : [];
+  }
+
+  /** The values of a union's variants, when each has some. */
+  private listVariantValues(
+    { variants }: IUnionTypeReference,
+    model: ISdkModel,
+    enteredModels: readonly string[],
+  ): string[] {
+    const variantValues = variants
+      .filter(({ excludedTargets }) => !isExcludedFromCli(excludedTargets))
+      .map(({ type }) => this.listValues(type, model, enteredModels));
+    return variantValues.every((values) => values.length > 0) ? variantValues.flat() : [];
+  }
+
+  /** The values of a declared model that is no object. */
+  private listModelValues(
+    name: string,
+    model: ISdkModel,
+    enteredModels: readonly string[],
+  ): string[] {
+    const type = model.models.find((definition) => definition.name === name)?.nonObjectType ?? null;
+    return type === null ? [] : this.listValues(type, model, [...enteredModels, name]);
   }
 
   /** Every property of an object: its own, then its composed models', which may compose others. */

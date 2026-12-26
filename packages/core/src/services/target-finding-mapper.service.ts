@@ -210,8 +210,8 @@ export class TargetFindingMapperService {
       (configKeyPath === null ? null : positions.positionOf(configKeyPath)) ??
       positions.positionOf(`targets.${target}`);
     const lintFixHint = skippedMember.isPatchable ? ' (`stainlex lint --fix` does it)' : '';
-    const dependents = sources.enabledTargets.filter((dependent) =>
-      targetDependencies.get(dependent)?.includes(target),
+    const dependents = sources.enabledTargets.filter(
+      (dependent) => targetDependencies.get(dependent)?.includes(target) ?? false,
     );
     const dependentsHint =
       dependents.length === 0

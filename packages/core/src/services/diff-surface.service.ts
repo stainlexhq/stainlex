@@ -63,12 +63,11 @@ export class DiffSurfaceService {
     const sharedTargets = head.writtenTargets.filter((target) =>
       base.writtenTargets.includes(target),
     );
-    for (const target of sharedTargets) {
-      const reader = this.parts.readers.find((candidate) => candidate.target === target);
-      if (reader === undefined) {
-        this.reportNotCompared(target, surfaceRequest.collector);
-        continue;
-      }
+    const readers = sharedTargets.flatMap((target) =>
+      this.findReader(target, surfaceRequest.collector),
+    );
+    for (const reader of readers) {
+      const { target } = reader;
       const changes = await this.classifyTarget(surfaceRequest, reader);
       if (changes === null) {
         continue;
@@ -83,6 +82,21 @@ export class DiffSurfaceService {
       }
     }
     return { targets, baselines };
+  }
+
+  /**
+   * Finds a target's surface reader, and says so when it has none.
+   *
+   * @param target - the target.
+   * @param collector - receives the Warning of a target that is not compared.
+   * @returns the reader, or an empty list.
+   */
+  private findReader(target: string, collector: DiagnosticCollector): readonly ISurfaceReader[] {
+    const readers = this.parts.readers.filter((candidate) => candidate.target === target);
+    if (readers.length === 0) {
+      this.reportNotCompared(target, collector);
+    }
+    return readers;
   }
 
   /**

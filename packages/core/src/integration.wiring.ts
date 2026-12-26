@@ -71,16 +71,15 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     invariant: new CustomCodeInvariantService(gitRepositoryService),
     conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
   });
+  const dependencyTargetService = new DependencyTargetService(targetDependencies);
   return new IntegrationService({
-    dependencyReleaseService: new DependencyReleaseService({
+    dependencyReleaseService: createDependencyReleaseService(
+      gitRepositoryService,
       gitBranchService,
-      history: gitRepositoryService.history,
-      modulePathService: new ModulePathService(),
-      goModuleFilesService: new GoModuleFilesService(),
-      releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
-    }),
-    dependencyTargetService: new DependencyTargetService(targetDependencies),
+    ),
+    dependencyTargetService,
     dependencyTreeService: new DependencyTreeService(
+      dependencyTargetService,
       gitRepositoryService,
       new MergeChainService(gitRepositoryService),
     ),
@@ -114,5 +113,25 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     ),
     shippedTargets: wiring.shippedTargets,
     generatorVersion: wiring.generatorVersion,
+  });
+}
+
+/**
+ * Wires what reads the releases of a CLI and its Go SDK from their clones (M10 task 833).
+ *
+ * @param gitRepositoryService - reads a clone's history.
+ * @param gitBranchService - finds a clone's branches.
+ * @returns the service.
+ */
+function createDependencyReleaseService(
+  gitRepositoryService: GitRepositoryService,
+  gitBranchService: GitBranchService,
+): DependencyReleaseService {
+  return new DependencyReleaseService({
+    gitBranchService,
+    history: gitRepositoryService.history,
+    modulePathService: new ModulePathService(),
+    goModuleFilesService: new GoModuleFilesService(),
+    releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
   });
 }

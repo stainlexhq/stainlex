@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 import {
   type ISkippableTargetConfig,
-  type ITargetOutputPath,
   resolveProductionRepo,
   resolveReleaseBranch,
 } from '@stainlex/config';
@@ -427,19 +426,11 @@ export class IntegrationService {
     clone: IIntegrationClone,
     run: IIntegrationRun,
   ): Promise<IIntegratedTreeCheck> {
-    const { dependencyTargetService, dependencyTreeService } = this.parts;
-    const treePaths: ITargetOutputPath[] = await Promise.all(
-      dependencyTargetService.listDependencies(clone.target).map(async (target) => ({
-        target,
-        outputPath: await dependencyTreeService.resolveCheckedTree(this.findClone(run, target)),
-      })),
-    );
     return this.parts.integratedTreeCheckService.bindModel(
       this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
       run.inputs.isOffline,
       run.collector,
-      (dependency) =>
-        dependencyTargetService.resolveDependencyOutputPath(clone.target, dependency, treePaths),
+      await this.parts.dependencyTreeService.createPathResolver(clone.target, run.clones),
     );
   }
 
