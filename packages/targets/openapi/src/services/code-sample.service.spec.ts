@@ -23,6 +23,7 @@ function buildSdkJson(endpoints: readonly string[], snippetKeys: readonly string
     description: null,
     deprecated: false,
     security: [],
+    errorResponses: [],
   }));
   return {
     name: 'acme',
