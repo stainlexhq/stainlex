@@ -4,11 +4,17 @@ import {
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { settleParamsFields } from '../constants/go-clashing-params.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
+import { toMethodScope } from '../constants/go-params-scope.constant.js';
+import {
+  toFormOwner,
+  toWholeBodyField,
+  withRequestForms,
+} from '../constants/go-sample-owner.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget, resolveGoClientName } from '../constants/go-target.constant.js';
@@ -17,6 +23,7 @@ import {
   renderParamsArgumentLines,
 } from '../constants/go-test-call-lines.constant.js';
 import {
+  findWholeBody,
   findWholeBodyModelName,
   hasParamsStruct,
   listParamsFields,
@@ -26,13 +33,18 @@ import {
   listV1ParamsFields,
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoCallValues } from '../interfaces/i-go-call-values.js';
+import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoTestArgument } from '../interfaces/i-go-test-argument.js';
 import type { IGoTestCall } from '../interfaces/i-go-test-call.js';
 import type { IGoTestCallParts } from '../interfaces/i-go-test-call-parts.js';
 import type { IGoTestFieldArgument } from '../interfaces/i-go-test-field-argument.js';
+import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import type { IGoTestOmissions } from '../interfaces/i-go-test-omissions.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import { GoSampleValueService } from './go-sample-value.service.js';
 import { exampleFile, GoTestValueService, toNotWrittenReason } from './go-test-value.service.js';
 
 /**
@@ -46,7 +58,7 @@ import { exampleFile, GoTestValueService, toNotWrittenReason } from './go-test-v
  *   its `param.Opt` helper (H:instance_test.go:31-35@8dd4897, A:message_test.go:123@80df704).
  *   A v2 file and raw body are A's and H's example reader. Every other field (an enum, an object, a
  *   list, a union, a tagged format) is left out of the test with optional params, or, when required,
- *   skips the test; either is `Test/ValueOmitted`.
+ *   skips the test; either is `Test/ValueOmitted`. A sample writes those too (`GoSampleValueService`).
  * - **Fields** follow the struct's order: v2's path fields first, then each surface's rule
  *   (`orderParamsFieldsHeadersLast`). A v2 constant field is left unset: the SDK sends it.
  * - **Layout.** A call with path arguments and a params struct puts each argument on its own line
@@ -57,11 +69,15 @@ export class GoTestCallService {
   /** Writes each value, or says why it is not written. */
   private readonly goTestValueService: GoTestValueService;
 
+  /** Writes a sample's value of any other shape. */
+  private readonly goSampleValueService: GoSampleValueService;
+
   /**
    * @param parts - the naming, type and renderer services.
    */
   constructor(private readonly parts: IGoTestCallParts) {
     this.goTestValueService = new GoTestValueService(parts.goTypeService);
+    this.goSampleValueService = new GoSampleValueService(parts);
   }
 
   /**
@@ -85,10 +101,16 @@ export class GoTestCallService {
     const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
     const rawBody = findRawBody(method);
-    const fieldArguments = this.listFields(method, context, source, omissions);
+    const typeName = this.parts.goNamingService.toParamsTypeName(
+      resource.resourcePath,
+      method.name,
+      namingContext,
+    );
+    const owner = { enumOwnerName: typeName, scope: toMethodScope(method, typeName) };
+    const fieldArguments = this.listFields(method, context, { owner, source, omissions });
     const embeddedFields = this.parts.goTypeService.goComposedBodyService
       .listEmbeddedModels(method, context)
-      .map(({ fieldName, fields }) => ({
+      .map(({ definition, fieldName, fields }) => ({
         fieldName,
         fieldArguments: this.toFieldArguments(
           orderParamsFieldsHeadersLast(
@@ -96,8 +118,7 @@ export class GoTestCallService {
             context.model.sortsSchemaProperties,
           ),
           context,
-          source,
-          omissions,
+          { owner: definition === undefined ? owner : toFormOwner(definition), source, omissions },
         ),
       }))
       .filter((embedded) => embedded.fieldArguments.length > 0);
@@ -111,7 +132,7 @@ export class GoTestCallService {
         ...(rawBody === null ? [] : [exampleFile.expression]),
       ],
       paramsType: hasParamsStruct(method, namingContext.surface)
-        ? `${packageName}.${this.parts.goNamingService.toParamsTypeName(resource.resourcePath, method.name, namingContext)}`
+        ? `${packageName}.${typeName}`
         : null,
       fieldRows: this.toFieldRows(fieldArguments),
       embeddedStructs: embeddedFields.map((embedded) => ({
@@ -255,40 +276,73 @@ export class GoTestCallService {
   private listFields(
     method: IMethodModel,
     context: IGoSdkContext,
-    source: IGoTestValueSource,
-    omissions: IGoTestOmissions,
+    values: IGoCallValues,
   ): IGoTestFieldArgument[] {
     const { surface } = context.namingContext;
     const wholeBodyModel = surface === GoSurface.v2 ? findWholeBodyModelName(method) : null;
-    if (wholeBodyModel !== null) {
+    const wholeBody =
+      wholeBodyModel !== null && values.source.writesEveryShape === true
+        ? this.toWholeBodyArguments(method, wholeBodyModel, context, values)
+        : null;
+    if (wholeBodyModel !== null && wholeBody === null) {
       const isRequired = method.parameters.some(
         ({ location, isRequired: isBodyFieldRequired }) =>
           location === ParameterLocation.body && isBodyFieldRequired,
       );
       const omission = { wireName: wholeBodyModel, reason: toNotWrittenReason('an object') };
-      (isRequired ? omissions.blocking : omissions.leftOut).push(omission);
+      (isRequired ? values.omissions.blocking : values.omissions.leftOut).push(omission);
     }
-    return this.toFieldArguments(
-      this.listStructFields(method, context, wholeBodyModel !== null),
-      context,
-      source,
-      omissions,
+    const wholeListBody = findWholeBody(method);
+    const fields = this.listStructFields(method, context, wholeBodyModel !== null).map((field) =>
+      field === wholeListBody ? { ...field, isWholeBody: true } : field,
     );
+    return [...this.toFieldArguments(fields, context, values), ...(wholeBody ?? [])];
+  }
+
+  /**
+   * A sample's v2 body held whole as one model: the model's params form, with the value of each body
+   * parameter the source sets. What it cannot write is recorded.
+   */
+  private toWholeBodyArguments(
+    method: IMethodModel,
+    modelName: string,
+    context: IGoSdkContext,
+    { omissions, owner, source }: IGoCallValues,
+  ): IGoTestFieldArgument[] {
+    const isSent = (parameter: IParameterModel): boolean =>
+      parameter.location === ParameterLocation.body &&
+      (parameter.isRequired || source.includesOptional) &&
+      source.isSet(parameter);
+    const entries = method.parameters.filter(isSent).flatMap((parameter) => {
+      const value = source.resolveValue(parameter);
+      return value === null ? [] : [{ wireName: parameter.wireName, value, isOptional: false }];
+    });
+    const argument = this.goSampleValueService.renderField(
+      toWholeBodyField(modelName),
+      { kind: TestValueKind.object, entries },
+      owner,
+      withRequestForms(context),
+    );
+    if ('reason' in argument) {
+      omissions.blocking.push(argument);
+      return [];
+    }
+    const name = this.parts.responseTypeService.toFieldName(modelName, context);
+    return [{ ...argument, name }];
   }
 
   /** The fields the source sets, each with its value; a value it cannot write is recorded. */
   private toFieldArguments(
     fields: readonly IParameterModel[],
     context: IGoSdkContext,
-    source: IGoTestValueSource,
-    omissions: IGoTestOmissions,
+    { omissions, owner, source }: IGoCallValues,
   ): IGoTestFieldArgument[] {
     const { surface } = context.namingContext;
     return fields.flatMap((parameter) => {
       if ((!parameter.isRequired && !source.includesOptional) || !source.isSet(parameter)) {
         return [];
       }
-      const argument = this.goTestValueService.renderScalar(parameter, context, source, false);
+      const argument = this.renderFieldValue(parameter, context, source, owner);
       if ('reason' in argument) {
         (parameter.isRequired ? omissions.blocking : omissions.leftOut).push(argument);
         return [];
@@ -299,6 +353,23 @@ export class GoTestCallService {
           : this.parts.responseTypeService.toFieldName(parameter.name, context);
       return [{ ...argument, name }];
     });
+  }
+
+  /** A field's value: a scalar, or, in a sample, a value of any shape its type takes (R-M). */
+  private renderFieldValue(
+    parameter: IParameterModel,
+    context: IGoSdkContext,
+    source: IGoTestValueSource,
+    owner: IGoSampleOwner,
+  ): IGoTestArgument | IGoTestOmission {
+    const scalar = this.goTestValueService.renderScalar(parameter, context, source, false);
+    const value =
+      'reason' in scalar && source.writesEveryShape === true
+        ? source.resolveValue(parameter)
+        : null;
+    return value === null
+      ? scalar
+      : this.goSampleValueService.renderField(parameter, value, owner, context);
   }
 
   /**
