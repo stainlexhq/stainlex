@@ -115,7 +115,7 @@ describe('the files of a docs site that are the user’s (M20 task 1566)', () =>
     return Object.keys(readSdkJson(project).resources.users?.methods ?? {});
   }
 
-  /** Reads every file of the site that is the user's, by path. */
+  /** Reads every file of the site that is the user's, by path; `latin1` keeps every byte. */
   function readUserFiles(): Record<string, string> {
     const files = readdirSync(project.sitePath, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
@@ -127,7 +127,7 @@ describe('the files of a docs site that are the user’s (M20 task 1566)', () =>
       )
       .filter((path) => !/^(src\/stainlex|node_modules|\.git)\//u.test(path));
     return Object.fromEntries(
-      files.sort().map((path) => [path, readFileSync(join(project.sitePath, path), 'base64')]),
+      files.sort().map((path) => [path, readFileSync(join(project.sitePath, path), 'latin1')]),
     );
   }
 
