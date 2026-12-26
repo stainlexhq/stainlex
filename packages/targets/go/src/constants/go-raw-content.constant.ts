@@ -4,6 +4,7 @@ import {
   ParameterLocation,
   RequestEncoding,
   ResponseKind,
+  toAcceptMediaType,
 } from '@stainlex/sdk-model';
 import type { IShapeRefusal } from '@stainlex/writer-kit';
 
@@ -12,14 +13,6 @@ import type { IGoMethodResult } from '../interfaces/i-go-method-result.js';
 import { goMethodRefusalRows } from './go-method-refusal-rows.constant.js';
 import { findWholeBody, listPathArguments } from './go-written-scope.constant.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
-
-/**
- * The `Accept` header a v2 method that returns raw bytes sends, prepended to its options after the
- * merge: `application/binary`, whatever media type the spec names (A:betafile.go:94@80df704, whose
- * operation's spec response is `application/octet-stream`, anthropic-04225437-openapi.yml:965).
- * One source shows it, so whether Stainless ever follows the spec's media type is UNCONFIRMED.
- */
-export const goBinaryAcceptType = 'application/binary';
 
 /**
  * The name of a raw body's argument: `body`, as H names it whatever the spec calls the body
@@ -62,30 +55,29 @@ export const isRawResponse = (method: IMethodModel, surface: GoSurface): boolean
 /**
  * How a method with a raw response reads it (`GoServiceRenderer`): `(res *http.Response, err
  * error)` into `&res`, with an `Accept` header prepended after the options merge
- * (A:betafile.go:90-101@80df704): {@link goBinaryAcceptType} for bytes; for text, the spec's
- * response media type, UNCONFIRMED (no pin has a text response).
+ * (A:betafile.go:90-101@80df704) that asks for the spec's response media type, as the TypeScript and
+ * Python targets do.
+ *
+ * @remarks
+ * Divergence from A, whose one binary method sends `application/binary` for an
+ * `application/octet-stream` response (A:betafile.go:94@80df704, anthropic-04225437-openapi.yml:965):
+ * a server that checks `Accept` answers that with 406. No pin has a text response.
  *
  * @param method - a method with a raw response.
  * @returns the result's parts.
  */
-export const toRawResponseResult = (method: IMethodModel): IGoMethodResult => {
-  const acceptType =
-    method.responseKind === ResponseKind.text && method.responseMediaType !== null
-      ? method.responseMediaType
-      : goBinaryAcceptType;
-  return {
-    methodNameSuffix: '',
-    declarationLines: [],
-    signature: '(res *http.Response, err error)',
-    errorReturn: 'return nil, err',
-    destination: '&res',
-    finalReturn: '\treturn res, err',
-    preludeLines: [
-      `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(acceptType)})}, opts...)`,
-    ],
-    isPaged: false,
-  };
-};
+export const toRawResponseResult = ({ responseMediaType }: IMethodModel): IGoMethodResult => ({
+  methodNameSuffix: '',
+  declarationLines: [],
+  signature: '(res *http.Response, err error)',
+  errorReturn: 'return nil, err',
+  destination: '&res',
+  finalReturn: '\treturn res, err',
+  preludeLines: [
+    `\topts = append([]option.RequestOption{option.WithHeader("Accept", ${toGoStringLiteral(toAcceptMediaType(responseMediaType ?? ''))})}, opts...)`,
+  ],
+  isPaged: false,
+});
 
 /**
  * Finds the parameter a v2 method takes its whole raw body in, `body io.Reader`, sent with
