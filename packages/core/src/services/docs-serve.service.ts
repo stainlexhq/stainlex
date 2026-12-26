@@ -143,7 +143,9 @@ export class DocsServeService {
     const { sitePath, listener, failure, signal } = session;
     const astroScript = this.findAstro(sitePath);
     if (astroScript === null) {
-      failure.abort(new DocsSiteNotInstalledException(sitePath));
+      void this.parts.explainMissingAstro(sitePath).then((advice) => {
+        failure.abort(new DocsSiteNotInstalledException(sitePath, advice));
+      });
       return;
     }
     const server = this.parts.processLauncher.launch({

@@ -13,7 +13,12 @@ import type {
   DocsSiteProblem,
   IDocsRouteMissing,
   IDocsSampleInvalid,
+  IDocsToolMissing,
 } from '../interfaces/i-docs-site-problem.js';
+
+/** What to do about a step that was stopped. */
+const timeoutFix =
+  'The site may be fine and only too large for the limit: build it yourself in its folder, or pass --skip-tests, which leaves out its install and its build.';
 
 /** The two lines a site's config needs, which the scaffold's config has. */
 const integrationLines = [
@@ -31,20 +36,21 @@ export class DocsCheckFindingService {
    *
    * @param problem - what failed, such as `astro build` failing, as a sentence without its full stop.
    * @param outcome - how the command ended.
-   * @param fix - what to do next.
-   * @returns a `Docs/SiteBuildFailed` Error with the end of the output.
+   * @param fix - what to do next, unless the step was stopped at the time limit.
+   * @returns a `Docs/SiteBuildFailed` Error whose message holds the end of the output.
    */
   toBuildFailure(
     problem: string,
     outcome: IChildProcessOutcome,
     fix: string,
   ): IProjectCheckFinding {
+    const ending = `${problem} (${this.describeEnding(outcome)}).`;
+    const tail = this.readTail(outcome);
     return {
       code: 'Docs/SiteBuildFailed',
       severity: DiagnosticSeverity.error,
-      message: `${problem} (${this.describeEnding(outcome)}).`,
-      fix,
-      detail: this.readTail(outcome),
+      message: tail === '' ? ending : `${ending} The end of its output:\n${tail}`,
+      fix: outcome.timedOut ? timeoutFix : fix,
     };
   }
 
@@ -89,10 +95,8 @@ export class DocsCheckFindingService {
           {
             code: 'Docs/IntegrationMissing',
             severity: DiagnosticSeverity.error,
-            message:
-              'The built docs site has no page of the API reference: its config does not call stainlexDocs().',
+            message: `The built docs site has no page of the API reference in '${problem.directory}': its config does not call stainlexDocs().`,
             fix: `Add to astro.config.mjs, the second line inside starlight({ ... }):\n${integrationLines.join('\n')}`,
-            detail: `No page of the reference is in '${problem.directory}'.`,
           },
         ];
       case 'siteMissing':
@@ -105,20 +109,30 @@ export class DocsCheckFindingService {
           },
         ];
       case 'toolMissing':
-        return problem.tool === 'bash' ? [this.toBashFinding()] : [];
+        return [this.toToolFinding(problem.tool)];
       case 'routeMissing':
       case 'sampleInvalid':
         return [];
     }
   }
 
-  private toBashFinding(): IProjectCheckFinding {
-    return {
-      code: 'Toolchain/NotFound',
-      severity: DiagnosticSeverity.warning,
-      message: 'The curl samples of the docs site were not checked: bash was not found.',
-      fix: 'Install bash (Git for Windows has one), or set STAINLEX_TOOLCHAIN_BASH to it, and build again.',
-    };
+  /** Says whose samples were not checked. Most machines have no PowerShell 7, so for that it is a Note. */
+  private toToolFinding(tool: IDocsToolMissing['tool']): IProjectCheckFinding {
+    return tool === 'bash'
+      ? {
+          code: 'Toolchain/NotFound',
+          severity: DiagnosticSeverity.warning,
+          message:
+            'The curl samples of the docs site were not checked: no bash that works was found.',
+          fix: 'Install bash (Git for Windows has one), or set STAINLEX_TOOLCHAIN_BASH to it, and build again.',
+        }
+      : {
+          code: 'Toolchain/NotFound',
+          severity: DiagnosticSeverity.note,
+          message:
+            'The PowerShell samples of the docs site were not checked: PowerShell 7 (pwsh) was not found.',
+          fix: 'To have them checked, install PowerShell 7 so that pwsh is on PATH, and build again.',
+        };
   }
 
   private toRouteFinding(problems: readonly IDocsRouteMissing[]): readonly IProjectCheckFinding[] {
@@ -129,9 +143,10 @@ export class DocsCheckFindingService {
       {
         code: 'Docs/RouteMissing',
         severity: DiagnosticSeverity.error,
-        message: `The built docs site lacks ${this.count(problems.length, 'page')} of the API reference.`,
+        message: `The built docs site lacks ${this.count(problems.length, 'page')} of the API reference:\n${this.list(
+          problems.map(({ file, page }) => `${file}: ${page}`),
+        )}`,
         fix: 'A page or plugin of your own may take the same address: rename it, or move the reference with stainlexDocs({ basePath }). If there is none, report it to stainlex.',
-        detail: this.list(problems.map(({ file, page }) => `${file}: ${page}`)),
       },
     ];
   }
@@ -146,13 +161,12 @@ export class DocsCheckFindingService {
       {
         code: 'Docs/SnippetParseFailed',
         severity: DiagnosticSeverity.error,
-        message: `${this.count(problems.length, 'HTTP sample')} of the docs site cannot be parsed.`,
-        fix: 'Look at the example values of these methods in the spec, and report the sample to stainlex.',
-        detail: this.list(
+        message: `${this.count(problems.length, 'HTTP sample')} of the docs site cannot be parsed:\n${this.list(
           problems.map(
             ({ stainlessPath, snippet, message }) => `${stainlessPath}, ${snippet}: ${message}`,
           ),
-        ),
+        )}`,
+        fix: 'Look at the example values of these methods in the spec, and report the sample to stainlex.',
       },
     ];
   }

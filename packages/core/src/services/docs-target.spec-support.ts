@@ -9,6 +9,7 @@ import type { ITargetsOutcome } from '../interfaces/i-targets-outcome.js';
 import { createTargetBuildWiring } from '../target-build.wiring.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
+import { SystemClock } from './system.clock.js';
 
 /**
  * Builds a docs site through the real target wiring, with the docs target as the only one enabled, as
@@ -37,6 +38,7 @@ export async function buildDocsSite(
       generatorVersion: '0.0.0-test',
       specPointerService: new SpecPointerService(),
       checkEnvironmentListener: silentCheckEnvironmentListener,
+      clock: new SystemClock(),
       snippetSources: [],
     },
     new ChildProcessService(new EnvService(), 1_000),

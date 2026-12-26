@@ -10,4 +10,6 @@ export interface IDocsPackageManager {
   readonly installArgs: readonly string[];
   /** Whether that install keeps to a lockfile, and fails when the lockfile does not match. */
   readonly isLockfileFrozen: boolean;
+  /** The absolute path of the folder with that lockfile: the site, or the root of the workspace it is in. */
+  readonly installRoot: string;
 }

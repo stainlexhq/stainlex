@@ -18,6 +18,7 @@ import {
 } from '../constants/docs-site-check.constant.js';
 import type { IDocsPackageManager } from '../interfaces/i-docs-package-manager.js';
 import type { DocsCheckFindingService } from './docs-check-finding.service.js';
+import type { DocsInstallAdviceService } from './docs-install-advice.service.js';
 import type { DocsPackageManagerService } from './docs-package-manager.service.js';
 import type { NpmInstallStateService } from './npm-install-state.service.js';
 
@@ -26,8 +27,8 @@ import type { NpmInstallStateService } from './npm-install-state.service.js';
  * runtime's `verify.mjs` over the result.
  *
  * @remarks
- * - An install never changes a lockfile the site has. With none, as on the first build, it is a plain
- *   install, which writes one for the user to commit.
+ * - An install never changes a lockfile the user has, in the site or in the root of a workspace it is in. With
+ *   none, as on the first build, it is a plain install, which writes one for the user to commit.
  * - `--skip-tests` skips the install and the build. The samples are still parsed, and a `dist/` left by an
  *   earlier build is not looked at: it is older than the `sdk.json` it would be compared with.
  * - Under `--offline` an install that fails is a Warning and the site is not checked, as a package that is
@@ -39,11 +40,13 @@ export class DocsSiteCheckService implements IProjectCheck {
    * @param docsPackageManagerService - finds the site's package manager.
    * @param npmInstallStateService - tells whether npm's install is still current.
    * @param docsCheckFindingService - describes what failed.
+   * @param docsInstallAdviceService - explains an install that left the site without its packages.
    */
   constructor(
     private readonly docsPackageManagerService: DocsPackageManagerService,
     private readonly npmInstallStateService: NpmInstallStateService,
     private readonly docsCheckFindingService: DocsCheckFindingService,
+    private readonly docsInstallAdviceService: DocsInstallAdviceService,
   ) {}
 
   /** {@inheritDoc IProjectCheck.check} */
@@ -58,17 +61,20 @@ export class DocsSiteCheckService implements IProjectCheck {
         "Build it yourself in the site's folder: bun install, then bun run build",
       );
     }
+    const startedAt = context.clock.now().getTime();
     const stopped =
       (await this.install(context, packageManager)) ?? (await this.build(context, packageManager));
-    return stopped ?? this.verify(context, [docsBuiltSitePath]);
+    return (
+      stopped ?? this.verify(context, [docsBuiltSitePath, `--built-after=${String(startedAt)}`])
+    );
   }
 
   /** Installs the site; `null` when it is installed. */
   private async install(
     context: IProjectCheckContext,
-    { name, toolchain, installArgs, isLockfileFrozen }: IDocsPackageManager,
+    { name, toolchain, installArgs, isLockfileFrozen, installRoot }: IDocsPackageManager,
   ): Promise<IProjectCheckResult | null> {
-    if (name === 'npm' && (await this.npmInstallStateService.isCurrent(context))) {
+    if (name === 'npm' && (await this.npmInstallStateService.isCurrent(context, installRoot))) {
       return null;
     }
     const outcome = await this.run(context, toolchain, installArgs);
@@ -97,18 +103,24 @@ export class DocsSiteCheckService implements IProjectCheck {
     { name, toolchain }: IDocsPackageManager,
   ): Promise<IProjectCheckResult | null> {
     const outcome = await this.run(context, toolchain, ['run', 'build']);
-    return this.isPassed(outcome)
-      ? null
-      : this.toFailure(
-          `The docs site does not build: \`${name} run build\` failed`,
-          outcome,
-          context.isOffline
-            ? 'Fix the site, or bring back the earlier src/stainlex/ with git. Under --offline a page that fetches something fails: build without it.'
-            : 'Fix the site, or bring back the earlier src/stainlex/ with git, and build again.',
-        );
+    if (this.isPassed(outcome)) {
+      return null;
+    }
+    const advice = await this.docsInstallAdviceService.explainMissingAstro(context);
+    const fix = context.isOffline
+      ? 'Fix the site, or bring back the earlier src/stainlex/ with git. Under --offline a page that fetches something fails: build without it.'
+      : 'Fix the site, or bring back the earlier src/stainlex/ with git, and build again.';
+    return this.toFailure(
+      `The docs site does not build: \`${name} run build\` failed`,
+      outcome,
+      advice === '' ? fix : `${advice} Then run \`${name} install\` and build again.`,
+    );
   }
 
-  /** Runs the runtime's own check, over the built site when one is named. */
+  /**
+   * Runs the runtime's own check, over the built site when one is named. An empty `--bash=` says that there is no
+   * bash: without it the script would take the one on `PATH`, which on Windows can be the WSL launcher.
+   */
   private async verify(
     context: IProjectCheckContext,
     siteArgs: readonly string[],
@@ -117,7 +129,7 @@ export class DocsSiteCheckService implements IProjectCheck {
     const outcome = await this.run(context, ToolchainKind.nodePackage, [
       join(context.projectPath, docsVerifyScriptPath),
       ...siteArgs,
-      ...(bash === null ? [] : [`--bash=${bash}`]),
+      `--bash=${bash ?? ''}`,
     ]);
     return {
       findings: this.docsCheckFindingService.readVerification(outcome),

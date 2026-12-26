@@ -1,4 +1,5 @@
 import type { ToolchainKind } from '../enums/toolchain-kind.enum.js';
+import type { IClock } from '../ports/clock.port.js';
 import type { IFileSystem } from '../ports/file-system.port.js';
 import type { IChildProcessOutcome } from './i-child-process-outcome.js';
 import type { IProjectCommand } from './i-project-command.js';
@@ -13,6 +14,8 @@ export interface IProjectCheckContext {
   readonly isOffline: boolean;
   /** Reads the project's files. */
   readonly fileSystem: Pick<IFileSystem, 'exists' | 'readFile'>;
+  /** Tells when a step started, to know its output from an earlier run's. */
+  readonly clock: IClock;
   /**
    * Runs one command in the project's folder, with no shell and within the caller's time limit.
    *

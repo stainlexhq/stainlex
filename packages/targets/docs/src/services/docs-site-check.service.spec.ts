@@ -10,6 +10,8 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { DocsCheckFindingService } from './docs-check-finding.service.js';
+import { DocsInstallAdviceService } from './docs-install-advice.service.js';
+import { DocsInstallRootService } from './docs-install-root.service.js';
 import { DocsPackageManagerService } from './docs-package-manager.service.js';
 import { DocsSiteCheckService } from './docs-site-check.service.js';
 import { NpmInstallStateService } from './npm-install-state.service.js';
@@ -19,20 +21,21 @@ const projectPath = join('C:/my sites', 'docs');
 /** The check of the user's docs site (M20 task 1553), with a faked file system and process runner. */
 describe('DocsSiteCheckService', () => {
   const service = new DocsSiteCheckService(
-    new DocsPackageManagerService(),
+    new DocsPackageManagerService(new DocsInstallRootService()),
     new NpmInstallStateService(),
     new DocsCheckFindingService(),
+    new DocsInstallAdviceService(),
   );
   let files: Record<string, string> = {};
   let commands: IProjectCommand[] = [];
-  let bash: string | null = null;
+  let bash: string | null = 'bash';
   /** How the command whose arguments start with the key ends; any other passes with no output. */
   let endings: Record<string, Partial<IChildProcessOutcome>> = {};
 
   beforeEach(() => {
     files = { 'package.json': '{}' };
     commands = [];
-    bash = null;
+    bash = 'bash';
     endings = {};
   });
 
@@ -55,6 +58,7 @@ describe('DocsSiteCheckService', () => {
         },
       },
       findToolchain: () => bash,
+      clock: { now: () => new Date(1_000) },
       run: (command) => {
         commands.push(command);
         const line = command.args.join(' ');
@@ -94,7 +98,11 @@ describe('DocsSiteCheckService', () => {
     files[lockfile] = text;
 
     expect(await check()).toEqual({ findings: [], uncheckedReason: null });
-    expect(lines()).toEqual([install, build, 'nodePackage verify.mjs dist']);
+    expect(lines()).toEqual([
+      install,
+      build,
+      'nodePackage verify.mjs dist --built-after=1000 --bash=bash',
+    ]);
   });
 
   it.each([
@@ -107,7 +115,11 @@ describe('DocsSiteCheckService', () => {
       'npm install --no-audit --no-fund',
     ],
     ['a broken file', { 'package.json': '{' }, 'npm install --no-audit --no-fund'],
-    ['a pnpm workspace above', { '../pnpm-workspace.yaml': '' }, 'pnpm install --frozen-lockfile'],
+    [
+      'a pnpm workspace above',
+      { '../pnpm-workspace.yaml': '', '../pnpm-lock.yaml': '' },
+      'pnpm install --frozen-lockfile',
+    ],
   ])('with no lockfile, installs as %s says', async (_label, extra, install) => {
     Object.assign(files, extra);
 
@@ -134,6 +146,32 @@ describe('DocsSiteCheckService', () => {
     expect(commands).toEqual([]);
   });
 
+  it('says that a site outside the packages of its pnpm workspace has to be added there', async () => {
+    Object.assign(files, { '../pnpm-workspace.yaml': '', '../pnpm-lock.yaml': '' });
+    endings['run build'] = { exitCode: 1, output: "'astro' is not recognized" };
+
+    const [finding] = (await check()).findings;
+
+    expect(finding?.fix).toBe(
+      `If the site's folder is not in the \`packages\` of ${join(projectPath, '../pnpm-workspace.yaml')}, add it there first: pnpm installs nothing for it until then. Then run \`pnpm install\` and build again.`,
+    );
+
+    files['node_modules/astro/package.json'] = '{}';
+
+    expect((await check()).findings[0]?.fix).toBe(
+      'Fix the site, or bring back the earlier src/stainlex/ with git, and build again.',
+    );
+  });
+
+  it('tells a Yarn site without node_modules/ to ask for one', async () => {
+    Object.assign(files, { 'yarn.lock': '__metadata:', '.pnp.cjs': '' });
+    endings['run build'] = { exitCode: 1 };
+
+    expect((await check()).findings[0]?.fix).toBe(
+      `Yarn installed no node_modules/, which the site needs: set \`nodeLinker: node-modules\` in ${join(projectPath, '.yarnrc.yml')} first. Then run \`yarn install\` and build again.`,
+    );
+  });
+
   describe('with npm', () => {
     const lock = (packages: object): string => JSON.stringify({ packages });
     const astro = { 'node_modules/astro': { version: '7.5.2' } };
@@ -158,6 +196,31 @@ describe('DocsSiteCheckService', () => {
 
       expect(lines().includes('npm ci --no-audit --no-fund')).toBe(isRun);
     });
+
+    it.each([
+      ['dependencies', { astro: '7.5.1' }],
+      ['devDependencies', { astro: '7.5.2' }],
+    ])('installs when package.json has changed since the lockfile: %s', async (field, ranges) => {
+      files['package.json'] = JSON.stringify({ [field]: ranges });
+      files['package-lock.json'] = lock({ '': { dependencies: { astro: '7.5.2' } }, ...astro });
+      files['node_modules/.package-lock.json'] = lock(astro);
+
+      await check();
+
+      expect(lines()[0]).toBe('npm ci --no-audit --no-fund');
+    });
+
+    it('compares the lockfile of an npm workspace with the install in its root', async () => {
+      const packages = { docs: { dependencies: { astro: '7.5.2' } }, ...astro };
+      files['package.json'] = JSON.stringify({ dependencies: { astro: '7.5.2' } });
+      files['../package.json'] = JSON.stringify({ workspaces: ['docs'] });
+      files['../package-lock.json'] = lock({ '': {}, ...packages });
+      files['../node_modules/.package-lock.json'] = lock(packages);
+
+      await check();
+
+      expect(lines()[0]).toBe('npm run build');
+    });
   });
 
   it('skips the site build under --skip-tests and still parses snippets', async () => {
@@ -166,6 +229,14 @@ describe('DocsSiteCheckService', () => {
     await check({ isTestStepSkipped: true });
 
     expect(lines()).toEqual(['nodePackage verify.mjs --bash=C:/Program Files/Git/bin/bash.exe']);
+  });
+
+  it('tells the script when there is no bash, so that it does not take another one', async () => {
+    bash = null;
+
+    await check({ isTestStepSkipped: true });
+
+    expect(lines()).toEqual(['nodePackage verify.mjs --bash=']);
   });
 
   it('sets ASTRO_TELEMETRY_DISABLED for every step', async () => {
@@ -224,9 +295,8 @@ describe('DocsSiteCheckService', () => {
         code: 'Docs/SiteBuildFailed',
         severity: DiagnosticSeverity.error,
         message:
-          'The packages of the docs site could not be installed: `pnpm install --frozen-lockfile` failed (exit code 1).',
+          'The packages of the docs site could not be installed: `pnpm install --frozen-lockfile` failed (exit code 1). The end of its output:\nERR_PNPM_OUTDATED_LOCKFILE',
         fix: "If the lockfile does not match package.json, run `pnpm install` in the site's folder and commit the lockfile. Then build again.",
-        detail: 'ERR_PNPM_OUTDATED_LOCKFILE',
       },
     ]);
   });
@@ -242,12 +312,12 @@ describe('DocsSiteCheckService', () => {
     expect(findings[0]).toMatchObject({
       code: 'Docs/SiteBuildFailed',
       severity: DiagnosticSeverity.error,
-      message: 'The docs site does not build: `npm run build` failed (exit code 1).',
     });
-    expect(findings[0]?.detail?.split('\n')).toEqual(
-      Array.from({ length: 20 }, (_, index) => `line ${String(index + 30)}`),
-    );
-    expect(lines()).not.toContain('nodePackage verify.mjs dist');
+    expect(findings[0]?.message.split('\n')).toEqual([
+      'The docs site does not build: `npm run build` failed (exit code 1). The end of its output:',
+      ...Array.from({ length: 20 }, (_, index) => `line ${String(index + 30)}`),
+    ]);
+    expect(lines()).toHaveLength(2);
   });
 
   it.each([
@@ -258,6 +328,14 @@ describe('DocsSiteCheckService', () => {
     endings['run build'] = ending;
 
     expect((await check()).findings[0]?.message).toContain(`(${text})`);
+  });
+
+  it('does not blame the site for a build that ran past the time limit', async () => {
+    endings['run build'] = { exitCode: null, timedOut: true };
+
+    expect((await check()).findings[0]?.fix).toBe(
+      'The site may be fine and only too large for the limit: build it yourself in its folder, or pass --skip-tests, which leaves out its install and its build.',
+    );
   });
 
   /** Runs the check with these lines printed by `verify.mjs`. */
@@ -296,9 +374,9 @@ describe('DocsSiteCheckService', () => {
     expect(findings[0]).toMatchObject({
       code: 'Docs/RouteMissing',
       severity: DiagnosticSeverity.error,
-      message: 'The built docs site lacks 12 pages of the API reference.',
     });
-    const listed = findings[0]?.detail?.split('\n') ?? [];
+    const [problem, ...listed] = findings[0]?.message.split('\n') ?? [];
+    expect(problem).toBe('The built docs site lacks 12 pages of the API reference:');
     expect(listed).toHaveLength(11);
     expect(listed[0]).toBe('api/0/index.html: pets.m0 (http)');
     expect(listed.at(-1)).toBe('and 2 more');
@@ -316,12 +394,12 @@ describe('DocsSiteCheckService', () => {
 
     expect(findings[0]).toMatchObject({
       code: 'Docs/SnippetParseFailed',
-      message: '1 HTTP sample of the docs site cannot be parsed.',
-      detail: '(resource) pets > (method) list, http.curl default: unexpected EOF',
+      message:
+        '1 HTTP sample of the docs site cannot be parsed:\n(resource) pets > (method) list, http.curl default: unexpected EOF',
     });
   });
 
-  it('only notes a site that is built elsewhere, and warns of a missing bash alone', async () => {
+  it('only notes a site that is built elsewhere, and names each missing parser', async () => {
     const findings = await findingsOf([
       { kind: 'siteMissing', directory: 'dist' },
       { kind: 'toolMissing', tool: 'bash' },
@@ -331,6 +409,11 @@ describe('DocsSiteCheckService', () => {
     expect(findings.map(({ code, severity }) => [code, severity])).toEqual([
       ['Docs/IntegrationMissing', DiagnosticSeverity.note],
       ['Toolchain/NotFound', DiagnosticSeverity.warning],
+      ['Toolchain/NotFound', DiagnosticSeverity.note],
+    ]);
+    expect(findings.slice(1).map(({ message }) => message)).toEqual([
+      'The curl samples of the docs site were not checked: no bash that works was found.',
+      'The PowerShell samples of the docs site were not checked: PowerShell 7 (pwsh) was not found.',
     ]);
   });
 
@@ -339,8 +422,8 @@ describe('DocsSiteCheckService', () => {
 
     expect(findings[0]).toMatchObject({
       code: 'Docs/SiteBuildFailed',
-      message: 'The check of the built docs site stopped before its end (exit code 1).',
-      detail: 'a line of something else',
+      message:
+        'The check of the built docs site stopped before its end (exit code 1). The end of its output:\na line of something else',
     });
   });
 });

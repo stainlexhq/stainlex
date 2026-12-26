@@ -1,6 +1,6 @@
 import type { IConfigModule } from '@stainlex/config';
-import { docsTarget } from '@stainlex/target-docs';
-import { type ITargetWriter, TargetReleaseState } from '@stainlex/writer-kit';
+import { DocsInstallAdviceService, docsTarget } from '@stainlex/target-docs';
+import { type ITargetWriter, NodeFileSystem, TargetReleaseState } from '@stainlex/writer-kit';
 
 import { createBuildPipeline } from './build-pipeline.wiring.js';
 import { watchDebounceMs } from './constants/watch-debounce.constant.js';
@@ -45,6 +45,11 @@ export function createDocsServeMethod(
             debounceMs: watchDebounceMs,
           }),
         processLauncher: childProcessService,
+        explainMissingAstro: (sitePath) =>
+          new DocsInstallAdviceService().explainMissingAstro({
+            projectPath: sitePath,
+            fileSystem: new NodeFileSystem(),
+          }),
         isPreview: docsWriter?.releaseState === TargetReleaseState.preview,
       }).serve(request, listener, signal);
     },

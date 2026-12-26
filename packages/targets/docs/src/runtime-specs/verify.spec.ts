@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,6 +141,25 @@ describe('verify.mjs', () => {
     });
   });
 
+  it('does not take the site of an earlier build for the one just built', () => {
+    const sdk = sdkWith(curlSample);
+    writeBuiltSite(sdk);
+    for (const path of readdirSync(join(site, 'dist'), { recursive: true, encoding: 'utf8' })) {
+      utimesSync(join(site, 'dist', path), 1_000, 1_000);
+    }
+    const args = ['dist', '--built-after=2000000'];
+
+    expect(verify(sdk, args)).toEqual({
+      problems: [{ kind: 'siteMissing', directory: 'dist' }],
+      exitCode: 0,
+    });
+
+    // One page of this build is enough: a site can hold older files, such as those of public/.
+    write('dist/api/index.html', '');
+
+    expect(verify(sdk, args)).toEqual({ problems: [], exitCode: 0 });
+  });
+
   it('reports a curl snippet that bash -n rejects, with no built site needed', () => {
     const { problems, exitCode } = verify(sdkWith("curl 'https://api.example.com\n"), []);
 
@@ -153,14 +181,23 @@ describe('verify.mjs', () => {
     expect(existsSync(marker)).toBe(false);
   });
 
-  it('reports a missing bash, and fails nothing', () => {
-    expect(verify(sdkWith(curlSample), ['--bash=unused']).problems).toEqual([]);
+  // Node takes `-n` for a bad option and fails, as the WSL launcher does when there is no Linux to start.
+  it.each([
+    ['is not there', 'no-such-bash'],
+    ['does not work', process.execPath],
+    ['is said to be missing', ''],
+  ])('reports a bash that %s, and blames no sample', (_label, bashOption) => {
+    write('src/stainlex/sdk.json', JSON.stringify(sdkWith("curl 'https://api.example.com\n")));
+
     const outcome = spawnSync(
       process.execPath,
-      ['src/stainlex/verify.mjs', '--bash=no-such-bash', '--pwsh=no-such-pwsh'],
+      ['src/stainlex/verify.mjs', `--bash=${bashOption}`, '--pwsh=no-such-pwsh'],
       { cwd: site, encoding: 'utf8' },
     );
-    expect(outcome.stdout).toContain('{"kind":"toolMissing","tool":"bash"}');
+
+    expect(outcome.stdout).toBe(
+      '{"kind":"toolMissing","tool":"bash"}\n{"kind":"toolMissing","tool":"pwsh"}\n',
+    );
     expect(outcome.status).toBe(0);
   });
 

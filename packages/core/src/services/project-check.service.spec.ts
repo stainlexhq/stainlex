@@ -53,7 +53,13 @@ describe('ProjectCheckService', () => {
         });
       },
     };
-    return new ProjectCheckService(processRunner, { resolve }, new NodeFileSystem(), 1_000);
+    return new ProjectCheckService({
+      processRunner,
+      toolchain: { resolve },
+      fileSystem: new NodeFileSystem(),
+      clock: { now: () => new Date(0) },
+      timeoutMs: 1_000,
+    });
   }
 
   /** A check that runs one pnpm command. */

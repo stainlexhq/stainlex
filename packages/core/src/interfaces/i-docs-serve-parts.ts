@@ -20,6 +20,13 @@ export interface IDocsServeParts {
   ) => LintWatchService<IBuildOutcome>;
   /** Starts the dev server through the one child-process service, so an interrupt reaches it. */
   readonly processLauncher: IProcessLauncher;
+  /**
+   * Explains why the packages of the site can be missing although an install ran.
+   *
+   * @param sitePath - the site's absolute path.
+   * @returns what to do before the next install; empty when nothing explains it.
+   */
+  readonly explainMissingAstro: (sitePath: string) => Promise<string>;
   /** Whether the docs target is still a preview, which `build` leaves out (ruling R61). */
   readonly isPreview: boolean;
 }

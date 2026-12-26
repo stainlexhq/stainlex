@@ -1,18 +1,16 @@
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import {
   type IChildProcessOutcome,
-  type IFileSystem,
-  type IProcessRunner,
   type IProjectCheck,
   type IProjectCheckResult,
   type IProjectCommand,
-  type IToolchain,
   ToolchainKind,
 } from '@stainlex/writer-kit';
 
 import { projectCheckEnvironment } from '../constants/project-check.constant.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.exception.js';
+import type { IProjectCheckParts } from '../interfaces/i-project-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
@@ -29,17 +27,9 @@ const nodeScriptPattern = /\.[cm]?js$/i;
  */
 export class ProjectCheckService {
   /**
-   * @param processRunner - the one spawn path.
-   * @param toolchain - finds each command's program.
-   * @param fileSystem - reads the project's files.
-   * @param timeoutMs - how long one command may run.
+   * @param parts - the process runner, the toolchain, the project's files, the clock and the time limit.
    */
-  constructor(
-    private readonly processRunner: IProcessRunner,
-    private readonly toolchain: IToolchain,
-    private readonly fileSystem: IFileSystem,
-    private readonly timeoutMs: number,
-  ) {}
+  constructor(private readonly parts: IProjectCheckParts) {}
 
   /**
    * Checks one target in its output path.
@@ -91,7 +81,8 @@ export class ProjectCheckService {
         projectPath: sdkPath,
         isOffline,
         isTestStepSkipped,
-        fileSystem: this.fileSystem,
+        fileSystem: this.parts.fileSystem,
+        clock: this.parts.clock,
         run: (command) => this.run(sdkPath, command),
         findToolchain: (kind) => this.findToolchain(kind),
       });
@@ -116,11 +107,11 @@ export class ProjectCheckService {
     projectPath: string,
     { toolchain, args, environment }: IProjectCommand,
   ): Promise<IChildProcessOutcome> {
-    return this.processRunner.run({
+    return this.parts.processRunner.run({
       ...this.resolveInvocation(toolchain, args),
       cwd: projectPath,
       environment: { ...projectCheckEnvironment, ...environment },
-      timeoutMs: this.timeoutMs,
+      timeoutMs: this.parts.timeoutMs,
       outputLimitChars,
       isEnvironmentIsolated: false,
     });
@@ -128,15 +119,18 @@ export class ProjectCheckService {
 
   /** Works out what to start: Node with the script for a Node script, else the program itself. */
   private resolveInvocation(kind: ToolchainKind, args: readonly string[]): IToolInvocation {
-    const program = this.toolchain.resolve(kind);
+    const program = this.parts.toolchain.resolve(kind);
     return nodeScriptPattern.test(program)
-      ? { command: this.toolchain.resolve(ToolchainKind.nodePackage), args: [program, ...args] }
+      ? {
+          command: this.parts.toolchain.resolve(ToolchainKind.nodePackage),
+          args: [program, ...args],
+        }
       : { command: program, args };
   }
 
   private findToolchain(kind: ToolchainKind): string | null {
     try {
-      return this.toolchain.resolve(kind);
+      return this.parts.toolchain.resolve(kind);
     } catch (error) {
       if (error instanceof ToolchainNotFoundException) {
         return null;

@@ -110,7 +110,8 @@ describe('the docs scaffold (M20 task 1552)', () => {
         const checked = await buildDocsSite(await buildAcmeTargetInputs(), sitePath, collector, {
           isOffline: true,
         });
-        expect(collector.list()).toEqual([]);
+        // A machine without PowerShell 7 gets one Note.
+        expect(collector.list().filter(({ code }) => code !== 'Toolchain/NotFound')).toEqual([]);
         expect(checked).toMatchObject({
           writtenTargets: [{ hasCheckCommands: true, uncheckedReason: null }],
           failedTargets: [],

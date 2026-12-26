@@ -1,15 +1,20 @@
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { type IProjectCheckContext, ToolchainKind } from '@stainlex/writer-kit';
 
+import type { IDocsInstallRoot } from '../interfaces/i-docs-install-root.js';
 import type { IDocsPackageManager } from '../interfaces/i-docs-package-manager.js';
-import type { IPackageManagerField } from '../interfaces/i-package-manager-field.js';
+import type { DocsInstallRootService } from './docs-install-root.service.js';
 
 /** npm asks for no audit and no funding text: neither says anything about the site. */
 const quietNpmArgs: readonly string[] = ['--no-audit', '--no-fund'];
 
-/** Bun's lockfiles, text and binary. */
-const bunLockfiles: readonly string[] = ['bun.lock', 'bun.lockb'];
+/** What the choice depends on. */
+type PackageManagerContext = Pick<IProjectCheckContext, 'projectPath' | 'fileSystem' | 'isOffline'>;
+
+/** What an install is told: whether it is offline, where its lockfile is and whether it keeps to it. */
+type InstallOptions = Pick<IProjectCheckContext, 'isOffline'> &
+  Pick<IDocsPackageManager, 'isLockfileFrozen' | 'installRoot'>;
 
 /**
  * Finds the package manager a docs site is installed with, and the install that does not change its
@@ -17,112 +22,97 @@ const bunLockfiles: readonly string[] = ['bun.lock', 'bun.lockb'];
  */
 export class DocsPackageManagerService {
   /**
-   * Reads the choice from the lockfile, then from `packageManager` in `package.json`, then from a pnpm
-   * workspace the site is in; npm when nothing says.
+   * @param docsInstallRootService - finds the folder with the lockfile.
+   */
+  constructor(private readonly docsInstallRootService: DocsInstallRootService) {}
+
+  /**
+   * Reads the choice from the lockfile, the site's own or that of the workspace it is in, then from
+   * `packageManager` in `package.json`, then from a pnpm workspace the site is in; npm when nothing says.
    *
    * @param context - the site and whether the run is offline.
    * @returns the package manager; `null` for one the check cannot run, which is Bun.
    */
-  async resolve(context: IProjectCheckContext): Promise<IDocsPackageManager | null> {
-    const lockfileOwner = await this.findLockfileOwner(context);
-    const isInPnpmWorkspace = await this.isInPnpmWorkspace(context);
-    const name = lockfileOwner ?? (await this.findChosenManager(context, isInPnpmWorkspace));
-    const isLockfileFrozen = lockfileOwner !== null || (isInPnpmWorkspace && name === 'pnpm');
-    switch (name) {
+  async resolve(context: PackageManagerContext): Promise<IDocsPackageManager | null> {
+    const root = await this.docsInstallRootService.find(context);
+    const options = {
+      isOffline: context.isOffline,
+      isLockfileFrozen: root.lockfileOwner !== null,
+      installRoot: root.path,
+    };
+    switch (root.lockfileOwner ?? (await this.findChosenManager(context, root))) {
       case 'pnpm':
-        return this.toPnpm(context, isLockfileFrozen);
+        return this.toPnpm(options);
       case 'yarn':
-        return this.toYarn(context, isLockfileFrozen);
+        return this.toYarn(context, options);
       case 'bun':
         return null;
       default:
-        return this.toNpm(context, isLockfileFrozen);
+        return this.toNpm(context, options);
     }
   }
 
-  /** Names the package manager of a site with no lockfile of its own. */
+  /** Names the package manager of a site with no lockfile. */
   private async findChosenManager(
-    context: IProjectCheckContext,
-    isInPnpmWorkspace: boolean,
+    context: PackageManagerContext,
+    { path, isPnpmWorkspace }: IDocsInstallRoot,
   ): Promise<string> {
-    const named = await this.readPackageManagerField(context);
-    return named ?? (isInPnpmWorkspace ? 'pnpm' : 'npm');
+    const named =
+      (await this.readPackageManagerField(context, context.projectPath)) ??
+      (await this.readPackageManagerField(context, path));
+    return named ?? (isPnpmWorkspace ? 'pnpm' : 'npm');
   }
 
-  private toNpm(context: IProjectCheckContext, isLockfileFrozen: boolean): IDocsPackageManager {
+  /**
+   * Installs with npm. `npm ci` deletes the workspace's `node_modules/` first, and in a member's folder it brings
+   * back only what that member needs, so it is told to install the whole workspace.
+   */
+  private toNpm(
+    { projectPath }: PackageManagerContext,
+    { isOffline, ...options }: InstallOptions,
+  ): IDocsPackageManager {
+    const { isLockfileFrozen, installRoot } = options;
     const installArgs = [
       isLockfileFrozen ? 'ci' : 'install',
       ...quietNpmArgs,
-      ...this.listOfflineFlags(context),
+      ...(isLockfileFrozen && installRoot !== projectPath ? [`--prefix=${installRoot}`] : []),
+      ...this.listOfflineFlags(isOffline),
     ];
-    return { name: 'npm', toolchain: ToolchainKind.npm, isLockfileFrozen, installArgs };
+    return { name: 'npm', toolchain: ToolchainKind.npm, installArgs, ...options };
   }
 
-  private toPnpm(context: IProjectCheckContext, isLockfileFrozen: boolean): IDocsPackageManager {
+  private toPnpm({ isOffline, ...options }: InstallOptions): IDocsPackageManager {
     const installArgs = [
       'install',
-      ...(isLockfileFrozen ? ['--frozen-lockfile'] : []),
-      ...this.listOfflineFlags(context),
+      ...(options.isLockfileFrozen ? ['--frozen-lockfile'] : []),
+      ...this.listOfflineFlags(isOffline),
     ];
-    return { name: 'pnpm', toolchain: ToolchainKind.pnpm, isLockfileFrozen, installArgs };
+    return { name: 'pnpm', toolchain: ToolchainKind.pnpm, installArgs, ...options };
   }
 
   private async toYarn(
-    context: IProjectCheckContext,
-    isLockfileFrozen: boolean,
+    context: PackageManagerContext,
+    { isOffline, ...options }: InstallOptions,
   ): Promise<IDocsPackageManager> {
-    const frozenFlags = isLockfileFrozen ? await this.listFrozenYarnFlags(context) : [];
+    const frozenFlags = options.isLockfileFrozen
+      ? await this.listFrozenYarnFlags(context, options.installRoot, isOffline)
+      : [];
     const installArgs = ['install', ...frozenFlags];
-    return { name: 'yarn', toolchain: ToolchainKind.yarn, isLockfileFrozen, installArgs };
+    return { name: 'yarn', toolchain: ToolchainKind.yarn, installArgs, ...options };
   }
 
   /** The flag of npm, pnpm and Yarn 1 that keeps an install to the package cache. */
-  private listOfflineFlags({ isOffline }: IProjectCheckContext): readonly string[] {
+  private listOfflineFlags(isOffline: boolean): readonly string[] {
     return isOffline ? ['--offline'] : [];
   }
 
-  /** Names the package manager whose lockfile the site has; `null` when it has none. */
-  private async findLockfileOwner(context: IProjectCheckContext): Promise<string | null> {
-    const ownerByLockfile: ReadonlyArray<readonly [string, string]> = [
-      ['pnpm-lock.yaml', 'pnpm'],
-      ['package-lock.json', 'npm'],
-      ['yarn.lock', 'yarn'],
-      ...bunLockfiles.map((lockfile) => [lockfile, 'bun'] as const),
-    ];
-    for (const [lockfile, owner] of ownerByLockfile) {
-      if (await this.exists(context, lockfile)) {
-        return owner;
-      }
-    }
-    return null;
-  }
-
   /** Reads the name in `packageManager`, such as `pnpm@11.20.0`; `null` when there is none. */
-  private async readPackageManagerField(context: IProjectCheckContext): Promise<string | null> {
-    const text = await this.read(context, 'package.json');
-    try {
-      const manifest = JSON.parse(text ?? '{}') as IPackageManagerField | null;
-      const field = manifest?.packageManager;
-      return typeof field === 'string' ? (field.split('@')[0] ?? null) : null;
-    } catch {
-      // The package manager says what is wrong with the file.
-      return null;
-    }
-  }
-
-  /** Tells whether a folder above the site is the root of a pnpm workspace, which has the lockfile. */
-  private async isInPnpmWorkspace({
-    projectPath,
-    fileSystem,
-  }: IProjectCheckContext): Promise<boolean> {
-    let folder = projectPath;
-    while (folder !== dirname(folder)) {
-      folder = dirname(folder);
-      if (await fileSystem.exists(join(folder, 'pnpm-workspace.yaml'))) {
-        return true;
-      }
-    }
-    return false;
+  private async readPackageManagerField(
+    context: PackageManagerContext,
+    folder: string,
+  ): Promise<string | null> {
+    const { packageManager } = await this.docsInstallRootService.readManifest(context, folder);
+    return typeof packageManager === 'string' ? (packageManager.split('@')[0] ?? null) : null;
   }
 
   /**
@@ -130,25 +120,16 @@ export class DocsPackageManagerService {
    * differently, and only a later version's lockfile has `__metadata`. A later version has no offline
    * flag: its variable does that. With no lockfile the version is not known, so no flag is given.
    */
-  private async listFrozenYarnFlags(context: IProjectCheckContext): Promise<readonly string[]> {
-    const lockfileText = await this.read(context, 'yarn.lock');
+  private async listFrozenYarnFlags(
+    { fileSystem }: PackageManagerContext,
+    installRoot: string,
+    isOffline: boolean,
+  ): Promise<readonly string[]> {
+    const lockfileText = await fileSystem
+      .readFile(join(installRoot, 'yarn.lock'))
+      .catch(() => null);
     return lockfileText?.includes('__metadata:') === true
       ? ['--immutable']
-      : ['--frozen-lockfile', ...this.listOfflineFlags(context)];
-  }
-
-  private exists(
-    { projectPath, fileSystem }: IProjectCheckContext,
-    path: string,
-  ): Promise<boolean> {
-    return fileSystem.exists(join(projectPath, path));
-  }
-
-  /** Reads a file of the site; `null` when it cannot be read. */
-  private read(
-    { projectPath, fileSystem }: IProjectCheckContext,
-    path: string,
-  ): Promise<string | null> {
-    return fileSystem.readFile(join(projectPath, path)).catch(() => null);
+      : ['--frozen-lockfile', ...this.listOfflineFlags(isOffline)];
   }
 }

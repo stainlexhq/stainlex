@@ -1,6 +1,8 @@
 import type { IDocsModule } from './interfaces/i-docs-module.js';
 import { DocsCheckFindingService } from './services/docs-check-finding.service.js';
 import { DocsDependencyService } from './services/docs-dependency.service.js';
+import { DocsInstallAdviceService } from './services/docs-install-advice.service.js';
+import { DocsInstallRootService } from './services/docs-install-root.service.js';
 import { DocsPackageManagerService } from './services/docs-package-manager.service.js';
 import { DocsPageNameService } from './services/docs-page-name.service.js';
 import { DocsRuntimeFileService } from './services/docs-runtime-file.service.js';
@@ -23,9 +25,10 @@ export function createDocsModule(): IDocsModule {
       docsRuntimeFileService: new DocsRuntimeFileService(),
       docsScaffoldFileService: new DocsScaffoldFileService(new DocsDependencyService()),
       docsSiteCheckService: new DocsSiteCheckService(
-        new DocsPackageManagerService(),
+        new DocsPackageManagerService(new DocsInstallRootService()),
         new NpmInstallStateService(),
         new DocsCheckFindingService(),
+        new DocsInstallAdviceService(),
       ),
       docsSiteFileService: new DocsSiteFileService(),
     }),

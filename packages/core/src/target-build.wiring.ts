@@ -152,12 +152,13 @@ export function createTargetBuildWiring(
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
       pythonCheckEnvironmentService,
-      projectCheckService: new ProjectCheckService(
-        childProcessService,
-        toolchainService,
-        new NodeFileSystem(),
-        checkCommandTimeoutMs,
-      ),
+      projectCheckService: new ProjectCheckService({
+        processRunner: childProcessService,
+        toolchain: toolchainService,
+        fileSystem: new NodeFileSystem(),
+        clock: targetParts.clock,
+        timeoutMs: checkCommandTimeoutMs,
+      }),
     }),
   };
 }

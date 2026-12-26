@@ -56,6 +56,7 @@ describe('DocsServeService', () => {
     };
     return new DocsServeService({
       isPreview,
+      explainMissingAstro: (sitePath) => Promise.resolve(`List ${sitePath} first.`),
       build: (request): Promise<ILintWithInputs> => {
         builds.push(request);
         const outcome = outcomes[Math.min(builds.length, outcomes.length) - 1] ?? outcomeWith({});
@@ -263,7 +264,9 @@ describe('DocsServeService', () => {
     const failure = await failureOf(null);
 
     expect(failure).toBeInstanceOf(DocsSiteNotInstalledException);
-    expect(failure.message).toContain(join(root, 'my docs'));
+    expect(failure.message).toContain(
+      `are not installed. List ${join(root, 'my docs')} first. In that folder run`,
+    );
     expect(failure.message).toContain('`npm install`');
   });
 

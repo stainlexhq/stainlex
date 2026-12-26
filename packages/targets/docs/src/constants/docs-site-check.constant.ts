@@ -1,4 +1,4 @@
-import { docsOwnedPath, docsTarget } from './docs-target.constant.js';
+import { docsOwnedPath } from './docs-target.constant.js';
 
 /** The folder `astro build` writes to, unless the user's config names another. */
 export const docsBuiltSitePath = 'dist';
@@ -41,6 +41,3 @@ export const docsOutputTailLines = 20;
 
 /** How many missing pages or bad samples a finding names; the rest are counted. */
 export const docsListedProblems = 10;
-
-/** What the messages call the site. */
-export const docsSiteSubject = `The ${docsTarget} site`;

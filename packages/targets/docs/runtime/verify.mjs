@@ -8,12 +8,13 @@
 //
 // It prints one JSON object per problem, one per line, and exits 1 when a page is missing or a sample does not parse.
 // Options: --bash=<path> and --pwsh=<path> name the bash and the PowerShell 7 that parse the samples; the default is
-// the one on PATH.
+// the one on PATH, and an empty --bash= says that there is none. --built-after=<milliseconds since 1970> takes a site
+// that is older for one that is not there.
 
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import process from 'node:process';
 import { URL } from 'node:url';
 
@@ -42,8 +43,9 @@ for ($index = 0; $index -lt $texts.Count; $index++) {
 const sdk = JSON.parse(readFileSync(new URL('./sdk.json', import.meta.url), 'utf8'));
 const options = process.argv.slice(2);
 const siteDirectory = options.find((option) => !option.startsWith('--'));
-const bash = readOption('bash');
-const pwsh = readOption('pwsh');
+const bash = readOption('bash', 'bash');
+const pwsh = readOption('pwsh', 'pwsh');
+const builtAfter = Number(readOption('built-after', '0'));
 
 const problems = [
   ...(siteDirectory === undefined ? [] : checkPages(siteDirectory)),
@@ -57,10 +59,10 @@ if (problems.some(({ kind }) => kind !== 'siteMissing' && kind !== 'toolMissing'
   process.exitCode = 1;
 }
 
-/** Reads the program an option names; its own name, which PATH resolves, by default. */
-function readOption(tool) {
-  const prefix = `--${tool}=`;
-  return options.find((option) => option.startsWith(prefix))?.slice(prefix.length) ?? tool;
+/** Reads the value of an option. */
+function readOption(name, defaultValue) {
+  const prefix = `--${name}=`;
+  return options.find((option) => option.startsWith(prefix))?.slice(prefix.length) ?? defaultValue;
 }
 
 /** Finds the pages and twins that are not in the built site. */
@@ -69,6 +71,9 @@ function checkPages(directory) {
     return [{ kind: 'siteMissing', directory }];
   }
   const files = listFiles(directory);
+  if (isFromEarlierBuild(directory, files)) {
+    return [{ kind: 'siteMissing', directory }];
+  }
   const routes = buildReferenceRoutes(sdk, '/reference');
   const countPages = (basePath) =>
     routes.filter((route) => hasOneOf(files, listPageFiles(basePath, route))).length;
@@ -99,6 +104,14 @@ function listFiles(directory) {
       .filter((entry) => entry.isFile())
       .map((entry) => relative(directory, `${entry.parentPath}${sep}${entry.name}`))
       .map((path) => path.split(sep).join('/').normalize('NFC')),
+  );
+}
+
+/** Tells whether a build left every page as it was: then it wrote the site to another folder. */
+function isFromEarlierBuild(directory, files) {
+  const pages = [...files].filter((file) => file.endsWith('.html') || file.endsWith('.txt'));
+  return (
+    pages.length > 0 && pages.every((file) => statSync(join(directory, file)).mtimeMs < builtAfter)
   );
 }
 
@@ -140,24 +153,27 @@ function toSampleProblem({ snippet, stainlessPath }, message) {
 /** Parses every curl sample with `bash -n`, which runs nothing: one process each, so that no sample hides another. */
 async function checkCurlSamples() {
   const samples = listSamples('http.curl');
+  if (samples.length === 0) {
+    return [];
+  }
+  // A bash that cannot parse an empty script says nothing about the samples: on Windows the one on PATH can be the
+  // launcher of WSL, with no Linux that has a bash behind it.
+  if (bash === '' || (await runTool(bash, ['-n'], ''))?.exitCode !== 0) {
+    return [{ kind: 'toolMissing', tool: 'bash' }];
+  }
   const found = new Array(samples.length).fill(null);
   let nextIndex = 0;
-  let isBashMissing = false;
   const parseNext = async () => {
-    while (nextIndex < samples.length && !isBashMissing) {
+    while (nextIndex < samples.length) {
       const index = nextIndex++;
       const outcome = await runTool(bash, ['-n'], samples[index].content);
-      if (outcome === null) {
-        isBashMissing = true;
-      } else if (outcome.exitCode !== 0 || outcome.stderr.includes('here-document')) {
+      if (outcome.exitCode !== 0 || outcome.stderr.includes('here-document')) {
         found[index] = toSampleProblem(samples[index], firstLine(outcome.stderr));
       }
     }
   };
   await Promise.all(Array.from({ length: availableParallelism() }, parseNext));
-  return isBashMissing
-    ? [{ kind: 'toolMissing', tool: 'bash' }]
-    : found.filter((problem) => problem !== null);
+  return found.filter((problem) => problem !== null);
 }
 
 /** Parses every PowerShell sample in one PowerShell 7 process. */
