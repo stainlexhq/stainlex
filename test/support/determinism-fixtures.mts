@@ -6,7 +6,7 @@ import type { IFixtureSource } from './interfaces/i-determinism-manifest.ts';
 /** The file `stainlex init` reads in the `init` fixture; the fixture's other files are never copied. */
 const initSpecFileName = 'openapi3.yaml';
 
-/** The docs fixtures: a real spec each, with its SDKs, the docs site and the published spec. */
+/** The docs fixtures: a real spec each, with its SDKs, the CLI, the docs site and the published spec. */
 export const docsFixtureNames: readonly string[] = ['petstore-v3', 'spotify', 'honcho'];
 
 /**

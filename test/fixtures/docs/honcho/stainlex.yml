@@ -1,5 +1,5 @@
 # Docs fixture (M20 task 1562): the Honcho spec of ../../openapi/honcho, with Plastic Labs' own config cut to three SDKs,
-# the docs site and the published spec. Go is on the v2 surface, as Honcho's own Go SDK is.
+# and with the command-line tool, the docs site and the published spec. Go is on the v2 surface, as Honcho's own Go SDK is.
 organization:
   name: honcho
   docs: https://docs.honcho.dev
@@ -91,6 +91,9 @@ targets:
     production_repo: plastic-labs/honcho-go
     options:
       enable_v2: true
+  cli:
+    binary_name: honcho
+    production_repo: example/honcho-cli
   docs: {}
   openapi: {}
 settings:

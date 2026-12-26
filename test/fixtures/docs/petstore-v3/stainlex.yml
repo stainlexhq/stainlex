@@ -1,5 +1,5 @@
-# Docs fixture (M20 task 1562): the Swagger Petstore spec of ../../openapi/petstore-v3, with its three SDKs, the docs site
-# and the published spec. A transform gives one endpoint a hand-written example.
+# Docs fixture (M20 task 1562): the Swagger Petstore spec of ../../openapi/petstore-v3, with its three SDKs, the
+# command-line tool, the docs site and the published spec. A transform gives one endpoint a hand-written example.
 organization:
   name: petstore
 edition: 2026-05-06
@@ -31,6 +31,9 @@ targets:
   go:
     package_name: petstore
     module_path: example.com/petstore-go
+  cli:
+    binary_name: petstore
+    production_repo: example/petstore-cli
   docs: {}
   openapi: {}
 openapi:

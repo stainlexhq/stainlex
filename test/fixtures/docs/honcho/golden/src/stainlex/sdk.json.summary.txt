@@ -1,4 +1,4 @@
-sdk.json: 1441969 bytes, SHA-256 fbf83d77c01020dbf92aaa0cbcf580914f610ea1e2e3877b89c96755d8d36305
+sdk.json: 1445882 bytes, SHA-256 ab9c07d290e96a2b75e657332a9861e16d3aae210543f988f6e211f2ea7b3820
 languages: typescript, python, go, http
 security: HTTPBearer
 package: typescript [5ca851219567]
