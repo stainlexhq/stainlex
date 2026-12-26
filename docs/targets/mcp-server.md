@@ -218,6 +218,12 @@ Your users start the server from npm, with `npx -y bookshop-mcp`. For that, publ
 `packages/mcp-server/publish`, which the build fills. Both have the same version, and the server needs that version of the
 SDK. Publish that folder and not the one above it, which is marked private.
 
+With `publish.npm` set, the `Publish NPM` workflow does that for each release. With a token, the first server package is as
+visible as your SDK is on npm. To choose yourself, set `publishConfig.access` to `public` or `restricted` in
+`packages/mcp-server/package.json`. With trusted publishing, publish the server once by hand
+first: npm sets up a trusted publisher in the settings of a package it has. Allow `npm publish` there, and release within
+two days. The `Release Doctor` workflow says what is missing.
+
 The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
 
 The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the
@@ -226,10 +232,8 @@ an assistant may call it unsigned.
 
 ## Run it remotely
 
-<!-- pending: Docker (M9 task 758). Write it when its branch lands, from the code. -->
-
-There are two ways: the server over HTTP on a machine of yours, or a [Cloudflare Worker](#as-a-cloudflare-worker). A Docker
-image is **not available yet.**
+There are three ways: the server over HTTP on a machine of yours, a [Docker image](#as-a-docker-image) of it, or a
+[Cloudflare Worker](#as-a-cloudflare-worker).
 
 ### Over HTTP
 
@@ -247,6 +251,21 @@ npx -y bookshop-mcp --transport=http --port=3000 --public-url=https://mcp.booksh
   `--no-tools=code --tools=all` offers one tool for each method instead.
 
 The generated `README.md` lists the headers and the other flags.
+
+### As a Docker image
+
+```yaml
+mcp_server:
+  publish:
+    docker: bookshop/mcp
+```
+
+Each release then builds the image and pushes it to Docker Hub. The repository needs the variable `DOCKERHUB_USERNAME` and
+the secret `DOCKERHUB_TOKEN`. For another registry, write `docker` as a group with `image_name: bookshop/mcp` and
+`registry: ghcr.io`; the login keeps its two names. The generated `README.md` has the commands that run the image.
+
+- **Publish its port to your machine alone,** `--publish 127.0.0.1:3000:3000`, unless a proxy with HTTPS stands in front.
+- **`latest` is the newest stable version.** Until there is one, name the channel, such as `bookshop/mcp:alpha`.
 
 ### As a Cloudflare Worker
 
