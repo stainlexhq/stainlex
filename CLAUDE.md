@@ -1,8 +1,8 @@
 # stainlex — engineering guidelines
 
-**Stainlex is an open-source SDK generator with the full functionality of Stainless.** It reads an
-unchanged `stainless.yml` natively, and it adopts existing Stainless-generated SDK repositories with their
-custom code intact.
+**Stainlex is an open-source SDK generator with the full functionality of Stainless.** It
+imports an existing `stainless.yml` once, with `stainlex init`, and it adopts existing Stainless-generated SDK
+repositories with their custom code intact.
 
 ## Read before you write anything
 
