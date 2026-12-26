@@ -57,18 +57,27 @@ describe('the cli target (M10 task 831)', () => {
     return (await core.build(createAcmeBuildRequest(directory))).diagnostics;
   }
 
-  it('refuses a cli target without a go target', async () => {
-    const diagnostics = await buildWithTargets(cliTargetLine);
+  it.each([
+    ['without a go target', cliTargetLine],
+    [
+      'with a go target that is skipped',
+      `  go: { skip: true }
+${cliTargetLine}`,
+    ],
+  ])('refuses a cli target %s, with that one error and no inspection (R88)', async (_, lines) => {
+    const inspect = vi.spyOn(CliWriter.prototype, 'inspect');
+    const diagnostics = await buildWithTargets(lines);
     expect(
       diagnostics
-        .filter(({ code }) => code === 'Config/TargetDependencyMissing')
-        .map(({ severity, message }) => ({ severity, message })),
+        .filter(({ severity }) => severity === DiagnosticSeverity.error)
+        .map(({ code, message }) => ({ code, message })),
     ).toEqual([
       {
-        severity: DiagnosticSeverity.error,
+        code: 'Config/TargetDependencyMissing',
         message: 'targets.cli needs the go target, which is not enabled.',
       },
     ]);
+    expect(inspect).not.toHaveBeenCalled();
   });
 
   it('builds a cli target beside its go target, with no key it does not honour (task 831)', async () => {
