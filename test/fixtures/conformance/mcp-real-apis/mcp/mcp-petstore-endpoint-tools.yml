@@ -10,6 +10,6 @@ expect:
     - { method: GET, path: /store/inventory, headers: { api_key: { equals: test-key } } }
   outcomes:
     - result:
-        - { name: inventory_store, inputSchema: { type: object, properties: {}, additionalProperties: false } }
+        - { name: inventory_store, description: Returns pet inventories by status., annotations: { readOnlyHint: true }, inputSchema: { type: object, properties: {}, additionalProperties: false } }
     - resultText: { pattern: '^> [\s\S]*"available": ?3' }
 divergences: []

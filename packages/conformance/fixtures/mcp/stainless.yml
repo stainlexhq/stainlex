@@ -3,6 +3,21 @@ environments: { production: https://api.conformance.invalid }
 client_settings:
   opts:
     api_key: { type: string, read_env: CONFORMANCE_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: transactions_page
+    type: cursor_id
+    request:
+      starting_after:
+        { type: string, x-stainless-pagination-property: { purpose: next_cursor_id_param } }
+    response:
+      data:
+        type: array
+        x-stainless-pagination-property: { purpose: items }
+        items:
+          type: object
+          properties:
+            id: { type: string, x-stainless-pagination-property: { purpose: cursor_item_id } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
 resources:
   accounts:
     mcp: { tags: [accounts] }
@@ -11,10 +26,23 @@ resources:
       list: get /accounts
       create: post /accounts
       retrieve: get /accounts/{account_id}
+      delete: delete /accounts/{account_id}
   reports:
     mcp: { tags: [reports] }
     models: { report: Report }
     methods:
       list: get /reports
+      archive:
+        endpoint: post /reports/{report_id}/archive
+        mcp: { tool_name: file_report_away, description: Puts one report into the archive. }
+      purge: { endpoint: delete /reports, mcp: false }
+  transactions:
+    models: { transaction: Transaction }
+    methods:
+      list: { endpoint: get /transactions, paginated: transactions_page }
 targets:
-  typescript: { package_name: conformance-mcp }
+  typescript:
+    package_name: conformance-mcp
+    options:
+      mcp_server:
+        code_exec_permissions: { blocked_methods: ['^accounts\.delete$'] }

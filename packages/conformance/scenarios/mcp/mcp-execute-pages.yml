@@ -1,0 +1,37 @@
+fixture: mcp
+description: Code that loops over a paged list gets the items of both pages, and the second request asks for what follows the first page.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes:
+  - method: GET
+    path: /transactions
+    responses:
+      - action: respond
+        status: 200
+        body: { data: [{ id: txn_1 }, { id: txn_2 }], has_more: true }
+      - action: respond
+        status: 200
+        body: { data: [{ id: txn_3 }], has_more: false }
+calls:
+  - target: execute
+    mode: mcpCallTool
+    args:
+      code: |
+        async function run(client) {
+          const ids = [];
+          for await (const transaction of client.transactions.list({ limit: 2 })) {
+            ids.push(transaction.id);
+          }
+          return ids;
+        }
+expect:
+  requests:
+    - method: GET
+      path: /transactions
+      query: { limit: { equals: '2' }, starting_after: { absent: true } }
+      headers: { authorization: { equals: Bearer test-key } }
+    - method: GET
+      path: /transactions
+      query: { limit: { equals: '2' }, starting_after: { equals: txn_2 } }
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes: [{ result: [txn_1, txn_2, txn_3] }]
+divergences: []

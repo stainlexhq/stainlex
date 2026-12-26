@@ -15,7 +15,21 @@ expect:
     - result:
         - {
             name: list_reports,
+            description: Lists the reports.,
+            annotations: { readOnlyHint: true },
             inputSchema: { type: object, properties: {}, additionalProperties: false },
+          }
+        - {
+            name: file_report_away,
+            description: Puts one report into the archive.,
+            annotations: {},
+            inputSchema:
+              {
+                type: object,
+                properties: { 'report_id': { type: string, minLength: 1 } },
+                required: [report_id],
+                additionalProperties: false,
+              },
           }
     - error: { kind: client, message: { pattern: 'Unknown tool: list_accounts' } }
 divergences: []

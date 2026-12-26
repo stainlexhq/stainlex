@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 
 import {
+  auditedContractRows,
   ContractRow,
   createStainlexCore,
   CryptoRandom,
@@ -63,6 +64,39 @@ const listIds = ({ results }: IConformanceReport, outcome: ScenarioOutcomeKind):
   results
     .filter((result) => result.row === ContractRow.mcp && result.outcome === outcome)
     .map(({ id }) => id.replace('@mcp/', ' '));
+
+/** The scenarios of the row that send plain HTTP requests, which a server over stdio does not take. */
+const httpScenarios: readonly string[] = [
+  'mcp-http-callers',
+  'mcp-http-health',
+  'mcp-oauth-metadata',
+];
+
+/** Every scenario of the row, in path order: one whose file is lost is missed here. */
+const mcpScenarios: readonly string[] = [
+  'mcp-allowed-method',
+  'mcp-blocked-by-config',
+  'mcp-blocked-method',
+  'mcp-docs-hit',
+  'mcp-endpoint-tools-tag',
+  'mcp-endpoint-tools',
+  'mcp-execute-api-error',
+  'mcp-execute-list',
+  'mcp-execute-pages',
+  'mcp-execute-retries',
+  'mcp-get-methods',
+  'mcp-hosted-alias',
+  'mcp-http-callers',
+  'mcp-http-health',
+  'mcp-list-tools',
+  'mcp-oauth-metadata',
+];
+
+/** The runs that must pass: each scenario over HTTP, and over stdio but for those that need HTTP. */
+const passingScenarioIds: readonly string[] = mcpScenarios.flatMap((id) => [
+  ...(httpScenarios.includes(id) ? [] : [`${id} stdio`]),
+  `${id} http`,
+]);
 
 /** Every result that failed, with why. */
 const listFailures = ({ results }: IConformanceReport): string[] =>
@@ -143,13 +177,12 @@ describe.skipIf(isMcpInstallSkipped)('the conformance of the generated MCP serve
       expect(listFailures(report)).toEqual([]);
       expect(report.isFailing).toBe(false);
       expect(report.uncoveredRows).toEqual([]);
-      expect(listIds(report, ScenarioOutcomeKind.notApplicable)).toEqual([
-        'mcp-http-callers stdio',
-        'mcp-http-health stdio',
-        'mcp-oauth-metadata stdio',
-      ]);
-      expect(listIds(report, ScenarioOutcomeKind.pass)).toEqual(
-        expect.arrayContaining(['mcp-list-tools stdio', 'mcp-list-tools http']),
+      expect(listIds(report, ScenarioOutcomeKind.notApplicable)).toEqual(
+        httpScenarios.map((id) => `${id} stdio`),
+      );
+      expect(listIds(report, ScenarioOutcomeKind.pass)).toEqual(passingScenarioIds);
+      expect(report.exceptedRows).toEqual(
+        auditedContractRows.filter((row) => row !== ContractRow.mcp),
       );
       const others = report.results.filter(({ row }) => row !== ContractRow.mcp);
       expect(new Set(others.map(({ outcome }) => outcome))).toEqual(
@@ -190,7 +223,8 @@ describe.skipIf(isMcpInstallSkipped)('the conformance of the generated MCP serve
         ', options: { mcp_server: { enable_code_tool: false, enable_docs_tool: false } }',
       );
 
-      expect(codes).toContain('MCP/NoToolsEnabled');
+      // The first is raised for every `mcp_server` until task 740; then assert the failing exit too.
+      expect([...codes].sort()).toEqual(['Config/NotYetHonoured', 'MCP/NoToolsEnabled']);
     },
     conformanceTimeoutMs,
   );
