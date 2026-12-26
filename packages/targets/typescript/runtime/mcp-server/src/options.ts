@@ -1,7 +1,9 @@
+import { availableParallelism } from 'node:os';
 import { isatty } from 'node:tty';
 
 import yargs from 'yargs';
 
+import { isLoopback } from './http-guard';
 import type { MethodPermissions } from './methods-resolver';
 
 /** The two kinds of tool the server has: running code, and searching the documentation. */
@@ -15,8 +17,16 @@ export interface ServerOptions {
   transport: 'stdio' | 'http';
   /** The port the HTTP transport listens on. */
   port: number;
+  /** The name or address the HTTP transport listens on. */
+  host: string;
   /** The Unix socket the HTTP transport listens on, in place of the port. */
   socket: string | undefined;
+  /** The URL clients reach the HTTP transport at, without a slash at its end. */
+  publicUrl: string | undefined;
+  /** The origins whose pages may use the HTTP transport from a browser. */
+  allowedOrigins: readonly string[];
+  /** How many programs of submitted code run at once. */
+  maxCodeRuns: number;
   /** Which SDK methods submitted code may call. A permission no flag sets is left out. */
   permissions: MethodPermissions;
   /** A directory of further documentation to search. */
@@ -56,9 +66,24 @@ const flagDefinitions = {
   'no-tools': { kind: 'list', describe: 'The tools to leave out: code, docs' },
   transport: { kind: 'text', describe: 'How clients reach the server: stdio (default) or http' },
   port: { kind: 'text', describe: 'The port to listen on, with the http transport. 3000 by default.' },
+  host: {
+    kind: 'text',
+    describe:
+      'The address to listen on, with the http transport. 127.0.0.1 by default, which only this machine can reach.',
+  },
   socket: {
     kind: 'text',
     describe: 'The Unix socket to listen on instead of a port, with the http transport',
+  },
+  'public-url': {
+    kind: 'text',
+    describe:
+      'The URL clients reach the http transport at, such as https://mcp.example.com. Needed when it has a name other than localhost.',
+  },
+  'allowed-origins': {
+    kind: 'list',
+    describe:
+      'The origins of web pages that may use the http transport, such as https://app.example.com. None by default.',
   },
   'code-allow-http-gets': {
     kind: 'switch',
@@ -77,6 +102,11 @@ const flagDefinitions = {
     describe: 'Regular expressions of further SDK methods code may never call',
   },
   'code-execution-mode': { kind: 'text', describe: 'Where code runs: local' },
+  'max-code-runs': {
+    kind: 'text',
+    describe:
+      'How many programs of submitted code run at once. By default as many as the machine has processors, 8 at most.',
+  },
   'docs-search-mode': { kind: 'text', describe: 'Where documentation is searched: local' },
   'docs-dir': {
     kind: 'text',
@@ -93,7 +123,7 @@ const flagDefinitions = {
   },
   'no-client-header-overrides': {
     kind: 'switch',
-    describe: 'Ignore those headers. Use it for a server the public can reach.',
+    describe: 'Refuse requests with those headers. Use it for a server the public can reach.',
   },
   debug: { kind: 'switch', describe: 'Log debug messages' },
   'log-format': {
@@ -148,14 +178,22 @@ export function readCommandLine(
   noteRetiredFlags(flags, note);
   noteLocalOnly(flags, 'code-execution-mode', 'stainless-sandbox', 'Code runs locally.', note);
   noteLocalOnly(flags, 'docs-search-mode', 'stainless-api', 'Docs are searched locally.', note);
+  const transport = readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio';
+  if (transport === 'http') {
+    refuseTwoPlaces(flags);
+  }
   return {
     tools: selectToolKinds(
       readRequestedTools(flags, note),
       readEverywhere(flags, 'no-tools').flatMap(readToolKinds),
     ),
-    transport: readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio',
+    transport,
     port: readPort(flags),
+    host: readText(flags, 'host') ?? '127.0.0.1',
     socket: readText(flags, 'socket'),
+    publicUrl: readPublicUrl(flags),
+    allowedOrigins: readOrigins(flags),
+    maxCodeRuns: readMaxCodeRuns(flags),
     permissions: readPermissions(flags),
     docsDir: readText(flags, 'docs-dir'),
     customInstructionsPath: readText(flags, 'custom-instructions-path'),
@@ -364,6 +402,64 @@ function readPort(flags: GivenFlags): number {
     throw new Error(`${sourceOf(flags, 'port')}: the port must be a whole number from 0 to 65535${cause}`);
   }
   return port;
+}
+
+/** Refuses a port or an address beside a socket: the server listens in one place, so the other would have no effect. */
+function refuseTwoPlaces(flags: GivenFlags): void {
+  const given = (['port', 'host'] as const).filter((name) => readFirst(flags, name) !== undefined);
+  if (given.length > 0 && readFirst(flags, 'socket') !== undefined) {
+    throw new Error(
+      `${sourceOf(flags, 'socket')}: the server listens on the socket alone, so leave out ${given.map((name) => sourceOf(flags, name)).join(' and ')}`,
+    );
+  }
+}
+
+/** Reads how many programs run at once: as many as there are processors, unless the operator says otherwise. */
+function readMaxCodeRuns(flags: GivenFlags): number {
+  const text = readText(flags, 'max-code-runs');
+  if (text !== undefined && !/^[1-9]\d{0,3}$/.test(text)) {
+    throw new Error(`${sourceOf(flags, 'max-code-runs')}: use a whole number from 1 to 9999`);
+  }
+  return text === undefined ? Math.min(Math.max(availableParallelism(), 1), 8) : Number(text);
+}
+
+/** Reads the server's own address. What it is sent there are credentials, so it must be https beyond this machine. */
+function readPublicUrl(flags: GivenFlags): string | undefined {
+  const text = readText(flags, 'public-url');
+  if (text === undefined) {
+    return undefined;
+  }
+  const url = readPlainUrl(text);
+  const isLocal = url?.hostname === 'localhost' || isLoopback(url?.hostname.replace(/^\[|\]$/g, '') ?? '');
+  if (url === undefined || (url.protocol === 'http:' && !isLocal)) {
+    throw new Error(
+      `${sourceOf(flags, 'public-url')}: use an https URL without a user, a query or a fragment, such as https://mcp.example.com. Only localhost may have http.`,
+    );
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
+/** Reads the allowed origins, each written as a browser sends it. */
+function readOrigins(flags: GivenFlags): readonly string[] {
+  return splitNames(readFirst(flags, 'allowed-origins')?.values ?? []).map((text) => {
+    const url = readPlainUrl(text);
+    if (url?.pathname !== '/') {
+      throw new Error(
+        `${sourceOf(flags, 'allowed-origins')}: use origins without a path, such as https://app.example.com`,
+      );
+    }
+    return url.origin;
+  });
+}
+
+/** Reads a URL of the web that names a place and nothing else. */
+function readPlainUrl(text: string): URL | undefined {
+  const url = URL.canParse(text) ? new URL(text) : undefined;
+  const isPlain =
+    url !== undefined &&
+    /^https?:$/.test(url.protocol) &&
+    `${url.username}${url.password}${url.search}${url.hash}` === '';
+  return isPlain ? url : undefined;
 }
 
 function sourceOf(flags: GivenFlags, name: FlagName): string {
