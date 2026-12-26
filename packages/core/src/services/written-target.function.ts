@@ -19,24 +19,19 @@ export function toWrittenTarget(
   checkResult: ITargetCheckResult,
 ): IWrittenTarget {
   const { writer, outputPath } = selectedTarget;
+  const { outcome, uncheckedReason, ...notes } = checkResult;
   const hasCommands = writer.resolveCheckCommands(model).length > 0;
   return {
     target: writer.target,
     outputPath,
     fileCount: prepared.files.length,
     hasCheckCommands:
-      (hasCommands || writer.projectCheck !== undefined) &&
-      checkResult.outcome === TargetCheckOutcome.passed,
-    uncheckedReason: checkResult.uncheckedReason,
-    ...(isTestStepSkipped && hasCommands && checkResult.outcome === TargetCheckOutcome.passed
+      (hasCommands || writer.projectCheck !== undefined) && outcome === TargetCheckOutcome.passed,
+    uncheckedReason,
+    ...(isTestStepSkipped && hasCommands && outcome === TargetCheckOutcome.passed
       ? { areTestsSkipped: true }
       : {}),
-    ...(checkResult.checkedSummary === undefined
-      ? {}
-      : { checkedSummary: checkResult.checkedSummary }),
-    ...(checkResult.packageCheckNote === undefined
-      ? {}
-      : { packageCheckNote: checkResult.packageCheckNote }),
+    ...notes,
     ownedOutput:
       prepared.ownedPaths === null
         ? null

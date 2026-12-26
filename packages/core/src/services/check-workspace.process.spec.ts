@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { diagnosticCatalogue, DiagnosticCollector } from '@stainlex/diagnostics';
+import { ReadmeBlockUnitService } from '@stainlex/artefacts';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { ModelNamingService } from '@stainlex/sdk-model';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
+  type IChildProcessOutcome,
   type IOutputFile,
   type ITargetCheckCommand,
   TargetCheckStep,
@@ -26,7 +28,6 @@ import { EnvService } from './env.service.js';
 import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
-import { ReadmeBlockUnitService } from './readme-block-unit.service.js';
 import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
@@ -88,7 +89,7 @@ describe('a package beside the SDK that does not compile', () => {
         checkCommandRunnerService: runner,
         // npm's place is taken by a copy of the compiler of this checkout.
         processRunner: {
-          run: (request) => {
+          run: (request): Promise<IChildProcessOutcome> => {
             const bin = join(request.cwd, 'node_modules/typescript/bin');
             mkdirSync(bin, { recursive: true });
             writeFileSync(join(bin, 'tsc'), `require(${JSON.stringify(compilerPath)});\n`);
