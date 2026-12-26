@@ -4,6 +4,11 @@
  * `writer-kit`, checks a header name the SDK model carries against the same pattern.
  */
 export { headerNamePattern } from '@stainlex/config';
+/**
+ * Plain JSON data, owned by `@stainlex/config`. Re-exported for the same reason: the OpenAPI target
+ * reads the documents of `IOpenApiPublicationModel` (F32).
+ */
+export { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 export {
   mockServerBaseUrl,
   mockServerHost,
@@ -134,6 +139,7 @@ export type { ICliPublishingModel } from './interfaces/i-cli-publishing-model.js
 export type { ICliTargetModel } from './interfaces/i-cli-target-model.js';
 export type { IOpenApiCodeSampleLanguageModel } from './interfaces/i-openapi-code-sample-language-model.js';
 export type { IOpenApiCodeSampleModel } from './interfaces/i-openapi-code-sample-model.js';
+export type { IOpenApiExactNumberModel } from './interfaces/i-openapi-exact-number-model.js';
 export type { IOpenApiPublicationModel } from './interfaces/i-openapi-publication-model.js';
 export type { IOpenApiPublishedFileModel } from './interfaces/i-openapi-published-file-model.js';
 export type { IOpenApiSourceDocumentModel } from './interfaces/i-openapi-source-document-model.js';

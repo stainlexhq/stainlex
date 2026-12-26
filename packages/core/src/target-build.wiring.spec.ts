@@ -20,6 +20,7 @@ describe('createTargetModules', () => {
       'go',
       'cli',
       'docs',
+      'openapi',
     ]);
     expect(docsWriter).toMatchObject({
       releaseState: TargetReleaseState.preview,
@@ -29,5 +30,17 @@ describe('createTargetModules', () => {
     expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).not.toContain('docs');
     expect(drivers).toHaveLength(4);
+  });
+
+  it('registers the openapi target as preview, owning its whole output', () => {
+    const openApiWriter = writers.find(({ target }) => target === 'openapi');
+
+    expect(openApiWriter).toMatchObject({
+      releaseState: TargetReleaseState.preview,
+      ownedPaths: null,
+      checkCommands: [],
+    });
+    expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
+    expect(shippedWriters.map(({ target }) => target)).not.toContain('openapi');
   });
 });

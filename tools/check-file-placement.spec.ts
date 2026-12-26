@@ -75,6 +75,14 @@ describe('check-file-placement', () => {
     expect(run.stdout).toContain("not '@stainlex/config'");
   });
 
+  it('refuses @stainlex/config from the openapi target', async () => {
+    const path = 'packages/targets/openapi/src/services/openapi.writer.ts';
+    const run = await checkImport(path, '@stainlex/config');
+
+    expect(run.status).toBe(1);
+    expect(run.stdout).toContain(`${path}: a target with no language profile may import only`);
+  });
+
   it("refuses another target's /naming subpath from the docs target (R56)", async () => {
     const path = 'packages/targets/docs/src/services/docs.writer.ts';
     const run = await checkImport(path, '@stainlex/target-go/naming');

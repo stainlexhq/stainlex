@@ -1,5 +1,6 @@
 import type { IMethodModel, IResourceModel, ISdkModel } from '@stainlex/sdk-model';
 
+import { findHandWrittenCode } from '../constants/hand-written-code.constant.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
 import type { ISnippetCheckUnit } from '../interfaces/i-snippet-check-unit.js';
 import type { CodeSnippetService } from './code-snippet.service.js';
@@ -39,9 +40,8 @@ export class SnippetCheckUnitService {
       if (snippets === null) {
         return [];
       }
-      const isHandWritten = located.method.snippets.some(
-        ({ target }) => target === snippets.language,
-      );
+      const isHandWritten =
+        findHandWrittenCode(located.method.snippets, snippets.language) !== undefined;
       if (isHandWritten || snippets.defaultSnippet === null) {
         return [];
       }

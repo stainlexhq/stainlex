@@ -58,6 +58,16 @@ describe('OutputFileWriterService', () => {
     expect(await readFile(join(outputPath, 'empty.ts'), 'utf8')).toBe('');
   });
 
+  it('writes a verbatim file byte for byte, line endings and last line included', async () => {
+    const content = '\uFEFFa: 1\r\nb: "x"\r\n\r\nc: 2';
+
+    await writer.writeAtomically(outputPath, [
+      { ...file('openapi.yml', content), isVerbatim: true },
+    ]);
+
+    expect(await readFile(join(outputPath, 'openapi.yml'))).toEqual(Buffer.from(content, 'utf8'));
+  });
+
   it('writes nested files, creating their directories', async () => {
     await writer.writeAtomically(outputPath, [file('src/resources/users.ts', 'u\n')]);
 

@@ -19,10 +19,11 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 | `cli` | preview | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
 | `docs` | preview | not applicable: no language profile | not applicable: no language profile |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
+| `openapi` | preview | not applicable: no language profile | not applicable: no language profile |
 | `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |
 
-Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `openapi`, `sql`.
+Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terraform`, `sql`.
 
 ## Written with caveats
 
@@ -41,6 +42,8 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 - `method.pageVerb`: pagination on this HTTP method is not supported
 - `method.paginationScheme`: this pagination scheme is not supported
 - `method.v1PaginationScheme`: this pagination scheme is not supported with the v1 Go surface
+
+**openapi**: no pagination shape is refused.
 
 **python**: refused:
 
@@ -193,6 +196,19 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | Row | Not supported | Evidence |
 |---|---|---|
 | `testValue.unsatisfiableComposition` | an allOf asks for values no one test value satisfies | A mistake in the spec or settings, not an SDK shape |
+
+## openapi: shapes not written yet
+
+4 shapes are refused, in 1 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+
+### `openapi`: Not yet written
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `spec.aliases` | a file with transforms or code samples has the values of YAML aliases written out in place; the unchanged copy keeps its anchors and aliases | No Stainless SDK shows this shape |
+| `spec.everyProviderOff` | `openapi.code_samples` with every docs tool set to false writes no code sample file, with a Note | No Stainless SDK shows this shape |
+| `spec.hyphenatedCodeSamples` | a hand-written `x-code-samples` is published as `x-codeSamples`, with its samples as they are | No Stainless SDK shows this shape |
+| `spec.severalInputFiles` | a spec made of several files is published as one bundled `openapi.yml`, not as copies of its files | No Stainless SDK shows this shape |
 
 ## python: shapes not written yet
 
