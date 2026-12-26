@@ -34,6 +34,11 @@ export interface IWrittenTarget {
    */
   checkedSummary?: string;
   /**
+   * What the summary says of the package beside the SDK, such as the MCP server, when its check did not pass; absent
+   * when it passed or there is none (`ITargetCheckResult.packageCheckNote`).
+   */
+  packageCheckNote?: string;
+  /**
    * What it wrote into the user's own tree, for a target with owned paths, so the generated commit
    * protects the scaffold (M20 task 1543); `null` for an SDK target.
    */

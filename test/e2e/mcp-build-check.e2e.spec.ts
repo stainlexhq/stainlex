@@ -11,6 +11,7 @@ import {
   offlineInstallEnvironment,
   repositoryRoot,
   resolveSuiteScratchRoot,
+  runCli,
   runJson,
   testTimeoutMs,
 } from './e2e-support.js';
@@ -87,6 +88,18 @@ describe.skipIf(isMcpInstallSkipped)(
       const serverPath = join(directory, 'out/typescript/packages/mcp-server');
       expect(readdirSync(serverPath)).not.toContain('dist');
       expect(readdirSync(serverPath)).not.toContain('node_modules');
+    });
+
+    it('writes the SDK when the cache folder cannot be created, and says so in the summary (R93)', async () => {
+      const directory = stageFixture('no-cache', ', options: { mcp_server: true }');
+      const blocker = join(directory, 'blocker');
+      writeFileSync(blocker, '');
+      const cache = { ...environment, STAINLEX_CACHE_DIR: join(blocker, 'cache') };
+      const run = await runCli(directory, ['build', '--skip-tests'], testTimeoutMs, cache);
+
+      expect(run.stdout).toContain('Toolchain/EnvironmentUnavailable');
+      expect(run.stdout).toMatch(/^Wrote typescript to .*and the MCP server was not checked\.$/mu);
+      expect(run.exitCode).toBe(0);
     });
 
     it('raises MCP/NoToolsEnabled alone for a server with both tools off, and writes the SDK', async () => {

@@ -53,15 +53,28 @@ function renderWrittenTarget(writtenTarget: IWrittenTarget): string {
   } else if (checkedSummary !== undefined) {
     checks = checkedSummary;
   } else if (writtenTarget.hasCheckCommands) {
-    checks =
-      writtenTarget.areTestsSkipped === true
-        ? 'lint passed, tests not run'
-        : 'lint and tests passed';
+    checks = renderPassedSteps(writtenTarget);
   }
   if (writtenTarget.committedBranch !== undefined) {
     return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
   }
   return `Wrote ${writtenTarget.target} to ${writtenTarget.outputPath} (${writtenTarget.fileCount} files); ${checks}.`;
+}
+
+/**
+ * Says which steps of a checked target passed. When the check of the package beside the SDK, such as the MCP server, did
+ * not pass, the line says so and claims the steps for the SDK alone (R93).
+ *
+ * @param writtenTarget - the target, whose check commands ran.
+ * @returns the text, without a full stop.
+ */
+function renderPassedSteps({ areTestsSkipped, packageCheckNote }: IWrittenTarget): string {
+  if (packageCheckNote === undefined) {
+    return areTestsSkipped === true ? 'lint passed, tests not run' : 'lint and tests passed';
+  }
+  return areTestsSkipped === true
+    ? `the SDK passed its lint, its tests were not run, and ${packageCheckNote}`
+    : `the SDK passed its lint and its tests, but ${packageCheckNote}`;
 }
 
 /**

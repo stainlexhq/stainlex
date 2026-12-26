@@ -13,4 +13,9 @@ export interface ITargetCheckResult {
   uncheckedReason: string | null;
   /** What a target's own project check looked at (`IProjectCheckResult.checkedSummary`); absent for check commands. */
   checkedSummary?: string;
+  /**
+   * What the summary says of the package beside the SDK when its check did not pass, such as `the MCP server failed its
+   * check`; absent when it passed or there is none (`CheckWorkspaceService`).
+   */
+  packageCheckNote?: string;
 }

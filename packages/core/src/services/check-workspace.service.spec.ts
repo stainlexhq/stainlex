@@ -284,6 +284,15 @@ describe('CheckWorkspaceService (F31, M9 task 765)', () => {
     expect(collector.list()[0]?.message).toContain(`delete ${findInstalledFolder()}`);
   });
 
+  it('says what the summary adds: nothing when it passed, else that it failed or was not checked', async () => {
+    expect(await check()).toBeNull();
+    failingCommand = 'compile';
+    expect(await check()).toBe('the MCP server failed its check');
+    hasNpm = false;
+    rmSync(cacheDirectory, { recursive: true });
+    expect(await check()).toBe('the MCP server was not checked');
+  });
+
   it('does nothing for a target without a workspace, or when the check is skipped', async () => {
     await check({}, [sdkCommand]);
     await check({ isWorkspaceCheckSkipped: true });

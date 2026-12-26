@@ -34,6 +34,9 @@ export function toWrittenTarget(
     ...(checkResult.checkedSummary === undefined
       ? {}
       : { checkedSummary: checkResult.checkedSummary }),
+    ...(checkResult.packageCheckNote === undefined
+      ? {}
+      : { packageCheckNote: checkResult.packageCheckNote }),
     ownedOutput:
       prepared.ownedPaths === null
         ? null

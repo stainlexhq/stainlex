@@ -52,17 +52,22 @@ export class CheckWorkspaceService {
    * @param request - the target, its SDK model, the prepared SDK and the run's options: `--skip-tests` leaves out the
    *   test step's commands, and `--offline` installs nothing.
    * @param collector - receives a failed command's Error, or the Warning of a package that was not checked.
+   * @returns what the build's summary says of the package: `null` when it passed or the target has none.
    */
-  async check(request: ITargetCheckRequest, collector: DiagnosticCollector): Promise<void> {
+  async check(
+    request: ITargetCheckRequest,
+    collector: DiagnosticCollector,
+  ): Promise<string | null> {
     const commands = request.selectedTarget.writer
       .resolveCheckCommands(request.model)
       .filter(({ workspace }) => workspace !== undefined);
     const workspace = commands[0]?.workspace;
     if (workspace === undefined || request.isWorkspaceCheckSkipped === true) {
-      return;
+      return null;
     }
     try {
-      await this.runInWorkspace(request, workspace, commands, collector);
+      const isPassed = await this.runInWorkspace(request, workspace, commands, collector);
+      return isPassed ? null : `the ${workspace.subject} failed its check`;
     } catch (error) {
       const { target } = request.selectedTarget.writer;
       const { code, reason } = toUncheckedCause(error);
@@ -74,12 +79,14 @@ export class CheckWorkspaceService {
         target,
         fix: null,
       });
+      return `the ${workspace.subject} was not checked`;
     }
   }
 
   /**
    * Finds or installs the packages, fills a new folder below them and runs the commands there.
    *
+   * @returns whether every command passed.
    * @throws ToolchainNotFoundException when npm is not found.
    * @throws CheckEnvironmentUnavailableException when the packages could not be had.
    * @throws the file system's error when a folder or a copy could not be written.
@@ -89,12 +96,12 @@ export class CheckWorkspaceService {
     workspace: ICheckWorkspace,
     commands: readonly ITargetCheckCommand[],
     collector: DiagnosticCollector,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const packagesDirectory = await this.ensurePackages(workspace.packages, request.isOffline);
     const directory = await mkdtemp(join(packagesDirectory, 'run-'));
     try {
       await this.fillWorkspace(directory, request.sdkPath, workspace);
-      await this.runCommands(request, { directory, packagesDirectory }, commands, collector);
+      return await this.runCommands(request, { directory, packagesDirectory }, commands, collector);
     } catch (error) {
       if (!(error instanceof CheckCommandUnavailableException)) {
         throw error;
@@ -167,7 +174,7 @@ export class CheckWorkspaceService {
     { directory, packagesDirectory }: ICheckWorkspaceRun,
     commands: readonly ITargetCheckCommand[],
     collector: DiagnosticCollector,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const wantedCommands = commands.filter(
       ({ step }) => !isTestStepSkipped || step !== TargetCheckStep.test,
     );
@@ -185,8 +192,9 @@ export class CheckWorkspaceService {
         collector,
       );
       if (!isPassed) {
-        return;
+        return false;
       }
     }
+    return true;
   }
 }

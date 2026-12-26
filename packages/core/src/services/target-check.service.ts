@@ -89,18 +89,34 @@ export class TargetCheckService {
       if (uncheckedReason !== null) {
         return { outcome: TargetCheckOutcome.notChecked, uncheckedReason };
       }
-      const passed = await this.checkFromConfigDirectory(
-        request,
-        lease.environment ?? undefined,
-        collector,
-      );
-      return {
-        outcome: passed ? TargetCheckOutcome.passed : TargetCheckOutcome.failed,
-        uncheckedReason: null,
-      };
+      return await this.checkPrepared(request, lease.environment ?? undefined, collector);
     } finally {
       await lease.release();
     }
+  }
+
+  /**
+   * Checks a target whose toolchain and environment are there: the SDK, and when it passed the package beside it.
+   *
+   * @param request - the target, the SDK model and the prepared SDK.
+   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param collector - receives the checks' diagnostics.
+   * @returns `failed` when the SDK's checks failed; else `passed`, with a note when the package's check did not pass.
+   */
+  private async checkPrepared(
+    request: ITargetCheckRequest,
+    checkEnvironment: ICheckEnvironment | undefined,
+    collector: DiagnosticCollector,
+  ): Promise<ITargetCheckResult> {
+    if (!(await this.checkFromConfigDirectory(request, checkEnvironment, collector))) {
+      return { outcome: TargetCheckOutcome.failed, uncheckedReason: null };
+    }
+    const packageCheckNote = await this.parts.checkWorkspaceService.check(request, collector);
+    return {
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+      ...(packageCheckNote === null ? {} : { packageCheckNote }),
+    };
   }
 
   /**
@@ -161,7 +177,6 @@ export class TargetCheckService {
           },
           collector,
         );
-        await this.parts.checkWorkspaceService.check(request, collector);
       }
       return isPassed;
     } finally {
