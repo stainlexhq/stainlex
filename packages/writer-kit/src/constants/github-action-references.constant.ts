@@ -90,6 +90,17 @@ export const pinnedSurfaceReaderSetupGoActionReference =
   'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0';
 
 /**
+ * `actions/upload-artifact`, pinned by the commit of tag `v7.0.2`, read from the action's repository on 2026-12-26 (M9
+ * task 757): what hands a release asset from the job that builds it to the job that may write to the release.
+ */
+export const pinnedUploadArtifactActionReference =
+  'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2';
+
+/** `actions/download-artifact`, pinned as {@link pinnedUploadArtifactActionReference} is, tag `v8.0.2`. */
+export const pinnedDownloadArtifactActionReference =
+  'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2';
+
+/**
  * `goreleaser/goreleaser-action`, pinned by the commit of tag `v7.2.3`, read from the action's repository on 2026-12-26
  * (M10 task 821): what a generated CLI's workflows run GoReleaser with. The version is stainlex's own choice.
  */

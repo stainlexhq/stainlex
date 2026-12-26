@@ -12,7 +12,9 @@ import {
   type IOutputFile,
   packageManagerCommands,
   pinnedCheckoutActionReference,
+  pinnedDownloadArtifactActionReference,
   pinnedSetupNodeActionReference,
+  pinnedUploadArtifactActionReference,
 } from '@stainlex/writer-kit';
 
 import {
@@ -21,8 +23,18 @@ import {
   npmPublishWorkflowPath,
   npmTokenVariable,
 } from '../constants/npm-publish.constant.js';
+import {
+  checkNpmPackagesScript,
+  checkNpmPackagesScriptPath,
+  uploadReleaseAssetsScript,
+  uploadReleaseAssetsScriptPath,
+} from '../constants/npm-release-scripts.constant.js';
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
+import type { IRepositoryCheck } from '../interfaces/i-repository-check.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
+
+/** The workflow artifact, and the folder, that hold the release assets between the two jobs. */
+const releaseAssetsName = 'release-assets';
 
 /** Installs the SDK's packages and those of the packages beside it (F34). */
 const sdkBootstrapCommand = 'bash ./scripts/bootstrap';
@@ -39,8 +51,9 @@ const sdkBootstrapCommand = 'bash ./scripts/bootstrap';
  * `contents: read, id-token: write` and passes no token (`hy-ts :15-17`); with a token it passes
  * `NPM_TOKEN` from the secret of that name (`is-ts :42-43`). Actions are pinned by SHA (§6).
  * Stainlex's own, UNCONFIRMED choices:
- * - `contents: read` unless a package declares a release asset, when the job holds `contents: write`
- *   for the upload (`is-ts` has `contents: write`, which its MCP upload step needs; M8 task 725);
+ * - `contents: read` for the job that publishes, always. A package with a release asset adds a second job, the only one
+ *   with `contents: write`: it runs no install and no build, and attaches what the first job built to the release
+ *   (M9 task 757). `is-ts` gives `contents: write` to its one job;
  * - every package published to npm, in `directory` order, from its own directory (task 725); the MCP server's
  *   from the folder its build fills (`mcpServerPublishDirectory`);
  * - an SDK with an MCP server installs through `scripts/bootstrap`, which installs the server's packages too:
@@ -63,7 +76,8 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
    * Lists the workflow and the script, when a package of the SDK is published to npm.
    *
    * @param model - the SDK model: its npm entry, and the package manager that installs and builds.
-   * @returns the workflow, then the script; none when npm publishing is off.
+   * @returns the workflow, then the script; with an MCP server, also what attaches its bundle to the release and what
+   *   the release doctor checks npm with; none when npm publishing is off.
    */
   listFiles(model: ISdkModel): IOutputFile[] {
     const npm = this.findNpmPublishing(model);
@@ -74,6 +88,9 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
     const hasMcpServer = model.targetPackages.some(
       ({ directory }) => directory === mcpServerPackageDirectory,
     );
+    const assetPaths = npmPackages.flatMap(({ directory, releaseAssetPattern }) =>
+      releaseAssetPattern === null ? [] : [`${directory}/${releaseAssetPattern}`],
+    );
     const commands = packageManagerCommands[model.client.packageManager];
     return [
       {
@@ -82,7 +99,7 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
           npm,
           hasMcpServer ? sdkBootstrapCommand : commands.install,
           commands.setupSteps,
-          npmPackages.some(({ releaseAssetPattern }) => releaseAssetPattern !== null),
+          assetPaths,
         ),
       },
       {
@@ -94,6 +111,12 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
           ),
         ),
       },
+      ...(assetPaths.length === 0
+        ? []
+        : [{ path: uploadReleaseAssetsScriptPath, content: uploadReleaseAssetsScript }]),
+      ...(npmPackages.length === 1
+        ? []
+        : [{ path: checkNpmPackagesScriptPath, content: checkNpmPackagesScript }]),
     ];
   }
 
@@ -114,6 +137,25 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
           },
         ]
       : [];
+  }
+
+  /**
+   * Has the release doctor ask npm whether a release can publish every package of an SDK that has more than one (M9 task
+   * 757). An SDK alone keeps the doctor it had.
+   *
+   * @param model - the SDK model.
+   * @returns the check, or none.
+   */
+  listRepositoryChecks(model: ISdkModel): IRepositoryCheck[] {
+    const npmPackages = this.listNpmPackages(model);
+    return npmPackages.length < 2
+      ? []
+      : [
+          {
+            test: `bash ./${checkNpmPackagesScriptPath} ${npmPackages.map(({ directory }) => directory).join(' ')}`,
+            problem: 'npm would refuse this release: see the lines above.',
+          },
+        ];
   }
 
   /** Finds the first npm entry of the SDK's packages, or `null` when none is published to npm. */
@@ -138,23 +180,22 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
    * @param npm - the auth method and the environment.
    * @param install - the package manager's install command.
    * @param setupSteps - the steps that install the package manager on the runner, if any.
-   * @param hasReleaseAsset - whether a package uploads a release asset, which needs `contents: write`.
+   * @param assetPaths - the patterns of the files a second job attaches to the release; none for no such job.
    */
   private buildWorkflow(
     npm: IRegistryPublishingModel,
     install: string,
     setupSteps: string,
-    hasReleaseAsset: boolean,
+    assetPaths: readonly string[],
   ): string {
     const isOidc = npm.authMethod === RegistryAuthMethod.oidc;
     const environment =
       npm.releaseEnvironment === null
         ? ''
         : `    environment: ${JSON.stringify(npm.releaseEnvironment)}\n`;
-    const contents = hasReleaseAsset ? 'write' : 'read';
     const permissions = isOidc
-      ? `    permissions:\n      contents: ${contents}\n      id-token: write\n`
-      : `    permissions:\n      contents: ${contents}\n`;
+      ? `    permissions:\n      contents: read\n      id-token: write\n`
+      : `    permissions:\n      contents: read\n`;
     const tokenEnvironment = isOidc
       ? ''
       : `        env:\n          ${npmTokenVariable}: \${{ secrets.${npmTokenVariable} }}\n`;
@@ -186,6 +227,54 @@ ${setupSteps}      - name: Install dependencies
       - name: Publish to NPM
         run: |
           bash ./${npmPublishScriptPath}
-${tokenEnvironment}`;
+${tokenEnvironment}${this.buildAssetSteps(assetPaths)}`;
+  }
+
+  /**
+   * Writes the end of the workflow that attaches files to the GitHub release: the last step of the publish job, which
+   * keeps the files, and the job that may write to the release.
+   *
+   * @param assetPaths - the files' patterns, from the SDK's root.
+   * @returns the text; empty without a pattern.
+   */
+  private buildAssetSteps(assetPaths: readonly string[]): string {
+    return assetPaths.length === 0
+      ? ''
+      : `
+      - name: Keep the release assets for the next job
+        uses: ${pinnedUploadArtifactActionReference}
+        with:
+          name: ${releaseAssetsName}
+          path: |
+${assetPaths.map((path) => `            ${path}\n`).join('')}          if-no-files-found: error
+          overwrite: true
+
+  # The only job that may write to the repository. It installs and builds nothing.
+  upload_release_assets:
+    name: upload release assets
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: ${pinnedCheckoutActionReference}
+        with:
+          persist-credentials: false
+
+      - name: Get the release assets
+        uses: ${pinnedDownloadArtifactActionReference}
+        with:
+          name: ${releaseAssetsName}
+          path: ${releaseAssetsName}
+
+      - name: Attach them to the GitHub release
+        run: |
+          bash ./${uploadReleaseAssetsScriptPath} ${releaseAssetsName}
+        env:
+          GH_REPO: \${{ github.repository }}
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ github.event.release.tag_name }}
+`;
   }
 }

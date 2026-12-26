@@ -21,9 +21,8 @@ export interface ITargetPackageModel {
    */
   directory: string;
   /**
-   * A file the release uploads to the GitHub release for this package, such as the MCP server's
-   * `.mcpb` bundle, or `null` for none. Set by M9 task 757; `null` on every entry until then (name to
-   * confirm, M8 task 731).
+   * The files the release attaches to the GitHub release for this package, as a pattern relative to
+   * `directory`: `*.mcpb`, the MCP server's bundle (M9 task 757), or `null` for none.
    */
   releaseAssetPattern: string | null;
 }

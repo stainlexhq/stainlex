@@ -32,8 +32,10 @@ export {
   observedSetupGoActionReference,
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,
+  pinnedDownloadArtifactActionReference,
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
+  pinnedUploadArtifactActionReference,
 } from './constants/github-action-references.constant.js';
 export {
   renderCliJobSetupLines,

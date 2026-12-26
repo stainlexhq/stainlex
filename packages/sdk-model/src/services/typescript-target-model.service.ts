@@ -22,6 +22,9 @@ const mcpPackageNameSuffix = '-mcp';
 /** The registry a Docker image is pushed to when `registry` is not set ([SCH], mcp.md). */
 const defaultDockerRegistry = 'docker.io';
 
+/** The bundle the MCP server's build leaves in its package (`scripts/pack-bundle`), named after the server. */
+const mcpBundlePattern = '*.mcpb';
+
 /**
  * Builds the TypeScript target model, whose MCP server comes from
  * `targets.typescript.options.mcp_server` (F31, M8 tasks 706 and 709), and the MCP server's package
@@ -83,8 +86,8 @@ export class TypeScriptTargetModelService {
   /**
    * Lists the MCP server's package, which ships beside the TypeScript package it wraps: same target,
    * the MCP package name, `packages/mcp-server`, and the TypeScript package's registries (the
-   * server is published with the same version as the SDK, mcp.md). M9 task 757 sets its release
-   * asset.
+   * server is published with the same version as the SDK, mcp.md). Its release asset is the MCPB bundle its
+   * build packs (M9 task 757).
    *
    * @param typescriptPackage - the TypeScript target's root package.
    * @param mcpServer - the MCP server model, or `null`.
@@ -103,7 +106,7 @@ export class TypeScriptTargetModelService {
         packageName: mcpServer.packageName,
         directory: mcpServerPackageDirectory,
         registries: typescriptPackage.registries,
-        releaseAssetPattern: null,
+        releaseAssetPattern: mcpBundlePattern,
       },
     ];
   }

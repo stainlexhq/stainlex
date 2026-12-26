@@ -674,7 +674,7 @@ describe('the target package directory and the MCP package entry (M8 task 709)',
       packageName: 'acme-mcp-server',
       directory: 'packages/mcp-server',
       registries: npm,
-      releaseAssetPattern: null,
+      releaseAssetPattern: '*.mcpb',
     });
     expect(npm).toHaveLength(1);
   });

@@ -231,12 +231,77 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
       });
     });
 
-    it('asks for contents: write when a package has a release asset', () => {
-      const withAsset = withMcpServer({ ...mcpServerPackage, releaseAssetPattern: '*.mcpb' });
+    it('keeps contents read without an MCP package', () => {
+      const workflowText = readFile(publishing(npmRegistries), workflowPath);
 
-      expect(parse(readFile(withAsset, workflowPath))).toMatchObject({
-        jobs: { publish: { permissions: { contents: 'write' } } },
+      expect(Object.keys((parse(workflowText) as { jobs: object }).jobs)).toEqual(['publish']);
+      expect(workflowText).not.toContain('contents: write');
+      expect(npmRegistryPublisher.listFiles(publishing(npmRegistries))).toHaveLength(2);
+      expect(npmRegistryPublisher.listRepositoryChecks(publishing(npmRegistries))).toEqual([]);
+    });
+
+    it('publishes both paths and uploads the bundle', () => {
+      const withAsset = withMcpServer({ ...mcpServerPackage, releaseAssetPattern: '*.mcpb' });
+      const workflowText = readFile(withAsset, workflowPath);
+
+      expect(readFile(withAsset, scriptPath)).toContain(
+        'for PACKAGE_DIRECTORY in . packages/mcp-server/publish; do',
+      );
+      expect(parse(workflowText)).toMatchObject({
+        jobs: {
+          publish: { permissions: { contents: 'read', 'id-token': 'write' } },
+          upload_release_assets: {
+            needs: 'publish',
+            permissions: { contents: 'write' },
+            steps: [
+              {
+                uses: 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803',
+                with: { 'persist-credentials': false },
+              },
+              {
+                uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333',
+                with: { name: 'release-assets', path: 'release-assets' },
+              },
+              {
+                run: 'bash ./bin/upload-release-assets release-assets\n',
+                env: {
+                  GH_REPO: `\${{ github.repository }}`,
+                  GH_TOKEN: `\${{ github.token }}`,
+                  RELEASE_TAG: `\${{ github.event.release.tag_name }}`,
+                },
+              },
+            ],
+          },
+        },
       });
+      const { jobs } = parse(workflowText) as {
+        jobs: { publish: { steps: object[] }; upload_release_assets: { permissions: object } };
+      };
+      expect(jobs.publish.steps.at(-1)).toEqual({
+        name: 'Keep the release assets for the next job',
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
+        with: {
+          name: 'release-assets',
+          path: 'packages/mcp-server/*.mcpb\n',
+          'if-no-files-found': 'error',
+          overwrite: true,
+        },
+      });
+      expect(jobs.upload_release_assets.permissions).toEqual({ contents: 'write' });
+      expect(workflowText.match(/contents: write/gu)).toHaveLength(1);
+    });
+
+    it('has the doctor check both packages, from their folders and never by name', () => {
+      const [check, ...others] = npmRegistryPublisher.listRepositoryChecks(withMcpServer());
+
+      expect(others).toEqual([]);
+      expect(check?.test).toBe('bash ./bin/check-npm-packages . packages/mcp-server');
+      expect(readFile(withMcpServer(), 'bin/check-npm-packages')).not.toContain('acme');
+      expect(
+        npmRegistryPublisher.listRepositoryChecks(
+          withMcpServer({ ...mcpServerPackage, registries: [] }),
+        ),
+      ).toEqual([]);
     });
   });
 });
