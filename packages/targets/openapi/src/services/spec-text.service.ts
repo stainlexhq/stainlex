@@ -1,6 +1,7 @@
 import { type Document, isMap, isScalar, isSeq, type Scalar, type YAMLMap } from 'yaml';
 
 import { toKeyText } from '../constants/document-key.constant.js';
+import { listEffectivePairs } from '../constants/merge-key.constant.js';
 import { SpecFormat } from '../enums/spec-format.enum.js';
 
 /** One level of JSON indentation. */
@@ -51,8 +52,9 @@ export class SpecTextService {
       : JSON.stringify(value ?? null);
   }
 
+  /** Writes a mapping's members, those of its merge keys included, as JSON has no merge key. */
   private listMembers(mapping: YAMLMap, indent: string): string[] {
-    return mapping.items.map(({ key, value }) => {
+    return listEffectivePairs(mapping).map(({ key, value }) => {
       const valueText = this.toJsonText(value, `${indent}${jsonIndent}`);
       return `${JSON.stringify(toKeyText(key))}: ${valueText}`;
     });

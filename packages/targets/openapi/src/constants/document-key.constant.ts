@@ -8,6 +8,10 @@ import { isScalar } from 'yaml';
  */
 export const toKeyText = (key: unknown): string => {
   const value: unknown = isScalar(key) ? key.value : key;
+  // A `%YAML 1.1` document holds its merge key as a symbol.
+  if (typeof value === 'symbol') {
+    return value.description ?? '';
+  }
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
     ? String(value)
     : '';

@@ -3,6 +3,7 @@ import type {
   IOpenApiPublicationModel,
   IOpenApiPublishedFileModel,
 } from '@stainlex/sdk-model';
+import { load as loadYaml11 } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { parse, parseDocument } from 'yaml';
 
@@ -265,6 +266,51 @@ describe('PublishedFileService (F32, M20 task 1556)', () => {
     );
     expect(writeTransformed(spec, { tags: [1.1, 2.2, 5, 3.3] })).toBe(
       'tags:\n  - 1.10 # first\n  - 2.20\n  - 5\n  - 3.30 # last\n',
+    );
+  });
+
+  /** A spec with merge keys: one mapping, a list, one inside another, and a quoted one, which is text. */
+  const mergedSpec = `x-common: &common {description: shared, x-a: 1}
+x-more: &more
+  <<: *common
+  x-b: 2
+x-list:
+  <<: [*more, {x-b: 3, x-c: 4}]
+  description: own
+x-twice:
+  <<: *common
+  <<: {x-d: 5}
+x-text: {"<<": quoted, value: "<<"}
+`;
+
+  it('keeps the merge keys of a YAML input, for a reader that merges', () => {
+    const input = loadYaml11(mergedSpec);
+    const data = parse(mergedSpec, { uniqueKeys: false }) as IJsonObject;
+    const publish = (fileName: string): string =>
+      writeTransformed(
+        mergedSpec,
+        { ...data, 'x-copied': data['x-list'] ?? null },
+        { untransformedDocument: data },
+        fileName,
+      );
+
+    expect(input).toMatchObject({
+      'x-list': { description: 'own', 'x-a': 1, 'x-b': 2, 'x-c': 4 },
+      'x-twice': { description: 'shared', 'x-a': 1, 'x-d': 5 },
+    });
+    const copied = (input as IJsonObject)['x-list'];
+    expect(loadYaml11(publish('docs.yml'))).toEqual({ ...(input as object), 'x-copied': copied });
+    expect(JSON.parse(publish('docs.json'))).toEqual({
+      ...(input as object),
+      'x-copied': copied,
+    });
+  });
+
+  it('keeps a "<<" of a JSON input as the text it is', () => {
+    const input = '{"x-text": {"<<": {"a": 1}}}';
+
+    expect(loadYaml11(writeTransformed(input, JSON.parse(input) as IJsonObject))).toEqual(
+      loadYaml11(input),
     );
   });
 

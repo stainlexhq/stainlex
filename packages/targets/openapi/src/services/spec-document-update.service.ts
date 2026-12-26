@@ -4,6 +4,7 @@ import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@st
 import { isMap, isNode, isSeq, type Node, Pair, type YAMLMap, type YAMLSeq } from 'yaml';
 
 import { toKeyText } from '../constants/document-key.constant.js';
+import { isMergeKey } from '../constants/merge-key.constant.js';
 import type { IDocumentUpdate } from '../interfaces/i-document-update.js';
 import type { SpecDocumentService } from './spec-document.service.js';
 
@@ -60,10 +61,17 @@ export class SpecDocumentUpdateService {
         previousKey = key;
       }
     }
-    const keptEntries = [...pairsByKey].filter(([key]) => Object.hasOwn(data, key));
+    // Several merge keys all merge, though plain data holds only the last.
+    const keptPairs = mapping.items.filter((pair) => {
+      const key = toKeyText(pair.key);
+      return Object.hasOwn(data, key) && (pairsByKey.get(key) === pair || isMergeKey(pair.key));
+    });
     mapping.items = [
       ...(addedAfter.get(null) ?? []),
-      ...keptEntries.flatMap(([key, pair]) => [pair, ...(addedAfter.get(key) ?? [])]),
+      ...keptPairs.flatMap((pair) => {
+        const key = toKeyText(pair.key);
+        return [pair, ...(pairsByKey.get(key) === pair ? (addedAfter.get(key) ?? []) : [])];
+      }),
     ];
   }
 

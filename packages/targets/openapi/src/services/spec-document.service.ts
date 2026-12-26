@@ -11,25 +11,40 @@ import {
   visit,
 } from 'yaml';
 
+import { isMergeKey, mergeKeyText } from '../constants/merge-key.constant.js';
+
+/** The text tag of the YAML core schema, whose own writer quotes a merge key, which makes it text. */
+const textTag = 'tag:yaml.org,2002:str';
+
 /** The number tags of the YAML core schema, whose own writer rounds a number a double cannot hold. */
 const numberTags: readonly string[] = ['tag:yaml.org,2002:int', 'tag:yaml.org,2002:float'];
 
 /**
- * Makes a document write each number with the digits it was read with, such as
- * `9223372036854775807` or `1.10`, rather than those of the nearest double.
+ * Makes a document write a merge key plain, so that it still merges, and each number with the digits
+ * it was read with, such as `9223372036854775807` or `1.10`, rather than those of the nearest double.
  */
-const exactNumberTags = (tags: Tags): Tags =>
-  tags.map((tag) =>
-    typeof tag === 'object' && tag.collection === undefined && numberTags.includes(tag.tag)
-      ? {
-          ...tag,
-          stringify: (item, context, onComment, onChompKeep) =>
-            item.source ??
-            tag.stringify?.(item, context, onComment, onChompKeep) ??
-            String(item.value),
-        }
-      : tag,
-  );
+const toExactTags = (tags: Tags): Tags =>
+  tags.map((tag) => {
+    if (typeof tag !== 'object' || tag.collection !== undefined) {
+      return tag;
+    }
+    const isText = tag.tag === textTag;
+    if (!isText && !numberTags.includes(tag.tag)) {
+      return tag;
+    }
+    return {
+      ...tag,
+      stringify: (item, context, onComment, onChompKeep) => {
+        const mergeText =
+          context.implicitKey === true && isMergeKey(item) ? mergeKeyText : undefined;
+        return (
+          (isText ? mergeText : item.source) ??
+          tag.stringify?.(item, context, onComment, onChompKeep) ??
+          String(item.value)
+        );
+      },
+    };
+  });
 
 /**
  * How every published document is read and built: with the values the spec loader reads, but keeping
@@ -37,7 +52,7 @@ const exactNumberTags = (tags: Tags): Tags =>
  */
 const documentOptions: SchemaOptions & { uniqueKeys: boolean } = {
   uniqueKeys: false,
-  customTags: exactNumberTags,
+  customTags: toExactTags,
   compat: 'yaml-1.1',
 };
 
@@ -146,14 +161,19 @@ export class SpecDocumentService {
     });
   }
 
-  /** Drops the braces and quotes of JSON, so the YAML writer chooses its own. */
+  /**
+   * Drops the braces and quotes of JSON, so the YAML writer chooses its own. A `<<` keeps its quotes:
+   * it is text in JSON, and plain it would merge.
+   */
   private clearJsonStyle(document: Document): void {
     visit(document, {
       Collection: (_key, collection) => {
         collection.flow = false;
       },
       Scalar: (_key, scalar) => {
-        delete scalar.type;
+        if (scalar.value !== mergeKeyText) {
+          delete scalar.type;
+        }
       },
     });
   }
