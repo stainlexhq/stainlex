@@ -65,7 +65,7 @@ export class DependencyTargetService {
 
   /**
    * Refuses a run that would integrate a target without the one it is built on: the merged CLI is checked against
-   * the Go SDK of the same run.
+   * the Go SDK, which the same run integrates first.
    *
    * @param targets - the targets the run builds.
    * @returns the targets.
@@ -81,6 +81,16 @@ export class DependencyTargetService {
       }
     }
     return targets;
+  }
+
+  /**
+   * Lists the targets a target is built on.
+   *
+   * @param target - the target.
+   * @returns their names; empty for most targets.
+   */
+  listDependencies(target: string): readonly string[] {
+    return this.targetDependencies.get(target) ?? [];
   }
 
   /**

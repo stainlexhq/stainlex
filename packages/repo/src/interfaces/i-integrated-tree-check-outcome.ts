@@ -33,7 +33,7 @@ export interface IIntegratedTreeCheckOutcome {
    */
   readonly isUnresolvedImportCascading: boolean;
   /**
-   * Whether the tree was checked against the output of another target of the same run: a CLI against its new Go
+   * Whether the tree was checked against another target that the same run integrated: a CLI against its new Go
    * SDK. An earlier tree can then fail for that output alone, so its failure never excuses the merge's.
    */
   readonly isCheckedAgainstDependency: boolean;

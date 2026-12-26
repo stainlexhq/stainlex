@@ -26,6 +26,7 @@ import { ModulePathService } from '@stainlex/target-go/naming';
 
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
+import { DependencyTreeService } from './services/dependency-tree.service.js';
 import { DependencyTargetService } from './services/dependency-target.service.js';
 import { DependencyReleaseService } from './services/dependency-release.service.js';
 import { EnvService } from './services/env.service.js';
@@ -79,6 +80,10 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
     }),
     dependencyTargetService: new DependencyTargetService(targetDependencies),
+    dependencyTreeService: new DependencyTreeService(
+      gitRepositoryService,
+      new MergeChainService(gitRepositoryService),
+    ),
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
       gitRepositoryService,

@@ -14,7 +14,7 @@ import { runGit } from './m6-f37-suite-support.js';
  * M10 task 835 (F30, F37, D206): `stainlex build --integrate --push` for a customer with a CLI, from an empty
  * repository on, with a change of their own in one of the CLI's fixed runtime files. The Go SDK and the CLI are
  * clones of bare repositories, every build is the command a user types, and each merge is vetted against the Go SDK
- * of the same run.
+ * in the customer's repository, their own methods included (ruling R82).
  */
 
 const scratchRoot = resolveSuiteScratchRoot('m10-cli-custom-code');
@@ -62,6 +62,35 @@ func accountName(ctx context.Context, client acme.Client, id string) (string, er
 		return "", err
 	}
 	return account.Name, nil
+}
+`;
+
+/** A method the company added to the Go SDK by hand, and a command of theirs that calls it. */
+const customMethodPath = 'account_custom.go';
+const customMethod = `package acme
+
+import "context"
+
+// GetName reads the name of one account.
+func (r *AccountService) GetName(ctx context.Context, id string) (string, error) {
+	account, err := r.Get(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return account.Name, nil
+}
+`;
+const customMethodCommand = `package cmd
+
+import (
+	"context"
+
+	"github.com/acme/acme-go"
+)
+
+// accountName reads the name of one account.
+func accountName(ctx context.Context, client acme.Client, id string) (string, error) {
+	return client.Accounts.GetName(ctx, id)
 }
 `;
 
@@ -143,8 +172,8 @@ function listRepositoryCodes(result: IJsonReport): readonly string[] {
   return result.diagnostics.map(({ code }) => code).filter((code) => code.startsWith('Repo/'));
 }
 
-/** Changes one file of the CLI on `next` and commits it, as the company's developer does. */
-function editOnNext({ clone }: ICustomer, path: string, edit: (text: string) => string): void {
+/** Changes one file on `next` of a clone and commits it, as the company's developer does. */
+function editOnNext(clone: string, path: string, edit: (text: string) => string): void {
   runGit(clone, ['checkout', '--quiet', 'next']);
   const file = join(clone, path);
   writeFileSync(file, edit(existsSync(file) ? readFileSync(file, 'utf8') : ''));
@@ -211,7 +240,7 @@ describe('a customer regenerates their CLI (M10 task 835)', () => {
     async () => {
       const customer = copyCustomer('hunk');
       const { clone } = customer;
-      editOnNext(customer, runtimePath, (text) =>
+      editOnNext(clone, runtimePath, (text) =>
         replaceOnce(text, optionsAnchor, `${optionsAnchor}${loginHunk}`),
       );
 
@@ -233,9 +262,7 @@ describe('a customer regenerates their CLI (M10 task 835)', () => {
     async () => {
       const customer = copyCustomer('conflict');
       const { clone } = customer;
-      editOnNext(customer, runtimePath, (text) =>
-        replaceOnce(text, optionImport, editedOptionImport),
-      );
+      editOnNext(clone, runtimePath, (text) => replaceOnce(text, optionImport, editedOptionImport));
       const next = runGit(clone, ['rev-parse', 'next']);
 
       const result = await regenerate(customer, {
@@ -251,11 +278,48 @@ describe('a customer regenerates their CLI (M10 task 835)', () => {
   );
 
   it(
+    'checks custom code against the methods the customer added to their Go SDK',
+    async () => {
+      const customer = copyCustomer('custom-method');
+      const { clone } = customer;
+      editOnNext(join(customer.root, 'go'), customMethodPath, () => customMethod);
+      editOnNext(clone, customCommandPath, () => customMethodCommand);
+
+      const result = await regenerate(customer, { spec: specWithRegion, goOptions });
+
+      expect(listRepositoryCodes(result)).toEqual([]);
+      expect(runGit(clone, ['show', 'next:pkg/cmd/account.go'])).toContain('"region"');
+      expect(runGit(clone, ['show', `next:${customCommandPath}`])).toContain('Accounts.GetName');
+    },
+    cliBuildTimeoutMs,
+  );
+
+  it(
+    'brings a new method to the CLI while the Go SDK waits for its conflict review',
+    async () => {
+      const customer = copyCustomer('sdk-conflict');
+      const { clone } = customer;
+      // The next build writes this line anew, with the field after it.
+      editOnNext(join(customer.root, 'go'), 'account.go', (text) =>
+        text.replace(/^(\tNickname +param\.\S+ .*)$/mu, '$1 // our own note'),
+      );
+
+      const result = await regenerate(customer, { spec: specWithRegion, goOptions });
+
+      expect(result.diagnostics.filter(({ code }) => code === 'Repo/ConflictPrOpened')).toEqual([
+        expect.objectContaining({ target: 'go' }),
+      ]);
+      expect(runGit(clone, ['show', 'next:pkg/cmd/account.go'])).toContain('"region"');
+    },
+    cliBuildTimeoutMs,
+  );
+
+  it(
     'reports custom code that only the new Go SDK breaks, and does not land the build',
     async () => {
       const customer = copyCustomer('sdk-break');
       const { clone } = customer;
-      editOnNext(customer, customCommandPath, () => customCommand);
+      editOnNext(clone, customCommandPath, () => customCommand);
       const next = runGit(clone, ['rev-parse', 'next']);
 
       // Without `retrieve`, the Go SDK has no `Accounts.Get`: the code that `next` holds fails against it too.

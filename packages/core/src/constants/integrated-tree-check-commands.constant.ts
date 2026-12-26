@@ -27,7 +27,8 @@ const goVetEnvironment = Object.entries(goMergeEnvironment).map(([name, value]) 
  *   toolchain (stack decisions v3, S10 and S11). Both read the SDK's own `pyproject.toml` settings.
  * - Go: `go vet ./...`, with the Go merge's pinned environment (offline, no `GOFLAGS`, `GOENV=off`,
  *   `linux`/`amd64`), so a verdict never depends on the machine (P3).
- * - CLI: the same, in the check-only `go.work` that gives it the Go SDK of the same run (M10 task 835).
+ * - CLI: the same, in the check-only `go.work` that gives it the Go SDK this run integrated, custom
+ *   code included (M10 task 835, ruling R82).
  *
  * The choice of these commands is stainlex's own, UNCONFIRMED against Stainless.
  */
