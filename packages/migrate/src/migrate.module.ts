@@ -1,4 +1,4 @@
-import { KeyPathService, type IConfigModule } from '@stainlex/config';
+import { type IConfigModule, KeyPathService, StainlessFileScanService } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -138,7 +138,10 @@ function createPinningService(
     adoptionDatePairingService,
     preMigrationConfigService: new PreMigrationConfigService(
       exportCheckParts.gitRepositoryService,
-      new StainlessConfigDerivationService(new MigrationRewriteService(new YamlEditService())),
+      new StainlessConfigDerivationService(
+        new MigrationRewriteService(new YamlEditService()),
+        new StainlessFileScanService(),
+      ),
     ),
   });
 }

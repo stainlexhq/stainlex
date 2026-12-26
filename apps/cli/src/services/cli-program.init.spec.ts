@@ -31,6 +31,7 @@ const passingInitOutcome: IInitOutcome = {
   configPath: 'stainlex.yml',
   workspaceFilePath: '.stainlex/workspace.json',
   existingConfigPath: null,
+  unnamedConfigPaths: [],
   import: null,
 };
 
@@ -109,6 +110,39 @@ describe('stainlex init', () => {
     expect(exitCode).toBe(ExitCode.success);
     expect(requests).toEqual([expect.objectContaining({ org: 'acme', specOverrides: ['s.yml'] })]);
     expect(reporter.stdout).toContain('Wrote stainlex.yml\nWrote .stainlex/workspace.json\n');
+  });
+
+  it('takes a --config that names the Stainless config to import', async () => {
+    const { exitCode, requests } = await runCli(['init', '--config', 'api/stainless.yml']);
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(requests).toEqual([expect.objectContaining({ configOverride: 'api/stainless.yml' })]);
+  });
+
+  it.each([
+    [['--config', 'stainlex.yml'], '--config can only name the Stainless config to import'],
+    [['--config', 'stainless.yml', '--from', 'fern'], '--from fern another kind of project'],
+  ])('refuses %j', async (flags, message) => {
+    const { exitCode, reporter, requests } = await runCli(['init', ...flags]);
+
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(requests).toEqual([]);
+    expect(reporter.stderr).toContain(message);
+  });
+
+  it.each([
+    [['api/stainlex.yml'], 'then run `stainlex --config api/stainlex.yml build`.'],
+    [
+      ['alpha.stainlex.yml', 'beta.stainlex.yml'],
+      'then run `stainlex --config alpha.stainlex.yml build` and `stainlex --config beta.stainlex.yml build`.',
+    ],
+  ])('names each config discovery does not find in the next step: %j', async (paths, step) => {
+    const { reporter } = await runCli(['init'], {
+      ...importedInitOutcome,
+      unnamedConfigPaths: paths,
+    });
+
+    expect(reporter.stdout).toContain(`Next: review and commit these changes, ${step}\n`);
   });
 
   it('prints the import: the files, the steps outside the repository and the undo', async () => {

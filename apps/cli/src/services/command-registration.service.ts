@@ -1,3 +1,4 @@
+import { StainlessFileScanService } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
@@ -89,10 +90,12 @@ export class CommandRegistrationService {
       );
     this.addSchemaAndSpecCommands(program, commandRun);
     new ExplainCommandService(this.diagnosticsReporterService).register(program, commandRun);
-    new InitCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+    new InitCommandService(
+      this.diagnosticsReporterService,
+      this.exitCodeService,
+      new StainlessFileScanService(),
+    ).register(program, commandRun, (globals) =>
+      this.toBuildRequest(globals, commandRun.startDirectory),
     );
     this.addServiceCommands(program, commandRun);
     new ConformanceCommandService(this.diagnosticsReporterService, this.exitCodeService).register(

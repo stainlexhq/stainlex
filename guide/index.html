@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Stainlex SDK Guide</title>
-<meta name="claude:search" content="A step-by-step guide to generating TypeScript, Python and Go SDKs from an OpenAPI spec and an unchanged stainless.yml with stainlex, an open-source SDK generator. It covers installing, configuring, building, keeping custom code, releases and CI, and migrating from Stainless, with copyable commands and language tabs. A reference manual with a sticky contents rail.">
+<meta name="claude:search" content="A step-by-step guide to generating TypeScript, Python and Go SDKs from an OpenAPI spec with stainlex, an open-source SDK generator that imports an existing stainless.yml once. It covers installing, configuring, building, keeping custom code, releases and CI, and migrating from Stainless, with copyable commands and language tabs. A reference manual with a sticky contents rail.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -123,7 +123,7 @@
   <div class="eyebrow">stainlex · open-source SDK generator</div>
   <h1>Generate SDKs for your API</h1>
   <p class="lede">Give stainlex an OpenAPI spec and a <code>stainless.yml</code>, and it writes typed SDKs for <strong>TypeScript, Python and Go</strong>, with retries, timeouts, pagination, streaming and typed errors. It keeps your hand-written code across regenerations, and it cuts releases through your own CI.</p>
-  <div class="status"><strong>Status, December 2026:</strong> phase 2 is built. TypeScript, Python and Go are generated from an unchanged <code>stainless.yml</code>, and existing Stainless-generated repositories can be adopted with their custom code intact. Java, Kotlin, Ruby, PHP, C#, Terraform, a CLI and an MCP server come later. Check <a href="#limits">what works today</a> before you start.</div>
+  <div class="status"><strong>Status, December 2026:</strong> phase 2 is built. TypeScript, Python and Go are generated from one config, <code>stainlex init</code> imports an existing <code>stainless.yml</code> once, and existing Stainless-generated repositories can be adopted with their custom code intact. Java, Kotlin, Ruby, PHP, C#, Terraform, a CLI and an MCP server come later. Check <a href="#limits">what works today</a> before you start.</div>
 </header>
 
 <div class="shell">
@@ -195,7 +195,7 @@ stainlex --help</code></pre></div>
 
     <section id="config">
       <h2><span class="n">04</span>Write stainless.yml</h2>
-      <p>The config uses Stainless’s format, so an existing <code>stainless.yml</code> works unchanged. This one is complete for a small API with one resource and all three languages:</p>
+      <p>The config uses Stainless’s format, so <code>stainlex init</code> imports an existing <code>stainless.yml</code> once. This one is complete for a small API with one resource and all three languages:</p>
       <div class="code"><span class="label">stainless.yml</span><button class="copy" type="button">Copy</button><pre><code>organization: { name: acme, docs: https://docs.acme.example, contact: dev@acme.example }
 
 environments:
@@ -380,7 +380,7 @@ main</code></pre></div>
       <h2><span class="n">10</span>Coming from Stainless</h2>
       <p>Stainless wound down its hosted SDK generator in May 2026. To move an SDK over:</p>
       <ol class="steps">
-        <li><strong>Keep your <code>stainless.yml</code> as it is.</strong> Stainlex reads it unchanged, including <code>.stainless/workspace.json</code>.</li>
+        <li><strong>Run <code>stainlex init</code> once.</strong> It imports your <code>stainless.yml</code> and <code>.stainless/workspace.json</code>.</li>
         <li><strong>Run <code>stainlex migrate</code>.</strong> It reports how every config key and spec extension is handled. <code>--out &lt;dir&gt;</code> writes the report as Markdown and JSON, and <code>--check-export</code> also checks your Stainless export.</li>
         <li><strong>Run <code>stainlex adopt &lt;repo&gt; --frozen-at &lt;time&gt;</code></strong> on each SDK repository. It regenerates the last Stainless build in a scratch clone, classifies any drift, and commits the adoption with your custom code intact. Review it, then rerun with <code>--push</code> to open the adoption pull request. <code>--rollback</code> undoes it.</li>
         <li><strong>Swap Stainless’s workflow for stainlex’s action.</strong> The next release continues from your current version.</li>

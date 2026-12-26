@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import {
   type IFoundStainlessFile,
@@ -12,6 +12,7 @@ import {
   stainlexWorkspaceFileName,
   toPosixPath,
 } from '@stainlex/config';
+import type { GitRepositoryService } from '@stainlex/repo';
 
 import { ImportSourceUnreadableException } from '../exceptions/import-source-unreadable.exception.js';
 import type { IStainlessImportSources } from '../interfaces/i-stainless-import-sources.js';
@@ -36,8 +37,34 @@ const byteOrderMark = '\uFEFF';
 export class StainlessImportSourceService {
   /**
    * @param stainlessFileScanService - the catalogue scan.
+   * @param gitRepositoryService - lists the tracked files, to see the folders below.
    */
-  constructor(private readonly stainlessFileScanService: StainlessFileScanService) {}
+  constructor(
+    private readonly stainlessFileScanService: StainlessFileScanService,
+    private readonly gitRepositoryService: GitRepositoryService,
+  ) {}
+
+  /**
+   * Finds the Stainless configs in the folders below a directory, which `findSources` does not look
+   * in. Only files git tracks count, so a dependency's or a build's copy never does.
+   *
+   * @param startDirectory - the directory, absolute.
+   * @returns the configs, relative to it and POSIX, in git's order; empty outside a git repository.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async findConfigsBelow(startDirectory: string): Promise<readonly string[]> {
+    const { workingTree } = this.gitRepositoryService;
+    const rootDirectory = await workingTree.findWorkTreeRoot(startDirectory);
+    if (rootDirectory === null) {
+      return [];
+    }
+    // git names the root by its real path, so the start directory is compared by its own.
+    const realStart = realpathSync.native(startDirectory);
+    return (await workingTree.listTrackedFiles(startDirectory))
+      .filter((path) => this.stainlessFileScanService.isStainlessConfigName(path))
+      .map((path) => toPosixPath(relative(realStart, join(rootDirectory, path))))
+      .filter((path) => !path.startsWith('../') && existsSync(join(realStart, path)));
+  }
 
   /**
    * Finds the Stainless files visible from a directory.
@@ -64,6 +91,32 @@ export class StainlessImportSourceService {
         workspaceFile === null ? resolve(startDirectory) : this.toProjectRoot(workspaceFile),
       markerPaths: found.map((file) => resolve(file.path)),
     };
+  }
+
+  /**
+   * Reads the workspace file an import follows: the Stainless one, else the project's own
+   * `.stainlex/workspace.json`, else the start directory's when it names a config of the project, so
+   * the pointer follows the move.
+   *
+   * @param sources - the files found.
+   * @param startDirectory - the directory the import runs in, absolute.
+   * @returns the file, or `null` when there is none.
+   * @throws ImportSourceUnreadableException when the file is not a JSON object.
+   */
+  readProjectWorkspace(
+    sources: IStainlessImportSources,
+    startDirectory: string,
+  ): IStainlessWorkspaceSource | null {
+    const projectWorkspace =
+      this.readWorkspace(sources.workspaceFile) ?? this.readStainlexWorkspace(sources.projectRoot);
+    if (projectWorkspace !== null) {
+      return projectWorkspace;
+    }
+    const startWorkspace = this.readStainlexWorkspace(startDirectory);
+    const pointedPath = startWorkspace?.pointedConfigPath ?? null;
+    return pointedPath !== null && sources.configPaths.includes(pointedPath)
+      ? startWorkspace
+      : null;
   }
 
   /**

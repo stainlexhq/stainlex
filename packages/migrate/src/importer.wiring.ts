@@ -6,6 +6,7 @@ import { YamlEditService, type YamlSourceService } from '@stainlex/source-positi
 import { createSpecAnnotationConversionService } from './annotation.wiring.js';
 import { speakeasyAnnotationRules } from './constants/speakeasy-annotation-rules.constant.js';
 import type { IImportGuessServices } from './interfaces/i-import-guess-services.js';
+import type { ISdkNameRules } from './interfaces/i-sdk-name-rules.js';
 import type { IImportPipelineParts } from './interfaces/i-import-pipeline-parts.js';
 import type { IImportPipelineWiringParts } from './interfaces/i-import-pipeline-wiring-parts.js';
 import type { IConfigImporter } from './ports/config-importer.port.js';
@@ -74,12 +75,18 @@ export function createImportPipelineService(
  */
 export function createImportPipelineParts(parts: IImportPipelineWiringParts): IImportPipelineParts {
   const { gitRepositoryService, yamlSourceService, specLoaderService, bootstrapModule } = parts;
+  const importTargetCompletionService = createImportTargetCompletionService(
+    yamlSourceService,
+    parts.sdkNameRules,
+  );
   const shared: IImportGuessServices = {
     importSpecGuessService: new ImportSpecGuessService({
       specLoaderService,
       bootstrapModule,
       isClientOptionNameFree: (optionName, schemeNames) =>
         parts.isClientOptionNameFree(optionName, schemeNames),
+      guessOrganizationName: (title, collector) =>
+        importTargetCompletionService.guessOrganizationName(title, collector),
     }),
     importedConfigMergeService: new ImportedConfigMergeService(
       bootstrapModule.initYamlEmitterService,
@@ -97,8 +104,12 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
       new WorkingTreeGuardService(gitRepositoryService),
       new ImportFileMoverService(gitRepositoryService, parts.undoShell),
     ),
+    stainlessImportSourceService: new StainlessImportSourceService(
+      new StainlessFileScanService(),
+      gitRepositoryService,
+    ),
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
-    importTargetCompletionService: createImportTargetCompletionService(yamlSourceService),
+    importTargetCompletionService,
     yamlSourceService,
   };
 }
@@ -108,12 +119,14 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
  * `init` guesses.
  *
  * @param yamlSourceService - reads the config text.
+ * @param sdkNameRules - which guessed names the targets accept.
  * @returns the service.
  */
 export function createImportTargetCompletionService(
   yamlSourceService: YamlSourceService,
+  sdkNameRules: ISdkNameRules,
 ): ImportTargetCompletionService {
-  return new ImportTargetCompletionService(yamlSourceService, new YamlEditService());
+  return new ImportTargetCompletionService(yamlSourceService, new YamlEditService(), sdkNameRules);
 }
 
 /**
@@ -134,13 +147,17 @@ export function createConfigImporters(
     new RootMergeTransformService(),
   );
   const yamlEditService = new YamlEditService();
+  const stainlessFileScanService = new StainlessFileScanService();
   return [
     new StainlessConfigImporter({
+      stainlessFileScanService,
       stainlessImportSourceService: new StainlessImportSourceService(
-        new StainlessFileScanService(),
+        stainlessFileScanService,
+        parts.gitRepositoryService,
       ),
       stainlessConfigDerivationService: new StainlessConfigDerivationService(
         new MigrationRewriteService(yamlEditService),
+        stainlessFileScanService,
       ),
       stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
       stainlessImportChecklistService: new StainlessImportChecklistService(
