@@ -228,6 +228,8 @@ describe('stainlex mcp over stdio', { timeout: runTimeoutMs }, () => {
         ({ commandLine }) => commandLine.includes(cliPath) && commandLine.includes(directory),
       );
       children = server === undefined ? [] : listDescendants(processes, server.pid);
+      // Listing takes milliseconds on Linux, so without a pause every attempt is over before the build spawns.
+      await delay(children.length === 0 ? 250 : 0);
     }
     expect(server).toBeDefined();
     expect(children.length).toBeGreaterThan(0);
