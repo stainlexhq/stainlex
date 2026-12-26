@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goccy/go-yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
@@ -573,7 +572,7 @@ func TestAListOnTheCommandLineWinsOverTheWholePipedList(t *testing.T) {
 func pipe(t *testing.T, piped string, flags ...cli.Flag) error {
 	t.Helper()
 	var data map[string]any
-	require.NoError(t, yaml.Unmarshal([]byte(piped), &data))
+	require.NoError(t, DecodeYAML([]byte(piped), &data))
 	return ApplyStdinDataToFlags(runCommand(t, flags), data)
 }
 
@@ -598,7 +597,7 @@ func TestQuotesInPipedYAMLDecideTheType(t *testing.T) {
 	word, null := &Flag[*string]{Name: "word", QueryPath: "word"}, &Flag[*string]{Name: "null", QueryPath: "none"}
 	require.NoError(t, pipe(t, `{quoted: "1.5", bare: 1.5, word: "null", none: null}`, quoted, bare, word, null))
 	assert.Equal(t, "1.5", quoted.Get())
-	assert.Equal(t, 1.5, bare.Get())
+	assert.Equal(t, NumberValue("1.5"), bare.Get())
 	assert.Equal(t, Ptr("null"), word.Get())
 	assert.True(t, null.IsSet())
 	assert.Nil(t, null.Get())
@@ -624,6 +623,11 @@ func TestPipedConversionsThatLoseNothing(t *testing.T) {
 		{&Flag[NumberValue]{Name: "v", QueryPath: "v"}, -1.5, NumberValue("-1.5")},
 		{&Flag[*NumberValue]{Name: "v", QueryPath: "v"}, uint64(3), Ptr(NumberValue("3"))},
 		{&Flag[int64]{Name: "v", QueryPath: "v"}, 1000.0, int64(1000)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, NumberValue("1.0e18"), int64(1e18)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, NumberValue("9223372036854775807"), int64(math.MaxInt64)},
+		{&Flag[float64]{Name: "v", QueryPath: "v"}, NumberValue("0.10"), 0.1},
+		{&Flag[*NumberValue]{Name: "v", QueryPath: "v"}, NumberValue("1.10"), Ptr(NumberValue("1.10"))},
+		{&Flag[[]NumberValue]{Name: "v", QueryPath: "v"}, []any{NumberValue("1.10"), uint64(2)}, []NumberValue{"1.10", "2"}},
 		{&Flag[int64]{Name: "v", QueryPath: "v"}, uint64(math.MaxInt64), int64(math.MaxInt64)},
 		{&Flag[string]{Name: "v", QueryPath: "v"}, uint64(18446744073709551615), "18446744073709551615"},
 		{&Flag[*string]{Name: "v", QueryPath: "v"}, int64(-7), Ptr("-7")},
@@ -652,6 +656,10 @@ func TestAPipedValueOfTheWrongTypeIsAnError(t *testing.T) {
 		{&Flag[int64]{Name: "one", QueryPath: "one"}, math.NaN()},
 		{&Flag[int64]{Name: "one", QueryPath: "one"}, true},
 		{&Flag[float64]{Name: "one", QueryPath: "one"}, "1.5"},
+		{&Flag[float64]{Name: "one", QueryPath: "one"}, NumberValue("0.12345678901234567890")},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, NumberValue("9007199254740993.5")},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, NumberValue("1e400")},
+		{&Flag[string]{Name: "one", QueryPath: "one"}, NumberValue("1.10")},
 		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, "1.5"},
 		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, true},
 		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, math.Inf(1)},

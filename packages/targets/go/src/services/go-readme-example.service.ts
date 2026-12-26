@@ -19,7 +19,7 @@ import {
   toGoSnippetTarget,
   toGoSnippetUncallableNote,
 } from '../constants/go-snippet.constant.js';
-import { isStreamOnly } from '../constants/go-streaming.constant.js';
+import { isStreamOnly, streamUnconfiguredEventStream } from '../constants/go-streaming.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { GoReadmeBlock, type GoReadmeOptionBlock } from '../enums/go-readme-block.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -215,7 +215,9 @@ export class GoReadmeExampleService {
     const resource = listWrittenResources(context.model.resources).find(
       ({ resourcePath }) => resourcePath.join('.') === located.resourcePath.join('.'),
     );
-    if (resource === undefined || isStreamOnly(located.method)) {
+    // Read as the SDK is written: an event stream no `streaming` block names always streams there.
+    const writtenMethod = streamUnconfiguredEventStream(located.method);
+    if (resource === undefined || isStreamOnly(writtenMethod)) {
       return [toGoSnippetUncallableNote(parts)];
     }
     const call = this.parts.goTestCallService.buildCall(

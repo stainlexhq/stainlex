@@ -697,3 +697,34 @@ func TestSendsAJSONBodyAsTheMediaTypeOfTheSpec(t *testing.T) {
 	call.metadata = map[string]any{bodyMediaType: "application/vnd.api+json"}
 	assert.Equal(t, "application/vnd.api+json", call.send(t).header.Get("Content-Type"))
 }
+
+func TestANumberKeepsItsDigitsOnEveryRoute(t *testing.T) {
+	flags := func() []cli.Flag {
+		return append(itemFlags(),
+			&requestflag.Flag[requestflag.NumberValue]{Name: "least", QueryPath: "least"},
+			&requestflag.Flag[requestflag.NumberValue]{Name: "amount", BodyPath: "amount"})
+	}
+	for _, number := range []string{"0.12345678901234567890", "1.10", "1.0", "1e5", "123456789012345678901.10"} {
+		body := `{"amount":` + number + `,"filter":{"rate":` + number + `},"meta":[` + number + `]}`
+		for route, call := range map[string]testCall{
+			"typed": {args: []string{"create", "--amount", number, "--filter", "{rate: " + number + "}",
+				"--meta", "[" + number + "]", "--least", number, "--where", "{a: " + number + "}"}},
+			"piped JSON": {args: []string{"create"},
+				piped: strings.TrimSuffix(body, "}") + `,"least":` + number + `,"where":{"a":` + number + `}}`},
+			"piped YAML": {args: []string{"create"}, piped: "amount: " + number + "\nfilter:\n  rate: " + number +
+				"\nmeta:\n  - " + number + "\nleast: " + number + "\nwhere: {a: " + number + "}\n"},
+		} {
+			call.kind, call.flags = ApplicationJSON, flags()
+			sent := call.send(t)
+			assert.Equal(t, body, sent.body, route)
+			assert.Equal(t, number, sent.query.Get("least"), route)
+			assert.Equal(t, number, sent.query.Get("where[a]"), route)
+
+			call.kind, call.flags = FormURLEncoded, flags()
+			form, err := url.ParseQuery(call.send(t).body)
+			require.NoError(t, err)
+			assert.Equal(t, number, form.Get("amount"), route)
+			assert.Equal(t, number, form.Get("filter[rate]"), route)
+		}
+	}
+}

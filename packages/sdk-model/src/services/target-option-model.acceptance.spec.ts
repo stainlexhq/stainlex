@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ArrayFormat } from '../enums/array-format.enum.js';
 import { CliOutputFormat } from '../enums/cli-output-format.enum.js';
 import { NestedFormat } from '../enums/nested-format.enum.js';
+import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
 import { buildInlineSdkModel, type IInlineBuild } from './sdk-model-build.spec-support.js';
 
 const specYaml = [
@@ -505,6 +506,15 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       productionRepo: 'acme/acme-cli',
       isProductionRepoDerived: true,
       repositorySlug: 'acme/acme-cli',
+      publish: {
+        registry: 'goreleaser',
+        authMethod: RegistryAuthMethod.token,
+        releaseEnvironment: null,
+        homebrew: null,
+        isMacosNotarized: false,
+        isPrerelease: false,
+        maintainer: 'acme',
+      },
       homebrewTapRepo: null,
     });
     expect(model.resources[0]?.methods[0]?.cli).toEqual({ isEnabled: true });
@@ -518,7 +528,11 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
         '    edition: cli.2025-10-08',
         '    binary_name: acme',
         '    production_repo: acme/acme-tool#main',
-        '    publish: { homebrew: { tap_repo: acme/homebrew-tools } }',
+        '    publish:',
+        '      release_environment: production',
+        '      release: { prerelease: true }',
+        '      macos: true',
+        '      homebrew: { tap_repo: acme/homebrew-tools, homepage: https://acme.example, description: Tools }',
         '    default_format: pretty',
         '    default_json_get_format: json',
         '    default_error_format: raw',
@@ -539,6 +553,15 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       productionRepo: 'acme/acme-tool#main',
       isProductionRepoDerived: false,
       repositorySlug: 'acme/acme-tool',
+      publish: {
+        registry: 'goreleaser',
+        authMethod: RegistryAuthMethod.token,
+        releaseEnvironment: 'production',
+        homebrew: { homepage: 'https://acme.example', description: 'Tools' },
+        isMacosNotarized: true,
+        isPrerelease: true,
+        maintainer: 'acme',
+      },
       homebrewTapRepo: 'acme/homebrew-tools',
       goModulePathOverride: 'example.com/acme-tool',
       goSdkPackage: 'github.com/acme/acme-go',
@@ -553,6 +576,16 @@ describe('the CLI target and method cli options (M8 task 707)', () => {
       filter: 'data.#.id',
       format: CliOutputFormat.jsonl,
     });
+  });
+
+  it('publishes no CLI under codeflow.publish_packages: false (F39)', async () => {
+    const { model } = await buildCli([
+      '  go: { package_name: acme, production_repo: acme/acme-go }',
+      '  cli: { publish: { homebrew: { tap_repo: acme/homebrew-tools } } }',
+      'codeflow: { publish_packages: false }',
+    ]);
+
+    expect(model.cliTarget).toMatchObject({ publish: null, homebrewTapRepo: null });
   });
 
   it.each(['', '  cli: { skip: true }'])(
