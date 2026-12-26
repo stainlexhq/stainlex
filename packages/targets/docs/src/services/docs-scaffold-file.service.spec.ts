@@ -31,6 +31,7 @@ describe('DocsScaffoldFileService', () => {
         ['js', 'ts', 'mts', 'cjs', 'cts'].map((extension) => `astro.config.${extension}`),
       ],
       ['package.json', []],
+      ['public/favicon.svg', []],
       [
         'src/content.config.ts',
         [

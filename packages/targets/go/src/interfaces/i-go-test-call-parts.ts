@@ -2,6 +2,7 @@ import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoServiceRenderer } from '../services/go-service-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
+import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
@@ -15,6 +16,8 @@ export interface IGoTestCallParts {
   v1TypeService: V1TypeService;
   /** Names a v2 params field. */
   responseTypeService: ResponseTypeService;
+  /** Types a v2 params field. */
+  paramTypeService: ParamTypeService;
   /** Aligns the params struct's fields as gofmt does. */
   goSourceService: GoSourceService;
   /** Decides whether the method returns a result beside its error, as its declaration does. */

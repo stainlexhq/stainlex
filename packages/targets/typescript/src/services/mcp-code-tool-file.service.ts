@@ -12,10 +12,8 @@ import { mcpDenoVersions } from '../constants/mcp-deno-version.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import { isCredentialOption } from './is-credential-option.function.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
-
-/** The parts of a name that say an option is a credential, whatever else the config says of it. */
-const credentialNamePattern = /key|token|secret|passw|credential|auth|signature|private/iu;
 
 /** The credentials that are names rather than secrets, so that hiding them in an answer would spoil its data. */
 const openRoles: ReadonlySet<CredentialRole | null> = new Set([
@@ -45,7 +43,7 @@ export class McpCodeToolFileService implements IMcpServerFileBuilder {
   /** {@inheritDoc IMcpServerFileBuilder.buildFiles} */
   buildFiles({ model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
     const { client, casing } = model;
-    const credentials = client.options.filter((option) => this.isCredential(option));
+    const credentials = client.options.filter((option) => isCredentialOption(option));
     const credentialOptions = credentials.map((option) => ({
       name: this.typeScriptNamingService.toOptionName(option, casing),
       isSecret: !openRoles.has(option.credentialRole),
@@ -88,18 +86,6 @@ export const minimumDenoVersion = ${JSON.stringify(mcpDenoVersions.minimum)};
     ]);
   }
 
-  /** Whether an option may hold a credential. When in doubt it does. */
-  private isCredential(option: IClientOptionModel): boolean {
-    const { name, environmentVariable, securitySchemeName, serverVariable, transport } = option;
-    return (
-      securitySchemeName !== null ||
-      (transport === null && serverVariable === null) ||
-      [name, environmentVariable ?? '', transport?.name ?? ''].some((text) =>
-        credentialNamePattern.test(text),
-      )
-    );
-  }
-
   /** Lists the names under which credentials are sent in one place, each once. */
   private listCarriers(
     { securitySchemes }: IClientModel,
@@ -122,7 +108,7 @@ export const minimumDenoVersion = ${JSON.stringify(mcpDenoVersions.minimum)};
   /** Lists the variables of the options that are no credential, except those a credential shares. */
   private listOpenVariables({ options }: IClientModel): string[] {
     const credentialVariables = options
-      .filter((option) => this.isCredential(option))
+      .filter((option) => isCredentialOption(option))
       .map(({ environmentVariable }) => environmentVariable);
     const variables = options.flatMap(({ environmentVariable }) => environmentVariable ?? []);
     return [...new Set(variables)].filter((variable) => !credentialVariables.includes(variable));

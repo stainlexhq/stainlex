@@ -15,8 +15,10 @@ import { pipeline } from 'node:stream';
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
 import type { CallPolicy } from './methods-resolver';
+import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules';
 import type { SecretMask } from './secret-mask';
 import { clientHeaders, type ApiClient } from './server-settings';
+import type { TokenWatch } from './token-watch';
 
 /** What the gate of one code call needs. */
 export interface GateOptions {
@@ -26,6 +28,10 @@ export interface GateOptions {
   policy: CallPolicy;
   /** Told every credential that is sent, and hides them in what comes back. */
   mask: SecretMask;
+  /** Further headers that only the server's client may set, because an HTTP caller gave their values. */
+  callerHeaders?: readonly string[];
+  /** Told how the API answers, when an HTTP caller sent a token of its own. */
+  tokenWatch?: TokenWatch | undefined;
 }
 
 /** The only way out of the sandbox: a listener on this machine that sends the calls it lets through to the API. */
@@ -50,12 +56,9 @@ class GateRefusal extends Error {
 /** The methods the gate knows. TRACE is not one: its answer repeats the request, credentials included. */
 const knownMethods = new Set(['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
-/**
- * Headers of the code that never go on, besides the credentials: those of the connection itself, and those that some
- * servers take a different method, path or host from than the ones the policy judged.
- */
+/** Headers of the code that never go on, besides the overriding ones: those of the connection and of credentials. */
 const refusedHeaderPattern =
-  /^(?:host|connection|keep-alive|te|trailer|transfer-encoding|upgrade|expect|accept-encoding|cookie2?|(?:proxy-)?authorization|proxy-.*|(?:x-)?forwarded.*|x-real-ip|x-(?:http-)?method(?:-override)?|x-original-.*|x-rewrite-.*|x-stainlex-security)$/;
+  /^(?:connection|keep-alive|te|trailer|transfer-encoding|upgrade|expect|accept-encoding|cookie2?|(?:proxy-)?authorization|proxy-.*|x-stainlex-security)$/;
 
 /** Headers of the API's answer that do not go to the code: those of the connection, and the session it may open. */
 const refusedAnswerHeaders = new Set([
@@ -69,8 +72,6 @@ const refusedAnswerHeaders = new Set([
   'set-cookie',
   'set-cookie2',
 ]);
-
-const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 
 /**
  * Opens the gate of one code call.
@@ -91,7 +92,10 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
       if (isClosed || response.destroyed) {
         return;
       }
+      const { authorization } = outgoing.headers;
+      const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
       const call = send(outgoing, target, { request, response, mask: options.mask });
+      call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
     };
@@ -170,7 +174,7 @@ function readTarget(
       `The permissions of this server do not allow ${httpMethod} ${path}. Use a method that they allow, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets.`,
     );
   }
-  if ([...new URLSearchParams(query).keys()].some((name) => /^_(?:http_?)?method$/i.test(name))) {
+  if ([...new URLSearchParams(query).keys()].some((name) => methodFieldPattern.test(name))) {
     throw new GateRefusal(
       403,
       'A call cannot choose another HTTP method in its query. Call that method itself.',
@@ -203,20 +207,22 @@ interface OutgoingCall {
 async function buildOutgoing(
   request: IncomingMessage,
   { basePath, path, query, httpMethod }: GateTarget,
-  { client, mask }: GateOptions,
+  { client, mask, callerHeaders = [] }: GateOptions,
 ): Promise<OutgoingCall> {
   const own = await buildOwnRequest(client, { httpMethod, path, headers: request.headers });
   const ownHeaders = Object.fromEntries(own.headers);
-  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders)]);
+  const isOwnHeader = matchNames([...credentialHeaders, ...Object.keys(clientHeaders), ...callerHeaders]);
   for (const [name, value] of Object.entries(ownHeaders)) {
     if (/^(?:authorization|cookie)$/.test(name) || matchNames(credentialHeaders)(name)) {
       mask.add(value);
       mask.add(value.replace(/^\S+ +/, ''));
     }
   }
+  const isRefusedHeader = (name: string): boolean =>
+    refusedHeaderPattern.test(name) || overridingHeaderPattern.test(name);
   const sentHeaders = Object.fromEntries(
     Object.entries(request.headers).filter(
-      ([name]) => !refusedHeaderPattern.test(name.replaceAll('_', '-')) && !isOwnHeader(name),
+      ([name]) => !isRefusedHeader(name.replaceAll('_', '-')) && !isOwnHeader(name),
     ),
   );
   // A body keeps the framing it came with. Without one, some of it could be read as a request of its own.

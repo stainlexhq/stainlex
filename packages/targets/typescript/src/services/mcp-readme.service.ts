@@ -6,14 +6,24 @@ import {
 import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
 
 import {
+  authorizationFlowStatement,
   bundleDenoStatement,
   bundleStatement,
+  callerCredentialsStatement,
+  codeRunsStatement,
   codeToolDescription,
+  describeSettingsHeaders,
   docsToolDescription,
+  endpointToolsLimitStatement,
+  endpointToolsStatement,
+  examplePublicUrlOption,
   mcpReadmeSectionPlan,
+  oauthResourceStatement,
   permissionsStatement,
   publicDeploymentChecklist,
+  remoteFlagsStatement,
   remoteIntroduction,
+  unsignedCallerStatement,
 } from '../constants/mcp-readme-sections.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
@@ -84,7 +94,9 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       [McpReadmeSectionKind.docker]: () => null,
       [McpReadmeSectionKind.cloudflareWorker]: () => null,
       [McpReadmeSectionKind.publicDeployment]: () =>
-        `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
+        request.mcpServer.oauthAuthorizationFlow !== null
+          ? null
+          : `## Before you make it public\n\n${publicDeploymentChecklist.map((item) => `- [ ] ${item}`).join('\n')}`,
       [McpReadmeSectionKind.permissions]: () => `## Permissions\n\n${permissionsStatement}`,
       [McpReadmeSectionKind.license]: () =>
         `## License\n\n${toMarkdownText(request.model.client.license.name)}`,
@@ -116,15 +128,18 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     ].join('\n\n');
   }
 
-  /** Writes what the server's tools do, for the tools that are on. */
-  private buildTools({ mcpServer }: IMcpServerFileRequest): string | null {
+  /** Writes what the server's tools do, for the tools that are on, and how to get one for each method. */
+  private buildTools({ mcpServer }: IMcpServerFileRequest): string {
     const tools = [
       ...(mcpServer.isDocsToolEnabled ? [docsToolDescription] : []),
       ...(mcpServer.isCodeToolEnabled ? [codeToolDescription] : []),
     ];
-    return tools.length === 0
-      ? null
-      : `## What it does\n\n${tools.map((tool) => `- ${tool}`).join('\n')}`;
+    return [
+      '## What it does',
+      ...(tools.length === 0 ? [] : [tools.map((tool) => `- ${tool}`).join('\n')]),
+      endpointToolsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [endpointToolsLimitStatement] : []),
+    ].join('\n\n');
   }
 
   /** Writes running the server over HTTP, with one header for each credential option. */
@@ -135,14 +150,29 @@ export class McpReadmeService implements IMcpServerFileBuilder {
         (option) =>
           `| ${toCodeSpan(this.mcpNamingService.toCredentialHeader(model.client, option))} | ${toMarkdownText(option.name)} | ${toCodeSpan(option.environmentVariable)} |`,
       );
+    if (mcpServer.oauthAuthorizationFlow !== null) {
+      return `## Running it remotely\n\n${authorizationFlowStatement}`;
+    }
+    const isSignInDescribed = mcpServer.oauthResourceMetadata !== null;
+    const callers = isSignInDescribed ? oauthResourceStatement : unsignedCallerStatement;
     return [
       '## Running it remotely',
       remoteIntroduction,
       toCodeBlock(
         'sh',
-        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000`,
+        `npx -y ${toShellWord(mcpServer.packageName)} --transport=http --port=3000${isSignInDescribed ? ` ${examplePublicUrlOption}` : ''}`,
       ),
-      ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join('\n'),
+      ...(rows.length === 0
+        ? []
+        : [
+            `${callerCredentialsStatement} ${callers}`,
+            ['| Header | Option | Environment variable |', '| --- | --- | --- |', ...rows].join(
+              '\n',
+            ),
+          ]),
+      describeSettingsHeaders(this.mcpNamingService.settingsHeaders),
+      remoteFlagsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [codeRunsStatement] : []),
     ].join('\n\n');
   }
 }

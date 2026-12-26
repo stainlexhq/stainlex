@@ -1,6 +1,5 @@
 import type { IMethodModel, ISdkModel } from '@stainlex/sdk-model';
 import {
-  type HttpSnippetService,
   type ICodeSnippetSet,
   type ILocatedResourceMethod,
   type ISdkJsonDeclaration,
@@ -17,6 +16,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import type { ISdkJsonResourceTree } from '../interfaces/i-sdk-json-resource-tree.js';
+import type { SdkJsonHttpSnippetRenderer } from '../interfaces/sdk-json-http-snippet-renderer.js';
 import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-source.js';
 
 /** A success status: `2XX` or a three-digit code from 200 to 299. */
@@ -51,7 +51,7 @@ export class SdkJsonSnippetService {
    * @param httpDeclarationWriter - writes the declarations of the HTTP API.
    */
   constructor(
-    private readonly httpSnippetService: HttpSnippetService,
+    private readonly httpSnippetService: SdkJsonHttpSnippetRenderer,
     private readonly httpDeclarationWriter: ISdkJsonDeclarationWriter,
   ) {}
 
@@ -61,12 +61,14 @@ export class SdkJsonSnippetService {
    * @param model - the SDK model.
    * @param tree - the resource tree, whose methods are keyed.
    * @param sources - the configured targets' snippet sources, in config order.
+   * @param httpSnippetRenderer - writes the curl and PowerShell snippets; this service's own by default.
    * @returns the snippets keyed by snippet key, then by path, in tree order.
    */
   buildSnippets(
     model: ISdkModel,
     tree: ISdkJsonResourceTree,
     sources: readonly ISdkJsonSnippetSource[],
+    httpSnippetRenderer: SdkJsonHttpSnippetRenderer = this.httpSnippetService,
   ): Record<string, Record<string, ISdkJsonSnippetSet>> {
     const snippets: Record<string, Record<string, ISdkJsonSnippetSet>> = {};
     for (const { language, codeSnippetService } of sources) {
@@ -80,10 +82,10 @@ export class SdkJsonSnippetService {
       snippets[toSdkJsonSnippetKey(language)] = byPath;
     }
     snippets[sdkJsonCurlSnippetKey] = this.toHttpSnippets(tree, (located) =>
-      this.httpSnippetService.renderCurl(model, located),
+      httpSnippetRenderer.renderCurl(model, located),
     );
     snippets[sdkJsonPowerShellSnippetKey] = this.toHttpSnippets(tree, (located) =>
-      this.httpSnippetService.renderPowerShell(model, located),
+      httpSnippetRenderer.renderPowerShell(model, located),
     );
     return snippets;
   }

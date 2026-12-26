@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import { type ISdkJson, sdkJsonHttpLanguage } from '@stainlex/writer-kit';
 
 import type { ISdkJsonParts } from '../interfaces/i-sdk-json-parts.js';
+import type { SdkJsonHttpSnippetRenderer } from '../interfaces/sdk-json-http-snippet-renderer.js';
 import type { ISdkJsonSnippetSource } from '../interfaces/i-sdk-json-snippet-source.js';
 
 /**
@@ -27,12 +28,14 @@ export class SdkJsonService {
    * @param model - the SDK model.
    * @param sources - the configured targets' snippet sources, in config order.
    * @param readmes - each language's README text, as its target writes it.
+   * @param httpSnippetRenderer - writes the curl and PowerShell snippets; the module's own when absent.
    * @returns the SDKJSON.
    */
   build(
     model: ISdkModel,
     sources: readonly ISdkJsonSnippetSource[],
     readmes: Readonly<Record<string, string>>,
+    httpSnippetRenderer?: SdkJsonHttpSnippetRenderer,
   ): ISdkJson {
     const { sdkJsonResourceService, sdkJsonSnippetService, sdkJsonMetadataService } = this.parts;
     const tree = sdkJsonResourceService.buildTree(model);
@@ -45,7 +48,7 @@ export class SdkJsonService {
       metadata: sdkJsonMetadataService.buildMetadata(model, sources),
       readme: readmes,
       decls: sdkJsonSnippetService.buildDeclarations(model, tree, sources),
-      snippets: sdkJsonSnippetService.buildSnippets(model, tree, sources),
+      snippets: sdkJsonSnippetService.buildSnippets(model, tree, sources, httpSnippetRenderer),
       snippetResponses: {
         [sdkJsonHttpLanguage]: sdkJsonSnippetService.buildSnippetResponses(tree),
       },

@@ -76,7 +76,10 @@ export class UnionService {
       ),
       [
         '// Returns the unmodified JSON received from the API',
-        `func (u ${unionName}) RawJSON() string { return u.JSON.raw }`,
+        this.goSourceService.renderOneLineFunction({
+          signature: `func (u ${unionName}) RawJSON() string`,
+          statement: 'return u.JSON.raw',
+        }),
       ].join('\n'),
       [
         `func (r *${unionName}) UnmarshalJSON(data []byte) error {`,

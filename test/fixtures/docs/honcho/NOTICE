@@ -1,0 +1,3 @@
+The spec this project documents is ../../openapi/honcho/openapi.json; its source, copyright and licence are in ../../openapi/honcho/NOTICE.
+stainlex.yml is the Stainless configuration that Plastic Labs publishes with it (see the same file), cut to three SDK targets,
+the docs site and the published spec. Used only as test input.

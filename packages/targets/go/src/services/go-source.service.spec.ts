@@ -79,4 +79,18 @@ describe('GoSourceService', () => {
       UnfilledTemplateSlotException,
     );
   });
+
+  it('writes a function of one statement over three lines once gofmt would, past 104 characters', () => {
+    const render = (length: number): string =>
+      goSourceService.renderOneLineFunction({
+        signature: `func (r ${'X'.repeat(length)}) RawJSON() string`,
+        statement: 'return r.JSON.raw',
+      });
+
+    expect(render(56)).toHaveLength(104);
+    expect(render(56)).not.toContain('\n');
+    expect(render(57)).toBe(
+      `func (r ${'X'.repeat(57)}) RawJSON() string {\n\treturn r.JSON.raw\n}`,
+    );
+  });
 });

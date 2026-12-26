@@ -12,4 +12,7 @@ export const typescriptOptionHonouredKeys: readonly string[] = [
   'targets.typescript.options.node_migration.previous_version',
   'targets.typescript.options.node_migration.migrated_version',
   'targets.typescript.options.mcp_server.instructions',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers',
+  'targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported',
 ];

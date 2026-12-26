@@ -1,11 +1,16 @@
-import type { IClientModel, IClientOptionModel } from '@stainlex/sdk-model';
+import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
 
 import type { ICredentialOption } from '../interfaces/i-credential-option.js';
 import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
+import type { IMcpSettingsHeaders } from '../interfaces/i-mcp-settings-headers.js';
 import { mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
+import { mcpSettingsHeaders } from '../constants/mcp-settings-headers.constant.js';
 
 /** What separates the words of an npm package name: its scope's `@` and `/`, and any punctuation. */
 const packageNameSeparatorPattern = /[^a-z0-9]+/i;
+
+/** A name of a GitHub repository's server that the MCP Registry takes, by its schema. */
+const registryNamePattern = /^(?=.{3,200}$)io\.github\.[a-z0-9-]+\/[a-z0-9._-]+$/iu;
 
 /**
  * Names the generated MCP server wherever a client sees it (F31, M9 task 742).
@@ -15,6 +20,9 @@ const packageNameSeparatorPattern = /[^a-z0-9]+/i;
  * the server `stainless_api_sdk_api` (M9 design appendix E-7).
  */
 export class McpNamingService {
+  /** The headers in which a caller gives settings over HTTP (M9 task 751). */
+  readonly settingsHeaders: IMcpSettingsHeaders = mcpSettingsHeaders;
+
   /**
    * Names the server, as it introduces itself to a client.
    *
@@ -33,6 +41,18 @@ export class McpNamingService {
    */
   toClaudeName(mcpPackageName: string): string {
     return this.toApiName(mcpPackageName);
+  }
+
+  /**
+   * Names the server in the official MCP Registry (M9 task 774).
+   *
+   * @param model - the SDK model.
+   * @returns `io.github.<owner>/<repository>` of the production repository, or `null` without one, or when the Registry
+   *   takes no such name.
+   */
+  toRegistryName({ typescriptTarget }: ISdkModel): string | null {
+    const name = `io.github.${typescriptTarget?.repositorySlug ?? ''}`;
+    return registryNamePattern.test(name) ? name : null;
   }
 
   /**
