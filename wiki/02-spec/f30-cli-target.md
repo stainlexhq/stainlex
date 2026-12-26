@@ -83,3 +83,8 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F23](f23-go.md),
 [F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md), [F39](f39-publishing.md)
 **Applies:** [P1, P3, P4](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-12-26 (M10, R71).** This page names no option for the number of retries, the timeout, a request header,
+the idempotency key or an undocumented request, and a streaming command always streams (R46). The conformance scenarios
+that need one of these are `notApplicable` for the CLI, listed in one place
+(`packages/conformance/src/constants/cli-missing-option.constant.ts`), so adding an option turns them on again.

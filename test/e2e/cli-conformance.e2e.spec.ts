@@ -119,37 +119,16 @@ describe('the generated CLI passes harness/harness-smoke-1 offline (M8 task 728,
 const conformanceTimeoutMs = 1_800_000;
 
 /** The shipped scenarios, each with one result per variant. */
-const scenarioCount = 133;
+const scenarioCount = 142;
 
 /**
- * The scenarios `stainlex conformance --target cli` fails on both variants, with what each still misses. They
- * stay red there: a CLI could have every one of these, so none is `notApplicable` (M10 task 819). The run
- * must fail exactly these, so a new failure and a repaired one both show here.
+ * What each variant does not run: the scenarios with a reason that holds for the CLI (`cliMissingOptions` and
+ * the scenario files), and those whose fixture the Go SDK refuses, so there is no CLI to run. v1 has no
+ * streaming method, so there `f14-acceptance-4` is one of the second kind.
  */
-const redScenarios: ReadonlyMap<string, string> = new Map([
-  ['f10-resource-headers', 'no flag sets a request header'],
-  ['f12-acceptance-6', 'no flag sets the number of retries'],
-  ['f12-caller-key', 'no flag sets the idempotency key'],
-  ['f12-zero-retries', 'no flag sets the number of retries'],
-  ['f16-acceptance-1', 'no flag sets the number of retries'],
-  ['f16-acceptance-3', 'no flag sets the timeout or the number of retries'],
-  ['f16-message-forms', 'an error body that is not JSON is not printed'],
-  ['f18-acceptance-2', 'no command sends a request the spec does not describe'],
-  ['f18-log-oauth-token-request', '--debug does not show the token request'],
-]);
-
-/** What v2 fails besides: v1 has no streaming method, so its fixture is not written there. */
-const redStreamingScenarios: ReadonlyMap<string, string> = new Map([
-  ['f14-acceptance-4', 'a command that can stream has no way to ask for the whole answer'],
-]);
-
 describe.each([
-  { variant: 'v1', red: [...redScenarios.keys()], notWrittenCount: 61 },
-  {
-    variant: 'v2',
-    red: [...redScenarios.keys(), ...redStreamingScenarios.keys()],
-    notWrittenCount: 46,
-  },
+  { variant: 'v1', notApplicableCount: 16, notWrittenCount: 61 },
+  { variant: 'v2', notApplicableCount: 17, notWrittenCount: 46 },
 ])('every scenario against the generated CLI on Go $variant (M10 task 819)', (expected) => {
   let report: IConformanceReport;
 
@@ -176,18 +155,17 @@ describe.each([
     vi.unstubAllEnvs();
   });
 
-  it('passes all but the scenarios known to be red', () => {
-    /** The results with one outcome, by scenario id. */
-    const listIds = (outcome: ScenarioOutcomeKind): string[] =>
-      report.results
-        .filter((result) => result.outcome === outcome)
-        .map(({ id }) => id.replace(`@${expected.variant}/default`, ''))
-        .sort();
+  it('passes every scenario that runs', () => {
+    /** How many results have one outcome. */
+    const countOf = (outcome: ScenarioOutcomeKind): number =>
+      report.results.filter((result) => result.outcome === outcome).length;
 
     expect(report.results).toHaveLength(scenarioCount);
-    expect(listIds(ScenarioOutcomeKind.fail)).toEqual([...expected.red].sort());
-    expect(listIds(ScenarioOutcomeKind.notApplicable)).toHaveLength(9);
-    // The Go SDK refuses these fixtures, so there is no CLI to run.
-    expect(listIds(ScenarioOutcomeKind.notWritten)).toHaveLength(expected.notWrittenCount);
+    expect(report.results.filter(({ outcome }) => outcome === ScenarioOutcomeKind.fail)).toEqual(
+      [],
+    );
+    expect(report.isFailing).toBe(false);
+    expect(countOf(ScenarioOutcomeKind.notApplicable)).toBe(expected.notApplicableCount);
+    expect(countOf(ScenarioOutcomeKind.notWritten)).toBe(expected.notWrittenCount);
   });
 });

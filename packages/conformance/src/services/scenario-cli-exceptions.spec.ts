@@ -4,6 +4,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { createConformanceModule } from '../conformance.module.js';
+import { cliMissingOptions } from '../constants/cli-missing-option.constant.js';
 import { CallMode } from '../enums/call-mode.enum.js';
 import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
 import type { ILoadedScenario } from '../interfaces/i-loaded-scenario.js';
@@ -14,6 +15,25 @@ const shippedFixturesRoot = fileURLToPath(new URL('../../fixtures/', import.meta
 
 /** The call modes that need an object kept between two calls, which no command line has. */
 const inexpressibleModes: readonly CallMode[] = [CallMode.concurrent, CallMode.pages];
+
+/** The scenarios that ask for an option F30 does not name. */
+const missingOptionScenarioIds = cliMissingOptions.flatMap(({ scenarioIds }) => scenarioIds);
+
+/** What a scenario's client and calls ask for that the CLI has no option for. */
+const missingOptionNames: readonly string[] = [
+  'headers',
+  'idempotency_key',
+  'max_retries',
+  'timeout',
+];
+
+/** Whether a scenario asks for an option the CLI does not have, or a request or a mode it cannot name. */
+const asksForMissingOption = ({ scenario: { calls, client } }: ILoadedScenario): boolean =>
+  [client.options ?? {}, ...calls.map(({ requestOptions }) => requestOptions ?? {})].some(
+    (options) => missingOptionNames.some((name) => Object.hasOwn(options, name)),
+  ) ||
+  // The client's own verb helpers, `post` and the like, send a request the spec does not describe.
+  calls.some(({ args, target }) => !target.includes('.') || args?.stream === false);
 
 /** The CLI's exceptions of one scenario. */
 const listCliExceptions = ({ scenario }: ILoadedScenario): ITargetException[] =>
@@ -46,6 +66,12 @@ describe("the CLI's exceptions of the shipped scenarios (M10 task 819)", () => {
   it('gives every N/A scenario a reason', () => {
     const exceptions = scenarios.flatMap(listCliExceptions);
 
+    expect(exceptions).toHaveLength(17);
+  });
+
+  it('gives a scenario that no command line can express a reason that holds for every CLI', () => {
+    const exceptions = scenarios.filter(isInexpressible).flatMap(listCliExceptions);
+
     expect(exceptions).toHaveLength(9);
     for (const { buildVariant, kind, reason } of exceptions) {
       expect(kind).toBe(TargetExceptionKind.notApplicable);
@@ -56,12 +82,31 @@ describe("the CLI's exceptions of the shipped scenarios (M10 task 819)", () => {
     }
   });
 
-  it('marks no expressible scenario N/A', () => {
+  it('names the missing option, exactly, for a scenario that asks for one (R71)', () => {
+    const listed = scenarios.filter(({ id }) => missingOptionScenarioIds.includes(id));
+
+    expect(listed).toHaveLength(missingOptionScenarioIds.length);
+    for (const loaded of listed) {
+      const [exception, ...others] = listCliExceptions(loaded);
+      expect(others).toEqual([]);
+      expect(exception?.kind).toBe(TargetExceptionKind.notApplicable);
+      expect(exception?.reason).toMatch(
+        /^(F30 names no option for .+|R46: a streaming command always streams)$/,
+      );
+      expect(asksForMissingOption(loaded), loaded.id).toBe(true);
+    }
+  });
+
+  it('marks no other scenario N/A', () => {
     const toKeys = (loaded: readonly ILoadedScenario[]): string[] =>
       loaded.map(({ id, row }) => `${row}/${id}`);
 
     expect(toKeys(scenarios.filter((loaded) => listCliExceptions(loaded).length > 0))).toEqual(
-      toKeys(scenarios.filter(isInexpressible)),
+      toKeys(
+        scenarios.filter(
+          (loaded) => isInexpressible(loaded) || missingOptionScenarioIds.includes(loaded.id),
+        ),
+      ),
     );
   });
 });
