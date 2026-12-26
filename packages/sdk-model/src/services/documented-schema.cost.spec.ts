@@ -10,7 +10,10 @@ const nestedErrorApi = writeNestedErrorApi(50, 8);
 
 /** Has the model carry no error response, as before the docs showed them. */
 function leaveErrorsOut(): void {
-  vi.spyOn(ErrorResponseService.prototype, 'buildErrorResponses').mockReturnValue([]);
+  vi.spyOn(ErrorResponseService.prototype, 'buildErrorResponses').mockReturnValue({
+    errorResponses: [],
+    undecidedResponse: null,
+  });
 }
 
 /** Times the model build alone. */

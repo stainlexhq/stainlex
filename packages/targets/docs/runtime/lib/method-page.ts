@@ -85,8 +85,9 @@ function resolveErrorClass(
 function listErrors(method: IDocsMethod, scope: IReferenceScope): IErrorEntry[] {
   const { sdk, language } = scope;
   const shownSchemas = new Set<string>();
-  return method.errorResponses.map(({ status, description, declaration }) => ({
+  return method.errorResponses.map(({ status, mediaType, description, declaration }) => ({
     status,
+    mediaType: mediaType ?? undefined,
     className: resolveErrorClass(status, sdk.metadata[language]?.errorClassNames),
     description: description ?? undefined,
     body: buildDeclarationNodes(

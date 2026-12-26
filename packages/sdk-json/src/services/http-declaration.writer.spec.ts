@@ -103,9 +103,10 @@ describe('HttpDeclarationWriter (M20 task 1572)', () => {
     ]);
   });
 
-  it('writes a file by its kind, and nothing for a response without a body', () => {
+  it('writes a file by its kind, and says when a response has no body', () => {
     expect(outline(findMethod('download').responseChildren)).toEqual(['file']);
-    expect(findMethod('ping')).toMatchObject({ paramsChildren: [], responseChildren: [] });
+    expect(findMethod('ping').paramsChildren).toEqual([]);
+    expect(outline(findMethod('ping').responseChildren)).toEqual(['no body']);
   });
 
   it('ends at a model that holds itself, and writes neutral types', () => {

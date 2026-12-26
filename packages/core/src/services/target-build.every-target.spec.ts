@@ -110,13 +110,21 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     outputFileWriterService: writerKitModule.outputFileWriterService,
     targetCheckService,
     generatorVersion: '0.0.0-test',
-    sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, [
-      {
-        language: 'typescript',
-        codeSnippetService,
-        languageProfile: typeScriptWriter.languageProfile,
-      },
-    ]),
+    sdkJsonBuildService: new SdkJsonBuildService(
+      createSdkJsonModule().sdkJsonService,
+      [
+        {
+          language: 'typescript',
+          codeSnippetService,
+          languageProfile: typeScriptWriter.languageProfile,
+        },
+      ],
+      new UnsupportedSkipService(
+        new ShapeMemberService(),
+        new SkippedMemberCascadeService(new ShapeMemberService()),
+        new SkippedReadmeExampleService(new ShapeMemberService()),
+      ),
+    ),
     targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
     releaseDoctorService: new ReleaseDoctorService(),
     dependencyTargetService: new DependencyTargetService(targetDependencies),

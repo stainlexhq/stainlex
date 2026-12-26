@@ -270,6 +270,11 @@ export interface IMethodModel {
    */
   errorResponses: readonly IErrorResponseModel[];
   /**
+   * The operation's `default` response when no other status is a success, so it may be the success, an error or both;
+   * `null` otherwise. For the documentation only, which shows it rather than nothing (F45).
+   */
+  undecidedResponse: IErrorResponseModel | null;
+  /**
    * The alternatives of the operation's effective security, each the schemes (with their scopes) it
    * requires together (an AND set): the operation's own `security`, else the config's root
    * `security`, else the document's. An empty

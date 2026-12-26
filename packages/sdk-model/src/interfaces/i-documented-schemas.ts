@@ -26,4 +26,14 @@ export interface IDocumentedSchemas {
    * @returns the schema, or `null` for a name this did not give, such as a declared model's.
    */
   findSchema(name: string): IDocumentedSchema | null;
+
+  /**
+   * Reads how a parameter's list or object is written into the request, when that is not OpenAPI's default way for its
+   * place.
+   *
+   * @param parameterPointer - the parameter's JSON pointer.
+   * @returns the keywords, such as `style: form, explode: false`; `null` for the default way, and for a parameter
+   *   written with `content`.
+   */
+  readParameterStyle(parameterPointer: string): string | null;
 }

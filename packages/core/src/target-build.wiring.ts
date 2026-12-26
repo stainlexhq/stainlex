@@ -193,17 +193,19 @@ function createTargetBuildService(
   } = checkWiring;
   const registryPublishers = createRegistryPublishers();
   const shapeMemberService = new ShapeMemberService();
+  const unsupportedSkipService = new UnsupportedSkipService(
+    shapeMemberService,
+    new SkippedMemberCascadeService(shapeMemberService),
+    new SkippedReadmeExampleService(shapeMemberService),
+  );
   return new TargetBuildService({
     shapeMemberService,
     sdkJsonBuildService: new SdkJsonBuildService(
       createSdkJsonModule().sdkJsonService,
       targetParts.snippetSources,
+      unsupportedSkipService,
     ),
-    unsupportedSkipService: new UnsupportedSkipService(
-      shapeMemberService,
-      new SkippedMemberCascadeService(shapeMemberService),
-      new SkippedReadmeExampleService(shapeMemberService),
-    ),
+    unsupportedSkipService,
     generatorVersion: targetParts.generatorVersion,
     targetFindingMapperService: new TargetFindingMapperService(targetParts.specPointerService),
     releaseDoctorService: new ReleaseDoctorService(),

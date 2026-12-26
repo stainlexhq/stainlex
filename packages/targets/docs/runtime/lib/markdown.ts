@@ -1,5 +1,9 @@
 import type { IDocsMethod, IDocsResource } from '../interfaces/i-docs-sdk-json.js';
-import type { IErrorEntry, IMethodPage } from '../interfaces/i-reference-page.js';
+import type {
+  IAuthenticationEntry,
+  IErrorEntry,
+  IMethodPage,
+} from '../interfaces/i-reference-page.js';
 import type { IReferenceRoute } from '../interfaces/i-reference-route.js';
 import type { IReferenceScope } from '../interfaces/i-reference-scope.js';
 import type { IReferenceResponse } from '../interfaces/i-reference-snippet.js';
@@ -77,15 +81,31 @@ function printDescription({ description, summary }: IDocsMethod): string[] {
 }
 
 /**
+ * Prints one way a method is authenticated, as its page words it.
+ *
+ * @param entry - the scheme.
+ * @returns the list item.
+ */
+function printAuthentication({ title, header, scopes }: IAuthenticationEntry): string {
+  const sentIn = header === undefined ? '' : `, sent in ${toCodeSpan(header)}`;
+  const withScopes =
+    scopes.length === 0
+      ? ''
+      : `, with the scopes ${scopes.map((scope) => toCodeSpan(scope)).join(' ')}`;
+  return `- ${toInlineText(title)}${sentIn}${withScopes}`;
+}
+
+/**
  * Prints an error response: its status with the class an SDK raises, its description and its body.
  *
  * @param error - the error.
  * @returns the blocks.
  */
-function printError({ status, className, description, body }: IErrorEntry): string[] {
+function printError({ status, className, mediaType, description, body }: IErrorEntry): string[] {
   return [
     heading(3, status, className === undefined ? '' : ` ${toCodeSpan(className)}`),
     ...(description === undefined ? [] : [toMarkdownBlock(description)]),
+    ...(mediaType === undefined ? [] : [`Media type ${toCodeSpan(mediaType)}`]),
     ...(body.length === 0 ? [] : [printDeclarationTree(body, false)]),
   ];
 }
@@ -117,13 +137,18 @@ function printExampleResponse({
  * @returns the blocks.
  */
 function printMethodSections(page: IMethodPage, language: string): string[] {
-  const { signature, parameters, responses, errors, snippets, exampleResponses } = page;
+  const { signature, authentication, parameters, responses, errors, snippets, exampleResponses } =
+    page;
   const tree = (nodes: IMethodPage['parameters'], isInput: boolean): string[] =>
     nodes.length === 0 ? [] : [printDeclarationTree(nodes, isInput)];
   return [
     ...section(
       methodSections.signature.title,
       signature === undefined ? [] : [toFencedBlock(language, signature)],
+    ),
+    ...section(
+      methodSections.authentication.title,
+      authentication.length === 0 ? [] : [authentication.map(printAuthentication).join('\n')],
     ),
     ...section(methodSections.parameters.title, tree(parameters, true)),
     ...section(methodSections.responses.title, tree(responses, false)),

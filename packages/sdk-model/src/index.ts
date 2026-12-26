@@ -25,6 +25,7 @@ export {
 export {
   bodilessHttpMethods,
   declaresSuccessResponse,
+  findSuccessStatus,
   isJsonMediaType,
   jsonMediaType,
   toMediaTypeEssence,
@@ -195,5 +196,6 @@ export {
   npmRegistry,
   pypiRegistry,
 } from './constants/package-registries.constant.js';
+export type { IErrorResponseModel } from './interfaces/i-error-response-model.js';
 export type { IExtensionDefinition } from './interfaces/i-extension-definition.js';
 export type { IHonouredExtension } from './interfaces/i-honoured-extension.js';
