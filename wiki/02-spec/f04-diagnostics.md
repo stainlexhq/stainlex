@@ -334,7 +334,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 
 2026-12-25 (M19, task 1507): the eleven `Import/*` codes added, raised by the importers of `stainlex init` and `stainlex migrate` (M19 design appendix §6.2); `Import/ForeignAnnotationsUnread` is raised by `build`'s extension scan. Names to confirm on the M19 design appendix 2 §15 (`Import/*` or `Migration/Import*`).
 
-2026-12-25 (M11, task 844): each row's "Raised when" is also its code's meaning in the generated catalogue, which `stainlex explain <code>` prints; a blank cell fails `tools/generate-diagnostic-catalogue.mjs`. In the `Migration/HostedServiceKey` meaning, the action's API key input reads "the hosted API key", because the hosted-name guard bans its identifier in product source (phase 3 plan §10 row 26).
+2026-12-25 (M11, task 844): each row's "Raised when" is also its code's meaning in the generated catalogue, which `stainlex explain <code>` prints with the code's severities and owner; it prints no fix, because a fix belongs to one diagnostic and not to its code. A blank cell fails `tools/generate-diagnostic-catalogue.mjs`. In the `Migration/HostedServiceKey` meaning, the action's API key input reads "the hosted API key", because the hosted-name guard bans its identifier in product source (phase 3 plan §10 row 26).
 
 2026-12-25 (M11 lane C, finding C-1): `Toolchain/EnvironmentUnavailable` (Error) also reports a Go check of `build --offline` that needs a module or toolchain the module cache lacks; before, the check downloaded it. `--offline` now reaches every process a build or diff starts.
 
