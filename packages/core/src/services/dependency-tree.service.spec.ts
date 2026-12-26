@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,8 +12,10 @@ import { DependencyTreeService } from './dependency-tree.service.js';
 const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-dependency-tree-'));
 const generatedTree = join(scratchRoot, 'go');
 const integratedTree = `${generatedTree}-integrated`;
-// The archive is stubbed, so both trees are there from the start.
+// The archive is stubbed, so both trees are there from the start. An empty Go folder is refused.
 mkdirSync(generatedTree);
+writeFileSync(join(generatedTree, 'go.mod'), 'module acme
+');
 mkdirSync(integratedTree);
 
 /** The Go SDK's clone in a run. */
