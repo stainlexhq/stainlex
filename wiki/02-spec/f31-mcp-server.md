@@ -189,6 +189,15 @@ the server's own sources, so a rule of the server has one place.
   ([flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/), read 2026-12-26).
 - **Not tested on Cloudflare itself,** only in its local runtime.
 
+**2026-12-27 (M9 tasks 762, 763 and 773): what the conformance scenarios prove.** `stainlex conformance --target mcp` runs the
+`mcp` row over stdio and HTTP, and the row is audited like every other: a run in which nothing passed exits 1.
+- **Covered:** acceptance 1, 2 and 4; code that reads a paged list, whose request is retried after a 429 and a 503, and that
+  gets an API error; endpoint tools and their filters. An e2e test covers acceptance 3.
+- **Permissions by name only.** `mcp-allowed-method`, `mcp-get-methods`, `mcp-blocked-method` and `mcp-blocked-by-config` prove
+  that code naming a method it may not call is refused before a program starts.
+- **Open: D195, the judging of requests.** No scenario claims it. It waits for the review by a person in task 749, and the
+  scenario id `mcp-gate` is kept for it.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F21](f21-typescript.md),

@@ -16,6 +16,7 @@ import {
   type IDocumentedItemScenario,
   resolveSuiteScratchRoot,
   testTimeoutMs,
+  withoutMcpRow,
 } from './e2e-support.js';
 import { toCacheConformanceDirectories } from '../../apps/cli/src/constants/conformance-directories.constant.js';
 import { scenariosDirectory } from '../../packages/conformance/src/index.js';
@@ -40,15 +41,18 @@ import { scenariosDirectory } from '../../packages/conformance/src/index.js';
 /** The file extension of a scenario. */
 const scenarioExtension = '.yml';
 
+/** The row of the generated MCP server, which `mcp-conformance` runs. */
+const mcpRow = 'mcp';
+
 /**
- * Lists every scenario id, `<id>` of `scenarios/<row>/<id>.yml`, synchronously, so Vitest can
+ * Lists every scenario id but the MCP server's, `<id>` of `scenarios/<row>/<id>.yml`, synchronously, so Vitest can
  * declare one test per id when it collects the file.
  *
  * @returns the ids, sorted by code unit.
  */
 function listScenarioIds(): string[] {
   return readdirSync(scenariosDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && entry.name !== mcpRow)
     .flatMap((row) => readdirSync(join(scenariosDirectory, row.name)))
     .filter((fileName) => fileName.endsWith(scenarioExtension))
     .map((fileName) => fileName.slice(0, -scenarioExtension.length))
@@ -132,13 +136,14 @@ describe('M2a conformance: every scenario against the TypeScript target', () => 
   let report: IConformanceReport;
 
   beforeAll(async () => {
-    report = await core.runConformance({
+    const fullReport = await core.runConformance({
       target: 'typescript',
       scenarioPatterns: null,
       runtime: null,
       isIsolated: false,
       buildVariant: null,
     });
+    report = withoutMcpRow(fullReport);
   }, testTimeoutMs);
 
   afterAll(async () => {

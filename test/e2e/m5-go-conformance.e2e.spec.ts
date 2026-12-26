@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { planGoSeed, requireGoModuleCache } from '../../tools/seed-go-modules.mjs';
 import { readEnvironmentVariable } from './e2e-runtime-matrix.js';
-import { repositoryRoot } from './e2e-support.js';
+import { repositoryRoot, withoutMcpRow } from './e2e-support.js';
 
 /**
  * M5b gates 463 and 464, end to end (`f23-acceptance-1`, v2 then v1): `stainlex conformance
@@ -246,13 +246,14 @@ async function runGoConformance(
   if (matrixGoVersion !== '') {
     vi.stubEnv('GOTOOLCHAIN', `go${matrixGoVersion}`);
   }
-  return core.runConformance({
+  const report = await core.runConformance({
     target: 'go',
     scenarioPatterns: null,
     runtime: null,
     isIsolated: true,
     buildVariant,
   });
+  return withoutMcpRow(report);
 }
 
 describe.skipIf(isV2Skipped)('M5b gate 463: Go v2 conformance green', () => {

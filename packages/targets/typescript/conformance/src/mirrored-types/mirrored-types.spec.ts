@@ -18,9 +18,11 @@ import type {
   IConformanceNameMap as SourceConformanceNameMap,
   IConformanceNamePair as SourceConformanceNamePair,
   IConformanceWebSocketEntry as SourceConformanceWebSocketEntry,
+  IMcpDriverManifest as SourceMcpDriverManifest,
 } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import type { IMcpDriverManifest } from '../../mcp/interfaces/i-mcp-driver-manifest';
 import type { ConformanceCallShape } from '../conformance-call-shape';
 import type { ErrorKind } from '../error-kind';
 import type { IConformanceMethodName } from '../interfaces/i-conformance-method-name';
@@ -49,7 +51,7 @@ import type { IWebhookSigning } from '../interfaces/i-webhook-signing';
  * copy with its source, in the direction the data flows, and `tsc -p conformance/tsconfig.json` (part
  * of `pnpm typecheck`) fails when one drifts. The runtime assertion only keeps the spec a test.
  *
- * - Exact equality: the name-map types (writer-kit writes them, the template reads them), `JsonValue`,
+ * - Exact equality: the MCP driver's manifest, the name-map types (writer-kit writes them, the template reads them), `JsonValue`,
  *   `IDriverResponse`, and `IDriverError` and `IDriverCallOutcome`. `IConformanceMethodName` carries
  *   `ConformanceCallShape` and the last two carry `ErrorKind`, so they are compared with each enum
  *   member replaced by its value, because two enums are never assignable.
@@ -89,6 +91,7 @@ type MirrorChecks = [
   Equals<IConformanceWebSocketEntry, SourceConformanceWebSocketEntry>,
   Equals<WithKindValues<IConformanceMethodName>, WithKindValues<SourceConformanceMethodName>>,
   Equals<WithKindValues<IConformanceNameMap>, WithKindValues<SourceConformanceNameMap>>,
+  Equals<WithKindValues<IMcpDriverManifest>, WithKindValues<SourceMcpDriverManifest>>,
   Equals<JsonValue, SourceJsonValue>,
   Equals<`${ErrorKind}`, `${SourceErrorKind}`>,
   Equals<WithKindValues<IDriverError>, WithKindValues<SourceDriverError>>,
@@ -108,6 +111,7 @@ type MirrorChecks = [
 ];
 
 const mirrorChecks: MirrorChecks = [
+  true,
   true,
   true,
   true,

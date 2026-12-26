@@ -13,6 +13,7 @@ import { type IConformanceDriver, singleConformanceBuildVariants } from '@stainl
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ConformanceBuildVariantUnknownException } from '../exceptions/conformance-build-variant-unknown.exception.js';
+import { ConformanceFixtureBuildException } from '../exceptions/conformance-fixture-build.exception.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { ConformanceRunnerService } from './conformance-runner.service.js';
@@ -197,6 +198,40 @@ describe('ConformanceRunnerService, build and dependency targets (F20, D177)', (
 
     expect(report.results.map(({ outcome }) => outcome)).toEqual([ScenarioOutcomeKind.notWritten]);
     expect(report.isFailing).toBe(false);
+  });
+
+  it.each([
+    ['mcp_server itself, whose server is not finished, builds', 'mcp_server', true],
+    ['any other key fails the fixture', 'browser', false],
+  ])('a NotYetHonoured error on %s (M9 task 762)', async (_, option, isBuilt) => {
+    const { parts } = createParts([mcpDriver]);
+    const diagnostic: IDiagnostic = {
+      code: 'Config/NotYetHonoured',
+      severity: DiagnosticSeverity.error,
+      message: 'not honoured yet',
+      location: {
+        spec: null,
+        config: {
+          file: 'stainlex.yml',
+          line: 1,
+          column: 1,
+          keyPath: `targets.typescript.options.${option}`,
+        },
+        surface: null,
+      },
+      target: null,
+      fix: null,
+    };
+    const outcome = { ...passingOutcome, isFailing: true, diagnostics: [diagnostic] };
+    const run = new ConformanceRunnerService({
+      ...parts,
+      buildWithModel: (): ReturnType<IConformanceRunnerParts['buildWithModel']> =>
+        Promise.resolve({ outcome, model }),
+    }).run({ ...request, scenarioPatterns: ['*'], target: 'mcp' });
+
+    await (isBuilt
+      ? expect(run).resolves.toMatchObject({ isFailing: false })
+      : expect(run).rejects.toBeInstanceOf(ConformanceFixtureBuildException));
   });
 
   it('refuses an unknown dependency variant', async () => {

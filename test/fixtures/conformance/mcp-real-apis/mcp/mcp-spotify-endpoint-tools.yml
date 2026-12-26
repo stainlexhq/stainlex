@@ -1,0 +1,15 @@
+fixture: spotify
+description: With --tools=all and a filter one method's tool is left, and it gives what the API answers.
+client: { env: { SPOTIFY_ACCESS_TOKEN: test-key }, mcpServerOptions: [--tools=all, '--no-tools=code,docs', --resource=shows] }
+routes: [{ method: GET, path: /shows/show_1, responses: [{ action: respond, status: 200, body: { id: show_1 } }] }]
+calls:
+  - { target: tools/list, mode: mcpListTools }
+  - { target: retrieve_shows, args: { id: show_1 }, mode: mcpCallTool }
+expect:
+  requests:
+    - { method: GET, path: /shows/show_1, headers: { authorization: { equals: Bearer test-key } } }
+  outcomes:
+    - result:
+        - { name: retrieve_shows, description: Get Show, annotations: { readOnlyHint: true }, inputSchema: { type: object, properties: { id: { type: string, description: 'The [Spotify ID](/documentation/web-api/concepts/spotify-uris-ids) for the show.', minLength: 1 }, market: { type: string, description: 'An [ISO 3166-1 alpha-2 country code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2). If a country code is specified, only content that is available in that market will be returned.<br/> If a valid user access token is specified in the request header, the country associated with the user account…' } }, required: [id], additionalProperties: false } }
+    - resultText: { pattern: '^> [\s\S]*"id": ?"show_1"' }
+divergences: []

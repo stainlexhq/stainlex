@@ -578,6 +578,24 @@ describe('RequestLogComparisonService outcomes, origins and faults', () => {
         ["call 0 error message: expected 'gone', got '404 not found'"],
       ],
       [
+        'a result text that matches passes (M9 task 762)',
+        { resultText: { pattern: '^## client' } },
+        { result: '## client.accounts.list' },
+        [],
+      ],
+      [
+        'a different result text fails (M9 task 762)',
+        { resultText: { equals: 'gone' } },
+        { result: 'here' },
+        ["call 0 result text: expected 'gone', got 'here'"],
+      ],
+      [
+        'a result that is no text fails a result text (M9 task 762)',
+        { resultText: { present: true } },
+        { result: { id: 'a' } },
+        ['call 0 result: expected a text, got the result {"id":"a"}'],
+      ],
+      [
         'an expected error that came back as a result fails',
         { error: { kind: ErrorKind.status } },
         { result: { id: 'a' } },

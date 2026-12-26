@@ -76,7 +76,8 @@ const shimExtensions: ReadonlySet<string> = new Set(['.cmd', '.bat']);
  *    sorts by, each scenario's run variants in the driver's order.
  * 6. An unfiltered run (`scenarioPatterns: null`) audits the rows: every row of
  *    `auditedContractRows` with no `pass` or `divergence` scenario is in `uncoveredRows`, and fails
- *    the run, unless every scenario of it is excepted, when it is in `exceptedRows` instead.
+ *    the run, unless every scenario of it is excepted, when it is in `exceptedRows` instead. A run
+ *    that covers no row excuses none.
  */
 export class ConformanceRunnerService {
   /**

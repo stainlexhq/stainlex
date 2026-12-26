@@ -30,4 +30,20 @@ export enum CallMode {
    * steps in order, and reports `{ received, closeCode, reconnects }` (M2b task 65).
    */
   webSocketSession = 'webSocketSession',
+  /**
+   * Lists the generated MCP server's tools and reports each one's `name` and `inputSchema`, in the server's
+   * order (F31, M9 task 762). The call's `target` is `tools/list`.
+   */
+  mcpListTools = 'mcpListTools',
+  /**
+   * Calls the MCP tool the call's `target` names with its `args`, and reports what the tool answered: the JSON
+   * of its one text, else its texts joined by a blank line. A result marked as an error is a `client` error with
+   * that text.
+   */
+  mcpCallTool = 'mcpCallTool',
+  /**
+   * Sends one plain HTTP request to the MCP server and reports its answer, for what a client of the protocol does
+   * not see. The call's `target` is the method and the path, `GET /health`; its `args` are `headers` and `body`.
+   */
+  mcpHttpRequest = 'mcpHttpRequest',
 }

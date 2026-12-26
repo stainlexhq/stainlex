@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  ContractRow,
   EnvService,
   type IChildProcessOutcome,
+  type IConformanceReport,
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { Ajv } from 'ajv';
@@ -143,6 +145,21 @@ export interface IGeneratedScriptOptions {
    * SDK installed from the local store. None by default.
    */
   environment?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Leaves the generated MCP server's row out of a report, for the suites of the other targets: none of them runs
+ * one (`addMcpRowExceptions`, M9 task 762).
+ *
+ * @param report - the report of an unfiltered run.
+ * @returns the report with the results and the excepted rows of every other row.
+ */
+export function withoutMcpRow(report: IConformanceReport): IConformanceReport {
+  return {
+    ...report,
+    results: report.results.filter(({ row }) => row !== ContractRow.mcp),
+    exceptedRows: report.exceptedRows.filter((row) => row !== ContractRow.mcp),
+  };
 }
 
 /**

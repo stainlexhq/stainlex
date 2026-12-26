@@ -29,7 +29,13 @@ describe('createTargetModules', () => {
     });
     expect(docsWriter !== undefined && isSdkTargetWriter(docsWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).toContain('docs');
-    expect(drivers).toHaveLength(4);
+    expect(drivers.map(({ target }) => target)).toEqual([
+      'typescript',
+      'python',
+      'go',
+      'cli',
+      'mcp',
+    ]);
   });
 
   it('ships the openapi target, owning its whole output', () => {

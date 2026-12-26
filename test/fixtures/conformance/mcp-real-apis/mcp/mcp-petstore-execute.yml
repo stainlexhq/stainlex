@@ -1,0 +1,12 @@
+fixture: petstore-v3
+description: Code that calls a method gets what the API answers.
+client: { env: { PETSTORE_API_KEY: test-key } }
+routes: [{ method: GET, path: /store/inventory, responses: [{ action: respond, status: 200, body: { available: 3 } }] }]
+calls:
+  - { target: store.inventory, args: {}, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /store/inventory, headers: { api_key: { equals: test-key } } }
+  outcomes:
+    - result: { available: 3 }
+divergences: []

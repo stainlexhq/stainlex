@@ -17,7 +17,7 @@ import {
   toNodePointer,
 } from '../constants/scenario-node-position.constant.js';
 import { scenarioIdPattern } from '../constants/scenario-patterns.constant.js';
-import { addCliMissingOptionExceptions } from '../constants/cli-missing-option.constant.js';
+import { addSharedTargetExceptions } from '../constants/shared-target-exception.constant.js';
 import { findTargetException } from '../constants/target-exception.constant.js';
 import { ContractRow } from '../enums/contract-row.enum.js';
 import { TargetExceptionKind } from '../enums/target-exception-kind.enum.js';
@@ -134,8 +134,8 @@ export class ScenarioLoaderService {
   }
 
   /**
-   * Places, parses, validates and cross-checks one file, and adds the CLI's exception for an option it does
-   * not have (`cliMissingOptions`) to those the file writes.
+   * Places, parses, validates and cross-checks one file, and adds the exceptions no file writes out
+   * (`addSharedTargetExceptions`) to those the file writes.
    *
    * @param file - the file as read.
    * @param fixturesRoot - the directory holding one folder per fixture.
@@ -163,7 +163,7 @@ export class ScenarioLoaderService {
       throw new ScenarioInvalidException(fileStart, `'${id}' is not a kebab-case scenario id`);
     }
     const source = this.parse(path, rawBytes);
-    const scenario = addCliMissingOptionExceptions(this.validate(source), id);
+    const scenario = addSharedTargetExceptions(this.validate(source), id, row, variantsByTarget);
     this.assertConsistent(source, scenario, fixturesRoot, variantsByTarget);
     return {
       row,

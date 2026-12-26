@@ -101,12 +101,12 @@ const cases: readonly IImportVerdictCase[] = [
     errors: ['Unsupported/NotYetWritten'],
   },
   {
-    // The CLI needs a Go SDK, which the Fern project does not have; adding one is the user's choice.
+    // The CLI needs a Go SDK, which the Fern project does not have: init turns the CLI off, and says how to turn it on (R92).
     name: 'fern/cli-generator',
     source: ImportSource.fern,
     prepare: copyProject('fern/cli-generator'),
     specOverrides: [],
-    errors: ['Config/TargetDependencyMissing', 'Import/MissingValue'],
+    errors: [],
   },
   {
     // The spec names no server, which a Go client needs; and Go cannot write the untyped list yet.
@@ -117,12 +117,12 @@ const cases: readonly IImportVerdictCase[] = [
     errors: ['Import/MissingValue', 'Unsupported/NotYetWritten', 'Unsupported/NotYetWritten'],
   },
   {
-    // As for Fern: the CLI needs a Go SDK the project does not have.
+    // As for Fern: the CLI is off until the project has a Go SDK (R92).
     name: 'speakeasy/cli-gen',
     source: ImportSource.speakeasy,
     prepare: copySpeakeasy('cli-gen.yaml'),
     specOverrides: ['petstore.yaml'],
-    errors: ['Config/TargetDependencyMissing', 'Import/MissingValue'],
+    errors: [],
   },
   {
     name: 'mintlify/api-block',
@@ -270,7 +270,9 @@ describe('the verdict of an import (M19 design §3.2)', () => {
     expect(messagesOf(guessed, 'Import/Guessed')).toContain(
       'targets.python.package_name is `plant_store`',
     );
-    expect(messagesOf(noGo, 'Import/MissingValue')).toContain('targets.go');
+    expect(messagesOf(noGo, 'Import/PartialMapping')).toMatch(
+      /targets\.cli has `skip: true` now, .*To build the CLI, enable targets\.go/u,
+    );
     expect(messagesOf(noServer, 'Import/Guessed')).toContain('targets.go.package_name is `acme`');
     expect(messagesOf(noServer, 'Import/MissingValue')).toContain('environments');
   });
