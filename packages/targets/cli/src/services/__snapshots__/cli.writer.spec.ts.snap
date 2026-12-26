@@ -211,6 +211,8 @@ require (
 package cmd
 
 import (
+	"strings"
+
 	"example.com/petstore-go/option"
 	"github.com/urfave/cli/v3"
 )
@@ -220,6 +222,12 @@ const clientName = "Petstore"
 
 // sendsStainlessHeaders is whether each request names the command that made it, in X-Stainless headers.
 const sendsStainlessHeaders = true
+
+// clientFlagNames replaces the Go SDK's options in its errors with the flags that set them.
+var clientFlagNames = strings.NewReplacer(
+	"option.WithPetstoreAuthValue", "--petstore-auth-value (or PETSTORE_OAUTH_TOKEN)",
+	"option.WithAPIKey", "--api-key (or PETSTORE_API_KEY)",
+)
 
 // listClientOptions returns the SDK options that the global flags, or their environment variables, set.
 func listClientOptions(root *cli.Command) []option.RequestOption {
@@ -473,9 +481,9 @@ func RedactURL(address *url.URL) string {
 }
 
 // RedactError returns an error's message with the address of a request that failed redacted, as
-// [RedactURL] does.
+// [RedactURL] does, and with the flags in place of the options the Go SDK names.
 func RedactError(err error) string {
-	message := err.Error()
+	message := clientFlagNames.Replace(err.Error())
 	var requestErr *url.Error
 	if !errors.As(err, &requestErr) || requestErr.URL == "" {
 		return message

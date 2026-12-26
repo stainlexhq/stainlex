@@ -196,6 +196,10 @@ func applyPipedData(cmd *cli.Command, piped any, bodyKind BodyContentType) (any,
 	if err := requestflag.ApplyStdinDataToFlags(cmd, fields.forFlags); err != nil {
 		return nil, err
 	}
+	if takesWholeBody && len(data) > 0 && len(fields.forBody) == 0 {
+		// Every key was for the path, the query or a header, so no body was piped.
+		return nil, nil
+	}
 	return fields.forBody, nil
 }
 
@@ -487,7 +491,9 @@ func (r *valueReader) mergeBody(cmd *cli.Command, pipedBody any) (any, bool, err
 		}
 	}
 	if !hasWhole {
-		return fields, len(fields) > 0, nil
+		// An empty object is a body where the body is one value: a map with nothing in it.
+		isEmptyBody := isObject && slices.ContainsFunc(listBodyFlags(cmd), isBodyRoot)
+		return fields, len(fields) > 0 || isEmptyBody, nil
 	}
 	if len(fields) == 0 {
 		return whole, true, nil

@@ -33,6 +33,11 @@ export interface IIntegratedTreeCheckOutcome {
    */
   readonly isUnresolvedImportCascading: boolean;
   /**
+   * Whether the tree was checked against the output of another target of the same run: a CLI against its new Go
+   * SDK. An earlier tree can then fail for that output alone, so its failure never excuses the merge's.
+   */
+  readonly isCheckedAgainstDependency: boolean;
+  /**
    * The top-level Python modules the tree holds (each directory and `.py`/`.pyi` file at its root and
    * under `src/`), sorted, for a checker whose unresolved imports cascade; empty otherwise. An
    * unresolved import of one of these is local, so its follow-on errors are the code's (fix round 1).

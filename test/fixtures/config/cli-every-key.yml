@@ -1,0 +1,32 @@
+organization:
+  name: acme
+resources:
+  accounts:
+    methods:
+      list:
+        endpoint: get /accounts
+        cli:
+          enabled: true
+          filter: data
+          format: yaml
+targets:
+  go:
+    package_name: acme
+    production_repo: acme/acme-go
+  cli:
+    binary_name: acme
+    default_format: pretty
+    default_json_get_format: raw
+    default_error_format: json
+    options:
+      go_module_path_override: example.com/acme-cli
+      go_sdk_package: example.com/acme-go
+      go_sdk_version: v0.1.0
+      go_language_version: '1.25'
+    publish:
+      release_environment: production
+      macos: true
+      homebrew:
+        tap_repo: acme/homebrew-tools
+        homepage: https://acme.example
+        description: The Acme command line

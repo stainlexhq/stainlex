@@ -1,3 +1,4 @@
+import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
 import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
@@ -483,6 +484,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'client_settings.default_client_example_name',
   'targets.typescript.package_name',
   ...pythonHonouredKeys,
+  ...cliHonouredKeys,
   'targets.node',
   'targets.node.package_name',
   'edition',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toHelpText } from './cli-help-text.constant.js';
+import { toFlagHelpText, toHelpText } from './cli-help-text.constant.js';
 
 describe('toHelpText (M10 task 806)', () => {
   it('takes out what a terminal acts on, and keeps tabs and line breaks', () => {
@@ -8,5 +8,14 @@ describe('toHelpText (M10 task 806)', () => {
       'a[31mbcd\ne\tfg',
     );
     expect(toHelpText('Größe — 100 % ✓')).toBe('Größe — 100 % ✓');
+  });
+});
+
+describe('toFlagHelpText (M10 task 825)', () => {
+  it('leaves no backticks, which would name the value of the flag, and no line break at the end', () => {
+    // Spotify's text of `time_range`, which showed as `--time-range long_term`.
+    expect(toFlagHelpText('Valid values: `long_term`, `short_term`.\n')).toBe(
+      "Valid values: 'long_term', 'short_term'.",
+    );
   });
 });

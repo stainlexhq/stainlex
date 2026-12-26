@@ -205,7 +205,8 @@ jobs:
   #      which builds them too; they run offline from the seeded wheelhouse, Go module
   #      cache and reference cache and need uv, Python and Go on the runner (D97, D103).
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
-  #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
+  #      and the CLI of three real specs, built, tested and regenerated (M10 tasks 825 and 835). It needs Go alone
+  #      and runs over 13 minutes beside the other Go files, so it has its own shard and `timeoutMinutes`.
   #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
   #      from its install (release 0.1, R3, task 1122); `release.yml` runs no CI of its own, so this shard is the only run
   #      of the packed CLI before the tag exists, on the PRs into `main`. Its Python and Go
@@ -227,7 +228,7 @@ jobs:
           - name: python-go
             files: m4-python-skeleton m4-go-skeleton cli-conformance m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option
           - name: go-checks
-            files: m5-go-checks
+            files: m5-go-checks m10-cli
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball

@@ -136,7 +136,9 @@ function renderTargetTable(input) {
  * @returns {string[]} the lines
  */
 function renderTargetRefusals(target) {
-  const entries = [...target.registry].sort((left, right) => ordinal(left.id, right.id));
+  const entries = target.registry
+    .filter((entry) => entry.row.isLeftOutWithWarning !== true)
+    .sort((left, right) => ordinal(left.id, right.id));
   const kinds = [...new Set(entries.map((entry) => entry.row.kind))].sort(ordinal);
   const lines = [
     `## ${target.name}: shapes not written yet`,
@@ -162,6 +164,34 @@ function renderTargetRefusals(target) {
   }
 
   return lines;
+}
+
+/**
+ * Renders the shapes a target leaves out with a Warning: it is written without them.
+ *
+ * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget} target the target
+ * @returns {string[]} the lines, none for a target with no such shape
+ */
+function renderLeftOutShapes(target) {
+  const entries = target.registry
+    .filter((entry) => entry.row.isLeftOutWithWarning === true)
+    .sort((left, right) => ordinal(left.id, right.id));
+
+  return entries.length === 0
+    ? []
+    : [
+        `## ${target.name}: left out with a Warning`,
+        '',
+        `The ${target.name} target is written without these ${entries.length} shapes, and a Warning names each method left out. They never stop it.`,
+        '',
+        '| Row | Left out | Evidence |',
+        '|---|---|---|',
+        ...entries.map(
+          (entry) =>
+            `| \`${entry.id}\` | ${toCell(entry.row.userPhrase)} | ${toEvidenceLabel(entry.row.evidence)} |`,
+        ),
+        '',
+      ];
 }
 
 /**
@@ -289,13 +319,14 @@ export function renderSupportMatrix(input) {
     '',
     'Everything not listed on this page is written.',
     '',
-    "A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind.",
+    "A shape a target cannot write yet stops that target's build with `Unsupported/NotYetWritten`, naming the shape. This page lists every such shape, by target and kind, and apart from them the shapes a target only leaves out.",
     '',
     ...renderTargetTable({ ...input, targets }),
     ...renderCaveats({ ...input, targets }),
     ...renderPagination(targets),
     ...targets.flatMap((target) => [
       ...renderTargetRefusals(target),
+      ...renderLeftOutShapes(target),
       ...renderUnconfirmedForms(target),
     ]),
   ]
