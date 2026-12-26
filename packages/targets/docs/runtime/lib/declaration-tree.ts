@@ -68,6 +68,8 @@ function toNode(
     mediaType: declaration.mediaType,
     status: declaration.status,
     isOptional: declaration.optional === true,
+    isReadOnly: declaration.readOnly === true,
+    isWriteOnly: declaration.writeOnly === true,
     isNullable: declaration.nullable === true,
     isDeprecated: deprecated !== undefined && deprecated !== false,
     deprecationMessage: typeof deprecated === 'string' ? deprecated : undefined,
@@ -107,7 +109,8 @@ function toNodes(
 }
 
 /**
- * Says in words what a row's type does not: whether it is required, optional, nullable or deprecated.
+ * Says in words what a row's type does not: whether it is required, optional, nullable, sent one way only or deprecated.
+ * A read-only row is never required, as a caller does not send it.
  *
  * @param node - the row.
  * @param isInput - whether it is something a caller sends, where a required row is marked.
@@ -120,8 +123,10 @@ export function listNodeFlags(
   isVariant: boolean,
 ): string[] {
   return [
-    ...(isInput && !isVariant && !node.isOptional ? ['required'] : []),
+    ...(isInput && !isVariant && !node.isOptional && !node.isReadOnly ? ['required'] : []),
     ...(node.isOptional ? ['optional'] : []),
+    ...(node.isReadOnly ? ['read-only'] : []),
+    ...(node.isWriteOnly ? ['write-only'] : []),
     ...(node.isNullable ? ['nullable'] : []),
     ...(node.isDeprecated ? ['deprecated'] : []),
   ];

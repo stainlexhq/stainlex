@@ -57,6 +57,10 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
    * response without a body. Stainlex's own field.
    */
   mediaType?: string;
+  /** In `decls.http`, whether only the server sets it: a caller does not send it. Stainlex's own field. */
+  readOnly?: boolean;
+  /** In `decls.http`, whether only a caller sends it: no response has it. Stainlex's own field. */
+  writeOnly?: boolean;
   /** In `decls.http`, the status of a response, as the spec has it. Stainlex's own field. */
   status?: string;
 }

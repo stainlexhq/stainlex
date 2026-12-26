@@ -131,3 +131,25 @@ describe('what an HTTP page must not leave out', () => {
     expect(sdkJson.resources.things?.methods.undecided?.errorResponses).toEqual([]);
   });
 });
+
+describe('a composed model, and a field sent one way only', () => {
+  it.each([
+    [`${toPath('mix')} > (param) body`, ['a', 'd', 'object or object']],
+    [`${toPath('mix')} > (response)`, ['a', 'e', 'object or object']],
+  ])('keeps the oneOf part of a model that %s composes', (path, expected) => {
+    expect(listChildren(path)).toEqual(expected);
+    const [union = ''] = find(path).children.slice(2);
+    expect(find(union).children.map(listChildren)).toEqual([['b'], ['c']]);
+  });
+
+  it('marks what only the server sets, and what no response has', () => {
+    const user = `${toPath('user')} > (param) body > (property) user`;
+    const [id, password, name] = ['id', 'password', 'name'].map((field) =>
+      find(find(user).children.find((path) => find(path).ident === field) ?? ''),
+    );
+    expect(id).toMatchObject({ readOnly: true });
+    expect(id?.writeOnly).toBeUndefined();
+    expect(password).toMatchObject({ writeOnly: true });
+    expect([name?.readOnly, name?.writeOnly]).toEqual([undefined, undefined]);
+  });
+});

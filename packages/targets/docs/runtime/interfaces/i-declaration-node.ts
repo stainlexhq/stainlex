@@ -15,6 +15,10 @@ export interface IDeclarationNode {
   readonly status: string | undefined;
   /** Whether it may be left out. */
   readonly isOptional: boolean;
+  /** Whether only the server sets it, so a caller does not send it. */
+  readonly isReadOnly: boolean;
+  /** Whether only a caller sends it, so no response has it. */
+  readonly isWriteOnly: boolean;
   /** Whether it may be null. */
   readonly isNullable: boolean;
   /** Whether it is deprecated. */

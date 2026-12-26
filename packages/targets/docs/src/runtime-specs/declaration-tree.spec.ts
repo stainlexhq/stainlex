@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { IDocsDeclaration } from '../../runtime/interfaces/i-docs-sdk-json.js';
 import type { IDeclarationNode } from '../../runtime/interfaces/i-declaration-node.js';
-import { buildDeclarationNodes } from '../../runtime/lib/declaration-tree.js';
+import { buildDeclarationNodes, listNodeFlags } from '../../runtime/lib/declaration-tree.js';
 import { printDeclarationTree } from '../../runtime/lib/markdown-tree.js';
 
 const petModel = '(resource) pets > (model) pet';
@@ -53,6 +53,8 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
     mediaType: 'application/x-www-form-urlencoded',
     docstring: 'Not described.',
   },
+  serverSet: { ident: 'id', typeText: 'string', optional: false, readOnly: true },
+  callerSet: { ident: 'password', typeText: 'string', optional: false, writeOnly: true },
   accepted: { typeText: 'no body', status: '202' },
   cause: {
     ident: 'cause',
@@ -146,6 +148,12 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
       '- **`body`** `any` (required): Media type `application/x-www-form-urlencoded` · Not described.',
       '- `no body` (required): Status `202`',
     ]);
+  });
+
+  it('does not ask for a field only the server sets', () => {
+    const [serverSet, callerSet] = build('serverSet', 'callerSet');
+    expect(serverSet && listNodeFlags(serverSet, true, false)).toEqual(['read-only']);
+    expect(callerSet && listNodeFlags(callerSet, true, false)).toEqual(['required', 'write-only']);
   });
 
   it('names a union’s variants', () => {

@@ -23,6 +23,7 @@ import { toHttpTypeText } from '../constants/http-type-text.constant.js';
 import { unmodelledBodyTexts } from '../constants/unmodelled-body-text.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { IHttpResponseRow } from '../interfaces/i-http-response-row.js';
+import type { HttpObjectPartService } from './http-object-part.service.js';
 import type { HttpTypeDeclarationService } from './http-type-declaration.service.js';
 
 /** The places a parameter is sent in, in page order; the body follows them. */
@@ -58,8 +59,12 @@ const noBodyText = 'no body';
 export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
   /**
    * @param httpTypeDeclarationService - declares the types.
+   * @param httpObjectPartService - lists the fields of the models a body composes.
    */
-  constructor(private readonly httpTypeDeclarationService: HttpTypeDeclarationService) {}
+  constructor(
+    private readonly httpTypeDeclarationService: HttpTypeDeclarationService,
+    private readonly httpObjectPartService: HttpObjectPartService,
+  ) {}
 
   /** {@inheritDoc ISdkJsonDeclarationWriter.writeDeclarations} */
   writeDeclarations(request: ISdkJsonDeclarationRequest): readonly ISdkJsonDeclaration[] {
@@ -200,7 +205,7 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
     if (fields.length === 0 && composedModels.length === 0) {
       return unmodelled === undefined ? [] : [this.addUnmodelledBody(method, path, about, walk)];
     }
-    const composedFields = this.httpTypeDeclarationService
+    const composedFields = this.httpObjectPartService
       .listFields(
         { properties: [], composedModels, objectConstraints: method.paramsObjectConstraints },
         walk,
@@ -219,9 +224,12 @@ export class HttpDeclarationWriter implements ISdkJsonDeclarationWriter {
       },
       walk,
       () => ({
-        children: [...composedFields, ...fields].map((field) =>
-          this.httpTypeDeclarationService.addField(field, path, walk),
-        ),
+        children: [
+          ...[...composedFields, ...fields].map((field) =>
+            this.httpTypeDeclarationService.addField(field, path, walk),
+          ),
+          ...this.httpTypeDeclarationService.addComposedParts(composedModels, path, walk),
+        ],
       }),
     );
     return [path];
