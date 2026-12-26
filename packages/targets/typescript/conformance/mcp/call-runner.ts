@@ -40,9 +40,18 @@ function toErrorRun(className: string, message: string): IModeRun {
   };
 }
 
-/** Turns a tool's answer into the call's outcome. */
-function toToolRun({ content, isError = false }: IMcpToolResult): IModeRun {
-  const texts = content.flatMap(({ text }) => text ?? []);
+/** Turns a tool's answer into the call's outcome, or a fault when a part of it is not text (P1). */
+function toToolRun(tool: string, { content, isError = false }: IMcpToolResult): IModeRun {
+  const other = content.find(({ text }) => text === undefined);
+
+  if (other !== undefined) {
+    return {
+      outcome: {},
+      fault: `${tool}: the answer has a part the mcp driver cannot report: ${other.type}`,
+    };
+  }
+
+  const texts = content.map(({ text = '' }) => text);
 
   if (isError) {
     return toErrorRun('McpToolError', texts.join('\n\n'));
@@ -61,7 +70,7 @@ async function runToolCall(
   const client = await session.connect();
 
   try {
-    return toToolRun(await client.callTool(request));
+    return toToolRun(request.name, await client.callTool(request));
   } catch (error) {
     return error instanceof Error
       ? toErrorRun(error.name, error.message)
@@ -69,12 +78,21 @@ async function runToolCall(
   }
 }
 
-/** Lists the tools by name and input schema: the rest is text for a model. */
+/** Lists the tools with what a model and a client see of them. */
 async function runToolList(session: IMcpServerSession): Promise<IModeRun> {
   const { tools } = await (await session.connect()).listTools();
 
   return {
-    outcome: { result: tools.map(({ name, inputSchema }): IJsonObject => ({ name, inputSchema })) },
+    outcome: {
+      result: tools.map(
+        ({ name, description = null, annotations = null, inputSchema }): IJsonObject => ({
+          name,
+          description,
+          annotations,
+          inputSchema,
+        }),
+      ),
+    },
   };
 }
 
@@ -103,6 +121,13 @@ async function runHttpRequest(session: IMcpServerSession, call: IScenarioCall): 
       response: { status: response.status, headers: answerHeaders },
     },
   };
+}
+
+/** Whether an argument is a file, which JSON sent to a tool cannot carry. The loader refuses one deeper in a value. */
+function hasFileArgument(args: IJsonObject): boolean {
+  return Object.values(args).some(
+    (value) => typeof value === 'object' && value !== null && '$file' in value,
+  );
 }
 
 /** Runs an SDK call as code of the code tool. */
@@ -137,6 +162,10 @@ export async function runCall(
 ): Promise<IModeRun> {
   if (call.requestOptions !== undefined) {
     return { outcome: {}, fault: `${call.target}: the mcp driver passes no request options` };
+  }
+
+  if (hasFileArgument(call.args ?? {})) {
+    return { outcome: {}, fault: `${call.target}: the mcp driver passes no file arguments` };
   }
 
   switch (call.mode) {

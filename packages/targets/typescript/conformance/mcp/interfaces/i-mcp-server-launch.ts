@@ -4,4 +4,6 @@ export interface IMcpServerLaunch {
   args: string[];
   /** The server's environment. */
   environment: Record<string, string>;
+  /** Gets every line the server writes to stderr, as it is written, so that a run cut short still has them. */
+  log: string[];
 }

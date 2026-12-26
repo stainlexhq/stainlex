@@ -108,7 +108,8 @@ export const isAuthorizationFlowConfigured: boolean = ${String(mcpServer.oauthAu
   }
 
   /**
-   * Finds a server that the config leaves without a tool: it would not start (F31 acceptance 3).
+   * Finds a server whose config turns off both of its default tools (F31 acceptance 3). It would offer something only
+   * when started with `--tools=all`, for the endpoint tools.
    *
    * @param model - the SDK model.
    * @returns one Error, `MCP/NoToolsEnabled`, located at `mcp_server`; none otherwise.
@@ -124,7 +125,7 @@ export const isAuthorizationFlowConfigured: boolean = ${String(mcpServer.oauthAu
             specPointer: null,
             configKeyPath: 'targets.typescript.options.mcp_server',
             description:
-              'Both tools of the MCP server are off, so it would have nothing to offer. Set `enable_code_tool` or `enable_docs_tool` to `true`, or remove `mcp_server`.',
+              'Both tools of the MCP server are off, so it would offer neither of its default tools. Set `enable_code_tool` or `enable_docs_tool` to `true`, or remove `mcp_server`.',
             detail: 'Owner: F31, phase 3 (M9 task 763).',
           },
         ];

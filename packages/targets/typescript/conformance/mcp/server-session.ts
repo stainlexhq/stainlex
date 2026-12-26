@@ -15,8 +15,11 @@ const sdkModules: readonly string[] = ['index', 'stdio', 'streamableHttp'].map(
   (name) => `@modelcontextprotocol/sdk/client/${name}.js`,
 );
 
-/** What the server logs once it listens. The driver knows no other address, so one that is not loopback fails. */
-const listeningPattern = /Listening on (http:\/\/127\.0\.0\.1:\d+)/;
+/** What the server logs once it listens, wherever that is. */
+const listeningPattern = /Listening on /;
+
+/** The one place the driver starts it on. */
+const loopbackPattern = /Listening on (http:\/\/127\.0\.0\.1:\d+)/;
 
 /** Loads the MCP SDK that the generated server installed. */
 function loadMcpSdk(): IMcpSdk {
@@ -25,20 +28,65 @@ function loadMcpSdk(): IMcpSdk {
   return Object.assign({}, ...sdkModules.map((name) => load(name) as Partial<IMcpSdk>)) as IMcpSdk;
 }
 
-/** Collects the lines of a stream; the promise resolves with them once it has ended. */
-function collectLines(
+/** Adds the lines of a stream to the log as they come; the promise resolves once the stream has ended. */
+async function collectLines(
   stream: Readable,
+  log: string[],
   onLine: (line: string) => void = () => undefined,
-): Promise<string[]> {
-  const lines: string[] = [];
+): Promise<void> {
   const reader = createInterface({ input: stream });
 
   reader.on('line', (line) => {
-    lines.push(line);
+    log.push(line);
     onLine(line);
   });
 
-  return once(reader, 'close').then(() => lines);
+  await once(reader, 'close');
+}
+
+/**
+ * Waits until the server says where it listens.
+ *
+ * @param stderr - the server's stderr.
+ * @param log - gets its lines.
+ * @returns its address on 127.0.0.1.
+ * @throws Error with the log when the server listens anywhere else, or ends first.
+ */
+export function waitForAddress(stderr: Readable, log: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fail = (): void => {
+      reject(new Error(`the MCP server did not listen on 127.0.0.1:\n${log.join('\n')}`));
+    };
+
+    void collectLines(stderr, log, (line) => {
+      const [, address] = loopbackPattern.exec(line) ?? [];
+
+      if (address !== undefined) {
+        resolve(address);
+      } else if (listeningPattern.test(line)) {
+        fail();
+      }
+    }).then(fail);
+  });
+}
+
+/**
+ * Limits how long a run may take, so that a call that hangs ends with what the server logged.
+ *
+ * @param limitMs - the limit, in milliseconds.
+ * @param log - the server's log, read when the limit is reached.
+ * @returns a promise that only ever rejects. It does not keep the process running.
+ */
+export function failAfter(limitMs: number, log: readonly string[]): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    setTimeout(() => {
+      reject(
+        new Error(
+          `the scenario did not end within ${limitMs} ms; the MCP server's log:\n${log.join('\n')}`,
+        ),
+      );
+    }, limitMs).unref();
+  });
 }
 
 /** Creates a client that connects on the first call of the function it gives back. */
@@ -68,23 +116,24 @@ export async function openStdioSession(launch: IMcpServerLaunch): Promise<IMcpSe
     throw new Error('the MCP SDK gives no stderr of the server');
   }
 
-  const log = collectLines(transport.stderr);
+  const { log } = launch;
+  const ended = collectLines(transport.stderr, log);
   const connect = createConnector(sdk, transport);
 
   try {
     await connect();
   } catch (error) {
-    const lines = await log;
+    await ended;
 
-    throw new Error(`the MCP server did not start: ${String(error)}\n${lines.join('\n')}`);
+    throw new Error(`the MCP server did not start: ${String(error)}\n${log.join('\n')}`);
   }
 
   return {
     url: null,
     connect,
-    close: async (): Promise<string[]> => {
+    close: async (): Promise<void> => {
       await (await connect()).close();
-      return log;
+      await ended;
     },
   };
 }
@@ -103,32 +152,22 @@ export async function openHttpSession(launch: IMcpServerLaunch): Promise<IMcpSer
     windowsHide: true,
   });
   const ended = once(child, 'close');
-  const log: string[] = [];
-  const url = await new Promise<string>((resolve, reject) => {
-    void collectLines(child.stderr, (line) => {
-      log.push(line);
-      const [, address] = listeningPattern.exec(line) ?? [];
-      if (address !== undefined) {
-        resolve(address);
-      }
-    }).then(() => {
-      reject(new Error(`the MCP server did not listen on 127.0.0.1: ${log.join('\n')}`));
-    });
-  });
+  // A run that fails ends this process without closing the session.
+  process.once('exit', () => child.kill());
+  const url = await waitForAddress(child.stderr, launch.log);
   const connect = createConnector(sdk, new sdk.StreamableHTTPClientTransport(new URL(url)));
   let client: Promise<IMcpClient> | undefined;
 
   return {
     url,
     connect: (): Promise<IMcpClient> => (client = connect()),
-    close: async (): Promise<string[]> => {
+    close: async (): Promise<void> => {
       try {
         await (await client)?.close();
       } finally {
         child.kill();
         await ended;
       }
-      return log;
     },
   };
 }
