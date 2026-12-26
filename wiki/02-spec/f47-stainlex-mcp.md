@@ -1,7 +1,7 @@
 ---
 id: F47
 title: stainlex MCP server
-status: specified
+status: built
 area: platform
 phase: 3
 depends_on: [F4, F9, F20, F41, F42, F46]
@@ -18,6 +18,9 @@ natively. This feature is an **MCP server for the generator itself**: `stainlex 
 config, explain a diagnostic, look up a `stainless.yml` key, check a migration and build an SDK through the same
 pipeline the [`stainlex` CLI](f42-stainlex-cli.md) calls. It is distinct from the MCP server stainlex generates
 for an API ([F31](f31-mcp-server.md)). Added by [D130](../06-decisions/decision-log-phase-3.md) (proposed).
+
+**Status: built; sign-off pending** (2026-12-26). The [proof page](../07-implementation/phase-3/m11-stainlex-mcp-proof-v1.md) has the
+test and the run behind each acceptance criterion, and what is not proven.
 
 ## As built (amendment of 2026-12-26, M11 task 855)
 
