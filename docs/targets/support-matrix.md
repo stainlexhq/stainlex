@@ -16,7 +16,7 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
-| `cli` | preview | none | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` |
+| `cli` | preview | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
 | `docs` | preview | not applicable: no language profile | not applicable: no language profile |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
 | `openapi` | preview | not applicable: no language profile | not applicable: no language profile |
@@ -65,7 +65,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: shapes not written yet
 
-10 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+12 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `cli`: Not yet written
 
@@ -76,9 +76,11 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 | `method.unsupportedMethodType` | webhook and WebSocket methods have no command | No Stainless SDK shows this shape |
 | `target.binaryNameNotAllowed` | the binary name cannot name a Go command | A mistake in the spec or settings, not an SDK shape |
 | `target.commandNameCollision` | two commands have the same name | A mistake in the spec or settings, not an SDK shape |
+| `target.goModulePathNotAllowed` | the Go module path is not one Go allows | A mistake in the spec or settings, not an SDK shape |
 | `target.goModuleUnresolved` | the Go module path is not set | A mistake in the spec or settings, not an SDK shape |
 | `target.goSdkVersionMismatch` | the Go SDK version does not fit its module path | A mistake in the spec or settings, not an SDK shape |
 | `target.goVersionTooLow` | the Go version is too low for the modules the CLI is built on | A mistake in the spec or settings, not an SDK shape |
+| `target.homebrewTapInvalid` | the Homebrew tap is not a GitHub repository | A mistake in the spec or settings, not an SDK shape |
 
 ### `cli`: Test value
 
@@ -94,11 +96,12 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 
 ## cli: written in an unconfirmed form
 
-These 3 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
+These 4 forms are written. No Stainless SDK we have checked shows them, so a Stainless SDK may write them another way.
 
 | Row | Form |
 |---|---|
 | `U-1` | a `$client` method is a command at the root |
+| `U-12` | a parameter whose flag name is taken by another parameter, a flag of the command or a credential flag has its location before its name, as `--body-id` |
 | `U-2` | `default_format`, `default_json_get_format`, `default_error_format`, `cli.format` and `cli.filter` set defaults a flag overrides |
 | `U-3` | a streaming method prints one event per line |
 

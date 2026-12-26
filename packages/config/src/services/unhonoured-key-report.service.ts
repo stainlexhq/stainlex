@@ -228,11 +228,8 @@ export class UnhonouredKeyReportService {
    * key as its `typescript` twin, OD-53).
    */
   private isHonoured(tokens: readonly string[], documentedTokens: readonly string[]): boolean {
-    return this.rules.honouredKeys.some(
-      (keyPattern) =>
-        this.keyPathService.matches(keyPattern, tokens) ||
-        this.keyPathService.matches(keyPattern, documentedTokens),
-    );
+    const { honouredKeys } = this.rules;
+    return this.matchesAny(honouredKeys, tokens) || this.matchesAny(honouredKeys, documentedTokens);
   }
 
   /**
@@ -250,10 +247,13 @@ export class UnhonouredKeyReportService {
     );
   }
 
-  /** Tells whether a key is a container above an honoured key. */
+  /** Tells whether a key is a container above an honoured key, and not one that is reported all the same. */
   private isAboveHonouredKey(documentedTokens: readonly string[]): boolean {
-    return this.rules.honouredKeys.some((keyPattern) =>
-      this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+    return (
+      !this.matchesAny(this.rules.partlyHonouredKeys, documentedTokens) &&
+      this.rules.honouredKeys.some((keyPattern) =>
+        this.keyPathService.isAncestorOf(keyPattern, documentedTokens),
+      )
     );
   }
 

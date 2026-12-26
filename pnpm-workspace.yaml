@@ -57,3 +57,7 @@ allowBuilds:
 # injection on Windows); it reaches the shipped CLI through execa. Drop an entry once every parent requires the fix.
 overrides:
   cross-spawn: 7.1.0
+  # The docs target type-checks its runtime against the Astro and Starlight a generated site installs, so they resolve
+  # as `docsSiteDependencies` pins them there: this `@astrojs/mdx`, and no native image library.
+  '@astrojs/mdx': 8.1.6
+  'astro>sharp': '-'

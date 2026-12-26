@@ -218,9 +218,9 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-scaffold m11-stainlex-mcp
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton cli-skeleton m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option
+            files: m4-python-skeleton m4-go-skeleton cli-conformance m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option
           - name: go-checks
             files: m5-go-checks
             timeoutMinutes: 90
@@ -237,7 +237,8 @@ jobs:
       # `f34-acceptance-5` (in the `rest` shard) runs `bash scripts/bootstrap` with pnpm offline in a fresh
       # clone of the generated SDK. Offline, pnpm reads its registry metadata cache as well as the store,
       # so `tools/seed-sdk-store.mjs` installs the readme fixture's SDK once, online, into a store and
-      # cache directory that CI caches. The same two variables point the e2e step at them. They are set
+      # cache directory that CI caches. `tools/seed-mcp-package.mjs` does the same for `mcp-package`, which also
+      # needs npm's and Yarn's caches. The same two variables point the e2e step at them. They are set
       # on these steps only: the workspace install above keeps pnpm's default store (and its cache).
       - name: Restore the SDK seed cache
         if: matrix.shard.name == 'rest'
@@ -245,12 +246,13 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/sdk-seed
-          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts', 'tools/seeds/mcp-server-pnpm-lock.yaml', 'packages/targets/docs/src/constants/docs-site-dependencies.constant.ts', 'tools/seeds/docs-site-pnpm-lock.yaml') }}
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts', 'tools/seeds/mcp-server-pnpm-lock.yaml', 'tools/seed-mcp-package.mjs', 'packages/targets/docs/src/constants/docs-site-dependencies.constant.ts', 'tools/seeds/docs-site-pnpm-lock.yaml') }}
       - name: Seed the pnpm store
         if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           node tools/seed-sdk-store.mjs
+          node tools/seed-mcp-package.mjs
           node tools/seed-docs-site-cache.mjs
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store

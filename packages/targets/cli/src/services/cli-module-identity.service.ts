@@ -1,14 +1,15 @@
 import type { ICliTargetModel, ISdkModel } from '@stainlex/sdk-model';
-import type { ModulePathService } from '@stainlex/target-go/naming';
+import { defaultGoLanguageVersion, type ModulePathService } from '@stainlex/target-go/naming';
 import {
   goTarget,
   type IDependencyRelease,
   initialSdkVersion,
   TargetConfigurationException,
+  toVersionedGoModulePath,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
-import { minimumCliGoVersion } from '../constants/cli-go-version.constant.js';
+import { toDefaultCliGoVersion } from '../constants/cli-go-version.constant.js';
 import {
   describeVersionsOfPath,
   isVersionOfPath,
@@ -19,15 +20,6 @@ import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js'
 
 /** The host of a module path derived from a repository. */
 const repositoryHost = 'github.com';
-
-/** The major version of a Go or npm version: `4` of `v4.46.0` or `4.46.0`. */
-const majorVersionPattern = /^v?(\d+)\./u;
-
-/** A module path that already ends in its major version. */
-const majorSuffixPattern = /\/v\d+$/u;
-
-/** The first major version whose module path carries it (go.dev/ref/mod#major-version-suffixes). */
-const firstSuffixedMajor = 2;
 
 /**
  * Resolves the Go module a CLI is written as, and the Go SDK it requires (F30, M10 task 795; design
@@ -61,11 +53,11 @@ export class CliModuleIdentityService {
     }
     const { goModulePathOverride, repositorySlug } = cliTargetModel;
     if (goModulePathOverride !== undefined) {
-      return this.appendMajorSuffix(goModulePathOverride, cliVersion);
+      return toVersionedGoModulePath(goModulePathOverride, cliVersion);
     }
     return repositorySlug === null
       ? null
-      : this.appendMajorSuffix(`${repositoryHost}/${repositorySlug}`, cliVersion);
+      : toVersionedGoModulePath(`${repositoryHost}/${repositorySlug}`, cliVersion);
   }
 
   /**
@@ -88,7 +80,7 @@ export class CliModuleIdentityService {
    * @param model - the SDK model.
    * @param dependencyReleases - what the Go SDK has released: empty in `build` (ruling R35), filled at
    *   release by M10 task 833.
-   * @param cliVersion - the CLI's own version; the initial one in `build`.
+   * @param cliVersion - the CLI's own version: its last release's (`releasedVersion`), else the initial one.
    * @returns the identity. The SDK's version is `go_sdk_version`, else its release, else the first one
    *   its module path allows (UNCONFIRMED, U-8).
    * @throws TargetConfigurationException (`CLI/GoSdkVersionMismatch`) when that version contradicts the
@@ -99,7 +91,7 @@ export class CliModuleIdentityService {
   resolveIdentity(
     model: ISdkModel,
     dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
-    cliVersion: string = initialSdkVersion,
+    cliVersion: string = this.resolveOwnVersion(model),
   ): ICliModuleIdentity {
     const { cliTarget: cliTargetModel, goTarget: goTargetModel } = model;
     const modulePath = this.resolveModulePath(cliTargetModel, cliVersion);
@@ -125,16 +117,30 @@ export class CliModuleIdentityService {
       sdkModulePath,
       sdkPackageName,
       sdkVersion: this.resolveSdkVersion(cliTargetModel, dependencyReleases, sdkModulePath),
-      goVersion: cliTargetModel.goLanguageVersion ?? minimumCliGoVersion,
+      goVersion: this.resolveGoVersion(model),
     };
   }
 
-  /** Adds `/vN` from major version 2 to a path that has none. */
-  private appendMajorSuffix(path: string, cliVersion: string): string {
-    const major = Number(majorVersionPattern.exec(cliVersion)?.[1] ?? 0);
-    return major < firstSuffixedMajor || majorSuffixPattern.test(path)
-      ? path
-      : `${path}/v${String(major)}`;
+  /** The CLI's own version: its last release's, else every new SDK's first one. */
+  private resolveOwnVersion({ cliTarget: cliTargetModel }: ISdkModel): string {
+    return cliTargetModel?.releasedVersion ?? initialSdkVersion;
+  }
+
+  /** The CLI's `go` directive: `go_language_version`, else the later of what its modules and the Go SDK need. */
+  private resolveGoVersion(model: ISdkModel): string {
+    return (
+      model.cliTarget?.goLanguageVersion ?? toDefaultCliGoVersion(this.resolveSdkGoVersion(model))
+    );
+  }
+
+  /**
+   * Resolves the Go version the Go SDK declares.
+   *
+   * @param model - the SDK model.
+   * @returns its `go` directive.
+   */
+  resolveSdkGoVersion({ goTarget: goTargetModel }: ISdkModel): string {
+    return goTargetModel?.goLanguageVersion ?? defaultGoLanguageVersion;
   }
 
   /**
@@ -176,11 +182,13 @@ export class CliModuleIdentityService {
     }
   }
 
-  /** The key the Go SDK's module path comes from, in the order `resolveSdkModulePath` reads them. */
-  private findSdkPathKey({
-    cliTarget: cliTargetModel,
-    goTarget: goTargetModel,
-  }: ISdkModel): string {
+  /**
+   * Finds the key the Go SDK's module path comes from, in the order `resolveSdkModulePath` reads them.
+   *
+   * @param model - the SDK model.
+   * @returns the key's path.
+   */
+  findSdkPathKey({ cliTarget: cliTargetModel, goTarget: goTargetModel }: ISdkModel): string {
     if (cliTargetModel?.goSdkPackage !== undefined) {
       return 'targets.cli.options.go_sdk_package';
     }

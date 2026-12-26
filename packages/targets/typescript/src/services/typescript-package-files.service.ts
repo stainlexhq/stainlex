@@ -16,7 +16,10 @@ import {
   snippetCheckTsconfig,
   snippetCheckTsconfigFileName,
 } from '../constants/snippet-check-tsconfig.constant.js';
-import { sdkBuildAllScript, sdkBuildScript } from '../constants/sdk-build-script.constant.js';
+import {
+  resolveSdkBuildAllScript,
+  sdkBuildScript,
+} from '../constants/sdk-build-script.constant.js';
 import {
   buildBootstrapScript,
   buildCiWorkflow,
@@ -27,7 +30,7 @@ import { sdkCompilerOptions } from '../constants/sdk-compiler-options.constant.j
 import { sdkDevDependencies } from '../constants/sdk-dev-dependencies.constant.js';
 import { sdkJestConfig, sdkJestPresetExpansion } from '../constants/sdk-jest-config.constant.js';
 import { sdkMockScript } from '../constants/sdk-mock-script.constant.js';
-import { sdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
+import { resolveSdkPnpmWorkspace } from '../constants/sdk-pnpm-workspace.constant.js';
 import { sdkPostprocessScript } from '../constants/sdk-postprocess-script.constant.js';
 import { sdkTestScript } from '../constants/sdk-test-script.constant.js';
 import {
@@ -119,9 +122,11 @@ export class TypeScriptPackageFilesService {
   build(model: ISdkModel, sourcePaths: readonly string[]): readonly IOutputFile[] {
     const packageName = requirePackageName(model, typescriptTarget);
     const { packageManager } = model.client;
+    const mcpServer = model.typescriptTarget?.mcpServer ?? null;
+    const hasPackages = mcpServer !== null;
     const files = [
       { path: '.github/workflows/ci.yml', content: buildCiWorkflow(packageManager) },
-      { path: 'jest.config.ts', content: this.buildJestConfig(packageName) },
+      { path: 'jest.config.ts', content: this.buildJestConfig(packageName, hasPackages) },
       {
         path: 'package.json',
         content: this.buildPackageJson(
@@ -131,11 +136,11 @@ export class TypeScriptPackageFilesService {
         ),
       },
       ...(packageManager === PackageManager.pnpm
-        ? [{ path: 'pnpm-workspace.yaml', content: sdkPnpmWorkspace }]
+        ? [{ path: 'pnpm-workspace.yaml', content: resolveSdkPnpmWorkspace(mcpServer) }]
         : []),
-      { path: 'scripts/bootstrap', content: buildBootstrapScript(packageManager) },
+      { path: 'scripts/bootstrap', content: buildBootstrapScript(packageManager, hasPackages) },
       { path: 'scripts/build', content: sdkBuildScript },
-      { path: 'scripts/build-all', content: sdkBuildAllScript },
+      { path: 'scripts/build-all', content: resolveSdkBuildAllScript(hasPackages) },
       { path: 'scripts/format', content: buildFormatScript(packageManager) },
       { path: 'scripts/lint', content: buildLintScript(packageManager) },
       { path: 'scripts/mock', content: sdkMockScript },
@@ -434,11 +439,14 @@ export class TypeScriptPackageFilesService {
    * package by name.
    *
    * @param packageName - the npm package name.
+   * @param hasPackages - whether the SDK has packages beside it, which are not Jest's: a built server holds two
+   *   `package.json` files of one name, and Jest warns of that on every run.
    */
-  private buildJestConfig(packageName: string): string {
+  private buildJestConfig(packageName: string, hasPackages: boolean): string {
     const moduleNameMapperLines = Object.entries(this.buildModuleNameMapper(packageName)).map(
       ([pattern, replacement]) => `    ${toQuoted(pattern)}: ${toQuoted(replacement)},`,
     );
+    const packagePaths = hasPackages ? ['<rootDir>/packages/'] : [];
     return `import type { JestConfigWithTsJest } from 'ts-jest';
 
 const config: JestConfigWithTsJest = {
@@ -447,7 +455,7 @@ const config: JestConfigWithTsJest = {
   moduleNameMapper: {
 ${moduleNameMapperLines.join('\n')}
   },
-  modulePathIgnorePatterns: ${toQuotedList(sdkJestConfig.modulePathIgnorePatterns)},
+  modulePathIgnorePatterns: ${toQuotedList([...sdkJestConfig.modulePathIgnorePatterns, ...packagePaths])},
   testPathIgnorePatterns: ${toQuotedList(sdkJestConfig.testPathIgnorePatterns)},
 };
 

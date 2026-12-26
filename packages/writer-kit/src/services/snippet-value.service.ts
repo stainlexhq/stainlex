@@ -13,6 +13,7 @@ import {
 
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { ILocatedResourceMethod } from '../interfaces/i-located-resource-method.js';
+import type { SnippetField } from '../interfaces/i-snippet-value-source.js';
 import type { ITestOmittedValue } from '../interfaces/i-test-omitted-value.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 import type { ITestValueContext } from '../interfaces/i-test-value-context.js';
@@ -173,7 +174,7 @@ export class SnippetValueService {
    * @returns the entries, or the cause that blocks the parameter.
    */
   deriveEntries(
-    parameter: IParameterModel,
+    parameter: SnippetField,
     methodContext: ITestValueContext,
     isSpread: boolean,
   ): ITestValueEntry[] | ITestOmittedValue {
@@ -226,7 +227,7 @@ export class SnippetValueService {
 
   /** Derives and prunes a parameter's value: a query value through `deriveQueryValue` (T15). */
   private deriveOutcome(
-    parameter: IParameterModel,
+    parameter: SnippetField,
     context: ITestValueContext,
   ): ITestValueOutcome<TestValue | null> {
     const { type, name, example } = parameter;

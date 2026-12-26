@@ -8,6 +8,8 @@ import {
   listSelectableEnvironments,
   toClientFlagType,
 } from '../constants/cli-client-flag.constant.js';
+import { commandHelperLines } from '../constants/cli-command-helper.constant.js';
+import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields, toImportLines } from '../constants/cli-go-source.constant.js';
 import {
   completionCommandLines,
@@ -27,8 +29,8 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
  * appendix A.4 to A.8).
  *
  * @remarks
- * - The file needs these names of the fixed runtime: `OutputFormats` and `ValidateBaseURL` in
- *   package `cmd` (task 799), `Credentials` in `internal/debugmiddleware` (task 797), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
+ * - The file needs these names of the fixed runtime: `DisplayOptions`, `OutputFormats` and
+ *   `ValidateBaseURL` in package `cmd` (task 799), `Credentials` in `internal/debugmiddleware` (task 797), and `Complete` and `PrintScript` in `internal/autocomplete` (task 801).
  * - `credentials` is the one list of the names credentials travel under: `main.go` redacts its messages by
  *   it, and task 798 hands the same variable to the debug middleware (ruling R45).
  * - The root command is built in `init`, so `generateManpages` can read it without an initialisation
@@ -91,6 +93,8 @@ export class CliRootCommandService {
       '}',
       '',
       ...formatValidatorLines,
+      '',
+      ...commandHelperLines,
       '',
       ...redactionLines,
       '',
@@ -168,7 +172,7 @@ export class CliRootCommandService {
     return this.buildFlag(
       toClientFlagType(option),
       flagName,
-      description ?? `The client option ${name}`,
+      toHelpText(description ?? `The client option ${name}`),
       environmentVariable === null
         ? []
         : [`Sources: cli.EnvVars(${toGoStringLiteral(environmentVariable)}),`],

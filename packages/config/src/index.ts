@@ -26,6 +26,7 @@ export {
   resolveRepositorySlug,
 } from './constants/target-repository.constant.js';
 export { headerNamePattern, languageNames } from './constants/schema-fragments.constant.js';
+export { partlyHonouredKeys } from './constants/partly-honoured-keys.constant.js';
 export { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';

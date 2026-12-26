@@ -127,6 +127,7 @@ function buildParameter(
     paginationPurpose: null,
     deprecation: null,
     excludedTargets: [],
+    cliDataAliases: [],
   };
 }
 
@@ -175,6 +176,7 @@ function buildMethod(
     responseMediaTypes: [],
     paramsComposedModels: [],
     bodyModelName: null,
+    isBodyClosed: false,
     unconfiguredEventStream: null,
     paramsObjectConstraints: null,
     pagination: null,

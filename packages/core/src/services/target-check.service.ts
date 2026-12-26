@@ -10,6 +10,7 @@ import { ArtefactKind, isSdkTargetWriter, TargetCheckStep } from '@stainlex/writ
 import { checkEnvironmentToolchains } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
+import type { ICheckRun } from '../interfaces/i-check-run.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
@@ -133,7 +134,8 @@ export class TargetCheckService {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
       const workingDirectory = configFiles.length === 0 ? sdkPath : configDirectory;
-      const isPassed = await this.runChecks(request, workingDirectory, checkEnvironment, collector);
+      const run = { workingDirectory, checkEnvironment, checkPaths: { sdkPath, configDirectory } };
+      const isPassed = await this.runChecks(request, run, collector);
       if (isPassed && isSdkTargetWriter(writer)) {
         await this.parts.snippetCheckService.check(
           {
@@ -158,8 +160,7 @@ export class TargetCheckService {
    * unless the tests are skipped.
    *
    * @param request - the target, its README and whether the test step is skipped.
-   * @param workingDirectory - where the check commands run.
-   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param run - where the check commands run, and with what.
    * @param collector - receives a failed step's diagnostic and each failing README block's.
    * @returns `true` when every step that ran passed.
    * @remarks
@@ -169,8 +170,7 @@ export class TargetCheckService {
    */
   private async runChecks(
     request: ITargetCheckRequest,
-    workingDirectory: string,
-    checkEnvironment: ICheckEnvironment | undefined,
+    run: ICheckRun,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { writer } = request.selectedTarget;
@@ -178,7 +178,7 @@ export class TargetCheckService {
     const readmeCheckCommand = isSdkTargetWriter(writer) ? writer.readmeCheckCommand : null;
     const { checkCommandRunnerService } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
-      { target, step: TargetCheckStep.lint, workingDirectory, environment: {}, checkEnvironment },
+      { target, step: TargetCheckStep.lint, environment: {}, ...run },
       collector,
     );
     if (!lintPassed) {
@@ -193,21 +193,20 @@ export class TargetCheckService {
           target,
           model: request.model,
           readmeContent,
-          workingDirectory,
+          workingDirectory: run.workingDirectory,
           command: readmeCheckCommand,
         },
         collector,
       );
     }
-    return this.runTestStep(request, workingDirectory, checkEnvironment, collector);
+    return this.runTestStep(request, run, collector);
   }
 
   /**
    * Runs the test step, against a mock server on the SDK's mock spec when the target writes one.
    *
    * @param request - the target, its writer and whether the test step is skipped.
-   * @param workingDirectory - where the test command runs.
-   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param run - where the test command runs, and with what.
    * @param collector - receives the failed step's diagnostic.
    * @returns `true` when the step is skipped, declares no command, or passes.
    * @remarks
@@ -216,8 +215,7 @@ export class TargetCheckService {
    */
   private async runTestStep(
     request: ITargetCheckRequest,
-    workingDirectory: string,
-    checkEnvironment: ICheckEnvironment | undefined,
+    run: ICheckRun,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { writer } = request.selectedTarget;
@@ -228,8 +226,7 @@ export class TargetCheckService {
     const testStep = {
       target: writer.target,
       step: TargetCheckStep.test,
-      workingDirectory,
-      checkEnvironment,
+      ...run,
     };
     const isMockSpecWritten =
       isSdkTargetWriter(writer) &&

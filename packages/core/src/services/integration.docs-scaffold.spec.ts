@@ -96,7 +96,7 @@ describe('build --integrate with a target that scaffolds a site', () => {
     vi.spyOn(IntegratedTreeCheckService.prototype, 'bindModel').mockReturnValue({
       check: () => Promise.resolve(notTypeCheckedOutcome),
     });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(configPath, `${readFileSync(configPath, 'utf8')}# build ${String(build)}\n`);
     const core = createStainlexCore({
       clock: { now: () => new Date(0) },
@@ -124,7 +124,7 @@ describe('build --integrate with a target that scaffolds a site', () => {
     build = 0;
     workspace = join(mkdtempSync(join(tmpdir(), 'stainlex-integrate-scaffold-')), 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       readFileSync(configPath, 'utf8').replace(

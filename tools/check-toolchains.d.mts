@@ -15,7 +15,7 @@ export const pinnedGoVersion: string;
 export function describeWrongGo(version: string, localVersion: string): string;
 
 /** The probes of this machine: core's `ToolchainService`, uv, `go env` and the seeded module cache. */
-export function createMachineProbes(): IToolchainProbes;
+export function createMachineProbes(checkoutDirectory?: string): IToolchainProbes;
 
 /** Words a missing pinned version as a `Toolchain/NotFound` line. */
 export function describeMissingVersion(tool: string, installHint: string): string;

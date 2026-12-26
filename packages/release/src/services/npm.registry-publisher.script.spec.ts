@@ -130,7 +130,7 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(calls).toEqual([]);
   });
 
-  it('publishes the root package, then the MCP server package from its own directory (task 725)', () => {
+  it('publishes the root package, then the MCP server package from its staged folder (task 725)', () => {
     const multiPackageModel: ISdkModel = {
       ...model,
       targetPackages: [
@@ -150,7 +150,7 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
         .find(({ path }) => path === 'bin/publish-npm')?.content ?? '';
     const scratch = createScratchSdk(multiScript, '1.0.0');
     scratchDirectories.push(scratch);
-    const mcpDirectory = join(scratch, 'sdk/packages/mcp-server');
+    const mcpDirectory = join(scratch, 'sdk/packages/mcp-server/publish');
     mkdirSync(mcpDirectory, { recursive: true });
     writeFileSync(
       join(mcpDirectory, 'package.json'),

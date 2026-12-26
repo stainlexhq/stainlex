@@ -20,7 +20,7 @@ describe('printReferencePage', () => {
   it('prints a method page as Markdown with its snippets', () => {
     expect(print('/api/python/resources/pets/methods/create')).toBe(
       [
-        '# create (Python)',
+        '# pets: create (Python)',
         '',
         '`GET /pets`',
         '',

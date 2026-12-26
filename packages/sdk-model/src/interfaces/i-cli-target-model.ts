@@ -1,6 +1,7 @@
 import type { CliOutputFormat } from '../enums/cli-output-format.enum.js';
 
 import type { ICliGoSdkDependencyModel } from './i-cli-go-sdk-dependency-model.js';
+import type { ICliPublishingModel } from './i-cli-publishing-model.js';
 import type { IConfiguredTargetModel } from './i-configured-target-model.js';
 
 /**
@@ -32,6 +33,15 @@ export interface ICliTargetModel extends IConfiguredTargetModel, ICliGoSdkDepend
   isProductionRepoDerived: boolean;
   /** The repository `productionRepo` names, without its `#branch`, or `null` (R44, R56). */
   repositorySlug: string | null;
+  /**
+   * The version the CLI released last, from its own repository (M10 task 833); absent outside `build --integrate` and before
+   * the first release. From major version 2 it is part of the CLI's module path (ruling R42).
+   */
+  releasedVersion?: string;
+  /** How the CLI is published, or `null` under `codeflow.publish_packages: false` (M10 task 820). */
+  publish: ICliPublishingModel | null;
+  /** `publish.homebrew.tap_repo`, or `null` when the CLI is not published to Homebrew. */
+  homebrewTapRepo: string | null;
   /** `default_format`, or absent. */
   defaultFormat?: CliOutputFormat;
   /** `default_json_get_format`, or absent. */

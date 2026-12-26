@@ -8,8 +8,10 @@ import {
 
 import { cliOutputFormatByName } from '../constants/cli-output-format.constant.js';
 import type { CliOutputFormat } from '../enums/cli-output-format.enum.js';
+import type { ICliPublishingModel } from '../interfaces/i-cli-publishing-model.js';
 import type { ICliTargetModel } from '../interfaces/i-cli-target-model.js';
 import type { IGoTargetModel } from '../interfaces/i-go-target-model.js';
+import { CliPublishingModelService } from './cli-publishing-model.service.js';
 
 /** The target name of the CLI. */
 const cliTarget = 'cli';
@@ -50,6 +52,11 @@ export class CliTargetModelService {
     }
     const repository = this.resolveRepository(cli, config, goTarget);
     const options = cli.options ?? {};
+    const publish = new CliPublishingModelService().buildPublishing(
+      cli,
+      config,
+      repository.repositorySlug,
+    );
     return {
       target: cliTarget,
       edition,
@@ -63,10 +70,20 @@ export class CliTargetModelService {
       goSdkVersion: options.go_sdk_version,
       goModulePathOverride: options.go_module_path_override,
       goLanguageVersion: options.go_language_version,
+      publish,
+      homebrewTapRepo: this.readHomebrewTap(cli, publish),
       defaultFormat: this.toFormat(cli.default_format),
       defaultJsonGetFormat: this.toFormat(cli.default_json_get_format),
       defaultErrorFormat: this.toFormat(cli.default_error_format),
     };
+  }
+
+  /** The Homebrew tap the CLI is published to, or `null` when it is published nowhere. */
+  private readHomebrewTap(
+    { publish }: ICliTargetConfig,
+    publishing: ICliPublishingModel | null,
+  ): string | null {
+    return publishing === null ? null : (publish?.homebrew?.tap_repo ?? null);
   }
 
   /**

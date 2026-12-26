@@ -12,7 +12,7 @@ const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url)
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
 
 /**
- * Reads the third-party import paths of every Go file under the CLI runtime: an import whose first
+ * Reads the third-party import paths of every Go file of the CLI runtime that ships: an import whose first
  * element has a dot (a module host), other than the runtime's own module placeholder.
  *
  * @returns the import paths, each once, sorted; none before the runtime directory exists.
@@ -22,7 +22,7 @@ function readRuntimeImports(): string[] {
     return [];
   }
   const goFiles = readdirSync(runtimeDirectory, { recursive: true, withFileTypes: true }).filter(
-    (entry) => entry.isFile() && entry.name.endsWith('.go'),
+    (entry) => entry.isFile() && entry.name.endsWith('.go') && !entry.name.endsWith('_test.go'),
   );
   const imports = new Set<string>();
   for (const entry of goFiles) {
@@ -48,6 +48,12 @@ describe('cliModuleRequirements', () => {
       );
       expect(owner, `${importPath} has a direct requirement`).toBeDefined();
     }
+  });
+
+  it('requires no library that questions the terminal when a program starts (R55)', () => {
+    expect(
+      cliModuleRequirements.filter(({ path }) => /bubble|lipgloss|termenv/u.test(path)),
+    ).toEqual([]);
   });
 
   it('seeds every requirement in the offline module cache', () => {

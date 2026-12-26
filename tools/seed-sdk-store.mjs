@@ -45,9 +45,23 @@ export const seedCacheKeyInputs = [
   'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts',
   'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts',
   'tools/seeds/mcp-server-pnpm-lock.yaml',
+  // It fills the caches of npm and Yarn beside the store, in the same cache entry.
+  'tools/seed-mcp-package.mjs',
   // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
   ...docsSiteSeedCacheKeyInputs,
 ];
+
+/**
+ * Makes every caret range of a dependency list exact.
+ *
+ * @param {Readonly<Record<string, string>>} dependencies - the list, name to range.
+ * @returns {Record<string, string>} the list, name to version.
+ */
+function pinRanges(dependencies) {
+  return Object.fromEntries(
+    Object.entries(dependencies).map(([name, range]) => [name, range.replace(/^\^/u, '')]),
+  );
+}
 
 /**
  * Plans the seed without running it: where each step runs and what it runs.
@@ -89,12 +103,8 @@ export function planSeed(repositoryRoot, scratchRoot) {
         name: 'acme-mcp-server',
         version: '0.0.0',
         private: true,
-        dependencies: Object.fromEntries(
-          Object.entries(mcpServerDependencies.server).map(([name, range]) => [
-            name,
-            range.replace(/^\^/u, ''),
-          ]),
-        ),
+        dependencies: pinRanges(mcpServerDependencies.server),
+        devDependencies: pinRanges(mcpServerDependencies.serverDevelopment),
       },
       null,
       2,

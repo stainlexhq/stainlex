@@ -299,9 +299,12 @@ describe('diagnosticCatalogue', () => {
   it.each([
     ['CLI/CommandNameCollision', DiagnosticSeverity.error],
     ['CLI/GoModuleUnresolved', DiagnosticSeverity.error],
+    ['CLI/GoModulePathNotAllowed', DiagnosticSeverity.error],
     ['CLI/BinaryNameNotAllowed', DiagnosticSeverity.error],
     ['CLI/GoSdkVersionMismatch', DiagnosticSeverity.error],
     ['CLI/GoVersionTooLow', DiagnosticSeverity.error],
+    ['CLI/HomebrewTapInvalid', DiagnosticSeverity.error],
+    ['CLI/HomebrewNotSigned', DiagnosticSeverity.note],
     ['CLI/DerivedName', DiagnosticSeverity.note],
   ])('catalogues %s at %s, owner F30 (M10 task 793)', (code, severity) => {
     expect(definitionsWithoutMeanings).toContainEqual({

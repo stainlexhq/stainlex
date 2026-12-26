@@ -3,13 +3,14 @@ import { targetDependencies, typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
   GoRegistryPublisher,
+  GoreleaserRegistryPublisher,
   NpmRegistryPublisher,
   PypiRegistryPublisher,
   ReleaseDoctorService,
 } from '@stainlex/release';
 import { createSdkJsonModule } from '@stainlex/sdk-json';
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createCliModule } from '@stainlex/target-cli';
+import { cliTarget, createCliModule } from '@stainlex/target-cli';
 import { createDocsModule } from '@stainlex/target-docs';
 import { createGoModule, goTarget } from '@stainlex/target-go';
 import { createOpenApiModule } from '@stainlex/target-openapi';
@@ -226,12 +227,14 @@ function createTargetBuildService(
 /**
  * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
  *
- * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580) and Go (581, tag-only: it writes no file).
+ * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580), Go (581, tag-only: it writes no file) and
+ *   GoReleaser for the CLI (M10 task 820).
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
   return [
     { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
     { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
     { target: goTarget, registryPublisher: new GoRegistryPublisher() },
+    { target: cliTarget, registryPublisher: new GoreleaserRegistryPublisher() },
   ];
 }

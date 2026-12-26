@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/goccy/go-yaml"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v3"
@@ -33,21 +32,55 @@ func runCommand(t *testing.T, flags []cli.Flag, args ...string) *cli.Command {
 func TestScalarValues(t *testing.T) {
 	text := &Flag[string]{Name: "text"}
 	count := &Flag[int64]{Name: "count"}
-	ratio := &Flag[float64]{Name: "ratio"}
+	ratio := &Flag[NumberValue]{Name: "ratio"}
 	enabled := &Flag[bool]{Name: "enabled"}
 	runCommand(t, []cli.Flag{text, count, ratio, enabled},
 		"--text", "{not yaml", "--count", "0x10", "--ratio", "2.5", "--enabled")
 
 	assert.Equal(t, "{not yaml", text.Get())
 	assert.Equal(t, int64(16), count.Get())
-	assert.Equal(t, 2.5, ratio.Get())
+	assert.Equal(t, NumberValue("2.5"), ratio.Get())
 	assert.Equal(t, true, enabled.Get())
 }
 
 func TestScalarParseErrors(t *testing.T) {
 	assert.Error(t, (&Flag[int64]{Name: "count"}).Set("count", "ten"))
-	assert.Error(t, (&Flag[float64]{Name: "ratio"}).Set("ratio", "half"))
 	assert.Error(t, (&Flag[bool]{Name: "enabled"}).Set("enabled", "maybe"))
+}
+
+func TestANumberKeepsTheTextItIsTypedAs(t *testing.T) {
+	for _, text := range []string{"0", "-0", "1.50", "123456789012345678", "0.1234567890123456789", "1e5", "-2.5E-3"} {
+		number := &Flag[NumberValue]{Name: "n"}
+		require.NoError(t, number.Set("n", text), text)
+		assert.Equal(t, NumberValue(text), number.Get())
+
+		nullable := &Flag[*NumberValue]{Name: "n"}
+		require.NoError(t, nullable.Set("n", text), text)
+		assert.Equal(t, Ptr(NumberValue(text)), nullable.Get())
+
+		list := &Flag[[]NumberValue]{Name: "n"}
+		require.NoError(t, list.Set("n", text), text)
+		assert.Equal(t, []NumberValue{NumberValue(text)}, list.Get())
+	}
+}
+
+func TestTextThatIsNoJSONNumberIsRefused(t *testing.T) {
+	for _, text := range []string{"half", "", " 1", "1 ", "+1", ".5", "5.", "007", "0x10", "1_000", "NaN", "Inf", "1e", "1,5"} {
+		assert.ErrorContains(t, (&Flag[NumberValue]{Name: "n"}).Set("n", text), "not a number", text)
+		assert.ErrorContains(t, (&Flag[*NumberValue]{Name: "n"}).Set("n", text), "not a number", text)
+		assert.ErrorContains(t, (&Flag[float64]{Name: "n"}).Set("n", text), "not a number", text)
+	}
+}
+
+func TestANumberOfAPathIsRefusedRatherThanRounded(t *testing.T) {
+	for text, want := range map[string]float64{"2.50": 2.5, "-1e3": -1000, "0.1": 0.1, "0.0": 0, "100": 100} {
+		number := &Flag[float64]{Name: "n"}
+		require.NoError(t, number.Set("n", text), text)
+		assert.Equal(t, want, number.Get())
+	}
+	for _, text := range []string{"123456789012345678", "0.1234567890123456789", "1e400", "1e-400"} {
+		assert.ErrorContains(t, (&Flag[float64]{Name: "n"}).Set("n", text), "digits", text)
+	}
 }
 
 func TestNullableValues(t *testing.T) {
@@ -165,7 +198,7 @@ func TestTypeNames(t *testing.T) {
 	assert.Equal(t, "string", (&Flag[string]{}).TypeName())
 	assert.Equal(t, "string", (&Flag[*string]{}).TypeName())
 	assert.Equal(t, "int", (&Flag[[]int64]{}).TypeName())
-	assert.Equal(t, "float", (&Flag[float64]{}).TypeName())
+	assert.Equal(t, "float", (&Flag[NumberValue]{}).TypeName())
 	assert.Equal(t, "boolean", (&Flag[*bool]{}).TypeName())
 	assert.Equal(t, "datetime", (&Flag[DateTimeValue]{}).TypeName())
 	assert.Equal(t, "date", (&Flag[[]DateValue]{}).TypeName())
@@ -539,7 +572,7 @@ func TestAListOnTheCommandLineWinsOverTheWholePipedList(t *testing.T) {
 func pipe(t *testing.T, piped string, flags ...cli.Flag) error {
 	t.Helper()
 	var data map[string]any
-	require.NoError(t, yaml.Unmarshal([]byte(piped), &data))
+	require.NoError(t, DecodeYAML([]byte(piped), &data))
 	return ApplyStdinDataToFlags(runCommand(t, flags), data)
 }
 
@@ -564,7 +597,7 @@ func TestQuotesInPipedYAMLDecideTheType(t *testing.T) {
 	word, null := &Flag[*string]{Name: "word", QueryPath: "word"}, &Flag[*string]{Name: "null", QueryPath: "none"}
 	require.NoError(t, pipe(t, `{quoted: "1.5", bare: 1.5, word: "null", none: null}`, quoted, bare, word, null))
 	assert.Equal(t, "1.5", quoted.Get())
-	assert.Equal(t, 1.5, bare.Get())
+	assert.Equal(t, NumberValue("1.5"), bare.Get())
 	assert.Equal(t, Ptr("null"), word.Get())
 	assert.True(t, null.IsSet())
 	assert.Nil(t, null.Get())
@@ -586,9 +619,15 @@ func TestPipedConversionsThatLoseNothing(t *testing.T) {
 	}{
 		{&Flag[float64]{Name: "v", QueryPath: "v"}, uint64(3), 3.0},
 		{&Flag[float64]{Name: "v", QueryPath: "v"}, int64(-3), -3.0},
-		{&Flag[*float64]{Name: "v", QueryPath: "v"}, uint64(3), Ptr(3.0)},
-		{&Flag[float64]{Name: "v", QueryPath: "v"}, math.Inf(1), math.Inf(1)},
+		{&Flag[NumberValue]{Name: "v", QueryPath: "v"}, uint64(18446744073709551615), NumberValue("18446744073709551615")},
+		{&Flag[NumberValue]{Name: "v", QueryPath: "v"}, -1.5, NumberValue("-1.5")},
+		{&Flag[*NumberValue]{Name: "v", QueryPath: "v"}, uint64(3), Ptr(NumberValue("3"))},
 		{&Flag[int64]{Name: "v", QueryPath: "v"}, 1000.0, int64(1000)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, NumberValue("1.0e18"), int64(1e18)},
+		{&Flag[int64]{Name: "v", QueryPath: "v"}, NumberValue("9223372036854775807"), int64(math.MaxInt64)},
+		{&Flag[float64]{Name: "v", QueryPath: "v"}, NumberValue("0.10"), 0.1},
+		{&Flag[*NumberValue]{Name: "v", QueryPath: "v"}, NumberValue("1.10"), Ptr(NumberValue("1.10"))},
+		{&Flag[[]NumberValue]{Name: "v", QueryPath: "v"}, []any{NumberValue("1.10"), uint64(2)}, []NumberValue{"1.10", "2"}},
 		{&Flag[int64]{Name: "v", QueryPath: "v"}, uint64(math.MaxInt64), int64(math.MaxInt64)},
 		{&Flag[string]{Name: "v", QueryPath: "v"}, uint64(18446744073709551615), "18446744073709551615"},
 		{&Flag[*string]{Name: "v", QueryPath: "v"}, int64(-7), Ptr("-7")},
@@ -617,6 +656,14 @@ func TestAPipedValueOfTheWrongTypeIsAnError(t *testing.T) {
 		{&Flag[int64]{Name: "one", QueryPath: "one"}, math.NaN()},
 		{&Flag[int64]{Name: "one", QueryPath: "one"}, true},
 		{&Flag[float64]{Name: "one", QueryPath: "one"}, "1.5"},
+		{&Flag[float64]{Name: "one", QueryPath: "one"}, NumberValue("0.12345678901234567890")},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, NumberValue("9007199254740993.5")},
+		{&Flag[int64]{Name: "one", QueryPath: "one"}, NumberValue("1e400")},
+		{&Flag[string]{Name: "one", QueryPath: "one"}, NumberValue("1.10")},
+		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, "1.5"},
+		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, true},
+		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, math.Inf(1)},
+		{&Flag[NumberValue]{Name: "one", QueryPath: "one"}, math.NaN()},
 		{&Flag[float64]{Name: "one", QueryPath: "one"}, uint64(1<<53 + 1)},
 		{&Flag[bool]{Name: "one", QueryPath: "one"}, "true"},
 		{&Flag[bool]{Name: "one", QueryPath: "one"}, uint64(1)},
@@ -801,4 +848,25 @@ func TestIsPlainWord(t *testing.T) {
 	for _, text := range []string{"{key: [", "two words", "a:b", "line\n", "50%"} {
 		assert.False(t, isPlainWord(text), text)
 	}
+}
+
+func TestAPipedValueReplacesAConstantNobodyGave(t *testing.T) {
+	unset := &Flag[string]{Name: "version", QueryPath: "version", Default: "1", Const: true}
+	require.NoError(t, pipe(t, `version: "2"`, unset))
+	assert.Equal(t, "2", unset.Get())
+
+	typed := &Flag[string]{Name: "version", QueryPath: "version", Default: "1", Const: true}
+	cmd := runCommand(t, []cli.Flag{typed}, "--version", "3")
+	require.NoError(t, ApplyStdinDataToFlags(cmd, map[string]any{"version": "2"}))
+	assert.Equal(t, "3", typed.Get())
+}
+
+func TestIsGivenIsFalseForADefault(t *testing.T) {
+	constant := &Flag[string]{Name: "kind", Default: "fixed", Const: true}
+	runCommand(t, []cli.Flag{constant})
+	assert.True(t, constant.IsSet())
+	assert.False(t, IsGiven(constant))
+	require.NoError(t, constant.Set("kind", "x"))
+	assert.True(t, IsGiven(constant))
+	assert.False(t, IsGiven(&cli.StringFlag{Name: "plain"}))
 }

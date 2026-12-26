@@ -2,6 +2,7 @@ import { clientResourceName, type ISdkModel } from '@stainlex/sdk-model';
 
 import {
   sdkJsonCurlSnippetKey,
+  sdkJsonCustomSnippetPrefix,
   sdkJsonHttpLanguage,
   toSdkJsonSnippetKey,
 } from '../constants/sdk-json-snippet-keys.constant.js';
@@ -13,6 +14,7 @@ import type { IDocsSearchWalk } from '../interfaces/i-docs-search-walk.js';
 import type { ISdkJson } from '../interfaces/i-sdk-json.js';
 import type { ISdkJsonMethod } from '../interfaces/i-sdk-json-method.js';
 import type { ISdkJsonResource } from '../interfaces/i-sdk-json-resource.js';
+import { ReadmeSectionService } from './readme-section.service.js';
 
 /** The model side of a resource the SDK model has no methods for: `$shared`. */
 const emptyNode: IDocsSearchModelNode = { methods: [], subresources: [] };
@@ -28,16 +30,20 @@ const clientVariable = 'client';
  *   `src/docs-index.json` from {@link DocsSearchService.serializeEntries}.
  * - **Shape.** mux-ts's embedded record (`packages/mcp-server/src/local-docs-search.ts:13-25,52-86@39adf9c`),
  *   adopted as observed (U-1): `endpoint` is the path alone; a missing summary or description is `''`.
- * - **Exposure.** A method with `mcp: false` stays in SDKJSON but leaves the search (U-3).
+ * - **Exposure.** A method with `mcp: false` stays in SDKJSON but leaves the search (U-3), and so does a README
+ *   section whose example calls it.
  * - **Calls.** `qualified` and each language's `method` come from that language's declaration's
  *   `qualified`, as docs-search reads it (docs-platform `packages/docs-search/src/indexer.ts:89@5ae2b1f`).
  *   With no declaration, `qualified` falls back to `client.` and the config names (UNCONFIRMED for a
  *   language whose names differ), and the language's `method` is left out.
- * - **Examples.** Each language's default snippet; `http` takes the curl snippet (E-9 `perLanguage.http`).
+ * - **Examples.** Each language's default snippet, then its named ones (R51); `http` takes the curl snippet
+ *   (E-9 `perLanguage.http`).
  * - **Order.** Resources, methods and sub-resources in SDKJSON order; languages in `docs.languages`
  *   order (P3).
  */
 export class DocsSearchService {
+  private readonly readmeSectionService = new ReadmeSectionService();
+
   /**
    * Builds one entry per method exposed to MCP.
    *
@@ -51,26 +57,52 @@ export class DocsSearchService {
     model: ISdkModel,
     primaryLanguage: string,
   ): IDocsSearchMethodEntry[] {
-    const walk: IDocsSearchWalk = { sdkJson, primaryLanguage, entries: [] };
+    const walk: IDocsSearchWalk = { sdkJson, primaryLanguage, entries: [], hiddenMethods: [] };
+    this.walkResources(model, walk);
+    return walk.entries;
+  }
+
+  /**
+   * Builds one entry per language's README, in SDKJSON order, without the sections that call a method hidden from
+   * MCP.
+   *
+   * @param sdkJson - the SDKJSON.
+   * @param model - the SDK model, which says whether a method is exposed.
+   * @returns the entries.
+   * @remarks A hidden call is known by its declaration, by its config names, and by the method's own snippets, which
+   *   write it as the language does (`client.Accounts.New` in Go). A command-line example has no such call.
+   */
+  toReadmeEntries(sdkJson: ISdkJson, model: ISdkModel): IDocsSearchReadmeEntry[] {
+    const walk: IDocsSearchWalk = { sdkJson, primaryLanguage: '', entries: [], hiddenMethods: [] };
+    this.walkResources(model, walk);
+    return Object.entries(sdkJson.readme).map(([language, content]) => {
+      const calls = new Set(
+        walk.hiddenMethods.flatMap(({ stainlessPath, fallbackQualified }) => {
+          const snippets = Object.values(
+            sdkJson.snippets[toSdkJsonSnippetKey(language)]?.[stainlessPath] ?? {},
+          );
+          const texts = [
+            fallbackQualified,
+            this.findQualified(sdkJson, language, stainlessPath) ?? '',
+            ...snippets.map((snippet) => snippet.content),
+          ];
+          return texts.flatMap((text) => this.readmeSectionService.listClientCalls(text));
+        }),
+      );
+      return { language, content: this.readmeSectionService.dropSectionsCalling(content, calls) };
+    });
+  }
+
+  /** Walks every resource, the client's own methods included. */
+  private walkResources(model: ISdkModel, walk: IDocsSearchWalk): void {
     const clientNode: IDocsSearchModelNode = { methods: model.client.methods, subresources: [] };
-    for (const resource of Object.values(sdkJson.resources)) {
+    for (const resource of Object.values(walk.sdkJson.resources)) {
       const node =
         resource.name === clientResourceName
           ? clientNode
           : (model.resources.find(({ name }) => name === resource.name) ?? emptyNode);
       this.addResourceEntries(resource, node, [resource.name], walk);
     }
-    return walk.entries;
-  }
-
-  /**
-   * Builds one entry per language's README, in SDKJSON order.
-   *
-   * @param sdkJson - the SDKJSON.
-   * @returns the entries.
-   */
-  toReadmeEntries(sdkJson: ISdkJson): IDocsSearchReadmeEntry[] {
-    return Object.entries(sdkJson.readme).map(([language, content]) => ({ language, content }));
   }
 
   /**
@@ -84,7 +116,7 @@ export class DocsSearchService {
   }
 
   /**
-   * Adds a resource's exposed methods, then its sub-resources', depth first.
+   * Adds a resource's methods, exposed or hidden, then its sub-resources', depth first.
    *
    * @param resourcePath - the resource names from the client down, `$client` for the client.
    */
@@ -99,6 +131,11 @@ export class DocsSearchService {
       // `mcp: false` on the method or its resource removes it from the search (U-3).
       if (modelMethod?.mcp.isExposed === true) {
         walk.entries.push(this.toMethodEntry(method, resourcePath, walk));
+      } else {
+        walk.hiddenMethods.push({
+          stainlessPath: method.stainlessPath,
+          fallbackQualified: this.toFallbackQualified(resourcePath, method.name),
+        });
       }
     }
     for (const subresource of Object.values(resource.subresources)) {
@@ -135,19 +172,40 @@ export class DocsSearchService {
   ): Record<string, IDocsSearchLanguageEntry> {
     const perLanguage: Record<string, IDocsSearchLanguageEntry> = {};
     for (const language of sdkJson.docs.languages) {
-      const snippetKey =
-        language === sdkJsonHttpLanguage ? sdkJsonCurlSnippetKey : toSdkJsonSnippetKey(language);
-      const example = sdkJson.snippets[snippetKey]?.[stainlessPath]?.default.content;
       const method = this.findQualified(sdkJson, language, stainlessPath);
       const languageEntry: IDocsSearchLanguageEntry = {
         ...(method === null ? {} : { method }),
-        ...(example === undefined ? {} : { example }),
+        ...this.buildExamples(sdkJson, language, stainlessPath),
       };
       if (Object.keys(languageEntry).length > 0) {
         perLanguage[language] = languageEntry;
       }
     }
     return perLanguage;
+  }
+
+  /** Builds a language's default example and its named ones, leaving out what it does not have. */
+  private buildExamples(
+    sdkJson: ISdkJson,
+    language: string,
+    stainlessPath: string,
+  ): Pick<IDocsSearchLanguageEntry, 'example' | 'examples'> {
+    const snippetKey =
+      language === sdkJsonHttpLanguage ? sdkJsonCurlSnippetKey : toSdkJsonSnippetKey(language);
+    const snippets = sdkJson.snippets[snippetKey]?.[stainlessPath];
+    if (snippets === undefined) {
+      return {};
+    }
+    const examples = Object.entries(snippets)
+      .filter(([name]) => name.startsWith(sdkJsonCustomSnippetPrefix))
+      .map(([name, { content }]) => ({
+        name: name.slice(sdkJsonCustomSnippetPrefix.length),
+        content,
+      }));
+    return {
+      example: snippets.default.content,
+      ...(examples.length === 0 ? {} : { examples }),
+    };
   }
 
   /** Gives the call a language's declaration names, or `null` when it has none. */

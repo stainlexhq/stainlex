@@ -1,0 +1,2235 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliWriter (M10 task 816) > writes the CLI of petstore-v3 over the v1 Go SDK 1`] = `
+{
+  ".github/workflows/ci.yml": "name: CI
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    timeout-minutes: 10
+    name: lint
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: ./go.mod
+
+      - name: Bootstrap
+        run: ./scripts/bootstrap
+
+      - name: Run lints
+        run: ./scripts/lint
+
+  build:
+    timeout-minutes: 30
+    name: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: ./go.mod
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
+        with:
+          distribution: goreleaser
+          version: v2.18.2
+          args: release --snapshot --clean
+
+  test:
+    timeout-minutes: 10
+    name: test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: ./go.mod
+
+      - name: Bootstrap
+        run: ./scripts/bootstrap
+
+      - name: Run tests
+        run: ./scripts/test
+",
+  ".gitignore": "/petstore
+/petstore.exe
+.stdy.log
+/man
+",
+  "cmd/petstore/main.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+
+	"example.com/petstore-cli/pkg/cmd"
+	sdk "example.com/petstore-go"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+func main() {
+	os.Exit(run(os.Args))
+}
+
+// run runs the command args name, and returns the exit code.
+func run(args []string) int {
+	app := cmd.Command
+	if len(args) > 1 && args[1] == "__complete" {
+		// The words to complete are not flags of this run.
+		skipFlagParsing(app)
+	} else if baseURL, ok := os.LookupEnv("PETSTORE_BASE_URL"); ok {
+		if err := cmd.ValidateBaseURL(baseURL, "PETSTORE_BASE_URL"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+
+	var messages bytes.Buffer
+	app.ErrWriter = &messages
+	// Without a handler of its own, the library exits before the error is printed here.
+	app.ExitErrHandler = func(context.Context, *cli.Command, error) {}
+	err := app.Run(context.Background(), args)
+	if err == nil {
+		os.Stderr.Write(messages.Bytes())
+		return 0
+	}
+	printError(app, err, messages.Bytes())
+	var exitErr cli.ExitCoder
+	if errors.As(err, &exitErr) {
+		return exitErr.ExitCode()
+	}
+	return 1
+}
+
+// skipFlagParsing makes a command and every command under it take flags as arguments.
+func skipFlagParsing(command *cli.Command) {
+	command.SkipFlagParsing = true
+	for _, child := range command.Commands {
+		skipFlagParsing(child)
+	}
+}
+
+// printError prints an API error's request, status and body; else the usage message the run left, or
+// the error itself.
+func printError(app *cli.Command, err error, usage []byte) {
+	var apiErr *sdk.Error
+	switch {
+	case errors.As(err, &apiErr):
+		printAPIError(app, apiErr)
+	case len(usage) > 0:
+		os.Stderr.Write(usage)
+	case err.Error() != "":
+		cmd.ShowText(os.Stderr, cmd.RedactError(err))
+	}
+}
+
+// printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is
+// not JSON.
+func printAPIError(app *cli.Command, apiErr *sdk.Error) {
+	status := apiErr.StatusCode
+	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
+	body := apiErr.JSON.RawJSON()
+	if !gjson.Valid(body) {
+		if body != "" {
+			cmd.ShowText(os.Stderr, body)
+		}
+		return
+	}
+	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
+		Format:           strings.ToLower(app.String("format-error")),
+		IsFormatExplicit: app.IsSet("format-error"),
+		Output:           os.Stderr,
+		Transform:        app.String("transform-error"),
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+}
+",
+  "go.mod": "module example.com/petstore-cli
+
+go 1.24.4
+
+require (
+	example.com/petstore-go v0.1.0-alpha.1
+	github.com/charmbracelet/x/term v0.2.2
+	github.com/goccy/go-yaml v1.19.2
+	github.com/itchyny/json2yaml v0.1.4
+	github.com/mattn/go-runewidth v0.0.19
+	github.com/muesli/reflow v0.3.0
+	github.com/tidwall/gjson v1.18.0
+	github.com/tidwall/pretty v1.2.1
+	github.com/urfave/cli-docs/v3 v3.1.0
+	github.com/urfave/cli/v3 v3.6.2
+	golang.org/x/sys v0.40.0
+)
+
+require (
+	github.com/clipperhouse/stringish v0.1.1 // indirect
+	github.com/clipperhouse/uax29/v2 v2.4.0 // indirect
+	github.com/cpuguy83/go-md2man/v2 v2.0.7 // indirect
+	github.com/russross/blackfriday/v2 v2.1.0 // indirect
+	github.com/tidwall/match v1.2.0 // indirect
+	github.com/tidwall/sjson v1.2.5 // indirect
+)
+",
+  "pkg/cmd/clientoptions.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"example.com/petstore-go/option"
+	"github.com/urfave/cli/v3"
+)
+
+// clientName starts the User-Agent header of every request.
+const clientName = "Petstore"
+
+// sendsStainlessHeaders is whether each request names the command that made it, in X-Stainless headers.
+const sendsStainlessHeaders = true
+
+// listClientOptions returns the SDK options that the global flags, or their environment variables, set.
+func listClientOptions(root *cli.Command) []option.RequestOption {
+	var options []option.RequestOption
+	if value := root.String("api-key"); value != "" {
+		options = append(options, option.WithAPIKey(value))
+	}
+	if value := root.String("petstore-auth-value"); value != "" {
+		options = append(options, option.WithPetstoreAuthValue(value))
+	}
+	return options
+}
+",
+  "pkg/cmd/cmd.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"example.com/petstore-cli/internal/autocomplete"
+	"example.com/petstore-cli/internal/debugmiddleware"
+	docs "github.com/urfave/cli-docs/v3"
+	"github.com/urfave/cli/v3"
+)
+
+// Command is the root command of petstore.
+var Command *cli.Command
+
+// credentials names what the debug log and the error messages leave the values of out.
+var credentials = debugmiddleware.Credentials{
+	Headers:     []string{"api_key", "Authorization"},
+	QueryParams: []string{},
+}
+
+func init() {
+	Command = &cli.Command{
+		Name:            "petstore",
+		Usage:           "CLI for the Petstore API",
+		Version:         Version,
+		Suggest:         true,
+		HideHelpCommand: true,
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "debug",
+				Usage: "Log each request and response, without credentials",
+			},
+			&cli.StringFlag{
+				Name:      "base-url",
+				Usage:     "The base URL to send requests to",
+				Validator: func(value string) error { return ValidateBaseURL(value, "--base-url") },
+			},
+			&cli.StringFlag{
+				Name:      "format",
+				Usage:     "How to print a response (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:      "format-error",
+				Usage:     "How to print an error (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:  "transform",
+				Usage: "A GJSON path to apply to a response",
+			},
+			&cli.StringFlag{
+				Name:  "transform-error",
+				Usage: "A GJSON path to apply to an error",
+			},
+			&cli.BoolFlag{
+				Name:    "raw-output",
+				Usage:   "Print a string without its quotes",
+				Aliases: []string{"r"},
+			},
+			&cli.StringFlag{
+				Name:    "api-key",
+				Usage:   "The client option api_key",
+				Sources: cli.EnvVars("PETSTORE_API_KEY"),
+			},
+			&cli.StringFlag{
+				Name:    "petstore-auth-value",
+				Usage:   "The client option petstore_auth_value",
+				Sources: cli.EnvVars("PETSTORE_OAUTH_TOKEN"),
+			},
+		},
+		Commands: []*cli.Command{
+			{
+				Name:     "pets",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&petsCreate,
+					&petsUpdate,
+					&petsRetrieve,
+					&petsDelete,
+					&petsUpdateWithForm,
+					&petsFindByStatus,
+					&petsFindByTags,
+					&petsUploadImage,
+				},
+			},
+			{
+				Name:     "store",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeInventory,
+				},
+			},
+			{
+				Name:     "store:orders",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeOrdersCreate,
+					&storeOrdersRetrieve,
+					&storeOrdersDelete,
+				},
+			},
+			{
+				Name:     "users",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&usersCreate,
+					&usersCreateWithList,
+					&usersRetrieve,
+					&usersUpdate,
+					&usersDelete,
+					&usersLogin,
+					&usersLogout,
+				},
+			},
+			{
+				Name:            "@manpages",
+				Usage:           "Write the man page, compressed unless --text is given",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          generateManpages,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:    "output",
+						Aliases: []string{"o"},
+						Usage:   "The directory to write man1/ in",
+						Value:   "man",
+					},
+					&cli.BoolFlag{
+						Name:  "gzip",
+						Usage: "Write the page compressed, as .1.gz (the default without --text)",
+					},
+					&cli.BoolFlag{
+						Name:  "text",
+						Usage: "Write the page as text, as .1",
+					},
+				},
+			},
+			{
+				Name:            "__complete",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.Complete,
+			},
+			{
+				Name:            "@completion",
+				Usage:           "Print the completion script of a shell: bash, zsh, fish or pwsh",
+				ArgsUsage:       "<shell>",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.PrintScript,
+			},
+		},
+	}
+}
+
+// validateFormat refuses a format that is not one of OutputFormats, in any case.
+func validateFormat(format string) error {
+	if !slices.Contains(OutputFormats, strings.ToLower(format)) {
+		return fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))
+	}
+	return nil
+}
+
+// takeArguments sets the first unset flag of names to the command's argument, so an ID needs no flag,
+// and refuses any argument left over.
+func takeArguments(cmd *cli.Command, names ...string) error {
+	arguments := cmd.Args().Slice()
+	index := slices.IndexFunc(names, func(name string) bool { return !cmd.IsSet(name) })
+	if index >= 0 && len(arguments) > 0 {
+		if err := cmd.Set(names[index], arguments[0]); err != nil {
+			return fmt.Errorf("invalid value %q for --%s: %w", arguments[0], names[index], err)
+		}
+		arguments = arguments[1:]
+	}
+	if len(arguments) > 0 {
+		return fmt.Errorf("unexpected arguments: %q", arguments)
+	}
+	return nil
+}
+
+// newDisplayOptions reads how to print a response from the global flags. defaultFormat and
+// defaultTransform are the command's own, used when the flag is not given and they are not empty.
+func newDisplayOptions(cmd *cli.Command, defaultFormat string, defaultTransform string) DisplayOptions {
+	root := cmd.Root()
+	display := DisplayOptions{
+		Format:           root.String("format"),
+		IsFormatExplicit: root.IsSet("format"),
+		Output:           os.Stdout,
+		RawOutput:        root.Bool("raw-output"),
+		Transform:        root.String("transform"),
+	}
+	if defaultFormat != "" && !display.IsFormatExplicit {
+		display.Format = defaultFormat
+	}
+	if defaultTransform != "" && !root.IsSet("transform") {
+		display.Transform = defaultTransform
+	}
+	return display
+}
+
+// RedactURL returns an address without its user, its password or the value of a query parameter that
+// holds a credential; the rest stays as sent.
+func RedactURL(address *url.URL) string {
+	redacted := *address
+	if redacted.User != nil {
+		redacted.User = url.User(redactedValue)
+	}
+	parameters := strings.Split(redacted.RawQuery, "&")
+	for index, parameter := range parameters {
+		escaped, _, hasValue := strings.Cut(parameter, "=")
+		name, err := url.QueryUnescape(escaped)
+		if err != nil {
+			name = escaped
+		}
+		if hasValue && slices.Contains(credentials.QueryParams, name) {
+			parameters[index] = escaped + "=" + redactedValue
+		}
+	}
+	redacted.RawQuery = strings.Join(parameters, "&")
+	return redacted.String()
+}
+
+// RedactError returns an error's message with the address of a request that failed redacted, as
+// [RedactURL] does.
+func RedactError(err error) string {
+	message := err.Error()
+	var requestErr *url.Error
+	if !errors.As(err, &requestErr) || requestErr.URL == "" {
+		return message
+	}
+	redacted := redactedValue
+	if address, parseErr := url.Parse(requestErr.URL); parseErr == nil {
+		redacted = RedactURL(address)
+	}
+	return strings.ReplaceAll(message, requestErr.URL, redacted)
+}
+
+// redactedValue stands for a credential.
+const redactedValue = "REDACTED"
+
+// generateManpages writes the CLI's man page, from its commands alone.
+func generateManpages(_ context.Context, cmd *cli.Command) error {
+	page, err := docs.ToManWithSection(Command, 1)
+	if err != nil {
+		return err
+	}
+	directory := filepath.Join(cmd.String("output"), "man1")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(directory, "petstore.1")
+	if cmd.Bool("text") {
+		if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
+			return err
+		}
+		if !cmd.Bool("gzip") {
+			return nil
+		}
+	}
+	return writeCompressed(path+".gz", page)
+}
+
+// writeCompressed writes text to a gzip file, with no time in it.
+func writeCompressed(path string, text string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	writer := gzip.NewWriter(file)
+	if _, err := writer.Write([]byte(text)); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	return file.Close()
+}
+",
+  "pkg/cmd/pet.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"context"
+	"net/http"
+
+	"example.com/petstore-cli/internal/apiquery"
+	"example.com/petstore-cli/internal/requestflag"
+	sdk "example.com/petstore-go"
+	"example.com/petstore-go/option"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+// petsCreate is the command petstore pets create.
+var petsCreate = requestflag.WithInnerFlags(cli.Command{
+	Name:            "create",
+	Usage:           "Add a new pet to the store.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsCreate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:     "name",
+			Usage:    "The body parameter name",
+			Required: true,
+			BodyPath: "name",
+		},
+		&requestflag.Flag[[]string]{
+			Name:     "photo-urls",
+			Usage:    "The body parameter photoUrls",
+			Required: true,
+			BodyPath: "photoUrls",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[map[string]any]{
+			Name:     "category",
+			Usage:    "The body parameter category",
+			BodyPath: "category",
+		},
+		&requestflag.Flag[string]{
+			Name:     "status",
+			Usage:    "pet status in the store",
+			BodyPath: "status",
+		},
+		&requestflag.Flag[[]map[string]any]{
+			Name:     "tags",
+			Usage:    "The body parameter tags",
+			BodyPath: "tags",
+		},
+	},
+}, map[string][]requestflag.HasOuterFlag{
+	"category": {
+		&requestflag.InnerFlag[int64]{
+			Name:       "category.id",
+			Usage:      "The field id of --category",
+			InnerField: "id",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "category.name",
+			Usage:      "The field name of --category",
+			InnerField: "name",
+		},
+	},
+	"tags": {
+		&requestflag.InnerFlag[int64]{
+			Name:       "tags.id",
+			Usage:      "The field id of --tags",
+			InnerField: "id",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "tags.name",
+			Usage:      "The field name of --tags",
+			InnerField: "name",
+		},
+	},
+})
+
+// handlePetsCreate runs petstore pets create.
+func handlePetsCreate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.New(ctx, sdk.PetNewParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsUpdate is the command petstore pets update.
+var petsUpdate = requestflag.WithInnerFlags(cli.Command{
+	Name:            "update",
+	Usage:           "Update an existing pet by Id.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsUpdate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:     "name",
+			Usage:    "The body parameter name",
+			Required: true,
+			BodyPath: "name",
+		},
+		&requestflag.Flag[[]string]{
+			Name:     "photo-urls",
+			Usage:    "The body parameter photoUrls",
+			Required: true,
+			BodyPath: "photoUrls",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[map[string]any]{
+			Name:     "category",
+			Usage:    "The body parameter category",
+			BodyPath: "category",
+		},
+		&requestflag.Flag[string]{
+			Name:     "status",
+			Usage:    "pet status in the store",
+			BodyPath: "status",
+		},
+		&requestflag.Flag[[]map[string]any]{
+			Name:     "tags",
+			Usage:    "The body parameter tags",
+			BodyPath: "tags",
+		},
+	},
+}, map[string][]requestflag.HasOuterFlag{
+	"category": {
+		&requestflag.InnerFlag[int64]{
+			Name:       "category.id",
+			Usage:      "The field id of --category",
+			InnerField: "id",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "category.name",
+			Usage:      "The field name of --category",
+			InnerField: "name",
+		},
+	},
+	"tags": {
+		&requestflag.InnerFlag[int64]{
+			Name:       "tags.id",
+			Usage:      "The field id of --tags",
+			InnerField: "id",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "tags.name",
+			Usage:      "The field name of --tags",
+			InnerField: "name",
+		},
+	},
+})
+
+// handlePetsUpdate runs petstore pets update.
+func handlePetsUpdate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.Update(ctx, sdk.PetUpdateParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsRetrieve is the command petstore pets retrieve.
+var petsRetrieve = cli.Command{
+	Name:            "retrieve",
+	Usage:           "Returns a single pet.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsRetrieve,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "pet-id",
+			Usage:     "ID of pet to return",
+			Required:  true,
+			PathParam: "petId",
+		},
+	},
+}
+
+// handlePetsRetrieve runs petstore pets retrieve.
+func handlePetsRetrieve(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "pet-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.Get(ctx, cmd.Value("pet-id").(int64), options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsDelete is the command petstore pets delete.
+var petsDelete = cli.Command{
+	Name:            "delete",
+	Usage:           "Delete a pet.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsDelete,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "pet-id",
+			Usage:     "Pet id to delete",
+			Required:  true,
+			PathParam: "petId",
+		},
+		&requestflag.Flag[string]{
+			Name:       "header-api-key",
+			Usage:      "",
+			HeaderPath: "api_key",
+		},
+	},
+}
+
+// handlePetsDelete runs petstore pets delete.
+func handlePetsDelete(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "pet-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Pets.Delete(ctx, cmd.Value("pet-id").(int64), sdk.PetDeleteParams{}, options...)
+}
+
+// petsUpdateWithForm is the command petstore pets update-with-form.
+var petsUpdateWithForm = cli.Command{
+	Name:            "update-with-form",
+	Usage:           "Updates a pet resource based on the form data.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsUpdateWithForm,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "pet-id",
+			Usage:     "ID of pet that needs to be updated",
+			Required:  true,
+			PathParam: "petId",
+		},
+		&requestflag.Flag[string]{
+			Name:      "name",
+			Usage:     "Name of pet that needs to be updated",
+			QueryPath: "name",
+		},
+		&requestflag.Flag[string]{
+			Name:      "status",
+			Usage:     "Status of pet that needs to be updated",
+			QueryPath: "status",
+		},
+	},
+}
+
+// handlePetsUpdateWithForm runs petstore pets update-with-form.
+func handlePetsUpdateWithForm(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "pet-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.UpdateWithForm(ctx, cmd.Value("pet-id").(int64), sdk.PetUpdateWithFormParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsFindByStatus is the command petstore pets find-by-status.
+var petsFindByStatus = cli.Command{
+	Name:            "find-by-status",
+	Usage:           "Multiple status values can be provided with comma separated strings.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsFindByStatus,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:      "status",
+			Usage:     "Status values that need to be considered for filter",
+			Required:  true,
+			QueryPath: "status",
+		},
+	},
+}
+
+// handlePetsFindByStatus runs petstore pets find-by-status.
+func handlePetsFindByStatus(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.FindByStatus(ctx, sdk.PetFindByStatusParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsFindByTags is the command petstore pets find-by-tags.
+var petsFindByTags = cli.Command{
+	Name:            "find-by-tags",
+	Usage:           "Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3 for testing.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsFindByTags,
+	Flags: []cli.Flag{
+		&requestflag.Flag[[]string]{
+			Name:      "tags",
+			Usage:     "Tags to filter by",
+			Required:  true,
+			QueryPath: "tags",
+		},
+	},
+}
+
+// handlePetsFindByTags runs petstore pets find-by-tags.
+func handlePetsFindByTags(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.FindByTags(ctx, sdk.PetFindByTagsParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// petsUploadImage is the command petstore pets upload-image.
+var petsUploadImage = cli.Command{
+	Name:            "upload-image",
+	Usage:           "Upload image of the pet.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handlePetsUploadImage,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "pet-id",
+			Usage:     "ID of pet to update",
+			Required:  true,
+			PathParam: "petId",
+		},
+		&requestflag.Flag[string]{
+			Name:      "image",
+			Usage:     "The body parameter image",
+			Required:  true,
+			BodyRoot:  true,
+			FileInput: true,
+		},
+		&requestflag.Flag[string]{
+			Name:      "additional-metadata",
+			Usage:     "Additional Metadata",
+			QueryPath: "additionalMetadata",
+		},
+	},
+}
+
+// handlePetsUploadImage runs petstore pets upload-image.
+func handlePetsUploadImage(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "pet-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationOctetStream, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Pets.UploadImage(ctx, cmd.Value("pet-id").(int64), http.NoBody, sdk.PetUploadImageParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+",
+  "pkg/cmd/pet_test.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"testing"
+
+	"example.com/petstore-cli/internal/mocktest"
+	"example.com/petstore-cli/internal/requestflag"
+)
+
+func TestPetsCreate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "create",
+			"--name", "doggie",
+			"--photo-urls", "photoUrls",
+			"--id", "10",
+			"--category", "{\\"id\\": 1, \\"name\\": \\"Dogs\\"}",
+			"--status", "available",
+			"--tags", "{\\"id\\": 0, \\"name\\": \\"name\\"}",
+		)
+	})
+	t.Run("inner flags", func(t *testing.T) {
+		if err := requestflag.CheckInnerFlags(petsCreate); err != nil {
+			t.Fatal(err)
+		}
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "create",
+			"--name", "doggie",
+			"--photo-urls", "photoUrls",
+			"--id", "10",
+			"--category.id", "1",
+			"--category.name", "Dogs",
+			"--status", "available",
+			"--tags.id", "0",
+			"--tags.name", "name",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"name\\": \\"doggie\\", \\"photoUrls\\": [\\"photoUrls\\"], \\"id\\": 10, \\"category\\": {\\"id\\": 1, \\"name\\": \\"Dogs\\"}, \\"status\\": \\"available\\", \\"tags\\": [{\\"id\\": 0, \\"name\\": \\"name\\"}]}",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "create",
+		)
+	})
+}
+
+func TestPetsUpdate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "update",
+			"--name", "doggie",
+			"--photo-urls", "photoUrls",
+			"--id", "10",
+			"--category", "{\\"id\\": 1, \\"name\\": \\"Dogs\\"}",
+			"--status", "available",
+			"--tags", "{\\"id\\": 0, \\"name\\": \\"name\\"}",
+		)
+	})
+	t.Run("inner flags", func(t *testing.T) {
+		if err := requestflag.CheckInnerFlags(petsUpdate); err != nil {
+			t.Fatal(err)
+		}
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "update",
+			"--name", "doggie",
+			"--photo-urls", "photoUrls",
+			"--id", "10",
+			"--category.id", "1",
+			"--category.name", "Dogs",
+			"--status", "available",
+			"--tags.id", "0",
+			"--tags.name", "name",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"name\\": \\"doggie\\", \\"photoUrls\\": [\\"photoUrls\\"], \\"id\\": 10, \\"category\\": {\\"id\\": 1, \\"name\\": \\"Dogs\\"}, \\"status\\": \\"available\\", \\"tags\\": [{\\"id\\": 0, \\"name\\": \\"name\\"}]}",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "update",
+		)
+	})
+}
+
+func TestPetsRetrieve(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "retrieve",
+			"--pet-id", "0",
+		)
+	})
+}
+
+func TestPetsDelete(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "delete",
+			"--pet-id", "0",
+			"--header-api-key", "api_key",
+		)
+	})
+}
+
+func TestPetsUpdateWithForm(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "update-with-form",
+			"--pet-id", "0",
+			"--name", "name",
+			"--status", "status",
+		)
+	})
+}
+
+func TestPetsFindByStatus(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "find-by-status",
+			"--status", "available",
+		)
+	})
+}
+
+func TestPetsFindByTags(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "find-by-tags",
+			"--tags", "tags",
+		)
+	})
+}
+
+func TestPetsUploadImage(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"pets", "upload-image",
+			"--pet-id", "0",
+			"--image", mocktest.File(t),
+			"--additional-metadata", "additionalMetadata",
+		)
+	})
+}
+",
+  "pkg/cmd/store.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"context"
+
+	"example.com/petstore-cli/internal/apiquery"
+	sdk "example.com/petstore-go"
+	"example.com/petstore-go/option"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+// storeInventory is the command petstore store inventory.
+var storeInventory = cli.Command{
+	Name:            "inventory",
+	Usage:           "Returns a map of status codes to quantities.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreInventory,
+}
+
+// handleStoreInventory runs petstore store inventory.
+func handleStoreInventory(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Store.Inventory(ctx, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+",
+  "pkg/cmd/store_test.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"testing"
+
+	"example.com/petstore-cli/internal/mocktest"
+)
+
+func TestStoreInventory(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"store", "inventory",
+		)
+	})
+}
+",
+  "pkg/cmd/storeorder.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"context"
+
+	"example.com/petstore-cli/internal/apiquery"
+	"example.com/petstore-cli/internal/requestflag"
+	sdk "example.com/petstore-go"
+	"example.com/petstore-go/option"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+// storeOrdersCreate is the command petstore store:orders create.
+var storeOrdersCreate = cli.Command{
+	Name:            "create",
+	Usage:           "Place a new order in the store.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersCreate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[bool]{
+			Name:     "complete",
+			Usage:    "The body parameter complete",
+			BodyPath: "complete",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "pet-id",
+			Usage:    "The body parameter petId",
+			BodyPath: "petId",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "quantity",
+			Usage:    "The body parameter quantity",
+			BodyPath: "quantity",
+		},
+		&requestflag.Flag[requestflag.DateTimeValue]{
+			Name:     "ship-date",
+			Usage:    "The body parameter shipDate",
+			BodyPath: "shipDate",
+		},
+		&requestflag.Flag[string]{
+			Name:     "status",
+			Usage:    "Order Status",
+			BodyPath: "status",
+		},
+	},
+}
+
+// handleStoreOrdersCreate runs petstore store:orders create.
+func handleStoreOrdersCreate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Store.Orders.New(ctx, sdk.StoreOrderNewParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// storeOrdersRetrieve is the command petstore store:orders retrieve.
+var storeOrdersRetrieve = cli.Command{
+	Name:            "retrieve",
+	Usage:           "For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersRetrieve,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "order-id",
+			Usage:     "ID of order that needs to be fetched",
+			Required:  true,
+			PathParam: "orderId",
+		},
+	},
+}
+
+// handleStoreOrdersRetrieve runs petstore store:orders retrieve.
+func handleStoreOrdersRetrieve(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "order-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Store.Orders.Get(ctx, cmd.Value("order-id").(int64), options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// storeOrdersDelete is the command petstore store:orders delete.
+var storeOrdersDelete = cli.Command{
+	Name:            "delete",
+	Usage:           "For valid response try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleStoreOrdersDelete,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:      "order-id",
+			Usage:     "ID of the order that needs to be deleted",
+			Required:  true,
+			PathParam: "orderId",
+		},
+	},
+}
+
+// handleStoreOrdersDelete runs petstore store:orders delete.
+func handleStoreOrdersDelete(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "order-id"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Store.Orders.Delete(ctx, cmd.Value("order-id").(int64), options...)
+}
+",
+  "pkg/cmd/storeorder_test.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"testing"
+
+	"example.com/petstore-cli/internal/mocktest"
+)
+
+func TestStoreOrdersCreate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"store:orders", "create",
+			"--id", "10",
+			"--complete=true",
+			"--pet-id", "198772",
+			"--quantity", "7",
+			"--ship-date", "2024-01-01T00:00:00Z",
+			"--status", "approved",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"id\\": 10, \\"complete\\": true, \\"petId\\": 198772, \\"quantity\\": 7, \\"shipDate\\": \\"2024-01-01T00:00:00Z\\", \\"status\\": \\"approved\\"}",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"store:orders", "create",
+		)
+	})
+}
+
+func TestStoreOrdersRetrieve(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"store:orders", "retrieve",
+			"--order-id", "0",
+		)
+	})
+}
+
+func TestStoreOrdersDelete(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"store:orders", "delete",
+			"--order-id", "0",
+		)
+	})
+}
+",
+  "pkg/cmd/user.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"context"
+
+	"example.com/petstore-cli/internal/apiquery"
+	"example.com/petstore-cli/internal/requestflag"
+	sdk "example.com/petstore-go"
+	"example.com/petstore-go/option"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+// usersCreate is the command petstore users create.
+var usersCreate = cli.Command{
+	Name:            "create",
+	Usage:           "This can only be done by the logged in user.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersCreate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[string]{
+			Name:     "email",
+			Usage:    "The body parameter email",
+			BodyPath: "email",
+		},
+		&requestflag.Flag[string]{
+			Name:     "first-name",
+			Usage:    "The body parameter firstName",
+			BodyPath: "firstName",
+		},
+		&requestflag.Flag[string]{
+			Name:     "last-name",
+			Usage:    "The body parameter lastName",
+			BodyPath: "lastName",
+		},
+		&requestflag.Flag[string]{
+			Name:     "password",
+			Usage:    "The body parameter password",
+			BodyPath: "password",
+		},
+		&requestflag.Flag[string]{
+			Name:     "phone",
+			Usage:    "The body parameter phone",
+			BodyPath: "phone",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "user-status",
+			Usage:    "User Status",
+			BodyPath: "userStatus",
+		},
+		&requestflag.Flag[string]{
+			Name:     "username",
+			Usage:    "The body parameter username",
+			BodyPath: "username",
+		},
+	},
+}
+
+// handleUsersCreate runs petstore users create.
+func handleUsersCreate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Users.New(ctx, sdk.UserNewParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// usersCreateWithList is the command petstore users create-with-list.
+var usersCreateWithList = requestflag.WithInnerFlags(cli.Command{
+	Name:            "create-with-list",
+	Usage:           "Creates list of users with given input array.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersCreateWithList,
+	Flags: []cli.Flag{
+		&requestflag.Flag[[]map[string]any]{
+			Name:     "users",
+			Usage:    "The body parameter users",
+			BodyRoot: true,
+		},
+	},
+}, map[string][]requestflag.HasOuterFlag{
+	"users": {
+		&requestflag.InnerFlag[int64]{
+			Name:       "users.id",
+			Usage:      "The field id of --users",
+			InnerField: "id",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.email",
+			Usage:      "The field email of --users",
+			InnerField: "email",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.first-name",
+			Usage:      "The field firstName of --users",
+			InnerField: "firstName",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.last-name",
+			Usage:      "The field lastName of --users",
+			InnerField: "lastName",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.password",
+			Usage:      "The field password of --users",
+			InnerField: "password",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.phone",
+			Usage:      "The field phone of --users",
+			InnerField: "phone",
+		},
+		&requestflag.InnerFlag[int64]{
+			Name:       "users.user-status",
+			Usage:      "User Status",
+			InnerField: "userStatus",
+		},
+		&requestflag.InnerFlag[string]{
+			Name:       "users.username",
+			Usage:      "The field username of --users",
+			InnerField: "username",
+		},
+	},
+})
+
+// handleUsersCreateWithList runs petstore users create-with-list.
+func handleUsersCreateWithList(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Users.NewWithList(ctx, sdk.UserNewWithListParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// usersRetrieve is the command petstore users retrieve.
+var usersRetrieve = cli.Command{
+	Name:            "retrieve",
+	Usage:           "Get user detail based on username.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersRetrieve,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:      "username",
+			Usage:     "The name that needs to be fetched. Use user1 for testing",
+			Required:  true,
+			PathParam: "username",
+		},
+	},
+}
+
+// handleUsersRetrieve runs petstore users retrieve.
+func handleUsersRetrieve(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "username"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Users.Get(ctx, cmd.Value("username").(string), options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// usersUpdate is the command petstore users update.
+var usersUpdate = cli.Command{
+	Name:            "update",
+	Usage:           "This can only be done by the logged in user.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersUpdate,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:      "username",
+			Usage:     "name that need to be deleted",
+			Required:  true,
+			PathParam: "username",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "id",
+			Usage:    "The body parameter id",
+			BodyPath: "id",
+		},
+		&requestflag.Flag[string]{
+			Name:     "email",
+			Usage:    "The body parameter email",
+			BodyPath: "email",
+		},
+		&requestflag.Flag[string]{
+			Name:     "first-name",
+			Usage:    "The body parameter firstName",
+			BodyPath: "firstName",
+		},
+		&requestflag.Flag[string]{
+			Name:     "last-name",
+			Usage:    "The body parameter lastName",
+			BodyPath: "lastName",
+		},
+		&requestflag.Flag[string]{
+			Name:     "password",
+			Usage:    "The body parameter password",
+			BodyPath: "password",
+		},
+		&requestflag.Flag[string]{
+			Name:     "phone",
+			Usage:    "The body parameter phone",
+			BodyPath: "phone",
+		},
+		&requestflag.Flag[int64]{
+			Name:     "user-status",
+			Usage:    "User Status",
+			BodyPath: "userStatus",
+		},
+		&requestflag.Flag[string]{
+			Name:     "body-username",
+			Usage:    "The body parameter username",
+			BodyPath: "username",
+		},
+	},
+}
+
+// handleUsersUpdate runs petstore users update.
+func handleUsersUpdate(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "username"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, ApplicationJSON, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Users.Update(ctx, cmd.Value("username").(string), sdk.UserUpdateParams{}, options...)
+}
+
+// usersDelete is the command petstore users delete.
+var usersDelete = cli.Command{
+	Name:            "delete",
+	Usage:           "This can only be done by the logged in user.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersDelete,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:      "username",
+			Usage:     "The name that needs to be deleted",
+			Required:  true,
+			PathParam: "username",
+		},
+	},
+}
+
+// handleUsersDelete runs petstore users delete.
+func handleUsersDelete(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd, "username"); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Users.Delete(ctx, cmd.Value("username").(string), options...)
+}
+
+// usersLogin is the command petstore users login.
+var usersLogin = cli.Command{
+	Name:            "login",
+	Usage:           "Log into the system.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersLogin,
+	Flags: []cli.Flag{
+		&requestflag.Flag[string]{
+			Name:      "password",
+			Usage:     "The password for login in clear text",
+			QueryPath: "password",
+		},
+		&requestflag.Flag[string]{
+			Name:      "username",
+			Usage:     "The user name for login",
+			QueryPath: "username",
+		},
+	},
+}
+
+// handleUsersLogin runs petstore users login.
+func handleUsersLogin(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	var body []byte
+	options = append(options, option.WithResponseBodyInto(&body))
+	if _, err := client.Users.Login(ctx, sdk.UserLoginParams{}, options...); err != nil {
+		return err
+	}
+	return ShowJSON(gjson.ParseBytes(body), newDisplayOptions(cmd, "", ""))
+}
+
+// usersLogout is the command petstore users logout.
+var usersLogout = cli.Command{
+	Name:            "logout",
+	Usage:           "Log user out of the system.",
+	Suggest:         true,
+	HideHelpCommand: true,
+	Action:          handleUsersLogout,
+}
+
+// handleUsersLogout runs petstore users logout.
+func handleUsersLogout(ctx context.Context, cmd *cli.Command) error {
+	if err := takeArguments(cmd); err != nil {
+		return err
+	}
+	options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatComma, EmptyBody, false)
+	if err != nil {
+		return err
+	}
+	client := sdk.NewClient(getDefaultRequestOptions(cmd)...)
+	return client.Users.Logout(ctx, options...)
+}
+",
+  "pkg/cmd/user_test.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"testing"
+
+	"example.com/petstore-cli/internal/mocktest"
+	"example.com/petstore-cli/internal/requestflag"
+)
+
+func TestUsersCreate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "create",
+			"--id", "10",
+			"--email", "john@email.com",
+			"--first-name", "John",
+			"--last-name", "James",
+			"--password", "12345",
+			"--phone", "12345",
+			"--user-status", "1",
+			"--username", "theUser",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"id\\": 10, \\"email\\": \\"john@email.com\\", \\"firstName\\": \\"John\\", \\"lastName\\": \\"James\\", \\"password\\": \\"12345\\", \\"phone\\": \\"12345\\", \\"userStatus\\": 1, \\"username\\": \\"theUser\\"}",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "create",
+		)
+	})
+}
+
+func TestUsersCreateWithList(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "create-with-list",
+			"--users", "{\\"id\\": 10, \\"email\\": \\"john@email.com\\", \\"firstName\\": \\"John\\", \\"lastName\\": \\"James\\", \\"password\\": \\"12345\\", \\"phone\\": \\"12345\\", \\"userStatus\\": 1, \\"username\\": \\"theUser\\"}",
+		)
+	})
+	t.Run("inner flags", func(t *testing.T) {
+		if err := requestflag.CheckInnerFlags(usersCreateWithList); err != nil {
+			t.Fatal(err)
+		}
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "create-with-list",
+			"--users.id", "10",
+			"--users.email", "john@email.com",
+			"--users.first-name", "John",
+			"--users.last-name", "James",
+			"--users.password", "12345",
+			"--users.phone", "12345",
+			"--users.user-status", "1",
+			"--users.username", "theUser",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"[{\\"id\\": 10, \\"email\\": \\"john@email.com\\", \\"firstName\\": \\"John\\", \\"lastName\\": \\"James\\", \\"password\\": \\"12345\\", \\"phone\\": \\"12345\\", \\"userStatus\\": 1, \\"username\\": \\"theUser\\"}]",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "create-with-list",
+		)
+	})
+}
+
+func TestUsersRetrieve(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "retrieve",
+			"--username", "username",
+		)
+	})
+}
+
+func TestUsersUpdate(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "update",
+			"--username", "username",
+			"--id", "10",
+			"--email", "john@email.com",
+			"--first-name", "John",
+			"--last-name", "James",
+			"--password", "12345",
+			"--phone", "12345",
+			"--user-status", "1",
+			"--body-username", "theUser",
+		)
+	})
+	t.Run("piping data", func(t *testing.T) {
+		mocktest.RunWithInput(
+			t,
+			"{\\"id\\": 10, \\"email\\": \\"john@email.com\\", \\"firstName\\": \\"John\\", \\"lastName\\": \\"James\\", \\"password\\": \\"12345\\", \\"phone\\": \\"12345\\", \\"userStatus\\": 1, \\"username\\": \\"theUser\\"}",
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "update",
+			"--username", "username",
+		)
+	})
+}
+
+func TestUsersDelete(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "delete",
+			"--username", "username",
+		)
+	})
+}
+
+func TestUsersLogin(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "login",
+			"--password", "password",
+			"--username", "username",
+		)
+	})
+}
+
+func TestUsersLogout(t *testing.T) {
+	t.Run("regular flags", func(t *testing.T) {
+		mocktest.Run(
+			t,
+			"--api-key", "My API Key",
+			"--petstore-auth-value", "My Petstore Auth Value",
+			"users", "logout",
+		)
+	})
+}
+",
+  "pkg/cmd/version.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+// Version is the version of petstore.
+const Version = "0.1.0-alpha.1" // x-release-please-version
+",
+  "scripts/bootstrap": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Installing Go dependencies…"
+
+if ! go mod tidy; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.com/petstore-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
+",
+  "scripts/build": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Building ./petstore"
+go build ./cmd/petstore
+",
+  "scripts/format": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running gofmt -s -w"
+gofmt -s -w .
+",
+  "scripts/link": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+if [ $# -eq 0 ]; then
+  echo "Usage: ./scripts/link <path-or-module@version>"
+  echo
+  echo "A folder, from the root of this repository: ./scripts/link ../go-sdk"
+  echo 'A version, a branch or a commit: ./scripts/link example.com/petstore-go@main'
+  exit 1
+fi
+
+echo '==> Linking example.com/petstore-go to' "$1"
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -replace example.com/petstore-go="$1" "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
+",
+  "scripts/lint": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo "==> Running Go build"
+go build ./...
+
+echo "==> Checking tests compile"
+go test -run=^$ ./...
+",
+  "scripts/mock": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+if [[ -n "$1" && "$1" != '--'* ]]; then
+  URL="$1"
+  shift
+else
+  URL="$(grep 'openapi_spec_url' .stats.yml 2>/dev/null | cut -d' ' -f2)"
+fi
+
+# Stop here when there is no spec to serve
+if [ -z "$URL" ]; then
+  echo "Error: No OpenAPI spec path/url provided or found in .stats.yml"
+  exit 1
+fi
+
+echo "==> Starting mock server with URL \${URL}"
+
+MOCK_PORT="\${STAINLESS_MOCK_PORT:-4010}"
+
+if [ "$1" == "--daemon" ]; then
+  # Pre-install the package so the download does not eat into the startup timeout
+  npm exec --package=@stdy/cli@0.22.1 -- steady --version
+
+  npm exec --package=@stdy/cli@0.22.1 -- steady --host 127.0.0.1 -p "$MOCK_PORT" --validator-query-array-format=comma --validator-form-array-format=comma --validator-query-object-format=brackets --validator-form-object-format=brackets "$URL" &> .stdy.log &
+
+  # Wait for the server to come online via its health endpoint (max 30s)
+  echo -n "Waiting for server"
+  attempts=0
+  while ! curl --silent --fail "http://127.0.0.1:$MOCK_PORT/_x-steady/health" >/dev/null 2>&1; do
+    if ! kill -0 $! 2>/dev/null; then
+      echo
+      cat .stdy.log
+      exit 1
+    fi
+    attempts=$((attempts + 1))
+    if [ "$attempts" -ge 300 ]; then
+      echo
+      echo "Timed out waiting for Steady server to start"
+      cat .stdy.log
+      exit 1
+    fi
+    echo -n "."
+    sleep 0.1
+  done
+
+  echo
+else
+  npm exec --package=@stdy/cli@0.22.1 -- steady --host 127.0.0.1 -p "$MOCK_PORT" --validator-query-array-format=comma --validator-form-array-format=comma --validator-query-object-format=brackets --validator-form-object-format=brackets "$URL"
+fi
+",
+  "scripts/run": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+go run ./cmd/petstore "$@"
+",
+  "scripts/test": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+RED='\\033[0;31m'
+GREEN='\\033[0;32m'
+YELLOW='\\033[0;33m'
+NC='\\033[0m' # No Color
+
+MOCK_PORT="\${STAINLESS_MOCK_PORT:-4010}"
+
+function steady_is_running() {
+  curl --silent "http://127.0.0.1:$MOCK_PORT/_x-steady/health" >/dev/null 2>&1
+}
+
+kill_server_on_port() {
+  pids=$(lsof -t -i tcp:"$1" || echo "")
+  if [ "$pids" != "" ]; then
+    kill "$pids"
+    echo "Stopped $pids."
+  fi
+}
+
+function is_overriding_api_base_url() {
+  [ -n "$TEST_API_BASE_URL" ]
+}
+
+if ! is_overriding_api_base_url && ! steady_is_running ; then
+  # When this script exits, make sure the background mock server process is killed
+  trap 'kill_server_on_port "$MOCK_PORT"' EXIT
+
+  # Start the mock server
+  ./scripts/mock --daemon
+fi
+
+if is_overriding_api_base_url ; then
+  echo -e "\${GREEN}✔ Running tests against \${TEST_API_BASE_URL}\${NC}"
+  echo
+elif ! steady_is_running ; then
+  echo -e "\${RED}ERROR:\${NC} The test suite will not run without a mock Steady server"
+  echo -e "running against your OpenAPI spec."
+  echo
+  echo -e "To run the server, pass in the path or url of your OpenAPI"
+  echo -e "spec to the steady command:"
+  echo
+  echo -e "  \\$ \${YELLOW}npm exec --package=@stdy/cli@0.22.1 -- steady path/to/your.openapi.yml --host 127.0.0.1 -p $MOCK_PORT --validator-query-array-format=comma --validator-form-array-format=comma --validator-query-object-format=brackets --validator-form-object-format=brackets\${NC}"
+  echo
+
+  exit 1
+else
+  echo -e "\${GREEN}✔ Mock steady server is running with your OpenAPI spec\${NC}"
+  echo
+fi
+
+if [ -n "\${STAINLESS_MOCK_PORT:-}" ] && ! is_overriding_api_base_url ; then
+  export TEST_API_BASE_URL="http://127.0.0.1:$MOCK_PORT"
+fi
+
+echo "==> Running tests"
+go test ./... "$@"
+
+echo "==> Checking tests compile on Windows"
+GOOS=windows GOARCH=amd64 go test -c -o /dev/null ./...
+",
+  "scripts/unlink": "#!/usr/bin/env bash
+
+set -e
+
+cd "$(dirname "$0")/.."
+
+echo '==> Unlinking example.com/petstore-go'
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp go.mod go.sum "$copy"
+go mod edit -dropreplace example.com/petstore-go "$copy/go.mod"
+if ! go mod tidy -modfile="$copy/go.mod"; then
+  echo >&2
+  echo "Go could not load the modules above, so go.mod and go.sum are unchanged." >&2
+  echo 'If the Go SDK example.com/petstore-go is not published yet, publish it first, or use a local copy of it:' >&2
+  echo "  ./scripts/link <path to the Go SDK>" >&2
+  exit 1
+fi
+cp "$copy/go.mod" "$copy/go.sum" .
+",
+}
+`;
+
+exports[`CliWriter (M10 task 816) > writes the same CLI over the v2 Go SDK, but for the calls that differ 1`] = `
+{
+  "cmd/petstore/main.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+
+	"example.com/petstore-cli/pkg/cmd"
+	sdk "example.com/petstore-go"
+	"github.com/tidwall/gjson"
+	"github.com/urfave/cli/v3"
+)
+
+func main() {
+	os.Exit(run(os.Args))
+}
+
+// run runs the command args name, and returns the exit code.
+func run(args []string) int {
+	app := cmd.Command
+	if len(args) > 1 && args[1] == "__complete" {
+		// The words to complete are not flags of this run.
+		skipFlagParsing(app)
+	} else if baseURL, ok := os.LookupEnv("PETSTORE_BASE_URL"); ok {
+		if err := cmd.ValidateBaseURL(baseURL, "PETSTORE_BASE_URL"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+
+	var messages bytes.Buffer
+	app.ErrWriter = &messages
+	// Without a handler of its own, the library exits before the error is printed here.
+	app.ExitErrHandler = func(context.Context, *cli.Command, error) {}
+	err := app.Run(context.Background(), args)
+	if err == nil {
+		os.Stderr.Write(messages.Bytes())
+		return 0
+	}
+	printError(app, err, messages.Bytes())
+	var exitErr cli.ExitCoder
+	if errors.As(err, &exitErr) {
+		return exitErr.ExitCode()
+	}
+	return 1
+}
+
+// skipFlagParsing makes a command and every command under it take flags as arguments.
+func skipFlagParsing(command *cli.Command) {
+	command.SkipFlagParsing = true
+	for _, child := range command.Commands {
+		skipFlagParsing(child)
+	}
+}
+
+// printError prints an API error's request, status and body; else the usage message the run left, or
+// the error itself.
+func printError(app *cli.Command, err error, usage []byte) {
+	var apiErr *sdk.Error
+	switch {
+	case errors.As(err, &apiErr):
+		printAPIError(app, apiErr)
+	case len(usage) > 0:
+		os.Stderr.Write(usage)
+	case err.Error() != "":
+		cmd.ShowText(os.Stderr, cmd.RedactError(err))
+	}
+}
+
+// printAPIError prints the body as --format-error and --transform-error ask, or as sent when it is
+// not JSON.
+func printAPIError(app *cli.Command, apiErr *sdk.Error) {
+	status := apiErr.StatusCode
+	fmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))
+	body := apiErr.RawJSON()
+	if !gjson.Valid(body) {
+		if body != "" {
+			cmd.ShowText(os.Stderr, body)
+		}
+		return
+	}
+	if err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{
+		Format:           strings.ToLower(app.String("format-error")),
+		IsFormatExplicit: app.IsSet("format-error"),
+		Output:           os.Stderr,
+		Transform:        app.String("transform-error"),
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+}
+",
+}
+`;

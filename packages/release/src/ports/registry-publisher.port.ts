@@ -2,6 +2,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
+import type { IRepositoryCheck } from '../interfaces/i-repository-check.js';
 
 /**
  * Writes the files that publish one target's package to one registry, and names what the release
@@ -32,4 +33,12 @@ export interface IRegistryPublisher {
    *   when the model does not publish to this registry.
    */
   listDoctorChecks(model: ISdkModel): IDoctorCheck[];
+
+  /**
+   * Lists what a release needs in the repository besides its secrets. Absent when it needs nothing.
+   *
+   * @param model - the SDK model.
+   * @returns one check per thing the build does not write.
+   */
+  listRepositoryChecks?(model: ISdkModel): IRepositoryCheck[];
 }
