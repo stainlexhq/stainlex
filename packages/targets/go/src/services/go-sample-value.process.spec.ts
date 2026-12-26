@@ -1,5 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
-import { ModelNamingService } from '@stainlex/sdk-model';
+import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';

@@ -4,7 +4,7 @@ import {
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
+import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { settleParamsFields } from '../constants/go-clashing-params.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
@@ -13,6 +13,7 @@ import { toMethodScope } from '../constants/go-params-scope.constant.js';
 import {
   toFormOwner,
   toWholeBodyField,
+  toWholeBodyValue,
   withRequestForms,
 } from '../constants/go-sample-owner.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
@@ -34,6 +35,7 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoCallValues } from '../interfaces/i-go-call-values.js';
+import type { IGoEmbeddedFieldArguments } from '../interfaces/i-go-embedded-field-arguments.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestArgument } from '../interfaces/i-go-test-argument.js';
@@ -108,20 +110,7 @@ export class GoTestCallService {
     );
     const owner = { enumOwnerName: typeName, scope: toMethodScope(method, typeName) };
     const fieldArguments = this.listFields(method, context, { owner, source, omissions });
-    const embeddedFields = this.parts.goTypeService.goComposedBodyService
-      .listEmbeddedModels(method, context)
-      .map(({ definition, fieldName, fields }) => ({
-        fieldName,
-        fieldArguments: this.toFieldArguments(
-          orderParamsFieldsHeadersLast(
-            fields.filter(({ type }) => type.kind !== TypeReferenceKind.constant),
-            context.model.sortsSchemaProperties,
-          ),
-          context,
-          { owner: definition === undefined ? owner : toFormOwner(definition), source, omissions },
-        ),
-      }))
-      .filter((embedded) => embedded.fieldArguments.length > 0);
+    const embeddedFields = this.listEmbeddedFields(method, context, { owner, source, omissions });
     const servicePath = resource.resourcePath
       .map((name) => this.parts.goNamingService.toExportedName(name, namingContext))
       .join('.');
@@ -153,6 +142,28 @@ export class GoTestCallService {
         this.parts.goServiceRenderer.toMethodResult(method, context) !== noResponseResult,
       ...omissions,
     };
+  }
+
+  /** The params forms a composed body embeds that have a field set, each with its fields' values. */
+  private listEmbeddedFields(
+    method: IMethodModel,
+    context: IGoSdkContext,
+    values: IGoCallValues,
+  ): IGoEmbeddedFieldArguments[] {
+    return this.parts.goTypeService.goComposedBodyService
+      .listEmbeddedModels(method, context)
+      .map(({ definition, fieldName, fields }) => ({
+        fieldName,
+        fieldArguments: this.toFieldArguments(
+          orderParamsFieldsHeadersLast(
+            fields.filter(({ type }) => type.kind !== TypeReferenceKind.constant),
+            context.model.sortsSchemaProperties,
+          ),
+          context,
+          definition === undefined ? values : { ...values, owner: toFormOwner(definition) },
+        ),
+      }))
+      .filter((embedded) => embedded.fieldArguments.length > 0);
   }
 
   /**
@@ -309,17 +320,9 @@ export class GoTestCallService {
     context: IGoSdkContext,
     { omissions, owner, source }: IGoCallValues,
   ): IGoTestFieldArgument[] {
-    const isSent = (parameter: IParameterModel): boolean =>
-      parameter.location === ParameterLocation.body &&
-      (parameter.isRequired || source.includesOptional) &&
-      source.isSet(parameter);
-    const entries = method.parameters.filter(isSent).flatMap((parameter) => {
-      const value = source.resolveValue(parameter);
-      return value === null ? [] : [{ wireName: parameter.wireName, value, isOptional: false }];
-    });
     const argument = this.goSampleValueService.renderField(
       toWholeBodyField(modelName),
-      { kind: TestValueKind.object, entries },
+      toWholeBodyValue(method, source),
       owner,
       withRequestForms(context),
     );

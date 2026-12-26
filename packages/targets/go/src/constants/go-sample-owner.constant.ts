@@ -1,13 +1,16 @@
 import {
+  type IMethodModel,
   type IModelDefinition,
   ModelWireUse,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
+import { type ITestObjectValue, TestValueKind } from '@stainlex/writer-kit';
 
 import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import { toParamFormScope } from './go-params-scope.constant.js';
 
 /**
@@ -61,3 +64,27 @@ export const withRequestForms = (context: IGoSdkContext): IGoSdkContext => ({
     ),
   },
 });
+
+/**
+ * The value of a body held whole: an object of the body parameters the source sets.
+ *
+ * @param method - the method.
+ * @param source - where the values come from.
+ * @returns the object.
+ */
+export const toWholeBodyValue = (
+  { parameters }: IMethodModel,
+  source: IGoTestValueSource,
+): ITestObjectValue => {
+  const sent = parameters.filter(
+    (parameter) =>
+      parameter.location === ParameterLocation.body &&
+      (parameter.isRequired || source.includesOptional) &&
+      source.isSet(parameter),
+  );
+  const entries = sent.flatMap((parameter) => {
+    const value = source.resolveValue(parameter);
+    return value === null ? [] : [{ wireName: parameter.wireName, value, isOptional: false }];
+  });
+  return { kind: TestValueKind.object, entries };
+};

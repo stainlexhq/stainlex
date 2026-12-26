@@ -1,59 +1,57 @@
 import {
   type IEnumTypeReference,
+  type IModelDefinition,
   type IPropertyModel,
   orderSchemaFields,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
-import { type ITestValueEntry, type TestValue, TestValueKind } from '@stainlex/writer-kit';
+import {
+  type ITestObjectValue,
+  type ITestValueEntry,
+  type TestValue,
+  TestValueKind,
+} from '@stainlex/writer-kit';
 
+import {
+  goListPrefix,
+  goMapPrefix,
+  type GoSampleText,
+  goUnknownTypes,
+  joinSampleLiteral,
+  omitMismatch,
+  omitSampleValue,
+  omitUnwrittenType,
+  qualifySampleType,
+  readSampleScalar,
+  toMapEntry,
+  writeSampleScalar,
+  writeUnknownValue,
+} from '../constants/go-sample-literal.constant.js';
 import { toFormOwner } from '../constants/go-sample-owner.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { sharedPackageName } from '../constants/go-target.constant.js';
 import { renderFieldRows } from '../constants/go-test-call-lines.constant.js';
-import {
-  goTestScalarTypes,
-  isOfGoTestType,
-  writeGoTestLiteral,
-} from '../constants/go-test-literal.constant.js';
+import { goTestScalarTypes, writeGoTestLiteral } from '../constants/go-test-literal.constant.js';
 import { listRequestProperties } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
+import type { IGoSamplePosition } from '../interfaces/i-go-sample-position.js';
 import type { IGoSampleValueParts } from '../interfaces/i-go-sample-value-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestArgument } from '../interfaces/i-go-test-argument.js';
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 
-/** The Go types an unknown JSON value is held as: v2's `any` and v1's `interface{}`. */
-const unknownTypes: ReadonlySet<string> = new Set(['any', 'interface{}']);
-
-/** What precedes a list's items or a map's values in a Go type. */
-const listPrefix = '[]';
-const mapPrefix = 'map[string]';
-
 /** The type inside a v1 field's `param.Field[…]` or a v2 field's `param.Opt[…]`. */
 const wrappedTypePattern = /^param\.(?:Field|Opt)\[(.*)\]$/;
 
+/** Reads an ambiguous value as the value it holds. */
+const toPlainValue = (value: TestValue): TestValue =>
+  value.kind === TestValueKind.ambiguous ? value.value : value;
+
 /** The package of a `$shared` model's Go name. */
 const sharedNamePattern = new RegExp(`^${sharedPackageName}[.]`);
-
-/** Writes a scalar as an untyped Go constant. */
-const toPlainLiteral = (value: string | number | boolean): string =>
-  typeof value === 'string' ? toGoStringLiteral(value) : String(value);
-
-/** Writes a map entry: its quoted key, then its value. */
-const toMapEntry = (key: string, text: string | IGoTestOmission): string | IGoTestOmission =>
-  typeof text === 'string' ? `${toGoStringLiteral(key)}: ${text}` : text;
-
-/** Joins a composite literal's elements on one line, or gives the first omission among them. */
-const joinLiteral = (
-  typeName: string,
-  parts: ReadonlyArray<string | IGoTestOmission>,
-): string | IGoTestOmission => {
-  const omission = parts.find((part) => typeof part !== 'string');
-  return omission ?? `${typeName}{${parts.join(', ')}}`;
-};
 
 /**
  * Writes the value of a params field of any shape in a Go sample (R-M, F36): a list literal, an enum's
@@ -89,7 +87,7 @@ export class GoSampleValueService {
     owner: IGoSampleOwner,
     context: IGoSdkContext,
   ): IGoTestArgument | IGoTestOmission {
-    const expression = this.writeField(field, value, owner, context);
+    const expression = this.writeField({ field, owner, context }, value);
     return typeof expression === 'string'
       ? {
           expression,
@@ -101,41 +99,44 @@ export class GoSampleValueService {
   }
 
   /** Writes a field's value as the surface wraps it. */
-  private writeField(
-    field: IGoSampleField,
-    value: TestValue,
-    owner: IGoSampleOwner,
-    context: IGoSdkContext,
-  ): string | IGoTestOmission {
-    const fieldType = this.toFieldType(field, owner, context);
+  private writeField(position: IGoSamplePosition, given: TestValue): GoSampleText {
+    const { field, context } = position;
+    const value = toPlainValue(given);
+    const fieldType = this.toFieldType(position);
     if (fieldType === null) {
-      return this.toOmission(field, 'a type the Go sample writer does not write');
+      return omitSampleValue(field, 'a type the Go sample writer does not write');
     }
     const goType = wrappedTypePattern.exec(fieldType)?.[1] ?? fieldType;
     const isV1 = context.namingContext.surface === GoSurface.v1;
     const isBare = isV1 ? field.isWholeBody === true : goType === fieldType;
-    if (goTestScalarTypes.has(goType) && !isBare) {
-      const scalar = this.readScalar(field, value, goType);
+    if (isBare) {
+      return this.writeTyped(goType, position, value);
+    }
+    return isV1 || goTestScalarTypes.has(goType)
+      ? this.writeWrapped(goType, position, value)
+      : omitSampleValue(field, `an optional ${goType}, which the Go sample writer does not write`);
+  }
+
+  /** Writes a value inside `F`, or inside its `param.Opt` helper: both surfaces' form of a scalar. */
+  private writeWrapped(
+    goType: string,
+    position: IGoSamplePosition,
+    value: TestValue,
+  ): GoSampleText {
+    const { field, context } = position;
+    if (goTestScalarTypes.has(goType)) {
+      const scalar = readSampleScalar(field, value, goType);
       return typeof scalar === 'object'
         ? scalar
         : writeGoTestLiteral(scalar, goType, context, false);
     }
-    const written = this.writeTyped(goType, field, value, owner, context);
-    if (typeof written !== 'string' || isBare) {
-      return written;
-    }
-    const typeArgument = unknownTypes.has(goType) ? `[${goType}]` : '';
-    return isV1
-      ? `${context.packageName}.F${typeArgument}(${written})`
-      : this.toOmission(field, `an optional ${goType}, which the Go sample writer does not write`);
+    const text = this.writeTyped(goType, position, value);
+    const typeArgument = goUnknownTypes.has(goType) ? `[${goType}]` : '';
+    return typeof text === 'string' ? `${context.packageName}.F${typeArgument}(${text})` : text;
   }
 
   /** The Go type the SDK declares a field with, or `null` for one it does not write. */
-  private toFieldType(
-    field: IGoSampleField,
-    owner: IGoSampleOwner,
-    context: IGoSdkContext,
-  ): string | null {
+  private toFieldType({ field, owner, context }: IGoSamplePosition): string | null {
     const { paramTypeService, v1TypeService } = this.parts;
     return context.namingContext.surface === GoSurface.v1
       ? v1TypeService.toParamsFieldType(field.type, owner.enumOwnerName, field.name, context)
@@ -143,99 +144,117 @@ export class GoSampleValueService {
   }
 
   /** Writes a value as a Go type that is not wrapped, with the type's name where Go needs it. */
-  private writeTyped(
-    goType: string,
-    field: IGoSampleField,
-    given: TestValue,
-    owner: IGoSampleOwner,
-    context: IGoSdkContext,
-  ): string | IGoTestOmission {
-    const value = given.kind === TestValueKind.ambiguous ? given.value : given;
+  private writeTyped(goType: string, position: IGoSamplePosition, given: TestValue): GoSampleText {
+    const { field } = position;
+    const value = toPlainValue(given);
     if (value.kind === TestValueKind.omitted) {
-      return this.toOmission(field, value.reason);
+      return omitSampleValue(field, value.reason);
     }
-    if (unknownTypes.has(goType)) {
-      return this.writeUnknown(goType, field, value);
+    if (goUnknownTypes.has(goType)) {
+      return writeUnknownValue(field, value, goType);
     }
     if (goTestScalarTypes.has(goType)) {
-      const scalar = this.readScalar(field, value, goType);
-      return typeof scalar === 'object' ? scalar : toPlainLiteral(scalar);
+      return writeSampleScalar(field, value, goType);
     }
-    const isContainer = goType.startsWith(listPrefix) || goType.startsWith(mapPrefix);
+    const isContainer = goType.startsWith(goListPrefix) || goType.startsWith(goMapPrefix);
     return isContainer
-      ? this.writeContainer(goType, field, value, owner, context)
-      : this.writeNamed(goType, field, value, context, owner);
+      ? this.writeContainer(goType, position, value)
+      : this.writeNamed(goType, position, value);
   }
 
   /** Writes a list or a map, its elements without their type's name. */
   private writeContainer(
     goType: string,
-    field: IGoSampleField,
+    position: IGoSamplePosition,
     value: TestValue,
-    owner: IGoSampleOwner,
-    context: IGoSdkContext,
-  ): string | IGoTestOmission {
+  ): GoSampleText {
+    const { field, context } = position;
     const { type } = field;
-    const isList = goType.startsWith(listPrefix);
-    const elementType = goType.slice((isList ? listPrefix : mapPrefix).length);
+    const isList = goType.startsWith(goListPrefix);
+    const elementType = goType.slice((isList ? goListPrefix : goMapPrefix).length);
     const element =
       type.kind === TypeReferenceKind.array
         ? type.items
         : this.parts.goTypeService.findMapValues(type);
-    if (element === null || value.kind !== (isList ? TestValueKind.list : TestValueKind.object)) {
-      return this.toOmission(field, `a value the sample has none of type ${goType} for`);
+    if (element === null) {
+      return omitUnwrittenType(field, goType);
     }
-    const elidedName = this.qualifyType(elementType, context);
-    const write = (item: TestValue): string | IGoTestOmission => {
-      const text = this.writeTyped(elementType, { ...field, type: element }, item, owner, context);
+    const elidedName = qualifySampleType(elementType, context);
+    const write = (item: TestValue): GoSampleText => {
+      const itemPosition = { ...position, field: { ...field, type: element } };
+      const text = this.writeTyped(elementType, itemPosition, item);
       return typeof text === 'string' && text.startsWith(`${elidedName}{`)
         ? text.slice(elidedName.length)
         : text;
     };
-    const parts =
-      value.kind === TestValueKind.list
-        ? value.items.map(write)
-        : value.entries.map((entry) => toMapEntry(entry.wireName, write(entry.value)));
-    return joinLiteral(this.qualifyType(goType, context), parts);
+    const typeName = qualifySampleType(goType, context);
+    if (isList && value.kind === TestValueKind.list) {
+      return joinSampleLiteral(typeName, value.items.map(write));
+    }
+    return !isList && value.kind === TestValueKind.object
+      ? joinSampleLiteral(
+          typeName,
+          value.entries.map((entry) => toMapEntry(entry.wireName, write(entry.value))),
+        )
+      : omitMismatch(field, goType);
   }
 
   /** Writes a value of a type the SDK names: an enum's constant, or a struct with its fields. */
-  private writeNamed(
+  private writeNamed(goType: string, position: IGoSamplePosition, value: TestValue): GoSampleText {
+    const { field, context } = position;
+    if (value.kind === TestValueKind.object) {
+      return this.writeObject(goType, position, value);
+    }
+    if (value.kind !== TestValueKind.scalar || typeof value.value !== 'string') {
+      return omitMismatch(field, goType);
+    }
+    const valueType = this.findModel(position)?.nonObjectType ?? field.type;
+    if (valueType.kind === TypeReferenceKind.enum) {
+      return this.writeEnum(goType, valueType, value.value, context);
+    }
+    return this.isOpenEnum(position)
+      ? toGoStringLiteral(value.value)
+      : omitUnwrittenType(field, goType);
+  }
+
+  /** Whether a field's type is a v2 open enum, an alias of `string`, which takes the text as it is. */
+  private isOpenEnum(position: IGoSamplePosition): boolean {
+    const model = this.findModel(position);
+    return (
+      model !== undefined &&
+      this.parts.goTypeService.toOpenEnum(model, position.context) !== null
+    );
+  }
+
+  /** The declared model a field's type names, if any. */
+  private findModel({ field, context }: IGoSamplePosition): IModelDefinition | undefined {
+    return field.type.kind === TypeReferenceKind.model
+      ? this.parts.goTypeService.findModel(field.type.name, context)
+      : undefined;
+  }
+
+  /** Writes an object: a declared model's params form, or an inline object's own struct. */
+  private writeObject(
     goType: string,
-    field: IGoSampleField,
-    value: TestValue,
-    context: IGoSdkContext,
-    owner: IGoSampleOwner,
-  ): string | IGoTestOmission {
-    const { type } = field;
-    const model =
-      type.kind === TypeReferenceKind.model
-        ? this.parts.goTypeService.findModel(type.name, context)
-        : undefined;
-    const valueType = model?.nonObjectType ?? type;
-    if (value.kind === TestValueKind.scalar && typeof value.value === 'string') {
-      return valueType.kind === TypeReferenceKind.enum
-        ? this.writeEnum(goType, valueType, value.value, context)
-        : this.writeOpenEnum(goType, field, value.value, context);
+    position: IGoSamplePosition,
+    { entries }: ITestObjectValue,
+  ): GoSampleText {
+    const { field, owner, context } = position;
+    const model = this.findModel(position);
+    if (model?.nonObjectType === null) {
+      return this.writeStruct(goType, model.properties, entries, {
+        owner: toFormOwner(model),
+        context,
+      });
     }
-    if (value.kind !== TestValueKind.object) {
-      return this.toOmission(field, `a value the sample has none of type ${goType} for`);
+    if (field.type.kind !== TypeReferenceKind.object) {
+      return omitUnwrittenType(field, goType);
     }
-    if (model !== undefined && model.nonObjectType === null) {
-      return this.writeStruct(goType, model.properties, value.entries, toFormOwner(model), context);
-    }
-    return type.kind === TypeReferenceKind.object
-      ? this.writeStruct(
-          goType,
-          type.properties,
-          value.entries,
-          {
-            enumOwnerName: goType,
-            scope: { ...owner.scope, inlineEnumOwner: goType, isInlineObject: true },
-          },
-          context,
-        )
-      : this.toOmission(field, `a ${goType}, which the Go sample writer does not write`);
+    const scope = { ...owner.scope, inlineEnumOwner: goType, isInlineObject: true };
+    return this.writeStruct(goType, field.type.properties, entries, {
+      owner: { enumOwnerName: goType, scope },
+      context,
+    });
   }
 
   /** Writes a params struct's literal, a field a line: the fields the value has, in the struct's order. */
@@ -243,28 +262,15 @@ export class GoSampleValueService {
     goType: string,
     properties: readonly IPropertyModel[],
     entries: readonly ITestValueEntry[],
-    owner: IGoSampleOwner,
-    context: IGoSdkContext,
-  ): string | IGoTestOmission {
-    const isV2 = context.namingContext.surface === GoSurface.v2;
-    const written = listRequestProperties(properties).filter(
-      ({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant),
-    );
-    const fields = orderSchemaFields(
-      written.map((property) => ({
-        ...property,
-        name: property.wireName,
-        location: ParameterLocation.body,
-      })),
-      context.model.sortsSchemaProperties,
-    );
+    { owner, context }: Omit<IGoSamplePosition, 'field'>,
+  ): GoSampleText {
     const rows: string[][] = [];
-    for (const field of fields) {
+    for (const field of this.listStructFields(properties, context)) {
       const entry = entries.find(({ wireName }) => wireName === field.wireName);
       const text =
         entry === undefined
-          ? this.toOmission(field, 'a required field with no value')
-          : this.writeField(field, entry.value, owner, context);
+          ? omitSampleValue(field, 'a required field with no value')
+          : this.writeField({ field, owner, context }, entry.value);
       if (typeof text === 'string') {
         rows.push([`${this.toFieldName(field.name, context)}:`, `${text},`]);
       } else if (field.isRequired) {
@@ -272,8 +278,24 @@ export class GoSampleValueService {
       }
     }
     const lines = renderFieldRows(rows, '\t', this.parts.goSourceService);
-    const typeName = this.qualifyType(goType, context);
+    const typeName = qualifySampleType(goType, context);
     return rows.length === 0 ? `${typeName}{}` : [`${typeName}{`, ...lines, '}'].join('\n');
+  }
+
+  /** The fields of a params struct a sample can set, in its order: v2 sends a constant itself. */
+  private listStructFields(
+    properties: readonly IPropertyModel[],
+    { model, namingContext }: IGoSdkContext,
+  ): IGoSampleField[] {
+    const isV2 = namingContext.surface === GoSurface.v2;
+    const fields = listRequestProperties(properties)
+      .filter(({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant))
+      .map((property) => ({
+        ...property,
+        name: property.wireName,
+        location: ParameterLocation.body,
+      }));
+    return orderSchemaFields(fields, model.sortsSchemaProperties);
   }
 
   /** Writes an enum's constant, or a conversion for a value it does not list. */
@@ -286,80 +308,10 @@ export class GoSampleValueService {
     const localName = goType.replace(sharedNamePattern, '');
     const constants = this.parts.goTypeService.toEnumConstantNames(type, localName, context);
     const constant = constants?.[type.members.findIndex((member) => member.value === value)];
+    const typeName = qualifySampleType(goType, context);
     return constant === undefined
-      ? `${this.qualifyType(goType, context)}(${toGoStringLiteral(value)})`
-      : this.qualifyType(
-          goType.replace(localName, () => constant),
-          context,
-        );
-  }
-
-  /** Writes a v2 open enum's value: its type is an alias of `string`, so it takes the text as it is. */
-  private writeOpenEnum(
-    goType: string,
-    field: IGoSampleField,
-    value: string,
-    context: IGoSdkContext,
-  ): string | IGoTestOmission {
-    const model =
-      field.type.kind === TypeReferenceKind.model
-        ? this.parts.goTypeService.findModel(field.type.name, context)
-        : undefined;
-    const isOpenEnum =
-      model !== undefined && this.parts.goTypeService.toOpenEnum(model, context) !== null;
-    return isOpenEnum
-      ? toGoStringLiteral(value)
-      : this.toOmission(field, `a ${goType}, which the Go sample writer does not write`);
-  }
-
-  /** Writes a JSON value of a field that takes any. */
-  private writeUnknown(
-    goType: string,
-    field: IGoSampleField,
-    given: TestValue,
-  ): string | IGoTestOmission {
-    const value = given.kind === TestValueKind.ambiguous ? given.value : given;
-    const write = (item: TestValue): string | IGoTestOmission =>
-      this.writeUnknown(goType, field, item);
-    switch (value.kind) {
-      case TestValueKind.scalar:
-        return value.value === null ? 'nil' : toPlainLiteral(value.value);
-      case TestValueKind.list:
-        return joinLiteral(`${listPrefix}${goType}`, value.items.map(write));
-      case TestValueKind.object:
-        return joinLiteral(
-          `${mapPrefix}${goType}`,
-          value.entries.map((entry) => toMapEntry(entry.wireName, write(entry.value))),
-        );
-      case TestValueKind.omitted:
-        return this.toOmission(field, value.reason);
-      default:
-        return this.toOmission(field, 'a file inside a JSON value');
-    }
-  }
-
-  /** The value as a scalar of a Go type, or why it is none. */
-  private readScalar(
-    field: IGoSampleField,
-    given: TestValue,
-    goType: string,
-  ): string | number | boolean | IGoTestOmission {
-    const value = given.kind === TestValueKind.ambiguous ? given.value : given;
-    if (value.kind === TestValueKind.omitted) {
-      return this.toOmission(field, value.reason);
-    }
-    const scalar = value.kind === TestValueKind.scalar ? value.value : null;
-    return isOfGoTestType(scalar, goType)
-      ? scalar
-      : this.toOmission(field, `a value the sample has none of type ${goType} for`);
-  }
-
-  /** Names a type from outside the SDK's package: `[]Pet` is `[]acme.Pet`, `shared.Pet` stays. */
-  private qualifyType(goType: string, { packageName }: IGoSdkContext): string {
-    const base = goType.slice(goType.lastIndexOf(']') + 1);
-    const isLocal = !base.includes('.') && !goTestScalarTypes.has(base) && !unknownTypes.has(base);
-    const prefix = goType.slice(0, goType.length - base.length);
-    return isLocal ? `${prefix}${packageName}.${base}` : goType;
+      ? `${typeName}(${toGoStringLiteral(value)})`
+      : `${typeName.slice(0, typeName.length - localName.length)}${constant}`;
   }
 
   /** Names a struct field as the surface does. */
@@ -368,10 +320,5 @@ export class GoSampleValueService {
     return context.namingContext.surface === GoSurface.v1
       ? v1TypeService.toFieldName(name, context)
       : responseTypeService.toFieldName(name, context);
-  }
-
-  /** An omission of a field's value. */
-  private toOmission({ wireName }: IGoSampleField, reason: string): IGoTestOmission {
-    return { wireName, reason };
   }
 }

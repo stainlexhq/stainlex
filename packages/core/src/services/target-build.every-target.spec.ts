@@ -450,6 +450,10 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
   });
 
   it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+    });
     const sdkPath = join(temporaryRoot, 'typescript');
     const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
     const rebuild = (): Promise<ITargetsOutcome> =>
