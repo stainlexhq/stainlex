@@ -430,6 +430,18 @@ type secretCases struct {
 	ShownHeaders  []string     `json:"shownHeaders"`
 	Addresses     []loggedText `json:"addresses"`
 	Texts         []loggedText `json:"texts"`
+	OwnHeaderName string       `json:"ownHeaderName"`
+	LongTexts     []longText   `json:"longTexts"`
+	LongLength    int          `json:"longTextLength"`
+}
+
+// longText is a text that is slow to read when a reader goes back over it: a unit written over and over, then as
+// many closings, with two others around the units.
+type longText struct {
+	Prefix  string `json:"prefix"`
+	Unit    string `json:"unit"`
+	Suffix  string `json:"suffix"`
+	Closing string `json:"closing"`
 }
 
 // loggedText is a text and what a log shows of it. A log of HTTP text can show less than one of parsed values.
@@ -450,7 +462,7 @@ func readSecretCases(t *testing.T) secretCases {
 	if err := json.Unmarshal(content, &cases); err != nil {
 		t.Fatal(err)
 	}
-	if len(cases.SecretNames) == 0 || len(cases.ShownNames) == 0 || len(cases.Addresses) == 0 || len(cases.Texts) == 0 {
+	if len(cases.SecretNames) == 0 || len(cases.ShownNames) == 0 || len(cases.Addresses) == 0 || len(cases.Texts) == 0 || len(cases.LongTexts) == 0 {
 		t.Fatal("the case list is empty")
 	}
 	for _, template := range []string{`{"%s":"VALUE","n":"KEEP"}`, "n=KEEP&%s=VALUE", "https://a.invalid/p?%s=VALUE&n=KEEP"} {
@@ -500,10 +512,24 @@ func TestTheLogHidesTheHeadersThatEveryTargetHides(t *testing.T) {
 		header[name] = []string{"shown"}
 	}
 	req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
-	_, err := NewRequestLogger(Credentials{}).Middleware()(req, respondWith(header, http.NoBody))
+	logger := NewRequestLogger(Credentials{Headers: []string{cases.OwnHeaderName}})
+	_, err := logger.Middleware()(req, respondWith(header, http.NoBody))
 	require.NoError(t, err)
 
 	assert.NotContains(t, logged.String(), "s3cret")
 	assert.Equal(t, len(cases.SecretHeaders), strings.Count(logged.String(), ": "+redacted), logged.String())
 	assert.Equal(t, len(cases.ShownHeaders), strings.Count(logged.String(), ": shown"), logged.String())
+}
+
+func TestALongTextIsReadInLinearTime(t *testing.T) {
+	cases := readSecretCases(t)
+	for _, long := range cases.LongTexts {
+		count := cases.LongLength / (len(long.Unit) + len(long.Closing))
+		text := long.Prefix + strings.Repeat(long.Unit, count) + long.Suffix + strings.Repeat(long.Closing, count)
+		start := time.Now()
+
+		NewRequestLogger(Credentials{}).redactSecretFields(text)
+
+		assert.Less(t, time.Since(start), 5*time.Second, "%+v", long)
+	}
 }

@@ -60,8 +60,9 @@ var (
 	userInfo = regexp.MustCompile(`://[^/?#\s"\\]*@`)
 	// authorizationLine matches an Authorization header that a text quotes.
 	authorizationLine = regexp.MustCompile(`(?i)((?:^|[^a-z0-9/])authorization[ \t]*:[ \t]*)[^\s][^\r\n]*`)
-	// parameterStart matches the name of a parameter of a form or an address, up to its value.
-	parameterStart = regexp.MustCompile(`(?:^|[?&#\s"']|\\u0026)([^=&?#\s"'\\]+)=`)
+	// parameterStart matches the name of a parameter of a form or an address, up to its value. The & before it
+	// can be written as in HTML, as &amp;, or as in JSON, as \u0026.
+	parameterStart = regexp.MustCompile(`(?:^|[?#\s"']|(?:&|\\u0026)(?:amp;)?)([^=&?#\s"'\\]+)=`)
 	// partStart matches the head of a part of a multipart form.
 	partStart = regexp.MustCompile(`(?i)\bname="([^"]*)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n`)
 	// fieldStart matches the name of a JSON field, up to its value.
@@ -287,8 +288,9 @@ func (l *RequestLogger) redactSecretFields(text string) string {
 		}
 		return lengthUntil(strings.Index(rest, "\r\n--"), rest)
 	})
+	lists := map[int]bool{}
 	return hideValues(text, fieldStart, `"`+redacted+`"`, func(name, rest string) int {
-		if !l.isSecretName(name) || authorizationName.MatchString(name) && !startsWithText(rest) {
+		if !l.isSecretName(name) || authorizationName.MatchString(name) && !startsWithText(text, len(text)-len(rest), lists) {
 			return -1
 		}
 		return jsonValueLength(rest)
@@ -334,18 +336,49 @@ func lengthUntil(index int, rest string) int {
 	return index
 }
 
-// startsWithText tells whether a JSON value that rest starts with is a text, or a
+// startsWithText tells whether the JSON value at an offset of text is a text, or a
 // list that holds one. A list that cannot be read counts as one. An authorization
-// that is anything else, such as that of a card payment, is no credential.
-func startsWithText(rest string) bool {
-	if !strings.HasPrefix(rest, "[") {
-		return strings.HasPrefix(rest, `"`) || strings.HasPrefix(rest, `\`)
+// that is anything else, such as that of a card payment, is no credential. lists
+// holds the answer for each list that has been read, by its offset.
+func startsWithText(text string, offset int, lists map[int]bool) bool {
+	if offset == len(text) || text[offset] != '[' {
+		return strings.HasPrefix(text[offset:], `"`) || strings.HasPrefix(text[offset:], `\`)
 	}
-	var items []json.RawMessage
-	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&items); err != nil {
-		return true
+	if _, isRead := lists[offset]; !isRead {
+		readLists(text, offset, lists)
 	}
-	return slices.ContainsFunc(items, func(item json.RawMessage) bool { return item[0] == '"' })
+	return lists[offset]
+}
+
+// readLists reads the JSON list at an offset of text once, and notes for it and
+// for every list in it whether it holds a text itself.
+func readLists(text string, offset int, lists map[int]bool) {
+	decoder := json.NewDecoder(strings.NewReader(text[offset:]))
+	var open []int // where each list or object that is being read starts
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			for _, start := range open {
+				lists[start] = true
+			}
+			return
+		}
+		switch token {
+		case json.Delim('['), json.Delim('{'):
+			start := offset + int(decoder.InputOffset()) - 1
+			lists[start] = false
+			open = append(open, start)
+		case json.Delim(']'), json.Delim('}'):
+			open = open[:len(open)-1]
+		default:
+			if _, isText := token.(string); isText {
+				lists[open[len(open)-1]] = true
+			}
+		}
+		if len(open) == 0 {
+			return
+		}
+	}
 }
 
 // jsonValueLength returns the length of the JSON value that text starts with. A value that cannot be read, such
