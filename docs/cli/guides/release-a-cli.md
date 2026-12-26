@@ -27,7 +27,7 @@ These steps were tested on local repositories and a local module proxy. They wer
 ## Before you start
 
 - A generated Go SDK in its own repository, with its release workflow.
-- A token that can write to both repositories: `contents: write` and `pull-requests: write`. A GitHub App token or a personal access token works. The workflow's own `GITHUB_TOKEN` does not, because it starts no other workflow and cannot write to a second repository.
+- A token that can write to both repositories: `contents: write` and `pull-requests: write`. A personal access token works. A GitHub App works too, with a step in the workflows that makes its token. The workflow's own `GITHUB_TOKEN` does not, because it starts no other workflow and cannot write to a second repository.
 
 ## Step 1: create the CLI's repository
 
@@ -75,7 +75,7 @@ The secrets go in the CLI's repository.
 
 ## Step 3: copy the two release workflows
 
-The release action ships them in its `workflows/` folder. Save each one as `.github/workflows/stainlex-release.yml`.
+The release action ships them in its `workflows/` folder. Save each one as `.github/workflows/stainlex-release.yml`. Commit it to `main`, then merge `main` into `next`, because GitHub reads the file from the branch that starts the run.
 
 | Repository | File to copy |
 |---|---|
@@ -96,7 +96,13 @@ $ stainlex build --target cli --integrate --push
 
 This commits the CLI to its repository. Until the Go SDK has a release that the CLI requires, the CLI's own checks fail, because Go cannot fetch the SDK. That is expected.
 
-To see what is still missing, run the CLI's **Release Doctor** workflow by hand. It checks `release-please-config.json`, the `next` branch, `production_repo` and the secrets.
+To see what is still missing, run the check in a checkout of the CLI's `next` branch:
+
+```sh
+$ bash ./bin/check-release-environment
+```
+
+It checks `release-please-config.json`, the `next` branch, `production_repo` and the secrets. Your machine does not have the secrets, so it lists them as missing. On GitHub, the **Release Doctor** workflow runs the same check with them, on each release pull request.
 
 ## Step 5: release
 
