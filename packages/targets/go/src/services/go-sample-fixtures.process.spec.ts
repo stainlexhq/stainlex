@@ -85,7 +85,7 @@ describe.each([
         'samples_test.go',
         'package sample_test\n',
       );
-      expect(unformatted.filter((path) => path.startsWith('samples'))).toEqual([]);
+      expect(unformatted).toEqual([]);
     },
   );
 });
