@@ -1,0 +1,13 @@
+fixture: mcp
+description: 'F31 acceptance 2: code that names a method the config key blocked_methods matches is refused by that name, before any program is started.'
+client: { env: { CONFORMANCE_API_KEY: test-key }, captureLogs: true }
+routes: []
+calls: [{ target: accounts.delete, args: { account_id: acc_1 }, mode: await }]
+expect:
+  requests: []
+  outcomes:
+    - error:
+        kind: client
+        message: { pattern: 'was not run.*does not let code call client\.accounts\.delete\b' }
+  logs: { absent: ['conformance: the server started'] }
+divergences: []

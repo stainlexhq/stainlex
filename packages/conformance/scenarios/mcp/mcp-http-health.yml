@@ -1,0 +1,15 @@
+fixture: mcp
+description: Over HTTP the server says that it is up, to whoever watches it, without a credential.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes: []
+calls: [{ target: GET /health, mode: mcpHttpRequest }]
+expect:
+  requests: []
+  outcomes: [{ result: OK, response: { status: 200 } }]
+divergences: []
+targetExceptions:
+  - target: mcp
+    kind: notApplicable
+    owner: F31
+    reason: it sends plain HTTP requests, which a server on stdin and stdout does not take
+    runVariant: stdio

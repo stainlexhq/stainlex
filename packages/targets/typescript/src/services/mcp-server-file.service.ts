@@ -1,9 +1,20 @@
-import { type IClientModel, type ISdkModel, mcpServerPackageDirectory } from '@stainlex/sdk-model';
-import { type IOutputFile, requirePackageName } from '@stainlex/writer-kit';
+import {
+  type IClientModel,
+  type IMcpServerModel,
+  type ISdkModel,
+  mcpServerPackageDirectory,
+} from '@stainlex/sdk-model';
+import {
+  DiagnosticSeverity,
+  type IOutputFile,
+  type ITargetWarning,
+  requirePackageName,
+} from '@stainlex/writer-kit';
 
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import type { IMcpWarningFinder } from '../interfaces/i-mcp-warning-finder.js';
 import type { McpCallerSettingsService } from './mcp-caller-settings.service.js';
 import type { McpNamingService } from './mcp-naming.service.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
@@ -26,7 +37,7 @@ const mcpHeaders = { 'X-Stainless-MCP': 'true' };
  * - **Callers.** What a caller of the HTTP transport can set of that client, and in which headers (M9 task 751).
  * - **OAuth.** `oauth_resource_metadata`, and whether `oauth_authorization_flow` is set (M9 task 752).
  */
-export class McpServerFileService implements IMcpServerFileBuilder {
+export class McpServerFileService implements IMcpServerFileBuilder, IMcpWarningFinder {
   /**
    * @param typeScriptNamingService - cases the option names.
    * @param mcpNamingService - lists the variables that hold a credential, and those the server needs.
@@ -42,10 +53,7 @@ export class McpServerFileService implements IMcpServerFileBuilder {
   buildFiles({ mcpServer, model }: IMcpServerFileRequest): Promise<readonly IOutputFile[]> {
     const { client } = model;
     const packageName = JSON.stringify(requirePackageName(model, typescriptTarget));
-    const tools = [
-      ...(mcpServer.isCodeToolEnabled ? ['code'] : []),
-      ...(mcpServer.isDocsToolEnabled ? ['docs'] : []),
-    ];
+    const tools = this.listTools(mcpServer);
     const headers = client.isStainlessHeadersOmitted ? {} : mcpHeaders;
     const content = `import type { AuthorizationOptions, ClientOption } from './caller';
 import type { SettingsHeaders } from './http-refusal';
@@ -98,6 +106,35 @@ export const isAuthorizationFlowConfigured: boolean = ${String(mcpServer.oauthAu
     return Promise.resolve([
       { path: `${mcpServerPackageDirectory}/src/server-settings.ts`, content },
     ]);
+  }
+
+  /**
+   * Finds a server whose config turns off both of its default tools (F31 acceptance 3). It would offer something only
+   * when started with `--tools=all`, for the endpoint tools.
+   *
+   * @param model - the SDK model.
+   * @returns one Error, `MCP/NoToolsEnabled`, located at `mcp_server`; none otherwise.
+   */
+  listWarnings(model: ISdkModel): readonly ITargetWarning[] {
+    const mcpServer = model.typescriptTarget?.mcpServer ?? null;
+    return mcpServer === null || this.listTools(mcpServer).length > 0
+      ? []
+      : [
+          {
+            code: 'MCP/NoToolsEnabled',
+            severity: DiagnosticSeverity.error,
+            specPointer: null,
+            configKeyPath: 'targets.typescript.options.mcp_server',
+            description:
+              'Both tools of the MCP server are off, so it would offer neither of its default tools. Set `enable_code_tool` or `enable_docs_tool` to `true`, or remove `mcp_server`.',
+            detail: 'Owner: F31, phase 3 (M9 task 763).',
+          },
+        ];
+  }
+
+  /** Lists the tools the config leaves on, in the order the server lists them. */
+  private listTools({ isCodeToolEnabled, isDocsToolEnabled }: IMcpServerModel): string[] {
+    return [...(isCodeToolEnabled ? ['code'] : []), ...(isDocsToolEnabled ? ['docs'] : [])];
   }
 
   /** Lists every option's variable, then the base URL's, each once. */

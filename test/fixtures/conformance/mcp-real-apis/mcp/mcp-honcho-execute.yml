@@ -1,0 +1,12 @@
+fixture: honcho
+description: Code that calls a method gets what the API answers.
+client: { env: { HONCHO_API_KEY: test-key } }
+routes: [{ method: GET, path: /v2/workspaces/ws_1/deriver/status, responses: [{ action: respond, status: 200, body: { total_work_units: 3 } }] }]
+calls:
+  - { target: workspaces.deriver_status, args: { workspace_id: ws_1 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /v2/workspaces/ws_1/deriver/status, headers: { authorization: { equals: Bearer test-key } } }
+  outcomes:
+    - result: { total_work_units: 3 }
+divergences: []

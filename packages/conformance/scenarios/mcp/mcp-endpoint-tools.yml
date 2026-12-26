@@ -1,0 +1,87 @@
+fixture: mcp
+description: With --tools=all the server also lists one tool for each method, under the name and description the config gives it and without the method that mcp false hides and the one blocked_methods names, and a tool that sends a GET gives what the API answers, quoted.
+client:
+  {
+    env: { CONFORMANCE_API_KEY: test-key },
+    mcpServerOptions: [--tools=all, '--no-tools=code,docs'],
+  }
+routes:
+  - method: GET
+    path: /accounts/acc_1
+    responses: [{ action: respond, status: 200, body: { id: acc_1, name: Jane } }]
+calls:
+  - { target: tools/list, mode: mcpListTools }
+  - { target: retrieve_accounts, args: { account_id: acc_1 }, mode: mcpCallTool }
+expect:
+  requests:
+    - method: GET
+      path: /accounts/acc_1
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes:
+    - result:
+        - {
+            name: list_accounts,
+            description: Lists the accounts.,
+            annotations: { readOnlyHint: true },
+            inputSchema:
+              {
+                type: object,
+                properties: { limit: { type: integer } },
+                additionalProperties: false,
+              },
+          }
+        - {
+            name: create_accounts,
+            description: Opens an account.,
+            annotations: {},
+            inputSchema:
+              {
+                type: object,
+                properties: { name: { type: string } },
+                required: [name],
+                additionalProperties: false,
+              },
+          }
+        - {
+            name: retrieve_accounts,
+            description: Reads one account.,
+            annotations: { readOnlyHint: true },
+            inputSchema:
+              {
+                type: object,
+                properties: { 'account_id': { type: string, minLength: 1 } },
+                required: [account_id],
+                additionalProperties: false,
+              },
+          }
+        - {
+            name: list_reports,
+            description: Lists the reports.,
+            annotations: { readOnlyHint: true },
+            inputSchema: { type: object, properties: {}, additionalProperties: false },
+          }
+        - {
+            name: file_report_away,
+            description: Puts one report into the archive.,
+            annotations: {},
+            inputSchema:
+              {
+                type: object,
+                properties: { 'report_id': { type: string, minLength: 1 } },
+                required: [report_id],
+                additionalProperties: false,
+              },
+          }
+        - {
+            name: list_transactions,
+            description: 'Lists the transactions, a page at a time.',
+            annotations: { readOnlyHint: true },
+            inputSchema:
+              {
+                type: object,
+                properties: { limit: { type: integer }, starting_after: { type: string } },
+                additionalProperties: false,
+              },
+          }
+    - resultText: { pattern: '^> [\s\S]*"id": ?"acc_1"' }
+divergences: []

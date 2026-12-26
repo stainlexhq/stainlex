@@ -53,7 +53,7 @@ const valueMatcherSchema: SchemaObject = {
   maxProperties: 1,
 };
 
-/** An error message's matcher: `sameAs` names a recorded request, which has no message. */
+/** The matcher of an error message or a result text: `sameAs` names a recorded request, which has neither. */
 const messageMatcherSchema: SchemaObject = {
   ...closedObject({ ...valueChecks, sameAs: forbidden }),
   minProperties: 1,
@@ -140,6 +140,7 @@ const expectedResponseSchema = closedObject({ status: statusCode, headers: heade
 const scenarioOutcomeSchema: SchemaObject = {
   ...closedObject({
     result: anyJson,
+    resultText: messageMatcherSchema,
     error: expectedErrorSchema,
     response: expectedResponseSchema,
     runs: { type: 'array', items: { $ref: '#/$defs/outcome' } },
@@ -147,7 +148,13 @@ const scenarioOutcomeSchema: SchemaObject = {
   }),
   if: { required: ['missing'] },
   then: {
-    properties: { result: forbidden, error: forbidden, response: forbidden, runs: forbidden },
+    properties: {
+      result: forbidden,
+      resultText: forbidden,
+      error: forbidden,
+      response: forbidden,
+      runs: forbidden,
+    },
   },
 };
 
@@ -291,6 +298,7 @@ export const scenarioSchema: SchemaObject = {
         env: { type: 'object', additionalProperties: text },
         captureLogs: { const: true },
         browserLike: { const: true },
+        mcpServerOptions: { type: 'array', items: text },
       }),
       routes: { type: 'array', items: scriptedRouteSchema },
       calls: { type: 'array', items: scenarioCallSchema },

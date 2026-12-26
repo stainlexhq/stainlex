@@ -1,0 +1,26 @@
+# This is the refusal by name: the server finds the method's name in the code and starts no program. That it also judges
+# each request the code sends (D195) is not checked here. That is open until task 749; the id mcp-gate is kept for it.
+fixture: mcp
+description: Of two methods that send a GET, code may call the one --code-allowed-methods names; code that names the other is refused by that name.
+client:
+  env: { CONFORMANCE_API_KEY: test-key }
+  mcpServerOptions: [--code-allow-http-gets=false, '--code-allowed-methods=^accounts\.list$']
+routes:
+  - method: GET
+    path: /accounts
+    responses: [{ action: respond, status: 200, body: [{ id: acc_1, name: Jane }] }]
+calls:
+  - { target: accounts.list, mode: await }
+  - { target: accounts.retrieve, args: { account_id: acc_1 }, mode: await }
+expect:
+  requests:
+    - method: GET
+      path: /accounts
+      rawQuery: ''
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes:
+    - result: [{ id: acc_1, name: Jane }]
+    - error:
+        kind: client
+        message: { pattern: 'does not let code call client\.accounts\.retrieve\b' }
+divergences: []

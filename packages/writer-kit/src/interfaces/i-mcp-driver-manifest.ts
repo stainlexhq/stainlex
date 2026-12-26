@@ -1,4 +1,3 @@
-import type { McpDriverTransport } from '../enums/mcp-driver-transport.enum.js';
 import type { IConformanceMethodName } from './i-conformance-method-name.js';
 
 /**
@@ -6,17 +5,16 @@ import type { IConformanceMethodName } from './i-conformance-method-name.js';
  * appendix 1 §E, M9 762).
  *
  * @remarks
- * The `mcp` driver writes it from its own `files(model)`, never into customer output (D177).
+ * The `mcp` driver writes it from its own `files(model)`, never into customer output (D177). The transport is not
+ * in it: it is the run variant, and one built server serves both.
  */
 export interface IMcpDriverManifest {
-  /** The argv that starts the built server, relative to the fixture root. */
-  serverCommand: string[];
-  /** The transport the server is started with. */
-  transport: McpDriverTransport;
+  /** The compiled server's entry point, relative to the fixture root. */
+  serverEntryPath: string;
+  /** The environment variable the server reads the API's base URL from, such as `ACME_BASE_URL`. */
+  baseUrlVariable: string;
   /** The code tool's name, `execute` as observed in the Stainless server. */
   codeToolName: string;
-  /** The docs tool's name, `search_docs` as observed in the Stainless server. */
-  docsToolName: string;
-  /** The methods the server exposes, in the model's order. */
+  /** The SDK's methods, by neutral name, for the code a scenario call becomes. */
   methods: IConformanceMethodName[];
 }

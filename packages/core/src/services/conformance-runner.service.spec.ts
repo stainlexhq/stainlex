@@ -451,7 +451,8 @@ describe('ConformanceRunnerService', () => {
     const unfiltered = await runner.run(unfilteredRequest);
     const filtered = await runner.run({ ...unfilteredRequest, scenarioPatterns: ['client/*'] });
 
-    expect(auditedContractRows).toHaveLength(12);
+    expect(auditedContractRows).toHaveLength(13);
+    expect(auditedContractRows).toContain(ContractRow.mcp);
     expect(auditedContractRows).not.toContain(ContractRow.harness);
     expect(unfiltered.uncoveredRows).toEqual([ContractRow.errors]);
     expect(unfiltered.isFailing).toBe(true);

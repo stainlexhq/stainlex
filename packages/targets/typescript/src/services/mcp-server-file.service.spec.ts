@@ -4,6 +4,7 @@ import {
   type ISdkModel,
   ModelNamingService,
 } from '@stainlex/sdk-model';
+import { DiagnosticSeverity } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildMcpFileRequest, defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
@@ -65,6 +66,21 @@ describe('McpServerFileService', () => {
     expect(await buildTools(true, true)).toBe('["code","docs"]');
     expect(await buildTools(false, true)).toBe('["docs"]');
     expect(await buildTools(true, false)).toBe('["code"]');
+  });
+
+  it('fails the build when both tools are off (F31 acceptance 3)', () => {
+    const listCodes = (isCodeToolEnabled: boolean, isDocsToolEnabled: boolean): string[] => {
+      const mcpServer = { ...defaultMcpServer, isCodeToolEnabled, isDocsToolEnabled };
+      const typescriptTarget = { target: 'typescript', packageName: 'acme', mcpServer };
+      return service
+        .listWarnings({ ...model, typescriptTarget })
+        .map(({ code, severity }) => `${severity} ${code}`);
+    };
+
+    expect(listCodes(false, false)).toEqual([`${DiagnosticSeverity.error} MCP/NoToolsEnabled`]);
+    expect(listCodes(true, false)).toEqual([]);
+    expect(listCodes(false, true)).toEqual([]);
+    expect(service.listWarnings(model)).toEqual([]);
   });
 
   it('drops X-Stainless-MCP when stainless headers are omitted', async () => {
