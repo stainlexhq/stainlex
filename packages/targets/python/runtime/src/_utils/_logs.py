@@ -41,9 +41,10 @@ _SECRET_HEADER = re.compile(r"(?:access|refresh)[_-]?token|client[_-]?secret|aut
 _USER_INFO = re.compile(r'://[^/?#\s"\\]*@')
 _AUTHORIZATION_LINE = re.compile(r"((?:^|[^a-z0-9/])authorization[ \t]*:[ \t]*)[^\s][^\r\n]*", re.IGNORECASE)
 
-# The name of a parameter of a form or an address, up to its value; that value; and the name of a JSON field.
-_PARAMETER = re.compile(r"""(?:^|[?&#\s"'])([^=&?#\s"']+)=""")
-_PARAMETER_VALUE = re.compile(r'[^&\s"]*')
+# The name of a parameter of a form or an address, up to its value; that value; and the name of a JSON field. The `&`
+# between two parameters can be written as in HTML, as `&amp;`, or as in JSON, as `\u0026`.
+_PARAMETER = re.compile(r"""(?:^|[?#\s"']|(?:&|\\u0026)(?:amp;)?)([^=&?#\s"'\\]+)=""")
+_PARAMETER_VALUE = re.compile(r'(?:(?!\\u0026)[^&\s"])*')
 _JSON_FIELD = re.compile(r'"([^"\\]*)\\*"\s*:\s*')
 
 
@@ -100,16 +101,49 @@ def _redact_parameters(text: str) -> str:
     return "".join(parts) + text[shown:]
 
 
+def _redact_quotes(text: str) -> str:
+    """A text without the credentials of an address, a form or an `Authorization` header in it."""
+    return _redact_parameters(_AUTHORIZATION_LINE.sub(rf"\g<1>{REDACTED}", _USER_INFO.sub("://", text)))
+
+
+def _is_secret_json(text: str, field: re.Match[str]) -> bool:
+    """Whether a JSON field in a text is hidden, by its name and the first character of its value."""
+    may_hold_text = text[field.end() : field.end() + 1] in ('"', "\\", "[")
+    return _is_secret_field(field[1]) and (may_hold_text or not _AUTHORIZATION_NAME.search(field[1]))
+
+
 def _redact_plain_text(text: str) -> str:
-    """A text without the credentials of an address, a form or an `Authorization` header in it. JSON in it, such as
-    one cut short, ends at its first secret."""
-    text = _AUTHORIZATION_LINE.sub(rf"\g<1>{REDACTED}", _USER_INFO.sub("://", text))
-    text = _redact_parameters(text)
-    for match in _JSON_FIELD.finditer(text):
-        may_hold_text = text[match.end() : match.end() + 1] in ('"', "\\", "[")
-        if _is_secret_field(match[1]) and (may_hold_text or not _AUTHORIZATION_NAME.search(match[1])):
-            return f'{text[: match.end()]}"{REDACTED}"'
+    """A text without the credentials that it quotes. JSON in it, such as one cut short, ends at its first secret."""
+    text = _redact_quotes(text)
+    for field in _JSON_FIELD.finditer(text):
+        if _is_secret_json(text, field):
+            return f'{text[: field.end()]}"{REDACTED}"'
     return text
+
+
+def _redact_traceback(text: str) -> str:
+    """A traceback without the credentials that it quotes. A secret in JSON that cannot be read, such as one cut short,
+    is hidden up to the end of its line, so the error's type and message are still shown."""
+    text = _redact_quotes(text)
+    decoder = json.JSONDecoder()
+    parts: list[str] = []
+    shown = 0
+    is_readable = True
+    for field in _JSON_FIELD.finditer(text):
+        if field.start() < shown or not _is_secret_json(text, field):
+            continue
+        parts += [text[shown : field.end()], f'"{REDACTED}"']
+        shown = -1
+        if is_readable:
+            try:
+                shown = decoder.raw_decode(text, field.end())[1]
+            except (ValueError, RecursionError):
+                # Not tried again: each try may read all of the text.
+                is_readable = False
+        if shown < 0:
+            line_end = text.find("\n", field.end())
+            shown = len(text) if line_end < 0 else line_end
+    return "".join(parts) + text[shown:]
 
 
 def _redact_text(text: str) -> str:
@@ -171,7 +205,7 @@ class SensitiveValuesFilter(logging.Filter):
             record.args = tuple(_redact_value(argument) for argument in args)
         if record.exc_info and not record.exc_text:
             # A formatter prints this text instead of formatting the traceback itself.
-            record.exc_text = _redact_plain_text(logging.Formatter().formatException(record.exc_info))
+            record.exc_text = _redact_traceback(logging.Formatter().formatException(record.exc_info))
         return True
 
 

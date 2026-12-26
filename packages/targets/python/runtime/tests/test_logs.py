@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sys
 import json
+import time
 import logging
 from typing import Any, Dict, Iterator
 from pathlib import Path
@@ -42,7 +43,7 @@ class _Client(SyncAPIClient):
 @pytest.fixture(autouse=True)
 def _registered_names() -> Iterator[None]:
     names = (set(_logs.REDACTED_HEADER_NAMES), set(_logs.REDACTED_QUERY_NAMES))
-    _logs.register_credential_names(headers=["X-Api-Key"], queries=["api_key"])
+    _logs.register_credential_names(headers=["X-Api-Key", CASES["ownHeaderName"]], queries=["api_key"])
     _logs.setup_logging()
     yield
     _logs.REDACTED_HEADER_NAMES.clear()
@@ -197,6 +198,34 @@ def test_a_text_body_keeps_its_characters_when_a_secret_in_it_is_hidden() -> Non
 
 def test_json_nested_too_deep_to_read_is_logged_up_to_its_first_secret() -> None:
     assert _log("[" * 100_000 + '{"access_token":"s3cret"') == "[" * 100_000 + '{"access_token":"***"'
+
+
+@pytest.mark.parametrize("parts", CASES["longTexts"])
+def test_a_long_text_is_read_in_linear_time(parts: Dict[str, str]) -> None:
+    count = CASES["longTextLength"] // len(parts["unit"] + parts["closing"])
+    text = parts["prefix"] + parts["unit"] * count + parts["suffix"] + parts["closing"] * count
+    start = time.perf_counter()
+    _log(text)
+    _log_option("json_data", {text: "5"})
+    _logs._redact_traceback(text)
+    assert time.perf_counter() - start < 5
+
+
+def _log_traceback(message: str) -> str:
+    """The traceback a line shows of an error with this message."""
+    try:
+        raise ValueError(message)
+    except ValueError:
+        record = logging.LogRecord("x", logging.DEBUG, "x", 1, "failed", None, sys.exc_info())
+    assert _logs.redaction_filter.filter(record) and record.exc_text is not None
+    return record.exc_text
+
+
+def test_a_traceback_is_shown_after_a_line_that_quotes_a_secret() -> None:
+    shown = _log_traceback('{"access_token":"s3cret","n":"KEEP"}\n{"refresh_token":{\n"a":"s3cret"},"n":"KEEP"}')
+    assert shown.endswith('\nValueError: {"access_token":"***","n":"KEEP"}\n{"refresh_token":"***","n":"KEEP"}')
+    cut = _log_traceback('{"access_token":"s3cre\nthe end {"client_secret":"s3cre')
+    assert cut.endswith('\nValueError: {"access_token":"***"\nthe end {"client_secret":"***"')
 
 
 def test_a_traceback_that_quotes_json_or_a_header_hides_its_secrets() -> None:
