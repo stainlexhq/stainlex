@@ -6,20 +6,27 @@ import (
 	"unicode"
 )
 
+// maxShownValues is how many allowed values help lists. Completion offers all of them.
+const maxShownValues = 10
+
 // describeUsage returns a flag's help text with its requirement before it and its allowed values after it.
 // The requirement comes first, so it is also seen where a long text is cut short, as in completion.
 func describeUsage(requirement string, usage string, allowedValues []string, isList bool) string {
 	parts := []string{requirement, usage}
 	if len(allowedValues) > 0 {
-		shown := make([]string, len(allowedValues))
-		for index, value := range allowedValues {
-			shown[index] = showAllowedValue(value)
+		shown := make([]string, min(len(allowedValues), maxShownValues))
+		for index := range shown {
+			shown[index] = showAllowedValue(allowedValues[index])
+		}
+		list := strings.Join(shown, ", ")
+		if hidden := len(allowedValues) - len(shown); hidden > 0 {
+			list += " and " + strconv.Itoa(hidden) + " more"
 		}
 		label := "(one of: "
 		if isList {
 			label = "(each one of: "
 		}
-		parts = append(parts, label+strings.Join(shown, ", ")+")")
+		parts = append(parts, label+list+")")
 	}
 	return strings.TrimSpace(strings.Join(parts, " "))
 }
