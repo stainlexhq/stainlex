@@ -97,7 +97,7 @@ describe.each([
       entryPointService.buildMainFile(context),
       entryPointService.buildVersionFile(context),
       clientOptions,
-      ...listStubFiles(context, isV2, clientOptions.content),
+      ...listStubFiles(context, clientOptions.content),
     ]) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
@@ -147,6 +147,23 @@ describe.each([
       'GET "https://REDACTED@api.example/x?limit=1&api_key=REDACTED&api%5Fkey=REDACTED&q=a%20b": 404 Not Found\n' +
         'auto false {"message":"missing"}\n',
     );
+  });
+
+  it.each([
+    'oops',
+    '<html>502 Bad Gateway</html>',
+    '502 Bad Gateway',
+    '{"message":"cut',
+    '{"message":"one"}{"message":"two"}',
+    '',
+  ])('hands the runtime the body %j as it was sent (CB-1)', async (body) => {
+    const { code, stderr } = await runCli(command, {
+      STUB_BODY: body,
+      STUB_URL: 'https://api.example/x',
+    });
+
+    expect(code).toBe(1);
+    expect(stderr).toBe(`GET "https://api.example/x": 404 Not Found\nsent ${body}\n`);
   });
 
   it('redacts the address of a request that got no answer', async () => {

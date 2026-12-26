@@ -14,6 +14,18 @@ expect:
   outcomes: [{ result: { id: acc_1 } }]
   logs: { present: [sending request, "authorization: '***'"], absent: [secret_k] }
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The log of --debug is HTTP text, with <REDACTED> for a credential.
+    expect:
+      requests:
+        - method: GET
+          path: /accounts/acc_1
+          headers: { authorization: { equals: Bearer secret_k } }
+      outcomes: [{ result: { id: acc_1 } }]
+      logs:
+        present: [GET /accounts/acc_1 HTTP/1.1, 'Authorization: Bearer <REDACTED>']
+        absent: [secret_k]
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.

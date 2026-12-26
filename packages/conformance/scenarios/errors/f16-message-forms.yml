@@ -26,6 +26,51 @@ expect:
     - { error: { kind: status, status: 404, message: { equals: 404 status code (no body) } } }
     - { error: { kind: status, status: 404, message: { equals: 404 oops } } }
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The CLI prints the request and its status, then the body when there is one: JSON laid out for reading,
+    # and anything else as written.
+    expect:
+      requests:
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+        - { method: GET, path: /cards/c1 }
+      outcomes:
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: "GET \"https://production.conformance.invalid/cards/c1\": 404 Not Found\n{\n  \"message\": {\n    \"code\": 1\n  }\n}",
+                },
+            }
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: "GET \"https://production.conformance.invalid/cards/c1\": 404 Not Found\n{\n  \"detail\": \"x\"\n}",
+                },
+            }
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                { equals: 'GET "https://production.conformance.invalid/cards/c1": 404 Not Found' },
+            }
+        - error:
+            {
+              kind: status,
+              status: 404,
+              message:
+                {
+                  equals: "GET \"https://production.conformance.invalid/cards/c1\": 404 Not Found\noops",
+                },
+            }
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go's status error is `<METHOD> "<url>": <status> <status text> <raw JSON body>`, empty when the body

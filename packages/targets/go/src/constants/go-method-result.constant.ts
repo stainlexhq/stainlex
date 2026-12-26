@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type IObjectTypeReference,
   type IParameterModel,
+  resolveNamedJsonMediaType,
   ResponseKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -100,8 +101,21 @@ export const toOptionsMergeLine = ({ requestDefaults }: IMethodModel): string =>
 const prependedOptionsHead = '\topts = append([]option.RequestOption{';
 
 /**
+ * The `Content-Type` of a JSON body whose media type is not `application/json`, which `requestconfig`
+ * would send (F19). UNCONFIRMED: no Go pin has such a body, so its place is the resource headers'.
+ *
+ * @param method - a written method.
+ * @returns the header, or none.
+ */
+export const listContentTypeHeaders = (method: IMethodModel): IHeaderEntryModel[] => {
+  const mediaType = resolveNamedJsonMediaType(method);
+  return mediaType === null ? [] : [{ name: 'Content-Type', value: mediaType }];
+};
+
+/**
  * A method's prelude lines with its resource's default headers (F10,
- * `resources.*.default_request_options.headers`) prepended as `option.WithHeader`, first, in the
+ * `resources.*.default_request_options.headers`), then its own `Content-Type`
+ * (`listContentTypeHeaders`), prepended as `option.WithHeader`, first, in the
  * method's own prepended-options line when it has one, else in a line of their own
  * (A:betafile.go:54, 79, 95@80df704; A:betamessagebatch.go:185@80df704). Prepended, they go before
  * the client's and the call's options, so a header a call sets wins. That A's header comes from a
@@ -110,17 +124,17 @@ const prependedOptionsHead = '\topts = append([]option.RequestOption{';
  * default headers are not written yet, so no SDK shows the difference.
  *
  * @param preludeLines - the method's prelude lines.
- * @param defaultHeaders - the resource's default headers, ancestors' first.
+ * @param headers - the resource's default headers, ancestors' first, then the method's own.
  * @returns the lines.
  */
 export const prependResourceHeaders = (
   preludeLines: readonly string[],
-  defaultHeaders: readonly IHeaderEntryModel[],
+  headers: readonly IHeaderEntryModel[],
 ): string[] => {
-  if (defaultHeaders.length === 0) {
+  if (headers.length === 0) {
     return [...preludeLines];
   }
-  const headerOptions = defaultHeaders
+  const headerOptions = headers
     .map(
       ({ name, value }) =>
         `option.WithHeader(${toGoStringLiteral(name)}, ${toGoStringLiteral(value)})`,

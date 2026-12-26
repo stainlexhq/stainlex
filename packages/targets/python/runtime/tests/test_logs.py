@@ -2,7 +2,8 @@
 
 A credential is redacted as `***` wherever the client logs it: a call's headers in the request options,
 a query key in a logged URL (this client's and httpx's own line), and the cookies a response sets. The
-names are the ones the SDK registers, besides the always-sensitive `Authorization` and cookie headers.
+names are the ones the SDK registers, besides the always-sensitive `Authorization` and cookie headers and
+the fields that hold a secret in any API, such as `client_secret`, in a header, an address or a body.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import httpx
 import pytest
 
 from _stainlex_pkg._utils import _logs
+from _stainlex_pkg._compat import PYDANTIC_V1
 from _stainlex_pkg._exceptions import APIStatusError
 from _stainlex_pkg._base_client import SyncAPIClient, make_request_options
 
@@ -42,17 +44,20 @@ def _registered_names() -> Iterator[None]:
     _logs.REDACTED_QUERY_NAMES.update(names[1])
 
 
-def _call(caplog: pytest.LogCaptureFixture, **headers: str) -> None:
-    caplog.set_level(logging.DEBUG)
-    client = _Client(
+def _client(status: int = 200, max_retries: int = 0) -> _Client:
+    answer = httpx.Response(status, json={}, headers={"Set-Cookie": "session=cookie_v", "Retry-After-Ms": "1"})
+    return _Client(
         version="1",
         base_url=BASE_URL,
-        http_client=httpx.Client(
-            transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}, headers={"Set-Cookie": "session=cookie_v"}))
-        ),
+        max_retries=max_retries,
+        http_client=httpx.Client(transport=httpx.MockTransport(lambda _: answer)),
         _strict_response_validation=False,
     )
-    client.get("/cards", cast_to=object, options=make_request_options(extra_headers=headers))
+
+
+def _call(caplog: pytest.LogCaptureFixture, **headers: str) -> None:
+    caplog.set_level(logging.DEBUG)
+    _client().get("/cards", cast_to=object, options=make_request_options(extra_headers=headers))
 
 
 def test_a_call_header_that_carries_a_credential_is_logged_as_stars(caplog: pytest.LogCaptureFixture) -> None:
@@ -79,6 +84,41 @@ def test_the_cookies_a_response_sets_are_logged_as_stars(caplog: pytest.LogCaptu
 
     response_line = next(record.getMessage() for record in caplog.records if record.getMessage().startswith("HTTP Response"))
     assert "'set-cookie': '***'" in response_line.lower() and "cookie_v" not in caplog.text
+
+
+def test_a_failed_calls_traceback_and_retry_line_hide_the_query_key(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(APIStatusError):
+        _client(status=500, max_retries=1).get("/cards?access_token=secret_u&visible=1", cast_to=object)
+
+    assert "Encountered httpx.HTTPStatusError" in caplog.text and "Traceback" in caplog.text
+    assert "Retrying request to /cards?access_token=***&visible=1" in caplog.text
+    assert "secret_q" not in caplog.text and "secret_u" not in caplog.text
+
+
+@pytest.mark.parametrize("name", ["access_token", "refresh_token", "client_secret", "authorization", "Client_Secret"])
+def test_a_field_that_holds_a_secret_is_logged_as_stars(caplog: pytest.LogCaptureFixture, name: str) -> None:
+    caplog.set_level(logging.DEBUG)
+    bodies = [{"visible": 1, "items": [{name: "s3cret"}]}, {"visible": 1, name: {"value": "s3cret"}}]
+    for body in bodies:
+        _client().post("/cards", cast_to=object, body=body, options=make_request_options(extra_body={name: "s3cret"}))
+    texts = [f"{name}=s3cret&visible=1&auth[{name}]=s3cret", f'{{"visible":1,"{name}":"s3cret"}}']
+    for text in texts:
+        _client().post("/cards", cast_to=object, content=text.encode())
+    _client().get(
+        "/cards",
+        cast_to=object,
+        options=make_request_options(
+            extra_headers={"X-Acme-Access-Token": "s3cret", "X-Client-Secret": "s3cret"},
+            extra_query={name: "s3cret", "nested": {name: "s3cret"}, "visible": 1},
+        ),
+    )
+
+    options = [record.getMessage() for record in caplog.records if record.getMessage().startswith("Request options")]
+    # Under Pydantic v1 the line leaves `content`, the two bodies sent as text, out.
+    shown = [line for line in options if "visible" in line and "***" in line]
+    assert len(options) == 5 and len(shown) == (3 if PYDANTIC_V1 else 5)
+    assert "s3cret" not in caplog.text
 
 
 @pytest.mark.parametrize(("value", "level"), [("debug", logging.DEBUG), ("info", logging.INFO)])

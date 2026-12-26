@@ -4,7 +4,7 @@ import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
-import { isJsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
+import { isJsonMediaType, jsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
 
 /** The multipart media type a file upload is sent as (F15, RFC 7578). */
 export const multipartFormMediaType = 'multipart/form-data';
@@ -102,6 +102,28 @@ export const readRequestBodyEncoding = (
   requestEncoding: toRequestEncoding(requestBody?.mediaType ?? null),
   jsonEncodedParts: requestBody?.jsonEncodedParts ?? [],
 });
+
+/**
+ * Resolves the media type a method must name for its JSON body, because its runtime would send
+ * `application/json`.
+ *
+ * @param method - the method.
+ * @returns the media type as the spec writes it (`application/vnd.api+json`,
+ *   `application/merge-patch+json`), or `null` for an `application/json` body, a body of another kind, or
+ *   none.
+ * @remarks
+ * A server that accepts only the type its spec names refuses `application/json` with 415 (ruling
+ * M2-Q46, D79).
+ */
+export const resolveNamedJsonMediaType = ({
+  requestEncoding,
+  requestMediaType,
+}: IMethodModel): string | null =>
+  requestEncoding === RequestEncoding.json &&
+  requestMediaType !== null &&
+  toMediaTypeEssence(requestMediaType) !== jsonMediaType
+    ? requestMediaType
+    : null;
 
 /**
  * Reads what a success response body is from the media type it is sent as (F14, F15; MB-1, MB-2,

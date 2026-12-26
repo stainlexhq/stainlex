@@ -94,6 +94,7 @@ export const reservedGoVariables: readonly string[] = [
   'saveBody',
   'screen',
   'sendsStainlessHeaders',
+  'sentTextLimit',
   'showBody',
   'showItems',
   'sortPipedFields',

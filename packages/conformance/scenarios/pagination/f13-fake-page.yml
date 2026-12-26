@@ -12,3 +12,8 @@ expect:
     - { method: GET, path: /events, rawQuery: '' }
   outcomes: [{ result: [[{ id: ev_1 }, { id: ev_2 }]] }]
 divergences: []
+targetExceptions:
+  - target: cli
+    kind: notApplicable
+    owner: F30
+    reason: 'the call asks each page it holds for the next one by hand; a command is one process that ends once it has printed, so no page is left to ask'
