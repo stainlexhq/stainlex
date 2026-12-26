@@ -191,3 +191,7 @@ the same route that never answers (`hang`). The scenario means "the client abort
 on a loaded machine the Python client's first request took up to 106 ms to reach the server, so the 100 ms abort
 sometimes fired before the request existed ("expected 1 requests, recorded 0"). The window is the scenario's, so
 every target reads the same change; the expectation (one request, the abort error, no retry) is unchanged.
+
+**Status note, 2026-12-26 (M10, CB-1, contract 2).** The CLI prints an error body that is not JSON as it was sent, through
+its terminal rule, and cuts one longer than 8 KiB with a note. It reads the body from the response, because the Go SDK's
+error keeps only what it could read as JSON.

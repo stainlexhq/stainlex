@@ -1,20 +1,8 @@
-import { GoSurface } from '@stainlex/target-go/naming';
-
 /**
  * The name `main.go` imports the Go SDK by, whatever its package is called: a package can be named like
  * anything the file declares or uses (`app`, `err`, `error`), so its own name is never written.
  */
 export const sdkImportName = 'sdk';
-
-/**
- * How each Go surface gives an API error's body as sent: v2's error has `RawJSON`, and v1's has it on
- * `JSON` only (`runtime/v1/internal/apierror/apierror.go`, `runtime/v2/internal/apierror/apierror.go`
- * of the Go target).
- */
-export const errorBodyExpressions: Readonly<Record<GoSurface, string>> = {
-  [GoSurface.v1]: 'apiErr.JSON.RawJSON()',
-  [GoSurface.v2]: 'apiErr.RawJSON()',
-};
 
 /**
  * Writes `run`: it checks the base URL of the environment, runs the root command and gives the exit code
@@ -68,13 +56,12 @@ export const skipFlagParsingLines: readonly string[] = [
 ];
 
 /**
- * Writes the functions that print what failed to stderr (M10 design §3.6, appendix A.1). What the API may have
- * written goes through the runtime's `ShowText`, so it cannot control the terminal.
- *
- * @param errorBody - the Go expression of an API error's body, as its surface gives it.
- * @returns the functions' lines.
+ * The functions that print what failed to stderr (M10 design §3.6, appendix A.1). What the API may have
+ * written goes through the runtime's `ShowText` or `ShowSentText`, so it cannot control the terminal. An
+ * error's body is read from its response: the SDK's error holds only what it could read of it as JSON, which
+ * is nothing of an HTML page, and `502` of `502 Bad Gateway`.
  */
-export const toErrorFunctionLines = (errorBody: string): string[] => [
+export const errorFunctionLines: readonly string[] = [
   "// printError prints an API error's request, status and body; else the usage message the run left, or",
   '// the error itself.',
   'func printError(app *cli.Command, err error, usage []byte) {',
@@ -94,14 +81,12 @@ export const toErrorFunctionLines = (errorBody: string): string[] => [
   `func printAPIError(app *cli.Command, apiErr *${sdkImportName}.Error) {`,
   '\tstatus := apiErr.StatusCode',
   '\tfmt.Fprintf(os.Stderr, "%s %q: %d %s\\n", apiErr.Request.Method, cmd.RedactURL(apiErr.Request.URL), status, http.StatusText(status))',
-  `\tbody := ${errorBody}`,
-  '\tif !gjson.Valid(body) {',
-  '\t\tif body != "" {',
-  '\t\t\tcmd.ShowText(os.Stderr, body)',
-  '\t\t}',
+  '\tbody, err := io.ReadAll(apiErr.Response.Body)',
+  '\tif err != nil || !gjson.ValidBytes(body) {',
+  '\t\tcmd.ShowSentText(os.Stderr, body)',
   '\t\treturn',
   '\t}',
-  '\tif err := cmd.ShowJSON(gjson.Parse(body), cmd.DisplayOptions{',
+  '\tif err := cmd.ShowJSON(gjson.ParseBytes(body), cmd.DisplayOptions{',
   '\t\tFormat:           strings.ToLower(app.String("format-error")),',
   '\t\tIsFormatExplicit: app.IsSet("format-error"),',
   '\t\tOutput:           os.Stderr,',
