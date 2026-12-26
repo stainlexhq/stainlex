@@ -14,7 +14,7 @@ const fernDocsSource =
 
 /**
  * Maps a Fern project to the config keys an import writes over the bootstrap guess (M19 task 1517,
- * from-fern �2 "Maps directly"): package names, repositories, the CLI binary name, `keep_files`,
+ * from-fern �2 "Maps directly"): package names, repositories, the CLI binary name and Homebrew tap, `keep_files`,
  * the release reviewers and `openapi.transforms`.
  *
  * @remarks
@@ -53,25 +53,29 @@ export class FernConfigFragmentService {
     ];
   }
 
-  /** One target's package name, repository, binary name and `keep_files`. */
+  /** One target's package name, repository, binary name, Homebrew tap and `keep_files`. */
   private toTargetFragments(
     target: IFernTarget,
     keepFiles: readonly string[],
     configFile: string,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
-    const at = (key: string, value: string | readonly string[]): IConfigFragment => ({
-      keyPath: [targetsKey, target.target, key],
-      value,
-    });
+    const at = (
+      value: string | readonly string[] | null,
+      ...keys: readonly string[]
+    ): readonly IConfigFragment[] =>
+      value === null || value.length === 0
+        ? []
+        : [{ keyPath: [targetsKey, target.target, ...keys], value }];
     const nameKey = target.target === typescriptTarget ? 'package_name' : 'project_name';
     const hasNameKey = target.target === typescriptTarget || target.target === pythonTarget;
     this.checkPackageName(target, hasNameKey, configFile, collector);
     return [
-      ...(hasNameKey && target.packageName !== null ? [at(nameKey, target.packageName)] : []),
-      ...(target.productionRepo === null ? [] : [at('production_repo', target.productionRepo)]),
-      ...(target.binaryName === null ? [] : [at('binary_name', target.binaryName)]),
-      ...(keepFiles.length === 0 ? [] : [at('keep_files', keepFiles)]),
+      ...at(hasNameKey ? target.packageName : null, nameKey),
+      ...at(target.productionRepo, 'production_repo'),
+      ...at(target.binaryName, 'binary_name'),
+      ...at(target.homebrewTap, 'publish', 'homebrew', 'tap_repo'),
+      ...at(keepFiles, 'keep_files'),
     ];
   }
 

@@ -4,11 +4,13 @@ import { toPosixPath } from '@stainlex/config';
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 
 import {
-  cliBinaryNameKey,
+  cliTargetName,
   fernExportCommand,
+  noFernCliSettings,
   sdkConfigOpenapiTypes,
   sdkConfigTargetLanguages,
 } from '../constants/fern-project.constant.js';
+import type { IFernCliSettings } from '../interfaces/i-fern-cli-settings.js';
 import type { IFernFileLocation } from '../interfaces/i-fern-file-location.js';
 import type { IFernGeneratorsFile } from '../interfaces/i-fern-generators-file.js';
 import type { IFernGeneratorsSpec } from '../interfaces/i-fern-generators-spec.js';
@@ -19,6 +21,7 @@ import type { IFernSdkConfigSpec } from '../interfaces/i-fern-sdk-config-spec.js
 import type { IFernSdkConfigTarget } from '../interfaces/i-fern-sdk-config-target.js';
 import type { IFernSpecSource } from '../interfaces/i-fern-spec-source.js';
 import type { IFernTarget } from '../interfaces/i-fern-target.js';
+import type { FernCliTargetMapperService } from './fern-cli-target-mapper.service.js';
 import type { FernGeneratorMapperService } from './fern-generator-mapper.service.js';
 import { importStandardFixes } from '../constants/import-standard-fixes.constant.js';
 import {
@@ -33,9 +36,6 @@ const generatorsReference =
   'Fern generators.yml reference (https://buildwithfern.com/learn/sdks/legacy/reference/generators-yml, retrieved 2026-12-24)';
 const sdkConfigReference =
   'Fern sdk-config reference (https://buildwithfern.com/learn/sdks/reference/sdk-config, retrieved 2026-12-24)';
-const cliTarget = 'cli';
-const cliGeneratorReference =
-  'Fern CLI generator quickstart (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25)';
 
 /**
  * Maps the content of `generators.yml` or `sdk-config.yml` to specs, targets and reviewers (M19
@@ -52,8 +52,12 @@ const cliGeneratorReference =
 export class FernProjectMapperService {
   /**
    * @param generatorMapperService - maps the generators of `generators.yml`.
+   * @param cliTargetMapperService - maps the CLI target's own settings.
    */
-  public constructor(private readonly generatorMapperService: FernGeneratorMapperService) {}
+  public constructor(
+    private readonly generatorMapperService: FernGeneratorMapperService,
+    private readonly cliTargetMapperService: FernCliTargetMapperService,
+  ) {}
 
   /**
    * Maps `generators.yml`.
@@ -252,7 +256,8 @@ export class FernProjectMapperService {
     location: IFernFileLocation,
     collector: DiagnosticCollector,
   ): readonly IFernTarget[] {
-    this.reportGeneration(target, location, collector);
+    const output = target.output ?? file.output;
+    const cliSettings = this.mapGenerationSettings(target, output, location, collector);
     if (!sdkConfigTargetLanguages.includes(target.language)) {
       reportNoEquivalent(
         collector,
@@ -265,7 +270,6 @@ export class FernProjectMapperService {
       );
       return [];
     }
-    const output = target.output ?? file.output;
     return [
       {
         target: target.language,
@@ -273,30 +277,33 @@ export class FernProjectMapperService {
         registry: null,
         outputPath: this.toFilesPath(output, location),
         productionRepo: output?.githubRepository ?? null,
-        binaryName: this.readBinaryName(target),
+        ...cliSettings,
       },
     ];
   }
 
-  /** A CLI target's `generation.binaryName`; no other target has one. */
-  private readBinaryName(target: IFernSdkConfigTarget): string | null {
-    const binaryName = target.generation[cliBinaryNameKey];
-    return target.language === cliTarget && typeof binaryName === 'string' && binaryName !== ''
-      ? binaryName
-      : null;
+  /** The CLI's own settings; none for an SDK target, whose `generation` keys are reported. */
+  private mapGenerationSettings(
+    target: IFernSdkConfigTarget,
+    output: IFernSdkConfigOutput | null,
+    location: IFernFileLocation,
+    collector: DiagnosticCollector,
+  ): IFernCliSettings {
+    if (target.language === cliTargetName) {
+      const site = { file: location.file, line: target.line };
+      return this.cliTargetMapperService.mapSdkConfigTarget(target, output, site, collector);
+    }
+    this.reportGeneration(target, location, collector);
+    return noFernCliSettings;
   }
 
-  /**
-   * The findings about a target's `generation` block: its keys have no stainlex key (the CLI's
-   * `binaryName` apart), and a CLI target writes a Rust project where stainlex generates Go.
-   */
+  /** Warns about a target's `generation` keys, which have no stainlex key. */
   private reportGeneration(
     target: IFernSdkConfigTarget,
     location: IFernFileLocation,
     collector: DiagnosticCollector,
   ): void {
-    const site = { file: location.file, line: target.line };
-    const unmapped = Object.keys(target.generation).filter((key) => key !== cliBinaryNameKey);
+    const unmapped = Object.keys(target.generation);
     if (unmapped.length > 0) {
       reportNoEquivalent(
         collector,
@@ -305,19 +312,7 @@ export class FernProjectMapperService {
           fix: importStandardFixes.noEquivalent,
           reason: sdkConfigReference,
         },
-        site,
-      );
-    }
-    if (target.language === cliTarget) {
-      reportNoEquivalent(
-        collector,
-        {
-          message:
-            "Fern's CLI generator writes a Rust project; the stainlex CLI target generates Go, so the CLI becomes Go",
-          fix: importStandardFixes.noEquivalent,
-          reason: cliGeneratorReference,
-        },
-        site,
+        { file: location.file, line: target.line },
       );
     }
   }

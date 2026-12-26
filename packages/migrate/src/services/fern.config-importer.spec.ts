@@ -165,21 +165,37 @@ describe('FernConfigImporter', () => {
     expect(result.configText).toBeNull();
   });
 
-  it('maps the CLI target: generation.binaryName is binary_name, and its Rust output is reported', async () => {
-    const { result, collector } = await plan(join(fixtures, 'cli-generator'));
-    expect(result.configText).toContain('binary_name: plants');
-    const messages = collector
-      .list()
-      .filter(({ code }) => code === 'Import/NoEquivalent')
-      .map(({ message }) => message);
-    expect(messages).toEqual(
-      expect.arrayContaining([
+  it.each(['cli-generator', 'cli-generator-legacy'])(
+    'maps the CLI of %s: its binary name and tap, and names the rest',
+    async (fixtureName) => {
+      const { result, collector } = await plan(join(fixtures, fixtureName));
+      const text = result.configText ?? '';
+
+      expect(text).toContain('binary_name: plants');
+      expect(text).toContain('tap_repo: plantstore/homebrew-tap');
+      expect(text).toContain('production_repo: plantstore/plants-cli');
+      expect(validate(text)).toBe(0);
+      const messages = collector
+        .list()
+        .filter(({ code }) => code === 'Import/NoEquivalent')
+        .map(({ message }) => message);
+      expect(messages).toContainEqual(
         expect.stringContaining('Rust project; the stainlex CLI target generates Go'),
-        expect.stringContaining('`wireTests`'),
-      ]),
-    );
-    expect(messages.join(' ')).not.toContain('binaryName');
-  });
+      );
+      const [unmapped] = messages.filter((message) => message.includes('does not carry over'));
+      expect(unmapped).toMatch(/`(generation|config)\.rootGroup`/);
+      expect(unmapped).toMatch(/`(output|config)\.distribution\.scoop`/);
+      expect(unmapped).toMatch(/`(output|config)\.distribution\.homebrew\.formula`/);
+      expect(unmapped).toMatch(/`(package\.license|config\.packageIdentity)`/);
+      expect(messages.join(' ')).not.toMatch(/binaryName|homebrew\.tap|no stainlex target/);
+      expect(
+        collector
+          .list()
+          .filter(({ code }) => code === 'Import/NotImported')
+          .map(({ message }) => message),
+      ).toContainEqual(expect.stringContaining('generator version 0.72.2'));
+    },
+  );
 
   it('turns overrides and overlays into transforms, in the order Fern applies them', async () => {
     const { result, collector } = await plan(join(fixtures, 'overrides'));

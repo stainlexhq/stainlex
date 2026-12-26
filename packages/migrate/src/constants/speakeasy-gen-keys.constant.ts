@@ -60,9 +60,32 @@ export const speakeasyKeyReasons: readonly ISpeakeasyKeyReason[] = [
   },
   {
     segment: 'interactiveTheme',
-    reason: 'command names follow resources in the stainlex CLI',
+    reason: 'the stainlex CLI has no color settings',
+  },
+  {
+    segment: 'interactiveMode',
+    reason:
+      'the stainlex CLI never asks for a missing value; its explorer opens with `--format explore`',
+  },
+  {
+    segment: 'interactiveAuth',
+    reason: 'the stainlex CLI has no login command; credentials are environment variables or flags',
   },
 ];
+
+/**
+ * Why a release channel of `cli.distribution` is not imported while it is switched on, by channel
+ * (https://www.speakeasy.com/docs/speakeasy-reference/generation/cli-config, retrieved 2026-12-26).
+ * Homebrew is not here: its tap has a stainlex key.
+ */
+export const speakeasyCliChannelReasons: Readonly<Record<string, string>> = {
+  winget: 'stainlex publishes no WinGet manifest',
+  nfpm: 'stainlex always builds apk, deb, rpm and Arch Linux packages, with the maintainer from `organization` and the license from `settings.license`',
+};
+
+/** What a script written for a Speakeasy CLI meets in the stainlex CLI (M10 design §7). */
+export const speakeasyCliCommandChange =
+  "the stainlex CLI has other commands: they follow your config's resources, and `--transform` takes the place of `--jq`";
 
 /** The reason for a style key no row above names: Stainless and stainlex fix these shapes by edition. */
 export const speakeasyStyleKeyReason =

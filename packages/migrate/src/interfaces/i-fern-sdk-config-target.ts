@@ -11,6 +11,10 @@ export interface IFernSdkConfigTarget {
   language: string;
   /** `package.packageName`, the registry package name. */
   packageName: string | null;
+  /** `package`, whole: its other keys are metadata, such as `license`. */
+  package: IJsonObject;
+  /** `generatorVersion`, the pin of Fern's generator, or `null`. */
+  generatorVersion: string | null;
   /**
    * `generation`: the target's generation settings; a CLI target's `binaryName` is here
    * (https://buildwithfern.com/learn/cli-generator/get-started/quickstart, retrieved 2026-12-25).
