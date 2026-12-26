@@ -121,8 +121,9 @@ Stainlex closes the first three in phases 3 to 5.
 | TypeScript | Built ([F21](wiki/02-spec/f21-typescript.md)) |
 | Python | Built ([F22](wiki/02-spec/f22-python.md)) |
 | Go (v1 and v2 surfaces) | Built ([F23](wiki/02-spec/f23-go.md)) |
+| MCP server | Preview ([guide](docs/targets/mcp-server.md)) |
 | API docs site | Preview ([guide](docs/guides/docs-site/index.md)) |
-| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, MCP server | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
+| Java, Kotlin, Ruby, PHP, C#, Terraform, CLI | Specified, planned for later phases ([spec index](wiki/02-spec/index.md)) |
 
 ## Quick start
 
