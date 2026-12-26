@@ -41,6 +41,7 @@ Read [migration](04-migration/index.md). Start with the [runbook](04-migration/r
 | 6 | [Specification](02-spec/index.md) | The 46 features |
 | 7 | [Stainless reference](03-stainless-reference/index.md) | Everything Stainless provided, documented |
 | 8 | [Migration](04-migration/index.md) | Moving from Stainless without breaking users |
+| 8a | [Competitor reference](03-competitor-reference/index.md) | How Stainless, Speakeasy, Fern, Mintlify and others do MCP, CLI and docs |
 | 9 | [Build order](05-roadmap/build-order.md) | Five phases. Phases 1–3 make up v1.0 |
 | 10 | [Decisions](06-decisions/index.md) | Build vs buy, what is settled, what is open |
 | 11 | [Implementation](07-implementation/index.md) | Architecture and stack (proposed) |
@@ -57,6 +58,7 @@ Use [the glossary](00-orientation/glossary.md) whenever a term is unfamiliar.
 | [`01-principles/`](01-principles/index.md) | The ten design principles, each with its evidence |
 | [`02-spec/`](02-spec/index.md) | **The product specification**: one page per feature, F1 to F46. Each page also serves as a parity checklist |
 | [`03-stainless-reference/`](03-stainless-reference/index.md) | Every Stainless feature: config keys, extensions, runtime, 12 targets plus the MCP server, diagnostics, editions, workflow, docs, pricing |
+| [`03-competitor-reference/`](03-competitor-reference/index.md) | Phase 3 competitor research: MCP servers, CLIs and docs sites from Stainless, Speakeasy, Fern, Mintlify and others, each with a comparison |
 | [`04-migration/`](04-migration/index.md) | Key mapping, compatibility mode, repo adoption, output parity, publishing handover, runbook |
 | [`05-roadmap/`](05-roadmap/index.md) | Build order, success criteria, non-goals |
 | [`06-decisions/`](06-decisions/index.md) | Build vs buy, decision log D1–D18, open-question trail (none open) |

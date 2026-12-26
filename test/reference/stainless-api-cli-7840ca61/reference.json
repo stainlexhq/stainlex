@@ -1,0 +1,387 @@
+{
+  "tests": {
+    "repository": "stainless-api/stainless-api-cli",
+    "commit": "7840ca61ce56118a1e3ccf563a6403b701b16694",
+    "cacheDirectory": "stainless-api-cli-7840ca61-source",
+    "include": [
+      "^cmd/",
+      "^pkg/cmd/",
+      "^internal/",
+      "^scripts/",
+      "^man/",
+      "^completions?/",
+      "^[.]goreleaser[.]ya?ml$",
+      "^go[.]mod$",
+      "^go[.]sum$",
+      "^[.]stats[.]yml$",
+      "^README[.]md$",
+      "^[.]github/workflows/[^/]+[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "18d15d57d0a74fdd7dc016fead5a0371ac8a9545217d70c2fe289c4da390d5ea"
+      },
+      {
+        "path": ".github/workflows/publish-release.yml",
+        "sha256": "6376cb4560ea2309a1212cfd83fdac1109ae5d91891dc67f0fb350054148c8fd"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "237cd5d81223698bfd9ccfbbc45afab1c619c684b5b2500a3a048adecab65215"
+      },
+      {
+        "path": ".goreleaser.yml",
+        "sha256": "e411e68a749fd611dd8f868db03f7f9443715221f6bf392c31f0a12f4a4a57a4"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "66a07b9a77c4b30004b3a109122b5a6e323e0df780eec349d3ae8b59e7770ea2"
+      },
+      {
+        "path": "README.md",
+        "sha256": "6e6350dd936ca8d15f2608610a1b8017eb9414d04af4b143e7756b958d4213c7"
+      },
+      {
+        "path": "cmd/stl/main.go",
+        "sha256": "04b7e2417daadf73e20a5e9999a68d4fc05e34e791859d0a8e6404d74a777fe8"
+      },
+      {
+        "path": "go.mod",
+        "sha256": "203896044eae78718194f977d1343f2ba93791b795c757ef77c7cbe657f84293"
+      },
+      {
+        "path": "go.sum",
+        "sha256": "b7e87d4e4cfe5b130634a6d5b725af6b8809f9b0d7be1b935b2d6d30ad8575eb"
+      },
+      {
+        "path": "internal/apiform/encoder.go",
+        "sha256": "5be2d03af789bc6ba7cd648c55572c87c154c9100a42554be50cc7a29ee36c31"
+      },
+      {
+        "path": "internal/apiform/form.go",
+        "sha256": "ca13063978bcd8fb30fe047362faccb89a3c6e3afd2ccf03621fdad166057b2d"
+      },
+      {
+        "path": "internal/apiform/form_test.go",
+        "sha256": "9c929e1b9cad1160159741bb08a22f175fca6ce75e44dc613dad5f8ffa17b0e8"
+      },
+      {
+        "path": "internal/apiquery/encoder.go",
+        "sha256": "ef77d4d90ba75caa1710afeed8b65420889ebb4f825056ef110e67f0a9384313"
+      },
+      {
+        "path": "internal/apiquery/query.go",
+        "sha256": "dd58a903560bbd97fbec19c931903decba5d5f52a2ccd0f5cf6ccba37a45bc50"
+      },
+      {
+        "path": "internal/apiquery/query_test.go",
+        "sha256": "dddedb5629771aa2256970ce93bf1c753dbc7c2633ba6085783a57084b276220"
+      },
+      {
+        "path": "internal/autocomplete/autocomplete.go",
+        "sha256": "33a9b2801837f3d10c0d45788422791ae2f132532a7a4b87f040b743e996ef78"
+      },
+      {
+        "path": "internal/autocomplete/autocomplete_test.go",
+        "sha256": "671b2ad90ca678276aa63f40771a9072055346d7907dced3aa7e2aea21ffeabc"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/bash_autocomplete.bash",
+        "sha256": "0c64bd0b56ce8e23414f697afb7855e6ea8c3ae0d5e3da6d681e1fdd556f61b8"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/fish_autocomplete.fish",
+        "sha256": "1407e7af2632519f73c0afe9483d7db182a86107a94e15ea0f1a4cd19ebd31e5"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/pwsh_autocomplete.ps1",
+        "sha256": "19a6ead811833ef5552eb1b6a15054cdb7b69c30ac262cc6dae78efabfc5c577"
+      },
+      {
+        "path": "internal/autocomplete/shellscripts/zsh_autocomplete.zsh",
+        "sha256": "854e85c1c56aa0e0b0cc8f314843e4e9dde54c9c05330206b90429a2d53d37fb"
+      },
+      {
+        "path": "internal/binaryparam/binary_param.go",
+        "sha256": "70a65a230737ac705884669a6db7dcfa8196408feab022c4a6dbaa66b5feb841"
+      },
+      {
+        "path": "internal/binaryparam/binary_param_test.go",
+        "sha256": "2694eb6f5cc78b8ae465fefd633d579db430ee2b1b3ff47aceef9489f49fec3d"
+      },
+      {
+        "path": "internal/cmd/mock-server/main.go",
+        "sha256": "76ea668bcc30105860d7a7b511e9051ce8f55e806fde4f4169ee90946b67dcd7"
+      },
+      {
+        "path": "internal/debugmiddleware/debug_middleware.go",
+        "sha256": "dff4f7e68d63601ff7837e637a89db57a874c1fe3a1a2f5ce41ec489e8e4b969"
+      },
+      {
+        "path": "internal/debugmiddleware/debug_middleware_test.go",
+        "sha256": "93ede501ab842b50551108eadbbe18b37afe06d6018f71d2af540c1abe0dd3f9"
+      },
+      {
+        "path": "internal/jsonview/explorer.go",
+        "sha256": "eacdaf3ce5573b77e897c84237ad89348206e3939994fab79f69a55da567c704"
+      },
+      {
+        "path": "internal/jsonview/explorer_test.go",
+        "sha256": "dcaa7da5f8711dc57aa10c1baee4bb141f51d39b09cfb8566f184ad0f0f1354c"
+      },
+      {
+        "path": "internal/jsonview/staticdisplay.go",
+        "sha256": "856e589adf7c0791446295df7772b384729f91e0e982c7be99c0efc0d5844252"
+      },
+      {
+        "path": "internal/mockstainless/builders.go",
+        "sha256": "3eae12110945f8c4e54eaedf005418ab8d46fa8a0f11319cff391c31fcd6b3ae"
+      },
+      {
+        "path": "internal/mockstainless/mock.go",
+        "sha256": "b9f63bb8638f1f421b9add3ef7afb5e3e09b40a4330b3805e0e2f382d5ba089f"
+      },
+      {
+        "path": "internal/mockstainless/progressive.go",
+        "sha256": "e87151c8691c31681665e6844b20355930d01de028ce8f008f46b8a594f06c24"
+      },
+      {
+        "path": "internal/mockstainless/server.go",
+        "sha256": "f8016c1c5295f5c5eeb0ed8041824098cfa80e20e451a58d904c82c2d7a9509e"
+      },
+      {
+        "path": "internal/mocktest/mocktest.go",
+        "sha256": "a042357c85d1884428529b81afac0eac59313f9ca4845c66830700a3aace3cf6"
+      },
+      {
+        "path": "internal/requestflag/innerflag.go",
+        "sha256": "01c53d1a0560e977818c500eb077659c90dc3355982b90f31a38ceeb52ae4f7b"
+      },
+      {
+        "path": "internal/requestflag/innerflag_test.go",
+        "sha256": "ba6b6141a378d7a81e75cc3398a37efca1b0cb041cff585aa5dc8a4bb8571dea"
+      },
+      {
+        "path": "internal/requestflag/requestflag.go",
+        "sha256": "84d68fa12f4b8d91fcabc5944ea2876712496d7d8ecdeb29d17ddb8175c0676a"
+      },
+      {
+        "path": "internal/requestflag/requestflag_test.go",
+        "sha256": "721a0d775de2d0d29f8140080496595acc57a0d8289ff456bfeb80e44dc8a54b"
+      },
+      {
+        "path": "pkg/cmd/auth.go",
+        "sha256": "fb761fc09e4badbe984f219f5c62671d725ef70f68245f1d7e499ef70c6464be"
+      },
+      {
+        "path": "pkg/cmd/auth_test.go",
+        "sha256": "40f1830a1498b495011aeb81b0e0d8b8727e091269ff2e68b1fbe0363fec9015"
+      },
+      {
+        "path": "pkg/cmd/authconfig.go",
+        "sha256": "43b7c6753de8e28a3b5732bf7cdfc399762c7ee51233d8467befaa301b51c045"
+      },
+      {
+        "path": "pkg/cmd/build.go",
+        "sha256": "64a7df85f914440795fd2c9b96c2c37f3ba86e4b4e1440bb9ed27efc443b7bcf"
+      },
+      {
+        "path": "pkg/cmd/build_test.go",
+        "sha256": "ec6f92a84f09ac3e47480525176a9c67b37099e3e039c5b5e0658d6efe42b923"
+      },
+      {
+        "path": "pkg/cmd/builddiagnostic.go",
+        "sha256": "d3fa8e88c8995c6b33e0adfd3305e08e2ce257f4eb781347d9636dcd49e02ebb"
+      },
+      {
+        "path": "pkg/cmd/builddiagnostic_test.go",
+        "sha256": "e5474613aea5dfcc297ab7711dae489b8dd2f8dc663ffd9c0c0ccad1abb12b9a"
+      },
+      {
+        "path": "pkg/cmd/buildtargetoutput.go",
+        "sha256": "0069ab2bd6a0d728b383f72f805cfc1a831dfd58dd58bc9057355a73ecc99cf5"
+      },
+      {
+        "path": "pkg/cmd/buildtargetoutput_test.go",
+        "sha256": "8a6da2cd03c42efb1f65907d5362c9e1eada6b32d38264b8e849311876f3ccb5"
+      },
+      {
+        "path": "pkg/cmd/cmd.go",
+        "sha256": "8baabda97c81dff5e8eddaad48d2d4dbd28bb9050b8a4ea5c4c05991aadcc17f"
+      },
+      {
+        "path": "pkg/cmd/cmdutil.go",
+        "sha256": "0a7566f751d3bba8dbe27d47a78780fc1ddaef236db48480c74518967f3b378c"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_test.go",
+        "sha256": "883ff3a796bfe5558d985417dc89a72b81bb51d41aa3c89e96e1bdd45c11d54d"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_unix.go",
+        "sha256": "3b60c4df0b06f23eff421cc693aa1f5f48a1e129b271b8a27a15e69c65362784"
+      },
+      {
+        "path": "pkg/cmd/cmdutil_windows.go",
+        "sha256": "df3ae75c40860d50217da7bc53f45bab88d4cfff164975bd0c3f86fafee8879e"
+      },
+      {
+        "path": "pkg/cmd/configwatcher.go",
+        "sha256": "52da5e75660f37717c4a3ec3a1c296e7adcd4799c8b7c935488db9b454cd164b"
+      },
+      {
+        "path": "pkg/cmd/dev.go",
+        "sha256": "99d2008b0558c41ca5d500383a82f981276b03b8116ee459547112ce27c4194e"
+      },
+      {
+        "path": "pkg/cmd/example-openapi.json",
+        "sha256": "0375e998392e2c875ece3edf69a1578f9729fa1346eb787151f4c6d3cb5e60fa"
+      },
+      {
+        "path": "pkg/cmd/example-openapi.yml",
+        "sha256": "a0bd6795743e41e8c1983b3bafac7c132b2714cc687343b01e3274fd3c61a24e"
+      },
+      {
+        "path": "pkg/cmd/flagoptions.go",
+        "sha256": "336712e90287595595af8d36fe054379d5fa8cb86866e66eac52aef0fd288e08"
+      },
+      {
+        "path": "pkg/cmd/flagoptions_test.go",
+        "sha256": "b41b66ab65aeb50f5feb5a86f24191ed97c0ba480cc09e741cb7552fcb4bd6df"
+      },
+      {
+        "path": "pkg/cmd/init.go",
+        "sha256": "dca49daff4823f92eb8e34422bff12e04caa53c86c618652576a4960086409c1"
+      },
+      {
+        "path": "pkg/cmd/init_test.go",
+        "sha256": "cb52e5c0b7b8da0e75528b863b2963e63b474a25154674c6c061b2b64028f643"
+      },
+      {
+        "path": "pkg/cmd/lint.go",
+        "sha256": "5ca4b10a5d44c7cc1e185fd6ce0dbed991c7bb804f3a543a0ccace41fe082658"
+      },
+      {
+        "path": "pkg/cmd/mcp.go",
+        "sha256": "5bce7bbd0780a57f2b97dada7a2c5814e4e0c4350fd3afd3d316fe02e12f075e"
+      },
+      {
+        "path": "pkg/cmd/org.go",
+        "sha256": "a4db19641fb2d3d86a306f43624dd2a512de1f654066d8aa743da7b5ab73d3cf"
+      },
+      {
+        "path": "pkg/cmd/org_test.go",
+        "sha256": "b4df72a82d3da0b7883a5be5a315b5d7798afa1051fefe8df27e9659c61114d7"
+      },
+      {
+        "path": "pkg/cmd/project.go",
+        "sha256": "dbb73e44dea879bbe3de8836904e738de941c121a41c1103812d9c0022bcc49d"
+      },
+      {
+        "path": "pkg/cmd/project_test.go",
+        "sha256": "58ef4c5a45e8b8dc9e190bdd94d6d612a600592162f4a7e9edf91c84cbae18ae"
+      },
+      {
+        "path": "pkg/cmd/projectbranch.go",
+        "sha256": "725cbfad0761fbd0fe3991a3522f6a5b2632c89c1cc4038def817b4acf296bcf"
+      },
+      {
+        "path": "pkg/cmd/projectbranch_test.go",
+        "sha256": "1cb10e3d893a12b6332e6e6e9893208b462623a829da0992d2e2e16a282b9db8"
+      },
+      {
+        "path": "pkg/cmd/projectconfig.go",
+        "sha256": "2c38320a1aa24624aaca63c53485420e3e59a9afe2e7ba3f1df443f34d776734"
+      },
+      {
+        "path": "pkg/cmd/projectconfig_test.go",
+        "sha256": "81209439e730a78a50672e984ee91e282f199f935d2a2b582db8d4c8d2dda79f"
+      },
+      {
+        "path": "pkg/cmd/skill/stl-cli/SKILL.md",
+        "sha256": "5d118313a643ccb0b0068e0f07d1c5ea0db23ab00e681c2ada1398864d3525b4"
+      },
+      {
+        "path": "pkg/cmd/skills.go",
+        "sha256": "2690707fe39b5a4ac443d2b1e1ad963257f090d551e1a3e35d619cad806a3a33"
+      },
+      {
+        "path": "pkg/cmd/skills_test.go",
+        "sha256": "e381db70644473d2ceeeaa915119762353084ef85c00880addcc7671c63d5898"
+      },
+      {
+        "path": "pkg/cmd/suggest.go",
+        "sha256": "e4900ae5529b27493d146f6f066202fabbe8b162b66f603b7439b8e114d9d4b7"
+      },
+      {
+        "path": "pkg/cmd/user.go",
+        "sha256": "6759b412be9de4cf32ac5b4b8906d223cc22fa750a5b0cc243c9a8bbc4862842"
+      },
+      {
+        "path": "pkg/cmd/user_test.go",
+        "sha256": "a6389d8a0d69b61c7420e2f9e6d0e537153f852daf68a1bbb3b1f3d2a92e0fce"
+      },
+      {
+        "path": "pkg/cmd/version.go",
+        "sha256": "36df11dbc60220eea8fae2b3983b1e8a74d848dc940b220133c4c823084fd4e8"
+      },
+      {
+        "path": "pkg/cmd/versioncheck.go",
+        "sha256": "49aa7640ea6dae20b4910c104111bd179d7550425be11ea1e07e2eec89709348"
+      },
+      {
+        "path": "pkg/cmd/workspace.go",
+        "sha256": "cad8f103c68eb6426fbf66e6e1f55658dc087a5740347428202a7984244c3a45"
+      },
+      {
+        "path": "pkg/cmd/workspace_integration_test.go",
+        "sha256": "511cf2ea065e88585b1b1e48303d2ba4e336e0fb66a1fec464d0157b2bdf283d"
+      },
+      {
+        "path": "scripts/bootstrap",
+        "sha256": "076a1bd527caebae118987ad49030a5e792d7b92312c569b89a6a397d6d92687"
+      },
+      {
+        "path": "scripts/build",
+        "sha256": "d80968da2577b4843ecffaee88e32872e14f9bea1c9762546e9889929c2fbaad"
+      },
+      {
+        "path": "scripts/build-demo-gif",
+        "sha256": "8470a26eb03976baaa47cc2b703e516fa33ff67ffaa245d54e5c61a2027fed81"
+      },
+      {
+        "path": "scripts/format",
+        "sha256": "35728cb37259dcf5b62bfca3a4df2e6cda353232ebac6591776158db6536c424"
+      },
+      {
+        "path": "scripts/link",
+        "sha256": "9fa1666879530b814c1f85e09ca7a742ef1c7f6419bbf6aa50c2f435fabc8e33"
+      },
+      {
+        "path": "scripts/lint",
+        "sha256": "e6cabb7db5ec05da81cc7d524d456af8d9cc6d945fb9d0ff98d9f7c78fda9116"
+      },
+      {
+        "path": "scripts/mock",
+        "sha256": "ab39bdaf79442ab576a42a65c2498169f50eddb3ba2e0e796310e4e15f5614da"
+      },
+      {
+        "path": "scripts/run",
+        "sha256": "c30ba3213757b9a7410c095fc94fe15ac1ba5610cd52f72e936ed853a9b00d38"
+      },
+      {
+        "path": "scripts/test",
+        "sha256": "5553f3ef21be27f44f9b6a73666904d9d5c4c26aa161418fb249db807c2ca3f2"
+      },
+      {
+        "path": "scripts/unlink",
+        "sha256": "11bdad5e6ab60c30c78a0dd74797846375375c757aec15d61f13d655ee05127a"
+      },
+      {
+        "path": "scripts/utils/upload-artifact.sh",
+        "sha256": "c18bcf554f6dc6b57037262c5b08b9a490500d264e600a447a4a80b7ecc68313"
+      }
+    ]
+  }
+}

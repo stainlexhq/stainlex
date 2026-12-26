@@ -18,7 +18,7 @@ Read in this order:
 1. [What we are building](what-we-are-building.md): the whole idea on one page
 2. [Why now](why-now.md): the Stainless wind-down, and why migration is the headline feature
 3. [How stainlex works](how-stainlex-works.md): the pipeline, stage by stage
-4. [Design principles](../01-principles/principles.md): the ten rules every feature obeys
+4. [Design principles](../01-principles/principles.md): the twelve rules every feature obeys
 5. [Specification index](../02-spec/index.md): the 46 features
 
 After that, use [the Stainless reference](../03-stainless-reference/index.md) when you need to know

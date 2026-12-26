@@ -14,7 +14,7 @@ Stainlex is an open-source SDK generator with the full functionality of Stainles
 - its acceptance criteria.
 
 **New here?** Read [what we are building](../00-orientation/what-we-are-building.md) first, then
-[the design principles](../01-principles/principles.md). Those ten rules constrain every feature on this
+[the design principles](../01-principles/principles.md). Those twelve rules constrain every feature on this
 page.
 
 **Area** groups features by layer:

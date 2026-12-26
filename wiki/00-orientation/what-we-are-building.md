@@ -107,5 +107,5 @@ attribution ([P10](../01-principles/principles.md)).
 - [Why now](why-now.md): the wind-down and what it leaves customers holding
 - [How stainlex works](how-stainlex-works.md): the pipeline, stage by stage
 - [Success metric](success-metric.md): what "full functionality" and "easy migration" mean as numbers
-- [Design principles](../01-principles/principles.md): the ten rules every feature obeys
+- [Design principles](../01-principles/principles.md): the twelve rules every feature obeys
 - [Specification](../02-spec/index.md): all 46 features
