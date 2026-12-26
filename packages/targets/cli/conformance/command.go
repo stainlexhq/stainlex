@@ -191,7 +191,8 @@ func interrupt(command *exec.Cmd) {
 	_ = command.Process.Signal(os.Interrupt)
 }
 
-// runDocument runs a command that prints one JSON document, or nothing.
+// runDocument runs a command that prints one JSON document, or nothing. One that fails prints nothing on
+// standard output.
 func (s *session) runDocument(call driverCall, entry commandEntry, globalFlags ...string) (callOutcome, error) {
 	command, err := s.command(call, entry, globalFlags...)
 	if err != nil {
@@ -202,6 +203,9 @@ func (s *session) runDocument(call driverCall, entry commandEntry, globalFlags .
 		return callOutcome{}, err
 	}
 	outcome, isEnded, err := s.readExit(exit, command.Args)
+	if err == nil && isEnded && exit.stdout != "" {
+		return callOutcome{}, fmt.Errorf("the CLI failed, but wrote to standard output: %s", exit.stdout)
+	}
 	if err != nil || isEnded {
 		return outcome, err
 	}
@@ -268,7 +272,8 @@ func (s *session) runLines(call driverCall, entry commandEntry) (callOutcome, er
 	return outcome, err
 }
 
-// runInterrupted interrupts the command after abortAfterMs. One that ended before is reported as it ended.
+// runInterrupted interrupts the command after abortAfterMs. One that ended before is reported as it ended, and
+// one that ends well after the interrupt has ignored it, which is a fault.
 func (s *session) runInterrupted(call driverCall, entry commandEntry) (callOutcome, error) {
 	command, err := s.command(call, entry, "--format=json")
 	if err != nil {
@@ -284,6 +289,9 @@ func (s *session) runInterrupted(call driverCall, entry commandEntry) (callOutco
 		return callOutcome{}, err
 	}
 	if !timer.Stop() {
+		if exit.code == 0 {
+			return callOutcome{}, errors.New("the CLI ignored the interrupt and ended with exit code 0")
+		}
 		return callOutcome{Error: &driverError{Kind: "abort", ClassName: command.ProcessState.String(), Message: "the command was interrupted"}}, nil
 	}
 	outcome, isEnded, err := s.readExit(exit, command.Args)

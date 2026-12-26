@@ -10,14 +10,14 @@ import { mockLogFileName } from '@stainlex/writer-kit';
  * the package that the CI's `rye build` or `uv build` writes.
  */
 export const pythonScriptOutputs: readonly string[] = [
-  '/.venv',
+  '/.venv/',
   '/uv.lock',
   '/requirements.lock',
   '/requirements-dev.lock',
-  '/.ruff_cache',
-  '/.mypy_cache',
-  '/.pytest_cache',
-  '__pycache__',
-  '/dist',
+  '/.ruff_cache/',
+  '/.mypy_cache/',
+  '/.pytest_cache/',
+  '__pycache__/*.pyc',
+  '/dist/',
   `/${mockLogFileName}`,
 ];

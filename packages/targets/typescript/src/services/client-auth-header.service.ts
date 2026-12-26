@@ -171,13 +171,15 @@ export class ClientAuthHeaderService implements IClientBaseSlotWriter {
 
   /**
    * Writes `#redactedLogNames`, which `makeRequest` hands the log helpers: the names
-   * `CredentialReferenceService.listRedactedNames` lists, `[]` when there are none. Every SDK has it,
+   * `CredentialReferenceService.listRedactedNames` lists, two empty lists when there are none. Every SDK has it,
    * because `makeRequest` reads it (N5; a private field rather than a static, because the template's
    * `member-ordering` rule puts statics before the option fields).
    */
   private renderRedactedLogNames(client: IClientModel): string {
-    const names = this.credentialReferenceService.listRedactedNames(client);
-    return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: readonly string[] = [${names.map((name) => JSON.stringify(name)).join(', ')}];`;
+    const { headers, queries } = this.credentialReferenceService.listRedactedNames(client);
+    const toList = (names: readonly string[]): string =>
+      `[${names.map((name) => JSON.stringify(name)).join(', ')}]`;
+    return `${this.sourceFileRendererService.renderDocComment(redactedLogNamesDocComment)}#redactedLogNames: RedactedLogNames = { headers: ${toList(headers)}, queries: ${toList(queries)} };`;
   }
 
   /** Whether a scheme sends its credential in the query: an API key `in: query`. */

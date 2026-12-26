@@ -26,6 +26,8 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
+/** What the logs of the four targets show of a secret, which the debug log's Go tests read. */
+const logSecretCasesPath = join(repositoryRoot, 'test/fixtures/log-secrets/cases.json');
 const toolchain = new ToolchainService(new EnvService());
 
 /**
@@ -42,7 +44,7 @@ function writeFiles(directory: string, files: readonly IOutputFile[]): void {
 }
 
 /**
- * Copies one surface's runtime Go tests into a written SDK, beside the files they test. They are
+ * Copies one surface's runtime Go tests, and the cases they read, into a written SDK, beside the files they test. They are
  * never shipped, so the writer leaves them out; the module path is the SDK's, as in every runtime
  * file.
  *
@@ -68,6 +70,12 @@ function copyRuntimeTests(sdkDirectory: string, modulePath: string, surface: GoS
       ]);
     }
   }
+  writeFiles(sdkDirectory, [
+    {
+      path: 'option/testdata/log-secrets.json',
+      content: readFileSync(logSecretCasesPath, 'utf8'),
+    },
+  ]);
 }
 
 describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453)', () => {

@@ -1,10 +1,12 @@
 import type { IClientModel, IClientOptionModel, ISdkModel } from '@stainlex/sdk-model';
+import { requirePackageName } from '@stainlex/writer-kit';
 
 import type { ICredentialOption } from '../interfaces/i-credential-option.js';
 import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
 import type { IMcpSettingsHeaders } from '../interfaces/i-mcp-settings-headers.js';
 import { mcpServerNameSuffix } from '../constants/mcp-name-suffix.constant.js';
 import { mcpSettingsHeaders } from '../constants/mcp-settings-headers.constant.js';
+import { typescriptTarget } from '../constants/typescript-target.constant.js';
 
 /** What separates the words of an npm package name: its scope's `@` and `/`, and any punctuation. */
 const packageNameSeparatorPattern = /[^a-z0-9]+/i;
@@ -31,6 +33,16 @@ export class McpNamingService {
    */
   toServerName(sdkPackageName: string): string {
     return this.toApiName(sdkPackageName);
+  }
+
+  /**
+   * Names the MCP bundle that the server's build packs (`scripts/pack-bundle`), after its manifest's name.
+   *
+   * @param model - the SDK model.
+   * @returns the file's name: `stainless_api_sdk_api.mcpb`.
+   */
+  toBundleFileName(model: ISdkModel): string {
+    return `${this.toServerName(requirePackageName(model, typescriptTarget))}.mcpb`;
   }
 
   /**

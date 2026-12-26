@@ -11,6 +11,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { isClientCredentialsScheme } from '../constants/client-credentials-scheme.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { ICredentialReference } from '../interfaces/i-credential-reference.js';
+import type { IRedactedLogNames } from '../interfaces/i-redacted-log-names.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
 /** The characters a template literal reads as code: a backslash, a backtick and `${`. */
@@ -110,14 +111,16 @@ export class CredentialReferenceService {
    * @param client - the client model, whose schemes are read.
    * @returns the names, as the schemes write them.
    */
-  listRedactedNames(client: IClientModel): string[] {
-    return client.securitySchemes.flatMap((scheme) => {
-      const isQueryKey =
-        scheme.kind === SecuritySchemeKind.apiKey &&
-        scheme.apiKeyLocation === ParameterLocation.query;
-      const name = isQueryKey ? scheme.apiKeyName : this.toApiKeyHeaderName(scheme);
-      return name === null ? [] : [name];
-    });
+  listRedactedNames(client: IClientModel): IRedactedLogNames {
+    return {
+      headers: client.securitySchemes.flatMap((scheme) => this.toApiKeyHeaderName(scheme) ?? []),
+      queries: client.securitySchemes
+        .filter(
+          ({ kind, apiKeyLocation }) =>
+            kind === SecuritySchemeKind.apiKey && apiKeyLocation === ParameterLocation.query,
+        )
+        .flatMap(({ apiKeyName }) => apiKeyName ?? []),
+    };
   }
 
   /**

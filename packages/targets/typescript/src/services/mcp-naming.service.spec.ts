@@ -60,6 +60,10 @@ describe('McpNamingService (F31, M9 task 742)', () => {
     );
   });
 
+  it('names the bundle after the server (R90)', () => {
+    expect(mcpNamingService.toBundleFileName(model)).toBe('acme_api.mcpb');
+  });
+
   it('separates words at any character a package name may hold, never twice', () => {
     expect(mcpNamingService.toServerName('acme')).toBe('acme_api');
     expect(mcpNamingService.toServerName('@acme.io/my-sdk.v2')).toBe('acme_io_my_sdk_v2_api');

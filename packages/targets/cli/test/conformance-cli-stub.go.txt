@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
 	"time"
@@ -36,6 +37,14 @@ func main() {
 	case "fail":
 		fmt.Fprint(os.Stderr, strings.TrimPrefix(flags[0], "--text="))
 		os.Exit(1)
+	case "half":
+		fmt.Print(`{"id":`)
+		fmt.Fprintln(os.Stderr, "the answer broke off")
+		os.Exit(1)
+	case "stubborn":
+		signal.Ignore(os.Interrupt)
+		time.Sleep(time.Second)
+		fmt.Println("{}")
 	case "hang":
 		time.Sleep(time.Hour)
 	case "lines":
