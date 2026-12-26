@@ -123,7 +123,8 @@ export class MigrateCommandService {
   /**
    * The run that judges an import as `init`'s lint does: over the files once they are written; over
    * the plan for a foreign source that is only previewed; and over the user's own files for a
-   * Stainless preview, whose copy is lossless, so every finding points at a line they have.
+   * Stainless preview, whose copy is lossless, so every finding points at a line they have. When that
+   * import skips a CLI, the user's own file still has its error, so the plan is judged instead (R92).
    *
    * @param request - the `migrate` request.
    * @param directory - the start directory, absolute.
@@ -145,7 +146,12 @@ export class MigrateCommandService {
     };
     if (run.match.source === ImportSource.stainless) {
       // A preview reads the user's own Stainless files, which discovery otherwise stops on.
-      return run.applied === null ? { ...lintRequest, isHistoricalRevision: true } : lintRequest;
+      if (run.applied !== null) {
+        return lintRequest;
+      }
+      if (run.plan.isCliSkipped !== true) {
+        return { ...lintRequest, isHistoricalRevision: true };
+      }
     }
     if (run.applied !== null) {
       return existsSync(run.plan.configPath) ? lintRequest : null;

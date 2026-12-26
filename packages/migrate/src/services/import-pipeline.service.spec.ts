@@ -205,6 +205,58 @@ describe('ImportPipelineService', () => {
     },
   );
 
+  it.each([
+    [
+      'has no Go SDK',
+      '  cli: { binary_name: acme }',
+      '  cli: { binary_name: acme, skip: true }',
+      undefined,
+    ],
+    [
+      'can be built',
+      '  go: { package_name: acme, production_repo: acme/acme-go }\n  cli: {}',
+      '  cli: {}',
+      { output_path: '../sdks/cli' },
+    ],
+  ])(
+    'sets up a CLI of another tool that %s (R92)',
+    async (_, targetLines, expectedLine, expectedTarget) => {
+      const directory = createDirectory(null);
+      const cliImporter: IConfigImporter = {
+        source: ImportSource.fern,
+        isConfigComplete: true,
+        detect: (request) => ({
+          source: ImportSource.fern,
+          rootDirectory: request.startDirectory,
+          markerPaths: [join(request.startDirectory, 'fern/fern.config.json')],
+          specPaths: [],
+          apiNames: [],
+        }),
+        plan: (match) =>
+          Promise.resolve({
+            configPath: join(match.rootDirectory, 'stainlex.yml'),
+            configText: `environments: { production: https://api.acme.example }\ntargets:\n${targetLines}\n`,
+            workspaceFile: '{ "targets": {} }\n',
+            workspaceFilePath: join(match.rootDirectory, '.stainlex/workspace.json'),
+            fileChanges: [],
+            checklist: [],
+          }),
+      };
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const planned = await new ImportPipelineService({
+        ...pipelineParts,
+        configImporters: [cliImporter],
+        importDetectionService: new ImportDetectionService([cliImporter]),
+      }).plan(requestFor(directory), collector);
+
+      expect(planned?.plan.configText).toContain(`${expectedLine}\n`);
+      expect(JSON.parse(planned?.plan.workspaceFile ?? '')).toEqual({
+        targets: expectedTarget === undefined ? {} : { cli: expectedTarget },
+      });
+      expect(collector.list().map(({ code }) => code)).not.toContain('Import/MissingValue');
+    },
+  );
+
   it('refuses a plan whose config discovery would not find', async () => {
     const directory = createDirectory(null);
     const strayImporter: IConfigImporter = {

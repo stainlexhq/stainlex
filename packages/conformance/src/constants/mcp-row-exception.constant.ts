@@ -12,7 +12,7 @@ const otherTargetReason =
 
 /** Why the `mcp` target runs no scenario of another row. */
 const mcpTargetReason =
-  'it checks the SDK itself, which the typescript target runs; the MCP server calls that same SDK';
+  'it checks the SDK itself, which the typescript target runs; the mcp row checks what the MCP server adds around it';
 
 /**
  * Adds the exceptions that keep the `mcp` row to the `mcp` target, and that target to its row, each with its

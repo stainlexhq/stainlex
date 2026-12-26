@@ -8,6 +8,7 @@ import { resolvePackageCaches } from '../../tools/seed-mcp-package.mjs';
 import {
   copyFixture,
   type ICliRun,
+  offlineInstallEnvironment,
   repositoryRoot,
   resolveSuiteScratchRoot,
   runJson,
@@ -24,7 +25,7 @@ import { replaceOnce } from '../support/replace-once.mts';
 const scratchRoot = resolveSuiteScratchRoot('mcp-build-check');
 const environment = {
   ...resolvePackageCaches(new EnvService().resolveProcessEnvironment()),
-  npm_config_offline: 'true',
+  ...offlineInstallEnvironment,
   STAINLEX_CACHE_DIR: join(scratchRoot, 'cache'),
 };
 

@@ -3,7 +3,7 @@
  *
  * @remarks
  * A scenario lives at `scenarios/<row>/<id>.yml`, and the loader refuses a folder that is not one of
- * these values. The M2b coverage audit counts the twelve F20 rows.
+ * these values. The coverage audit counts every row but `harness`.
  */
 export enum ContractRow {
   /** Client construction and its options. */

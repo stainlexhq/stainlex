@@ -100,7 +100,7 @@ note Build/TestsSkipped [typescript]
   The SDK's tests were not run for the typescript target because of --skip-tests.
 note Endpoint/NotConfigured openapi.yml:46:5 /paths/~1internal~1health/get
   get /internal/health is not bound to any method in the config, so no code is generated for it.
-Wrote typescript to out/typescript (68 files); lint and tests passed.
+Wrote typescript to out/typescript (68 files); lint passed, tests not run.
 2 diagnostic(s); the run succeeded.
 ```
 

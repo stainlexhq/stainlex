@@ -924,18 +924,17 @@ describe('fixture third-party dependencies (D78)', () => {
 describe('the determinism fixture list', () => {
   const fixtures = listDeterminismFixtures(repositoryRoot);
 
-  it('lists a TypeScript, a Python, a Go and the init fixture in a fixed order', () => {
+  it('lists a TypeScript, a Python, a Go, a CLI and the init fixture in a fixed order', () => {
     const names = fixtures.map(({ name }) => name);
 
-    expect(
-      names.filter((name) => !name.startsWith('conformance/') && !name.startsWith('postman/')),
-    ).toEqual([
+    expect(names.filter((name) => !/^(?:conformance|postman|docs|openapi)\//.test(name))).toEqual([
       'acme/m0',
       'acme/m1',
       'readme',
       'endpoints-30',
       'determinism/python',
       'determinism/go',
+      'cli-acceptance',
       'init/petstore-swagger2',
     ]);
     expect(names.filter((name) => name.startsWith('conformance/'))).toEqual(
@@ -952,15 +951,14 @@ describe('the determinism fixture list', () => {
     expect(names).toEqual(listDeterminismFixtures(repositoryRoot).map(({ name }) => name));
   });
 
-  it('builds one target per fixture: the Python and Go fixtures their own, the Postman ones generate collections, the rest TypeScript', () => {
+  it('builds one target per fixture: the Python, Go and CLI fixtures their own, the Postman ones generate collections, the rest TypeScript', () => {
     const targetsByName = new Map(fixtures.map(({ name, target }) => [name, target]));
-    const ownTarget = ['determinism/python', 'determinism/go'];
+    const ownTarget = ['determinism/python', 'determinism/go', 'cli-acceptance'];
     const typescriptFixtures = fixtures.filter(
-      ({ name }) => !ownTarget.includes(name) && !name.startsWith('postman/'),
+      ({ name }) => !ownTarget.includes(name) && !/^(?:postman|docs|openapi)\//.test(name),
     );
 
-    expect(targetsByName.get('determinism/python')).toBe('python');
-    expect(targetsByName.get('determinism/go')).toBe('go');
+    expect(ownTarget.map((name) => targetsByName.get(name))).toEqual(['python', 'go', 'cli']);
     expect(typescriptFixtures.map(({ target }) => target)).toEqual(
       typescriptFixtures.map(() => 'typescript'),
     );

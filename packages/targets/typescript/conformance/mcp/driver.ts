@@ -7,20 +7,28 @@ import type { IModeRun } from '../src/interfaces/i-mode-run';
 import { runCall } from './call-runner';
 import type { IMcpDriverManifest } from './interfaces/i-mcp-driver-manifest';
 import type { IMcpServerLaunch } from './interfaces/i-mcp-server-launch';
-import { openHttpSession, openStdioSession } from './server-session';
+import { failAfter, openHttpSession, openStdioSession } from './server-session';
 
 /** The fixture root: the driver is compiled to `<root>/build/conformance/mcp/driver.js`. */
 const fixtureRoot = resolve(__dirname, '..', '..', '..');
+
+/** How long a run may take, in milliseconds: less than the harness's 60 s, which would end it without the log. */
+const runLimitMs = 50_000;
 
 /**
  * Says how the server is started for one scenario.
  *
  * @param manifest - the server's entry point and base URL variable.
  * @param input - the scenario's server options, and the scripted server that stands in for the API.
+ * @param log - gets the server's stderr lines.
  * @returns Node's arguments, and the scenario's environment with the API's address and the Deno that the fixture's
  *   preparation found.
  */
-function planLaunch(manifest: IMcpDriverManifest, input: IDriverInput): IMcpServerLaunch {
+function planLaunch(
+  manifest: IMcpDriverManifest,
+  input: IDriverInput,
+  log: string[],
+): IMcpServerLaunch {
   const inherited = Object.entries(process.env).flatMap(([name, value]) =>
     value === undefined ? [] : [[name, value] as const],
   );
@@ -37,6 +45,7 @@ function planLaunch(manifest: IMcpDriverManifest, input: IDriverInput): IMcpServ
       DENO_PATH: readFileSync(join(fixtureRoot, 'build', 'deno-path.txt'), 'utf8').trim(),
       [manifest.baseUrlVariable]: input.serverOrigin,
     },
+    log,
   };
 }
 
@@ -50,8 +59,10 @@ function planLaunch(manifest: IMcpDriverManifest, input: IDriverInput): IMcpServ
  * - `logs` are the server's stderr lines and the start probe's; the report has them when the scenario captures logs.
  * - The server is told the scripted server's address, so no origin is rewritten and none is reported. A fixture's own
  *   host ends in `.invalid`, which never resolves.
+ *
+ * @param log - gets the server's stderr lines.
  */
-async function runDriver(): Promise<void> {
+async function runDriver(log: string[]): Promise<void> {
   const [, , transport, inputPath, reportPath] = process.argv;
 
   if (inputPath === undefined || reportPath === undefined) {
@@ -62,17 +73,16 @@ async function runDriver(): Promise<void> {
   const manifest = JSON.parse(
     readFileSync(join(fixtureRoot, 'conformance', 'mcp-manifest.json'), 'utf8'),
   ) as IMcpDriverManifest;
-  const launch = planLaunch(manifest, input);
+  const launch = planLaunch(manifest, input, log);
   const session = await (transport === 'http' ? openHttpSession(launch) : openStdioSession(launch));
   const runs: IModeRun[] = [];
-  let log: string[] = [];
 
   try {
     for (const call of input.calls) {
       runs.push(await runCall(session, manifest, call));
     }
   } finally {
-    log = await session.close();
+    await session.close();
   }
 
   const report: IDriverReport = {
@@ -91,4 +101,7 @@ async function runDriver(): Promise<void> {
   writeFileSync(reportPath, JSON.stringify(report));
 }
 
-void runDriver();
+const serverLog: string[] = [];
+
+// A rejection is left unhandled on purpose: Node prints it and exits with 1, and the harness reports both.
+void Promise.race([runDriver(serverLog), failAfter(runLimitMs, serverLog)]);

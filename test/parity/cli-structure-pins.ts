@@ -32,6 +32,11 @@ const sharedDifferences: readonly ICliStructureDifference[] = [
   },
   {
     area: CliStructureArea.files,
+    reason: 'R82: help marks required flags and lists allowed values',
+    onlyInStainlex: ['internal/requestflag/usage.go'],
+  },
+  {
+    area: CliStructureArea.files,
     reason: 'R58: a download replaces a file only when it is complete',
     onlyInStainlex: ['pkg/cmd/cmdutil_save.go'],
   },

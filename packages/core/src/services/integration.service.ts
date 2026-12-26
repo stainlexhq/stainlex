@@ -386,7 +386,7 @@ export class IntegrationService {
     if (clone.configBranch !== null) {
       return this.integrateConfigBranch(clone, clone.configBranch, committedGenerated, run);
     }
-    const treeCheck = this.bindTreeCheck(clone, run);
+    const treeCheck = await this.bindTreeCheck(clone, run);
     const isHeld = await run.integrationChainService.integrate(
       {
         repositoryPath: clone.outputPath,
@@ -415,18 +415,22 @@ export class IntegrationService {
   }
 
   /**
-   * Binds the target's type check to this run: its model, and the output this run built of a target it is built on.
+   * Binds the target's type check to this run: its model, and the tree of each target it is built on, which the
+   * run has integrated already.
    *
    * @param clone - the target.
    * @param run - the build's inputs, the clones with their scratch folders, and the collector.
    * @returns the check.
    */
-  private bindTreeCheck(clone: IIntegrationClone, run: IIntegrationRun): IIntegratedTreeCheck {
+  private async bindTreeCheck(
+    clone: IIntegrationClone,
+    run: IIntegrationRun,
+  ): Promise<IIntegratedTreeCheck> {
     return this.parts.integratedTreeCheckService.bindModel(
       this.parts.targetBuildService.resolveTargetModel(clone.target, run.inputs),
       run.inputs.isOffline,
       run.collector,
-      (dependency) => this.findClone(run, dependency).scratchPath,
+      await this.parts.dependencyTreeService.createPathResolver(clone.target, run.clones),
     );
   }
 
@@ -441,7 +445,7 @@ export class IntegrationService {
    * @returns whether the custom code held on `integrated/<B>`.
    * @throws ConfigBranchConflictException when a pick conflicts or fails post-merge vetting.
    */
-  private integrateConfigBranch(
+  private async integrateConfigBranch(
     clone: IIntegrationClone,
     names: IConfigBranchNames,
     committedCodegen: string | null,
@@ -455,7 +459,7 @@ export class IntegrationService {
         parentBranch: clone.integratedBranch,
       },
       committedCodegen,
-      this.bindTreeCheck(clone, run),
+      await this.bindTreeCheck(clone, run),
       run.collector,
     );
   }

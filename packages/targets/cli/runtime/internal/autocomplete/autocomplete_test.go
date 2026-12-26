@@ -34,6 +34,15 @@ var attacks = []string{
 	"$(New-Item pwned)", "'; New-Item pwned; '", "%(touch pwned)", "\ntouch pwned\n", "$(touch${IFS}pwned)", "|touch pwned",
 }
 
+// limitedFlag is a flag with allowed values, as requestflag.Flag is.
+type limitedFlag struct {
+	cli.StringFlag
+	allowedValues []string
+}
+
+// GetAllowedValues returns the flag's allowed values.
+func (f *limitedFlag) GetAllowedValues() []string { return f.allowedValues }
+
 // newCommand returns a CLI as the generated one is while it answers a completion, with every attack as a
 // command, a flag and a description.
 func newCommand() *cli.Command {
@@ -53,6 +62,7 @@ func newCommand() *cli.Command {
 					&cli.StringFlag{Name: "name", Usage: strings.Join(attacks, " ")},
 					&cli.StringFlag{Name: "item.name", Usage: "Its name: 100% \u202e “quoted”"},
 					&cli.StringFlag{Name: "file", TakesFile: true},
+					&limitedFlag{cli.StringFlag{Name: "status"}, append([]string{"", "open", "on:hold", "closed"}, attacks...)},
 				}},
 				{Name: "cancel", Aliases: []string{"stop"}, Usage: attacks[0], Action: refuse},
 			}},
@@ -106,6 +116,10 @@ func TestComplete(t *testing.T) {
 		"a value of a file":             {[]string{"store:orders", "create", "--name", "@a"}, "files\n"},
 		"a value of a file, same word":  {[]string{"store:orders", "create", "--name=@a"}, "files\n"},
 		"any other value":               {[]string{"store:orders", "create", "--name", "a"}, "words\n"},
+		"allowed values":                {[]string{"store:orders", "create", "--status", ""}, "words\nopen\t\non:hold\t\nclosed\t\n"},
+		"a part of an allowed value":    {[]string{"store:orders", "create", "--status", "o"}, "words\nopen\t\non:hold\t\n"},
+		"an allowed value, same word":   {[]string{"store:orders", "create", "--status=c"}, "words\n--status=closed\t\n"},
+		"an attack as an allowed value": {[]string{"store:orders", "create", "--status", "$"}, "words\n"},
 		"a value of an unknown flag":    {[]string{"store:orders", "create", "--what=@a"}, "files\n"},
 		"what follows --":               {[]string{"store:orders", "create", "--", "--na"}, "words\n"},
 		"an attack as a command's name": {[]string{"$"}, "words\n"},
@@ -265,7 +279,15 @@ func TestScriptsInTheirShells(t *testing.T) {
 			expect(binaryName+" --format=json store:orders create --item", "--item.name")
 			expect(binaryName+" --format '$(touch pwned)' store:orders create --item", "--item.name")
 			expect(binaryName+" --format \"$(New-Item pwned)\" store:orders create --item", "--item.name")
-			for _, line := range []string{"$", "`", ";", "store:orders x", "store:orders create --x", "store:orders create --name "} {
+			// Bash inserts only what follows the equals sign, too.
+			prefix = "--status="
+			if shell == "bash" {
+				prefix = ""
+			}
+			expect(binaryName+" store:orders create --status c", "closed")
+			expect(binaryName+" store:orders create --status=o", prefix+"open", prefix+"on:hold")
+			expect(binaryName+" store:orders create --status=", prefix+"open", prefix+"on:hold", prefix+"closed")
+			for _, line := range []string{"store:orders create --status ", "$", "`", ";", "store:orders x", "store:orders create --x", "store:orders create --name "} {
 				for _, name := range complete(binaryName + " " + line) {
 					if strings.Contains(name, "pwned") {
 						t.Errorf("%q offers %q", line, name)

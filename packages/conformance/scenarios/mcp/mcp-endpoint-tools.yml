@@ -1,5 +1,5 @@
 fixture: mcp
-description: With --tools=all the server also lists one tool for each method, and a tool that sends a GET gives what the API answers, quoted.
+description: With --tools=all the server also lists one tool for each method, under the name and description the config gives it and without the method that mcp false hides and the one blocked_methods names, and a tool that sends a GET gives what the API answers, quoted.
 client:
   {
     env: { CONFORMANCE_API_KEY: test-key },
@@ -21,6 +21,8 @@ expect:
     - result:
         - {
             name: list_accounts,
+            description: Lists the accounts.,
+            annotations: { readOnlyHint: true },
             inputSchema:
               {
                 type: object,
@@ -30,6 +32,8 @@ expect:
           }
         - {
             name: create_accounts,
+            description: Opens an account.,
+            annotations: {},
             inputSchema:
               {
                 type: object,
@@ -40,6 +44,8 @@ expect:
           }
         - {
             name: retrieve_accounts,
+            description: Reads one account.,
+            annotations: { readOnlyHint: true },
             inputSchema:
               {
                 type: object,
@@ -50,7 +56,32 @@ expect:
           }
         - {
             name: list_reports,
+            description: Lists the reports.,
+            annotations: { readOnlyHint: true },
             inputSchema: { type: object, properties: {}, additionalProperties: false },
+          }
+        - {
+            name: file_report_away,
+            description: Puts one report into the archive.,
+            annotations: {},
+            inputSchema:
+              {
+                type: object,
+                properties: { 'report_id': { type: string, minLength: 1 } },
+                required: [report_id],
+                additionalProperties: false,
+              },
+          }
+        - {
+            name: list_transactions,
+            description: 'Lists the transactions, a page at a time.',
+            annotations: { readOnlyHint: true },
+            inputSchema:
+              {
+                type: object,
+                properties: { limit: { type: integer }, starting_after: { type: string } },
+                additionalProperties: false,
+              },
           }
     - resultText: { pattern: '^> [\s\S]*"id": ?"acc_1"' }
 divergences: []

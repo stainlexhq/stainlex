@@ -63,7 +63,7 @@ const unconnectedCodes = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND
 
 /** What a call is told when the policy refuses its request. */
 const permissionRefusal =
-  'The permissions of this server do not allow the request that this call makes. Use other arguments, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets.';
+  'The permissions of this server do not allow the request that this call makes. Use other arguments, or ask whoever runs the server to change --code-allowed-methods, --code-blocked-methods or --code-allow-http-gets, or code_exec_permissions where it was generated.';
 
 /** What a call is told when its path is refused under any permissions. */
 const pathRefusal =

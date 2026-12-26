@@ -7,6 +7,7 @@ import type {
 } from '@stainlex/repo';
 
 import type { DependencyReleaseService } from '../services/dependency-release.service.js';
+import type { DependencyTreeService } from '../services/dependency-tree.service.js';
 import type { DependencyTargetService } from '../services/dependency-target.service.js';
 import type { IntegratedTreeCheckService } from '../services/integrated-tree-check.service.js';
 import type { ScaffoldCommitService } from '../services/scaffold-commit.service.js';
@@ -21,6 +22,8 @@ export interface IIntegrationParts {
   dependencyReleaseService: DependencyReleaseService;
   /** Says which target of a run is built on one the run leaves out. */
   dependencyTargetService: DependencyTargetService;
+  /** Finds the tree a target built on another is checked against (ruling R82). */
+  dependencyTreeService: DependencyTreeService;
   /** Builds and checks each target, into the scratch directory. */
   targetBuildService: TargetBuildService;
   /** Refuses an output path that is not a clone of the target's production repository. */

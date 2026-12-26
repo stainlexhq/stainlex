@@ -63,11 +63,16 @@ export const unsignedCallerStatement =
 
 /** The same, for a server that describes where to sign in. */
 export const oauthResourceStatement =
-  "Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`; put your own address there. When the address has a path, such as `/mcp`, pass `/.well-known/oauth-protected-resource/mcp` on to the server as well.\n\nThe server does not check a caller's token. It passes it on to the API, which must check it, also that it was issued for this use. When the API refuses the token, the client is asked to sign in again. The Cloudflare Worker that is generated with `oauth_authorization_flow` issues tokens of its own instead.";
+  "Every request needs a credential. One without gets the status 401 and the address of `/.well-known/oauth-protected-resource`, where an MCP client learns which authorization server signs its user in. That is why the server does not start over HTTP without `--public-url`; put your own address there. When the address has a path, such as `/mcp`, pass `/.well-known/oauth-protected-resource/mcp` on to the server as well.\n\nThe server does not check a caller's token. It passes it on to the API, which must check it, also that it was issued for this use. When the API refuses the token, the client is asked to sign in again. The Cloudflare Worker that `generate_cloudflare_worker` adds to this package issues tokens of its own instead.";
 
 /** All there is to say of HTTP when the users sign in through the server itself. */
 export const authorizationFlowStatement =
-  'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker generated for this server does that. The server in this package runs over stdio alone.';
+  'The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker of this server does that (`generate_cloudflare_worker` in the configuration it was generated with). The server in this package runs over stdio alone.';
+
+/** Where the Worker is, for a server that has one. */
+export const workerStatement = `## Cloudflare Worker
+
+\`cloudflare-worker/\` holds this server as a Cloudflare Worker, for people who should install nothing: they add its address to their assistant and sign in on a page. It has no \`execute\`, and one tool for each API method in its place. The \`README.md\` in that folder has the steps to deploy it. It is in the repository of the SDK, not in the npm package.`;
 
 /** The option that gives the server's address, with an example to put one's own in place of. */
 export const examplePublicUrlOption = '--public-url=https://mcp.example.com';

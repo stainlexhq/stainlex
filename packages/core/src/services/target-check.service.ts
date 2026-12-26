@@ -142,7 +142,12 @@ export class TargetCheckService {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
       const workingDirectory = configFiles.length === 0 ? sdkPath : configDirectory;
-      const run = { workingDirectory, checkEnvironment, checkPaths: { sdkPath, configDirectory } };
+      const run = {
+        workingDirectory,
+        checkEnvironment,
+        checkPaths: { sdkPath, configDirectory },
+        earlierDependencies: request.earlierDependencies ?? [],
+      };
       const isPassed = await this.runChecks(request, run, collector);
       if (isPassed && isSdkTargetWriter(writer)) {
         await this.parts.snippetCheckService.check(

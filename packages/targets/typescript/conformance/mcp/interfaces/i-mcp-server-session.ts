@@ -6,6 +6,6 @@ export interface IMcpServerSession {
   url: string | null;
   /** Gives the client, connected on the first call: a scenario of plain HTTP requests needs none. */
   connect(): Promise<IMcpClient>;
-  /** Ends the server and gives every line it wrote to stderr. */
-  close(): Promise<string[]>;
+  /** Ends the server; its launch's `log` is complete then. */
+  close(): Promise<void>;
 }

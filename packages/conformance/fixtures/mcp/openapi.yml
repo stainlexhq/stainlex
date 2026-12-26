@@ -13,6 +13,10 @@ components:
       type: object
       required: [id]
       properties: { id: { type: string } }
+    Transaction:
+      type: object
+      required: [id]
+      properties: { id: { type: string } }
 paths:
   /accounts:
     get:
@@ -45,6 +49,10 @@ paths:
         '200':
           description: The account.
           content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+    delete:
+      summary: Closes one account.
+      parameters: [{ name: account_id, in: path, required: true, schema: { type: string } }]
+      responses: { '204': { description: The account is closed. } }
   /reports:
     get:
       summary: Lists the reports.
@@ -56,3 +64,30 @@ paths:
               application/json:
                 { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } },
             }
+    delete:
+      summary: Deletes every report.
+      responses: { '204': { description: The reports are gone. } }
+  /reports/{report_id}/archive:
+    post:
+      summary: Archives one report.
+      parameters: [{ name: report_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: The report.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } }
+  /transactions:
+    get:
+      summary: Lists the transactions, a page at a time.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: starting_after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: One page of transactions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+                  has_more: { type: boolean }

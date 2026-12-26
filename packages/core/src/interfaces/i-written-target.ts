@@ -26,6 +26,8 @@ export interface IWrittenTarget {
    * none.
    */
   uncheckedReason: string | null;
+  /** Whether its lint step ran and its test step did not, because of `--skip-tests`; absent when it did not. */
+  areTestsSkipped?: boolean;
   /**
    * What it wrote into the user's own tree, for a target with owned paths, so the generated commit
    * protects the scaffold (M20 task 1543); `null` for an SDK target.

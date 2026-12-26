@@ -10,6 +10,6 @@ expect:
     - { method: GET, path: /v2/workspaces/ws_1/deriver/status, headers: { authorization: { equals: Bearer test-key } } }
   outcomes:
     - result:
-        - { name: deriver_status_workspaces, inputSchema: { type: object, properties: { workspace_id: { type: string, description: 'ID of the workspace', minLength: 1 }, observer_id: { type: [string, 'null'], description: 'Optional observer ID to filter by' }, sender_id: { type: [string, 'null'], description: 'Optional sender ID to filter by' }, session_id: { type: [string, 'null'], description: 'Optional session ID to filter by' } }, required: [workspace_id], additionalProperties: false } }
+        - { name: deriver_status_workspaces, description: Get Deriver Status, annotations: { readOnlyHint: true }, inputSchema: { type: object, properties: { workspace_id: { type: string, description: 'ID of the workspace', minLength: 1 }, observer_id: { type: [string, 'null'], description: 'Optional observer ID to filter by' }, sender_id: { type: [string, 'null'], description: 'Optional sender ID to filter by' }, session_id: { type: [string, 'null'], description: 'Optional session ID to filter by' } }, required: [workspace_id], additionalProperties: false } }
     - resultText: { pattern: '^> [\s\S]*"total_work_units": ?3' }
 divergences: []

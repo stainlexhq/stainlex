@@ -29,4 +29,18 @@ describe('toCheckStepDiagnostic', () => {
       target: 'go',
     });
   });
+
+  it('says to build both when a target it is built on is from an earlier run', () => {
+    const outcome = {
+      succeeded: false,
+      summary: 'exit code 1',
+      outputExcerpt: 'x.go:3:2: undefined: Foo',
+    };
+    const cliRequest = { ...request, target: 'cli', earlierDependencies: ['go'] };
+
+    expect(toCheckStepDiagnostic(cliRequest, goBuild, outcome, false).fix).toBe(
+      'The cli target was checked against the go target of an earlier run, which may not fit it. Build both: --target go --target cli.',
+    );
+    expect(toCheckStepDiagnostic(request, goBuild, outcome, false).fix).toBeNull();
+  });
 });

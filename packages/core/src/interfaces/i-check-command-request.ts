@@ -36,4 +36,9 @@ export interface ICheckCommandRequest {
    * workspace. Absent for a command that checks the SDK itself.
    */
   commandDirectories?: readonly string[];
+  /**
+   * The targets it is built on that this run does not build, so its checks read the output of an earlier
+   * run; absent when there is none.
+   */
+  earlierDependencies?: readonly string[];
 }

@@ -19,6 +19,7 @@ import type { IStainlessImporterParts } from '../interfaces/i-stainless-importer
 import type { IStainlessWorkspacePlan } from '../interfaces/i-stainless-workspace-plan.js';
 import type { IStainlessWorkspaceSource } from '../interfaces/i-stainless-workspace-source.js';
 import type { IConfigImporter } from '../ports/config-importer.port.js';
+import { toUnchangedPlan } from './unchanged-import-plan.function.js';
 
 /**
  * Imports a Stainless project into `stainlex.yml` (M19 design appendix §5.2, D185): a lossless copy
@@ -27,8 +28,8 @@ import type { IConfigImporter } from '../ports/config-importer.port.js';
  *
  * @remarks
  * - Config-repo files move; SDK-repo files keep their names (D185). Each Stainless-named config is
- *   moved with `git mv` to its stainlex name and rewritten in two places only, the modeline and the
- *   `targets.node` rename (C1, C2, C6). The Stainless import never merges with a bootstrap guess.
+ *   moved with `git mv` to its stainlex name and rewritten in three places only, the modeline, the
+ *   `targets.node` rename (C1, C2, C6) and the `skip: true` of a CLI that cannot be built (R92). The Stainless import never merges with a bootstrap guess.
  * - The config the workspace pointer names wins, then the catalogue's first config, then the 0.3.0
  *   `init`'s `stainlex.yml` beside a Stainless workspace file (workspace move only).
  * - Discovery from the start directory finds the planned config: through the moved workspace file,
@@ -90,12 +91,12 @@ export class StainlessConfigImporter implements IConfigImporter {
     const projectDirectory = resolve(context.projectDirectory ?? startDirectory);
     const draft = this.draftImport(startDirectory, projectDirectory, collector);
     if (draft === null) {
-      return this.toUnchangedPlan(join(match.rootDirectory, stainlexConfigFileName));
+      return toUnchangedPlan(join(match.rootDirectory, stainlexConfigFileName));
     }
     const divergedPaths = this.findDivergedPaths(draft);
     if (divergedPaths.length > 0) {
       this.reportLeftover(startDirectory, draft, divergedPaths, collector);
-      return this.toUnchangedPlan(draft.configPath);
+      return toUnchangedPlan(draft.configPath);
     }
     const checklist = await this.parts.stainlessImportChecklistService.buildChecklist({
       startDirectory,
@@ -136,23 +137,48 @@ export class StainlessConfigImporter implements IConfigImporter {
       startDirectory,
       collector,
     );
-    const configPath =
-      moves.find((move) => move.sourcePath === primaryPath)?.destinationPath ?? primaryPath;
+    const imported = this.resolveImportedConfig(primaryPath, moves, collector);
+    const { configPath, configText } = imported;
     const isConfigNamed = this.isConfigNamed(workspace, moves, configPath, projectDirectory);
     return {
-      configPath,
+      ...imported,
       moves,
       workspacePlan: this.parts.stainlessWorkspaceRewriteService.planWorkspace(
         {
-          workspace: this.selectRewrittenWorkspace(workspace, moves),
+          workspace: this.selectRewrittenWorkspace(workspace, moves, configText),
           startDirectory: projectDirectory,
           configPath,
+          configText,
           isPointerWanted: isConfigNamed && workspace === null,
         },
         collector,
       ),
       supersededWorkspacePaths: sources.supersededWorkspacePaths,
       unnamedConfigPaths: isConfigNamed ? [] : moves.map((move) => move.destinationPath),
+    };
+  }
+
+  /**
+   * Resolves where the discovered config ends up, and its text there. One that keeps its name is the
+   * user's: only a CLI that would stop its build is changed (R92).
+   *
+   * @param primaryPath - the config, absolute.
+   * @param moves - the configs' renames.
+   * @param collector - receives why a CLI is skipped.
+   * @returns its path and text after the import, and whether the import skips its CLI.
+   */
+  private resolveImportedConfig(
+    primaryPath: string,
+    moves: readonly IStainlessConfigMove[],
+    collector: DiagnosticCollector,
+  ): Pick<IStainlessImportDraft, 'configPath' | 'configText' | 'isCliSkipped'> {
+    const { newTargetSetupService } = this.parts;
+    const move = moves.find(({ sourcePath }) => sourcePath === primaryPath);
+    const sourceText = move?.sourceText ?? readFileSync(primaryPath, 'utf8');
+    return {
+      configPath: move?.destinationPath ?? primaryPath,
+      configText: move?.text ?? newTargetSetupService.skipUnbuildableCli(sourceText, collector),
+      isCliSkipped: newTargetSetupService.isCliUnbuildable(sourceText),
     };
   }
 
@@ -181,15 +207,18 @@ export class StainlessConfigImporter implements IConfigImporter {
   /**
    * Picks the workspace file the import writes: a Stainless one always moves; the project's own
    * `.stainlex/workspace.json` is rewritten only when it names a config the import moves, so
-   * discovery never follows a pointer to a file that is gone (design §4.2 step 5).
+   * discovery never follows a pointer to a file that is gone (design §4.2 step 5), or gives a target
+   * 0.3 ignored no output path (R92).
    *
    * @param workspace - the workspace file read, or `null`.
    * @param moves - the configs' renames.
+   * @param configText - the discovered config's text after the import.
    * @returns the file to move or rewrite, or `null` to leave any as it is.
    */
   private selectRewrittenWorkspace(
     workspace: IStainlessWorkspaceSource | null,
     moves: readonly IStainlessConfigMove[],
+    configText: string,
   ): IStainlessWorkspaceSource | null {
     if (workspace === null) {
       return null;
@@ -197,7 +226,10 @@ export class StainlessConfigImporter implements IConfigImporter {
     const isStainlexFile =
       workspace.path === join(workspace.projectRoot, stainlexWorkspaceFileName);
     const isPointerMoved = moves.some((move) => move.sourcePath === workspace.pointedConfigPath);
-    return !isStainlexFile || isPointerMoved ? workspace : null;
+    const isPathMissing =
+      this.parts.newTargetSetupService.listTargetsWithoutPath(configText, workspace.content)
+        .length > 0;
+    return !isStainlexFile || isPointerMoved || isPathMissing ? workspace : null;
   }
 
   /**
@@ -382,6 +414,7 @@ export class StainlessConfigImporter implements IConfigImporter {
     return {
       configPath: draft.configPath,
       configText: this.toConfigText(draft),
+      isCliSkipped: draft.isCliSkipped,
       workspaceFile: workspacePlan?.text ?? null,
       workspaceFilePath: workspacePlan?.path ?? null,
       fileChanges: [
@@ -402,15 +435,11 @@ export class StainlessConfigImporter implements IConfigImporter {
    * The text written to the planned config before the sources move.
    *
    * @param draft - the draft.
-   * @returns the derived text, or `null` when the config is not moved (a name the user chose) or
-   *   already holds those bytes.
+   * @returns the text, or `null` when the config already holds those bytes, as one that keeps its name
+   *   does unless its CLI is skipped.
    */
-  private toConfigText(draft: IStainlessImportDraft): string | null {
-    const primary = draft.moves.find((move) => move.destinationPath === draft.configPath);
-    if (primary === undefined || this.holdsText(primary.destinationPath, primary.text)) {
-      return null;
-    }
-    return primary.text;
+  private toConfigText({ configPath, configText }: IStainlessImportDraft): string | null {
+    return this.holdsText(configPath, configText) ? null : configText;
   }
 
   /**
@@ -446,23 +475,6 @@ export class StainlessConfigImporter implements IConfigImporter {
       path: move.sourcePath,
       destination: move.destinationPath,
       text: move.text === move.sourceText ? null : move.text,
-    };
-  }
-
-  /**
-   * A plan that changes nothing.
-   *
-   * @param configPath - where `stainlex.yml` would be.
-   * @returns the plan.
-   */
-  private toUnchangedPlan(configPath: string): IImportPlan {
-    return {
-      configPath,
-      configText: null,
-      workspaceFile: null,
-      workspaceFilePath: null,
-      fileChanges: [],
-      checklist: [],
     };
   }
 

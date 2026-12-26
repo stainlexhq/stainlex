@@ -3,11 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { describe, expect, it } from 'vitest';
 
+import { docsFixtureNames } from '../../../../test/support/determinism-fixtures.mjs';
 import { createStainlexCore } from '../core.module.js';
 import { buildAcmeTargetInputs, createAcmeBuildRequest } from './acme-model.spec-support.js';
-
-/** The docs fixtures: a config and a workspace file each, over a spec of `test/fixtures/openapi/`. */
-const fixtureNames = ['petstore-v3', 'spotify', 'honcho'];
 
 /** Resolves a docs fixture's directory. */
 function resolveFixture(name: string): string {
@@ -15,7 +13,7 @@ function resolveFixture(name: string): string {
 }
 
 describe('the docs fixtures (M20 task 1562)', () => {
-  it.each(fixtureNames)('loads each docs fixture with no Error: %s', async (name) => {
+  it.each(docsFixtureNames)('loads each docs fixture with no Error: %s', async (name) => {
     const core = createStainlexCore({
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
