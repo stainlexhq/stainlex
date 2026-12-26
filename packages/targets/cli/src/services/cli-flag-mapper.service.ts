@@ -28,6 +28,7 @@ import type { ICliFlag } from '../interfaces/i-cli-flag.js';
 import type { ICliFlagField } from '../interfaces/i-cli-flag-field.js';
 import type { ICliInnerFlag } from '../interfaces/i-cli-inner-flag.js';
 import { CliFlagTypeService } from './cli-flag-type.service.js';
+import { listAllowedValues } from './list-allowed-values.function.js';
 
 /** The flag location of each parameter location; a cookie has none (`CLI/UnsupportedCookie`). */
 const flagLocations: ReadonlyMap<ParameterLocation, CliFlagLocation> = new Map([
@@ -183,8 +184,7 @@ export class CliFlagMapper {
       dataAliases: cliDataAliases,
       isRequired: isParameterRequiredInSignature(field),
       // Help shows a constant as the flag's default.
-      allowedValues:
-        constantValue === null ? this.cliFlagTypeService.listAllowedValues(type, model) : [],
+      allowedValues: constantValue === null ? listAllowedValues(type, model) : [],
       isFileInput: this.cliFlagTypeService.isFileType(type, model),
       isNullableList: this.cliFlagTypeService.isNullableList(type, model),
     };
@@ -227,7 +227,7 @@ export class CliFlagMapper {
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
         isNullableList: this.cliFlagTypeService.isNullableList(fieldType, model),
         isRequired,
-        allowedValues: this.cliFlagTypeService.listAllowedValues(fieldType, model),
+        allowedValues: listAllowedValues(fieldType, model),
         usage: toFlagHelpText(description ?? `The field ${wireName} of --${outerName}`),
         wireName,
         dataAliases: cliDataAliases,

@@ -25,6 +25,7 @@ import { targetDependencies } from '@stainlex/config';
 import { ModulePathService } from '@stainlex/target-go/naming';
 
 import { gitExecutable } from './constants/git-executable.constant.js';
+import type { IIntegrationParts } from './interfaces/i-integration-parts.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
 import { DependencyTreeService } from './services/dependency-tree.service.js';
 import { DependencyTargetService } from './services/dependency-target.service.js';
@@ -71,18 +72,8 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
     invariant: new CustomCodeInvariantService(gitRepositoryService),
     conflictReview: new ConflictReviewService(gitRepositoryService, gitBranchService, reviewHost),
   });
-  const dependencyTargetService = new DependencyTargetService(targetDependencies);
   return new IntegrationService({
-    dependencyReleaseService: createDependencyReleaseService(
-      gitRepositoryService,
-      gitBranchService,
-    ),
-    dependencyTargetService,
-    dependencyTreeService: new DependencyTreeService(
-      dependencyTargetService,
-      gitRepositoryService,
-      new MergeChainService(gitRepositoryService),
-    ),
+    ...createDependencyParts(gitRepositoryService, gitBranchService),
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
       gitRepositoryService,
@@ -117,21 +108,33 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
 }
 
 /**
- * Wires what reads the releases of a CLI and its Go SDK from their clones (M10 task 833).
+ * Wires what a target built on another needs of it: a CLI of its Go SDK (F30).
  *
- * @param gitRepositoryService - reads a clone's history.
+ * @param gitRepositoryService - reads a clone's history and trees.
  * @param gitBranchService - finds a clone's branches.
- * @returns the service.
+ * @returns the releases both have, the dependencies, and the tree a dependent is checked against.
  */
-function createDependencyReleaseService(
+function createDependencyParts(
   gitRepositoryService: GitRepositoryService,
   gitBranchService: GitBranchService,
-): DependencyReleaseService {
-  return new DependencyReleaseService({
-    gitBranchService,
-    history: gitRepositoryService.history,
-    modulePathService: new ModulePathService(),
-    goModuleFilesService: new GoModuleFilesService(),
-    releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
-  });
+): Pick<
+  IIntegrationParts,
+  'dependencyReleaseService' | 'dependencyTargetService' | 'dependencyTreeService'
+> {
+  const dependencyTargetService = new DependencyTargetService(targetDependencies);
+  return {
+    dependencyReleaseService: new DependencyReleaseService({
+      gitBranchService,
+      history: gitRepositoryService.history,
+      modulePathService: new ModulePathService(),
+      goModuleFilesService: new GoModuleFilesService(),
+      releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
+    }),
+    dependencyTargetService,
+    dependencyTreeService: new DependencyTreeService(
+      dependencyTargetService,
+      gitRepositoryService,
+      new MergeChainService(gitRepositoryService),
+    ),
+  };
 }
