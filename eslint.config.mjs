@@ -386,6 +386,16 @@ export default tseslint.config(
     },
   },
 
+  // The MCP conformance driver is a program of its own beside a generated server: it hands the environment it was
+  // started with, which is its scenario's, on to that server, and its start probe reports on the server's stderr.
+  {
+    files: ['packages/targets/typescript/conformance/mcp/*.ts'],
+    rules: {
+      'no-console': ['error', { allow: ['error'] }],
+      'no-restricted-properties': ['error', ...processStreamRestrictions],
+    },
+  },
+
   // The client's override hooks (`prepareOptions`, `prepareRequest`, `validateHeaders`) do nothing
   // until a subclass overrides them, and their parameter names are part of the published declarations
   // (AN 0.85.0 `client.ts:453,558,566`), so an unused parameter keeps its name. ESLint scopes a rule by

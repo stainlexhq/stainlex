@@ -20,7 +20,7 @@ import {
   toPosixPath,
 } from '@stainlex/config';
 import { fixtureConfigName, runsDirectoryName } from '@stainlex/conformance';
-import { DiagnosticSeverity, FailOnThreshold, type IDiagnostic } from '@stainlex/diagnostics';
+import { FailOnThreshold } from '@stainlex/diagnostics';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { YamlEditService } from '@stainlex/source-positions';
 import {
@@ -41,6 +41,8 @@ import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IConformanceRunnerParts } from '../interfaces/i-conformance-runner-parts.js';
 import type { IDriverBuildStaging } from '../interfaces/i-driver-build-staging.js';
 import type { IFixturePreparation } from '../interfaces/i-fixture-preparation.js';
+import { isFixtureBuildFailing, listFixtureBuildErrors } from './fixture-build-errors.function.js';
+import { resolveToolInvocation } from './resolve-tool-invocation.function.js';
 
 /**
  * The folders under a built fixture root that a run recreates. `sdk/` is not among them: the build's
@@ -124,7 +126,7 @@ export class ConformanceFixtureService {
     if (preparation.isRefusalExpected && this.isRefused(outcome, driver)) {
       return true;
     }
-    if (outcome.isFailing || model === null) {
+    if (isFixtureBuildFailing(outcome) || model === null) {
       throw new ConformanceFixtureBuildException(fixture, this.describeBuildFailure(outcome));
     }
     await this.writeDriver(driver, model, fixtureRoot);
@@ -350,7 +352,7 @@ export class ConformanceFixtureService {
    */
   private isRefused(outcome: IBuildOutcome, driver: IConformanceDriver): boolean {
     const targets = [this.resolveConfigTarget(driver), ...(driver.dependencyTargets ?? [])];
-    const errors = this.listErrors(outcome);
+    const errors = listFixtureBuildErrors(outcome);
     return (
       outcome.error === null &&
       errors.length > 0 &&
@@ -358,14 +360,6 @@ export class ConformanceFixtureService {
         ({ code, target }) =>
           code === 'Unsupported/NotYetWritten' && target !== null && targets.includes(target),
       )
-    );
-  }
-
-  /** The build's Error and Fatal diagnostics, in its order. */
-  private listErrors(outcome: IBuildOutcome): IDiagnostic[] {
-    return outcome.diagnostics.filter(
-      ({ severity }) =>
-        severity === DiagnosticSeverity.error || severity === DiagnosticSeverity.fatal,
     );
   }
 
@@ -428,11 +422,10 @@ export class ConformanceFixtureService {
   ): Promise<void> {
     const { command, toolchain, args } = prepareCommand;
     // A Node package's bin is resolved from stainlex's own installation; any other toolchain's
-    // executable takes the arguments alone, as a check command's does.
+    // program takes the arguments alone, as a check command's does.
     const binArgs = toolchain === ToolchainKind.nodePackage ? [resolveInstalled(command)] : [];
     const outcome = await this.parts.runChildProcess({
-      command: this.parts.toolchain.resolve(toolchain),
-      args: [...binArgs, ...args],
+      ...resolveToolInvocation(this.parts.toolchain, toolchain, [...binArgs, ...args]),
       cwd: fixtureRoot,
       environment: toToolEnvironment(prepareCommand, this.parts.resolveProcessEnvironment()),
       timeoutMs: this.parts.compileTimeoutMs,
@@ -454,7 +447,7 @@ export class ConformanceFixtureService {
    * ended on, else that it stopped before the SDK model.
    */
   private describeBuildFailure(outcome: IBuildOutcome): string {
-    const [firstError] = this.listErrors(outcome);
+    const [firstError] = listFixtureBuildErrors(outcome);
     if (firstError !== undefined) {
       return `${firstError.code}: ${firstError.message}`;
     }

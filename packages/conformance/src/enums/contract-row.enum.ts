@@ -1,9 +1,9 @@
 /**
- * The folder a scenario sits in: one of the twelve F20 contract rows, or the harness's own checks.
+ * The folder a scenario sits in: one of the twelve F20 contract rows, the generated MCP server's, or the harness's own checks.
  *
  * @remarks
  * A scenario lives at `scenarios/<row>/<id>.yml`, and the loader refuses a folder that is not one of
- * these values. The M2b coverage audit counts every row except {@link ContractRow.harness}.
+ * these values. The M2b coverage audit counts the twelve F20 rows.
  */
 export enum ContractRow {
   /** Client construction and its options. */
@@ -30,6 +30,8 @@ export enum ContractRow {
   escapeHatches = 'escapeHatches',
   /** How arguments are written into the path, query and body. */
   serialisation = 'serialisation',
+  /** The generated MCP server: its tools, permissions and transports (F31). Only the `mcp` target runs it. */
+  mcp = 'mcp',
   /** The harness's own checks, not counted by the coverage audit. */
   harness = 'harness',
 }

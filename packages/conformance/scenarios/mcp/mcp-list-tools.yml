@@ -1,0 +1,75 @@
+fixture: mcp
+description: The server offers the code tool and the documentation search, with the input schemas a Stainless server has, and nothing else.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes: []
+calls: [{ target: tools/list, mode: mcpListTools }]
+expect:
+  requests: []
+  outcomes:
+    - result:
+        - {
+            name: execute,
+            inputSchema:
+              {
+                type: object,
+                properties:
+                  {
+                    code:
+                      {
+                        type: string,
+                        description: 'The TypeScript code to run, with a function named run.',
+                      },
+                    intent:
+                      {
+                        type: string,
+                        description: 'One line on what the code is for. It stays on this machine.',
+                      },
+                  },
+                required: [code],
+              },
+          }
+        - {
+            name: search_docs,
+            inputSchema:
+              {
+                type: object,
+                properties:
+                  {
+                    query:
+                      {
+                        type: string,
+                        maxLength: 500,
+                        description: 'What to look for, in plain words.',
+                      },
+                    language:
+                      {
+                        type: string,
+                        enum:
+                          [
+                            'http',
+                            'typescript',
+                            'javascript',
+                            'python',
+                            'go',
+                            'java',
+                            'kotlin',
+                            'ruby',
+                            'php',
+                            'csharp',
+                            'terraform',
+                            'cli',
+                            'sql',
+                          ],
+                        description: 'The language of the signatures and examples. This API has examples in: typescript, http.',
+                      },
+                    detail:
+                      {
+                        type: string,
+                        enum: [default, verbose],
+                        description: 'How much to return: the short form of each method, or with "verbose" its parameters, response and every example too.',
+                      },
+                  },
+                required: [query, language],
+              },
+          }
+divergences: []

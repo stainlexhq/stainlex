@@ -204,7 +204,7 @@ describe('ScenarioLoaderService', () => {
     const error = await loadRefusedCase('run-with-response');
 
     expect(error.message).toBe(
-      `${loaderPath}/run-with-response/client/a.yml:11:27: /expect/outcomes/0/runs/1/response is only for a withResponse call`,
+      `${loaderPath}/run-with-response/client/a.yml:11:27: /expect/outcomes/0/runs/1/response is only for a withResponse or mcpHttpRequest call`,
     );
   });
 
@@ -263,7 +263,12 @@ describe('ScenarioLoaderService', () => {
     ['gap-out-of-bounds', 6, 68, '/expect/gaps/0/to 1 is not below the 1 expected requests'],
     ['runs-count-mismatch', 6, 36, '/expect/outcomes/0 needs 3 runs for a concurrent call'],
     ['runs-on-await', 6, 38, '/expect/outcomes/0/runs is only for a concurrent call'],
-    ['response-on-await', 6, 38, '/expect/outcomes/0/response is only for a withResponse call'],
+    [
+      'response-on-await',
+      6,
+      38,
+      '/expect/outcomes/0/response is only for a withResponse or mcpHttpRequest call',
+    ],
     ['upper-case-header', 6, 58, '/expect/requests/0/headers/X-Id must be lower case'],
     [
       'invalid-pattern',

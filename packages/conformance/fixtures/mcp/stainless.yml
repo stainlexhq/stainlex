@@ -1,0 +1,20 @@
+organization: { name: conformance }
+environments: { production: https://api.conformance.invalid }
+client_settings:
+  opts:
+    api_key: { type: string, read_env: CONFORMANCE_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  accounts:
+    mcp: { tags: [accounts] }
+    models: { account: Account }
+    methods:
+      list: get /accounts
+      create: post /accounts
+      retrieve: get /accounts/{account_id}
+  reports:
+    mcp: { tags: [reports] }
+    models: { report: Report }
+    methods:
+      list: get /reports
+targets:
+  typescript: { package_name: conformance-mcp }

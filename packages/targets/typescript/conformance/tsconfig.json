@@ -2,6 +2,6 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "//": "Checks the conformance driver template under the runtime's SDK compiler flags, because it is compiled beside a generated SDK with that SDK's tsconfig (D69, D70). The template's specs import the runtime's error classes, so those runtime files are checked here too. The mirrored-types drift check imports the generator packages, so it has its own tsconfig under the workspace flags.",
   "extends": "../runtime/tsconfig.json",
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "mcp/**/*.ts"],
   "exclude": ["src/mirrored-types/**"]
 }

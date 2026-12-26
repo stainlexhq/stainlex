@@ -109,6 +109,8 @@ export default defineConfig({
             'test/benchmark/**/*.spec.ts',
             'test/reference/**/*.spec.ts',
             'packages/**/src/**/*.spec.ts',
+            'packages/targets/*/conformance/mcp/**/*.spec.ts',
+            'packages/targets/*/conformance/mcp/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],
           exclude: [...configDefaults.exclude, ...processSpecs],

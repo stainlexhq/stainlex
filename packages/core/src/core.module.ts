@@ -190,7 +190,8 @@ function createConformanceMethod(
   return {
     runConformance: (request): Promise<IConformanceReport> => {
       // A target with no writer has no pipeline; the runner refuses it for its missing driver first.
-      const buildService = buildServicesByTarget.get(request.target);
+      const driver = wiring.drivers.find(({ target }) => target === request.target);
+      const buildService = buildServicesByTarget.get(driver?.buildTarget ?? request.target);
       const buildWithModel: IConformanceRunnerParts['buildWithModel'] = (buildRequest) =>
         buildService?.buildWithModel(buildRequest) ??
         Promise.reject(new MissingTargetWriterException(request.target));

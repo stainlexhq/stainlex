@@ -23,6 +23,7 @@ const missingTarget = 'a target the SDK does not have';
  * Each failure is one sentence that names the call (and run) and the field, such as
  * `call 0 error kind: expected 'timeout', got 'connection'`. The rules:
  * - an expected `result` (including `null`) is deep-equal JSON, with object key order ignored;
+ * - an expected `resultText` matches a result that is a text, through the {@link ValueMatcherService} (M9 task 762);
  * - an expected `error` matches on `kind`, and on `status`, `requestID`, `errorClass` and `message`
  *   when given, the message through the {@link ValueMatcherService} (M2a client task 27). The target's
  *   class name is shape (F20 policy rule 5) and is never compared; `errorClass` is the neutral key
@@ -156,7 +157,30 @@ export class OutcomeComparisonService {
       const got = reported.result === undefined ? 'no result' : JSON.stringify(reported.result);
       return [`${label} result: expected ${JSON.stringify(expected.result)}, got ${got}`];
     }
-    return [];
+    return this.compareResultText(label, expected.resultText, reported.result);
+  }
+
+  /**
+   * Checks a result that is a text against the scenario's matcher.
+   *
+   * @param label - the call (and run), for the failure sentence.
+   * @param matcher - the matcher, or `undefined` when the scenario gives none.
+   * @param result - the reported result.
+   * @returns the one failure, or none.
+   */
+  private compareResultText(
+    label: string,
+    matcher: IValueMatcher | undefined,
+    result: JsonValue | undefined,
+  ): string[] {
+    if (matcher === undefined) {
+      return [];
+    }
+    if (typeof result !== 'string') {
+      return [`${label} result: expected a text, got ${this.renderResult(result)}`];
+    }
+    const mismatch = this.valueMatcherService.describeMismatch(matcher, [result], []);
+    return mismatch === null ? [] : [`${label} result text: ${mismatch}`];
   }
 
   /**
