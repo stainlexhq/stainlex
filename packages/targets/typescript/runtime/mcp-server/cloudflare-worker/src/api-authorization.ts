@@ -73,9 +73,11 @@ interface TokenAnswer {
   error: string | undefined;
 }
 
-/** The errors that the standard names (RFC 6749, sections 4.1.2.1 and 5.2). Any other text could hold anything. */
+/** The errors that may be logged by name: the standard's (RFC 6749, sections 4.1.2.1 and 5.2) and one more. Any other text could hold anything. */
 const standardErrors = [
   'access_denied',
+  // GitHub's word for a wrong client secret.
+  'incorrect_client_credentials',
   'invalid_client',
   'invalid_grant',
   'invalid_request',
@@ -112,12 +114,14 @@ export async function requestToken(
 ): Promise<ApiToken> {
   // The standard asks servers to take the secret in a header, and some take it in the body alone.
   const inHeader = [encodeURIComponent(id), encodeURIComponent(secret ?? '')].join(':');
+  // One limit for both requests: Cloudflare ends a renewal whose client has gone after 30 s.
+  const signal = AbortSignal.timeout(20_000);
   let answer =
     secret === undefined ?
-      await sendTokenRequest(tokenUrl, { ...grant, client_id: id })
-    : await sendTokenRequest(tokenUrl, grant, `Basic ${Buffer.from(inHeader).toString('base64')}`);
+      await sendTokenRequest(tokenUrl, { ...grant, client_id: id }, signal)
+    : await sendTokenRequest(tokenUrl, grant, signal, `Basic ${Buffer.from(inHeader).toString('base64')}`);
   if (secret !== undefined && isClientRefused(answer)) {
-    answer = await sendTokenRequest(tokenUrl, { ...grant, client_id: id, client_secret: secret });
+    answer = await sendTokenRequest(tokenUrl, { ...grant, client_id: id, client_secret: secret }, signal);
   }
   const { access_token: accessToken, refresh_token: refreshToken, expires_in: seconds } = answer.fields;
   if (typeof accessToken !== 'string' || accessToken === '') {
@@ -153,13 +157,15 @@ function isPassing({ status, error = '' }: TokenAnswer): boolean {
     status === null ||
     status === 429 ||
     status >= 500 ||
-    ['invalid_client', 'unauthorized_client'].includes(error)
+    // The last is GitHub's word for a wrong client secret.
+    ['invalid_client', 'unauthorized_client', 'incorrect_client_credentials'].includes(error)
   );
 }
 
 async function sendTokenRequest(
   tokenUrl: string,
   fields: Readonly<Record<string, string>>,
+  signal: AbortSignal,
   authorization?: string,
 ): Promise<TokenAnswer> {
   try {
@@ -172,7 +178,7 @@ async function sendTokenRequest(
       body: new URLSearchParams(fields),
       // The secret goes to no other address.
       redirect: 'manual',
-      signal: AbortSignal.timeout(15_000),
+      signal,
     });
     const { status } = answer;
     const content = readFields(await answer.text());
@@ -229,12 +235,15 @@ function renewToken(
     return running.next;
   }
   const next = requestToken(flow, env, { grant_type: 'refresh_token', refresh_token: refreshToken });
-  renewals.set(userId, { replaced: accessToken, next, endsAt: now + renewalMilliseconds });
+  const renewal: Renewal = { replaced: accessToken, next, endsAt: now + renewalMilliseconds };
+  renewals.set(userId, renewal);
   // It goes on when the client that asked first has gone, because others may wait for it.
   waitUntil(
     next.catch(() => {
       // The next one who asks tries again.
-      renewals.delete(userId);
+      if (renewals.get(userId) === renewal) {
+        renewals.delete(userId);
+      }
     }),
   );
   return next;

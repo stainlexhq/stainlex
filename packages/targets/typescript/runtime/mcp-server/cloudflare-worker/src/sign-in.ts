@@ -115,7 +115,6 @@ async function askForConsent(request: Request, env: Env, config: ServerConfig): 
     handle,
     headers,
     properties: config.clientProperties,
-    redirectUri: authRequest.redirectUri,
     apiScopes: config.authorizationFlow?.scopes ?? null,
   });
 }

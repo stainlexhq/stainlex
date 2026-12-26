@@ -134,6 +134,7 @@ export function describeApiSignInFailures(start: (options: IWorkerStart) => ILoc
         [401, { error: 'invalid_client' }],
         [401, ''],
         [400, { error: 'unauthorized_client' }],
+        [200, { error: 'incorrect_client_credentials' }],
       ] as const) {
         answerToken = (): ProviderAnswer => [status, body];
         const refused = await renew();

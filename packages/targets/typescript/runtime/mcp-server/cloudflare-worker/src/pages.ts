@@ -73,23 +73,8 @@ export interface ConsentPageParts {
   handle: string;
   headers: Headers;
   properties: readonly ClientProperty[];
-  /** Where the client is sent its code. */
-  redirectUri: string;
   /** What is asked for at the API's authorization server, when the user signs in there next. */
   apiScopes: readonly string[] | null;
-}
-
-/** An address that can stand in the policy of a page as it is. Of any other, such as an IPv6 one, the scheme stands there. */
-const plainOrigin = /^https?:\/\/[\w.-]+(?::\d+)?$/;
-
-/**
- * Lists where the form of the page may lead. Chrome applies this also to each redirect after the form is sent, so the
- * client's address is among them. An authorization server can send the user on to any site for the sign-in.
- */
-function listFormTargets({ redirectUri, apiScopes }: ConsentPageParts): string {
-  const { origin, protocol } = new URL(redirectUri);
-  const client = plainOrigin.test(origin) ? origin : protocol;
-  return ["'self'", ...(apiScopes === null ? [] : ['https:']), client].join(' ');
 }
 
 /** Says that the user signs in at the API next, and what the client gets there. */
@@ -133,10 +118,11 @@ ${properties.map(createField).join('\n')}
     200,
     headers,
   );
-  const policy = pageHeaders['content-security-policy'];
+  // No limit on where the form leads: Chrome applies it to every redirect after the form too, and a client's address may
+  // send the browser on to an app, as vscode.dev does.
   page.headers.set(
     'content-security-policy',
-    policy.replace("form-action 'none'", `form-action ${listFormTargets(parts)}`),
+    pageHeaders['content-security-policy'].replace("form-action 'none'; ", ''),
   );
   return page;
 }

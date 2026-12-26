@@ -18,7 +18,7 @@ const deletionExample = `"migrations": [
  * 2026-12-26).
  */
 const replacementSteps = `1. **Keep the address.** Put the old \`name\`, \`routes\` and \`vars\` into \`wrangler.jsonc\`. With the name that is there now, you get a second Worker at a new address.
-2. **Delete the old Durable Object, only if you keep the old name.** This Worker has none. Copy the old \`migrations\` list, and add an entry with a new \`tag\` and the class in \`deleted_classes\`, such as this one. Leave the old \`durable_objects\` binding out. **It deletes its data for good.**
+2. **Delete the old Durable Object, only if you keep the old name.** This Worker has none. Copy the old \`migrations\` list, and add an entry with a new \`tag\` and the class in \`deleted_classes\`, such as this one. Leave the old \`durable_objects\` binding out. **It deletes its data for good,** so deploy this Worker under its own name first and try it.
 
    ${toCodeBlock('json', deletionExample).replaceAll('\n', '\n   ')}
 3. **Create new storage,** as above. Users have to sign in once more. A sign-in that the old Worker stored is not read: it is ended, and the user is asked again.

@@ -349,7 +349,8 @@ If you deployed the Worker that Stainless wrote, these things change:
    ]
    ```
 
-   **This deletes the data of that class for good.** If your old file has `exports` in place of `migrations`, write
+   **This deletes the data of that class for good,** and going back to the old Worker does not bring it back. So deploy the new
+   Worker under its own name first, try it, and only then take over the old name. If your old file has `exports` in place of `migrations`, write
    `"exports": { "MyMCP": { "type": "durable-object", "state": "deleted" } }` instead: a file cannot have both. The rules are in
    Cloudflare's pages on [`migrations`](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/)
    and on [`exports`](https://developers.cloudflare.com/durable-objects/reference/durable-objects-migrations/) (both read on

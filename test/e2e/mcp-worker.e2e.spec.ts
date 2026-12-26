@@ -275,7 +275,8 @@ describe.skipIf(isMcpInstallSkipped)(
         const policy = answer.headers.get('content-security-policy');
         expect(policy).toContain("default-src 'none'");
         expect(policy).toContain("frame-ancestors 'none'");
-        expect(policy).toContain("form-action 'self' https://assistant.example");
+        // It would also stop a client's address that sends the browser on to an app.
+        expect(policy).not.toContain('form-action');
         expect(answer.headers.get('cache-control')).toBe('no-store');
       });
 
@@ -550,10 +551,7 @@ describe.skipIf(isMcpInstallSkipped)(
         expect(page).toContain('<li><code>read</code></li>');
         expect(page).toContain('<li><code>write&#38;all</code></li>');
         expect(page).not.toContain('option.');
-        // The provider may send the user on to any other site before the callback.
-        expect(answer.headers.get('content-security-policy')).toContain(
-          "form-action 'self' https: https://assistant.example",
-        );
+        expect(answer.headers.get('content-security-policy')).not.toContain('form-action');
       });
 
       it('takes a code only from the browser that asked for it', async () => {
