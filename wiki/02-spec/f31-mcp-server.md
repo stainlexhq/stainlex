@@ -161,8 +161,16 @@ the server's own sources, so a rule of the server has one place.
 - **How a user signs in.** Without `oauth_authorization_flow`, on a page with one field for each option that is part of a
   credential; an option that belongs to the base URL is never one (R74). With it, at the API's authorization server, after
   the same page has asked for consent, with PKCE, `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET`; the token fills the client's
-  bearer option, and is renewed when the client renews its own. An incomplete flow, or one without a Worker, raises
-  `MCP/OAuthFlowUnusable`.
+  bearer option, and is renewed when the client renews its own. An incomplete flow, one for a client that also requires
+  another credential, or one without a Worker, raises `MCP/OAuthFlowUnusable`.
+- **Renewals.** One instance renews once for all who ask at the same moment, and a refusal ends a sign-in only when the
+  stored grant is still the same. Two instances can still collide, because KV is read late elsewhere and there is no
+  Durable Object (R91). A network error, a timeout, 429, 5xx, `invalid_client` and `unauthorized_client` end nothing. Any other
+  answer without a token ends the sign-in.
+- **The consent page lists the scopes** asked for at the API, as MCP's
+  [security best practices](https://modelcontextprotocol.io/docs/2025-11-25/tutorials/security/security_best_practices) require. Every
+  client must use PKCE. A stored sign-in with another content, such as one of another Worker, gives 401 and is revoked.
+- **The log** has one line for each failure at the API's authorization server: its status, and the error if the standard names it.
 - **No code tool:** a Worker starts no program, and the runtime allows neither `eval` nor `new Function`
   ([web standards](https://developers.cloudflare.com/workers/runtime-apis/web-standards/), read 2026-12-26). Tools' inputs are
   therefore checked by `@cfworker/json-schema` 4.1.9 (MIT), not by Ajv.

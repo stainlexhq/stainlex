@@ -162,7 +162,16 @@ describe('McpWorkerFilesService (F31, D196, D197, M9 task 759)', () => {
       /clientProperties: \[\],\s+authorizationFlow: \{\s+authorizationUrl: 'https:\/\/auth\.acme\.example\/authorize',[^}]*scopes: \['read', 'write'\],\s+option: 'apiKey',/u,
     );
     expect(worker.get('README.md')).toContain('wrangler secret put OAUTH_CLIENT_SECRET');
+    expect(worker.get('README.md')).toContain('look at `OAUTH_CLIENT_SECRET` first');
     expect((await writeWorker(withServer(model))).get('README.md')).not.toContain('OAUTH_CLIENT');
+  });
+
+  it('says what a rebuild overwrites, and what to do about a Worker that Stainless generated', async () => {
+    const readme = (await writeWorker(withServer(model))).get('README.md') ?? '';
+
+    expect(readme).toContain('`--integrate`');
+    expect(readme).toContain('"deleted_classes": ["MyMCP"]');
+    expect(readme).toContain('deletes its data for good');
   });
 
   it('names what the operator has to set besides', async () => {
