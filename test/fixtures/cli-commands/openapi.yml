@@ -31,7 +31,7 @@ paths:
       description: Lists the orders.
       parameters:
         - { name: after, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: array, items: { type: string } } }
+        - { name: status, in: query, schema: { type: array, items: { type: string, enum: [open, paid] } } }
       responses:
         '200':
           description: A page of orders.

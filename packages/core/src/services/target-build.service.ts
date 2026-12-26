@@ -349,7 +349,12 @@ export class TargetBuildService {
       // Raised only after the commit, so a target that fails to commit leaves no Note (F04, F42).
       collector.add(toTestsSkippedDiagnostic(target));
     }
-    const writtenTarget = toWrittenTarget(selectedTarget, prepared, checkResult);
+    const writtenTarget = toWrittenTarget(
+      selectedTarget,
+      prepared,
+      checkResult,
+      inputs.isTestStepSkipped,
+    );
     return { target, writtenTarget, isFailed };
   }
 
@@ -390,11 +395,7 @@ export class TargetBuildService {
         isTestStepSkipped: inputs.isTestStepSkipped,
         isProjectCheckSkipped: inputs.isProjectCheckSkipped ?? false,
         isOffline: inputs.isOffline,
-        resolveDependencyOutputPath: (dependency) =>
-          this.parts.dependencyTargetService.resolveDependencyOutputPath(
-            dependency,
-            inputs.targetOutputPaths,
-          ),
+        ...this.parts.dependencyTargetService.describeDependencies(writer.target, inputs),
       },
     };
   }

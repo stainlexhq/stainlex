@@ -87,6 +87,8 @@ func ValidateBaseURL(value, source string) error {
 	return nil
 }
 
+func FindUnknownCommand(*cli.Command) error { return nil }
+
 ${failFunctionStub}
 var (
 ${variables.join('\n')}

@@ -16,7 +16,7 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 
 | Target | Writer | Artefacts written | Artefacts not written |
 |---|---|---|---|
-| `cli` | preview | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
+| `cli` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
 | `docs` | preview | not applicable: no language profile | not applicable: no language profile |
 | `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
 | `openapi` | preview | not applicable: no language profile | not applicable: no language profile |

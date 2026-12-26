@@ -158,3 +158,7 @@ because it must build the same SDK as before.
   and gives `stainlex init --config <file>`, which imports that file (R69).
 - A guessed name is one the targets accept, by each language profile's own check (`isClientNameWritable`,
   `isPackageNameWritable`). A title that gives none gets `sdk` added, or is `sdk`, with an `Import/Guessed` Note.
+
+**Note (2026-12-27, M10 R92).** An import also sets up an enabled `cli`, `docs` or `openapi` target, which 0.3 ignored: it adds
+the output path `sdks/<target>` to a workspace file, or sets `skip: true` on a CLI with no Go SDK or no repository for its
+module. When it skips a CLI, `migrate` judges the planned config rather than the user's own file, so its verdict is `init`'s.

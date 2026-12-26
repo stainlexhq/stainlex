@@ -1,3 +1,5 @@
+import type { IDeprecationModel } from '@stainlex/sdk-model';
+
 import type { ICliCommandLeaf } from './i-cli-command-leaf.js';
 
 /** One resource's commands: a group at the root of the CLI (M10 design §3.1). */
@@ -12,6 +14,8 @@ export interface ICliCommandGroup {
   fileStem: string;
   /** The config names that reach the resource, from the top-level one down. */
   resourcePath: readonly string[];
+  /** The resource's deprecation, or `null`. */
+  deprecation: IDeprecationModel | null;
   /** Its commands, in declaration order; never empty. */
   leaves: readonly ICliCommandLeaf[];
 }

@@ -46,11 +46,13 @@ export interface IFixtureSource {
   /** The absolute source directory. */
   readonly directory: string;
   /**
-   * The one target built (`build --target`), so a fixture that enables other targets, such as a
+   * The one target built (`build --target`) beside its {@link dependencyTargets}, so a fixture that enables other targets, such as a
    * conformance fixture's `go`, still writes exactly one SDK to hash. `postman` runs
    * `postman generate` instead and hashes the collection and environment files it writes.
    */
   readonly target: string;
+  /** The targets its checks need built in the same run, in the order they are built: `go` for the CLI. */
+  readonly dependencyTargets: readonly string[];
   /**
    * For the `init` fixture, the one spec file in `directory` that is copied and given to `stainlex init`
    * before the build; null for a fixture that carries its own config.

@@ -11,7 +11,7 @@ export const docsFixtureNames: readonly string[] = ['petstore-v3', 'spotify', 'h
 
 /**
  * The fixtures whose built SDK is hashed, in a fixed order: the TypeScript fixtures, the conformance
- * fixtures (sorted by name), then one fixture per other M5 writer (Python, Go), the `init` output, the
+ * fixtures (sorted by name), then one fixture per other writer (Python, Go, the CLI), the `init` output, the
  * Postman collection fixtures (F49, task 1409), and the docs fixtures as a docs site and as published specs (M20
  * task 1563).
  *
@@ -29,6 +29,7 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
     target,
     initSpecFileName: null,
     postmanSpecFileName: null,
+    dependencyTargets: [],
   });
   const conformance = readdirSync(conformanceFixtures, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -40,8 +41,39 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       target: 'typescript',
       initSpecFileName: null,
       postmanSpecFileName: null,
+      dependencyTargets: [],
     }));
-  const postmanFixtures = [
+  return [
+    ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) =>
+      withConfig(name, 'typescript'),
+    ),
+    ...conformance,
+    withConfig('determinism/python', 'python'),
+    withConfig('determinism/go', 'go'),
+    // The CLI's checks need the Go SDK of the same run.
+    { ...withConfig('cli-acceptance', 'cli'), dependencyTargets: ['go'] },
+    {
+      name: 'init/petstore-swagger2',
+      directory: join(fixtures, 'openapi/petstore-swagger2'),
+      target: 'typescript',
+      initSpecFileName,
+      postmanSpecFileName: null,
+      dependencyTargets: [],
+    },
+    ...listPostmanFixtures(fixtures, conformanceFixtures),
+    ...listDocsFixtures(fixtures),
+  ];
+}
+
+/**
+ * The Postman collection fixtures (F49, task 1409).
+ *
+ * @param fixtures - the test fixtures' directory.
+ * @param conformanceFixtures - the conformance fixtures' directory.
+ * @returns each fixture, in a fixed order.
+ */
+function listPostmanFixtures(fixtures: string, conformanceFixtures: string): IFixtureSource[] {
+  return [
     {
       name: 'postman/petstore-swagger2',
       directory: join(fixtures, 'openapi/petstore-swagger2'),
@@ -58,24 +90,12 @@ export function listDeterminismFixtures(repositoryRoot: string): IFixtureSource[
       directory: join(conformanceFixtures, name),
       postmanSpecFileName: null,
     })),
-  ].map((fixture): IFixtureSource => ({ ...fixture, target: 'postman', initSpecFileName: null }));
-  return [
-    ...['acme/m0', 'acme/m1', 'readme', 'endpoints-30'].map((name) =>
-      withConfig(name, 'typescript'),
-    ),
-    ...conformance,
-    withConfig('determinism/python', 'python'),
-    withConfig('determinism/go', 'go'),
-    {
-      name: 'init/petstore-swagger2',
-      directory: join(fixtures, 'openapi/petstore-swagger2'),
-      target: 'typescript',
-      initSpecFileName,
-      postmanSpecFileName: null,
-    },
-    ...postmanFixtures,
-    ...listDocsFixtures(fixtures),
-  ];
+  ].map((fixture): IFixtureSource => ({
+    ...fixture,
+    target: 'postman',
+    initSpecFileName: null,
+    dependencyTargets: [],
+  }));
 }
 
 /**
@@ -92,6 +112,7 @@ function listDocsFixtures(fixtures: string): IFixtureSource[] {
       target,
       initSpecFileName: null,
       postmanSpecFileName: null,
+      dependencyTargets: [],
       specDirectory: join(fixtures, 'openapi', name),
     })),
   );

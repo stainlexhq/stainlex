@@ -107,7 +107,7 @@ func TestOrdersList(t *testing.T) {
 			"orders", "list",
 			"--max-items", "10",
 			"--after", "after",
-			"--status", "status",
+			"--status", "open",
 		)
 	})
 }

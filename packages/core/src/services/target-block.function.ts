@@ -22,3 +22,13 @@ export const readTargetBlock = (
   target: string,
 ): ISkippableTargetConfig | undefined =>
   isListedTarget(targets, target) ? targets[target] : undefined;
+
+/**
+ * Tells whether the config enables a target: it lists it, without `skip: true`.
+ *
+ * @param targets - the config's `targets` section.
+ * @param target - the target's name.
+ * @returns whether a build of every target would build it.
+ */
+export const isTargetEnabled = (targets: ITargetsConfig, target: string): boolean =>
+  isListedTarget(targets, target) && targets[target]?.skip !== true;

@@ -1,0 +1,31 @@
+# The project of F30's acceptance criteria (M10 task 827), with the names the criteria use. Each criterion
+# is run on the CLI `stainlex build` writes for it, on both Go surfaces. The determinism manifest hashes the
+# CLI of this config as it is.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+resources:
+  accounts:
+    models: { account: Account }
+    methods:
+      list: { endpoint: get /accounts, paginated: cursor_page }
+      create: post /accounts
+      retrieve: get /accounts/{account_id}
+      delete: { endpoint: 'delete /accounts/{account_id}', cli: { enabled: false } }
+  files:
+    methods:
+      create: post /files
+targets:
+  go: { package_name: acme, production_repo: acme/acme-go, options: { enable_v2: true } }
+  cli: {}
