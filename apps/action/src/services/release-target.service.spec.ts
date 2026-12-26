@@ -61,6 +61,8 @@ describe('ReleaseTargetService', () => {
         { name: 'notes.txt', path: 'docs/NOTES.md' },
       ],
       reviewers: ['alice', 'bob'],
+      cliModulePath: null,
+      dependentCli: null,
       suppressionRules: [],
     });
   });

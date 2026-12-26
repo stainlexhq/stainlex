@@ -2,6 +2,7 @@ package requestflag
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestDecodeYAMLKeepsNumbersThatDoNotFit64Bits(t *testing.T) {
 		`{a: "123456789012345678901234567890"}`:               `{"a": "123456789012345678901234567890"}`,
 		`{a: !!str 123456789012345678901234567890}`:           `{"a": "123456789012345678901234567890"}`,
 		`{a: 0x52908400098527886E0F7030069857D21E}`:           `{"a": "0x52908400098527886E0F7030069857D21E"}`,
-		`{a: 0012345678901234567890123, b: 1e9999}`:           `{"a": "0012345678901234567890123", "b": "1e9999"}`,
+		`{a: 0012345678901234567890123}`:                      `{"a": "0012345678901234567890123"}`,
 		"base: &b {x: 1}\nuse: *b\nmerged:\n  <<: *b\n  y: 2": `{"base": {"x": 1}, "use": {"x": 1}, "merged": {"x": 1, "y": 2}}`,
 	} {
 		var decoded any
@@ -31,6 +32,38 @@ func TestDecodeYAMLKeepsNumbersThatDoNotFit64Bits(t *testing.T) {
 		if strings.Contains(want, "78901234567890") {
 			assert.Contains(t, string(encoded), "78901234567890", source)
 		}
+	}
+}
+
+func TestDecodeYAMLKeepsTheDigitsOfEveryJSONNumber(t *testing.T) {
+	for _, number := range []string{
+		"0.12345678901234567890", "1.10", "-1.10", "1.0", "0.0", "-0", "-0.0", "1e5", "1.50E+3", "1.10e-7", "1e9999",
+		"0", "42", "-42", "123456789012345678901234567890.10",
+	} {
+		for source, want := range map[string]string{
+			number:                               number,
+			"{a: [" + number + "]}":              `{"a":[` + number + `]}`,
+			`{"a":{"b":` + number + "}}":         `{"a":{"b":` + number + `}}`,
+			"a: &n " + number + "\nb: *n":        `{"a":` + number + `,"b":` + number + `}`,
+			`["` + number + `", ` + number + "]": `["` + number + `",` + number + `]`,
+		} {
+			var decoded any
+			require.NoError(t, DecodeYAML([]byte(source), &decoded), source)
+			encoded, err := json.Marshal(decoded)
+			require.NoError(t, err, source)
+			assert.Equal(t, want, string(encoded), source)
+		}
+	}
+}
+
+func TestDecodeYAMLReadsTheNumbersJSONCannotWriteAsBefore(t *testing.T) {
+	for source, want := range map[string]any{
+		"0x1F": uint64(31), "0o17": uint64(15), "+5": uint64(5), "1_000": uint64(1000), ".5": 0.5, "+1.5": 1.5,
+		".inf": math.Inf(1), "-.inf": math.Inf(-1), "!!str 1.10": "1.10", "!!str 0x1F": "0x1F",
+	} {
+		var decoded any
+		require.NoError(t, DecodeYAML([]byte(source), &decoded), source)
+		assert.Equal(t, want, decoded, source)
 	}
 }
 

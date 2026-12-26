@@ -19,6 +19,11 @@ export interface IInitOutcome extends IBuildOutcome {
    * then changed no file (R40). `null` when `init` did something.
    */
   existingConfigPath: string | null;
+  /**
+   * The configs every later command has to name with `--config`, relative and POSIX, because discovery
+   * from the start directory finds none by itself; empty when it finds the config.
+   */
+  unnamedConfigPaths: readonly string[];
   /** What the import did, or `null` when no source was found and the config was guessed from the spec. */
   import: IImportSummary | null;
 }

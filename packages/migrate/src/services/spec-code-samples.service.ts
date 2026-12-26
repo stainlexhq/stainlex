@@ -133,14 +133,18 @@ export class SpecCodeSamplesService {
     return language !== undefined && languageNames.includes(language) ? language : null;
   }
 
-  /** The transform that sets an operation's snippets. */
+  /**
+   * The transform that sets an operation's snippets. The path is a key of the merged value, never part
+   * of the target: JSONPath selects no key that holds a quote or a bracket (`/users('{id}')`), and a
+   * transform that selects nothing stops every later one.
+   */
   private toTransform({ path, method, snippets }: ICodeSampleConversion): IJsonObject {
     return {
       command: 'merge',
       reason: 'Hand-written x-codeSamples, converted once at import',
       args: {
-        target: `$.paths[${JSON.stringify(path)}].${method}`,
-        value: { [snippetsExtension]: Object.fromEntries(snippets) },
+        target: '$.paths',
+        value: { [path]: { [method]: { [snippetsExtension]: Object.fromEntries(snippets) } } },
       },
     };
   }

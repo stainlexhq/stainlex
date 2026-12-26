@@ -9,6 +9,7 @@ export {
 } from './constants/conformance-variants.constant.js';
 export { denoPinnedVersion } from './constants/deno-pinned-version.constant.js';
 export { initialSdkVersion } from './constants/initial-sdk-version.constant.js';
+export { toVersionedGoModulePath } from './constants/versioned-go-module-path.constant.js';
 export {
   buildSurfacePositionsFile,
   surfacePositionsFilePath,
@@ -34,6 +35,10 @@ export {
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
 } from './constants/github-action-references.constant.js';
+export {
+  renderCliJobSetupLines,
+  renderGoreleaserStepLines,
+} from './constants/cli-workflow-steps.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export {
   brewBootstrapLines,
@@ -61,6 +66,7 @@ export {
 } from './constants/test-value-omission-reason.constant.js';
 export { readmeUnitDirectory } from './constants/readme-unit-directory.constant.js';
 export { snippetUnitDirectory } from './constants/snippet-unit-directory.constant.js';
+export { findHandWrittenCode } from './constants/hand-written-code.constant.js';
 export { snippetNames, snippetPropertyPattern } from './constants/snippet-names.constant.js';
 export {
   sdkJsonCurlSnippetKey,

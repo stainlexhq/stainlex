@@ -10,6 +10,7 @@ import {
   stampScriptFileHeader,
 } from '@stainlex/writer-kit';
 
+import { renderCliCiWorkflow } from '../constants/cli-ci-workflow.constant.js';
 import { allCliRequirements, listCliGoSumLines } from '../constants/cli-go-sum.constant.js';
 import {
   cliFormatLines,
@@ -25,13 +26,14 @@ import type { ICliModuleIdentity } from '../interfaces/i-cli-module-identity.js'
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 
 /**
- * Writes a CLI repository's package files: `.gitignore`, `go.mod`, `go.sum` and `scripts/` (F30, M10 task 810; design
+ * Writes a CLI repository's package files: its CI, `.gitignore`, `go.mod`, `go.sum` and `scripts/` (F30, M10 task 810; design
  * §2 and §4.4).
  *
  * @remarks
  * - `go.mod` requires the Go SDK at its version and never replaces it, or `go install` of the CLI would
  *   fail (D200). The local SDK is `go.work`'s, outside the repository (M10 task 815).
  * - `go.sum` holds the Go SDK's own lines only once the SDK is released; `scripts/bootstrap` completes it.
+ * - `ci.yml` is written here, not with the publish files, so `codeflow.publish_packages: false` keeps it, as in the Go SDK.
  * - `.stats.yml` is the artefacts package's, as for every target (`ArtefactKind.stats`).
  */
 export class CliPackageFilesService {
@@ -47,7 +49,9 @@ export class CliPackageFilesService {
     dependencyReleases: ReadonlyMap<string, IDependencyRelease>,
   ): IOutputFile[] {
     const sdkLines = dependencyReleases.get(goTarget)?.goSumLines ?? [];
+    const isPublished = (context.model.cliTarget?.publish ?? null) !== null;
     return [
+      { path: '.github/workflows/ci.yml', content: renderCliCiWorkflow(isPublished) },
       { path: '.gitignore', content: this.renderGitignore(context.identity) },
       { path: 'go.mod', content: this.renderGoMod(context.identity) },
       { path: 'go.sum', content: this.renderGoSum(sdkLines) },

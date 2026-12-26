@@ -67,7 +67,8 @@ export class ImportSpecGuessService {
   public guess(request: IImportSpecGuessRequest, collector: DiagnosticCollector): IInitEmitInput {
     const { document, positions } = request.spec;
     const { bootstrapModule } = this.parts;
-    const organizationName = request.organizationName ?? document.info.title;
+    const organizationName =
+      request.organizationName ?? this.parts.guessOrganizationName(document.info.title, collector);
     const resourceGuess = bootstrapModule.resourceGuessService.guess(document, positions);
     const methods = bootstrapModule.methodGuessService.nameMethods(resourceGuess, collector);
     return {

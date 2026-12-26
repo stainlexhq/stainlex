@@ -35,6 +35,7 @@ const processSpecs = [
   'packages/targets/typescript/test/mcp-code-worker.process.spec.ts',
   'packages/targets/python/src/services/python-generated-tests.process.spec.ts',
   'packages/core/src/services/target-check.cli.process.spec.ts',
+  'packages/release/src/services/goreleaser-hooks.process.spec.ts',
   'packages/core/src/services/init-target.process.spec.ts',
   'packages/core/src/services/import-build-compare.process.spec.ts',
   'packages/core/src/services/target-check.go.process.spec.ts',

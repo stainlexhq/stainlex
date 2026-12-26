@@ -150,3 +150,11 @@ as one `openapi.transforms` entry that sets `x-stainless-snippets` ([F36](f36-co
 language wins. A sample in a language with no snippet key, such as `curl`, is counted in one `Import/PartialMapping`
 Warning. Converted snippets are printed as written and never type-checked (R36). A Stainless import converts nothing,
 because it must build the same SDK as before.
+
+**Note, 2026-12-26 (M19 L11 review, I3, I4, I6, M4).**
+- Each converted sample's transform targets `$.paths` and holds the path as a key, so a path JSONPath cannot select, such
+  as `/users('{id}')`, stops nothing.
+- `init` guesses no config while git tracks a Stainless config in a folder below. It stops with `Migration/NotMigrated`
+  and gives `stainlex init --config <file>`, which imports that file (R69).
+- A guessed name is one the targets accept, by each language profile's own check (`isClientNameWritable`,
+  `isPackageNameWritable`). A title that gives none gets `sdk` added, or is `sdk`, with an `Import/Guessed` Note.

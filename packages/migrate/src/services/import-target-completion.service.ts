@@ -4,12 +4,14 @@ import {
   isJsonValue,
   type JsonValue,
   stainlexConfigFileName,
+  typescriptTarget,
 } from '@stainlex/config';
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
+import type { ISdkNameRules } from '../interfaces/i-sdk-name-rules.js';
 import { reportImportFinding, reportMissingValue } from './import-finding.js';
 
 const completionReason =
@@ -18,6 +20,8 @@ const completionReason =
 const goNameAffixes = /^go-|(?:-go|-golang|-sdk)+$/g;
 /** The version folder that ends a Go module path, such as `/v2`. */
 const goMajorVersion = /\/v\d+$/;
+/** The name of an SDK nothing names, and what a guess gets added when a target refuses it. */
+const neutralName = 'sdk';
 /** The targets whose client needs a first environment with a fixed URL. */
 const targetsNeedingEnvironment: readonly string[] = ['go', 'python'];
 /** The URL guessed for a spec that names no server: a host reserved for examples (RFC 2606). */
@@ -43,11 +47,40 @@ export class ImportTargetCompletionService {
   /**
    * @param yamlSourceService - reads the planned config.
    * @param yamlEditService - writes the guessed keys into it.
+   * @param sdkNameRules - which names the targets accept.
    */
   public constructor(
     private readonly yamlSourceService: YamlSourceService,
     private readonly yamlEditService: YamlEditService,
+    private readonly sdkNameRules: ISdkNameRules,
   ) {}
+
+  /**
+   * Guesses `organization.name`, which every target names its client after, from the name a spec's
+   * title or `--org` gives.
+   *
+   * @param name - the name.
+   * @param collector - receives a Note when the name cannot be used as it is.
+   * @returns the name, or, where a target could not declare a class of it (`123 Go!`, a reserved
+   *   type), the name with `SDK` added, or `sdk` when it has no Latin letter or digit.
+   */
+  public guessOrganizationName(name: string, collector: DiagnosticCollector): string {
+    const isWritable = (candidate: string): boolean =>
+      this.sdkNameRules.isClientNameWritable(candidate);
+    if (isWritable(name)) {
+      return name;
+    }
+    const extended = [`${name} SDK`, `SDK ${name}`];
+    const guess = (/[a-z0-9]/i.test(name) ? extended.find(isWritable) : undefined) ?? neutralName;
+    reportImportFinding(collector, {
+      code: importDiagnosticCodes.guessed,
+      severity: DiagnosticSeverity.note,
+      message: `organization.name is \`${guess}\`, a guess: no client class can be named after \`${name}\`.`,
+      fix: `Check organization.name in ${stainlexConfigFileName}: the client class, the package and the environment variables are named after it.`,
+      reason: 'Every target names its client class after organization.name (F9, F10)',
+    });
+    return guess;
+  }
 
   /**
    * Completes an import's planned config.
@@ -76,6 +109,7 @@ export class ImportTargetCompletionService {
   public completeGuess(configText: string, collector: DiagnosticCollector): string {
     const config = this.readConfig(configText);
     return this.writeGuesses(configText, [
+      ...this.guessTypescriptName(config, collector),
       ...this.guessNames(config, collector),
       ...this.guessGoModule(config, collector),
       ...this.guessEnvironment(config, collector),
@@ -116,7 +150,24 @@ export class ImportTargetCompletionService {
 
   /** `organization.name`, or a neutral name for a config that has none. */
   private readOrganization(config: IJsonObject): string {
-    return this.readString(this.readObject(config, 'organization'), 'name') ?? 'sdk';
+    return this.readString(this.readObject(config, 'organization'), 'name') ?? neutralName;
+  }
+
+  /** `targets.typescript.package_name`, when the name the guess gave it is one npm refuses. */
+  private guessTypescriptName(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const typescript = this.readObject(this.readObject(config, 'targets'), typescriptTarget);
+    const name = this.readString(typescript, 'package_name');
+    return name === null || this.sdkNameRules.isPackageNameWritable(typescriptTarget, name)
+      ? []
+      : this.guess(
+          ['targets', typescriptTarget, 'package_name'],
+          `${name}-${neutralName}`,
+          'the name npm installs',
+          collector,
+        );
   }
 
   /**
@@ -131,7 +182,7 @@ export class ImportTargetCompletionService {
     if (!isJsonObject(go) || this.readGoModule(go) !== null) {
       return [];
     }
-    const name = this.toIdentifier(this.readOrganization(config), '-');
+    const name = this.toPackageName('go', this.readOrganization(config), '-');
     return this.guess(
       ['targets', 'go', 'options', 'go_module_path_override'],
       `github.com/${name}/${name}-go`,
@@ -167,7 +218,11 @@ export class ImportTargetCompletionService {
     if (!isJsonObject(python) || this.readString(python, 'package_name') !== null) {
       return [];
     }
-    const name = this.toIdentifier(this.readString(python, 'project_name') ?? organization, '_');
+    const name = this.toPackageName(
+      'python',
+      this.readString(python, 'project_name') ?? organization,
+      '_',
+    );
     return this.guess(
       ['targets', 'python', 'package_name'],
       name,
@@ -188,7 +243,7 @@ export class ImportTargetCompletionService {
     }
     const modulePath = this.readGoModule(go)?.replace(goMajorVersion, '');
     const lastPart = modulePath?.split('/').at(-1)?.replaceAll(goNameAffixes, '') ?? '';
-    const name = this.toIdentifier(lastPart === '' ? organization : lastPart, '');
+    const name = this.toPackageName('go', lastPart === '' ? organization : lastPart, '');
     return this.guess(
       ['targets', 'go', 'package_name'],
       name,
@@ -269,6 +324,21 @@ export class ImportTargetCompletionService {
     );
   }
 
+  /**
+   * A guessed package name the target accepts: the name as an identifier, with `sdk` added when the
+   * target refuses it, such as a keyword or a library the SDK uses.
+   *
+   * @param target - the target.
+   * @param name - what the package is named after.
+   * @param separator - what joins its words. The check is of the words joined as an import has them.
+   */
+  private toPackageName(target: string, name: string, separator: string): string {
+    const identifier = this.toIdentifier(name, separator);
+    return this.sdkNameRules.isPackageNameWritable(target, identifier.replaceAll('-', ''))
+      ? identifier
+      : `${identifier}${separator}${neutralName}`;
+  }
+
   /** A name as an identifier: lower case, every other character the separator, never starting with a digit. */
   private toIdentifier(name: string, separator: string): string {
     const identifier = name
@@ -277,7 +347,10 @@ export class ImportTargetCompletionService {
       .split(/[^a-z0-9]+/)
       .filter((part) => part !== '')
       .join(separator);
-    return /^[a-z]/.test(identifier) ? identifier : `sdk${separator}${identifier}`;
+    if (identifier === '') {
+      return neutralName;
+    }
+    return /^[a-z]/.test(identifier) ? identifier : `${neutralName}${separator}${identifier}`;
   }
 
   /** A nested mapping, empty when the key holds none. */

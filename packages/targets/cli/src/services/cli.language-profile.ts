@@ -171,6 +171,16 @@ export class CliLanguageProfile implements ILanguageProfile {
     throw this.refuseRendering('a client option name');
   }
 
+  /** A guard: the CLI has no client class of its own. */
+  isClientNameWritable(): boolean {
+    throw this.refuseRendering('a client name');
+  }
+
+  /** A guard: the CLI writes its own names. */
+  isPackageNameWritable(): boolean {
+    throw this.refuseRendering('a package name');
+  }
+
   /** A guard: the CLI writes its own names. */
   toPropertyKey(): string {
     throw this.refuseRendering('a property key');

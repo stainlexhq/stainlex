@@ -695,10 +695,7 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 		}
 		return nil, fmt.Errorf("%v is not a whole number of 64 bits", pipedValue)
 	case number != nil && target == reflect.TypeFor[float64]():
-		if float, accuracy := number.Float64(); accuracy == big.Exact {
-			return float, nil
-		}
-		return nil, fmt.Errorf("%v has too many digits for a float", pipedValue)
+		return parseFloat(fmt.Sprint(pipedValue))
 	case isInteger && target == reflect.TypeFor[string]():
 		return fmt.Sprint(pipedValue), nil
 	}
@@ -708,13 +705,13 @@ func convertToSingle(pipedValue any, target reflect.Type) (any, error) {
 // toNumber returns a decoded number exactly, and whether it was decoded as an integer. It returns nil for
 // any other value and for NaN.
 func toNumber(pipedValue any) (*big.Float, bool) {
-	if whole, ok := pipedValue.(json.Number); ok {
-		// Four bits hold any decimal digit, so none is lost.
-		parsed, _, err := big.ParseFloat(whole.String(), 10, uint(4*len(whole)), big.ToNearestEven)
+	if text, ok := pipedValue.(json.Number); ok {
+		// Four bits hold any decimal digit, and 64 more any integer an exponent makes of them.
+		parsed, _, err := big.ParseFloat(text.String(), 10, uint(4*len(text)+64), big.ToNearestEven)
 		if err != nil {
 			return nil, false
 		}
-		return parsed, true
+		return parsed, isWholeText(text)
 	}
 	number := reflect.ValueOf(pipedValue)
 	switch {
@@ -728,19 +725,24 @@ func toNumber(pipedValue any) (*big.Float, bool) {
 	return nil, false
 }
 
+// isWholeText tells whether a number is written as a whole one, with neither a fraction nor an exponent.
+func isWholeText(number json.Number) bool {
+	return !strings.ContainsAny(number.String(), ".eE")
+}
+
 // wrongTypeError says which type a flag needs and which kind of value was piped.
 func wrongTypeError(pipedValue any, target reflect.Type) error {
 	given, hint := "null", ""
 	value := reflect.ValueOf(pipedValue)
-	_, isBigNumber := pipedValue.(json.Number)
+	number, isNumberText := pipedValue.(json.Number)
 	switch {
-	case isBigNumber:
+	case isNumberText && isWholeText(number):
 		given = fmt.Sprintf("int %v", pipedValue)
 	case value.Kind() == reflect.Slice:
 		given = "a list"
 	case value.Kind() == reflect.Map:
 		given = "an object"
-	case value.Kind() == reflect.String:
+	case value.Kind() == reflect.String && !isNumberText:
 		given = "a string"
 	case value.IsValid():
 		given = fmt.Sprintf("%s %v", describeType(value.Type()), pipedValue)

@@ -43,7 +43,8 @@ const gitEntryName = '.git';
  *
  * This is the only place a POSIX output path becomes an operating-system path, and the only place
  * line endings are enforced: every `\r\n` or lone `\r` becomes `\n` and a non-empty file ends in a
- * newline, so output bytes do not depend on the machine (P3). Files are written sequentially in code-unit path order, so even a failure part-way
+ * newline, so output bytes do not depend on the machine (P3); only a copy of the user's own file
+ * (`IOutputFile.isVerbatim`) is left as it is. Files are written sequentially in code-unit path order, so even a failure part-way
  * through is reproducible.
  *
  * A writer with `ownedPaths` set (M20's docs site) owns only those prefixes of a tree that is
@@ -288,7 +289,7 @@ export class OutputFileWriterService {
       seenPaths.add(path);
       const safeFile: IOutputFile = {
         path,
-        content: this.normaliseContent(file.content),
+        content: file.isVerbatim === true ? file.content : this.normaliseContent(file.content),
         ...(file.isExecutable === true ? { isExecutable: true } : {}),
         ...(file.scaffold === undefined ? {} : { scaffold: file.scaffold }),
       };

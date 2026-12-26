@@ -20,6 +20,8 @@ export function createStubLanguageProfile(target: string): ILanguageProfile {
     toArgumentName: (name) => name,
     toClientOptionName: (name) => name,
     isClientOptionNameFree: () => true,
+    isClientNameWritable: () => true,
+    isPackageNameWritable: () => true,
     toPropertyKey: (name) => name,
     toTypeName: (name) => name,
     toTitleWords: (name) => name,

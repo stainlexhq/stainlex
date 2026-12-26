@@ -10,7 +10,8 @@ group: Reference
 Stainlex builds SDKs from an OpenAPI spec and one config file. Up to 0.3 that file could be called `stainless.yml`, the
 name the Stainless SDK generator uses. From 0.4.0 it is always `stainlex.yml`.
 
-**One command fixes an upgrade.** In the directory that holds your `stainless.yml`, on a clean git checkout:
+**One command fixes an upgrade.** In the directory that holds your `stainless.yml`, on a clean git checkout (for a config you name with a folder,
+add it: `init --config api/stainless.yml`):
 
 ```sh
 npx @stainlex/cli@latest init
@@ -33,7 +34,7 @@ the hash of the config file.
 ## In CI
 
 - **A step that names the file.** Change `--config stainless.yml` to `--config stainlex.yml` in the same commit as the
-  move. In the stainlex GitHub Action, change `config_path` the same way.
+  move. In the stainlex GitHub Action, change `config_path` the same way. A step you miss stops and prints the new option.
 - **An SDK repository that fetches your config.** Its release workflow names the file with `config_path`. Change that too.
 - **Breaking-change checks need no change.** `stainlex diff` and the action's preview still read `stainless.yml` in a
   revision from before the move, so the pull request that moves the files is checked as usual.

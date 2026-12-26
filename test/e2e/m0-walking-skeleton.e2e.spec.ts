@@ -134,7 +134,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       // reports it as a Note (F6), which is below every threshold but `note`.
       const report: unknown = JSON.parse(firstBuild.stdout);
       expect(report).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 8,
         isFailing: false,
         diagnostics: [
           expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
@@ -149,8 +149,11 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         ],
         failedTargets: [],
         // Members `--skip-unsupported` left out (M18 task 1313) and patches `lint --fix` applied (F4):
-        // both always present in the v7 result (`cli-result.schema.ts`), empty on this build.
+        // both always present (`cli-result.schema.ts`), empty on this build.
         skipped: [],
+        // What `init` imported or found (v8, M19 tasks 1522, 1523): nothing, as this is a build.
+        import: null,
+        existingConfig: null,
         applied: [],
         error: null,
       });

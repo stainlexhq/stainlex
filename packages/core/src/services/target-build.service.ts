@@ -327,7 +327,7 @@ export class TargetBuildService {
     sdkJson: ISdkJson | null,
     collector: DiagnosticCollector,
   ): Promise<IWrittenTarget | null> {
-    const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs.model, sdkJson);
+    const sourceFiles = await this.writeSourceFiles(selectedTarget, inputs, sdkJson);
     const preparedTarget = await this.prepareTarget(selectedTarget, inputs, sourceFiles, collector);
     const checkResult = await this.targetCommitService.checkAndCommit(preparedTarget, collector);
     this.scaffoldReportService.report(
@@ -407,20 +407,19 @@ export class TargetBuildService {
    * Runs a target's writer with what the build knows besides the SDK model.
    *
    * @param selectedTarget - the target whose writer runs.
-   * @param model - the SDK model the target writes.
+   * @param inputs - the SDK model the target writes, and what the targets it is built on have released.
    * @param sdkJson - the build's SDKJSON, passed on only to a writer that needs it (M8 task 720).
    * @returns the writer's source files.
    */
   private async writeSourceFiles(
     { writer }: ISelectedTarget,
-    model: ISdkModel,
+    { dependencyReleases = new Map(), model }: ITargetBuildInputs,
     sdkJson: ISdkJson | null,
   ): Promise<readonly IOutputFile[]> {
     return writer.write(model, {
       generatorVersion: this.parts.generatorVersion,
       sdkJson: this.parts.sdkJsonBuildService.resolveForWriter(writer, model, sdkJson),
-      // Empty in `build`: a dependency's output holds no release (G41); M10 task 833 fills it.
-      dependencyReleases: new Map(),
+      dependencyReleases,
     });
   }
 

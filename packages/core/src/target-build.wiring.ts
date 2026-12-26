@@ -3,15 +3,17 @@ import { targetDependencies, typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
   GoRegistryPublisher,
+  GoreleaserRegistryPublisher,
   NpmRegistryPublisher,
   PypiRegistryPublisher,
   ReleaseDoctorService,
 } from '@stainlex/release';
 import { createSdkJsonModule } from '@stainlex/sdk-json';
 import type { ModelNamingService } from '@stainlex/sdk-model';
-import { createCliModule } from '@stainlex/target-cli';
+import { cliTarget, createCliModule } from '@stainlex/target-cli';
 import { createDocsModule } from '@stainlex/target-docs';
 import { createGoModule, goTarget } from '@stainlex/target-go';
+import { createOpenApiModule } from '@stainlex/target-openapi';
 import { createPythonModule, pythonTarget } from '@stainlex/target-python';
 import { createTypescriptModule } from '@stainlex/target-typescript';
 import {
@@ -54,7 +56,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  *   SDKJSON is built from (M8 task 720), in registry order:
  *   TypeScript, then the Python (M4 task 325, shipped by 520-P) and Go (M4 task 326, shipped by 520-G) writers,
  *   then the CLI writer, a preview (M8 task 713) whose conformance driver is registered (task 728), then the docs
- *   site's (M20 task 1546), a preview with no conformance driver.
+ *   site's (M20 task 1546) and the OpenAPI document's (task 1556), previews with no conformance driver.
  *   The Python driver runs on the runtime leg `STAINLEX_PYTHON_VERSION` and `STAINLEX_PYDANTIC_MAJOR`
  *   name (M5 task 426), 3.14 with Pydantic v2 when they are unset. The Go driver compiles on the
  *   `GOTOOLCHAIN` stainlex inherits (M5 task 461), `local` when it is unset.
@@ -77,6 +79,7 @@ export function createTargetModules(modelNamingService: ModelNamingService): ITa
     goModule.goWriter,
     cliModule.cliWriter,
     createDocsModule().docsWriter,
+    createOpenApiModule().openApiWriter,
   ];
   return {
     writers,
@@ -224,12 +227,14 @@ function createTargetBuildService(
 /**
  * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
  *
- * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580) and Go (581, tag-only: it writes no file).
+ * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580), Go (581, tag-only: it writes no file) and
+ *   GoReleaser for the CLI (M10 task 820).
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
   return [
     { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
     { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
     { target: goTarget, registryPublisher: new GoRegistryPublisher() },
+    { target: cliTarget, registryPublisher: new GoreleaserRegistryPublisher() },
   ];
 }

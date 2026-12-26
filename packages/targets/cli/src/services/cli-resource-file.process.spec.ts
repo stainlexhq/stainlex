@@ -192,6 +192,18 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(received).toHaveLength(count);
     });
 
+    it('sends a piped fraction with all its digits', async () => {
+      const piped = '{"name":"n","address":{"city":"c"},"weight":0.12345678901234567890}';
+      await requireCli().run(['--base-url', origin, 'orders', 'create'], piped);
+      expect(received.at(-1)?.body).toContain('"weight":0.12345678901234567890');
+
+      await requireCli().run(
+        ['--base-url', origin, 'orders', 'search'],
+        '{q: a, size: 3, states: [x], least: 1.10}',
+      );
+      expect(received.at(-1)?.target).toContain('least=1.10');
+    });
+
     it('takes a data alias inside an object typed on the command line', async () => {
       await run('orders', 'create', '--name', 'n', '--address', '{road: s, city: c}');
 

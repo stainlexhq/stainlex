@@ -31,6 +31,7 @@ export { publishedSpecKeys } from './constants/published-spec-keys.constant.js';
 export { undocumentedEffectKeys } from './constants/undocumented-effect-keys.constant.js';
 export { ConfigDiscoveryStep } from './enums/config-discovery-step.enum.js';
 export { EditionSwitch } from './enums/edition-switch.enum.js';
+export { ConfigFileMovedException } from './exceptions/config-file-moved.exception.js';
 export { ConfigFileNotFoundException } from './exceptions/config-file-not-found.exception.js';
 export { FixPatchMoveDestinationInvalidException } from './exceptions/fix-patch-move-destination-invalid.exception.js';
 export { FixPatchValueInvalidException } from './exceptions/fix-patch-value-invalid.exception.js';

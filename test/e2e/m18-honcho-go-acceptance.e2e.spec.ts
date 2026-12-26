@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -37,6 +37,8 @@ describe('Honcho builds in Go without --skip-unsupported (M18 task 1426)', () =>
   beforeAll(async () => {
     requireGoModuleCache(repositoryRoot);
     const directory = copyFixture(fixtureDirectory, scratchRoot);
+    // The fixture is Honcho's own project, so its config keeps Stainless's name there.
+    renameSync(join(directory, 'stainless.yml'), join(directory, 'stainlex.yml'));
     const config = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(config.split(configAnchor)).toHaveLength(2);
     writeFileSync(

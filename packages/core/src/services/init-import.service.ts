@@ -23,6 +23,7 @@ import {
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { ImportOverwritesConfigException } from '../exceptions/import-overwrites-config.exception.js';
 import { InitConfigInvalidException } from '../exceptions/init-config-invalid.exception.js';
+import type { IBuildOutcome } from '../interfaces/i-build-outcome.js';
 import type { IImportRun } from '../interfaces/i-import-run.js';
 import type { IInitImportParts } from '../interfaces/i-init-import-parts.js';
 import type { IInitOutcome } from '../interfaces/i-init-outcome.js';
@@ -62,7 +63,11 @@ export class InitImportService {
     const run = await this.run(
       {
         startDirectory: directory,
-        from: request.from,
+        ...this.parts.stainlessProjectService.resolveNamedProject(
+          directory,
+          request.configOverride,
+          request.from,
+        ),
         apiName: request.apiName,
         targets: request.targets ?? [],
         org: request.org,
@@ -93,13 +98,14 @@ export class InitImportService {
   }
 
   /**
-   * Finds the config stainlex already has in the directory, with which `init` has nothing to do.
+   * Finds the config stainlex already has in the project, with which `init` has nothing to do.
    *
    * @param directory - the start directory, absolute.
-   * @returns the config, relative to it and POSIX, or `null`.
+   * @param projectDirectory - the project `--config` named, or the start directory again.
+   * @returns the config, relative to the start directory and POSIX, or `null`.
    */
-  findExistingConfig(directory: string): string | null {
-    const path = this.parts.importPipelineService.findStainlexConfig(directory);
+  findExistingConfig(directory: string, projectDirectory: string): string | null {
+    const path = this.parts.importPipelineService.findStainlexConfig(projectDirectory);
     return path === null ? null : this.toRelativePath(directory, path);
   }
 
@@ -285,16 +291,17 @@ export class InitImportService {
         configPath: null,
         workspaceFilePath: null,
         existingConfigPath: null,
+        unnamedConfigPaths: [],
         import: summary,
       };
     }
     const { plan } = run;
-    const lintOutcome = await this.parts.buildService.lint({
-      ...request,
-      startDirectory: directory,
-      configOverride: run.applied.isSourceRetired ? null : plan.configPath,
-      isTestStepSkipped: false,
-    });
+    const lintOutcome = await this.lintImport(
+      request,
+      directory,
+      plan,
+      run.applied.isSourceRetired,
+    );
     const diagnostics = this.mergeDiagnostics(directory, collector.list(), lintOutcome.diagnostics);
     return {
       ...lintOutcome,
@@ -308,8 +315,38 @@ export class InitImportService {
           ? null
           : this.findChangedPath(summary, this.toRelativePath(directory, plan.workspaceFilePath)),
       existingConfigPath: null,
+      unnamedConfigPaths: this.toRelativePaths(directory, plan.unnamedConfigPaths),
       import: summary,
     };
+  }
+
+  /**
+   * Lints the config an import wrote. Several configs are several projects, so none is linted: one of
+   * them would not judge the import.
+   *
+   * @param request - the `init` request.
+   * @param directory - the start directory, absolute.
+   * @param plan - the applied plan.
+   * @param isSourceRetired - whether the sources were moved, so discovery finds the new config.
+   * @returns the lint's outcome.
+   */
+  private async lintImport(
+    request: IInitRequest,
+    directory: string,
+    plan: IImportPlan,
+    isSourceRetired: boolean,
+  ): Promise<IBuildOutcome> {
+    const { unnamedConfigPaths = [] } = plan;
+    if (unnamedConfigPaths.length > 1) {
+      return { ...noTargetsOutcome, diagnostics: [], isFailing: false };
+    }
+    const isDiscovered = isSourceRetired && unnamedConfigPaths.length === 0;
+    return this.parts.buildService.lint({
+      ...request,
+      startDirectory: directory,
+      configOverride: isDiscovered ? null : plan.configPath,
+      isTestStepSkipped: false,
+    });
   }
 
   /**
@@ -381,6 +418,11 @@ export class InitImportService {
       )
       .map(({ message }) => message);
     return config === null && findings.length === 0 ? ['The config did not validate.'] : findings;
+  }
+
+  /** Each path relative to the start directory, POSIX-separated; none for an absent list. */
+  private toRelativePaths(directory: string, paths: readonly string[] = []): readonly string[] {
+    return paths.map((path) => this.toRelativePath(directory, path));
   }
 
   /** A path relative to the start directory, POSIX-separated. */
