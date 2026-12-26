@@ -80,6 +80,7 @@ export type { IMigrateExportCheckRequest } from './interfaces/i-migrate-export-c
 export type { IMigrateRequest } from './interfaces/i-migrate-request.js';
 export type { IConfigKeyClassification } from './interfaces/i-config-key-classification.js';
 export type { IInitOutcome } from './interfaces/i-init-outcome.js';
+export type { IDocsServeListener } from './interfaces/i-docs-serve-listener.js';
 export type { IPreviewOutcome } from './interfaces/i-preview-outcome.js';
 export type { IPreviewRequest } from './interfaces/i-preview-request.js';
 export type { IInitRequest } from './interfaces/i-init-request.js';

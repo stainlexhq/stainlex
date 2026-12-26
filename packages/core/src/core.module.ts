@@ -23,6 +23,7 @@ import { createBuildPipeline, createConformanceBuildServices } from './build-pip
 import { createTargetModules } from './target-build.wiring.js';
 import { createNodeFileWatcher } from './file-watcher.wiring.js';
 import { createDiffAndPreviewMethods } from './preview.wiring.js';
+import { createDocsServeMethod } from './docs-serve.wiring.js';
 import { createReleaseStatusMethod } from './release.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { createPostmanMethods } from './postman.wiring.js';
@@ -128,6 +129,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
+    ...createDocsServeMethod(pipelineParts, writers),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),

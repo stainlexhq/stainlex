@@ -3,6 +3,7 @@ import type { ISdkModel } from '@stainlex/sdk-model';
 import type { IOutputFile } from '../interfaces/i-output-file.js';
 import type { ITargetCheckCommand } from '../interfaces/i-target-check-command.js';
 import type { ITargetInspection } from '../interfaces/i-target-inspection.js';
+import type { IProjectCheck } from './project-check.port.js';
 import type { ITargetWriterContext } from '../interfaces/i-target-writer-context.js';
 import type { TargetReleaseState } from '../enums/target-release-state.enum.js';
 
@@ -29,6 +30,11 @@ export interface ITargetWriter {
   readonly releaseState: TargetReleaseState;
   /** The commands that lint and test this target's output, run by the check runner in order. */
   readonly checkCommands: readonly ITargetCheckCommand[];
+  /**
+   * The check of a target that is part of the user's own project, whose commands depend on it (M20 task
+   * 1553). It replaces `checkCommands`. Absent for every other target.
+   */
+  readonly projectCheck?: IProjectCheck;
   /**
    * The POSIX path prefixes under the output path this writer owns, or `null` when it owns the whole
    * output path, as every SDK writer does.

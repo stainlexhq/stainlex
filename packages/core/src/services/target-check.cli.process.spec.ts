@@ -40,6 +40,7 @@ import { ReadmeBlockCheckService } from './readme-block-check.service.js';
 import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -150,6 +151,7 @@ describe('TargetCheckService on a written CLI', () => {
   async function check(): Promise<{ outcome: TargetCheckOutcome; errors: string[] }> {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const service = new TargetCheckService({
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: runner,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),

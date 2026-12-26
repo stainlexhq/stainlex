@@ -122,6 +122,8 @@ export default defineConfig({
   private buildPackageManifest(organizationName: string): string {
     const manifest = {
       name: this.toPackageName(organizationName),
+      // Yarn 1 leaves a folder of a workspace out when it has no version.
+      version: '0.0.0',
       private: true,
       type: 'module',
       scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },

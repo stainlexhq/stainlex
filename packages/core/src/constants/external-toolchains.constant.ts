@@ -47,6 +47,18 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     environmentVariable: 'STAINLEX_TOOLCHAIN_NPM',
     installHint: 'npm ships with Node.js; install Node from https://nodejs.org.',
   },
+  pnpm: {
+    tool: 'pnpm',
+    executableNames: ['pnpm'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_PNPM',
+    installHint: 'Install it with `npm install --global pnpm`.',
+  },
+  yarn: {
+    tool: 'Yarn',
+    executableNames: ['yarn'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_YARN',
+    installHint: 'Install it with `npm install --global yarn`.',
+  },
   bash: {
     tool: 'bash',
     executableNames: ['bash'],

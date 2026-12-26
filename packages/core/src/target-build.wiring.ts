@@ -20,6 +20,7 @@ import {
   isSdkTargetWriter,
   type ITargetWriter,
   type IWriterKitModule,
+  NodeFileSystem,
   TargetReleaseState,
 } from '@stainlex/writer-kit';
 
@@ -35,6 +36,7 @@ import { CheckCommandRunnerService } from './services/check-command-runner.servi
 import type { ChildProcessService } from './services/child-process.service.js';
 import { DependencyTargetService } from './services/dependency-target.service.js';
 import { EnvService } from './services/env.service.js';
+import { ProjectCheckService } from './services/project-check.service.js';
 import { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './services/readme-block-check.service.js';
 import { SnippetCheckService } from './services/snippet-check.service.js';
@@ -152,6 +154,13 @@ export function createTargetBuildWiring(
       childProcessService,
       resolveToolchainModulesDirectory: () => toolchainService.resolveModulesDirectory(),
       pythonCheckEnvironmentService,
+      projectCheckService: new ProjectCheckService({
+        processRunner: childProcessService,
+        toolchain: toolchainService,
+        fileSystem: new NodeFileSystem(),
+        clock: targetParts.clock,
+        timeoutMs: checkCommandTimeoutMs,
+      }),
     }),
   };
 }
@@ -180,6 +189,7 @@ function createTargetBuildService(
     childProcessService,
     resolveToolchainModulesDirectory,
     pythonCheckEnvironmentService,
+    projectCheckService,
   } = checkWiring;
   const registryPublishers = createRegistryPublishers();
   const shapeMemberService = new ShapeMemberService();
@@ -220,6 +230,7 @@ function createTargetBuildService(
       mockServer: createMockServerModule(childProcessService, resolveToolchainModulesDirectory)
         .mockServer,
       pythonCheckEnvironmentService,
+      projectCheckService,
     }),
   });
 }

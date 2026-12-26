@@ -23,7 +23,7 @@ export class TargetSelectionInvalidException extends DomainException {
    */
   constructor(
     readonly target: string,
-    reason: string,
+    readonly reason: string,
     buildableTargets: readonly string[],
   ) {
     super(
