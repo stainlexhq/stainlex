@@ -392,12 +392,4 @@ No status change.
 - **Tested.** `merge-chain.python-vetting.spec.ts` (an offline scripted pyright on a repository whose Python lacks pytest): a regeneration whose only new errors follow from the missing pytest lands with `AlreadyFailing` and the note; one that breaks custom code still fails, worded for a failing parent, and the note names the command; a merged review's resolution with only follow-on errors lets integration resume. `merge-chain.vetting.spec.ts`: TypeScript still fails a new generated-file error with two trees checked, and each `MergeVetFailed` case is worded for what was checked. `integrated-tree-check.service.spec.ts`: pyright's `--pythonpath`, and the cascade flag per checker.
 No status change.
 
-**2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.
-
-**2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
-
-**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
-
-**Note, 2026-12-26 (R-L).** What a target's own generated scripts leave in its `output_path` (a compiled program,
-`node_modules`, `dist`, caches, lock files, a mock log) no longer makes a plain `build` refuse it. The build removes them with
-the output it replaces. Anything else is still refused (G41).
+**2026-12-05 to 2026-12-26:** the success metric on an adopted SDK (task 641), the config-branch notes (task C-branch-merge), the Go merge-vet note (G2), the phase renumber (D168) and what generated scripts leave in `output_path` (R-L) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
