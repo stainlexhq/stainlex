@@ -4,6 +4,7 @@ import { mcpServerTemplates } from './constants/mcp-server-templates.constant.js
 import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
 import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpCodeToolFileService } from './services/mcp-code-tool-file.service.js';
+import { McpDockerFilesService } from './services/mcp-docker-files.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
 import { McpInstallLinkService } from './services/mcp-install-link.service.js';
@@ -48,6 +49,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
       createMcpReadmeService(),
       ...sourceFiles,
       new McpDocsSearchFileService(new DocsSearchService()),
+      new McpDockerFilesService(),
     ],
     parts.fileHeaderService,
     parts.formatter,

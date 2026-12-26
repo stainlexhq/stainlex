@@ -23,13 +23,32 @@ export class McpShapeFinderService {
    * Lists the shapes.
    *
    * @param model - the SDK model, as the TypeScript writer writes it.
-   * @returns one shape per credential option no environment variable can fill, then one per exposed method whose tool
+   * @returns one shape for a Docker image without a name, one per credential option no environment variable can fill, then one per exposed method whose tool
    *   name an earlier one has, each in the SDK's order; none without `mcp_server`.
    */
   listShapes(model: ISdkModel): readonly IUnwritableShape[] {
     return (model.typescriptTarget?.mcpServer ?? null) === null
       ? []
-      : [...this.listCredentialShapes(model.client), ...this.listToolNameShapes(model)];
+      : [
+          ...this.listDockerShapes(model),
+          ...this.listCredentialShapes(model.client),
+          ...this.listToolNameShapes(model),
+        ];
+  }
+
+  /** Refuses a Docker image without a name, which nothing could be pushed as. */
+  private listDockerShapes({ typescriptTarget }: ISdkModel): IUnwritableShape[] {
+    const configKeyPath = 'targets.typescript.options.mcp_server.publish.docker';
+    return typescriptTarget?.mcpServer?.docker?.imageName === null
+      ? [
+          toRowShape(typeScriptMcpRefusalRows.mcpDockerImageWithoutName, {
+            description: 'mcp_server.publish.docker: an image without a name',
+            specPointer: null,
+            configKeyPath,
+            mcpServerAdvice: `Set \`docker: <owner>/<name>\`, or \`image_name\` below \`${configKeyPath}\``,
+          }),
+        ]
+      : [];
   }
 
   /** Refuses each credential that neither a variable nor a default can fill. */

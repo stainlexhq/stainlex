@@ -1,5 +1,6 @@
 import type {
   IMcpCodeExecPermissionsConfig,
+  IMcpDockerPublishConfig,
   IMcpOAuthAuthorizationFlowConfig,
   IMcpOAuthResourceMetadataConfig,
   IMcpServerConfig,
@@ -176,23 +177,31 @@ export class TypeScriptTargetModelService {
   /**
    * Maps `publish.docker`: a string is the image name, the object form names it in `image_name`.
    *
-   * @returns the image, or `null` when the key is absent, a flag, or an object with no `image_name`.
+   * @returns the image, or `null` when the key is absent or `false`.
    * @remarks
-   * `true` names no image and the reference documents only `false`, a string and the object (mcp.md),
-   * so it publishes nothing here; M9, which honours the key, decides whether it raises a finding.
+   * `true`, which the reference does not document (mcp.md), and an object without `image_name` name no image. No name is
+   * made up for them: `imageName` is `null`, which the TypeScript target refuses.
    */
   private toDocker(publish: IMcpServerPublishConfig | undefined): IMcpDockerPublishingModel | null {
     const docker = publish?.docker;
-    if (typeof docker === 'string') {
-      return { imageName: docker, registry: defaultDockerRegistry, releaseEnvironment: null };
-    }
-    if (typeof docker !== 'object' || docker.image_name === undefined) {
+    if (docker === undefined || docker === false) {
       return null;
     }
+    const settings = this.toDockerSettings(docker);
     return {
-      imageName: docker.image_name,
-      registry: docker.registry ?? defaultDockerRegistry,
-      releaseEnvironment: docker.release_environment ?? null,
+      imageName: settings.image_name ?? null,
+      registry: settings.registry ?? defaultDockerRegistry,
+      releaseEnvironment: settings.release_environment ?? null,
     };
+  }
+
+  /** Reads the short forms of `publish.docker` as the object form: a string names the image, and `true` sets nothing. */
+  private toDockerSettings(
+    docker: string | true | IMcpDockerPublishConfig,
+  ): IMcpDockerPublishConfig {
+    if (typeof docker === 'string') {
+      return { image_name: docker };
+    }
+    return docker === true ? {} : docker;
   }
 }

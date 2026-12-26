@@ -12,4 +12,8 @@ export const typescriptOptionHonouredKeys: readonly string[] = [
   'targets.typescript.options.node_migration.previous_version',
   'targets.typescript.options.node_migration.migrated_version',
   'targets.typescript.options.mcp_server.instructions',
+  'targets.typescript.options.mcp_server.publish.docker',
+  'targets.typescript.options.mcp_server.publish.docker.image_name',
+  'targets.typescript.options.mcp_server.publish.docker.registry',
+  'targets.typescript.options.mcp_server.publish.docker.release_environment',
 ];

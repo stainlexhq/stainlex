@@ -3,11 +3,12 @@ import { type IUnwritableShapeRow, ShapeEvidence, UnwritableShapeKind } from '@s
 /** The kinds of shape that stop the generated MCP server and not the SDK. */
 type McpShapeKind =
   | UnwritableShapeKind.mcpToolNameCollision
-  | UnwritableShapeKind.mcpCredentialWithoutEnvironmentVariable;
+  | UnwritableShapeKind.mcpCredentialWithoutEnvironmentVariable
+  | UnwritableShapeKind.mcpDockerImageWithoutName;
 
 /**
  * The refusal rows of the MCP server the `typescript` target's `mcp_server` option adds (F31, M9 task 760), raised
- * only when the option is set (`McpShapeFinderService`). Both are mistakes in the config, so no SDK is evidence.
+ * only when the option is set (`McpShapeFinderService`). All are mistakes in the config, so no SDK is evidence.
  */
 export const typeScriptMcpRefusalRows: Readonly<Record<McpShapeKind, IUnwritableShapeRow>> = {
   [UnwritableShapeKind.mcpToolNameCollision]: {
@@ -21,6 +22,13 @@ export const typeScriptMcpRefusalRows: Readonly<Record<McpShapeKind, IUnwritable
     kind: UnwritableShapeKind.mcpCredentialWithoutEnvironmentVariable,
     userPhrase: 'no environment variable can fill a credential',
     reason: 'a credential option with no environment variable',
+    owner: 'F31 (phase 3)',
+    evidence: ShapeEvidence.notApplicable,
+  },
+  [UnwritableShapeKind.mcpDockerImageWithoutName]: {
+    kind: UnwritableShapeKind.mcpDockerImageWithoutName,
+    userPhrase: 'its Docker image has no name',
+    reason: 'a Docker image without a name',
     owner: 'F31 (phase 3)',
     evidence: ShapeEvidence.notApplicable,
   },

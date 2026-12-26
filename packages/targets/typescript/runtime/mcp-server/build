@@ -12,5 +12,7 @@ echo "==> Compiling the server into dist"
 echo "==> Filling publish/, the folder the package is published from"
 node scripts/stage-package.cjs
 
-echo "==> Packing and signing the MCPB bundle"
-bash ./scripts/pack-bundle
+if [ "${1:-}" != "--no-bundle" ]; then
+  echo "==> Packing and signing the MCPB bundle"
+  bash ./scripts/pack-bundle
+fi

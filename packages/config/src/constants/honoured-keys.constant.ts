@@ -179,7 +179,8 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * `targets.typescript` twin once the node target is renamed (task 103).
  *
  * `targets.typescript.options.mcp_server.instructions` is F31's (M9 task 746): the generated MCP server gives its text to
- * the model after its own. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
+ * the model after its own. `mcp_server.publish.docker` and its keys are F31's too (M9 task 758): the image's build file, tags
+ * and workflow. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
  *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's

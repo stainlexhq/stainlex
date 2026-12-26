@@ -355,7 +355,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## typescript: shapes not written yet
 
-44 shapes are refused, in 44 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+45 shapes are refused, in 45 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `typescript`: Alias cycle
 
@@ -614,4 +614,5 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | Row | Not supported | Evidence |
 |---|---|---|
 | `mcpServer.mcpCredentialWithoutEnvironmentVariable` | no environment variable can fill a credential | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpDockerImageWithoutName` | its Docker image has no name | A mistake in the spec or settings, not an SDK shape |
 | `mcpServer.mcpToolNameCollision` | another method already has its tool name | A mistake in the spec or settings, not an SDK shape |

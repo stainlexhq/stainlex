@@ -101,6 +101,22 @@ export const pinnedDownloadArtifactActionReference =
   'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2';
 
 /**
+ * `docker/login-action`, pinned by the commit of tag `v4.8.0`, read from the action's repository on 2026-12-26 (M9 task
+ * 758), as the two below are: what the workflow of an MCP server's Docker image uses. The versions are stainlex's own
+ * choice.
+ */
+export const pinnedDockerLoginActionReference =
+  'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0';
+
+/** `docker/setup-buildx-action`, pinned as {@link pinnedDockerLoginActionReference} is, tag `v4.4.1`. */
+export const pinnedSetupBuildxActionReference =
+  'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1';
+
+/** `docker/build-push-action`, pinned as {@link pinnedDockerLoginActionReference} is, tag `v7.4.0`. */
+export const pinnedDockerBuildPushActionReference =
+  'docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0';
+
+/**
  * `goreleaser/goreleaser-action`, pinned by the commit of tag `v7.2.3`, read from the action's repository on 2026-12-26
  * (M10 task 821): what a generated CLI's workflows run GoReleaser with. The version is stainlex's own choice.
  */

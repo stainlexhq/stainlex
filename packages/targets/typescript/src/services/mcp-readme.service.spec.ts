@@ -138,7 +138,29 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     expect(readme.split('\n').filter((line) => line.startsWith('claude mcp add'))).toHaveLength(1);
   });
 
-  it('writes nothing for the Docker and Worker slots, and a tool that is off', async () => {
+  it('shows the Docker image over stdio, and over HTTP on this machine alone (R74)', async () => {
+    const [file] = await readmeService.buildFiles({
+      ...buildMcpFileRequest(withCredentialOptions(model, [['api_key', 'ACME_API_KEY', null]])),
+      mcpServer: {
+        ...defaultMcpServer,
+        docker: { imageName: "acme/m'cp", registry: 'ghcr.io', releaseEnvironment: null },
+      },
+    });
+    const [, section = ''] = file?.content.split('## Docker\n') ?? [];
+    const commands = section.split('\n').filter((line) => line.startsWith('docker run'));
+
+    expect(commands).toEqual([
+      expect.stringMatching(
+        /^docker run --rm --interactive --env ACME_API_KEY '?"?ghcr\.io\/acme/u,
+      ),
+      expect.stringMatching(
+        /^docker run --rm --publish 127\.0\.0\.1:3000:3000 --env ACME_API_KEY .* --transport=http$/u,
+      ),
+    ]);
+    expect(section).toContain('Publish the port to this machine alone');
+  });
+
+  it('writes nothing without a Docker image, for the Worker slot, and for a tool that is off', async () => {
     const [file] = await readmeService.buildFiles({
       ...buildMcpFileRequest(model),
       mcpServer: { ...defaultMcpServer, isCodeToolEnabled: false },

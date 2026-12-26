@@ -435,6 +435,20 @@ describe('the TypeScript target and its MCP server options (M8 task 706)', () =>
   });
 
   it.each([
+    ['true', { imageName: null, registry: 'docker.io', releaseEnvironment: null }],
+    ['{ registry: ghcr.io }', { imageName: null, registry: 'ghcr.io', releaseEnvironment: null }],
+    ['false', null],
+  ])('keeps an image without a name apart from none (docker: %s)', async (docker, expected) => {
+    const { model } = await buildTargets([
+      '  typescript:',
+      '    package_name: acme',
+      `    options: { mcp_server: { publish: { docker: ${docker} } } }`,
+    ]);
+
+    expect(model.typescriptTarget?.mcpServer?.docker).toEqual(expected);
+  });
+
+  it.each([
     '  typescript: { package_name: acme }',
     '  typescript: { package_name: acme, options: { mcp_server: false } }',
   ])('gives mcpServer: null when mcp_server is absent or false (%s)', async (typescriptLine) => {

@@ -21,6 +21,7 @@ import {
 const mcpKinds = [
   UnwritableShapeKind.mcpToolNameCollision,
   UnwritableShapeKind.mcpCredentialWithoutEnvironmentVariable,
+  UnwritableShapeKind.mcpDockerImageWithoutName,
 ];
 const writer = createTypeScriptWriter(new ModelNamingService());
 
@@ -117,6 +118,25 @@ describe('two methods with one tool name', () => {
     ],
   ])('accepts the methods when %s', (_case, build) => {
     expect(listShapes(build())).toEqual([]);
+  });
+});
+
+describe('a Docker image without a name', () => {
+  it('refuses it and shows how to give one', () => {
+    const docker = { imageName: null, registry: 'docker.io', releaseEnvironment: null };
+
+    expect(listShapes(model, { ...defaultMcpServer, docker })).toMatchObject([
+      {
+        kind: UnwritableShapeKind.mcpDockerImageWithoutName,
+        configKeyPath: 'targets.typescript.options.mcp_server.publish.docker',
+        userPhrase: 'its Docker image has no name',
+        mcpServerAdvice:
+          'Set `docker: <owner>/<name>`, or `image_name` below `targets.typescript.options.mcp_server.publish.docker`',
+      },
+    ]);
+    expect(
+      listShapes(model, { ...defaultMcpServer, docker: { ...docker, imageName: 'acme/mcp' } }),
+    ).toEqual([]);
   });
 });
 

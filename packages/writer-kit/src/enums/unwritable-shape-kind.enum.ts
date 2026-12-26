@@ -199,4 +199,6 @@ export enum UnwritableShapeKind {
    * the server over stdio and its bundle take credentials from environment variables alone.
    */
   mcpCredentialWithoutEnvironmentVariable = 'mcpCredentialWithoutEnvironmentVariable',
+  /** An `mcp_server.publish.docker` that asks for a Docker image and gives it no name (F31, F39, M9 task 758). */
+  mcpDockerImageWithoutName = 'mcpDockerImageWithoutName',
 }

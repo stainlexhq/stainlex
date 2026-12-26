@@ -202,6 +202,7 @@ describe('generate-support-matrix', () => {
 
     expect(group.split('\n#', 1)[0]?.match(/^\| `[^`]+`/gmu)).toEqual([
       '| `mcpServer.mcpCredentialWithoutEnvironmentVariable`',
+      '| `mcpServer.mcpDockerImageWithoutName`',
       '| `mcpServer.mcpToolNameCollision`',
     ]);
     expect(page).not.toContain('kind.mcp');
