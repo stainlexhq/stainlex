@@ -1,7 +1,7 @@
 ---
 id: F36
 title: Code samples and docs integrations
-status: specified
+status: built
 area: artefact
 phase: 3
 depends_on: [F8, F21, F22, F23, F24, F25, F26, F27, F28, F34]
@@ -10,7 +10,7 @@ stainless_keys: [openapi.code_samples, openapi.code_samples.readme, openapi.code
 
 # F36 — Code samples and docs integrations
 
-**Area: artefact · Phase 4 · Stainless parity: full**
+**Area: artefact · Phase 3 · Stainless parity: full**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature generates a **usage snippet for every endpoint in every SDK language** and writes

@@ -37,7 +37,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It starts Astro directly, so a `dev` script of your own in `package.json` is not used.
 - It runs until you press Ctrl+C or close the terminal, and stops the dev server with it.
 - When a file in `src/stainlex/` was edited, it refuses to start, exits 2 and names the file.
-- A method that an SDK leaves out with `skip` keeps its page, which says so. An SDK target that stainlex cannot write has no pages, and this command does not say so: run `stainlex lint` to see why.
+- A method that an SDK leaves out with `skip` keeps its page, which says so. A method that stainlex cannot write in one language yet is left out of that language alone. Only an SDK whose client or package cannot be written has no pages. One `Unsupported/Skipped` Warning per language says what is missing.
 - Without `targets.docs`, or without its `output_path`, it exits 2 and shows what to add.
 - It refuses `--format json`.
 

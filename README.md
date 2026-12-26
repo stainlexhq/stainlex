@@ -72,19 +72,21 @@ Where stainlex excels. The detail, with evidence and limits, is in
 
 ## How complete it is
 
-As of December 2026, counted from the 46 features in the [specification](wiki/02-spec/index.md):
+As of December 2026, counted from the 49 features in the [specification](wiki/02-spec/index.md):
 
 | Measure | Done |
 |---|---|
-| Features built (every acceptance criterion passes) | **52%** (24 of 46) |
-| Features working, including 8 with named phase 3 follow-ups | **70%** (32 of 46) |
+| Features built (every acceptance criterion passes) | **61%** (30 of 49) |
+| Features working, including 8 with named phase 3 follow-ups | **78%** (38 of 49) |
 | SDK languages | **3 of 8**: TypeScript, Python, Go |
-| Roadmap phases | **2 of 5** |
+| Roadmap phases | **2 of 6** |
 
 **Next:**
-- **Phase 3:** a self-hosted Studio and a VS Code language server.
-- **Phase 4:** Java, Kotlin, Ruby, PHP and C#.
-- **Phase 5:** Terraform, an MCP server and a docs site.
+- **Phase 3, in progress:** the command-line tool, the docs site, code samples, the published OpenAPI spec and Postman
+  collections are built. The MCP servers and the API monitor are not finished.
+- **Phase 4:** a self-hosted Studio and a VS Code language server.
+- **Phase 5:** Java, Kotlin, Ruby, PHP and C#.
+- **Phase 6:** Terraform and SQL.
 
 ## Compared with alternatives
 
@@ -112,7 +114,7 @@ we found no statement either way. Corrections are welcome as an issue with a lin
 - **Hosted dashboards and docs portals:** the hosted tools have them.
 - **Paid support:** the commercial vendors offer it.
 
-Stainlex closes the first three in phases 3 to 5.
+Stainlex closes the first three in phases 3 to 6.
 
 ## Targets
 

@@ -1,7 +1,7 @@
 ---
 id: F30
 title: CLI target
-status: specified
+status: built
 area: target
 phase: 3
 depends_on: [F6, F20, F23, F34, F38, F39]
@@ -10,7 +10,7 @@ stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_forma
 
 # F30 — CLI target
 
-**Area: target · Phase 5 · Stainless parity: full**
+**Area: target · Phase 3 · Stainless parity: full**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps

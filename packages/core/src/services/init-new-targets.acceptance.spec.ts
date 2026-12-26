@@ -139,7 +139,7 @@ const sdkPaths = {
 
 /**
  * An upgrade from 0.3, where `cli`, `docs` and `openapi` were ignored with a Warning, so a project may
- * enable one with no output path (R92). `docs` and `openapi` are previews, which `build` still leaves out. `init` must leave a project that builds.
+ * enable one with no output path (R92). `init` must leave a project that builds.
  */
 describe('init and the targets 0.3 ignored (R92)', () => {
   afterEach(() => {
@@ -171,8 +171,32 @@ describe('init and the targets 0.3 ignored (R92)', () => {
     expect(outcome.diagnostics.map(({ message }) => message)).toContainEqual(
       expect.stringContaining('targets.cli.output_path is `../sdks/cli`'),
     );
-    expect(await listBuiltTargets(directory)).toEqual(['cli', 'go', 'typescript']);
+    expect(await listBuiltTargets(directory)).toEqual([
+      'cli',
+      'docs',
+      'go',
+      'openapi',
+      'typescript',
+    ]);
   });
+
+  it.each(['docs', 'openapi'])(
+    'a project whose %s has no output path keeps its SDKs after init',
+    async (target) => {
+      const directory = createProject(`only-${target}`, [`  ${target}: {}`]);
+
+      expect(await createCore().init(initRequestFor(directory))).toMatchObject({
+        isFailing: false,
+        error: null,
+      });
+
+      expect(readOutputPaths(directory)).toEqual({
+        ...sdkPaths,
+        [target]: { output_path: `../sdks/${target}` },
+      });
+      expect(await listBuiltTargets(directory)).toEqual([target, 'typescript'].sort());
+    },
+  );
 
   it.each([
     [

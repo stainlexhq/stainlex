@@ -22,7 +22,7 @@ number.
 
 ## Before you deploy
 
-These five points are the same for every host. The examples have the site in the folder `docs` of your repository.
+These six points are the same for every host. The examples have the site in the folder `docs` of your repository.
 
 **1. Commit the site**, with `src/stainlex/` and the lockfile. The host runs only the site's own build, so it needs Node
 22.23.4 or later and no stainlex. When the spec changes, run `stainlex docs` on your machine and commit what it wrote.
@@ -56,6 +56,9 @@ The headers below say exactly that.
 **5. Moving from a Stainless docs site?** Its TypeScript pages could also be reached under `/api/node/`. stainlex serves
 them under `/api/typescript/` only. Each section below has one rule that sends the old addresses on. Leave the rule out
 if your site is new. With a `base` or another `basePath`, change both paths in it.
+
+**6. A strict content security policy breaks the theme and the search.** The pages load nothing from another host, but
+Starlight puts inline scripts in each one, so `script-src 'self'` alone is not enough: allow inline scripts too.
 
 ## GitHub Pages
 
@@ -310,6 +313,9 @@ Sources: [aws s3 sync](https://docs.aws.amazon.com/cli/latest/reference/s3/sync.
   make about 8,000 files. At about 5,000 pages you pass the 20,000 files of Cloudflare's Free plan.
 - **One page's size.** A resource's page holds all of its models, at about 6.5 KB of HTML each. 300 models in one resource,
   such as `$shared`, make a page of about 2 MB. Move models to the resources they belong to if a page gets too heavy.
+- **`sdk.json`.** This is the data of the reference, in `src/stainlex/`, which you commit. 500 methods in 100 resources, in
+  TypeScript, Python, Go and HTTP, make a file of 27 MB (0.7 MB compressed). GitHub refuses a file over
+  [100 MB](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
 - **Build time.** Those 2,004 pages took between two and four and a half minutes to build on a busy Windows laptop. Your
   host's machine will differ.
 

@@ -1,16 +1,16 @@
 ---
 id: F32
 title: OpenAPI target (decorated spec)
-status: specified
+status: built
 area: target
-phase: 5
+phase: 3
 depends_on: [F1, F5, F36, F37, F40]
 stainless_keys: [targets.openapi, "targets.openapi.options.files.*", "targets.openapi.options.files.*.with"]
 ---
 
 # F32 — OpenAPI target (decorated spec)
 
-**Area: target · Phase 4 · Stainless parity: full**
+**Area: target · Phase 3 · Stainless parity: full**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature writes **decorated copies of the OpenAPI spec** into their own repository: the
