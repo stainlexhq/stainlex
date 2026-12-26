@@ -8,7 +8,7 @@ description: "Put the docs site that stainlex wrote online: GitHub Pages, Cloudf
 `npm run build` turns [your docs site](index.md) into plain files in `dist/`. Any host for static files can serve them.
 This page has the settings for five.
 
-**The docs site is a preview**, as [the guide](index.md) says. The hosts' settings and limits below are from their own
+The hosts' settings and limits below are from their own
 documentation, read on 2026-12-26 and linked in each section. They can change, so check the page before you rely on a
 number.
 

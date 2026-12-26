@@ -127,7 +127,7 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
   acceptance 2 holds below that number.
 - **Live development is `stainlex docs`** (D226), not `stainlex preview --watch`. The guides are in the site's own
   `src/content/docs/`, which the user owns.
-- **Preview until task 1568.** `stainlex build` leaves the target out (R61).
+- **Shipped by task 1568.** `stainlex build` writes and checks the site.
 - **A whole language can be missing.** An SDK target that cannot be written, because of one unsupported shape, is left out of
   the site, and `stainlex docs` reports nothing. Found while writing the guide; open.
 - User guides: [docs site](../../docs/guides/docs-site/index.md), [hosting](../../docs/guides/docs-site/hosting.md),

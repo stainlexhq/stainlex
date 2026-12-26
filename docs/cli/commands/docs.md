@@ -25,7 +25,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- The docs target is a preview: `build` leaves it out for now, and this command builds no other target.
+- It builds the docs target only. `build` writes and checks the site together with your other targets.
 - It needs two entries: `docs: {}` under `targets` in the config, and `targets.docs.output_path` in the workspace file, `.stainlex/workspace.json`. It writes the site there and serves it with the site's own Astro.
 - The first run writes a whole Astro project. After that, only `src/stainlex/` is written again; every other file is yours.
 - The site's packages must be installed once. When they are not, the command writes the site, says what to run, and exits 1. It never installs anything and never uses the network itself.

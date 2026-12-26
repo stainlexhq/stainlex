@@ -90,8 +90,8 @@ endpoint page without writing them.
 `openapi.code_sample_languages` change only the published spec, so the [OpenAPI target](f32-openapi-target.md) writes them, from
 the snippets of SDKJSON. Without that target, `Docs/OpenApiTargetMissing` says so; samples that are asked for and not
 written raise `Docs/CodeSamplesNotWritten`. For ReadMe the code goes to `x-readme.code-samples`, beside
-`samples-languages`, which holds names only. The target is a preview until task 1568: `build` does not run it, and both keys
-still raise `Config/NotYetHonoured`.
+`samples-languages`, which holds names only. Since task 1568 `build` writes the target, and both keys
+are honoured.
 
 **Depends on:** [F8](f08-openapi-extensions.md), [F21](f21-typescript.md), [F22](f22-python.md),
 [F23](f23-go.md), [F24](f24-java.md), [F25](f25-kotlin.md), [F26](f26-ruby.md), [F27](f27-php.md),

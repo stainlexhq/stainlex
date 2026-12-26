@@ -67,7 +67,7 @@ import { MissingTargetWriterException } from './exceptions/missing-target-writer
  *   reaches every tree at once, a Prism still starting too.
  * - `ITargetWriter` is bound to the registered writers: TypeScript (shipped), and the Python
  *   and Go walking skeletons (M4 tasks 325 and 326, preview) with their conformance drivers, and
- *   the docs site (M20 task 1546, preview, no conformance driver).
+ *   the docs site and the OpenAPI document (M20 tasks 1546 and 1556, shipped by 1568, no conformance driver).
  *   `build`, `lint` and `watch` run a pipeline over the shipped writers only; `conformance` runs
  *   one over its target's writer (ON-22); `IMockServer` to Prism; `IRemoteDocumentFetcher` to `NodeRemoteDocumentFetcher` with Node's default roots, which
  *   the spec loader calls only under `--allow-remote-refs` (D35); `IFileWatcher` to
@@ -129,7 +129,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
       directories: options.conformanceDirectories ?? defaultConformanceDirectories,
     }),
     ...createDiffAndPreviewMethods(pipelineParts, buildPipeline, writers),
-    ...createDocsServeMethod(pipelineParts, writers),
+    ...createDocsServeMethod(pipelineParts, shippedWriters),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
     ...createProcessControls(childProcessService),

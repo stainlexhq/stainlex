@@ -9,7 +9,7 @@ A site made with the Stainless Docs Platform is an Astro and Starlight project t
 [stainlex docs site](index.md) is one too. So you keep the project, your guides and your domain, and replace only the part
 that draws the API reference. It takes one change to `astro.config.ts` and one to `package.json`.
 
-**The docs site is a preview**, as [the guide](index.md) says. Try the move on a branch.
+Try the move on a branch.
 
 **Where the facts about Stainless come from.** Stainless's own docs pages now redirect to the
 [announcement of its acquisition](https://www.anthropic.com/news/anthropic-acquires-stainless) (checked on 2026-12-26).
