@@ -78,6 +78,23 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 4. A method with `cli.enabled: false` has no command, and `--help` does not list it.
 5. Completion scripts and man pages are generated and identical across two runs ([P3](../01-principles/principles.md)).
 
+**Notes, 2026-12-26 (M10, the CLI target as built).** The target is a preview until task 831. The user's page is
+[docs/targets/cli.md](../../docs/targets/cli.md). Where a note differs from the text above, the note holds.
+- **Command shape (D203).** A sub-resource's commands are one group at the root, joined with a colon:
+  `<binary> <resource>:<subresource> <method> --flag value`, not `<resource> <subresource> <method>`.
+- **`$client` methods** are commands at the root. UNCONFIRMED: no published CLI we have checked has one (U-1).
+- **Streaming (SSE)** prints one event per line, as JSON, as it arrives. UNCONFIRMED for the same reason (U-3).
+- **Linux packages are in scope (D207).** The release always builds apk, deb, rpm and Arch Linux packages. The "Out of
+  scope" entry above no longer holds.
+- **`--filter` does not exist.** `--transform` overrides a method's `cli.filter`.
+- **No flag** for retries, the timeout, extra headers or an idempotency key, and no raw request command (R71).
+- **Files.** `@path` reads a file only in a value typed on the command line; in piped data `@` is text (R41). A file
+  parameter also takes `@path`, when no file has that literal name (R63).
+- **Values.** A number is sent as typed (R63), and piped data keeps the type it was written with (R39).
+- **Completion** also has a PowerShell script, from the hidden command `@completion pwsh`.
+- **Acceptance 1** is checked on the conformance package's scripted server, not on the F35 mock server, because the
+  scripted server chooses what each page answers.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F23](f23-go.md),
