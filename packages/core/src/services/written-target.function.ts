@@ -11,12 +11,14 @@ import type { IWrittenTarget } from '../interfaces/i-written-target.js';
  * @param selectedTarget - the target and its output path.
  * @param prepared - its committed output.
  * @param checkResult - how its checks ended; `failed` only for a target with owned paths.
+ * @param isTestStepSkipped - `--skip-tests`.
  * @returns the written target.
  */
 export function toWrittenTarget(
   { writer, outputPath }: ISelectedTarget,
   prepared: IPreparedOutput,
   checkResult: ITargetCheckResult,
+  isTestStepSkipped: boolean,
 ): IWrittenTarget {
   return {
     target: writer.target,
@@ -26,6 +28,9 @@ export function toWrittenTarget(
       (writer.checkCommands.length > 0 || writer.projectCheck !== undefined) &&
       checkResult.outcome === TargetCheckOutcome.passed,
     uncheckedReason: checkResult.uncheckedReason,
+    ...(isTestStepSkipped && checkResult.outcome === TargetCheckOutcome.passed
+      ? { areTestsSkipped: true }
+      : {}),
     ownedOutput:
       prepared.ownedPaths === null
         ? null

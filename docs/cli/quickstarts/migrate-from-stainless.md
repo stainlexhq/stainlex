@@ -73,7 +73,7 @@ $ npx @stainlex/cli build --skip-tests
 note Build/TestsSkipped [typescript]
   The SDK's tests were not run for the typescript target because of --skip-tests.
 …
-Wrote typescript to out/typescript (68 files); lint and tests passed.
+Wrote typescript to out/typescript (68 files); lint passed, tests not run.
 2 diagnostic(s); the run succeeded.
 ```
 

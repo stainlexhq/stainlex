@@ -38,7 +38,7 @@ export function renderBuildOutcomeLines(outcome: IBuildOutcome): string[] {
 /**
  * One written target. Only a target whose lint and test steps passed is written; a target whose
  * checks could not run says why (`not checked (uv was not found)`, H-17 (a)), and one whose writer
- * declares no check command says that none ran, never that they passed. A target committed under
+ * declares no check command says that none ran, never that they passed. Under `--skip-tests` only lint passed. A target committed under
  * `build --integrate` names the branch it was committed onto.
  *
  * @param writtenTarget - the target written.
@@ -50,7 +50,10 @@ function renderWrittenTarget(writtenTarget: IWrittenTarget): string {
   if (uncheckedReason !== null) {
     checks = `not checked (${uncheckedReason})`;
   } else if (writtenTarget.hasCheckCommands) {
-    checks = 'lint and tests passed';
+    checks =
+      writtenTarget.areTestsSkipped === true
+        ? 'lint passed, tests not run'
+        : 'lint and tests passed';
   }
   if (writtenTarget.committedBranch !== undefined) {
     return `Committed ${writtenTarget.target} to the '${writtenTarget.committedBranch}' branch of ${writtenTarget.outputPath} (${writtenTarget.fileCount} files; nothing is committed when it already matches the branch tip); the working tree is untouched; ${checks}.`;
