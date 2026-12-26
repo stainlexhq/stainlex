@@ -3,9 +3,11 @@ package debugmiddleware
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"runtime"
 	"strings"
 	"testing"
@@ -351,7 +353,7 @@ func TestNoSecretFieldOfABodyIsLogged(t *testing.T) {
 		"a JSON field":          `{"visible":1,"%s":"s3cret"}`,
 		"a spaced JSON field":   `{ "%s" : "s3\"cret" , "visible": 1 }`,
 		"a nested JSON field":   `{"visible":1,"items":[{"%s":"s3cret"}]}`,
-		"a JSON object":         `{"visible":1,"%s":{"value":"s3cret","list":["s3cret"]}}`,
+		"a JSON list":           `{"visible":1,"%s":["s3cret","s3cret"]}`,
 		"a JSON text in a text": `{"visible":1,"raw":"{\"%s\":\"s3cret\"}"}`,
 		"a line of an event":    "event: visible\ndata: {\"%s\":\"s3cret\"}\n\n",
 		"JSON cut short":        `{"visible":1,"%s":"s3cre`,
@@ -416,4 +418,92 @@ func TestNoSecretOfAHeaderOrAnAddressIsLogged(t *testing.T) {
 	assert.NotContains(t, logged.String(), "s3cret")
 	assert.Equal(t, 2, strings.Count(logged.String(), "visible=1"), logged.String())
 	assert.Equal(t, "s3cret", req.URL.Query().Get("access_token"), "the API still receives the address")
+}
+
+// secretCases are the names, addresses and texts that the four targets' logs are tested with, read from the
+// file that the spec which runs these tests puts beside them.
+type secretCases struct {
+	OwnQueryName  string       `json:"ownQueryName"`
+	SecretNames   []string     `json:"secretNames"`
+	ShownNames    []string     `json:"shownNames"`
+	SecretHeaders []string     `json:"secretHeaders"`
+	ShownHeaders  []string     `json:"shownHeaders"`
+	Addresses     []loggedText `json:"addresses"`
+	Texts         []loggedText `json:"texts"`
+}
+
+// loggedText is a text and what a log shows of it. A log of HTTP text can show less than one of parsed values.
+type loggedText struct {
+	Text         string `json:"text"`
+	Logged       string `json:"logged"`
+	LoggedAsHTTP string `json:"loggedAsHttp"`
+}
+
+// readSecretCases reads the cases, with every name in a JSON text, a form and an address among the texts.
+func readSecretCases(t *testing.T) secretCases {
+	t.Helper()
+	content, err := os.ReadFile("testdata/log-secrets.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases secretCases
+	if err := json.Unmarshal(content, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases.SecretNames) == 0 || len(cases.ShownNames) == 0 || len(cases.Addresses) == 0 || len(cases.Texts) == 0 {
+		t.Fatal("the case list is empty")
+	}
+	for _, template := range []string{`{"%s":"VALUE","n":"KEEP"}`, "n=KEEP&%s=VALUE", "https://a.invalid/p?%s=VALUE&n=KEEP"} {
+		for _, name := range cases.SecretNames {
+			text := strings.ReplaceAll(template, "%s", name)
+			cases.Texts = append(cases.Texts, loggedText{Text: strings.ReplaceAll(text, "VALUE", "s3cret"), Logged: strings.ReplaceAll(text, "VALUE", "***")})
+		}
+		for _, name := range cases.ShownNames {
+			text := strings.ReplaceAll(template, "%s", name)
+			cases.Texts = append(cases.Texts, loggedText{Text: text, Logged: text})
+		}
+	}
+	return cases
+}
+
+func TestTheLogShowsWhatEveryTargetShows(t *testing.T) {
+	cases := readSecretCases(t)
+	for _, test := range append(cases.Texts, cases.Addresses...) {
+		want := test.Logged
+		if test.LoggedAsHTTP != "" {
+			want = test.LoggedAsHTTP
+		}
+		want = strings.ReplaceAll(want, "***", redacted)
+		logged := captureLog(t)
+		req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
+		header := http.Header{"X-Echo": {test.Text}}
+
+		logger := NewRequestLogger(Credentials{QueryParams: []string{cases.OwnQueryName}})
+		resp, err := logger.Middleware()(req, respondWith(header, strings.NewReader(test.Text)))
+		require.NoError(t, err)
+		_, err = io.ReadAll(resp.Body)
+		require.NoError(t, err)
+
+		assert.Contains(t, logged.String(), "\r\nX-Echo: "+want+"\r\n", test.Text)
+		assert.True(t, strings.HasSuffix(logged.String(), "Response body:\n"+want+"\n"), "%s: %s", test.Text, logged)
+	}
+}
+
+func TestTheLogHidesTheHeadersThatEveryTargetHides(t *testing.T) {
+	cases := readSecretCases(t)
+	logged := captureLog(t)
+	header := http.Header{}
+	for _, name := range cases.SecretHeaders {
+		header[name] = []string{"s3cret"}
+	}
+	for _, name := range cases.ShownHeaders {
+		header[name] = []string{"shown"}
+	}
+	req := newRequest(t, http.MethodGet, "https://example.com/items", nil)
+	_, err := NewRequestLogger(Credentials{}).Middleware()(req, respondWith(header, http.NoBody))
+	require.NoError(t, err)
+
+	assert.NotContains(t, logged.String(), "s3cret")
+	assert.Equal(t, len(cases.SecretHeaders), strings.Count(logged.String(), ": "+redacted), logged.String())
+	assert.Equal(t, len(cases.ShownHeaders), strings.Count(logged.String(), ": shown"), logged.String())
 }

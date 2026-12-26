@@ -45,19 +45,27 @@ func NewRequestLogger(credentials Credentials) *RequestLogger {
 // redacted stands in the log for a credential.
 const redacted = "<REDACTED>"
 
-// secretFieldNames matches the names of the fields that hold a secret in any API, as a body or an address
-// writes them.
-const secretFieldNames = `(?:access(?:_|%5F)token|authorization|client(?:_|%5F)secret|refresh(?:_|%5F)token)`
+// nameEnd ends the name of a field, after its nesting in the names of a form.
+const nameEnd = `\]*(?:\[[0-9]*\])*$`
 
 var (
+	// secretName matches the name of a field that holds a secret in any API, such
+	// as access_token, oauthAccessToken or auth[client-secret], by its end.
+	secretName = regexp.MustCompile(`(?i)(?:access[_-]?token|client[_-]?secret|refresh[_-]?token)` + nameEnd)
+	// authorizationName matches a name that ends in authorization, after a separator or a change of case.
+	authorizationName = regexp.MustCompile(`(?:(?i:(?:^|[^a-z0-9])authorization)|Authorization|[a-z0-9]AUTHORIZATION)` + nameEnd)
 	// secretHeader matches a header named after such a field, such as X-Acme-Access-Token.
-	secretHeader = regexp.MustCompile(`(?i)(?:access|refresh)[-_]token|client[-_]secret`)
-	// secretParameter matches such a field of a form or an address, nested or not, and its value.
-	secretParameter = regexp.MustCompile(`(?i)((?:^|[?&#\s".\[]|%5B|\\u0026)` + secretFieldNames + `(?:\]|%5D)*=)[^&\s"\\]*`)
-	// secretPart matches such a part of a multipart form.
-	secretPart = regexp.MustCompile(`(?is)(name="(?:[^"]*[.\[])?` + secretFieldNames + `\]*"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n).*?(\r\n--|$)`)
-	// secretKey matches the name of such a JSON field, up to its value.
-	secretKey = regexp.MustCompile(`(?i)"` + secretFieldNames + `\\*"\s*:\s*`)
+	secretHeader = regexp.MustCompile(`(?i)(?:access|refresh)[_-]?token|client[_-]?secret|authorization$`)
+	// userInfo matches the user part of an address, which can hold a password.
+	userInfo = regexp.MustCompile(`://[^/?#\s"\\]*@`)
+	// authorizationLine matches an Authorization header that a text quotes.
+	authorizationLine = regexp.MustCompile(`(?i)((?:^|[^a-z0-9/])authorization[ \t]*:[ \t]*)[^\s][^\r\n]*`)
+	// parameterStart matches the name of a parameter of a form or an address, up to its value.
+	parameterStart = regexp.MustCompile(`(?:^|[?&#\s"']|\\u0026)([^=&?#\s"'\\]+)=`)
+	// partStart matches the head of a part of a multipart form.
+	partStart = regexp.MustCompile(`(?i)\bname="([^"]*)"[^\r\n]*\r\n(?:[^\r\n]+\r\n)*\r\n`)
+	// fieldStart matches the name of a JSON field, up to its value.
+	fieldStart = regexp.MustCompile(`"([^"\\]*)\\*"\s*:\s*`)
 )
 
 // bodyLogLimit is the most of a text body the log shows, in bytes.
@@ -105,7 +113,7 @@ func (l *RequestLogger) logRequest(req *http.Request) {
 	}
 	log.Printf("Request:\n%s %s HTTP/%d.%d\r\nHost: %s\r\n%s",
 		req.Method, l.redactURL(req.URL), req.ProtoMajor, req.ProtoMinor, host, l.renderHeader(req.Header))
-	req.Body = watchBody("Request body", req.Header, req.Body)
+	req.Body = l.watchBody("Request body", req.Header, req.Body)
 }
 
 // logResponse logs a response without its body, which is logged as the caller reads it.
@@ -116,7 +124,7 @@ func (l *RequestLogger) logResponse(resp *http.Response) {
 	}
 	log.Printf("Response:\nHTTP/%d.%d %s\r\n%s",
 		resp.ProtoMajor, resp.ProtoMinor, hideControls(status), l.renderHeader(resp.Header))
-	resp.Body = watchBody("Response body", resp.Header, resp.Body)
+	resp.Body = l.watchBody("Response body", resp.Header, resp.Body)
 }
 
 // renderHeader writes a header set as HTTP text, with credentials redacted.
@@ -124,7 +132,7 @@ func (l *RequestLogger) renderHeader(header http.Header) string {
 	var text strings.Builder
 	// Writing to a strings.Builder cannot fail.
 	_ = l.redactHeader(header).Write(&text)
-	return hideControls(redactSecretFields(text.String()))
+	return hideControls(text.String())
 }
 
 // hideControls replaces the characters that could control the terminal the log is read on, such as those of an
@@ -138,7 +146,8 @@ func hideControls(text string) string {
 	}, strings.ToValidUTF8(text, string(unicode.ReplacementChar)))
 }
 
-// redactHeader returns a copy of a header set with the value of each credential header redacted.
+// redactHeader returns a copy of a header set with the value of each credential header redacted, and the
+// secrets that any other value quotes.
 func (l *RequestLogger) redactHeader(header http.Header) http.Header {
 	copied := header.Clone()
 	for name, values := range copied {
@@ -146,6 +155,9 @@ func (l *RequestLogger) redactHeader(header http.Header) http.Header {
 		if !isCredential && !secretHeader.MatchString(name) && !slices.ContainsFunc(l.credentials.Headers, func(own string) bool {
 			return strings.EqualFold(own, name)
 		}) {
+			for index, value := range values {
+				values[index] = l.redactSecretFields(value)
+			}
 			continue
 		}
 		for index, value := range values {
@@ -171,7 +183,7 @@ func (l *RequestLogger) redactURL(target *url.URL) string {
 		}
 	}
 	copied.RawQuery = strings.Join(parameters, "&")
-	return redactSecretFields(copied.RequestURI())
+	return l.redactSecretFields(copied.RequestURI())
 }
 
 // isCredentialParameter tells whether a query parameter name, escaped as in a URL, carries a credential.
@@ -186,6 +198,7 @@ func (l *RequestLogger) isCredentialParameter(escapedName string) bool {
 // watchedBody passes a body through unchanged, and logs it once when it ends or is closed.
 type watchedBody struct {
 	io.ReadCloser
+	logger      *RequestLogger
 	title       string // what the log calls the body
 	contentType string // the type its message declares, if any
 
@@ -196,11 +209,11 @@ type watchedBody struct {
 }
 
 // watchBody returns a body that is logged as it is read. A missing body stays as it is.
-func watchBody(title string, header http.Header, body io.ReadCloser) io.ReadCloser {
+func (l *RequestLogger) watchBody(title string, header http.Header, body io.ReadCloser) io.ReadCloser {
 	if body == nil || body == http.NoBody {
 		return body
 	}
-	return &watchedBody{ReadCloser: body, title: title, contentType: header.Get("Content-Type")}
+	return &watchedBody{ReadCloser: body, logger: l, title: title, contentType: header.Get("Content-Type")}
 }
 
 // Read passes on the next bytes and notes them. The end of the body, or an error, logs it.
@@ -230,12 +243,12 @@ func (b *watchedBody) logOnce() {
 		return
 	}
 	b.isLogged = true
-	log.Printf("%s:\n%s", b.title, describeBody(b.start, b.size, b.contentType))
+	log.Printf("%s:\n%s", b.title, b.logger.describeBody(b.start, b.size, b.contentType))
 }
 
 // describeBody returns the start of a text body, with a note when it is cut, or the type and size of any
 // other body.
-func describeBody(start []byte, size int64, contentType string) string {
+func (l *RequestLogger) describeBody(start []byte, size int64, contentType string) string {
 	isCut := size > int64(len(start))
 	if isCut {
 		start = dropSplitCharacter(start)
@@ -248,27 +261,91 @@ func describeBody(start []byte, size int64, contentType string) string {
 	}
 	if isCut {
 		return fmt.Sprintf("%s\n[cut: this body is %d bytes long, and only its first %d are shown]",
-			redactSecretFields(string(start)), size, len(start))
+			l.redactSecretFields(string(start)), size, len(start))
 	}
-	return redactSecretFields(string(start))
+	return l.redactSecretFields(string(start))
 }
 
-// redactSecretFields replaces the value of each field that holds a secret, in the JSON, form or multipart text
-// of a message, or in an address it quotes.
-func redactSecretFields(text string) string {
-	text = secretParameter.ReplaceAllString(text, "${1}"+redacted)
-	text = secretPart.ReplaceAllString(text, "${1}"+redacted+"${2}")
+// redactSecretFields hides the value of each field that holds a secret, in the
+// JSON, form or multipart text of a message, or in an address or an Authorization
+// header it quotes.
+func (l *RequestLogger) redactSecretFields(text string) string {
+	text = userInfo.ReplaceAllString(text, "://")
+	text = authorizationLine.ReplaceAllString(text, "${1}"+redacted)
+	text = hideValues(text, parameterStart, redacted, func(name, rest string) int {
+		if unescaped, err := url.QueryUnescape(name); err == nil {
+			name = unescaped
+		}
+		if !l.isSecretName(name) {
+			return -1
+		}
+		return lengthUntil(strings.IndexAny(rest, "&\"\\ \t\r\n\f"), rest)
+	})
+	text = hideValues(text, partStart, redacted, func(name, rest string) int {
+		if !l.isSecretName(name) {
+			return -1
+		}
+		return lengthUntil(strings.Index(rest, "\r\n--"), rest)
+	})
+	return hideValues(text, fieldStart, `"`+redacted+`"`, func(name, rest string) int {
+		if !l.isSecretName(name) || authorizationName.MatchString(name) && !startsWithText(rest) {
+			return -1
+		}
+		return jsonValueLength(rest)
+	})
+}
+
+// isSecretName tells whether a field holds a secret, in any API or in this one. A
+// nested field of a form counts by its last part too.
+func (l *RequestLogger) isSecretName(name string) bool {
+	last := strings.TrimRight(name, "]")
+	last = last[strings.LastIndexAny(last, "[.")+1:]
+	return secretName.MatchString(name) || authorizationName.MatchString(name) ||
+		slices.ContainsFunc(l.credentials.QueryParams, func(own string) bool {
+			return strings.EqualFold(own, name) || strings.EqualFold(own, last)
+		})
+}
+
+// hideValues writes hidden in place of the value after each match of start, whose
+// group is the value's name. measure returns the length of the value that rest
+// starts with, or -1 for a value that is no secret.
+func hideValues(text string, start *regexp.Regexp, hidden string, measure func(name, rest string) int) string {
 	var safe strings.Builder
 	shown := 0
-	for _, key := range secretKey.FindAllStringIndex(text, -1) {
-		if key[0] < shown {
+	for _, match := range start.FindAllStringSubmatchIndex(text, -1) {
+		if match[0] < shown {
 			continue // It lies in a value that is hidden already.
 		}
-		safe.WriteString(text[shown:key[1]] + `"` + redacted + `"`)
-		shown = key[1] + jsonValueLength(text[key[1]:])
+		if length := measure(text[match[2]:match[3]], text[match[1]:]); length >= 0 {
+			safe.WriteString(text[shown:match[1]] + hidden)
+			shown = match[1] + length
+		}
 	}
 	safe.WriteString(text[shown:])
 	return safe.String()
+}
+
+// lengthUntil returns the length of the value that ends at an index of rest, or
+// all of rest when the index is -1.
+func lengthUntil(index int, rest string) int {
+	if index < 0 {
+		return len(rest)
+	}
+	return index
+}
+
+// startsWithText tells whether a JSON value that rest starts with is a text, or a
+// list that holds one. A list that cannot be read counts as one. An authorization
+// that is anything else, such as that of a card payment, is no credential.
+func startsWithText(rest string) bool {
+	if !strings.HasPrefix(rest, "[") {
+		return strings.HasPrefix(rest, `"`) || strings.HasPrefix(rest, `\`)
+	}
+	var items []json.RawMessage
+	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&items); err != nil {
+		return true
+	}
+	return slices.ContainsFunc(items, func(item json.RawMessage) bool { return item[0] == '"' })
 }
 
 // jsonValueLength returns the length of the JSON value that text starts with. A value that cannot be read, such
