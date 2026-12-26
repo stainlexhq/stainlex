@@ -9,6 +9,7 @@ import {
   TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
+import type { IRecordedSnippetSource } from '../interfaces/i-recorded-snippet-source.js';
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import { toOmittedSnippetDiagnostics } from './omitted-snippet-diagnostics.function.js';
 import { RecordingHttpSnippetRenderer } from './recording-http-snippet-renderer.service.js';
@@ -28,8 +29,8 @@ import { RecordingSnippetRenderer } from './recording-snippet-renderer.service.j
  *   SDK language (P3). Only core holds every target's snippet renderer, so the builder runs here,
  *   never in a target (R56).
  *   A target that cannot write its model is left out, so its refusal stops no other target's build.
- * - **What it lacks.** The code samples a language has none of are reported here, once a build, since every
- *   place that shows samples reads them from SDKJSON (R-N, `toOmittedSnippetDiagnostics`).
+ * - **What it lacks.** The code samples a language has none of are reported here, once a build that
+ *   writes the docs site or the OpenAPI samples (R-N, `toOmittedSnippetDiagnostics`).
  * - **Who gets it.** A writer that needs it gets it in `ITargetWriterContext.sdkJson`; every other
  *   writer gets `null`.
  */
@@ -72,6 +73,28 @@ export class SdkJsonBuildService {
       this.collectReadmes({ ...request, configuredTargets: writtenTargets }),
       httpRenderer,
     );
+    // Only the docs site and the OpenAPI target show samples to readers; the MCP docs index is no such place.
+    const isSampleShown = selectedTargets.some(
+      ({ writer }) => !isSdkTargetWriter(writer) && writer.isSdkJsonNeeded(model),
+    );
+    if (isSampleShown) {
+      this.reportOmittedSnippets(request, sources, httpRenderer);
+    }
+    return sdkJson;
+  }
+
+  /**
+   * Reports the code samples each language has none of.
+   *
+   * @param request - the build, whose collector takes the findings.
+   * @param sources - the snippet sources SDKJSON was built from, which recorded what they left out.
+   * @param httpRenderer - the same for curl and PowerShell.
+   */
+  private reportOmittedSnippets(
+    { collector }: ISdkJsonBuildRequest,
+    sources: readonly IRecordedSnippetSource[],
+    httpRenderer: RecordingHttpSnippetRenderer,
+  ): void {
     const findings = [
       ...sources.flatMap(({ codeSnippetService, languageProfile: { target } }) =>
         toOmittedSnippetDiagnostics(target, target, codeSnippetService.log),
@@ -79,8 +102,7 @@ export class SdkJsonBuildService {
       ...toOmittedSnippetDiagnostics('curl', null, httpRenderer.curlLog),
       ...toOmittedSnippetDiagnostics('PowerShell', null, httpRenderer.powerShellLog),
     ];
-    findings.forEach((finding) => request.collector.add(finding));
-    return sdkJson;
+    findings.forEach((finding) => collector.add(finding));
   }
 
   /**
