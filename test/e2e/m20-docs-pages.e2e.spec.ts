@@ -173,7 +173,7 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
   it('shows defaults, and each error with its class and its body', () => {
     const path = 'api/typescript/resources/items/methods/create';
     expect(listTexts(path, 'code')).toEqual(
-      expect.arrayContaining(['default: normal', 'default: 1', 'default: ["new"]']),
+      expect.arrayContaining(['default: "normal"', 'default: 1', 'default: ["new"]']),
     );
     expect(listTexts(path, 'h2')).toContain('Errors');
     const statuses = (page: string): string[] =>
@@ -201,8 +201,22 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
     expect(listTexts('api/resources/accounts/methods/delete', 'h2')).toEqual([
       'Authentication',
       'Parameters',
+      'Returns',
       'Example',
     ]);
+    expect(listTexts('api/resources/items/methods/ping', 'h2')).not.toContain('Parameters');
+  });
+
+  it('shows the status and the media type of a response, and says when it has no body', () => {
+    const listFlags = (path: string): string[] =>
+      listMainElements(path)
+        .filter(({ attributes }) => attributes.className === 'flags')
+        .map(({ text }) => text.replace(/\s+/gu, ' ').trim());
+    expect(listFlags('api/resources/items/methods/create')).toEqual(
+      expect.arrayContaining(['Media type application/json', 'Status 201']),
+    );
+    expect(listFlags('api/resources/items/methods/ping')).toEqual(['Status 204']);
+    expect(listTexts('api/resources/items/methods/ping', 'code')).toContain('no body');
   });
 
   it('shows the same rows and example responses in the Markdown twin', () => {
@@ -221,7 +235,7 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
       expect(
         [...twin.matchAll(/^## (.+)$/gmu)].map(([, title]) => title),
         path,
-      ).toEqual(listTexts(path, 'h2').filter((title) => title !== 'Authentication'));
+      ).toEqual(listTexts(path, 'h2'));
     }
   });
 
