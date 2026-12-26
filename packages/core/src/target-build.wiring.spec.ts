@@ -43,4 +43,12 @@ describe('createTargetModules', () => {
     expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).not.toContain('openapi');
   });
+
+  it.each(writers.filter(isSdkTargetWriter).map((writer) => [writer.target, writer] as const))(
+    'the %s target answers what init asks every shipped target about a name',
+    (_target, { languageProfile }) => {
+      expect(languageProfile.isClientNameWritable('Bookshop')).toBe(true);
+      expect(languageProfile.isClientOptionNameFree('api_key', ['api_key'])).toBe(true);
+    },
+  );
 });
