@@ -64,6 +64,7 @@ const carriedNone: Pick<
   | 'isReadOnly'
   | 'isWriteOnly'
   | 'example'
+  | 'defaultValue'
 > = {
   specPointer: '',
   isReadOnly: false,
