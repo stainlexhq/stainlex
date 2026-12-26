@@ -74,7 +74,7 @@ The version of stainlex in the folder's README is not pinned, as it changes with
 
 | What | Why | Who closes it |
 |---|---|---|
-| **The end-to-end tests on today's code** | They passed on Linux at `05efdca6c`. Since then came the review fixes of the specs (`414478247`) and the response rows (`54db1601c`), which change the HTTP pages | the next full CI run |
+| **The end-to-end tests on today's code** | They passed on Linux at `05efdca6c`. Since then came the review fixes of the specs (`414478247`) and the response rows (`54db1601c`), which change the HTTP pages. On Windows every file but `m20-snippets-compile` passed again on 2026-12-27, at `3587c8b0f`; that one needs the seeded Go and Python caches | the next full CI run |
 | **The same bytes on Windows and Linux** | CI writes the Linux list of hashes and keeps it as an artefact. Nothing compares it with a Windows list by itself | download the artefact of that run and compare it with `tools/compare-determinism.mjs` |
 | macOS | No test has run there | nobody yet |
 | Samples of the command-line tool | There are none. The three projects have the tool since 2026-12-27 and `build` writes it beside the site, but `sdk.json` holds only its README: SDKJSON has no snippet source and no declaration writer for it, so neither the site nor the published spec shows a command | a task of its own, as the plan's note on task 1570 says |
