@@ -15,4 +15,9 @@ export interface ITypeScriptTargetModel extends IConfiguredTargetModel {
    * `null` when it is absent or `false` (F31).
    */
   mcpServer: IMcpServerModel | null;
+  /**
+   * The GitHub repository `targets.typescript.production_repo` names, without its `#branch`: `org/repo`, or `null` when
+   * it names none. A bare `repo` is filed under `organization.github_org`, as the Python target's is.
+   */
+  repositorySlug?: string | null;
 }

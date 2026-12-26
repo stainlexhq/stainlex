@@ -183,6 +183,9 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * the model after its own. So is `oauth_resource_metadata` with its two keys (M9 task 752): over HTTP the server tells
  * clients where to sign in. `mcp_server` itself is not honoured yet (`partlyHonouredKeys`).
  *
+ * The `mcp` keys of a resource and of a method are F31's (M9 tasks 743 and 770): `mcp: false` hides a method from the
+ * generated MCP server, and `tool_name`, `description` and `tags` are those of its endpoint tool.
+ *
  * `query_settings.array_format` and `query_settings.nested_format` are F19's (M1b task 38; M2a
  * tasks 47 and 48, which supersede ruling R22): every value is honoured, carried in the SDK model's
  * `querySettings` and sent by the runtime's query encoder.
@@ -349,6 +352,12 @@ const stainlessHonouredKeys: readonly string[] = [
   'resources.*.methods.*.only',
   'resources.*.methods.*.deprecated',
   'resources.*.methods.*.document',
+  'resources.*.mcp',
+  'resources.*.mcp.tags',
+  'resources.*.methods.*.mcp',
+  'resources.*.methods.*.mcp.tags',
+  'resources.*.methods.*.mcp.tool_name',
+  'resources.*.methods.*.mcp.description',
   'resources.*.methods.*.positional_params',
   'resources.*.methods.*.unwrap_response',
   'resources.*.methods.*.body_param_name',

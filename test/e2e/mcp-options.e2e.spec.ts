@@ -50,6 +50,104 @@ const stainlessFlags: ReadonlyArray<readonly [string, string, Partial<IMcpServer
   ['client-header-overrides', 'false', { areClientHeaderOverridesAllowed: false }],
 ];
 
+/** The tests of `--tools=all` and its filters. The module is loaded once the package is installed. */
+function describeEndpointTools(loadModule: () => IMcpOptionsModule): void {
+  /** Reads a command line, and gives what the server noted beside the options. */
+  const readNoted = (...args: string[]): readonly [IMcpServerOptions, readonly string[]] => {
+    const notices: string[] = [];
+    return [loadModule().readCommandLine(args, (text) => notices.push(text)), notices];
+  };
+  const read = (...args: string[]): IMcpServerOptions => readNoted(...args)[0];
+
+  it('offers a tool for each method with --tools=all alone, and reads the filters', () => {
+    const [options, notices] = readNoted(
+      '--tools=all',
+      '--no-tools=code',
+      '--resource=a,b',
+      '--no-tag',
+      'x',
+      'y',
+    );
+
+    expect(options.tools).toEqual(['docs', 'endpoints']);
+    expect(options.toolFilters).toEqual([
+      { kind: 'resource', isExclusion: false, values: ['a', 'b'], source: '--resource' },
+      { kind: 'tag', isExclusion: true, values: ['x', 'y'], source: '--no-tag' },
+    ]);
+    expect(notices).toEqual([]);
+    expect(() => read('--tools=all', '--operation=secret-value')).toThrow(
+      /^--operation: use read or write$/u,
+    );
+  });
+
+  it('keeps an exclusion of the environment beside the one of the command line', () => {
+    vi.stubEnv('MCP_SERVER_NO_TOOL', 'a');
+    const { toolFilters } = read('--tools=all', '--no-tools=code', '--no-tool=b');
+
+    expect(toolFilters.map(({ source, values }) => [source, ...values])).toEqual([
+      ['MCP_SERVER_NO_TOOL', 'a'],
+      ['--no-tool', 'b'],
+    ]);
+  });
+
+  it('leaves the code tool out when a filter is given, and says so (R83)', () => {
+    const [options, notices] = readNoted('--tools=all', '--no-tag=admin');
+
+    expect(options.tools).toEqual(['docs', 'endpoints']);
+    expect(notices).toEqual([
+      expect.stringMatching(/execute tool is left out.*--tools=all,code.*--code-blocked-methods/u),
+    ]);
+  });
+
+  it.each([['--tools=all,code'], ['--tools=all', '--tools=code']])(
+    'keeps the code tool beside a filter when it is named, and says what it can reach: %s %s (R83)',
+    (...args) => {
+      const [options, notices] = readNoted(...args, '--no-tag=admin');
+
+      expect(options.tools).toEqual(['code', 'docs', 'endpoints']);
+      expect(notices).toEqual([expect.stringMatching(/execute tool can still call/u)]);
+    },
+  );
+
+  it('leaves the code tool out for a filter of the environment, and for one with nothing to filter (R83)', () => {
+    vi.stubEnv('MCP_SERVER_NO_RESOURCE', 'admin');
+
+    expect(read('--tools=all').tools).toEqual(['docs', 'endpoints']);
+    expect(read()).toMatchObject({ tools: ['docs'], toolFilters: [] });
+    vi.stubEnv('MCP_SERVER_TOOLS', 'all,code');
+    expect(read().tools).toEqual(['code', 'docs', 'endpoints']);
+  });
+
+  it('leaves the code tool out when a query filters, unless the query names it (R83)', () => {
+    const narrow = (query: string): readonly string[] =>
+      loadModule().applyQueryOptions(read('--tools=all'), new URLSearchParams(query)).tools;
+
+    expect(narrow('')).toEqual(['code', 'docs', 'endpoints']);
+    expect(narrow('no_resource=users')).toEqual(['docs', 'endpoints']);
+    expect(narrow('tools=all&no_resource=users')).toEqual(['docs', 'endpoints']);
+    expect(narrow('tools=all,code&no_resource=users')).toEqual(['code', 'docs', 'endpoints']);
+  });
+
+  it('adds the filters of a query to those of the operator', () => {
+    const options = loadModule().applyQueryOptions(
+      read('--tools=all', '--no-tools=code', '--no-tag=admin'),
+      new URLSearchParams('resource=a&no_operation=write'),
+    );
+
+    expect(options.toolFilters.map(({ source }) => source)).toEqual([
+      '--no-tag',
+      'resource',
+      'no_operation',
+    ]);
+    expect(() =>
+      loadModule().applyQueryOptions(
+        read('--tools=all'),
+        new URLSearchParams('tools=code&resource=a'),
+      ),
+    ).toThrow(/^resource: /u);
+  });
+}
+
 /** The tests of the server's log. The module is loaded once the package is installed, so it is asked for late. */
 function describeLog(loadModule: () => IMcpLoggerModule): void {
   it('logs JSON lines, or readable ones, and debug lines only when asked', () => {
@@ -177,6 +275,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
   it('serves both tools over stdio by default, with no permission set', () => {
     expect(read()).toEqual({
       tools: ['code', 'docs'],
+      toolFilters: [],
       transport: 'stdio',
       port: 3000,
       host: '127.0.0.1',
@@ -462,15 +561,17 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
   });
 
   it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no-${name}`]))(
-    'says that the 2025 filter --%s restricts nothing',
+    'says that the filter --%s has nothing to choose from without --tools=all',
     (name) => {
       read(`--${name}=read`);
       vi.stubEnv(`MCP_SERVER_${name.toUpperCase().replaceAll('-', '_')}`, 'read');
       read();
 
       expect(notices).toEqual([
-        expect.stringMatching(new RegExp(`^--${name} .*restricts nothing`, 'u')),
-        expect.stringMatching(/^MCP_SERVER_.*restricts nothing/u),
+        expect.stringMatching(new RegExp(`^--${name} .*without --tools=all`, 'u')),
+        expect.stringMatching(/execute tool is left out/u),
+        expect.stringMatching(/^MCP_SERVER_.*without --tools=all/u),
+        expect.stringMatching(/execute tool is left out/u),
       ]);
     },
   );
@@ -582,7 +683,7 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
   });
 
   it.each(['operation', 'resource', 'tag', 'tool'].flatMap((name) => [name, `no_${name}`]))(
-    'refuses the 2025 filter %s in a query, which would leave the client less restricted than it asked',
+    'refuses the filter %s in a query when there is nothing to filter, so the client gets no more than it asked for',
     (name) => {
       const apply = (): IMcpServerOptions =>
         optionsModule.applyQueryOptions(read(), new URLSearchParams({ [name]: 'read' }));
@@ -600,8 +701,12 @@ describe.skipIf(isMcpInstallSkipped)('the generated MCP server options (M9 task 
     expect(narrow(read(), 'tools=docs')).toEqual(['docs']);
     expect(narrow(read(), 'tools=code&tools=docs&no_tools=docs')).toEqual(['code']);
     expect(narrow(read('--no-tools=code'), 'tools=code,docs')).toEqual(['docs']);
-    expect(() => narrow(read(), 'tools=everything')).toThrow(/^tools: use code or docs$/u);
+    expect(() => narrow(read(), 'tools=everything')).toThrow(/^tools: use all, code or docs$/u);
+    // Only the operator can add the tools for each method.
+    expect(narrow(read(), 'tools=all')).toEqual(['code', 'docs']);
   });
+
+  describeEndpointTools(() => optionsModule);
 
   describeLog(() => loggerModule);
 });
