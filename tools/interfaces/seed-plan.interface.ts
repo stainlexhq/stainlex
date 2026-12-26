@@ -30,10 +30,6 @@ export interface ISeedPlan {
   readonly buildCommand: ISeedCommand;
   /** Installs the SDK's dependencies with its own bootstrap, online. */
   readonly installCommand: ISeedCommand;
-  /** A second copy of the generated SDK, where the newest versions are resolved and downloaded. */
-  readonly newestSdkPath: string;
-  /** Download the newest version of each dependency into the store, whatever its age, and run nothing of it. */
-  readonly newestDownloadCommands: ISeedCommand[];
   /** The directory outside the repository where the MCP server's dependencies are installed. */
   readonly mcpServerPath: string;
   /** The `package.json` written there, from `mcpServerDependencies`. */

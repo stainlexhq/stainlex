@@ -13,11 +13,6 @@
 // at one directory it caches (`pnpm_config_store_dir`, `pnpm_config_cache_dir`) and the test run reads
 // the same two variables.
 //
-// The bootstrap takes no version younger than pnpm's minimum release age, but its metadata names the younger ones, and an
-// offline install takes them once they are old enough, from a store that lacks them. So a second pass resolves the SDK's
-// dependencies again with no minimum age and only downloads what it finds (R86): no script of a package runs, and
-// nothing uses what it downloads before the test run's own age rule lets it.
-//
 // It then installs the generated MCP server's dependencies (`mcpServerDependencies`, M8 task 702) the same
 // way, from a `package.json` rendered from that constant with every range made exact (a generated server
 // declares `^1.32.3`; the seed holds 1.32.3) and installed `--frozen-lockfile` against the committed
@@ -80,20 +75,17 @@ function pinRanges(dependencies) {
  *   sdkPath: string,
  *   buildCommand: { command: string, args: string[], cwd: string },
  *   installCommand: { command: string, args: string[], cwd: string },
- *   newestSdkPath: string,
- *   newestDownloadCommands: { command: string, args: string[], cwd: string }[],
  *   mcpServerPath: string,
  *   mcpServerPackageJson: string,
  *   mcpServerLockfile: string,
  *   mcpServerInstallCommand: { command: string, args: string[], cwd: string },
  * }} the plan: the fixture to copy, the output it builds, the SDK copy to install in, the two commands,
- *   the second copy and the commands that only download the newest versions into the store, and the MCP server's directory, its exact-version `package.json`, its committed lockfile and its install
+ *   and the MCP server's directory, its exact-version `package.json`, its committed lockfile and its install
  *   command.
  */
 export function planSeed(repositoryRoot, scratchRoot) {
   const fixtureCopyPath = join(scratchRoot, 'fixture');
   const sdkPath = join(scratchRoot, 'acme-typescript');
-  const newestSdkPath = join(scratchRoot, 'acme-typescript-newest');
   const mcpServerPath = join(scratchRoot, 'acme-mcp-server');
   return {
     fixtureDirectory: join(repositoryRoot, 'test/fixtures/readme'),
@@ -105,15 +97,6 @@ export function planSeed(repositoryRoot, scratchRoot) {
       cwd: fixtureCopyPath,
     },
     installCommand: { command: 'bash', args: ['scripts/bootstrap'], cwd: sdkPath },
-    newestSdkPath,
-    newestDownloadCommands: [
-      ['install', '--lockfile-only', '--ignore-scripts'],
-      ['fetch', '--ignore-scripts'],
-    ].map((args) => ({
-      command: 'pnpm',
-      args: [...args, '--config.minimum-release-age=0'],
-      cwd: newestSdkPath,
-    })),
     mcpServerPath,
     mcpServerPackageJson: `${JSON.stringify(
       {
@@ -167,8 +150,6 @@ export function seedSdkStore(repositoryRoot) {
     runStep(plan.buildCommand);
     cpSync(plan.generatedOutputPath, plan.sdkPath, { recursive: true });
     runStep(plan.installCommand);
-    cpSync(plan.generatedOutputPath, plan.newestSdkPath, { recursive: true });
-    plan.newestDownloadCommands.forEach(runStep);
     mkdirSync(plan.mcpServerPath, { recursive: true });
     writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
     copyFileSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));

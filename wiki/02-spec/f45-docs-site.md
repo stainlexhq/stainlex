@@ -77,11 +77,21 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
 - A declaration's `constraints` carry its `default`; a list or an object is written as JSON.
 - A method's `errorResponses` lists each declared error with its status, description and the path of its body in
   `decls.http`. `metadata.<language>.errorClassNames` names the class the SDK raises, by status.
+- A schema only an error or an unwrapped response reaches is typed when SDKJSON is built, never for an SDK build, and
+  declared once at `(schema) <name>`; its uses name it in `schemaPath` (R76).
+- In `decls.http`, a body and a response carry `mediaType`, a response its `status`, a field `readOnly` or `writeOnly`,
+  and a parameter `parameterStyle` when its `style` and `explode` are not the default. `defaultJson` is a string default
+  in quotes, in every language. A body the SDK model cannot describe has a row that says so, and no snippet.
+- A method or model a target cannot write yet is missing from that language alone. One `Unsupported/Skipped` Warning per
+  language names them and why (R80).
 
 **Limits** (for the hosting guide, M20 task 1560)
 - A resource's page holds all its models, about 6.5 KB of HTML each: 300 models in `$shared` make a page of about 2 MB.
 - A link in a description that starts with `/` is put below the site's `base` on the HTML page. The Markdown twin keeps
   the description as the spec has it, so such a link needs a full URL to work there.
+- Inside a request or a plain response, a schema that holds itself and is not a configured model shows `any` where it
+  comes round again. Configure it as a model to see its fields.
+- An XML body is shown as `file` with its media type, without its fields.
 
 **Out of scope**
 - An AI chat assistant on the site.

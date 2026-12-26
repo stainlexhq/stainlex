@@ -118,7 +118,15 @@ describe('TargetBuildService with --offline and a cold Python check environment'
         }),
       }),
       generatorVersion: '0.0.0-test',
-      sdkJsonBuildService: new SdkJsonBuildService(createSdkJsonModule().sdkJsonService, []),
+      sdkJsonBuildService: new SdkJsonBuildService(
+        createSdkJsonModule().sdkJsonService,
+        [],
+        new UnsupportedSkipService(
+          new ShapeMemberService(),
+          new SkippedMemberCascadeService(new ShapeMemberService()),
+          new SkippedReadmeExampleService(new ShapeMemberService()),
+        ),
+      ),
       targetFindingMapperService: new TargetFindingMapperService(new SpecPointerService()),
       releaseDoctorService: new ReleaseDoctorService(),
       dependencyTargetService: new DependencyTargetService(targetDependencies),

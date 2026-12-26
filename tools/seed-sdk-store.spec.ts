@@ -48,25 +48,6 @@ describe('planSeed', () => {
     expect(plan.sdkPath).toBe(join(scratchRoot, 'acme-typescript'));
   });
 
-  it('then only downloads the versions that are too new today, with no script run (R86)', () => {
-    const { newestDownloadCommands: commands, newestSdkPath } = plan;
-
-    expect(commands.map(({ command, args }) => [command, args[0]])).toEqual([
-      ['pnpm', 'install'],
-      ['pnpm', 'fetch'],
-    ]);
-    // Resolves and writes the lockfile alone; `fetch` fills the store from it.
-    expect(commands[0]?.args).toContain('--lockfile-only');
-    for (const { args, cwd } of commands) {
-      expect(args).toContain('--ignore-scripts');
-      expect(args).toContain('--config.minimum-release-age=0');
-      expect(cwd).toBe(newestSdkPath);
-    }
-    expect(newestSdkPath).toBe(join(scratchRoot, 'acme-typescript-newest'));
-    // The SDK's own install keeps the age rule.
-    expect(plan.installCommand.args).toEqual(['scripts/bootstrap']);
-  });
-
   it('installs the MCP server dependencies from a package.json rendered from the constant', () => {
     const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
     expect(manifest.dependencies).toEqual({
