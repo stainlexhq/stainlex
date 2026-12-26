@@ -19,6 +19,7 @@ import {
   toUncasedFlagName,
 } from '../constants/cli-flag-name.constant.js';
 import { listCredentialFlagNames } from '../constants/cli-client-flag.constant.js';
+import { toMarkedUsage } from '../constants/cli-deprecation.constant.js';
 import { toFlagHelpText } from '../constants/cli-help-text.constant.js';
 import { cliTarget } from '../constants/cli-target.constant.js';
 import { isExcludedFromCli } from '../constants/cli-written-scope.constant.js';
@@ -189,7 +190,10 @@ export class CliFlagMapper {
       isNullableList: this.cliFlagTypeService.isNullableList(type, model),
     };
     const usage = toFlagHelpText(
-      field.description ?? `The ${field.location} parameter ${wireName}`,
+      toMarkedUsage(
+        field.description ?? `The ${field.location} parameter ${wireName}`,
+        field.deprecation,
+      ),
     );
     if (contentMediaType !== null) {
       return { ...shared, goType: 'string', usage: `${usage} (${contentMediaType} text)` };
@@ -220,15 +224,16 @@ export class CliFlagMapper {
     usedNames: Set<string>,
   ): ICliInnerFlag[] {
     return this.cliFlagTypeService.listInnerFields(type, model).map((property) => {
-      const { cliDataAliases, description, isRequired, type: fieldType, wireName } = property;
+      const { cliDataAliases, deprecation, isRequired, type: fieldType, wireName } = property;
       const fieldName = this.toFlagName(wireName, CliFlagLocation.body, model);
+      const description = property.description ?? `The field ${wireName} of --${outerName}`;
       return {
         name: takeName(`${outerName}.${fieldName}`, usedNames),
         goType: this.cliFlagTypeService.toFlagType(fieldType, model),
         isNullableList: this.cliFlagTypeService.isNullableList(fieldType, model),
         isRequired,
         allowedValues: listAllowedValues(fieldType, model),
-        usage: toFlagHelpText(description ?? `The field ${wireName} of --${outerName}`),
+        usage: toFlagHelpText(toMarkedUsage(description, deprecation)),
         wireName,
         dataAliases: cliDataAliases,
       };

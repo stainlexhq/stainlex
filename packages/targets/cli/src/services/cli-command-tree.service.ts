@@ -97,10 +97,11 @@ export class CliCommandTreeService {
       }));
     return {
       clientCommands: toLeaves(clientMethods, []),
-      groups: nodes.map(({ commandMethods, resourcePath }): ICliCommandGroup => ({
+      groups: nodes.map(({ commandMethods, resource, resourcePath }): ICliCommandGroup => ({
         name: toGroupName(resourcePath),
         fileStem: this.requireName(fileStems, resourcePath),
         resourcePath,
+        deprecation: resource.deprecation,
         leaves: toLeaves(commandMethods, resourcePath),
       })),
     };

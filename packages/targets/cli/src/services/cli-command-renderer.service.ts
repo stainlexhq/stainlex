@@ -3,6 +3,7 @@ import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
 import { listGlobalFlagNames } from '../constants/cli-client-flag.constant.js';
 import { maxItemsFlagName, outputFlagNames } from '../constants/cli-flag-name.constant.js';
+import { toMarkedUsage } from '../constants/cli-deprecation.constant.js';
 import { toHelpText } from '../constants/cli-help-text.constant.js';
 import { alignFields } from '../constants/cli-go-source.constant.js';
 import {
@@ -110,9 +111,12 @@ export class CliCommandRenderer {
     { flags, leaf, typedCommand }: ICliCommandSource,
     { identity, model }: ICliWriteContext,
   ): string[] {
-    const { description, httpMethod, path, summary } = leaf.method;
+    const { deprecation, description, httpMethod, path, summary } = leaf.method;
     const usage = toHelpText(
-      description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`,
+      toMarkedUsage(
+        description ?? summary ?? `Sends ${httpMethod.toUpperCase()} ${path}`,
+        deprecation,
+      ),
     ).trim();
     const notes = [
       ...this.describeStream(leaf),
