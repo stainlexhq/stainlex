@@ -93,7 +93,16 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 - **Values.** A number is sent as typed (R63), and piped data keeps the type it was written with (R39).
 - **Completion** also has a PowerShell script, from the hidden command `@completion pwsh`.
 - **Help (R82)** marks required flags, also a field its object requires, and lists the values of an enum. The man page
-  and completion show the same, and completion offers the values.
+  and completion show the same, and completion offers the values. Help lists the first ten values and says how many more
+  there are; completion offers all.
+- **Deprecation (P1).** `(deprecated)`, or `(deprecated: <message>)` when the spec gives one, comes before the text of a
+  flag, an object's field, a command and a resource's group, in help, the man page and completion. The message is the one
+  for `cli`, else the default one.
+- **An upgrade from 0.3 (R92)**, which ignored `targets.cli` with a Warning: an import gives the target the output path
+  `sdks/cli`, or sets `skip: true` when it has no Go SDK or no repository for its module. A plain `build` still refuses a
+  target with no output path (D36), and names both ways out.
+- **The Go SDK's `package_name`** is required: without it `CLI/GoModuleUnresolved` stops the target. `--target cli` checks
+  the CLI against the Go SDK of an earlier build; when that fails, the finding says to build both.
 - **The Go SDK a CLI is checked against (R82)** under `build --integrate` is the integrated branch of the customer's
   repository, their own methods included; this run's own output while a conflict review holds that branch back.
 - **`diff` and `adopt` do not compare a CLI.** `diff` raises `Breaking/DetectionNotRun` for it, and `adopt` refuses its

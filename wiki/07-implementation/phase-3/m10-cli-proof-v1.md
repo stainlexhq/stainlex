@@ -48,6 +48,8 @@ user gets instead: exit code 3, and an error that names the unknown command.
 | A customer's change in a runtime file survives, and a conflict is never dropped (task 835) | Custom-code spec, `keeps a vendor auth hunk` and `reports a hunk that conflicts` | The same |
 | Help, the man page and completion mark required flags and list allowed values (R82) | `cli-resource-file.process.spec.ts`, `marks required flags and lists allowed values` | CI, `Build and unit` |
 | The CLI's files, flags, release keys, workflows and scripts match the pinned Stainless CLIs, with each difference explained (task 828) | `test/parity/m10-cli-structure.parity.spec.ts` | CI, `Parity` |
+| An upgrade from 0.3 does not stop the SDKs (R92). There `targets.cli` was ignored with a Warning, and it is built now. `init` gives it an output path when it can be built, else `skip: true` with the reason; `docs` and `openapi` get a path too. `migrate` previews the same | `packages/core/src/services/init-new-targets.acceptance.spec.ts` | Windows |
+| Help, the man page and completion mark what the spec deprecates: a flag, a field of an object, a command, a resource | `cli-flag-mapper.service.spec.ts`, `cli-resource-file.service.spec.ts` and `cli-root-command.service.spec.ts` | Windows |
 | An SDK without a CLI does not change by a byte | `tools/hash-build-output.mjs`, without the Postman collections, on `2c26b2224` (without this milestone's last tasks) and on `fa71eac99`: the same bytes for all 55 fixtures. The 56th is the CLI's own, which only the second has | Windows |
 | The commands of [the user page](../../../docs/targets/cli.md) work, from `init` to a call, with a mock of the API | A script that types steps 1 to 4 of the page as they stand, and the piped example | Windows |
 
