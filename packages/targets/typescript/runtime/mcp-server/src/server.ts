@@ -63,7 +63,7 @@ export async function prepareServer(options: ServerOptions, logger: Logger): Pro
   const toolKinds = offeredTools.filter((kind) => options.tools.includes(kind));
   if (toolKinds.length === 0) {
     throw new Error(
-      `There is no tool to offer: this server has ${generatedTools.join(' and ') || 'none'}, and --tools or --no-tools leaves that out. Change those options.`,
+      `There is no tool to offer: this server has ${generatedTools.join(' and ') || 'none'}, and --tools, --no-tools or a filter leaves that out. Change those options.`,
     );
   }
   const permissions = mergePermissions(configuredPermissions, options.permissions);

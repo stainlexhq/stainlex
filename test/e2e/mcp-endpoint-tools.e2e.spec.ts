@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   copyFixture,
@@ -58,6 +58,7 @@ paths:
     ${petId}
     get: { ${answer('application/json', pet)} }
     delete: { responses: { '204': { description: Gone } } }
+  /ping: { get: { responses: { '204': { description: Up } } } }
   /pets/secret: { get: { ${answer('application/json', pet)} } }
   /pets/{pet_id}/events: { ${petId}, get: { ${answer('text/event-stream', pet)} } }
   /pets/{pet_id}/photo:
@@ -75,6 +76,7 @@ environments: { production: https://api.acme.example }
 client_settings:
   opts: { api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } } }
 resources:
+  $client: { methods: { ping: get /ping } }
   pets:
     mcp: { tags: [animals] }
     models: { pet: Pet }
@@ -106,7 +108,17 @@ async function answerAsApi(request: IncomingMessage, response: ServerResponse): 
   const credential = headers.authorization ?? 'none';
   const body = Buffer.concat(chunks).toString('utf8');
   requests.push({ request: `${method} ${url}`, credential, body });
-  const [status, answerHeaders, text] = chooseAnswer(`${method} ${url}`, credential);
+  if (body.includes('"lost"')) {
+    request.socket.destroy();
+    return;
+  }
+  if (`${url}${body}`.includes('hang')) {
+    // Never answered: the server has to give up, or its client has to leave.
+    return;
+  }
+  const [status, answerHeaders, text] = body.includes('"cut"')
+    ? ([200, { 'content-type': 'application/json' }, '{"name":'] as const)
+    : chooseAnswer(`${method} ${url}`, credential);
   response.writeHead(status, answerHeaders).end(text);
 }
 
@@ -198,6 +210,7 @@ describe.skipIf(isMcpInstallSkipped)(
       const tools = await (await open('--no-tools=code,docs')).listTools();
 
       expect(tools.map(({ name }) => name)).toEqual([
+        'ping',
         'list_pets',
         'create_pets',
         'retrieve_pets',
@@ -206,7 +219,7 @@ describe.skipIf(isMcpInstallSkipped)(
         'retrieve_pets_photo',
         'update_pets_photo',
       ]);
-      expect(tools[1]?.inputSchema).toMatchObject({
+      expect(tools[2]?.inputSchema).toMatchObject({
         properties: { mother: { $ref: '#/$defs/Pet' }, name: { type: 'string' } },
         required: ['name'],
         $defs: { Pet: { type: 'object' } },
@@ -217,11 +230,11 @@ describe.skipIf(isMcpInstallSkipped)(
     it('lists only what the filters and the permissions leave', async () => {
       expect(
         await listNames('--no-tools=code,docs', '--operation=read', '--no-resource=pets.photo'),
-      ).toEqual(['list_pets', 'retrieve_pets', 'watch_pets']);
+      ).toEqual(['ping', 'list_pets', 'retrieve_pets', 'watch_pets']);
       await session?.close();
-      expect(await listNames('--no-tools=docs', '--code-blocked-methods=^pets\\.(?!list)')).toEqual(
-        ['execute', 'list_pets'],
-      );
+      expect(
+        await listNames('--no-tools=docs', '--code-blocked-methods=^pets\\.(?!list)|^ping'),
+      ).toEqual(['execute', 'list_pets']);
     });
 
     it('does not start when the filters leave no tool, and names them', async () => {
@@ -290,6 +303,68 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(requests).toEqual([]);
     });
 
+    it.each(['cut', 'lost'])(
+      'sends a write once when its answer is %s, and says that it may have been carried out',
+      async (name) => {
+        const { content, isError } = await (await open()).callTool('create_pets', { name });
+
+        expect(isError).toBe(true);
+        expect(content[0]).toEqual({
+          type: 'text',
+          text: 'The request was sent and may have been carried out; check before you try again.',
+        });
+        expect(listRequests()).toEqual(['POST /pets']);
+      },
+    );
+
+    it('gives up on a write after 30 seconds, and does not send it again', async () => {
+      const started = Date.now();
+      const { content } = await (await open()).callTool('create_pets', { name: 'hang' });
+
+      expect(JSON.stringify(content)).toMatch(/may have been carried out.*timed out/u);
+      expect(listRequests()).toEqual(['POST /pets']);
+      expect(Date.now() - started).toBeLessThan(45_000);
+    });
+
+    it('ends the request of a call when its client leaves', async () => {
+      const opened = await open();
+      const call = opened.callTool('retrieve_pets', { pet_id: 'hang' }).catch(() => undefined);
+      await vi.waitFor(() => {
+        expect(listRequests()).toEqual(['GET /pets/hang']);
+      });
+
+      // Killed, it would give no code: a request that goes on keeps the process alive.
+      expect(await opened.close()).toBe(0);
+      session = undefined;
+      await call;
+    });
+
+    it('says that nothing was sent when the API cannot be reached', async () => {
+      const working = environment;
+      const closed = createServer();
+      await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+      const { port } = closed.address() as AddressInfo;
+      await new Promise((resolve) => closed.close(resolve));
+      environment = { ...working, ACME_BASE_URL: `http://127.0.0.1:${String(port)}` };
+      try {
+        const { content } = await (await open()).callTool('create_pets', { name: 'Rex' });
+
+        expect(content[0]).toEqual({ type: 'text', text: 'The request was not sent.' });
+      } finally {
+        environment = working;
+      }
+    });
+
+    it('offers no code tool beside a filter, unless it is named (R83)', async () => {
+      expect(await listNames('--no-resource=pets')).toEqual(['search_docs', 'ping']);
+      await session?.close();
+      expect(await listNames('--tools=code', '--no-resource=pets')).toEqual([
+        'execute',
+        'search_docs',
+        'ping',
+      ]);
+    });
+
     it('refuses a blocked endpoint tool', async () => {
       const opened = await open('--code-blocked-methods=^pets\\.delete$');
 
@@ -349,6 +424,19 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(
         (await post(toToolCall('delete_pets', { pet_id: '1' }), '/', readOnly)).body,
       ).toContain('Unknown tool');
+      // The caller may list pets and not read one, and an argument of the first does not lead to the second.
+      const narrowed = {
+        'x-stainless-mcp-client-permissions': '{"blocked_methods":["^pets.photo"]}',
+      };
+      expect(
+        (await post(toToolCall('retrieve_pets', { pet_id: '1/photo' }), '/', narrowed)).body,
+      ).toContain('permissions of this server do not allow');
+      const withoutPets = (await post(list, '/?no_resource=pets')).body;
+      expect(withoutPets).toContain('"name":"ping"');
+      expect(withoutPets).not.toContain('"name":"execute"');
+      expect((await post(list, '/?tools=all,code&no_resource=pets')).body).toContain(
+        '"name":"execute"',
+      );
       const none = await post(list, '/?tag=none');
       expect([none.status, none.body]).toEqual([
         400,

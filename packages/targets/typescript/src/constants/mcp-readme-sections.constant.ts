@@ -27,17 +27,19 @@ export const endpointToolsStatement = `### One tool for each API method
 With \`--tools=all\` the server also offers one tool for each method, such as \`create_users\`. Choose which with \`--resource\`, \`--operation\` (\`read\` or \`write\`), \`--tag\` and \`--tool\`, or leave some out with \`--no-resource\`, \`--no-operation\`, \`--no-tag\` and \`--no-tool\`, which always win:
 
 \`\`\`sh
---tools=all --no-tools=code --operation=read --no-tag=internal
+--tools=all --operation=read --no-tag=internal
 \`\`\`
 
 Over HTTP, a request can narrow the choice further in its query: \`?resource=users&no_operation=write\`.
 
 - **Use it** when an assistant should have a few known methods, when a person approves each call by its name, or when Deno cannot be installed.
-- **Keep the default** for anything larger. The assistant reads the whole list of tools before its first word, and each method adds about 500 characters to it or more, so 1,000 methods make half a million, while the default tools stay the same size for any API.`;
+- **Keep the default** for anything larger. Each method adds 500 to 2,000 characters to the list of tools, so 1,000 methods with ordinary models make about 1.1 million, while the default tools stay the same size for any API. Some clients refuse more than about a hundred tools in all, and others read the whole list first.
+
+The tools accept the values that the API had when this package was built. When the API gains a value for a field with a fixed list, install a newer version.`;
 
 /** What the choice of those tools does not do, for a server that also runs code. */
 export const endpointToolsLimitStatement =
-  'These options choose tools and are no protection: `execute` can still call a method that has no tool. The permissions below hold for all tools.';
+  'When you use any of these options, `execute` is left out, because code could still call a method that has no tool; to have both, name it: `--tools=all,code`, or `tools=all,code` in a query. To block methods for good, use the permissions below, which hold for all tools.';
 
 /** What a host may say of the bundle's signature. */
 export const bundleStatement =

@@ -196,13 +196,16 @@ export function readCommandLine(
   noteRetiredFlags(flags, note);
   noteLocalOnly(flags, 'code-execution-mode', 'stainless-sandbox', 'Code runs locally.', note);
   noteLocalOnly(flags, 'docs-search-mode', 'stainless-api', 'Docs are searched locally.', note);
-  const tools = selectToolKinds(
+  const selected = selectToolKinds(
     readRequestedTools(flags, note),
     readEverywhere(flags, 'no-tools').flatMap(readToolKinds),
   );
+  const filters = readFilters(flags);
+  const tools = leaveCodeOut(selected, filters, readFirst(flags, 'tools')?.values);
+  noteFilters(filters, selected, tools, note);
   return {
     tools,
-    toolFilters: readFilters(flags, tools, note),
+    toolFilters: tools.includes('endpoints') ? filters : [],
     transport: readChoice(flags, 'transport', ['stdio', 'http']) ?? 'stdio',
     port: readPort(flags),
     host: readText(flags, 'host') ?? '127.0.0.1',
@@ -224,7 +227,8 @@ export function readCommandLine(
 /**
  * Applies an HTTP request's query to the server's options: `tools`, `no_tools` and the filters, such as `resource` and
  * `no_resource`. A query can only take tools away: one the operator turned off or filtered out stays so. A filter is
- * refused when there is nothing to filter, because the client would then reach more than it asked for.
+ * refused when there is nothing to filter, because the client would then reach more than it asked for. For the same
+ * reason one leaves the code tool out, unless `tools` names it.
  *
  * @throws Error naming the parameter whose value cannot be used.
  */
@@ -249,7 +253,24 @@ export function applyQueryOptions(options: ServerOptions, query: URLSearchParams
       `${unused.source}: this server cannot filter by it, as it has no tool for each method here; use tools or no_tools`,
     );
   }
-  return { ...options, tools, toolFilters: [...options.toolFilters, ...filters] };
+  return {
+    ...options,
+    tools: leaveCodeOut(tools, filters, query.getAll('tools')),
+    toolFilters: [...options.toolFilters, ...filters],
+  };
+}
+
+/**
+ * Leaves the code tool out when tools are filtered and it was not asked for by its own name. Code can call any method, so
+ * who filters some out must not find that the model can still reach them.
+ */
+function leaveCodeOut(
+  tools: readonly ToolKind[],
+  filters: readonly ToolFilter[],
+  requested: readonly string[] = [],
+): readonly ToolKind[] {
+  const isKept = filters.length === 0 || splitNames(requested).includes('code');
+  return isKept ? tools : tools.filter((kind) => kind !== 'code');
 }
 
 /** Parses the command line, noting what it does not know and leaving every value as the text it was given as. */
@@ -347,36 +368,38 @@ function describeUnknown(source: string): string {
   return `${source} has no effect: the server has no such option.`;
 }
 
-/**
- * Reads the filters of the tools for each method. They choose tools and restrict no code, so it is noted when they have
- * nothing to choose from, or when code can still call what they leave out.
- */
-function readFilters(
-  flags: GivenFlags,
-  tools: readonly ToolKind[],
-  note: (text: string) => void,
-): readonly ToolFilter[] {
-  const filters = filterKinds.flatMap((kind) => {
+/** Reads the filters of the tools for each method. */
+function readFilters(flags: GivenFlags): readonly ToolFilter[] {
+  return filterKinds.flatMap((kind) => {
     const included = readFirst(flags, kind);
     return [
       ...(included === undefined ? [] : [toFilter(kind, false, included)]),
       ...readEverywhere(flags, `no-${kind}`).map((given) => toFilter(kind, true, given)),
     ];
   });
-  const limits =
-    'Limit what code may call with --code-allow-http-gets, --code-allowed-methods and --code-blocked-methods.';
+}
+
+/** Notes what the filters do to the code tool, and those that have nothing to choose from. */
+function noteFilters(
+  filters: readonly ToolFilter[],
+  selected: readonly ToolKind[],
+  tools: readonly ToolKind[],
+  note: (text: string) => void,
+): void {
   if (!tools.includes('endpoints')) {
     for (const { source } of filters) {
-      note(`${source} has no effect without --tools=all, so it restricts nothing. ${limits}`);
+      note(`${source} has nothing to choose from without --tools=all.`);
     }
-    return [];
   }
-  if (filters.length > 0 && tools.includes('code')) {
+  const limits =
+    'To block methods for good, use --code-allow-http-gets, --code-allowed-methods and --code-blocked-methods.';
+  if (selected.includes('code') && !tools.includes('code')) {
     note(
-      `The execute tool can still call the methods that the filters leave out. ${limits} Or add --no-tools=code.`,
+      `The execute tool is left out, because code could still call the methods that the filters leave out. Name it to have both, as in --tools=all,code. ${limits}`,
     );
+  } else if (filters.length > 0 && tools.includes('code')) {
+    note(`The execute tool can still call the methods that the filters leave out. ${limits}`);
   }
-  return filters;
 }
 
 function toFilter(

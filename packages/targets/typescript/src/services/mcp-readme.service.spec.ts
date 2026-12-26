@@ -129,7 +129,7 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
 
     expect(readme).toContain('### One tool for each API method');
     expect(readme).toContain('**Keep the default** for anything larger.');
-    expect(readme).toContain('choose tools and are no protection');
+    expect(readme).toContain('name it: `--tools=all,code`');
   });
 
   it('states what the permissions do and do not protect', async () => {
