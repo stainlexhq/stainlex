@@ -14,8 +14,7 @@ const generatedTree = join(scratchRoot, 'go');
 const integratedTree = `${generatedTree}-integrated`;
 // The archive is stubbed, so both trees are there from the start. An empty Go folder is refused.
 mkdirSync(generatedTree);
-writeFileSync(join(generatedTree, 'go.mod'), 'module acme
-');
+writeFileSync(join(generatedTree, 'go.mod'), 'module acme\n');
 mkdirSync(integratedTree);
 
 /** The Go SDK's clone in a run. */
