@@ -256,7 +256,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/sdk-seed
-          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts', 'tools/seeds/mcp-server-pnpm-lock.yaml', 'tools/seed-mcp-package.mjs', 'packages/targets/docs/src/constants/docs-site-dependencies.constant.ts', 'tools/seeds/docs-site-pnpm-lock.yaml') }}
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts', 'tools/seeds/mcp-server-pnpm-lock.yaml', 'tools/seed-sdk-store.mjs', 'tools/seed-docs-site-cache.mjs', 'tools/lib/seed-release-age.mjs', 'tools/seed-mcp-package.mjs', 'tools/seeds/mcp-server-yarn.lock', 'packages/targets/docs/src/constants/docs-site-dependencies.constant.ts', 'tools/seeds/docs-site-pnpm-lock.yaml') }}
       - name: Seed the pnpm store
         if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
         shell: bash
@@ -264,6 +264,7 @@ jobs:
           node tools/seed-sdk-store.mjs
           node tools/seed-mcp-package.mjs
           node tools/seed-docs-site-cache.mjs
+          node tools/check-seeded-metadata.mjs "$pnpm_config_cache_dir"
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache

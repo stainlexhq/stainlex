@@ -7,17 +7,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { EnvService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildAcmeTargetInputs } from '../../packages/core/src/services/acme-model.spec-support.js';
 import { buildDocsSite } from '../../packages/core/src/services/docs-target.spec-support.js';
 import { planDocsSiteSeed } from '../../tools/seed-docs-site-cache.mjs';
+import { environment } from './docs-site-e2e-support.ts';
 
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 const run = promisify(execFile);
-const environment = new EnvService().resolveProcessEnvironment();
 
 /** Reads a variable whatever the case Windows reports its name in. */
 const hasVariable = (name: string): boolean =>
