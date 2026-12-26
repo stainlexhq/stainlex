@@ -7,7 +7,7 @@ import type { ClientProperty } from './types';
 const pageHeaders = {
   'cache-control': 'no-store',
   'content-security-policy':
-    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'content-type': 'text/html; charset=utf-8',
   'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
@@ -73,13 +73,38 @@ export interface ConsentPageParts {
   handle: string;
   headers: Headers;
   properties: readonly ClientProperty[];
-  /** Whether the user signs in at the API next. */
-  isSignInNext: boolean;
+  /** Where the client is sent its code. */
+  redirectUri: string;
+  /** What is asked for at the API's authorization server, when the user signs in there next. */
+  apiScopes: readonly string[] | null;
+}
+
+/** An address that can stand in the policy of a page as it is. Of any other, such as an IPv6 one, the scheme stands there. */
+const plainOrigin = /^https?:\/\/[\w.-]+(?::\d+)?$/;
+
+/**
+ * Lists where the form of the page may lead. Chrome applies this also to each redirect after the form is sent, so the
+ * client's address is among them. An authorization server can send the user on to any site for the sign-in.
+ */
+function listFormTargets({ redirectUri, apiScopes }: ConsentPageParts): string {
+  const { origin, protocol } = new URL(redirectUri);
+  const client = plainOrigin.test(origin) ? origin : protocol;
+  return ["'self'", ...(apiScopes === null ? [] : ['https:']), client].join(' ');
+}
+
+/** Says that the user signs in at the API next, and what the client gets there. */
+function describeApiSignIn(scopes: readonly string[]): string {
+  const next = `<p>You sign in at ${escapeText(apiName)} next.`;
+  if (scopes.length === 0) {
+    return `${next}</p>`;
+  }
+  const items = scopes.map((scope) => `<li><code>${escapeText(scope)}</code></li>`);
+  return `${next} This server asks there for:</p>\n<ul>\n${items.join('\n')}\n</ul>`;
 }
 
 /** Creates the page that asks a user whether a client may use the API, and for the credentials if it needs any. */
 export function createConsentPage(parts: ConsentPageParts): Response {
-  const { client, handle, headers, properties, isSignInNext } = parts;
+  const { client, handle, headers, properties, apiScopes } = parts;
   const name = escapeText(client.clientName);
   const publisher =
     client.clientDomain === undefined ?
@@ -90,10 +115,10 @@ export function createConsentPage(parts: ConsentPageParts): Response {
       '<p><strong>That is a program on this computer.</strong> Go on only if you have just started to sign in from it.</p>'
     : '';
   const next =
-    isSignInNext ? `<p>You sign in at ${escapeText(apiName)} next.</p>`
+    apiScopes !== null ? describeApiSignIn(apiScopes)
     : properties.length === 0 ? ''
     : `<p>This server keeps what you type here encrypted, sends it to the ${escapeText(apiName)} API alone, and never gives it to ${name}.</p>`;
-  return createPage(
+  const page = createPage(
     `Let ${client.clientName} use the ${apiName} API?`,
     `<p>${name} asks to use the ${escapeText(apiName)} API as you. ${publisher}</p>
 <p>The access goes to <strong>${escapeText(client.redirectHost)}</strong>.</p>
@@ -108,6 +133,12 @@ ${properties.map(createField).join('\n')}
     200,
     headers,
   );
+  const policy = pageHeaders['content-security-policy'];
+  page.headers.set(
+    'content-security-policy',
+    policy.replace("form-action 'none'", `form-action ${listFormTargets(parts)}`),
+  );
+  return page;
 }
 
 /** The start of the name of each field that fills an option, so that no option can take the place of another field. */

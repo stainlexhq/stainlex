@@ -103,6 +103,11 @@ async function askForConsent(request: Request, env: Env, config: ServerConfig): 
     requireClientId(env);
   }
   const authRequest = await provider.parseAuthRequest(request);
+  if (authRequest.codeChallenge === undefined) {
+    // The provider asks it only of a client without a secret, and MCP of every one.
+    const problem = 'Use PKCE: send a code_challenge.';
+    return redirect(authorizationErrorRedirect(authRequest, 'invalid_request', problem));
+  }
   const client = await provider.describeConsent(authRequest);
   const { handle, headers } = await provider.beginConsent(authRequest);
   return createConsentPage({
@@ -110,7 +115,8 @@ async function askForConsent(request: Request, env: Env, config: ServerConfig): 
     handle,
     headers,
     properties: config.clientProperties,
-    isSignInNext: config.authorizationFlow !== null,
+    redirectUri: authRequest.redirectUri,
+    apiScopes: config.authorizationFlow?.scopes ?? null,
   });
 }
 

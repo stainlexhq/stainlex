@@ -12,6 +12,7 @@ import type { ToolKind } from '../../src/tool-selection';
 import { type CreateServer, prepareToolServer, type ToolServerOptions } from '../../src/tool-server';
 import { inputValidator } from './input-validator';
 import { createLogger } from './logger';
+import { readSignIn } from './stored-sign-in';
 import type { Env, ServerConfig, SignIn } from './types';
 
 /** The paths of the MCP server. Both speak Streamable HTTP; `/sse` is there for clients that were given that address. */
@@ -44,7 +45,11 @@ export function createMcpHandler(config: ServerConfig): Required<Pick<ExportedHa
   return {
     fetch: async (request, env, context): Promise<Response> => {
       try {
-        const signIn = context.props as SignIn;
+        const signIn = readSignIn(context.props);
+        if (signIn === undefined) {
+          await endUnknownSignIn(request, env);
+          throw new TokenRefusal();
+        }
         return await answerMessage({ request, env, signIn }, prepare);
       } catch (error) {
         if (!(error instanceof HttpRefusal)) {
@@ -67,6 +72,7 @@ function prepareWorkerServer(config: ServerConfig, logger: Logger): Promise<Crea
     // The runtime itself limits how much one instance does, and starts more of them.
     takeEndpointPlace: () => Promise.resolve(() => undefined),
     validator: inputValidator,
+    credentialPlace: 'page',
   });
 }
 
@@ -124,6 +130,15 @@ async function endUselessSignIn(
   }
   const { items } = await provider.listUserGrants(userId);
   await Promise.all(items.map(({ id }) => provider.revokeGrant(id, userId)));
+}
+
+/** Ends the sign-in of a request's token, of which this Worker cannot read what was stored. */
+async function endUnknownSignIn(request: Request, { OAUTH_PROVIDER: provider }: Env): Promise<void> {
+  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const summary = await provider.unwrapToken(token);
+  if (summary !== null) {
+    await provider.revokeGrant(summary.grantId, summary.userId);
+  }
 }
 
 /** Reads a body, up to the most it may have. */

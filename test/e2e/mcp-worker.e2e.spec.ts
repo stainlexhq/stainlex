@@ -6,6 +6,7 @@ import { UnauthorizedError } from '@modelcontextprotocol/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
+import { replaceOnce } from '../support/replace-once.mts';
 import type { ILocalWorker, IWorkerStart } from './interfaces/i-mcp-worker.js';
 import {
   buildMcpFixtureSdk,
@@ -274,6 +275,7 @@ describe.skipIf(isMcpInstallSkipped)(
         const policy = answer.headers.get('content-security-policy');
         expect(policy).toContain("default-src 'none'");
         expect(policy).toContain("frame-ancestors 'none'");
+        expect(policy).toContain("form-action 'self' https://assistant.example");
         expect(answer.headers.get('cache-control')).toBe('no-store');
       });
 
@@ -352,6 +354,69 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect(answer.status).toBe(400);
         expect(await answer.text()).toContain('x-stainless-mcp-client-envs');
+      });
+
+      it('refuses a client that leaves PKCE out, also one that has a secret', async () => {
+        const registered = await user.fetch(`${workerOrigin}/register`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            ...user.clientMetadata,
+            token_endpoint_auth_method: 'client_secret_post',
+          }),
+        });
+        const { client_id: clientId } = (await registered.json()) as { client_id: string };
+        const parameters = new URLSearchParams({
+          response_type: 'code',
+          client_id: clientId,
+          redirect_uri: clientRedirectUrl,
+          state: 'state-1',
+        });
+        const answer = await user.open(`${workerOrigin}/authorize?${parameters.toString()}`);
+
+        expect(answer.status).toBe(302);
+        const location = new URL(answer.headers.get('location') ?? '');
+        expect(location.href).toContain(`${clientRedirectUrl}?error=invalid_request`);
+        expect(location.searchParams.get('state')).toBe('state-1');
+      });
+
+      it('sends a page asked for over plain HTTP to HTTPS, and answers nothing else there', async () => {
+        const plain = workerOrigin.replace('https:', 'http:');
+        const page = await user.open(`${plain}/authorize?a=1`);
+
+        expect([page.status, page.headers.get('location')]).toEqual([
+          301,
+          `${workerOrigin}/authorize?a=1`,
+        ]);
+        expect((await user.open(`${plain}/token`, { a: '1' })).status).toBe(400);
+        // `wrangler dev` has no certificate.
+        expect((await user.open('http://localhost:8787/')).status).toBe(200);
+      });
+
+      it('says that the storage is missing', async () => {
+        await worker.dispose();
+        worker = startWorker(toWorkerDirectory('keys'), {
+          answer: () => Promise.reject(new Error('the Worker sent a request')),
+          hasStorage: false,
+        });
+        const answer = await new WorkerUser(worker).open(`${workerOrigin}/`);
+
+        expect(answer.status).toBe(500);
+        expect(await answer.text()).toContain('OAUTH_KV');
+      });
+
+      it('ends a stored sign-in whose content it cannot read, and asks for a new one', async () => {
+        await worker.dispose();
+        worker = startWorker(toWorkerDirectory('keys'), {
+          answer: () => Promise.reject(new Error('the Worker sent a request')),
+          changeScript: (script) =>
+            replaceOnce(script, 'props: { ...signedIn, userId }', 'props: { apiKey: "other" }'),
+        });
+        user = new WorkerUser(worker);
+        await expect(connect(user, signIn)).rejects.toThrow(UnauthorizedError);
+
+        expect((await send(user, toolList)).status).toBe(401);
+        expect(await readStorage(worker)).not.toContain('grant:');
       });
 
       it('says at its own address how to use it', async () => {
@@ -481,7 +546,14 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect(answer.status).toBe(200);
         expect(page).toContain('You sign in at Acme next.');
+        // What the client gets, because the provider may show no page of its own (MCP's security best practices).
+        expect(page).toContain('<li><code>read</code></li>');
+        expect(page).toContain('<li><code>write&#38;all</code></li>');
         expect(page).not.toContain('option.');
+        // The provider may send the user on to any other site before the callback.
+        expect(answer.headers.get('content-security-policy')).toContain(
+          "form-action 'self' https: https://assistant.example",
+        );
       });
 
       it('takes a code only from the browser that asked for it', async () => {
