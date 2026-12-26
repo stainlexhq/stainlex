@@ -59,6 +59,11 @@ const { nodes, owner, isInput, isVariantList = false, depth = 0 } = Astro.props;
               ))}
             </p>
           )}
+          {node.shownSchema !== undefined && (
+            <p class="limits">
+              The fields of <code>{node.shownSchema}</code> are listed above.
+            </p>
+          )}
           {node.children.length > 0 && (
             <details open={depth === 0}>
               <summary>

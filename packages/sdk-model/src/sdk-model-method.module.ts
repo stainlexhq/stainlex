@@ -56,11 +56,7 @@ export function createMethodBindingService(
       keyPathService,
       specPointerService,
     ),
-    errorResponseService: new ErrorResponseService(
-      endpointShapeService,
-      typeReferenceService,
-      specPointerService,
-    ),
+    errorResponseService: new ErrorResponseService(endpointShapeService, specPointerService),
     methodTypeNamingService: new MethodTypeNamingService(
       modelNamingService,
       specPointerService,

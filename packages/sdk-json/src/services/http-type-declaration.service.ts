@@ -14,6 +14,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import { toHttpTypeText } from '../constants/http-type-text.constant.js';
+import { toSchemaDeclarationPath } from '../constants/schema-declaration-path.constant.js';
 import type { IHttpDeclarationWalk } from '../interfaces/i-http-declaration-walk.js';
 import type { ObjectFields } from '../interfaces/i-object-fields.js';
 
@@ -28,7 +29,8 @@ import type { ObjectFields } from '../interfaces/i-object-fields.js';
  * - **Source.** The SDK model alone: there is no generated source to agree with. Fields keep its order, which is the
  *   shared field order.
  * - **Models.** A type that is a model SDKJSON holds names it and shares its children, so each model is declared once,
- *   and one that holds itself ends.
+ *   and one that holds itself ends. Any other schema that is referred to is declared once too, and names itself in
+ *   `schemaPath`, so the document grows with the spec and not with how often a schema is used (R76).
  */
 export class HttpTypeDeclarationService {
   /**
@@ -55,7 +57,7 @@ export class HttpTypeDeclarationService {
         children: [],
       },
       walk,
-      () => this.addDefinitionChildren(definition, path, walk, [name]),
+      () => this.addDefinitionChildren(definition, path, walk),
     );
   }
 
@@ -65,14 +67,12 @@ export class HttpTypeDeclarationService {
    * @param field - the field.
    * @param parentPath - the path of what holds it.
    * @param walk - the run, which receives the declaration.
-   * @param trail - the models being written out, so one that holds itself ends.
    * @returns its path.
    */
   addField(
     field: IPropertyModel | IParameterModel,
     parentPath: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[] = [],
   ): string {
     const path = `${parentPath} > (property) ${field.wireName}`;
     const typeText = toHttpTypeText(field.type);
@@ -85,10 +85,11 @@ export class HttpTypeDeclarationService {
         typeText,
         optional: !field.isRequired,
         ...toFieldDocumentation(field, sdkJsonHttpLanguage),
+        ...this.readReferenced(field, walk),
         children: [],
       },
       walk,
-      () => this.addChildren(field.type, path, walk, trail),
+      () => this.addChildren(field.type, path, walk),
     );
     return path;
   }
@@ -99,7 +100,6 @@ export class HttpTypeDeclarationService {
    * @param declaration - its path, its text and any other member of its own.
    * @param type - the type, or `null` when it has nothing below it.
    * @param walk - the run, which receives the declaration.
-   * @param trail - the models being written out.
    * @returns its path.
    */
   addType(
@@ -107,11 +107,10 @@ export class HttpTypeDeclarationService {
       Partial<ISdkJsonTypeDeclaration>,
     type: TypeReference | null,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[] = [],
   ): string {
     const { stainlessPath: path } = declaration;
     this.addDeclaration({ kind: 'HttpDeclReference', children: [], ...declaration }, walk, () =>
-      type === null ? { children: [] } : this.addChildren(type, path, walk, trail),
+      type === null ? { children: [] } : this.addChildren(type, path, walk),
     );
     return path;
   }
@@ -137,7 +136,6 @@ export class HttpTypeDeclarationService {
     type: TypeReference,
     path: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[],
   ): IDeclarationChildren {
     switch (type.kind) {
       case TypeReferenceKind.primitive:
@@ -146,40 +144,68 @@ export class HttpTypeDeclarationService {
       case TypeReferenceKind.enum:
         return this.addValues(type, path, walk);
       case TypeReferenceKind.array:
-        return this.addChildren(type.items, path, walk, trail);
+        return this.addChildren(type.items, path, walk);
       case TypeReferenceKind.object:
-        return this.addFields(type, path, walk, trail);
+        return this.addFields(type, path, walk);
       case TypeReferenceKind.union:
         return {
           children: this.addVariants(
             type.variants.map((variant) => variant.type),
             path,
             walk,
-            trail,
           ),
           childrenParentSchema: 'union',
         };
       case TypeReferenceKind.model:
-        return this.addReferenced(type.name, path, walk, trail);
+        return this.addReferenced(type.name, path, walk);
     }
   }
 
-  /** Names a model SDKJSON holds, or writes out one it does not hold, unless it is being written already. */
+  /** Names a model SDKJSON holds, or another schema that is declared once; either shares its children. */
   private addReferenced(
     name: string,
     path: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[],
   ): IDeclarationChildren {
     const modelPath = walk.modelPaths.get(name);
     if (modelPath !== undefined) {
       walk.sharedChildren.set(path, `${modelPath} > (schema)`);
       return { children: [], modelPath };
     }
+    const schemaPath = this.addSchema(name, walk);
+    if (schemaPath === null) {
+      return { children: [] };
+    }
+    walk.sharedChildren.set(path, schemaPath);
+    return { children: [], schemaPath };
+  }
+
+  /**
+   * Declares a schema that has no page of its own, once however often it is used: a model SDKJSON does not hold, or a
+   * schema only an error or an envelope reaches (R76).
+   *
+   * @returns its path, or `null` when there is no such schema.
+   */
+  private addSchema(name: string, walk: IHttpDeclarationWalk): string | null {
+    const path = toSchemaDeclarationPath(name);
+    if (walk.types.has(path)) {
+      return path;
+    }
     const definition = walk.definitions.get(name);
-    return definition === undefined || trail.includes(name)
-      ? { children: [] }
-      : this.addDefinitionChildren(definition, path, walk, [...trail, name]);
+    if (definition !== undefined) {
+      this.addModel(definition, path, walk);
+      return path;
+    }
+    const schema = walk.documentedSchemas.findSchema(name);
+    if (schema === null) {
+      return null;
+    }
+    this.addDeclaration(
+      { kind: 'HttpDeclType', stainlessPath: path, ident: name, text: name, children: [] },
+      walk,
+      () => this.addChildren(schema.type, path, walk),
+    );
+    return path;
   }
 
   /** Declares what is below a model: the model it is an alias of, the type it stands for, or its fields. */
@@ -187,15 +213,14 @@ export class HttpTypeDeclarationService {
     definition: IModelDefinition,
     path: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[],
   ): IDeclarationChildren {
     const { aliasOf, nonObjectType } = definition;
     if (aliasOf !== null) {
-      return this.addReferenced(aliasOf, path, walk, trail);
+      return this.addReferenced(aliasOf, path, walk);
     }
     return nonObjectType === null
-      ? this.addFields(definition, path, walk, trail)
-      : this.addChildren(nonObjectType, path, walk, trail);
+      ? this.addFields(definition, path, walk)
+      : this.addChildren(nonObjectType, path, walk);
   }
 
   /** Declares an object's fields, then the parts of it that are no fields; a map's are its values'. */
@@ -203,17 +228,16 @@ export class HttpTypeDeclarationService {
     object: ObjectFields,
     path: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[],
   ): IDeclarationChildren {
     const fields = this.listFields(object, walk);
     const { additionalProperties, unmergedTypes } = object;
     if (fields.length === 0 && unmergedTypes.length === 0 && additionalProperties !== null) {
-      return this.addChildren(additionalProperties, path, walk, trail);
+      return this.addChildren(additionalProperties, path, walk);
     }
     return {
       children: [
-        ...fields.map((field) => this.addField(field, path, walk, trail)),
-        ...this.addVariants(unmergedTypes, path, walk, trail),
+        ...fields.map((field) => this.addField(field, path, walk)),
+        ...this.addVariants(unmergedTypes, path, walk),
       ],
     };
   }
@@ -233,10 +257,10 @@ export class HttpTypeDeclarationService {
   ): IPropertyModel[] {
     const required = object.objectConstraints?.composedRequired ?? [];
     const inherited = object.composedModels.flatMap(({ name }) => {
-      const definition = walk.definitions.get(name);
-      return definition === undefined || composed.includes(name)
+      const part = this.findObject(name, walk);
+      return part === null || composed.includes(name)
         ? []
-        : this.listFields(definition, walk, [...composed, name]);
+        : this.listFields(part, walk, [...composed, name]);
     });
     const fields = new Map(
       [...inherited, ...object.properties].map((field) => [field.wireName, field]),
@@ -246,12 +270,36 @@ export class HttpTypeDeclarationService {
     );
   }
 
+  /** Reads what a field takes from the schema it refers to, when that has no section of its own to say it. */
+  private readReferenced(
+    { type, description }: IPropertyModel | IParameterModel,
+    walk: IHttpDeclarationWalk,
+  ): Partial<ISdkJsonTypeDeclaration> {
+    const schema =
+      type.kind === TypeReferenceKind.model ? walk.documentedSchemas.findSchema(type.name) : null;
+    return schema === null
+      ? {}
+      : {
+          nullable: type.isNullable || schema.type.isNullable,
+          docstring: description ?? schema.description ?? undefined,
+        };
+  }
+
+  /** Finds the object a composed schema is: a model, or a schema the SDK does not declare, through its aliases. */
+  private findObject(name: string, walk: IHttpDeclarationWalk): ObjectFields | null {
+    const definition = walk.definitions.get(name);
+    if (definition !== undefined) {
+      return definition;
+    }
+    const type = walk.documentedSchemas.findSchema(name)?.type;
+    return type?.kind === TypeReferenceKind.object ? type : null;
+  }
+
   /** Declares the types a value may have, each by its text and its fields. */
   private addVariants(
     types: readonly TypeReference[],
     path: string,
     walk: IHttpDeclarationWalk,
-    trail: readonly string[],
   ): string[] {
     return types.map((type, index) => {
       const text = toHttpTypeText(type);
@@ -259,7 +307,6 @@ export class HttpTypeDeclarationService {
         { stainlessPath: `${path} > (variant) ${index}`, text, typeText: text },
         type,
         walk,
-        trail,
       );
     });
   }

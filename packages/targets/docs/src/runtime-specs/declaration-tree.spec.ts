@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { IDocsDeclaration } from '../../runtime/interfaces/i-docs-sdk-json.js';
 import type { IDeclarationNode } from '../../runtime/interfaces/i-declaration-node.js';
 import { buildDeclarationNodes } from '../../runtime/lib/declaration-tree.js';
+import { printDeclarationTree } from '../../runtime/lib/markdown-tree.js';
 
 const petModel = '(resource) pets > (model) pet';
 
@@ -43,6 +44,15 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
   pet: { key: 'pet', typeText: 'PetParam', modelPath: petModel, children: ['name', 'parent'] },
   response: { typeText: 'Pet', modelPath: petModel, children: ['name', 'parent'] },
   union: { ident: 'Animal', childrenParentSchema: 'union', children: ['parent', 'owner'] },
+  problem: { typeText: 'Problem', schemaPath: '(schema) Problem', children: ['code', 'cause'] },
+  code: { ident: 'code', typeText: 'string' },
+  cause: {
+    ident: 'cause',
+    typeText: 'Problem',
+    schemaPath: '(schema) Problem',
+    children: ['code', 'cause'],
+  },
+  '(schema) Problem': { ident: 'Problem', children: ['code', 'cause'] },
   loop: { key: 'loop', typeText: 'Loop', children: ['loop', 'name'] },
 };
 
@@ -101,6 +111,21 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
       typeHref: '/api/typescript/resources/pets/#model-pet',
       children: [],
     });
+  });
+
+  it('expands a schema that is no model where it is met first, and says so after that', () => {
+    const [problem, again] = build('problem', 'problem');
+    expect(names(problem?.children ?? [])).toEqual(['code', 'cause']);
+    expect(problem?.children[1]).toMatchObject({ shownSchema: 'Problem', children: [] });
+    expect(names(again?.children ?? [])).toEqual(['code', 'cause']);
+    expect(problem?.shownSchema).toBeUndefined();
+    expect(printDeclarationTree(problem === undefined ? [] : [problem], false)).toBe(
+      [
+        '- `Problem`',
+        '  - **`code`** `string`',
+        '  - **`cause`** `Problem`: The fields of `Problem` are listed above',
+      ].join('\n'),
+    );
   });
 
   it('names a union’s variants', () => {
