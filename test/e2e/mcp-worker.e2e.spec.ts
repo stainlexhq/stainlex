@@ -2,15 +2,11 @@ import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  Client,
-  StreamableHTTPClientTransport,
-  UnauthorizedError,
-} from '@modelcontextprotocol/client';
+import { UnauthorizedError } from '@modelcontextprotocol/client';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
-import type { ILocalWorker } from './interfaces/i-mcp-worker.js';
+import type { ILocalWorker, IWorkerStart } from './interfaces/i-mcp-worker.js';
 import {
   buildMcpFixtureSdk,
   installMcpServer,
@@ -18,11 +14,17 @@ import {
   mcpSdkOutputPath,
   mcpServerPath,
 } from './mcp-server-support.js';
+import { describeApiSignInFailures } from './mcp-worker-sign-in-cases.js';
 import {
+  beginSignIn,
   buildWorker,
   clientRedirectUrl,
+  connect,
   readBundle,
+  readStorage,
+  send,
   startWorker,
+  toolList,
   workerOrigin,
   WorkerUser,
 } from './mcp-worker-support.js';
@@ -39,79 +41,39 @@ const toServerDirectory = (name: string): string =>
 const toWorkerDirectory = (name: string): string =>
   join(toServerDirectory(name), 'cloudflare-worker');
 const apiKey = 'sk-secret-of-the-user';
-const toolList = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
 const flowOption =
-  'oauth_authorization_flow: { authorization_url: "https://auth.acme.example/authorize?audience=api", token_url: https://auth.acme.example/token, scopes: [read, write] }';
+  'oauth_authorization_flow: { authorization_url: "https://auth.acme.example/authorize?audience=api", token_url: https://auth.acme.example/token, scopes: [read, write&all] }';
 const secrets = { OAUTH_CLIENT_ID: 'app 1', OAUTH_CLIENT_SECRET: 'app:secret' };
-
-/** Connects the user's client, and lets the user sign in when it has to. */
-async function connect(
-  user: WorkerUser,
-  signIn: () => Promise<URL>,
-  path = '/mcp',
-): Promise<Client> {
-  const createTransport = (): StreamableHTTPClientTransport =>
-    new StreamableHTTPClientTransport(new URL(path, workerOrigin), {
-      authProvider: user,
-      fetch: user.fetch,
-    });
-  const createClient = (): Client => new Client({ name: 'assistant', version: '1.0.0' });
-  const first = createTransport();
-  await expect(createClient().connect(first)).rejects.toThrow(UnauthorizedError);
-  await first.finishAuth((await signIn()).searchParams);
-  const client = createClient();
-  await client.connect(createTransport());
-  return client;
-}
-
-/** Sends one message with the user's token. */
-function send(user: WorkerUser, body: string, path = '/mcp', headers = {}): Promise<Response> {
-  return user.fetch(`${workerOrigin}${path}`, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${user.tokens()?.access_token ?? ''}`,
-      'content-type': 'application/json',
-      ...headers,
-    },
-    body,
-  });
-}
-
-/** Reads everything a Worker has stored, names and values. */
-async function readStorage(worker: ILocalWorker): Promise<string> {
-  const storage = await worker.getKVNamespace('OAUTH_KV');
-  const { keys } = await storage.list();
-  const values = await Promise.all(keys.map(({ name }) => storage.get(name)));
-  return JSON.stringify([keys, values]);
-}
 
 /**
  * The tests of the tools for each method (M9 task 772).
  *
- * @param start - starts the Worker, given what answers for the API, and stops it after the test.
+ * @param start - starts the Worker, and stops it after the test.
  */
-function describeEndpointTools(
-  start: (answer: (request: Request) => Promise<Response>) => ILocalWorker,
-): void {
+function describeEndpointTools(start: (options: IWorkerStart) => ILocalWorker): void {
   describe('with one tool for each method', () => {
     let user: WorkerUser;
     /** What the API was asked: the method, the address, the credential and the body. */
     const calls: string[] = [];
     let status = 200;
+    /** The statuses of the next answers, before `status`. */
+    let nextStatuses: number[] = [];
     const signIn = (): Promise<URL> => user.allow({ 'option.apiKey': apiKey });
 
     beforeEach(() => {
       calls.length = 0;
       status = 200;
-      const worker = start(async (request) => {
-        const credential = request.headers.get('authorization') ?? 'none';
-        const body = await request.text();
-        calls.push(`${request.method} ${request.url} ${credential} ${body}`.trim());
-        return new Response(JSON.stringify({ id: 'acc_1', sent: credential }), {
-          status,
-          headers: { 'content-type': 'application/json' },
-        });
+      nextStatuses = [];
+      const worker = start({
+        answer: async (request) => {
+          const credential = request.headers.get('authorization') ?? 'none';
+          const body = await request.text();
+          calls.push(`${request.method} ${request.url} ${credential} ${body}`.trim());
+          return new Response(JSON.stringify({ id: 'acc_1', sent: credential }), {
+            status: nextStatuses.shift() ?? status,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
       });
       user = new WorkerUser(worker);
     });
@@ -185,6 +147,22 @@ function describeEndpointTools(
       expect((await send(user, toolList, '/mcp?tag=none')).status).toBe(400);
     });
 
+    it('repeats no write that may have taken effect, when the API then refuses the credential', async () => {
+      const client = await connect(user, signIn);
+      // The API client sends the request again after a 500.
+      nextStatuses = [500, 401];
+      const result = await client.callTool({
+        name: 'create_accounts',
+        arguments: { name: 'Jane' },
+      });
+
+      expect(calls).toHaveLength(2);
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).toContain('Some requests of this call may have taken effect');
+      expect(user.signInCount).toBe(1);
+      await client.close();
+    });
+
     it('asks the user again when the API refuses the credential (R79)', async () => {
       const client = await connect(user, signIn);
       status = 401;
@@ -242,9 +220,9 @@ describe.skipIf(isMcpInstallSkipped)(
       const signIn = (): Promise<URL> => user.allow({ 'option.apiKey': apiKey });
 
       beforeEach(() => {
-        worker = startWorker(toWorkerDirectory('keys'), {}, () =>
-          Promise.reject(new Error('the Worker sent a request')),
-        );
+        worker = startWorker(toWorkerDirectory('keys'), {
+          answer: () => Promise.reject(new Error('the Worker sent a request')),
+        });
         user = new WorkerUser(worker);
       });
 
@@ -286,7 +264,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('shows who asks and where the access goes, and reads no name as markup', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const { page, answer } = await user.openSignIn();
 
         expect(page).toContain('Assistant &#60;b&#62;of&#60;/b&#62; Eve');
@@ -300,7 +278,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('gives nothing without a decision made on its own page', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const url = user.signInUrl ?? '';
         const { handle } = await user.openSignIn();
         const allowed = { handle, decision: 'allow', 'option.apiKey': apiKey };
@@ -318,7 +296,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('tells the client when the user does not allow it', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const { handle } = await user.openSignIn();
         const denied = await user.open(user.signInUrl ?? '', { handle, decision: 'deny' });
 
@@ -328,7 +306,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('sends a user back to no address that the client did not register', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const url = new URL(user.signInUrl ?? '');
         url.searchParams.set('redirect_uri', 'https://evil.example/');
         const answer = await user.open(url);
@@ -386,8 +364,13 @@ describe.skipIf(isMcpInstallSkipped)(
       });
     });
 
-    describeEndpointTools((answer) => {
-      worker = startWorker(toWorkerDirectory('keys'), {}, answer);
+    describeEndpointTools((options) => {
+      worker = startWorker(toWorkerDirectory('keys'), options);
+      return worker;
+    });
+
+    describeApiSignInFailures((options) => {
+      worker = startWorker(toWorkerDirectory('flow'), { bindings: secrets, ...options });
       return worker;
     });
 
@@ -423,7 +406,7 @@ describe.skipIf(isMcpInstallSkipped)(
       };
 
       const start = (bindings: Readonly<Record<string, string>> = secrets): void => {
-        worker = startWorker(toWorkerDirectory('flow'), bindings, answerAsProvider);
+        worker = startWorker(toWorkerDirectory('flow'), { bindings, answer: answerAsProvider });
         user = new WorkerUser(worker);
       };
 
@@ -467,7 +450,7 @@ describe.skipIf(isMcpInstallSkipped)(
           response_type: 'code',
           client_id: 'app 1',
           redirect_uri: `${workerOrigin}/callback`,
-          scope: 'read write',
+          scope: 'read write&all',
           code_challenge_method: 'S256',
         });
         const [request] = tokenRequests;
@@ -493,7 +476,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('asks the user first, and for no credential of the API', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const { page, answer } = await user.openSignIn();
 
         expect(answer.status).toBe(200);
@@ -507,7 +490,7 @@ describe.skipIf(isMcpInstallSkipped)(
       });
 
       it('tells the client when the user turns back at the provider', async () => {
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const state = (await user.allow({})).searchParams.get('state') ?? '';
         const back = await user.open(`${workerOrigin}/callback?error=access_denied&state=${state}`);
 
@@ -578,7 +561,7 @@ describe.skipIf(isMcpInstallSkipped)(
       it('says who has to finish the set-up, without the secrets', async () => {
         await worker.dispose();
         start({});
-        await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow();
+        await beginSignIn(user);
         const { page, answer } = await user.openSignIn();
 
         expect(answer.status).toBe(500);

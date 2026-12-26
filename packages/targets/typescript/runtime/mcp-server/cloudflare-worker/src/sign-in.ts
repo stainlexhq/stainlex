@@ -10,6 +10,7 @@ import {
   callbackPath,
   createSignInAddress,
   createVerifier,
+  logProviderFailure,
   requestToken,
 } from './api-authorization';
 import { mcpPaths } from './mcp-handler';
@@ -81,7 +82,10 @@ function answerProblem(error: unknown): Response {
     return createProblemPage(error.message, error.status);
   }
   if (error instanceof ApiTokenError) {
-    return createProblemPage(`${error.message} Start again from your assistant.`, 500);
+    return createProblemPage(
+      `${error.message} Start again from your assistant. Whoever runs this server finds the reason in its log.`,
+      500,
+    );
   }
   throw error;
 }
@@ -183,9 +187,11 @@ function toCallbackUrl(request: Request): string {
 /** Ends the sign-in at the API: gets its token, and gives the client one of this Worker. */
 async function finishFlow(request: Request, env: Env, flow: AuthorizationFlow): Promise<Response> {
   const { request: authRequest, data, headers } = await env.OAUTH_PROVIDER.finishUpstream<FlowData>(request);
-  const code = new URL(request.url).searchParams.get('code');
+  const { searchParams } = new URL(request.url);
+  const code = searchParams.get('code');
   if (code === null) {
-    return redirect(authorizationErrorRedirect(authRequest, 'access_denied'), headers);
+    const error = nameProblem(searchParams.get('error') ?? undefined);
+    return redirect(authorizationErrorRedirect(authRequest, error), headers);
   }
   const apiToken = await requestToken(flow, env, {
     grant_type: 'authorization_code',
@@ -199,6 +205,16 @@ async function finishFlow(request: Request, env: Env, flow: AuthorizationFlow): 
     { options: { [flow.option]: apiToken.accessToken }, apiToken },
     headers,
   );
+}
+
+/** Gives what the client is told when the API's authorization server sends a user back without a code. */
+function nameProblem(error?: string): 'access_denied' | 'server_error' | 'temporarily_unavailable' {
+  if (error === 'access_denied') {
+    return error;
+  }
+  logProviderFailure(null, error);
+  // Any other is a mistake in how this Worker is set up, of which neither the user nor the client can correct anything.
+  return error === 'temporarily_unavailable' ? error : 'server_error';
 }
 
 /** Sends the client a code for a token of this Worker. */

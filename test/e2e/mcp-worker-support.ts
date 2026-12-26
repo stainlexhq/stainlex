@@ -2,17 +2,22 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import type {
-  OAuthClientInformationMixed,
-  OAuthClientProvider,
-  OAuthTokens,
+import {
+  Client,
+  type OAuthClientInformationMixed,
+  type OAuthClientProvider,
+  type OAuthTokens,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
 } from '@modelcontextprotocol/client';
+import { expect } from 'vitest';
 
 import { offlineInstallEnvironment, repositoryRoot, runTool } from './e2e-support.js';
 import type {
   ILocalRuntimeModule,
   ILocalWorker,
   IWorkerModule,
+  IWorkerStart,
   IWranglerConfig,
 } from './interfaces/i-mcp-worker.js';
 
@@ -107,14 +112,18 @@ export function readBundle(workerDirectory: string): readonly IWorkerModule[] {
  * Starts the bundled Worker in Cloudflare's local runtime.
  *
  * @param workerDirectory - the Worker, once `buildWorker` has built it.
- * @param bindings - its variables and secrets.
- * @param answer - answers every request that the Worker sends out.
+ * @param start - its variables and secrets, and what answers the requests that it sends out.
  * @returns the running Worker.
  */
 export function startWorker(
   workerDirectory: string,
-  bindings: Readonly<Record<string, string>>,
-  answer: (request: Request) => Promise<Response>,
+  {
+    bindings = {},
+    answer,
+    logLines = [],
+    hasStorage = true,
+    changeScript = (script): string => script,
+  }: IWorkerStart,
 ): ILocalWorker {
   const wranglerPath = join(workerDirectory, 'node_modules/wrangler/package.json');
   const { Miniflare, convertV4MiniflareOptions } = createRequire(
@@ -124,12 +133,17 @@ export function startWorker(
     readFileSync(join(workerDirectory, 'wrangler.jsonc'), 'utf8'),
   ) as IWranglerConfig;
   const options = convertV4MiniflareOptions({
-    modules: readBundle(workerDirectory),
+    modules: readBundle(workerDirectory).map((module) =>
+      module.type === 'ESModule' ? { ...module, contents: changeScript(module.contents) } : module,
+    ),
     compatibilityDate: settings.compatibility_date,
     compatibilityFlags: settings.compatibility_flags,
-    kvNamespaces: settings.kv_namespaces.map(({ binding }) => binding),
+    kvNamespaces: hasStorage ? settings.kv_namespaces.map(({ binding }) => binding) : [],
     bindings,
     outboundService: answer,
+    handleStructuredLogs: ({ message }) => {
+      logLines.push(message);
+    },
   });
   return new Miniflare(options);
 }
@@ -229,4 +243,63 @@ export class WorkerUser implements OAuthClientProvider {
     }
     return new URL(location);
   }
+}
+
+/** The message that asks for the tools. */
+export const toolList = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+
+/** Connects the user's client, and lets the user sign in when it has to. */
+export async function connect(
+  user: WorkerUser,
+  signIn: () => Promise<URL>,
+  path = '/mcp',
+): Promise<Client> {
+  const createTransport = (): StreamableHTTPClientTransport =>
+    new StreamableHTTPClientTransport(new URL(path, workerOrigin), {
+      authProvider: user,
+      fetch: user.fetch,
+    });
+  const createClient = (): Client => new Client({ name: 'assistant', version: '1.0.0' });
+  const first = createTransport();
+  await expect(createClient().connect(first)).rejects.toThrow(UnauthorizedError);
+  await first.finishAuth((await signIn()).searchParams);
+  const client = createClient();
+  await client.connect(createTransport());
+  return client;
+}
+
+/** Sends one message with the user's token. */
+export function send(
+  user: WorkerUser,
+  body: string,
+  path = '/mcp',
+  headers = {},
+): Promise<Response> {
+  return user.fetch(`${workerOrigin}${path}`, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json, text/event-stream',
+      authorization: `Bearer ${user.tokens()?.access_token ?? ''}`,
+      'content-type': 'application/json',
+      ...headers,
+    },
+    body,
+  });
+}
+
+/** Reads everything a Worker has stored, names and values. */
+export async function readStorage(worker: ILocalWorker): Promise<string> {
+  const storage = await worker.getKVNamespace('OAUTH_KV');
+  const { keys } = await storage.list();
+  const values = await Promise.all(keys.map(({ name }) => storage.get(name)));
+  return JSON.stringify([keys, values]);
+}
+
+/**
+ * Opens the sign-in page as a client would have it opened, and goes no further.
+ *
+ * @param user - a user who has not signed in.
+ */
+export async function beginSignIn(user: WorkerUser): Promise<void> {
+  await expect(connect(user, () => Promise.reject(new Error('stop')))).rejects.toThrow('stop');
 }

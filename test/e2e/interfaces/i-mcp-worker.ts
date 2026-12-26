@@ -14,12 +14,29 @@ export interface ILocalWorkerOptions {
   readonly bindings: Readonly<Record<string, string>>;
   /** Answers every request the Worker sends out, so none leaves this machine. */
   readonly outboundService: (request: Request) => Promise<Response>;
+  /** Told each line of the Worker's log. */
+  readonly handleStructuredLogs: (line: { readonly message: string }) => void;
+}
+
+/** What one test starts a Worker with. */
+export interface IWorkerStart {
+  /** Its variables and secrets. */
+  readonly bindings?: Readonly<Record<string, string>>;
+  /** Answers every request that the Worker sends out. */
+  readonly answer: (request: Request) => Promise<Response>;
+  /** Gets each line of its log. */
+  readonly logLines?: string[];
+  /** Whether the KV namespace is bound, as it is unless the operator forgot it. */
+  readonly hasStorage?: boolean;
+  /** Changes the bundled script, to store what this Worker itself never would. */
+  readonly changeScript?: (script: string) => string;
 }
 
 /** The storage of a local Worker, as far as the suite reads it. */
 export interface ILocalKvNamespace {
   list(): Promise<{ readonly keys: ReadonlyArray<{ readonly name: string }> }>;
   get(name: string): Promise<string | null>;
+  put(name: string, value: string): Promise<void>;
 }
 
 /** A Worker that runs in Cloudflare's local runtime. */

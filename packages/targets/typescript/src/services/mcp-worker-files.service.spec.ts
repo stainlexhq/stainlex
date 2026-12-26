@@ -149,7 +149,9 @@ describe('McpWorkerFilesService (F31, D196, D197, M9 task 759)', () => {
     expect(versions.filter((version) => !/^\d+\.\d+\.\d+$/u.test(version))).toEqual([]);
     const own = Object.keys(manifest.dependencies);
     const servers = Object.keys(mcpServerDependencies.server);
-    expect([...imported].filter((name) => ![...own, ...servers].includes(name))).toEqual([]);
+    // The runtime has its own modules, such as `cloudflare:workers`.
+    const packages = [...imported].filter((name) => !name.startsWith('cloudflare:'));
+    expect(packages.filter((name) => ![...own, ...servers].includes(name))).toEqual([]);
     expect(own.filter((name) => !imported.has(name))).toEqual([]);
   });
 
