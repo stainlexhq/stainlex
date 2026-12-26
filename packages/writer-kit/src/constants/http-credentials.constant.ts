@@ -21,9 +21,9 @@ import { shellVariablePattern } from './shell-quote.constant.js';
  * @remarks
  * A variable that is not a shell variable name (`shellVariablePattern`) could run or split in a
  * reader's shell, so it leaves the snippet out with an `Unsupported/ReadmeBlockOmitted` Note naming
- * the option. An OAuth 2 scheme sends its token as a bearer scheme does (`addOAuthCredential`, ruling R84), and
- * an operation that accepts several alternatives shows the first the spec lists. Digest and a cookie key write
- * none (UNCONFIRMED: Stainless's form for them).
+ * the option. An OAuth 2 scheme sends its token as a bearer scheme does (`findAccessTokenOption` with
+ * `addBearerCredential`, ruling R84), and an operation that accepts several alternatives shows the first the spec
+ * lists. Digest and a cookie key write none (UNCONFIRMED: Stainless's form for them).
  *
  * @param model - the SDK model, whose schemes and options the alternative names.
  * @param located - the method and the resources that reach it.

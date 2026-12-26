@@ -109,7 +109,7 @@ static build the user deploys anywhere ([P8](../01-principles/principles.md)).
 **Acceptance**
 1. With networking disabled, the docs build produces a static site whose reference covers every
    configured endpoint in every enabled language and HTTP.
-2. Every page has a `.md` twin, and `llms.txt` lists every page.
+2. Every page has a `.md` twin, and `llms.txt` lists the HTTP pages and each language's overview.
 3. An endpoint with `x-stainless-examples` shows the hand-written request and response.
 4. SDKJSON regenerated from the same inputs is byte-identical ([P3](../01-principles/principles.md)).
 5. No file in the build depends on `@stainless/sdk-json` or contacts a Stainless endpoint.

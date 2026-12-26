@@ -1,6 +1,9 @@
 /** The package managers a generated SDK can use (`options.package_manager`). */
 export declare const mcpPackageManagers: readonly string[];
 
+/** The lockfile Yarn's seed installs from, relative to the repository. */
+export declare const mcpYarnLockfile: string;
+
 /** Names the caches of npm and Yarn, beside pnpm's store; none when the environment does not name the store. */
 export declare function resolvePackageCaches(
   environment: Readonly<Record<string, string | undefined>>,
