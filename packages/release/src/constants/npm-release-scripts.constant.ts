@@ -119,7 +119,7 @@ for FOLDER in "$@"; do
         # The folder the build fills: the package beside it is private.
         PUBLISH_FOLDER="${mcpServerPublishDirectory}"
       fi
-      problem "$NAME is not on npm yet, and trusted publishing is set up in the settings of a package that is. Publish it once by hand: run 'bash ./scripts/bootstrap' and 'bash ./scripts/build-all', then 'npm publish --tag latest' in $PUBLISH_FOLDER, the SDK first. Then add this repository and ${npmPublishWorkflowPath.split('/').at(-1) ?? ''} as its trusted publisher, and allow 'npm publish' there. Release within two days of that, because npm drops a trusted publisher that has not published by then."
+      problem "$NAME is not on npm yet, and trusted publishing is set up in the settings of a package that is. Publish it once by hand: run 'bash ./scripts/bootstrap' and 'bash ./scripts/build-all', then 'npm publish --tag latest --access=<public or restricted>' in $PUBLISH_FOLDER, the SDK first. Then add this repository and ${npmPublishWorkflowPath.split('/').at(-1) ?? ''} as its trusted publisher, and allow 'npm publish' there. Release within two days of that, because npm drops a trusted publisher that has not published by then."
     fi
   elif [[ -z "$MAINTAINERS" ]] || echo "$MAINTAINERS" | jq -e '.error' > /dev/null 2>&1; then
     problem "npm did not say whether $NAME exists. Run this again."

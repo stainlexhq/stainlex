@@ -256,9 +256,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
       '  go:',
       '    package_name: honcho',
       ...repoLines,
-      '  typescript:',
-      '    package_name: honcho',
-      ...repoLines,
       'resources:',
       '  cards:',
       '    methods:',
@@ -275,7 +272,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     expect(model.goTarget?.productionRepo).toBe('other-org/honcho-python-core');
     expect(model.pythonTarget?.repositorySlug).toBe('other-org/honcho-python-core');
     expect(model.goTarget?.repositorySlug).toBe('other-org/honcho-python-core');
-    expect(model.typescriptTarget?.repositorySlug).toBe('other-org/honcho-python-core');
   });
 
   it('files a bare production_repo, with its #branch, under github_org', async () => {
@@ -285,7 +281,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     expect(model.goTarget?.productionRepo).toBe('plastic-labs/honcho-python-core#next');
     expect(model.pythonTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
     expect(model.goTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
-    expect(model.typescriptTarget?.repositorySlug).toBe('plastic-labs/honcho-python-core');
   });
 
   it('derives no repository from github_org alone', async () => {
@@ -295,7 +290,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     expect(model.goTarget?.productionRepo).toBeUndefined();
     expect(model.pythonTarget?.repositorySlug).toBeNull();
     expect(model.goTarget?.repositorySlug).toBeNull();
-    expect(model.typescriptTarget?.repositorySlug).toBeNull();
   });
 
   it('treats an empty github_org as unset: a bare production_repo then names no repository (R44)', async () => {
@@ -305,7 +299,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
     expect(model.goTarget?.productionRepo).toBeUndefined();
     expect(model.pythonTarget?.repositorySlug).toBeNull();
     expect(model.goTarget?.repositorySlug).toBeNull();
-    expect(model.typescriptTarget?.repositorySlug).toBeNull();
   });
 
   it.each(['a\\b/c', "'c:/x'", '../x', 'acme/..'])(
@@ -315,7 +308,6 @@ describe('organization.github_org in the Python and Go repository (task 1374, F3
 
       expect(model.pythonTarget?.repositorySlug).toBeNull();
       expect(model.goTarget?.repositorySlug).toBeNull();
-      expect(model.typescriptTarget?.repositorySlug).toBeNull();
     },
   );
 });
@@ -403,7 +395,6 @@ describe('the TypeScript target and its MCP server options (M8 task 706)', () =>
 
     expect(model.typescriptTarget).toEqual({
       target: 'typescript',
-      repositorySlug: null,
       packageName: 'acme',
       mcpServer: defaultMcpServer,
     });
@@ -503,7 +494,6 @@ describe('the TypeScript target and its MCP server options (M8 task 706)', () =>
 
     expect(model.typescriptTarget).toEqual({
       target: 'typescript',
-      repositorySlug: null,
       packageName: 'acme',
       mcpServer: null,
     });

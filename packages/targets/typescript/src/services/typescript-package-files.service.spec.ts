@@ -220,11 +220,12 @@ describe('TypeScriptPackageFilesService', () => {
     expect(packageJson).not.toHaveProperty('optionalDependencies');
   });
 
-  // npm publishes a new package with a scope privately unless its manifest says otherwise (M9 fix round, C-1).
-  it('is published publicly', () => {
-    expect(JSON.parse(contentOf('package.json'))).toMatchObject({
-      publishConfig: { access: 'public' },
-    });
+  // A field here could open a package that is private on npm, or take the place of a user's own (R89).
+  it('leaves how and from where npm publishes it to the user and bin/publish-npm', () => {
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(packageJson).not.toHaveProperty('publishConfig');
+    expect(packageJson).not.toHaveProperty('repository');
   });
 
   it('declares exactly the devDependency versions stainlex runs the SDK with', () => {

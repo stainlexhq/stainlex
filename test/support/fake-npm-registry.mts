@@ -20,6 +20,9 @@ const paymentRequiredStatus = 402;
 /** Matches the dist-tags routes: `/-/package/<name>/dist-tags` and `.../dist-tags/<tag>`. */
 const distTagsPattern = /^\/-\/package\/(?<name>.+)\/dist-tags(?:\/(?<tag>[^/]+))?$/;
 
+/** Matches the route `npm access get status` asks: `/-/package/<name>/visibility`. */
+const visibilityPattern = /^\/-\/package\/(?<name>.+)\/visibility$/;
+
 type Packuments = Map<string, IFakeNpmPackument>;
 
 /** The kept tarballs, by their path below the origin: `<name>/-/<basename>-<version>.tgz`. */
@@ -191,6 +194,13 @@ function answerDistTags(
   return tags === undefined ? notFoundReply : toJsonReply(200, tags);
 }
 
+/** Says whether a held package is public; `404` for one the registry does not hold. */
+function answerVisibility(held: IFakeNpmPackument | undefined): IRegistryReply {
+  return held === undefined
+    ? notFoundReply
+    : toJsonReply(200, { public: held.access !== 'restricted' });
+}
+
 /**
  * Answers a `GET` outside the dist-tags routes: a kept tarball, or a packument.
  *
@@ -224,6 +234,7 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
  * - `GET /<name>` is the packument, `404` before any publish. The full and the abbreviated
  *   (`application/vnd.npm.install-v1+json`) requests get the same document, flag and `dist` included;
  * - `GET /<name>/-/<basename>-<version>.tgz` is a kept tarball, `404` for any other file;
+ * - `GET /-/package/<name>/visibility` says whether the package is public (`npm access get status`);
  * - `GET /-/package/<name>/dist-tags` lists the tags; `PUT .../dist-tags/<tag>` points one at a
  *   published version (`404` for an unpublished one).
  *
@@ -234,6 +245,10 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
   const tarballs: Tarballs = new Map();
   const registry = await startRegistryServer((method, target, body) => {
     const path = decodeURIComponent(target.split('?')[0] ?? '');
+    const visibilityRoute = visibilityPattern.exec(path)?.groups;
+    if (visibilityRoute !== undefined) {
+      return answerVisibility(packuments.get(visibilityRoute.name ?? ''));
+    }
     const tagRoute = distTagsPattern.exec(path)?.groups;
     if (tagRoute !== undefined) {
       return answerDistTags(packuments, tagRoute, method, body);

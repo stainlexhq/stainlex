@@ -7,7 +7,6 @@ import { tsconfigFileName } from '../constants/tsconfig-file-name.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
-import { buildNpmPackageFields } from './build-npm-package-fields.function.js';
 import { toJson } from './to-json.function.js';
 
 /** The ECMAScript version the pinned Stainless servers compile for (`packages/mcp-server/tsconfig.json`). */
@@ -74,7 +73,7 @@ export class McpPackageFilesService implements IMcpServerFileBuilder {
       version: initialSdkVersion,
       private: true,
       description: `The MCP server for the ${model.client.className} API`,
-      ...buildNpmPackageFields(model, mcpServerPackageDirectory),
+      license: model.client.license.name,
       type: 'commonjs',
       main: 'dist/index.js',
       types: 'dist/index.d.ts',

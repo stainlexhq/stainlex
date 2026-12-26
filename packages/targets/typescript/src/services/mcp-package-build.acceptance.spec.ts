@@ -192,7 +192,8 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     expect(JSON.parse(packAndRead('package.json'))).toEqual(staged);
   });
 
-  it('is published publicly, unless the SDK is restricted, and to the registry the SDK names', () => {
+  // `bin/publish-npm` asks npm who may see the SDK, so the package names no level of its own (R85).
+  it('names no access level unless the SDK is restricted, and goes to the registry the SDK names', () => {
     const sdkManifestPath = join(sdkPath, 'package.json');
     const sdkManifest = readFileSync(sdkManifestPath, 'utf8');
     const stage = (publishConfig: Readonly<Record<string, string>>): object => {
@@ -203,11 +204,12 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
       return readManifest(publishPath);
     };
 
-    expect(readManifest(publishPath)).toMatchObject({ publishConfig: { access: 'public' } });
+    expect(readManifest(publishPath)).not.toHaveProperty('publishConfig');
     const registry = 'https://npm.acme.example/';
     expect(stage({ access: 'restricted', registry })).toMatchObject({
       publishConfig: { access: 'restricted', registry },
     });
+    expect(stage({ access: 'public', registry })).toHaveProperty('publishConfig', { registry });
     writeFileSync(sdkManifestPath, sdkManifest);
     expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
   });

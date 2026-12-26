@@ -11,11 +11,6 @@ import type { IMcpServerModel } from './i-mcp-server-model.js';
  */
 export interface ITypeScriptTargetModel extends IConfiguredTargetModel {
   /**
-   * The repository `targets.typescript.production_repo` names, without its `#branch`: `org/repo`, or `null` when it
-   * names none, resolved as Python's and Go's are (R44, R56). npm compares it with the repository that publishes (F39).
-   */
-  repositorySlug?: string | null;
-  /**
    * The MCP server package generated under `packages/mcp-server`, from `options.mcp_server`, or
    * `null` when it is absent or `false` (F31).
    */

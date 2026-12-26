@@ -1,6 +1,4 @@
 import {
-  resolveProductionRepo,
-  resolveRepositorySlug,
   type ICodeflowConfig,
   type IMcpCodeExecPermissionsConfig,
   type IMcpDockerPublishConfig,
@@ -55,9 +53,6 @@ export class TypeScriptTargetModelService {
     return {
       target: 'typescript',
       packageName: typescript.package_name,
-      repositorySlug: resolveRepositorySlug(
-        resolveProductionRepo(typescript.production_repo, config.organization.github_org),
-      ),
       // The schema requires package_name of an enabled target, so the fallback is never read.
       mcpServer: this.buildMcpServer(
         typescript.options?.mcp_server,

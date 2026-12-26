@@ -398,10 +398,14 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       expect(run.status).toBe(1);
       expect(run.stderr).toContain('@acme/sdk-mcp is not on npm yet');
       expect(run.stderr).not.toContain('@acme/sdk is not');
-      expect(run.stderr).toContain("'npm publish --tag latest' in packages/mcp-server/publish");
+      expect(run.stderr).toContain(
+        "'npm publish --tag latest --access=<public or restricted>' in packages/mcp-server/publish",
+      );
       expect(run.stderr).toContain("allow 'npm publish'");
       expect(run.stderr).toContain('within two days');
-      expect(check({}).run.stderr).toContain("'npm publish --tag latest' in .,");
+      expect(check({}).run.stderr).toContain(
+        "'npm publish --tag latest --access=<public or restricted>' in .,",
+      );
       expect(check({ STUB_NPM_PACKAGES: both }).run.status).toBe(0);
     });
   });
