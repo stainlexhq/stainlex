@@ -6,6 +6,7 @@ import {
   type ISdkModel,
 } from '@stainlex/sdk-model';
 
+import { DependencyOutputMissingException } from '../exceptions/dependency-output-missing.exception.js';
 import { MissingOutputPathException } from '../exceptions/missing-output-path.exception.js';
 import type { IExcludedMembers } from '../interfaces/i-excluded-members.js';
 import type { ITargetModel } from '../interfaces/i-target-model.js';
@@ -60,6 +61,26 @@ export class DependencyTargetService {
         target,
       );
     }, model);
+  }
+
+  /**
+   * Refuses a run that would integrate a target without the one it is built on: the merged CLI is checked against
+   * the Go SDK of the same run.
+   *
+   * @param targets - the targets the run builds.
+   * @returns the targets.
+   * @throws DependencyOutputMissingException when one is built on a target the run leaves out.
+   */
+  requireDependencies(targets: readonly ITargetOutputPath[]): readonly ITargetOutputPath[] {
+    for (const { target } of targets) {
+      const missing = this.targetDependencies
+        .get(target)
+        ?.find((dependency) => !targets.some((built) => built.target === dependency));
+      if (missing !== undefined) {
+        throw new DependencyOutputMissingException(target, missing);
+      }
+    }
+    return targets;
   }
 
   /**

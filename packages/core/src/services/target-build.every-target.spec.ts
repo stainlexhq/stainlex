@@ -361,6 +361,49 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
     expect(cliWrite.mock.calls[0]?.[1].dependencyReleases).toEqual(new Map());
   });
 
+  it('does not build the CLI when the checks of its Go SDK fail, and says so (M10 task 835)', async () => {
+    vi.spyOn(targetCheckService, 'check').mockResolvedValue({
+      outcome: TargetCheckOutcome.failed,
+      uncheckedReason: null,
+    });
+    const cliWrite = vi.fn<ISdkTargetWriter['write']>(() => Promise.resolve([]));
+    const dependentBuildService = new TargetBuildService({
+      ...dependentBuildParts,
+      writerArtefacts: [
+        { ...stubWriter, target: 'go' },
+        { ...stubWriter, target: 'cli', write: cliWrite },
+      ].map((writer) => ({ writer, artefactsModule: null, registryPublishers: [] })),
+    });
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+
+    const { error, failedTargets, writtenTargets } = await dependentBuildService.buildTargets(
+      {
+        ...buildInputs,
+        enabledTargets: ['go', 'cli'],
+        targetOutputPaths: ['go', 'cli'].map((target) => ({
+          target,
+          outputPath: join(temporaryRoot, `failed-${target}`),
+        })),
+      },
+      collector,
+    );
+
+    expect({ error, failedTargets, writtenTargets }).toEqual({
+      error: null,
+      failedTargets: ['go', 'cli'],
+      writtenTargets: [],
+    });
+    expect(cliWrite).not.toHaveBeenCalled();
+    expect(collector.list()).toEqual([
+      expect.objectContaining({
+        code: 'Build/DependencyFailed',
+        target: 'cli',
+        message:
+          'The cli target is not built, because the go target it is built on failed its checks.',
+      }),
+    ]);
+  });
+
   it('blocks the CLI when the Go SDK it wraps is refused, and names the refusal (M10 task 812)', () => {
     const cliInspect = vi.fn<ISdkTargetWriter['inspect']>(() => ({ shapes: [], warnings: [] }));
     const goStub: ISdkTargetWriter = {

@@ -21,10 +21,12 @@ import {
   ProductionCloneService,
   UserScaffoldService,
 } from '@stainlex/repo';
+import { targetDependencies } from '@stainlex/config';
 import { ModulePathService } from '@stainlex/target-go/naming';
 
 import { gitExecutable } from './constants/git-executable.constant.js';
 import type { IIntegrationWiring } from './interfaces/i-integration-wiring.js';
+import { DependencyTargetService } from './services/dependency-target.service.js';
 import { DependencyReleaseService } from './services/dependency-release.service.js';
 import { EnvService } from './services/env.service.js';
 import { IntegratedTreeCheckService } from './services/integrated-tree-check.service.js';
@@ -76,6 +78,7 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       goModuleFilesService: new GoModuleFilesService(),
       releaseManifestService: new ReleaseManifestService(new ReleaseJsonService()),
     }),
+    dependencyTargetService: new DependencyTargetService(targetDependencies),
     targetBuildService: wiring.targetBuildService,
     productionCloneService: new ProductionCloneService(
       gitRepositoryService,

@@ -29,6 +29,7 @@ import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js'
 import type { IUnwritableShapeReport } from '../interfaces/i-unwritable-shape-report.js';
 import type { IWrittenTarget } from '../interfaces/i-written-target.js';
 import { addToShapeReport } from './add-to-shape-report.function.js';
+import { reportFailedDependency } from './failed-dependency.function.js';
 import { reportBlockedDependency } from './blocked-dependency.function.js';
 import { buildArtefactFiles } from './target-artefact-files.function.js';
 import { ScaffoldReportService } from './scaffold-report.service.js';
@@ -263,7 +264,12 @@ export class TargetBuildService {
         resolveTargetModel: (target) => this.resolveTargetModel(target, inputs),
       });
       for (const { writer } of this.listEnabledTargets(inputs)) {
-        const selected = selectedTargets.find((candidate) => candidate.writer === writer);
+        // A blocked target is not among the selected ones, and its refusal is reported already.
+        const selected = selectedTargets.find(
+          (candidate) =>
+            candidate.writer === writer &&
+            !reportFailedDependency(writer.target, failedTargets, collector),
+        );
         const writtenTarget = selected
           ? await this.buildTarget(
               selected,

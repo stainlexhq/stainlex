@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   DiagnosticCollector,
@@ -20,6 +21,7 @@ import {
 } from '@stainlex/writer-kit';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildFixtureModel } from '../../../targets/python/test/fixture-model.js';
 import { externalToolchains } from '../constants/external-toolchains.constant.js';
 import { notTypeCheckedOutcome } from '../constants/integrated-tree-check-commands.constant.js';
 import {
@@ -45,6 +47,9 @@ import { ToolchainService } from './toolchain.service.js';
 class ScriptedChildProcessService extends ChildProcessService {
   readonly requests: IChildProcessRequest[] = [];
 
+  /** The text of the `go.work` each child ran in, which is gone once the check ends. */
+  readonly workspaces: string[] = [];
+
   /** The ending every child gets. */
   ending: Partial<IChildProcessOutcome> = {};
 
@@ -54,6 +59,10 @@ class ScriptedChildProcessService extends ChildProcessService {
 
   override run(request: IChildProcessRequest): Promise<IChildProcessOutcome> {
     this.requests.push(request);
+    const { GOWORK: workspacePath = '' } = request.environment;
+    if (existsSync(workspacePath)) {
+      this.workspaces.push(readFileSync(workspacePath, 'utf8'));
+    }
     return Promise.resolve({
       exitCode: 0,
       signal: null,
@@ -108,6 +117,11 @@ const pyrightNotFound: Pick<PythonCheckEnvironmentService, 'ensurePyright'> = {
 
 /** The real writers, as `build` registers them: TypeScript, Python and Go. */
 const { writers } = createTargetModules(new ModelNamingService());
+
+/** A spec and config with a CLI target. */
+const cliFixtureDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/cli-commands', import.meta.url),
+);
 
 /** The acme SDK model, which the TypeScript writer's check-only configs are built from. */
 let model: ISdkModel;
@@ -171,6 +185,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       errors: [],
       unresolvedModuleErrors: [],
       isUnresolvedImportCascading: false,
+      isCheckedAgainstDependency: false,
       treeModuleNames: [],
     });
     const [request] = children.requests;
@@ -185,6 +200,37 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       GOOS: 'linux',
       GOARCH: 'amd64',
       GOPROXY: 'off',
+    });
+  });
+
+  it('vets a CLI in its tree, in the workspace that gives it the Go SDK of the same run (M10 task 835)', async () => {
+    const cliModel = await buildFixtureModel(cliFixtureDirectory, ['go', 'cli']);
+    const goSdkPath = join(treeDirectory, 'go-sdk');
+    children.ending = {
+      exitCode: 1,
+      output: 'pkg/cmd/custom.go:12:3: client.Accounts.Get undefined\n',
+    };
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const resolveGoSdk = (dependency: string): string =>
+      dependency === 'go' ? goSdkPath : 'no other target';
+
+    const outcome = await createService(toolchainWithout())
+      .bindModel(cliModel, false, collector, resolveGoSdk)
+      .check({ target: 'cli', treeDirectory });
+
+    const [request] = children.requests;
+    expect(request).toMatchObject({ args: ['vet', './...'], cwd: treeDirectory });
+    const workspacePath = request?.environment.GOWORK ?? '';
+    expect(basename(workspacePath)).toBe('go.work');
+    expect(children.workspaces).toEqual([expect.stringContaining(JSON.stringify(goSdkPath))]);
+    // The scratch folder is gone, and the errors are read as the tree's own.
+    expect(existsSync(workspacePath)).toBe(false);
+    expect(outcome).toMatchObject({
+      isPassed: false,
+      command: 'go vet ./...',
+      flaggedPaths: ['pkg/cmd/custom.go'],
+      errors: ['pkg/cmd/custom.go: client.Accounts.Get undefined'],
+      isCheckedAgainstDependency: true,
     });
   });
 
@@ -536,6 +582,7 @@ describe('IntegratedTreeCheckService (task 570-V)', () => {
       errors: ['client.go: undefined: listAccounts'],
       unresolvedModuleErrors: [],
       isUnresolvedImportCascading: false,
+      isCheckedAgainstDependency: false,
       treeModuleNames: [],
     });
     children.ending = { exitCode: null, timedOut: true };

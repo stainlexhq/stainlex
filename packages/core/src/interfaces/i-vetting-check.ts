@@ -11,4 +11,6 @@ export interface IVettingCheck {
   readonly command: IToolCommand;
   /** The pinned pyright and the interpreter, for a `pyright` command; absent for any other. */
   readonly checkEnvironment?: ICheckEnvironment;
+  /** Whether it runs in the tree; a writer's lint step runs beside its check-only configs instead. */
+  readonly isRunInTree: boolean;
 }
