@@ -1,8 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv-provider.js';
+import type { jsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/types.js';
 
 import { ApiClientError, type ApiClientSource } from './api-client';
 import { requestLimitSeconds, runLimitSeconds } from './code-limits';
@@ -12,14 +9,11 @@ import { ArgumentError, toCallArguments } from './endpoint-arguments';
 import { endpointLimits } from './endpoint-limits';
 import { CallProblem, guardClient, type RequestGuard, type SendingClient } from './endpoint-request-guard';
 import { toEndpointError, toEndpointResult } from './endpoint-tool-result';
-import { completeSchemas, type EndpointTool, type EndpointToolFile } from './endpoint-tools';
+import type { EndpointTool } from './endpoint-tools';
 import { type McpTool, toErrorResult } from './mcp-tool';
 import { mcpMethods } from './methods';
 import { type CallPolicy, isCallable } from './methods-resolver';
 import { SecretMask } from './secret-mask';
-
-/** Where the build puts the list of tools; `tsc` does not copy it to `dist`. */
-const toolFile = join(__dirname, '..', 'src', 'endpoint-tools.json');
 
 const methodsByName = new Map(mcpMethods.map((method) => [method.name, method]));
 
@@ -31,11 +25,6 @@ type InputCheck = (input: ToolInput) => string | undefined;
 
 /** The checks made so far. Each is made at the first call of its tool and serves every connection. */
 const checks = new WeakMap<EndpointTool, InputCheck>();
-
-/** Reads the tools, one for each method the server was generated with. */
-export async function loadEndpointTools(): Promise<readonly EndpointTool[]> {
-  return completeSchemas(JSON.parse(await readFile(toolFile, 'utf8')) as EndpointToolFile);
-}
 
 /** Keeps the tools whose method the policy can let run. */
 export function selectRunnableTools(
@@ -56,18 +45,22 @@ interface GuardedClient {
   guard: RequestGuard;
 }
 
-/**
- * Creates the tools of one connection.
- *
- * @param policy judges every request, as it is sent. It is the one the code tool of the connection has.
- * @param clientSource gives the API client, on the first call that needs it.
- * @param takePlace waits until one more call may run.
- */
+/** What the tools of one connection work with. */
+export interface EndpointToolParts {
+  /** Judges every request, as it is sent. It is the one the code tool of the connection has. */
+  policy: CallPolicy;
+  /** Gives the API client, on the first call that needs it. */
+  clientSource: ApiClientSource;
+  /** Waits until one more call may run. */
+  takePlace: TakePlace;
+  /** Reads the schemas that inputs are checked against. */
+  validator: jsonSchemaValidator;
+}
+
+/** Creates the tools of one connection. */
 export function createEndpointTools(
   tools: readonly EndpointTool[],
-  policy: CallPolicy,
-  clientSource: ApiClientSource,
-  takePlace: TakePlace,
+  { policy, clientSource, takePlace, validator }: EndpointToolParts,
 ): McpTool[] {
   let guarded: GuardedClient | undefined;
   const getClient = (): GuardedClient => (guarded ??= createGuardedClient(policy, clientSource));
@@ -78,7 +71,7 @@ export function createEndpointTools(
       inputSchema: tool.inputSchema,
       annotations: tool.annotations,
     },
-    call: (input, signal) => callTool(tool, input, signal, { getClient, takePlace }),
+    call: (input, signal) => callTool(tool, input, signal, { getClient, takePlace, validator }),
   }));
 }
 
@@ -107,6 +100,7 @@ function createGuardedClient(policy: CallPolicy, clientSource: ApiClientSource):
 interface CallParts {
   getClient: () => GuardedClient;
   takePlace: TakePlace;
+  validator: jsonSchemaValidator;
 }
 
 /** Calls the method of a tool, once its input is known to fit and there is a place for it. */
@@ -114,9 +108,9 @@ async function callTool(
   tool: EndpointTool,
   input: ToolInput,
   signal: AbortSignal,
-  { getClient, takePlace }: CallParts,
+  { getClient, takePlace, validator }: CallParts,
 ): Promise<CallToolResult> {
-  const problem = checkInput(tool, input);
+  const problem = checkInput(tool, input, validator);
   if (problem !== undefined) {
     return toErrorResult(
       `The arguments do not fit this tool, so nothing was sent: ${problem.slice(0, endpointLimits.problemCharacters)}`,
@@ -175,14 +169,18 @@ function invoke(client: object, method: string, callArguments: readonly unknown[
 }
 
 /** Checks an input against the schema the client was shown. */
-function checkInput(tool: EndpointTool, input: ToolInput): string | undefined {
-  const check = checks.get(tool) ?? createCheck(tool);
+function checkInput(
+  tool: EndpointTool,
+  input: ToolInput,
+  validator: jsonSchemaValidator,
+): string | undefined {
+  const check = checks.get(tool) ?? createCheck(tool, validator);
   checks.set(tool, check);
   return check(input);
 }
 
-function createCheck({ inputSchema }: EndpointTool): InputCheck {
-  const validate = new AjvJsonSchemaValidator().getValidator(inputSchema);
+function createCheck({ inputSchema }: EndpointTool, validator: jsonSchemaValidator): InputCheck {
+  const validate = validator.getValidator(inputSchema);
   const known = new Set(Object.keys(inputSchema['properties'] ?? {}));
   const isClosed = inputSchema['additionalProperties'] === false;
   return (input) => {

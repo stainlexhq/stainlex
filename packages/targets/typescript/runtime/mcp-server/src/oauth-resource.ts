@@ -22,7 +22,7 @@ export const noBearerMessage =
 
 /** Said at the start of a server whose callers sign in elsewhere: it cannot check whom a token was issued for. */
 export const passedTokenNotice =
-  "A caller's token is passed on to the API, which must check it, because this server does not. The Cloudflare Worker generated with oauth_authorization_flow issues tokens of its own instead.";
+  "A caller's token is passed on to the API, which must check it, because this server does not. The Cloudflare Worker that generate_cloudflare_worker adds to it issues tokens of its own instead.";
 
 const wellKnownPath = '/.well-known/oauth-protected-resource';
 

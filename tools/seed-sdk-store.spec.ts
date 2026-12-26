@@ -67,6 +67,17 @@ describe('planSeed', () => {
     expect(plan.mcpServerInstallCommand.cwd).toBe(plan.mcpServerPath);
     expect(plan.mcpServerPath).toBe(join(scratchRoot, 'acme-mcp-server'));
   });
+
+  it("installs the packages of the server's Worker, and runs none of their install scripts", () => {
+    expect(JSON.parse(plan.mcpWorkerPackageJson)).toMatchObject({
+      dependencies: mcpServerDependencies.worker,
+      devDependencies: mcpServerDependencies.workerDevelopment,
+    });
+    expect(plan.mcpWorkerInstallCommand).toMatchObject({
+      args: expect.arrayContaining(['--frozen-lockfile', '--ignore-scripts']) as string[],
+      cwd: join(scratchRoot, 'acme-mcp-worker'),
+    });
+  });
 });
 
 describe('mcpServerDependencies', () => {
@@ -78,17 +89,20 @@ describe('mcpServerDependencies', () => {
     expect(workflow).toContain(`'${constantPath}'`);
   });
 
-  it('commits a seed lockfile whose specifiers are the rendered manifest', () => {
-    const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
-    const manifest = JSON.parse(plan.mcpServerPackageJson) as IPackageManifest;
-    const lockfile = parse(readFileSync(plan.mcpServerLockfile, 'utf8')) as IPnpmLockfile;
-    const { dependencies, devDependencies } = lockfile.importers['.'] ?? { dependencies: {} };
-    const specifiersOf = (group: Readonly<Record<string, IPnpmLockedDependency>> = {}): object =>
-      Object.fromEntries(Object.entries(group).map(([name, { specifier }]) => [name, specifier]));
+  it.each(['mcpServer', 'mcpWorker'] as const)(
+    'commits a seed lockfile whose specifiers are the rendered manifest: %s',
+    (name) => {
+      const plan = planSeed(repositoryRoot, join(repositoryRoot, '..', 'scratch-seed'));
+      const manifest = JSON.parse(plan[`${name}PackageJson`]) as IPackageManifest;
+      const lockfile = parse(readFileSync(plan[`${name}Lockfile`], 'utf8')) as IPnpmLockfile;
+      const { dependencies, devDependencies } = lockfile.importers['.'] ?? { dependencies: {} };
+      const specifiersOf = (group: Readonly<Record<string, IPnpmLockedDependency>> = {}): object =>
+        Object.fromEntries(Object.entries(group).map(([name, { specifier }]) => [name, specifier]));
 
-    expect(specifiersOf(dependencies)).toEqual(manifest.dependencies);
-    expect(specifiersOf(devDependencies)).toEqual(manifest.devDependencies);
-  });
+      expect(specifiersOf(dependencies)).toEqual(manifest.dependencies);
+      expect(specifiersOf(devDependencies)).toEqual(manifest.devDependencies);
+    },
+  );
 
   it('pins the v1 MCP SDK as a caret range and drops the Deno worker library', () => {
     expect(mcpServerDependencies.server['@modelcontextprotocol/sdk']).toBe('^1.32.3');
