@@ -297,3 +297,6 @@ under such a config ([F4](f04-diagnostics.md), dated note).
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): Python and Go take `readme_title` (task 1328), the Python target writes its repository files (1349) and the Go target its (1340), a README example never calls a method its target leaves out (1367), and repository links come from the one resolved production repository the SDK model carries (1377, R56). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-26 (R-I).** `ReadmeExample/MissingParam` covers the required fields of the declared models a body composes. A
+declared `oneOf` among them asks for the fields of the variant the example comes closest to.
