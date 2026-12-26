@@ -35,6 +35,7 @@ import { MigrationRewriteService } from './services/migration-rewrite.service.js
 import { MintlifyConfigImporter } from './services/mintlify.config-importer.js';
 import { MintlifyConfigReaderService } from './services/mintlify-config-reader.service.js';
 import { MintlifyOpenapiSectionService } from './services/mintlify-openapi-section.service.js';
+import { NewTargetSetupService } from './services/new-target-setup.service.js';
 import { OverlayTransformService } from './services/overlay-transform.service.js';
 import { RootMergeTransformService } from './services/root-merge-transform.service.js';
 import { SpeakeasyFindingService } from './services/speakeasy-finding.service.js';
@@ -111,6 +112,7 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
     ),
     specCodeSamplesService: new SpecCodeSamplesService(new YamlEditService()),
     importTargetCompletionService,
+    newTargetSetupService: new NewTargetSetupService(yamlSourceService, new YamlEditService()),
     yamlSourceService,
   };
 }
@@ -149,6 +151,7 @@ export function createConfigImporters(
   );
   const yamlEditService = new YamlEditService();
   const stainlessFileScanService = new StainlessFileScanService();
+  const newTargetSetupService = new NewTargetSetupService(parts.yamlSourceService, yamlEditService);
   return [
     new StainlessConfigImporter({
       stainlessFileScanService,
@@ -159,8 +162,10 @@ export function createConfigImporters(
       stainlessConfigDerivationService: new StainlessConfigDerivationService(
         new MigrationRewriteService(yamlEditService),
         stainlessFileScanService,
+        newTargetSetupService,
       ),
-      stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(),
+      newTargetSetupService,
+      stainlessWorkspaceRewriteService: new StainlessWorkspaceRewriteService(newTargetSetupService),
       stainlessImportChecklistService: new StainlessImportChecklistService(
         parts.gitRepositoryService,
       ),

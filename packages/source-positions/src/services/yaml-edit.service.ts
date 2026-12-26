@@ -64,6 +64,24 @@ export class YamlEditService {
   }
 
   /**
+   * Adds a key that holds a plain scalar to a mapping, after its siblings, by inserting text: every
+   * byte it does not add stays as the file had it, where `setIn` prints the document back.
+   *
+   * @param text - the YAML document.
+   * @param segments - the key, from the root.
+   * @param value - the scalar, written as it is.
+   * @returns the edited document. A key already there, or one whose parent is absent, is set as `setIn`
+   *   sets it.
+   */
+  insertIn(text: string, segments: readonly string[], value: boolean | number): string {
+    const document = this.parse(text);
+    const parent = document.getIn(segments.slice(0, -1), true);
+    return isMap(parent) && !document.hasIn(segments)
+      ? this.insertPair(text, parent, `${segments.at(-1) ?? ''}: ${String(value)}`)
+      : this.setIn(text, segments, value);
+  }
+
+  /**
    * Deletes a key and its value.
    *
    * @param text - the YAML document.

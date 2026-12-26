@@ -26,4 +26,9 @@ export interface IImportPlan {
    * finds none by itself; absent or empty when it does.
    */
   unnamedConfigPaths?: readonly string[];
+  /**
+   * Whether a Stainless import sets `skip: true` on a CLI that cannot be built (R92), so the source's own
+   * config does not lint as the imported one does; absent for any other source.
+   */
+  isCliSkipped?: boolean;
 }

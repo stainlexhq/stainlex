@@ -15,7 +15,7 @@ import type { ISdkNameRules } from '../interfaces/i-sdk-name-rules.js';
 import { reportImportFinding, reportMissingValue } from './import-finding.js';
 
 const completionReason =
-  'stainlex writes this target only with the key set (F22 and F23 package names, F35 CLI dependency, F10 environments)';
+  'stainlex writes this target only with the key set (F22 and F23 package names, F10 environments)';
 /** The parts of a repository or module name that say it is a Go SDK, not what it is called. */
 const goNameAffixes = /^go-|(?:-go|-golang|-sdk)+$/g;
 /** The version folder that ends a Go module path, such as `/v2`. */
@@ -40,8 +40,8 @@ const exampleServerUrl = 'https://api.example.com';
  *   needs and the config builds at once.
  * - A guess is `Import/Guessed` (Note): the Python import name from the distribution name, the Go
  *   package from the module path or repository, else from the organization.
- * - `Import/MissingValue` (Error): a Go module path, a Go target for the CLI, and a server URL. Each
- *   is the user's decision, or a fact the source and the spec do not hold.
+ * - `Import/MissingValue` (Error): a Go module path and a server URL. Each is the user's decision, or a
+ *   fact the source and the spec do not hold. A CLI with no Go SDK is `NewTargetSetupService`'s.
  */
 export class ImportTargetCompletionService {
   /**
@@ -94,7 +94,6 @@ export class ImportTargetCompletionService {
     const targets = this.readObject(config, 'targets');
     const guesses = this.guessNames(config, collector);
     this.checkGoModule(targets, collector);
-    this.checkCliDependency(targets, collector);
     this.checkEnvironment(config, targets, collector);
     return this.writeGuesses(configText, guesses);
   }
@@ -277,18 +276,6 @@ export class ImportTargetCompletionService {
       reportMissingValue(collector, {
         message: 'The Go target has no module path, and neither the source nor the spec names one',
         fix: `Set targets.go.production_repo (\`owner/repo\`) in ${stainlexConfigFileName}.`,
-        reason: completionReason,
-      });
-    }
-  }
-
-  /** The CLI is written over the Go SDK, so it needs that target. */
-  private checkCliDependency(targets: IJsonObject, collector: DiagnosticCollector): void {
-    if (targets.cli !== undefined && targets.go === undefined) {
-      reportMissingValue(collector, {
-        message:
-          'targets.cli needs targets.go, because the stainlex CLI is written over the Go SDK, and the source has no Go SDK',
-        fix: `Add targets.go with a package_name and a production_repo to ${stainlexConfigFileName}, or remove targets.cli.`,
         reason: completionReason,
       });
     }
