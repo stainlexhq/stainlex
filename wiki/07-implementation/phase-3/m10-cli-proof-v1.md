@@ -1,7 +1,7 @@
 ---
 title: The M10 CLI target proof (v1)
 version: 1
-status: draft 2026-12-26, not complete; section 3 lists what has not been run
+status: draft 2026-12-26, sign-off pending
 milestone: M10
 ---
 
@@ -10,12 +10,20 @@ milestone: M10
 This page says what proves each acceptance criterion of [F30](../../02-spec/f30-cli-target.md), the generated command-line
 tool, and what is not proven yet. The criteria are the ones on that page, with its dated notes.
 
-**The runs.** Windows 11, 2026-12-26, commit `16405a943`, with the seeded Go module cache and no network for Go.
+**The runs,** all on 2026-12-26:
+- **CI:** run 51968970419 on commit `fa71eac99`, Ubuntu, Go modules from the seeded cache. Every spec named
+  below passed there. Three jobs, `E2E go-checks` among them, ended red on other specs: two lists of conformance fixtures,
+  corrected on the integration branch since, and seven tests of TypeScript packages, where a package was missing from the
+  seeded pnpm store.
+- **Windows 11:** the same commit, or the one named in the row.
+
 "Acceptance spec" is `test/e2e/m10-f30-acceptance.e2e.spec.ts`. "Custom-code spec" is
-`test/e2e/m10-cli-custom-code.e2e.spec.ts`. One run of both ended with 19 passed, 1 failed and 2 skipped, which are
-criterion 3's cases for the other surface. The failure is criterion 3 on v1, below.
+`test/e2e/m10-cli-custom-code.e2e.spec.ts`.
 
 ## 1. Acceptance
+
+The acceptance spec passed in the CI job `E2E go-checks`: 12 passed and 2 skipped, which are criterion 3's cases for the other
+surface. On Windows it ran on `16405a943`, where every case passed but the v1 case of criterion 3, since corrected.
 
 | # | Criterion | Test in the acceptance spec | Go v1 | Go v2 |
 |---|---|---|---|---|
@@ -26,30 +34,47 @@ criterion 3's cases for the other surface. The failure is criterion 3 on v1, bel
 | 5 | Completion scripts and the man page are the same in two runs | `f30-acceptance-5`: two builds in two folders | pass | pass |
 | - | An API error prints the method, the URL and the status | `prints method, URL and status for an API error` | pass | pass |
 
-**Criterion 3 on v1.** The v1 Go SDK refuses a multipart upload, so the CLI on it has no such command. The case that says
-so failed: it expected exit code 3 and got 1. The test was changed after the run, and was not run again.
+**Criterion 3 on v1.** The v1 Go SDK refuses a multipart upload, so the CLI on it has no such command. A test shows what the
+user gets instead: exit code 3, and an error that names the unknown command.
 
 ## 2. What else is proven
 
-| Statement | Test | Result |
+| Statement | Test | Run |
 |---|---|---|
-| Help, the man page and completion mark required flags and list allowed values (R82) | `cli-resource-file.process.spec.ts`, `marks required flags and lists allowed values`, and the Go tests of the runtime | pass, v1 and v2 |
-| Custom CLI code can call a method the customer added to the Go SDK (R82) | Custom-code spec, `checks custom code against the methods the customer added to their Go SDK` | pass |
-| A CLI still integrates while the Go SDK waits for a conflict review | Custom-code spec, `brings a new method to the CLI while the Go SDK waits for its conflict review` | pass |
-| A customer's change in a runtime file survives, and a conflict is never dropped | Custom-code spec, `keeps a vendor auth hunk` and `reports a hunk that conflicts` | pass |
-| The commands of the generated README work | `cli-readme.process.spec.ts` | pass |
-| The CLI calls only names the Go SDK has | `cli-resource-file.process.spec.ts`, `compiles against the v1 and the v2 Go SDK of one spec` | pass |
+| No conformance scenario fails on the CLI, on either surface (task 826) | `cli-conformance.e2e.spec.ts`: 142 scenarios. Not applicable, each with a reason: 16 on v1 and 17 on v2. Not run, because the Go SDK refuses the fixture: 61 on v1 and 46 on v2 | CI, `E2E cli-conformance` |
+| The CLIs of three real specs build, pass `go vet` and their own tests, and hold no hosted name (tasks 824, 825) | `m10-cli-fixtures.e2e.spec.ts` | CI, `E2E go-checks` |
+| Custom CLI code can call a method the customer added to the Go SDK (R82) | Custom-code spec, `checks custom code against the methods the customer added to their Go SDK` | CI, `E2E go-checks`; Windows, `16405a943` |
+| A CLI still integrates while the Go SDK waits for a conflict review | Custom-code spec, `brings a new method to the CLI while the Go SDK waits for its conflict review` | The same |
+| A customer's change in a runtime file survives, and a conflict is never dropped (task 835) | Custom-code spec, `keeps a vendor auth hunk` and `reports a hunk that conflicts` | The same |
+| Help, the man page and completion mark required flags and list allowed values (R82) | `cli-resource-file.process.spec.ts`, `marks required flags and lists allowed values` | CI, `Build and unit` |
+| The CLI's files, flags, release keys, workflows and scripts match the pinned Stainless CLIs, with each difference explained (task 828) | `test/parity/m10-cli-structure.parity.spec.ts` | CI, `Parity` |
+| An SDK without a CLI does not change by a byte | `tools/hash-build-output.mjs`, without the Postman collections, on `2c26b2224` (without this milestone's last tasks) and on `fa71eac99`: the same bytes for all 55 fixtures. The 56th is the CLI's own, which only the second has | Windows |
+| The commands of [the user page](../../../docs/targets/cli.md) work, from `init` to a call, with a mock of the API | A script that types steps 1 to 4 of the page as they stand, and the piped example | Windows |
+
+**Each test can fail.** The code was broken on purpose, one place at a time, and the test named failed each time (Windows,
+`fc7ebac4d` and `fa71eac99`):
+
+| Review focus | What was broken | What failed |
+|---|---|---|
+| 1. The CLI calls a name the SDK does not have | The method name in a handler | `compiles against the v1 and the v2 Go SDK of one spec`: the CLI does not compile |
+| 2. A flag goes to the wrong location | Query parameters go to the body | `routes path, query, header and body flags to their locations` |
+| 3. Standard input and flags merge wrongly | Piped data overwrites a flag | `TestLetsAFlagWinOverTheSameStdinKey` |
+| 4. The explorer opens off a terminal | The check for a terminal | `TestPrintsPlainJSONWhenStdoutIsNotATerminal` |
+| 5. The CLI keeps a method the SDK skipped | The skips are not passed on | `leaves out the CLI command of a method the Go SDK skipped` |
+| 6. Man pages or completions drift | The process number goes into the compressed page | `writes byte-identical man pages and completions twice` |
+| 7. A hosted name leaks | One is added to a written CLI | `check-no-hosted-stainless.mjs --sdk-output` exits 1 |
+| 8. Flags leave the shared order | The order is reversed | `orders flags as the shared property order` |
+| 9. A refusal has no matrix row | A row is deleted | `generate-support-matrix.mjs --check` exits 1 |
+
+The tests of R82 were checked in the same way: without the marks and values in help, the values in completion, the fields of an object,
+the values read from the spec, the customer's Go SDK, or the fallback during a review, a test fails each time.
 
 ## 3. Not proven
 
 | What | Why |
 |---|---|
-| Every conformance scenario, on this commit (task 826) | Not run here. The report of the branch that wrote `cli-conformance.e2e.spec.ts` has no failing scenario, but the CLI changed since |
-| An SDK without a CLI does not change by a byte | The manifests before and after were not compared |
-| The CLI in the determinism manifest | The fixture is in the list, and the tool passes with a stand-in; no real manifest was written |
-| The three real specs (tasks 824, 825) with the target shipped | They passed with the preview switch, before it was deleted |
-| The commands of [the user page](../../../docs/targets/cli.md), from the build on | In the one run, the mock server did not start on a busy machine. `init`, `lint`, `build --skip-tests` and `diff` ran |
-| That the review-focus tests fail without their fix | The tests exist; none was broken on purpose for this page |
-| The structure against the pinned Stainless CLIs (task 828) | Another lane's work, `test/parity/m10-cli-structure.parity.spec.ts`; not run or read here |
-| Linux, macOS, the release workflows on GitHub, and GoReleaser on a real tag | Not run |
+| The rest of the user page: files, formats, the explorer, colors, Tab in a shell, `--debug` | Checked by the generated CLI's own tests in part, and by hand in task 830. Not typed again on this commit |
+| macOS | No run |
+| The release workflows on GitHub, the package files and the signing | GoReleaser accepts the written config; no release was made |
+| `stainlex adopt` on a CLI repository | It refuses one, as read in the code. Not run |
 | `$client` commands (U-1) and streaming output (U-3) as Stainless writes them | UNCONFIRMED: no published CLI we have checked has one |
