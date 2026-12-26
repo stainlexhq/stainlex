@@ -173,6 +173,8 @@ export interface IDocsDeclaration {
   readonly docstring?: string;
   /** What the spec limits it to, for example `minimum`, and its `default`. */
   readonly constraints?: Readonly<Record<string, string | number | boolean>>;
+  /** Its default as JSON, when that is a string. */
+  readonly defaultJson?: string;
   /** The paths of its fields, variants or values. */
   readonly children?: readonly string[];
   /** `enum` when the children are values, `union` when they are variants; absent for fields. */
@@ -181,12 +183,14 @@ export interface IDocsDeclaration {
   readonly modelPath?: string;
   /** The path of the schema it is typed by, when that is no model. */
   readonly schemaPath?: string;
-  /** The media type a request body or a response is sent as. */
+  /** The media type a request body, a response or a parameter's value is sent as. */
   readonly mediaType?: string;
   /** Whether only the server sets it. */
   readonly readOnly?: boolean;
   /** Whether only a caller sends it. */
   readonly writeOnly?: boolean;
+  /** How a parameter's list or object is written into the request, when not in OpenAPI's default way. */
+  readonly parameterStyle?: string;
   /** The status of a response. */
   readonly status?: string;
 }

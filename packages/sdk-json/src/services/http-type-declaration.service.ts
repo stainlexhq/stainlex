@@ -73,12 +73,14 @@ export class HttpTypeDeclarationService {
    * @param field - the field.
    * @param parentPath - the path of what holds it.
    * @param walk - the run, which receives the declaration.
+   * @param about - what else is known of it, such as how a parameter is written.
    * @returns its path.
    */
   addField(
     field: IPropertyModel | IParameterModel,
     parentPath: string,
     walk: IHttpDeclarationWalk,
+    about: Partial<ISdkJsonTypeDeclaration> = {},
   ): string {
     const path = `${parentPath} > (property) ${field.wireName}`;
     const typeText = toHttpTypeText(field.type);
@@ -93,6 +95,7 @@ export class HttpTypeDeclarationService {
         ...toFieldDocumentation(field, sdkJsonHttpLanguage),
         ...this.readReferenced(field, walk),
         ...readDirection(field),
+        ...about,
         children: [],
       },
       walk,

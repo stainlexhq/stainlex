@@ -49,6 +49,11 @@ const { nodes, owner, isInput, isVariantList = false, depth = 0 } = Astro.props;
           </p>
           {node.deprecationMessage !== undefined && <p>Deprecated: {node.deprecationMessage}</p>}
           {node.description !== undefined && <Description text={node.description} owner={owner} />}
+          {node.parameterStyle !== undefined && (
+            <p class="limits">
+              Written with <code>{node.parameterStyle}</code>
+            </p>
+          )}
           {node.constraints.length > 0 && (
             <p class="limits">
               Constraints:{' '}

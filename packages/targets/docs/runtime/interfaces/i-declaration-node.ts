@@ -11,6 +11,8 @@ export interface IDeclarationNode {
   readonly typeHref: string | undefined;
   /** The media type it is sent as; `undefined` for anything but a body. */
   readonly mediaType: string | undefined;
+  /** How a parameter's list or object is written, such as `style: form, explode: false`; `undefined` when as usual. */
+  readonly parameterStyle: string | undefined;
   /** Its status; `undefined` for anything but a response. */
   readonly status: string | undefined;
   /** Whether it may be left out. */

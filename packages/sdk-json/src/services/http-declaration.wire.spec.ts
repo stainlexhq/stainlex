@@ -28,6 +28,16 @@ paths:
     post:
       requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/Mix' }, { type: object, properties: { d: { type: string } } }] } } } }
       responses: { '200': { description: Derived., content: { application/json: { schema: { $ref: '#/components/schemas/Derived' } } } } }
+  /list:
+    get:
+      parameters:
+        - { name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: filter, in: query, style: deepObject, explode: true, schema: { type: object, properties: { a: { type: string } } } }
+        - { name: where, in: query, content: { application/json: { schema: { type: object, properties: { a: { type: string } } } } } }
+        - { name: usual, in: query, schema: { type: array, items: { type: string } } }
+        - { name: size, in: query, schema: { type: string, default: '20' } }
+        - { name: status, in: query, explode: false, schema: { allOf: [{ $ref: '#/components/schemas/Status' }], description: Which ones. } }
+      responses: { '200': { description: A list., content: { application/json: { schema: { type: object, properties: { state: { allOf: [{ $ref: '#/components/schemas/Status' }] } } } } } } }
   /user:
     put:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [user], properties: { user: { $ref: '#/components/schemas/User' } } } } } }
@@ -38,6 +48,7 @@ components:
       type: object
       required: [id, password]
       properties: { id: { type: string, readOnly: true }, password: { type: string, writeOnly: true }, name: { type: string } }
+    Status: { type: string, enum: [open, closed], default: open }
     Problem: { type: object, properties: { code: { type: string } } }
     Mix: { type: object, properties: { a: { type: string } }, oneOf: [{ type: object, properties: { b: { type: string } } }, { type: object, properties: { c: { type: string } } }] }
     Derived: { allOf: [{ $ref: '#/components/schemas/Mix' }, { type: object, properties: { e: { type: string } } }] }
@@ -56,6 +67,7 @@ resources:
       undecided: get /undecided
       mix: post /mix
       user: put /user
+      list: get /list
 targets:
   typescript: { package_name: acme }
 `;
@@ -151,5 +163,28 @@ describe('a composed model, and a field sent one way only', () => {
     expect(id?.writeOnly).toBeUndefined();
     expect(password).toMatchObject({ writeOnly: true });
     expect([name?.readOnly, name?.writeOnly]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('parameters and defaults', () => {
+  const query = `${toPath('list')} > (param) query > (property)`;
+
+  it('says how a list or an object is written, when not in the default way', () => {
+    expect(find(`${query} ids`).parameterStyle).toBe('style: form, explode: false');
+    expect(find(`${query} filter`).parameterStyle).toBe('style: deepObject, explode: true');
+    expect(find(`${query} where`)).toMatchObject({ mediaType: 'application/json' });
+    expect(find(`${query} usual`).parameterStyle).toBeUndefined();
+    expect(find(`${query} status`).parameterStyle).toBeUndefined();
+  });
+
+  it('gives a string default as JSON too, and finds one behind a single allOf', () => {
+    expect(find(`${query} size`)).toMatchObject({
+      constraints: { default: '20' },
+      defaultJson: '"20"',
+    });
+    expect(find(`${query} status`)).toMatchObject({ constraints: { default: 'open' } });
+    expect(find(`${toPath('list')} > (response) > (property) state`)).toMatchObject({
+      constraints: { default: 'open' },
+    });
   });
 });

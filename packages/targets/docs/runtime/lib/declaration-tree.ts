@@ -22,6 +22,19 @@ function toEnumValue(declaration: IDocsDeclaration): string {
 }
 
 /**
+ * Lists what the spec limits a declaration to, a string default in quotes, so `"20"` is no number and `""` is seen.
+ *
+ * @param declaration - the declaration.
+ * @returns one text for each, such as `minimum: 1`.
+ */
+function listConstraints({ constraints = {}, defaultJson }: IDocsDeclaration): string[] {
+  return Object.entries(constraints).map(
+    ([name, value]) =>
+      `${name}: ${(name === 'default' ? defaultJson : undefined) ?? String(value)}`,
+  );
+}
+
+/**
  * Says whether a declaration is a model: a model's own, or one typed by a model, whose fields it shows.
  *
  * @param walk - the declarations.
@@ -74,9 +87,8 @@ function toNode(
     isDeprecated: deprecated !== undefined && deprecated !== false,
     deprecationMessage: typeof deprecated === 'string' ? deprecated : undefined,
     description: declaration.docstring,
-    constraints: Object.entries(declaration.constraints ?? {}).map(
-      ([name, value]) => `${name}: ${String(value)}`,
-    ),
+    parameterStyle: declaration.parameterStyle,
+    constraints: listConstraints(declaration),
     enumValues: isEnum
       ? children.flatMap((child) => {
           const value = walk.declarations[child];

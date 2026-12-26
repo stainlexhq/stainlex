@@ -55,6 +55,13 @@ const declarations: Readonly<Record<string, IDocsDeclaration>> = {
   },
   serverSet: { ident: 'id', typeText: 'string', optional: false, readOnly: true },
   callerSet: { ident: 'password', typeText: 'string', optional: false, writeOnly: true },
+  limit: { ident: 'limit', constraints: { default: '20' }, defaultJson: '"20"' },
+  cursor: { ident: 'cursor', constraints: { default: '' }, defaultJson: '""' },
+  tags: {
+    ident: 'tags',
+    constraints: { default: '["new"]' },
+    parameterStyle: 'style: form, explode: false',
+  },
   accepted: { typeText: 'no body', status: '202' },
   cause: {
     ident: 'cause',
@@ -154,6 +161,18 @@ describe('buildDeclarationNodes (M20 task 1549)', () => {
     const [serverSet, callerSet] = build('serverSet', 'callerSet');
     expect(serverSet && listNodeFlags(serverSet, true, false)).toEqual(['read-only']);
     expect(callerSet && listNodeFlags(callerSet, true, false)).toEqual(['required', 'write-only']);
+  });
+
+  it('puts a string default in quotes, and says how a list is written', () => {
+    const nodes = build('limit', 'cursor', 'tags');
+    expect(nodes.flatMap(({ constraints }) => constraints)).toEqual([
+      'default: "20"',
+      'default: ""',
+      'default: ["new"]',
+    ]);
+    expect(printDeclarationTree(nodes.slice(2), false)).toBe(
+      '- **`tags`**: Written with `style: form, explode: false` · Constraints: `default: ["new"]`',
+    );
   });
 
   it('names a union’s variants', () => {

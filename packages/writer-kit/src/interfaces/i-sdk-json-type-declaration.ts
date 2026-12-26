@@ -39,6 +39,11 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
    * JSON (M20 task 1573); absent for nothing.
    */
   constraints?: Readonly<Record<string, SdkJsonConstraintValue>>;
+  /**
+   * Its `default` as JSON, when that is a string, whose bare text reads like a number or like nothing; absent for any
+   * other default. Stainlex's own field.
+   */
+  defaultJson?: string;
   /** The JSON pointer of its schema or parameter; absent when the SDK model gives none. */
   oasRef?: string;
   /** The paths of its fields, variants or values, in the shared field order; empty when it has none. */
@@ -53,10 +58,15 @@ export interface ISdkJsonTypeDeclaration extends ISdkJsonDeclaration {
    */
   schemaPath?: string;
   /**
-   * In `decls.http`, the media type a request body or a response is sent as; absent for any other declaration, and for a
-   * response without a body. Stainlex's own field.
+   * In `decls.http`, the media type a request body, a response or a parameter written with `content` is sent as; absent
+   * for any other declaration, and for a response without a body. Stainlex's own field.
    */
   mediaType?: string;
+  /**
+   * In `decls.http`, the OpenAPI `style` and `explode` a parameter's list or object is written with, such as
+   * `style: form, explode: false`, when they are not the default for its place. Stainlex's own field.
+   */
+  parameterStyle?: string;
   /** In `decls.http`, whether only the server sets it: a caller does not send it. Stainlex's own field. */
   readOnly?: boolean;
   /** In `decls.http`, whether only a caller sends it: no response has it. Stainlex's own field. */

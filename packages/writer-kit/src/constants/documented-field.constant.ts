@@ -104,6 +104,7 @@ export function toFieldDocumentation(
     deprecated: toDeprecated(field.deprecation, target) ?? undefined,
     docstring: description ?? undefined,
     constraints: toConstraints(type, defaultValue),
+    defaultJson: typeof defaultValue === 'string' ? JSON.stringify(defaultValue) : undefined,
     oasRef: specPointer ?? undefined,
   };
 }

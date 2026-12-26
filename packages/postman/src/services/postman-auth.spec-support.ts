@@ -1,4 +1,5 @@
 import {
+  type IDocumentedSchemas,
   ArrayFormat,
   BrowserState,
   CredentialRole,
@@ -103,6 +104,13 @@ const authReadme: IReadmeModel = {
   exampleTypes: [],
 };
 
+/** No schema of an error or an envelope: a collection shows neither. */
+const noDocumentedSchemas: IDocumentedSchemas = {
+  buildType: () => null,
+  findSchema: () => null,
+  readParameterStyle: () => null,
+};
+
 /**
  * An SDK model whose client has only the schemes, options and environments given.
  *
@@ -161,7 +169,7 @@ export function buildAuthModel(
     multipartSettings: { arrayFormat: ArrayFormat.brackets },
     streamingHandlers: [],
     testSettings: { isMockTestDisabled: false },
-    documentedSchemas: { buildType: () => null, findSchema: () => null },
+    documentedSchemas: noDocumentedSchemas,
     typescriptTarget: null,
     pythonTarget: null,
     goTarget: null,
