@@ -4,6 +4,7 @@ import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import {
+  resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
   toAcceptMediaType,
   toRequestEncoding,
@@ -26,6 +27,22 @@ describe('resolveNamedJsonMediaType (R-F)', () => {
     } as IMethodModel;
 
     expect(resolveNamedJsonMediaType(method)).toBe(expected);
+  });
+});
+
+describe('resolveNamedJsonAccept', () => {
+  it.each([
+    ['application/scim+json', 'application/scim+json'],
+    ['application/x-ndjson', 'application/x-ndjson'],
+    ['application/json; charset=utf-8', null],
+    ['image/png', null],
+    [null, null],
+  ])('reads %s as %s', (responseMediaType, expected) => {
+    const responseKind = toResponseKind(responseMediaType, false);
+
+    expect(resolveNamedJsonAccept({ responseMediaType, responseKind } as IMethodModel)).toBe(
+      expected,
+    );
   });
 });
 

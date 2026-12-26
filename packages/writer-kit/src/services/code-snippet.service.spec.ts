@@ -276,6 +276,7 @@ describe('CodeSnippetService', () => {
         specPointer: expect.any(String) as string,
         description:
           'method accounts.create: the snippet is not written, because name is a type with no finite value',
+        cause: 'a required value is a type with no finite value',
       },
     ]);
   });
@@ -293,6 +294,7 @@ describe('CodeSnippetService', () => {
         specPointer: expect.any(String) as string,
         description:
           'method files.upload: the snippet is not written, because file is a file, which a generated snippet has no form for',
+        cause: 'a required value is a file, which a generated snippet has no form for',
       },
     ]);
   });
@@ -311,6 +313,7 @@ describe('CodeSnippetService', () => {
         specPointer: expect.any(String) as string,
         description:
           'method files.upload: the snippet is not written, because file is a file, which a generated snippet has no form for',
+        cause: 'a required value is a file, which a generated snippet has no form for',
       },
     ]);
   });

@@ -106,3 +106,10 @@ the only way a hand-written snippet reaches the output ([F9](f09-config-bootstra
 **Note, 2026-12-26 (R-J).** The Go snippet of a method that only streams is its `<Method>Streaming` call and a loop over
 the events, and so is the README Usage example that names one. The README blocks about one call's result (request options,
 errors, timeouts, retries, raw response) still show none for such a method.
+
+**Note, 2026-12-26 (ruling R84: R-M, R-N, R-O).** A Go sample writes every value its params field takes: a list, an enum's
+constant, a params struct with its required fields, on both editions. A formatted date, a union and a file inside a struct
+still leave the sample out. A sample left out is reported once per cause for each SDK target, curl and PowerShell
+(`Docs/CodeSamplesNotWritten`, a Note with the count, the methods in its detail), only in a build that writes SDKJSON, which the docs site, `sdk.json`, the OpenAPI
+samples and the MCP docs index read. The curl and PowerShell samples send an OAuth 2 token as `Authorization: Bearer`, read
+from the variable of the option that takes the token, else from `<CLIENT>_ACCESS_TOKEN`, a name of stainlex's own.

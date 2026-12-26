@@ -179,3 +179,26 @@ export const toResponseKind = (
  */
 export const toAcceptMediaType = (mediaType: string): string =>
   mediaTypeEssencePattern.test(toMediaTypeEssence(mediaType)) ? mediaType : anyMediaType;
+
+/**
+ * Resolves the `Accept` of a method whose runtime would ask for `application/json` though the spec declares
+ * another JSON type, or JSON Lines.
+ *
+ * @param method - the method.
+ * @returns the `Accept` value (`toAcceptMediaType`), or `null` for an `application/json` response, a response of
+ *   another kind, or none.
+ * @remarks
+ * A server that serves only the type its spec names refuses `application/json` with 406. Stainless's own
+ * `Accept` for such a method is UNCONFIRMED.
+ */
+export const resolveNamedJsonAccept = ({
+  responseKind,
+  responseMediaType,
+}: IMethodModel): string | null => {
+  const isJson = responseKind === ResponseKind.json || responseKind === ResponseKind.jsonl;
+  return isJson &&
+    responseMediaType !== null &&
+    toMediaTypeEssence(responseMediaType) !== jsonMediaType
+    ? toAcceptMediaType(responseMediaType)
+    : null;
+};

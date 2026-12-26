@@ -30,6 +30,7 @@ export {
   toMediaTypeEssence,
 } from './constants/openapi.constant.js';
 export {
+  resolveNamedJsonAccept,
   resolveNamedJsonMediaType,
   toAcceptMediaType,
 } from './constants/media-type-encoding.constant.js';
