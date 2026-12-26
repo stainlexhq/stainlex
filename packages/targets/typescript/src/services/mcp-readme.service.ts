@@ -12,6 +12,8 @@ import {
   codeToolDescription,
   describeSettingsHeaders,
   docsToolDescription,
+  endpointToolsLimitStatement,
+  endpointToolsStatement,
   mcpReadmeSectionPlan,
   permissionsStatement,
   publicDeploymentChecklist,
@@ -119,15 +121,18 @@ export class McpReadmeService implements IMcpServerFileBuilder {
     ].join('\n\n');
   }
 
-  /** Writes what the server's tools do, for the tools that are on. */
-  private buildTools({ mcpServer }: IMcpServerFileRequest): string | null {
+  /** Writes what the server's tools do, for the tools that are on, and how to get one for each method. */
+  private buildTools({ mcpServer }: IMcpServerFileRequest): string {
     const tools = [
       ...(mcpServer.isDocsToolEnabled ? [docsToolDescription] : []),
       ...(mcpServer.isCodeToolEnabled ? [codeToolDescription] : []),
     ];
-    return tools.length === 0
-      ? null
-      : `## What it does\n\n${tools.map((tool) => `- ${tool}`).join('\n')}`;
+    return [
+      '## What it does',
+      ...(tools.length === 0 ? [] : [tools.map((tool) => `- ${tool}`).join('\n')]),
+      endpointToolsStatement,
+      ...(mcpServer.isCodeToolEnabled ? [endpointToolsLimitStatement] : []),
+    ].join('\n\n');
   }
 
   /** Writes running the server over HTTP, with one header for each credential option. */

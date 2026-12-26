@@ -124,6 +124,14 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     expect(readme).toContain('`--allowed-origins`');
   });
 
+  it('says how to get a tool for each method, and when the default is better', async () => {
+    const readme = await buildReadme(model);
+
+    expect(readme).toContain('### One tool for each API method');
+    expect(readme).toContain('**Keep the default** for anything larger.');
+    expect(readme).toContain('choose tools and are no protection');
+  });
+
   it('states what the permissions do and do not protect', async () => {
     const readme = await buildReadme(model);
 

@@ -21,6 +21,24 @@ export const docsToolDescription =
 export const codeToolDescription =
   '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.';
 
+/** The tools for each method, as the README offers them, and when they are the better choice. */
+export const endpointToolsStatement = `### One tool for each API method
+
+With \`--tools=all\` the server also offers one tool for each method, such as \`create_users\`. Choose which with \`--resource\`, \`--operation\` (\`read\` or \`write\`), \`--tag\` and \`--tool\`, or leave some out with \`--no-resource\`, \`--no-operation\`, \`--no-tag\` and \`--no-tool\`, which always win:
+
+\`\`\`sh
+--tools=all --no-tools=code --operation=read --no-tag=internal
+\`\`\`
+
+Over HTTP, a request can narrow the choice further in its query: \`?resource=users&no_operation=write\`.
+
+- **Use it** when an assistant should have a few known methods, when a person approves each call by its name, or when Deno cannot be installed.
+- **Keep the default** for anything larger. The assistant reads the whole list of tools before its first word, and each method adds about 500 characters to it or more, so 1,000 methods make half a million, while the default tools stay the same size for any API.`;
+
+/** What the choice of those tools does not do, for a server that also runs code. */
+export const endpointToolsLimitStatement =
+  'These options choose tools and are no protection: `execute` can still call a method that has no tool. The permissions below hold for all tools.';
+
 /** What a host may say of the bundle's signature. */
 export const bundleStatement =
   'It is self-signed: it proves no publisher, and a host or `mcpb verify` may call it not signed.';

@@ -284,10 +284,11 @@ async function answerMessage(
       `A caller gave variables that no caller can set, and they have no effect: ${describeNames(caller.droppedVariables)}`,
     );
   }
-  const tools = selectTools(options, query);
+  const { tools, toolFilters } = selectTools(options, query);
   const message = await readMessage(request);
   const server = await createServer({
     tools,
+    toolFilters,
     permissions: caller.permissions,
     callerOptions: caller.options,
   });
@@ -314,17 +315,17 @@ async function answerMessage(
 }
 
 /** Applies the query of a request, which can only take tools away. */
-function selectTools(options: ServerOptions, query: URLSearchParams): ServerOptions['tools'] {
-  let tools: ServerOptions['tools'];
+function selectTools(options: ServerOptions, query: URLSearchParams): ServerOptions {
+  let selected: ServerOptions;
   try {
-    ({ tools } = applyQueryOptions(options, query));
+    selected = applyQueryOptions(options, query);
   } catch (error) {
     throw new HttpRefusal(400, error instanceof Error ? error.message : 'The query cannot be read.');
   }
-  if (tools.length === 0) {
+  if (selected.tools.length === 0) {
     throw new HttpRefusal(400, 'The query leaves no tool of this server. Change tools or no_tools.');
   }
-  return tools;
+  return selected;
 }
 
 /** Names variables for the log. A caller chose the names, so only what looks like one is written, and not many. */
