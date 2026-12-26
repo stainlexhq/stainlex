@@ -905,20 +905,11 @@ func (r *CursorIDPage[T]) GetNextPage() (res *CursorIDPage[T], err error) {
 		return nil, nil
 	}
 	cfg := r.cfg.Clone(r.cfg.Context)
-	if r.cfg.Request.URL.Query().Has("ending_before") {
-		value := reflect.ValueOf(items[0])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("ending_before", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		value := reflect.ValueOf(items[len(items)-1])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
+	value := reflect.ValueOf(items[len(items)-1])
+	field := value.FieldByName("ID")
+	err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
+	if err != nil {
+		return nil, err
 	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw
@@ -1043,20 +1034,11 @@ func (r *CursorIDPage[T]) GetNextPage() (res *CursorIDPage[T], err error) {
 		return nil, nil
 	}
 	cfg := r.cfg.Clone(r.cfg.Context)
-	if r.cfg.Request.URL.Query().Has("ending_before") {
-		value := reflect.ValueOf(items[0])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("ending_before", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		value := reflect.ValueOf(items[len(items)-1])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
+	value := reflect.ValueOf(items[len(items)-1])
+	field := value.FieldByName("ID")
+	err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
+	if err != nil {
+		return nil, err
 	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw
@@ -3588,20 +3570,11 @@ func (r *CursorIDPage[T]) GetNextPage() (res *CursorIDPage[T], err error) {
 		return nil, nil
 	}
 	cfg := r.cfg.Clone(r.cfg.Context)
-	if r.cfg.Request.URL.Query().Has("ending_before") {
-		value := reflect.ValueOf(items[0])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("ending_before", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		value := reflect.ValueOf(items[len(items)-1])
-		field := value.FieldByName("ID")
-		err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
-		if err != nil {
-			return nil, err
-		}
+	value := reflect.ValueOf(items[len(items)-1])
+	field := value.FieldByName("ID")
+	err = cfg.Apply(option.WithQuery("starting_after", field.Interface().(string)))
+	if err != nil {
+		return nil, err
 	}
 	var raw *http.Response
 	cfg.ResponseInto = &raw

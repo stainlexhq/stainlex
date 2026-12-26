@@ -12,8 +12,9 @@ import { toGoStringLiteral } from './go-string-literal.constant.js';
 
 /**
  * The placements of L's v1 `cursor_id` page, matched against `toPagePlacement`: the forward id
- * parameter, top level (L:pagination.go:56@008aeaf), and an optional previous one, by which a request
- * that carries it pages back (F13 contract 2, `toCursorIdNextPageLines`); and the top-level items, `has_next_page` and each item's own id (L:14-17, 54).
+ * parameter, top level (L:pagination.go:56@008aeaf), and an optional previous one, a plain method
+ * parameter never sent (PG-2: no Go pin pages back, OG:119-157@a157b3db, L:41-69); and the
+ * top-level items, `has_next_page` and each item's own id (L:14-17, 54).
  */
 const v1Placements = {
   request: /^next_cursor_id_param:[^.,]+(,previous_cursor_id_param:[^.,]+)?$/,
@@ -21,8 +22,8 @@ const v1Placements = {
 } as const;
 
 /**
- * Whether a scheme is L's v1 `cursor_id` page (L:pagination.go:14-121@008aeaf), with or without a
- * previous id parameter.
+ * Whether a scheme is L's v1 forward `cursor_id` page (L:pagination.go:14-121@008aeaf), with or
+ * without a previous id parameter (written forward only, PG-2).
  *
  * @param scheme - a scheme.
  * @returns whether v1 writes it as L does.
@@ -33,7 +34,7 @@ export const isV1CursorIdPage = (scheme: IPaginationSchemeModel): boolean =>
   v1Placements.response.test(toPagePlacement(scheme.responseProperties));
 
 /**
- * A `cursor_id` page's navigation: the item field whose value is sent, and the parameters it is sent as.
+ * A `cursor_id` page's navigation: the item field whose value is sent, and its parameter.
  *
  * @param scheme - a `cursor_id` scheme.
  * @param toName - names one wire segment as an exported Go field.
@@ -45,63 +46,40 @@ export const toCursorIdNavigation = (
 ): IGoCursorIdNavigation | null => {
   const itemId = findPagePurpose(scheme.responseProperties, 'cursor_item_id');
   const param = findPagePurpose(scheme.requestProperties, 'next_cursor_id_param');
-  const previousParam = findPagePurpose(scheme.requestProperties, 'previous_cursor_id_param');
   return itemId === undefined || param === undefined
     ? null
     : {
         kind: PaginationKind.cursorId,
         itemFieldName: toName(itemId.wireName),
         paramName: param.wireName,
-        previousParamName: previousParam?.wireName ?? null,
       };
 };
 
 /**
  * A `cursor_id` page's `GetNextPage` lines before its request: stop on an empty page and on a
  * present, false `has_next_page`, then send the last item's id, read by reflection, as the
- * parameter (L:pagination.go:41-60@008aeaf, v1; OG:pagination.go:127-146@a157b3db, v2). A request
- * that carries the scheme's previous parameter pages back instead: it sends the first item's id as
- * that parameter, as F13 contract 2 says and as the TypeScript and Python targets do.
+ * parameter (L:pagination.go:41-60@008aeaf, v1; OG:pagination.go:127-146@a157b3db, v2).
  *
  * @param page - the page.
  * @param navigation - its item id and parameter.
  * @param surface - the surface written.
  * @returns the lines, tab-indented.
- * @remarks
- * No Go pin pages back (PG-2): its next request carries the caller's previous parameter beside the
- * next one, which asks for another page than the one before (R-G). The form of the choice is A's, for
- * a `cursor` page (A:pagination.go:55-75@80df704).
  */
 export const toCursorIdNextPageLines = (
   page: IGoPageScheme,
   navigation: IGoCursorIdNavigation,
   surface: GoSurface,
-): string[] => {
-  const { itemFieldName, paramName, previousParamName } = navigation;
-  const toSendLines = (item: string, sentAs: string, indent: string): string[] => [
-    `${indent}value := reflect.ValueOf(${item})`,
-    `${indent}field := value.FieldByName(${toGoStringLiteral(itemFieldName)})`,
-    ...toApplyCursorLines(sentAs, 'field.Interface().(string)', indent),
-  ];
-  const lastItem = 'items[len(items)-1]';
-  return [
-    ...toEmptyPageStopLines(page.itemsFieldName),
-    ...(page.hasNextFieldName === null
-      ? []
-      : toHasNextStopLines(page.hasNextFieldName, surface, true)),
-    `\titems := r.${page.itemsFieldName}`,
-    '\tif items == nil || len(items) == 0 {',
-    '\t\treturn nil, nil',
-    '\t}',
-    '\tcfg := r.cfg.Clone(r.cfg.Context)',
-    ...(previousParamName === null
-      ? toSendLines(lastItem, paramName, '\t')
-      : [
-          `\tif r.cfg.Request.URL.Query().Has(${toGoStringLiteral(previousParamName)}) {`,
-          ...toSendLines('items[0]', previousParamName, '\t\t'),
-          '\t} else {',
-          ...toSendLines(lastItem, paramName, '\t\t'),
-          '\t}',
-        ]),
-  ];
-};
+): string[] => [
+  ...toEmptyPageStopLines(page.itemsFieldName),
+  ...(page.hasNextFieldName === null
+    ? []
+    : toHasNextStopLines(page.hasNextFieldName, surface, true)),
+  `\titems := r.${page.itemsFieldName}`,
+  '\tif items == nil || len(items) == 0 {',
+  '\t\treturn nil, nil',
+  '\t}',
+  '\tcfg := r.cfg.Clone(r.cfg.Context)',
+  '\tvalue := reflect.ValueOf(items[len(items)-1])',
+  `\tfield := value.FieldByName(${toGoStringLiteral(navigation.itemFieldName)})`,
+  ...toApplyCursorLines(navigation.paramName, 'field.Interface().(string)', '\t'),
+];
