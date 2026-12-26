@@ -134,7 +134,9 @@ describe('CliPackageFilesService (M10 task 810)', () => {
   });
 
   it('ignores what its own scripts and commands leave in the repository', () => {
-    expect(readFile('.gitignore')).toBe('/acme\n/acme.exe\n.stdy.log\n/man\n');
+    expect(readFile('.gitignore')).toBe(
+      '/acme\n/acme.exe\n/.stdy.log\n/man/man1/acme.1\n/man/man1/acme.1.gz\n',
+    );
   });
 
   it('never lets Go drop a module it cannot load, and asks for no Homebrew', () => {
