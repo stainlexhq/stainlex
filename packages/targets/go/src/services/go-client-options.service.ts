@@ -2,22 +2,17 @@ import {
   type IClientModel,
   type IClientOptionModel,
   type IEnvironmentModel,
-  type ISecuritySchemeModel,
-  SecuritySchemeKind,
 } from '@stainlex/sdk-model';
 
 import {
   hasSecuritySelection,
+  isTokenScheme,
   isWrittenEnvironment,
 } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { GoCredentialOptionService } from './go-credential-option.service.js';
 import type { GoNamingService } from './go-naming.service.js';
-
-/** Whether a scheme fetches an OAuth2 client-credentials token, and so needs a token manager. */
-const isTokenScheme = ({ kind, tokenUrl }: ISecuritySchemeModel): boolean =>
-  kind === SecuritySchemeKind.oauth2 && tokenUrl !== null;
 
 /**
  * Writes the `client-options` slot of `option/requestoption.go`: one function per environment and
