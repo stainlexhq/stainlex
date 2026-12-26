@@ -18,6 +18,15 @@ export const eventStreamMediaType = 'text/event-stream';
 /** The prefix of every text media type, whose body is a string (MB-3, MB-4). */
 const textMediaTypePrefix = 'text/';
 
+/** The `Accept` of a response of any media type. */
+const anyMediaType = '*/*';
+
+/**
+ * A media type's essence as HTTP writes one: a `type/subtype` pair of tokens (RFC 9110 §8.3.1 and
+ * §5.6.2). A spec `content` key that is not one, such as Cloudflare's `string`, cannot be sent.
+ */
+const mediaTypeEssencePattern = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
+
 /** The NDJSON media type, whose request body is sent as raw bytes (`RequestEncoding.ndjson`, F15). */
 const ndjsonMediaType = 'application/x-ndjson';
 
@@ -155,3 +164,18 @@ export const toResponseKind = (
   }
   return essence.startsWith(textMediaTypePrefix) ? ResponseKind.text : ResponseKind.binary;
 };
+
+/**
+ * The `Accept` value that asks for a response of a spec's media type, in every target.
+ *
+ * @param mediaType - the success response's `content` key.
+ * @returns the media type as the spec writes it, or any media type when the key is not a media type
+ *   at all.
+ * @remarks
+ * A key that is not `type/subtype` would be sent as an invalid `Accept`: Prism 5.16.0 throws on it
+ * (`content-type` `parse`, "invalid media type") and its process exits, failing every test after it
+ * (task 138, three Cloudflare operations whose success `content` key is `string`). Any media type is
+ * asked for instead, which Prism answers with the operation's content.
+ */
+export const toAcceptMediaType = (mediaType: string): string =>
+  mediaTypeEssencePattern.test(toMediaTypeEssence(mediaType)) ? mediaType : anyMediaType;

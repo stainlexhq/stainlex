@@ -1,0 +1,17 @@
+# A request body that composes a declared `oneOf` (R-H): beside fields of its own, and beside another model.
+organization: { name: composedunion }
+environments:
+  production: https://api.composed-union.invalid
+resources:
+  payments:
+    models:
+      card_source: CardSource
+      bank_source: BankSource
+      payment_source: PaymentSource
+      capture: Capture
+      payment: Payment
+    methods:
+      create: post /payments
+      authorize: post /payments/authorize
+targets:
+  typescript: { package_name: composedunion }
