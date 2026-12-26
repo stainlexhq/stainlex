@@ -41,7 +41,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EnvService } from '@stainlex/core';
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
-import { openSeed, resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
+import {
+  installScriptsOff,
+  openSeed,
+  resolveFrozenCacheEnvironment,
+} from './lib/seed-release-age.mjs';
 import { docsSiteSeedCacheKeyInputs } from './seed-docs-site-cache.mjs';
 
 /**
@@ -61,6 +65,7 @@ export const seedCacheKeyInputs = [
   'tools/lib/seed-release-age.mjs',
   // It fills the caches of npm and Yarn beside the store, in the same cache entry.
   'tools/seed-mcp-package.mjs',
+  'tools/seeds/mcp-server-yarn.lock',
   // The docs site seed (M20 task 1541) fills the same store, so its inputs decide the same cache entry.
   ...docsSiteSeedCacheKeyInputs,
 ];
@@ -195,7 +200,10 @@ export function seedSdkStore(repositoryRoot) {
     mkdirSync(plan.mcpServerPath, { recursive: true });
     writeFileSync(join(plan.mcpServerPath, 'package.json'), plan.mcpServerPackageJson);
     copyFileSync(plan.mcpServerLockfile, join(plan.mcpServerPath, 'pnpm-lock.yaml'));
-    const frozenEnvironment = resolveFrozenCacheEnvironment(environment);
+    const frozenEnvironment = {
+      ...resolveFrozenCacheEnvironment(environment),
+      ...installScriptsOff,
+    };
     runStep(plan.mcpServerInstallCommand, frozenEnvironment);
     mkdirSync(plan.mcpWorkerPath, { recursive: true });
     writeFileSync(join(plan.mcpWorkerPath, 'package.json'), plan.mcpWorkerPackageJson);

@@ -4,6 +4,9 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /** The file that records the cutoff, in the metadata cache directory. */
 export declare const cutoffMarkerName: string;
 
+/** Keeps the packages' own install scripts from running, for npm and pnpm. */
+export declare const installScriptsOff: Readonly<Record<string, string>>;
+
 /** Reads the cutoff a cache was seeded with; `null` when no seed recorded one. */
 export declare function readSeedCutoff(cacheDirectory: string): Date | null;
 

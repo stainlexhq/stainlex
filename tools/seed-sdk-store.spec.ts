@@ -18,9 +18,11 @@ import { parse } from 'yaml';
 import { EnvService } from '@stainlex/core';
 import { mcpServerDependencies } from '@stainlex/target-typescript';
 
+import { sdkDevDependencies } from '../packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts';
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 import type { IPnpmLockedDependency, IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
 import { resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
+import { mcpYarnLockfile } from './seed-mcp-package.mjs';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -110,12 +112,36 @@ describe('mcpServerDependencies', () => {
   });
 });
 
+describe('the committed Yarn lockfile (R86)', () => {
+  it('locks every dependency of the SDK and its MCP server, so that a frozen install resolves none', () => {
+    const lockfile = readFileSync(join(repositoryRoot, mcpYarnLockfile), 'utf8');
+    const patterns = new Set(
+      [...lockfile.matchAll(/^(\S.*):$/gmu)].flatMap(([, line = '']) =>
+        line.split(', ').map((pattern) => pattern.replaceAll('"', '')),
+      ),
+    );
+    const { server, serverDevelopment, serverOptional } = mcpServerDependencies;
+    // The server of an SDK with no more than the code tool and the docs search needs only these.
+    const serverNames = ['@modelcontextprotocol/sdk', 'minisearch', 'pino', 'typescript', 'yargs'];
+    const expected = [
+      ...Object.entries({ ...sdkDevDependencies }),
+      ...Object.entries(server).filter(([name]) => serverNames.includes(name)),
+      ...Object.entries({ ...serverDevelopment, ...serverOptional }),
+      // The server's link to the SDK, as `packages/mcp-server/package.json` names it.
+      ['@acme/sdk', 'link:../..'],
+    ].map(([name, range]) => `${name}@${range}`);
+
+    expect(expected.filter((pattern) => !patterns.has(pattern))).toEqual([]);
+  });
+});
+
 describe('seedCacheKeyInputs', () => {
   it('holds the seeds themselves, so that a cache an older seed filled is not used again (R86)', () => {
     expect(seedCacheKeyInputs).toEqual(
       expect.arrayContaining([
         'tools/seed-sdk-store.mjs',
         'tools/seed-mcp-package.mjs',
+        'tools/seeds/mcp-server-yarn.lock',
         'tools/seed-docs-site-cache.mjs',
         'tools/lib/seed-release-age.mjs',
       ]),

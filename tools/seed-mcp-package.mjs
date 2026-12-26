@@ -6,6 +6,10 @@
 // installed with npm whatever the SDK uses. So this script does the same once, online: it builds the SDK for each
 // manager, runs its two scripts and keeps what they fetched.
 //
+// No version younger than the seed's cutoff is chosen (`tools/lib/seed-release-age.mjs`, R86). pnpm and npm have a setting for
+// it. Yarn 1 has none, so its seed only installs a committed lockfile, frozen; its offline install then has nothing else
+// to choose from. What the bundle needs from npm's cache, npm's own seed fetches. No install script runs.
+//
 // THIS SCRIPT USES THE NETWORK. It is for CI and a developer's deliberate run, never for a test. The caches of npm and
 // Yarn go beside pnpm's store (`pnpm_config_store_dir`), so CI caches one folder.
 //
@@ -16,7 +20,15 @@
 // Usage: node tools/seed-mcp-package.mjs [manager...]     (after `pnpm build`; needs pnpm, npm and Yarn 1)
 
 import { execFile, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
@@ -28,6 +40,9 @@ import { openSeed } from './lib/seed-release-age.mjs';
 
 /** The package managers a generated SDK can use (`options.package_manager`). */
 export const mcpPackageManagers = ['pnpm', 'npm', 'yarn'];
+
+/** The lockfile Yarn's seed installs from, in the repository (`tools/generate-mcp-yarn-lockfile.mjs`). */
+export const mcpYarnLockfile = 'tools/seeds/mcp-server-yarn.lock';
 
 /** The line of the acme M0 fixture's config that names the TypeScript package. */
 const fixtureTargetLine = 'typescript: { package_name: acme }';
@@ -103,7 +118,31 @@ function leaveOutDeno(manifestPath) {
 }
 
 /**
- * Bootstraps and builds the SDK with one package manager, online.
+ * Installs the SDK's and the server's dependencies with Yarn from the committed lockfile, online.
+ *
+ * @param {string} repositoryRoot - the stainlex checkout.
+ * @param {string} sdkPath - the built SDK.
+ * @param {Readonly<Record<string, string | undefined>>} environment - Yarn's environment, with its cache.
+ * @throws {Error} when Yarn does not exit 0, as it does while the lockfile lacks a dependency.
+ */
+function installFrozenWithYarn(repositoryRoot, sdkPath, environment) {
+  for (const directory of [sdkPath, join(sdkPath, 'packages/mcp-server')]) {
+    copyFileSync(join(repositoryRoot, mcpYarnLockfile), join(directory, 'yarn.lock'));
+    const args = ['install', '--frozen-lockfile', '--ignore-scripts', '--non-interactive'];
+    const run = spawnSync('yarn', args, {
+      cwd: directory,
+      stdio: 'inherit',
+      env: environment,
+      shell: process.platform === 'win32',
+    });
+    if (run.status !== 0) {
+      throw new Error(`yarn ${args.join(' ')} in ${directory} exited ${String(run.status)}`);
+    }
+  }
+}
+
+/**
+ * Bootstraps and builds the SDK with one package manager, online; with Yarn, installs it from the lockfile.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {string} packageManager - the manager.
@@ -111,21 +150,24 @@ function leaveOutDeno(manifestPath) {
  */
 export async function seedMcpPackage(repositoryRoot, packageManager) {
   const scratchRoot = mkdtempSync(join(tmpdir(), 'stainlex-seed-mcp-'));
-  const environment = new EnvService().resolveProcessEnvironment();
   try {
     const sdkPath = await buildMcpSdk(repositoryRoot, scratchRoot, packageManager);
-    if (packageManager !== 'yarn') {
-      leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
+    const inherited = new EnvService().resolveProcessEnvironment();
+    const environment = {
+      ...inherited,
+      ...resolvePackageCaches(inherited),
+      ...openSeed(inherited, new Date()),
+    };
+    if (packageManager === 'yarn') {
+      installFrozenWithYarn(repositoryRoot, sdkPath, environment);
+      return;
     }
+    leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
     for (const script of ['scripts/bootstrap', 'scripts/build-all']) {
       const run = spawnSync('bash', [script], {
         cwd: sdkPath,
         stdio: 'inherit',
-        env: {
-          ...environment,
-          ...resolvePackageCaches(environment),
-          ...openSeed(environment, new Date()),
-        },
+        env: environment,
       });
       if (run.status !== 0) {
         throw new Error(`${script} with ${packageManager} exited ${String(run.status)}`);
