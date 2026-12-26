@@ -20,6 +20,10 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/test-support/typescript-compile.spec-support.js';
+import {
+  resolveFrozenCacheEnvironment,
+  resolveReleaseAgeEnvironment,
+} from '../../tools/lib/seed-release-age.mjs';
 import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { listFiles } from '../support/tree-manifest.mts';
 
@@ -144,11 +148,19 @@ export interface IGeneratedScriptOptions {
 /**
  * Keeps a package manager to what its local store already holds, with no network (M2-Q33): npm's
  * `npm_config_offline` and pnpm 11's own `pnpm_config_offline`, because pnpm 11 no longer reads the
- * `npm_config_` spelling.
+ * `npm_config_` spelling. pnpm resolves with the seed's own release-age cutoff, so it chooses what the seed chose (R86).
  */
 export const offlineInstallEnvironment: Readonly<Record<string, string>> = {
   npm_config_offline: 'true',
   pnpm_config_offline: 'true',
+  ...resolveReleaseAgeEnvironment(new EnvService().resolveProcessEnvironment(), new Date()),
+};
+
+/** The same for an install frozen to a lockfile, which resolves nothing and reads a cache of its own. */
+export const frozenInstallEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+  ...resolveFrozenCacheEnvironment(new EnvService().resolveProcessEnvironment()),
 };
 
 /**

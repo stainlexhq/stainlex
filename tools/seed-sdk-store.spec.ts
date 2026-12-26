@@ -20,6 +20,7 @@ import { mcpServerDependencies } from '@stainlex/target-typescript';
 
 import type { IPackageManifest } from './interfaces/package-manifest.interface.ts';
 import type { IPnpmLockedDependency, IPnpmLockfile } from './interfaces/seed-plan.interface.ts';
+import { resolveFrozenCacheEnvironment } from './lib/seed-release-age.mjs';
 import { planSeed, seedCacheKeyInputs } from './seed-sdk-store.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -96,6 +97,24 @@ describe('mcpServerDependencies', () => {
 });
 
 describe('seedCacheKeyInputs', () => {
+  it('holds the seeds themselves, so that a cache an older seed filled is not used again (R86)', () => {
+    expect(seedCacheKeyInputs).toEqual(
+      expect.arrayContaining([
+        'tools/seed-sdk-store.mjs',
+        'tools/seed-mcp-package.mjs',
+        'tools/seed-docs-site-cache.mjs',
+        'tools/lib/seed-release-age.mjs',
+      ]),
+    );
+  });
+
+  it('is checked in CI after the last seed (R86)', () => {
+    const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+    expect(workflow).toMatch(
+      /node tools\/seed-sdk-store\.mjs\n +node tools\/seed-mcp-package\.mjs\n +node tools\/seed-docs-site-cache\.mjs\n +node tools\/check-seeded-metadata\.mjs "\$pnpm_config_cache_dir"\n/u,
+    );
+  });
+
   it('is exactly what the CI cache key hashes, and each input exists', () => {
     const workflow = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
     const hashed = seedCacheKeyInputs.map((path) => `'${path}'`).join(', ');
@@ -124,7 +143,11 @@ describe('the seeded MCP server install', () => {
         await promisify(execFile)(
           'pnpm',
           ['install', '--ignore-workspace', '--frozen-lockfile', '--offline'],
-          { cwd: plan.mcpServerPath, env: environment, shell: process.platform === 'win32' },
+          {
+            cwd: plan.mcpServerPath,
+            env: { ...environment, ...resolveFrozenCacheEnvironment(environment) },
+            shell: process.platform === 'win32',
+          },
         );
         expect(existsSync(join(plan.mcpServerPath, 'node_modules/@modelcontextprotocol/sdk'))).toBe(
           true,

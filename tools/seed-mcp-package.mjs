@@ -24,6 +24,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { EnvService } from '@stainlex/core';
 
+import { openSeed } from './lib/seed-release-age.mjs';
+
 /** The package managers a generated SDK can use (`options.package_manager`). */
 export const mcpPackageManagers = ['pnpm', 'npm', 'yarn'];
 
@@ -119,7 +121,11 @@ export async function seedMcpPackage(repositoryRoot, packageManager) {
       const run = spawnSync('bash', [script], {
         cwd: sdkPath,
         stdio: 'inherit',
-        env: { ...environment, ...resolvePackageCaches(environment) },
+        env: {
+          ...environment,
+          ...resolvePackageCaches(environment),
+          ...openSeed(environment, new Date()),
+        },
       });
       if (run.status !== 0) {
         throw new Error(`${script} with ${packageManager} exited ${String(run.status)}`);
