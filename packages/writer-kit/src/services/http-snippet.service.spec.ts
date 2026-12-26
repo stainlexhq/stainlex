@@ -126,7 +126,7 @@ describe('HttpSnippetService (M8 task 716)', () => {
         expect.objectContaining({
           code: 'Unsupported/ReadmeBlockOmitted',
           configKeyPath: 'client_settings.opts.api_key',
-          description: `method accounts.update: the curl snippet is left out, because option api_key reads its credential from ${JSON.stringify(variable)}, which is not a shell variable name`,
+          description: `method accounts.update: the curl and PowerShell snippets are left out, because option api_key reads its credential from ${JSON.stringify(variable)}, which is not a shell variable name`,
         }),
       ]);
     },

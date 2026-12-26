@@ -154,12 +154,14 @@ function resolveVariable(
     return variable;
   }
   const { method, resourcePath } = located;
+  const cause = `option ${option.name} reads its credential from ${JSON.stringify(variable)}, which is not a shell variable name`;
   resolved.warnings.push({
     code: readmeBlockOmittedCode,
     severity: DiagnosticSeverity.note,
     specPointer: method.specPointer,
     configKeyPath: `client_settings.opts.${option.name}`,
-    description: `method ${[...resourcePath, method.name].join('.')}: the curl snippet is left out, because option ${option.name} reads its credential from ${JSON.stringify(variable)}, which is not a shell variable name`,
+    description: `method ${[...resourcePath, method.name].join('.')}: the curl and PowerShell snippets are left out, because ${cause}`,
+    cause,
   });
   return null;
 }

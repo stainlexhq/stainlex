@@ -2,6 +2,7 @@ import type { ISdkJsonSnippetSource, SdkJsonService } from '@stainlex/sdk-json';
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
+  createHttpSnippetService,
   type ISdkJson,
   isSdkTargetWriter,
   type ITargetWriter,
@@ -10,6 +11,7 @@ import {
 
 import type { ISdkJsonBuildRequest } from '../interfaces/i-sdk-json-build-request.js';
 import { toOmittedSnippetDiagnostics } from './omitted-snippet-diagnostics.function.js';
+import { RecordingHttpSnippetRenderer } from './recording-http-snippet-renderer.service.js';
 import { RecordingSnippetRenderer } from './recording-snippet-renderer.service.js';
 
 /**
@@ -63,16 +65,21 @@ export class SdkJsonBuildService {
         codeSnippetService: new RecordingSnippetRenderer(source.codeSnippetService),
         targetModel: request.resolveTargetModel(source.languageProfile.target),
       }));
+    const httpRenderer = new RecordingHttpSnippetRenderer(createHttpSnippetService());
     const sdkJson = this.sdkJsonService.build(
       model,
       sources,
       this.collectReadmes({ ...request, configuredTargets: writtenTargets }),
+      httpRenderer,
     );
-    for (const { codeSnippetService, languageProfile } of sources) {
-      toOmittedSnippetDiagnostics(languageProfile.target, codeSnippetService).forEach((finding) =>
-        request.collector.add(finding),
-      );
-    }
+    const findings = [
+      ...sources.flatMap(({ codeSnippetService, languageProfile: { target } }) =>
+        toOmittedSnippetDiagnostics(target, target, codeSnippetService.log),
+      ),
+      ...toOmittedSnippetDiagnostics('curl', null, httpRenderer.curlLog),
+      ...toOmittedSnippetDiagnostics('PowerShell', null, httpRenderer.powerShellLog),
+    ];
+    findings.forEach((finding) => request.collector.add(finding));
     return sdkJson;
   }
 

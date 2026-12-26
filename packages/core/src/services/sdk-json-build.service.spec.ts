@@ -161,10 +161,32 @@ describe('SdkJsonBuildService (M8 task 720)', () => {
         code: 'Docs/CodeSamplesNotWritten',
         severity: DiagnosticSeverity.note,
         target: 'python',
-        message: `The python target has no code sample for ${String(methodCount)} of ${String(methodCount)} methods, because a required value is a union.`,
+        message: `${String(methodCount)} of ${String(methodCount)} methods have no python code sample, because a required value is a union.`,
         detail: expect.stringContaining('accounts.retrieve, ') as string,
       }),
     ]);
+  });
+
+  it('reports the curl and PowerShell samples left out too, with the same code (R-N)', () => {
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    const model = { ...mcpModel, client: { ...mcpModel.client, environments: [] } };
+
+    const sdkJson = sdkJsonBuildService.buildIfNeeded(
+      buildRequest(model, configuredTargets, [], collector),
+    );
+
+    expect(sdkJson?.snippets['http.curl']).toEqual({});
+    expect(
+      collector
+        .list()
+        .filter(({ target }) => target === null)
+        .map(({ code, message }) => `${code}: ${message.replace(/^\d+ of \d+/u, 'N of N')}`),
+    ).toEqual(
+      ['curl', 'PowerShell'].map(
+        (form) =>
+          `Docs/CodeSamplesNotWritten: N of N methods have no ${form} code sample, because the config names no environment to send it to.`,
+      ),
+    );
   });
 
   it('builds the same SDKJSON whichever target is selected', () => {
