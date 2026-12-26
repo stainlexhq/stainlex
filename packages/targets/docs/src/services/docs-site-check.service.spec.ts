@@ -24,7 +24,7 @@ describe('DocsSiteCheckService', () => {
     new DocsPackageManagerService(new DocsInstallRootService()),
     new NpmInstallStateService(),
     new DocsCheckFindingService(),
-    new DocsInstallAdviceService(),
+    new DocsInstallAdviceService(new DocsInstallRootService()),
   );
   let files: Record<string, string> = {};
   let commands: IProjectCommand[] = [];
@@ -172,6 +172,16 @@ describe('DocsSiteCheckService', () => {
     );
   });
 
+  it('says what Yarn 1 needs to install a site of its workspace', async () => {
+    const root = { '../package.json': '{ "workspaces": ["docs"] }', '../yarn.lock': '' };
+    Object.assign(files, root, { 'package.json': '{ "name": "docs" }' });
+    endings['run build'] = { exitCode: 1 };
+
+    expect((await check()).findings[0]?.fix).toBe(
+      `Yarn 1 leaves a folder of a workspace out when its package.json has no \`name\` or no \`version\`: add both to ${join(projectPath, 'package.json')} first. Then run \`yarn install\` and build again.`,
+    );
+  });
+
   describe('with npm', () => {
     const lock = (packages: object): string => JSON.stringify({ packages });
     const astro = { 'node_modules/astro': { version: '7.5.2' } };
@@ -295,13 +305,13 @@ describe('DocsSiteCheckService', () => {
         code: 'Docs/SiteBuildFailed',
         severity: DiagnosticSeverity.error,
         message:
-          'The packages of the docs site could not be installed: `pnpm install --frozen-lockfile` failed (exit code 1). The end of its output:\nERR_PNPM_OUTDATED_LOCKFILE',
+          'The packages of the docs site could not be installed: `pnpm install --frozen-lockfile` failed (exit code 1). Its output:\nERR_PNPM_OUTDATED_LOCKFILE',
         fix: "If the lockfile does not match package.json, run `pnpm install` in the site's folder and commit the lockfile. Then build again.",
       },
     ]);
   });
 
-  it('reports Docs/SiteBuildFailed with the tail of the output', async () => {
+  it('reports Docs/SiteBuildFailed with the start and the end of the output', async () => {
     const output = Array.from({ length: 50 }, (_, index) => `line ${String(index)}`).join('\r\n');
     endings['run build'] = { exitCode: 1, output };
 
@@ -314,7 +324,9 @@ describe('DocsSiteCheckService', () => {
       severity: DiagnosticSeverity.error,
     });
     expect(findings[0]?.message.split('\n')).toEqual([
-      'The docs site does not build: `npm run build` failed (exit code 1). The end of its output:',
+      'The docs site does not build: `npm run build` failed (exit code 1). Its output:',
+      ...Array.from({ length: 8 }, (_, index) => `line ${String(index)}`),
+      '[... 22 lines ...]',
       ...Array.from({ length: 20 }, (_, index) => `line ${String(index + 30)}`),
     ]);
     expect(lines()).toHaveLength(2);
@@ -423,7 +435,7 @@ describe('DocsSiteCheckService', () => {
     expect(findings[0]).toMatchObject({
       code: 'Docs/SiteBuildFailed',
       message:
-        'The check of the built docs site stopped before its end (exit code 1). The end of its output:\na line of something else',
+        'The check of the built docs site stopped before its end (exit code 1). Its output:\na line of something else',
     });
   });
 });

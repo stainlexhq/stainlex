@@ -16,19 +16,23 @@ import { NpmInstallStateService } from './services/npm-install-state.service.js'
  * Wires the target-docs package (F45, M20 tasks 1546 and 1552): constructs the docs writer and hands it
  * to the composition root.
  *
- * @returns the docs writer. It is stateless between calls, so one instance serves the whole run.
+ * @returns the docs writer and the install advice. Both are stateless between calls, so one instance serves the
+ *   whole run.
  */
 export function createDocsModule(): IDocsModule {
+  const docsInstallRootService = new DocsInstallRootService();
+  const docsInstallAdviceService = new DocsInstallAdviceService(docsInstallRootService);
   return {
+    docsInstallAdviceService,
     docsWriter: new DocsWriter({
       docsPageNameService: new DocsPageNameService(),
       docsRuntimeFileService: new DocsRuntimeFileService(),
       docsScaffoldFileService: new DocsScaffoldFileService(new DocsDependencyService()),
       docsSiteCheckService: new DocsSiteCheckService(
-        new DocsPackageManagerService(new DocsInstallRootService()),
+        new DocsPackageManagerService(docsInstallRootService),
         new NpmInstallStateService(),
         new DocsCheckFindingService(),
-        new DocsInstallAdviceService(),
+        docsInstallAdviceService,
       ),
       docsSiteFileService: new DocsSiteFileService(),
     }),

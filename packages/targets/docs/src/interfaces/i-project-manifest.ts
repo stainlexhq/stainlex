@@ -3,6 +3,10 @@
  * field may be anything by mistake.
  */
 export interface IProjectManifest {
+  /** The package's name. */
+  readonly name?: string;
+  /** The package's version. */
+  readonly version?: string;
   /** The name and version, such as `pnpm@11.20.0`; anything else by mistake. */
   readonly packageManager?: string | number | boolean | object | null;
   /** The folders of an npm, Yarn or Bun workspace, as globs; anything else by mistake. */

@@ -1,5 +1,5 @@
 import type { IConfigModule } from '@stainlex/config';
-import { DocsInstallAdviceService, docsTarget } from '@stainlex/target-docs';
+import { createDocsModule, docsTarget } from '@stainlex/target-docs';
 import { type ITargetWriter, NodeFileSystem, TargetReleaseState } from '@stainlex/writer-kit';
 
 import { createBuildPipeline } from './build-pipeline.wiring.js';
@@ -46,7 +46,7 @@ export function createDocsServeMethod(
           }),
         processLauncher: childProcessService,
         explainMissingAstro: (sitePath) =>
-          new DocsInstallAdviceService().explainMissingAstro({
+          createDocsModule().docsInstallAdviceService.explainMissingAstro({
             projectPath: sitePath,
             fileSystem: new NodeFileSystem(),
           }),

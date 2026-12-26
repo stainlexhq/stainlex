@@ -1,5 +1,9 @@
 import type { DiffReportService, IBuildOutcome } from '@stainlex/core';
-import type { DiagnosticJsonService } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  type DiagnosticJsonService,
+  diagnosticCatalogue,
+} from '@stainlex/diagnostics';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { IChildProcessOutcome } from '../../../../packages/writer-kit/src/index.js';
@@ -36,12 +40,14 @@ describe('the text of a failed docs check', () => {
       {} as DiffReportService,
       processOutputStreams,
     );
+    // The build's own collector, which refuses a severity the catalogue does not list.
+    const collector = new DiagnosticCollector(diagnosticCatalogue);
+    for (const finding of findings) {
+      const location = { spec: null, config: null, surface: null };
+      collector.add({ ...finding, location, target: 'docs' });
+    }
     const outcome: IBuildOutcome = {
-      diagnostics: findings.map((finding) => ({
-        ...finding,
-        location: { spec: null, config: null, surface: null },
-        target: 'docs',
-      })),
+      diagnostics: collector.list(),
       isFailing: true,
       writtenTargets: [],
       failedTargets: ['docs', 'python'],
@@ -92,6 +98,15 @@ describe('the text of a failed docs check', () => {
     const findings = findingService.readVerification(endingWith(JSON.stringify(problem)));
 
     expect(print(findings)).toContain(`\n  ${line}\n`);
+  });
+
+  it('names each parser that is missing', () => {
+    const lines = ['bash', 'pwsh'].map((tool) => JSON.stringify({ kind: 'toolMissing', tool }));
+
+    const text = print(findingService.readVerification(endingWith(lines.join('\n'))));
+
+    expect(text).toContain('warning Toolchain/NotFound [docs]\n  The curl samples');
+    expect(text).toContain('note Toolchain/NotFound [docs]\n  The PowerShell samples');
   });
 
   it('says that the site was written, and only of another target that it was not', () => {

@@ -36,7 +36,10 @@ export const docsOfflineEnvironment: Readonly<Record<string, string>> = {
   no_proxy: localHosts,
 };
 
-/** How many lines of a failed step's output a finding shows. */
+/** How many of the first lines of a failed step's output a finding shows: npm names the problem there. */
+export const docsOutputHeadLines = 8;
+
+/** How many of its last lines a finding shows: Astro and Yarn name the problem there. */
 export const docsOutputTailLines = 20;
 
 /** How many missing pages or bad samples a finding names; the rest are counted. */

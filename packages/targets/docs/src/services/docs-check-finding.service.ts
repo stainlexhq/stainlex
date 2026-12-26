@@ -6,6 +6,7 @@ import {
 
 import {
   docsListedProblems,
+  docsOutputHeadLines,
   docsOutputTailLines,
   docsVerifyScriptPath,
 } from '../constants/docs-site-check.constant.js';
@@ -37,7 +38,7 @@ export class DocsCheckFindingService {
    * @param problem - what failed, such as `astro build` failing, as a sentence without its full stop.
    * @param outcome - how the command ended.
    * @param fix - what to do next, unless the step was stopped at the time limit.
-   * @returns a `Docs/SiteBuildFailed` Error whose message holds the end of the output.
+   * @returns a `Docs/SiteBuildFailed` Error whose message holds the start and the end of the output.
    */
   toBuildFailure(
     problem: string,
@@ -45,11 +46,11 @@ export class DocsCheckFindingService {
     fix: string,
   ): IProjectCheckFinding {
     const ending = `${problem} (${this.describeEnding(outcome)}).`;
-    const tail = this.readTail(outcome);
+    const output = this.shortenOutput(outcome);
     return {
       code: 'Docs/SiteBuildFailed',
       severity: DiagnosticSeverity.error,
-      message: tail === '' ? ending : `${ending} The end of its output:\n${tail}`,
+      message: output === '' ? ending : `${ending} Its output:\n${output}`,
       fix: outcome.timedOut ? timeoutFix : fix,
     };
   }
@@ -194,12 +195,16 @@ export class DocsCheckFindingService {
     );
   }
 
-  /** Reads the last lines of the output that say anything. */
-  private readTail({ output }: IChildProcessOutcome): string {
-    return output
-      .split(/\r\n?|\n/)
-      .filter((line) => line.trim() !== '')
-      .slice(-docsOutputTailLines)
-      .join('\n');
+  /** Keeps the first and the last lines of the output that say anything, and counts those between. */
+  private shortenOutput({ output }: IChildProcessOutcome): string {
+    const lines = output.split(/\r\n?|\n/).filter((line) => line.trim() !== '');
+    const leftOut = lines.length - docsOutputHeadLines - docsOutputTailLines;
+    return leftOut <= 0
+      ? lines.join('\n')
+      : [
+          ...lines.slice(0, docsOutputHeadLines),
+          `[... ${this.count(leftOut, 'line')} ...]`,
+          ...lines.slice(-docsOutputTailLines),
+        ].join('\n');
   }
 }
