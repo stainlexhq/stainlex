@@ -220,7 +220,7 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
  *   marked `_hasShrinkwrap` from whether its tarball holds `npm-shrinkwrap.json`, and its `dist` points at
  *   the kept bytes, as npmjs does. A version the registry already holds is refused with `403` and nothing
  *   changes, as the real registry does. A new package with a scope is refused with `402` unless the body's `access` is
- *   `public`, as npmjs does for an account without a paid plan (M9 fix round, C-1);
+ *   `public`, as npmjs does for an account without a paid plan (R81);
  * - `GET /<name>` is the packument, `404` before any publish. The full and the abbreviated
  *   (`application/vnd.npm.install-v1+json`) requests get the same document, flag and `dist` included;
  * - `GET /<name>/-/<basename>-<version>.tgz` is a kept tarball, `404` for any other file;

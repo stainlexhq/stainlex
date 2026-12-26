@@ -117,6 +117,7 @@ export type { IGoOptionsModel } from './interfaces/i-go-options-model.js';
 export type { IGoTargetModel } from './interfaces/i-go-target-model.js';
 export type { IPythonHttpLimitsModel } from './interfaces/i-python-http-limits-model.js';
 export type { IPythonTargetModel } from './interfaces/i-python-target-model.js';
+export type { ITypeScriptTargetModel } from './interfaces/i-typescript-target-model.js';
 export type { ITargetQueryDefaultModel } from './interfaces/i-target-query-default-model.js';
 export type { ITargetPackageModel } from './interfaces/i-target-package-model.js';
 export type { IRegistryPublishingModel } from './interfaces/i-registry-publishing-model.js';

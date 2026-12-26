@@ -139,6 +139,41 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     });
   });
 
+  describe('the repository of its package.json, which npm compares with the one that publishes', () => {
+    const job = {
+      ...oidcCredentials,
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'acme/acme-typescript',
+    };
+    /** Publishes a package whose `package.json` has the given fields, and lists what was run. */
+    const listCalls = (
+      fields: Readonly<Record<string, string>>,
+      variables: Readonly<Record<string, string>>,
+    ): readonly string[] => {
+      const scratch = createScratchSdk(script, '1.1.0');
+      scratchDirectories.push(scratch);
+      const manifest = { name: '@acme/sdk', version: '1.1.0', ...fields };
+      writeFileSync(join(scratch, 'sdk/package.json'), JSON.stringify(manifest));
+      const { run, calls } = runPublishScript(scratch, [], variables);
+      expect(run.status, run.stderr).toBe(0);
+      return calls;
+    };
+    const isEdit = (call: string): boolean => call.startsWith('npm pkg');
+
+    it('is this repository when it has none, before the build reads it', () => {
+      expect(listCalls({}, job).slice(0, 3)).toEqual([
+        'npm pkg set repository.type=git repository.url=git+https://github.com/acme/acme-typescript.git',
+        'package.json changed',
+        'pnpm run build',
+      ]);
+    });
+
+    it('stays the one it has, and stays absent outside GitHub Actions', () => {
+      expect(listCalls({ repository: 'github:acme/other' }, job).some(isEdit)).toBe(false);
+      expect(listCalls({}, { NPM_TOKEN: 'secret-token' }).some(isEdit)).toBe(false);
+    });
+  });
+
   it('never prints NPM_TOKEN or writes it to disk: the npm config holds a reference npm expands', () => {
     const sentinel = 'npm_SENTINEL_0123456789';
     const { run, calls } = publish('1.0.0', [], { NPM_TOKEN: sentinel });

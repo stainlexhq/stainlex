@@ -218,7 +218,7 @@ describe('TypeScriptPackageFilesService', () => {
     expect(packageJson).not.toHaveProperty('optionalDependencies');
   });
 
-  // npm publishes a new package with a scope privately unless its manifest says otherwise (M9 fix round, C-1).
+  // npm publishes a new package with a scope privately unless its manifest says otherwise (R81).
   it('is published publicly', () => {
     expect(JSON.parse(contentOf('package.json'))).toMatchObject({
       publishConfig: { access: 'public' },

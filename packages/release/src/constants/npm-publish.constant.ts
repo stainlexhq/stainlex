@@ -58,6 +58,12 @@ else
 fi
 set -x
 
+# Trusted publishing refuses a package whose \`repository\` is not the one that publishes it, so a package.json without
+# one gets this repository's.
+if [[ -n "\${GITHUB_REPOSITORY:-}" && "$(jq -r '.repository' ./package.json)" == "null" ]]; then
+  npm pkg set repository.type=git "repository.url=git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+fi
+
 ${buildCommand}
 
 # The name and version this release publishes.
