@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -404,5 +404,23 @@ describe('TargetBuildService builds every target alike (M4 task 319)', () => {
       'The cli target is not built, because the go target it is built on is not.',
     );
     expect(cliFinding?.message).toContain(goFinding?.message ?? 'no finding');
+  });
+
+  it('builds again over what the scripts of the SDK left, and over nothing else (R-L)', async () => {
+    const sdkPath = join(temporaryRoot, 'typescript');
+    const inputs = { ...buildInputs, enabledTargets: ['typescript'] };
+    const rebuild = (): Promise<ITargetsOutcome> =>
+      targetBuildService.buildTargets(inputs, new DiagnosticCollector(diagnosticCatalogue));
+    mkdirSync(join(sdkPath, 'node_modules', 'zod'), { recursive: true });
+    mkdirSync(join(sdkPath, 'dist'));
+    writeFileSync(join(sdkPath, 'dist', 'index.js'), 'built');
+    writeFileSync(join(sdkPath, '.prism.log'), 'listening');
+
+    expect((await rebuild()).error).toBeNull();
+
+    expect(existsSync(join(sdkPath, 'dist'))).toBe(false);
+    expect(existsSync(join(sdkPath, 'package.json'))).toBe(true);
+    writeFileSync(join(sdkPath, 'mine.ts'), 'mine');
+    expect((await rebuild()).error?.message).toMatch(/holds 'mine\.ts'/);
   });
 });

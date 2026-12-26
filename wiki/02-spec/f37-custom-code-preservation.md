@@ -397,3 +397,7 @@ No status change.
 **2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**Note, 2026-12-26 (R-L).** What a target's own generated scripts leave in its `output_path` (a compiled program,
+`node_modules`, `dist`, caches, lock files, a mock log) no longer makes a plain `build` refuse it. The build removes them with
+the output it replaces. Anything else is still refused (G41).

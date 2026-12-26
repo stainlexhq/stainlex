@@ -367,6 +367,7 @@ export class TargetBuildService {
       outputPath,
       [...sourceFiles, ...artefactFiles, ...publishFiles],
       writer.ownedPaths,
+      writer.listScriptOutputs?.(inputs.model),
     );
     const sdkPath = prepared.ownedPaths === null ? prepared.temporaryPath : prepared.rootPath;
     return {
