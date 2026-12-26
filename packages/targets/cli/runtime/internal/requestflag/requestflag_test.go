@@ -203,7 +203,7 @@ func TestTypeNames(t *testing.T) {
 	assert.Equal(t, "datetime", (&Flag[DateTimeValue]{}).TypeName())
 	assert.Equal(t, "date", (&Flag[[]DateValue]{}).TypeName())
 	assert.Equal(t, "time", (&Flag[TimeValue]{}).TypeName())
-	assert.Equal(t, "string=any", (&Flag[map[string]any]{}).TypeName())
+	assert.Equal(t, "object", (&Flag[map[string]any]{}).TypeName())
 	assert.Equal(t, "", (&Flag[any]{}).TypeName())
 	assert.Equal(t, "string", (&InnerFlag[string]{}).TypeName())
 }

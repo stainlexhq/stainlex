@@ -424,24 +424,26 @@ func (f *Flag[T]) IsDefaultVisible() bool {
 // Count returns how many times Set was called.
 func (f *Flag[T]) Count() int { return f.count }
 
-// GetValue renders the current value for help.
+// GetValue renders the current value for help. The man page asks for it with nothing parsed, when a constant
+// has its value already.
 func (f *Flag[T]) GetValue() string {
 	if f.value == nil {
-		return ""
+		if !f.Const {
+			return ""
+		}
+		return (&flagValue[T]{held: f.Default}).String()
 	}
 	return f.value.String()
 }
 
 // TypeName names the value's kind in help: `string`, `int`, `float`, `boolean`, `date`, `datetime`,
-// `time` or `any`; a list names its element, and a map `key=value`.
+// `time`, `object` or `any`; a list names its element.
 func (f *Flag[T]) TypeName() string {
 	return describeType(reflect.TypeOf(f.Default))
 }
 
-// IsMultiValueFlag is true for a list or a map flag.
-func (f *Flag[T]) IsMultiValueFlag() bool {
-	return isSliceType(reflect.TypeOf(f.Default)) || isKind(reflect.TypeOf(f.Default), reflect.Map)
-}
+// IsMultiValueFlag is true for a list, which each use adds an element to. A second use of an object replaces it.
+func (f *Flag[T]) IsMultiValueFlag() bool { return isSliceType(f.valueType()) }
 
 // IsBoolFlag is true only for a plain boolean: `*bool` needs an explicit `true`, `false` or `null`.
 func (f *Flag[T]) IsBoolFlag() bool {
@@ -1186,7 +1188,7 @@ func describeType(valueType reflect.Type) string {
 	case reflect.Pointer, reflect.Slice:
 		return describeType(valueType.Elem())
 	case reflect.Map:
-		return describeType(valueType.Key()) + "=" + describeType(valueType.Elem())
+		return "object"
 	case reflect.String:
 		return "string"
 	case reflect.Bool:

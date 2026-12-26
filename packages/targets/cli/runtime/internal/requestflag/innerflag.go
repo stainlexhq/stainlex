@@ -50,6 +50,7 @@ type HasOuterFlag interface {
 var (
 	_ HasOuterFlag                    = (*InnerFlag[any])(nil)
 	_ cli.DocGenerationMultiValueFlag = (*InnerFlag[any])(nil)
+	_ cli.VisibleFlag                 = (*InnerFlag[any])(nil)
 )
 
 // SetOuterFlag links the flag to the one whose value it sets a field on.
@@ -198,6 +199,9 @@ func (f *InnerFlag[T]) String() string { return cli.FlagStringer(f) }
 
 // Names returns the flag's name, then its aliases.
 func (f *InnerFlag[T]) Names() []string { return cli.FlagNames(f.Name, f.Aliases) }
+
+// IsVisible is always true: help, the man page and completion list the fields of an object below it.
+func (f *InnerFlag[T]) IsVisible() bool { return true }
 
 // GetUsage returns the flag's help text, as Flag.GetUsage does. A required field is required in its object
 // only, which the request may leave out.

@@ -50,9 +50,10 @@ var storeOrdersCreate = cli.Command{
 			BodyPath: "shipDate",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "Order Status",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "Order Status",
+			BodyPath:      "status",
+			AllowedValues: []string{"placed", "approved", "delivered"},
 		},
 	},
 }

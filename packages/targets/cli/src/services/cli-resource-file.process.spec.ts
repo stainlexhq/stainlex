@@ -258,14 +258,9 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 
       const complete = async (...words: readonly string[]): Promise<string> =>
         (await cli.run(['__complete', 'orders', ...words])).stdout;
-      expect(await complete('list', '--status', '')).toBe('words
-open	
-paid	
-');
-      expect(await complete('list', '--status=p')).toBe('words
---status=paid	
-');
-      expect(await complete('create', '--name')).toContain('--name	(required) ');
+      expect(await complete('list', '--status', '')).toBe('words\nopen\t\npaid\t\n');
+      expect(await complete('list', '--status=p')).toBe('words\n--status=paid\t\n');
+      expect(await complete('create', '--name')).toContain('--name\t(required) ');
     });
 
     it('fills the first path parameter from a positional argument', async () => {

@@ -583,9 +583,10 @@ var petsCreate = requestflag.WithInnerFlags(cli.Command{
 			BodyPath: "category",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "pet status in the store",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "pet status in the store",
+			BodyPath:      "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 		&requestflag.Flag[[]map[string]any]{
 			Name:     "tags",
@@ -669,9 +670,10 @@ var petsUpdate = requestflag.WithInnerFlags(cli.Command{
 			BodyPath: "category",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "pet status in the store",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "pet status in the store",
+			BodyPath:      "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 		&requestflag.Flag[[]map[string]any]{
 			Name:     "tags",
@@ -848,10 +850,11 @@ var petsFindByStatus = cli.Command{
 	Action:          handlePetsFindByStatus,
 	Flags: []cli.Flag{
 		&requestflag.Flag[string]{
-			Name:      "status",
-			Usage:     "Status values that need to be considered for filter",
-			Required:  true,
-			QueryPath: "status",
+			Name:          "status",
+			Usage:         "Status values that need to be considered for filter",
+			Required:      true,
+			QueryPath:     "status",
+			AllowedValues: []string{"available", "pending", "sold"},
 		},
 	},
 }
@@ -1245,9 +1248,10 @@ var storeOrdersCreate = cli.Command{
 			BodyPath: "shipDate",
 		},
 		&requestflag.Flag[string]{
-			Name:     "status",
-			Usage:    "Order Status",
-			BodyPath: "status",
+			Name:          "status",
+			Usage:         "Order Status",
+			BodyPath:      "status",
+			AllowedValues: []string{"placed", "approved", "delivered"},
 		},
 	},
 }
