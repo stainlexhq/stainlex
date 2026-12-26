@@ -23,6 +23,11 @@ if (!existsSync(join(root, manifest.main))) {
 }
 const sdk = readManifest(sdkRoot);
 manifest.dependencies[sdk.name] = sdk.version;
+// The server goes where the SDK goes, and is never more public than it.
+manifest.publishConfig = { ...sdk.publishConfig, ...manifest.publishConfig };
+if (sdk.publishConfig?.access === 'restricted') {
+  manifest.publishConfig.access = 'restricted';
+}
 for (const name of ['private', 'scripts', 'devDependencies']) {
   delete manifest[name];
 }

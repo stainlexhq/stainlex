@@ -46,6 +46,7 @@ import { hasWrittenWebSocketMethod } from '../constants/web-socket-method.consta
 import { hasWrittenVerifiedWebhookMethod } from '../constants/webhook-method.constant.js';
 import type { ISdkExportConditions } from '../interfaces/i-sdk-package-exports.js';
 import type { ISdkPackageDependencyFields } from '../interfaces/i-sdk-package-dependency-fields.js';
+import { buildNpmPackageFields } from './build-npm-package-fields.function.js';
 import type { FileHeaderService } from './file-header.service.js';
 import { toJson } from './to-json.function.js';
 import type { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
@@ -302,7 +303,7 @@ export class TypeScriptPackageFilesService {
       name: packageName,
       version: initialSdkVersion,
       description: `The ${model.client.className} TypeScript library`,
-      license: model.client.license.name,
+      ...buildNpmPackageFields(model),
       type: 'commonjs',
       main: 'dist/index.js',
       types: 'dist/index.d.ts',

@@ -104,7 +104,7 @@ export async function publishAndInstall(
     mkdirSync(projectPath);
     for (const directory of [sdkPath, join(sdkPath, 'packages/mcp-server/publish')]) {
       const token = `--//${host}/:_authToken=not-a-secret`;
-      const publish = ['publish', '--access=public', '--tag=latest', ...registryOptions, token];
+      const publish = ['publish', '--tag=latest', ...registryOptions, token];
       await runNpm(publish, directory, online);
     }
     for (const name of ['@acme/sdk', '@acme/sdk-mcp']) {

@@ -117,6 +117,7 @@ const filters = {
   '.': () => input,
   '.name': () => (isObject ? input.name : process.exit(5)),
   '.version': () => (isObject ? input.version : process.exit(5)),
+  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.[$user] // "none"': () => input[user] ?? 'none',
   'any(.[]?; split(" ")[0] == $user)': () =>
