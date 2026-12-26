@@ -30,7 +30,7 @@ export interface IPreparedOutput {
   ownedPaths: readonly string[] | null;
   /**
    * What the target's own scripts leave in the output path (`ITargetWriter.listScriptOutputs`), which
-   * `commit` replaces rather than refuses; none for a writer with owned paths.
+   * `commit` replaces rather than refuses, lock files kept; none for a writer with owned paths.
    */
   scriptOutputs: readonly string[];
   /** The scaffold files not written because they or an equivalent exist, in path order. */

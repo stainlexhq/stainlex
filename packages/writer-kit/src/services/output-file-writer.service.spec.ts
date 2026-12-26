@@ -124,7 +124,7 @@ describe('OutputFileWriterService', () => {
 
     await expect(writer.prepare(outputPath, files)).rejects.toThrow(/holds 'petstore'/);
     await writer.commit(
-      await writer.prepare(outputPath, files, null, ['/petstore', 'node_modules']),
+      await writer.prepare(outputPath, files, null, ['/petstore', 'node_modules/']),
     );
 
     expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
@@ -132,6 +132,50 @@ describe('OutputFileWriterService', () => {
       'src',
       'src/index.ts',
     ]);
+  });
+
+  it('carries a lock file over byte for byte, unless the build writes it (R90)', async () => {
+    const files = [file('package.json'), file('uv.lock', 'built\n')];
+    const patterns = ['/yarn.lock', '/packages/mcp-server/yarn.lock', '/uv.lock', 'node_modules/'];
+    const lockBytes = Buffer.from([0x61, 0x0d, 0x0a, 0xff, 0x62]);
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, 'packages', 'mcp-server'), { recursive: true });
+    await mkdir(join(outputPath, 'node_modules', 'zod'), { recursive: true });
+    await writeFile(join(outputPath, 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'packages', 'mcp-server', 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'node_modules', 'zod', 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'uv.lock'), 'resolved');
+
+    await writer.commit(await writer.prepare(outputPath, files, null, patterns));
+
+    expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
+      'package.json',
+      'packages',
+      'packages/mcp-server',
+      'packages/mcp-server/yarn.lock',
+      'uv.lock',
+      'yarn.lock',
+    ]);
+    expect(await readFile(join(outputPath, 'yarn.lock'))).toEqual(lockBytes);
+    expect(await readFile(join(outputPath, 'packages', 'mcp-server', 'yarn.lock'))).toEqual(
+      lockBytes,
+    );
+    expect(await readFile(join(outputPath, 'uv.lock'), 'utf8')).toBe('built\n');
+  });
+
+  it.each([
+    ['man/guide.md', /holds 'man\/guide\.md'/],
+    ['petstore/custom.go', /holds 'petstore'/],
+  ])('refuses %s beside what the scripts write, and keeps it (R90)', async (path, message) => {
+    const files = [file('go.mod')];
+    const patterns = ['/petstore', '/man/man1/petstore.1'];
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, path, '..'), { recursive: true });
+    await writeFile(join(outputPath, path), 'mine');
+
+    await expect(writer.prepare(outputPath, files, null, patterns)).rejects.toThrow(message);
+
+    expect(await readFile(join(outputPath, path), 'utf8')).toBe('mine');
   });
 
   it.each([

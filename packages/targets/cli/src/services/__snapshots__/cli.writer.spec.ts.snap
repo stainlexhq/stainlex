@@ -79,8 +79,9 @@ jobs:
 ",
   ".gitignore": "/petstore
 /petstore.exe
-.stdy.log
-/man
+/.stdy.log
+/man/man1/petstore.1
+/man/man1/petstore.1.gz
 ",
   "cmd/petstore/main.go": "// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
 
