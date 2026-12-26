@@ -21,7 +21,9 @@ import { shellVariablePattern } from './shell-quote.constant.js';
  * @remarks
  * A variable that is not a shell variable name (`shellVariablePattern`) could run or split in a
  * reader's shell, so it leaves the snippet out with an `Unsupported/ReadmeBlockOmitted` Note naming
- * the option. OAuth 2, digest and a cookie key write none (UNCONFIRMED: Stainless's form for them).
+ * the option. An OAuth 2 scheme sends its token as a bearer scheme does (`addOAuthCredential`, ruling R84), and
+ * an operation that accepts several alternatives shows the first the spec lists. Digest and a cookie key write
+ * none (UNCONFIRMED: Stainless's form for them).
  *
  * @param model - the SDK model, whose schemes and options the alternative names.
  * @param located - the method and the resources that reach it.
@@ -37,11 +39,33 @@ export function resolveHttpCredentials(
     const options = model.client.options.filter(
       ({ securitySchemeName }) => securitySchemeName === schemeName,
     );
-    if (scheme !== undefined) {
+    if (scheme?.kind === SecuritySchemeKind.oauth2) {
+      const token = findAccessTokenOption(options, model.client.className);
+      addBearerCredential(scheme, token, located, resolved);
+    } else if (scheme !== undefined) {
       addCredential(scheme, options, located, resolved);
     }
   }
   return resolved;
+}
+
+/** What an access token's variable is made from: the option's name and `read_env`. */
+type TokenOption = Pick<IClientOptionModel, 'environmentVariable' | 'name'>;
+
+/** Where a client's name in Pascal case starts a new word. */
+const wordStartPattern = /(?<=[a-z0-9])(?=[A-Z])/gu;
+
+/**
+ * Finds what an OAuth 2 access token is read from: the option that takes the token itself, or, for a scheme of
+ * client credentials, whose options ask a server for one, `<CLIENT>_ACCESS_TOKEN` (stainlex's own name).
+ */
+function findAccessTokenOption(
+  options: readonly IClientOptionModel[],
+  clientName: string,
+): TokenOption {
+  const option = options.find(({ credentialRole }) => credentialRole === CredentialRole.value);
+  const variable = `${clientName.replace(wordStartPattern, '_')}_ACCESS_TOKEN`.toUpperCase();
+  return option ?? { name: 'access_token', environmentVariable: variable };
 }
 
 /** Adds one scheme's credential, by its kind. */
@@ -64,7 +88,7 @@ function addCredential(
 /** Adds a bearer token, with the scheme's own keyword when it has one. */
 function addBearerCredential(
   scheme: ISecuritySchemeModel,
-  token: IClientOptionModel,
+  token: TokenOption,
   located: ILocatedResourceMethod,
   resolved: IHttpCredentials,
 ): void {
@@ -120,7 +144,7 @@ function addApiKey(
  * @returns the variable, or `null` with a Note when it is not a shell variable name.
  */
 function resolveVariable(
-  option: IClientOptionModel,
+  option: TokenOption,
   located: ILocatedResourceMethod,
   resolved: IHttpCredentials,
 ): string | null {

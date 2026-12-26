@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 
-import { type ISdkModel, ParameterLocation, SecuritySchemeKind } from '@stainlex/sdk-model';
+import {
+  CredentialRole,
+  type ISdkModel,
+  ParameterLocation,
+  SecuritySchemeKind,
+} from '@stainlex/sdk-model';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
@@ -169,7 +174,57 @@ describe('HttpSnippetService (M8 task 716)', () => {
     expect(outcome.warnings).toHaveLength(1);
   });
 
-  it.each([SecuritySchemeKind.oauth2, SecuritySchemeKind.digest])(
+  it.each([
+    ['its token option', CredentialRole.value, '$ACME_TOKEN'],
+    [
+      'a variable of the client, for a scheme of client credentials',
+      CredentialRole.clientId,
+      '$ACME_ACCESS_TOKEN',
+    ],
+  ])(
+    'sends an OAuth2 token from %s, in curl and PowerShell alike (R-O)',
+    (_from, credentialRole, variable) => {
+      const base = withReadEnv('bearer_token', 'ACME_TOKEN');
+      const { client } = base;
+      const oauthModel = {
+        ...base,
+        client: {
+          ...client,
+          options: client.options.map((option) =>
+            option.name === 'bearer_token' ? { ...option, credentialRole } : option,
+          ),
+          securitySchemes: client.securitySchemes.map((scheme) =>
+            scheme.name === 'BearerAuth' ? { ...scheme, kind: SecuritySchemeKind.oauth2 } : scheme,
+          ),
+        },
+      };
+      const located = locate('accounts', 'retrieve');
+
+      expect(httpSnippetService.renderCurl(oauthModel, located)).toContain(
+        `-H 'Authorization: Bearer '"${variable}"`,
+      );
+      expect(httpSnippetService.renderPowerShell(oauthModel, located)).toContain(
+        variable.replace('$', '$env:'),
+      );
+    },
+  );
+
+  it('shows the first scheme the spec lists, of an operation that accepts several (R-O)', () => {
+    const { resourcePath, method } = locate('accounts', 'retrieve');
+    const [bearer = []] = method.securityAlternatives;
+    const [header = []] = locate('accounts', 'update').method.securityAlternatives;
+    const curl = (alternatives: typeof method.securityAlternatives): string | null =>
+      httpSnippetService.renderCurl(model, {
+        resourcePath,
+        method: { ...method, securityAlternatives: alternatives },
+      });
+
+    expect(curl([bearer, header])).toBe(curl([bearer]));
+    expect(curl([header, bearer])).toBe(curl([header]));
+    expect(curl([bearer])).not.toBe(curl([header]));
+  });
+
+  it.each([SecuritySchemeKind.digest])(
     'keeps the snippet of a %s scheme, which writes no credential, whatever its variable',
     (kind) => {
       const hostile = withReadEnv('bearer_token', 'BAD VAR');
