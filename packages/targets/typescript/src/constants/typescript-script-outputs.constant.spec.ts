@@ -16,12 +16,15 @@ describe('listTypeScriptScriptOutputs (R90)', () => {
       'packages/mcp-server/dist/index.js',
       'packages/mcp-server/publish/package.json',
       'packages/mcp-server/acme_api.mcpb',
+      'packages/mcp-server/cloudflare-worker/package-lock.json',
+      'packages/mcp-server/cloudflare-worker/.wrangler/state/v3/kv/blob',
     ];
     const userFiles = [
       'src/dist/custom.ts',
       'src/yarn.lock',
       'packages/mcp-server/notes.md',
       'packages/mcp-server/mine.mcpb',
+      'packages/mcp-server/cloudflare-worker/.dev.vars',
       'packages/tools/dist/index.js',
     ];
 
