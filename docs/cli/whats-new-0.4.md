@@ -36,9 +36,8 @@ npx @stainlex/cli build --target typescript
   SDK.
 
 <!-- after 749 -->
-The `execute` tool runs TypeScript that the assistant writes, in a separate Deno process that can reach only your API. A
-person has reviewed the security of this sandbox. Still give the server a key that can do little, and limit the methods it may
-call. The Cloudflare Worker does not have this tool.
+The `execute` tool runs TypeScript that the assistant writes, in a separate Deno process that can reach only your API.
+Give the server a key that can do little, and limit the methods it may call. The Cloudflare Worker does not have this tool.
 <!-- end after 749 -->
 
 Guide: [Generate an MCP server](../targets/mcp-server.md).
