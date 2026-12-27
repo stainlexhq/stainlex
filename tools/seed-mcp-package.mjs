@@ -4,11 +4,12 @@
 // That suite runs the generated `scripts/bootstrap` and `scripts/build-all` as they are, with each package manager, and
 // installs the published server. Each manager reads a cache of its own, and the bundle and the published server are
 // installed with npm whatever the SDK uses. So this script does the same once, online: it builds the SDK for each
-// manager, runs its two scripts and keeps what they fetched.
+// manager, runs its two scripts and keeps what they fetched. The bundle holds the versions the SDK's lockfile chose, and an
+// install of the published server takes the newest its ranges allow, so the server is installed once as a user does too.
 //
 // No version younger than the seed's cutoff is chosen (`tools/lib/seed-release-age.mjs`, R86). pnpm and npm have a setting for
-// it. Yarn 1 has none, so its seed only installs a committed lockfile, frozen; its offline install then has nothing else
-// to choose from. What the bundle needs from npm's cache, npm's own seed fetches. No install script runs.
+// it. Yarn 1 has none, so its seed installs a committed lockfile, frozen; its offline install then has nothing else to
+// choose from. No install script runs.
 //
 // THIS SCRIPT USES THE NETWORK. It is for CI and a developer's deliberate run, never for a test. The caches of npm and
 // Yarn go beside pnpm's store (`pnpm_config_store_dir`), so CI caches one folder.
@@ -24,7 +25,9 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -36,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { EnvService } from '@stainlex/core';
 
+import { findNpmCli } from './lib/npm-cli.mjs';
 import { openSeed } from './lib/seed-release-age.mjs';
 
 /** The package managers a generated SDK can use (`options.package_manager`). */
@@ -149,7 +153,33 @@ function installFrozenWithYarn(repositoryRoot, sdkPath, environment) {
 }
 
 /**
- * Bootstraps and builds the SDK with one package manager, online; with Yarn, installs it from the lockfile.
+ * Installs the packed SDK and server with npm in an empty project, online, as a user of the published server does.
+ *
+ * @param {string} sdkPath - the built SDK.
+ * @param {string} projectPath - the project's folder, which must not exist.
+ * @param {Readonly<Record<string, string | undefined>>} environment - npm's environment, with its cache.
+ * @throws {Error} when npm does not exit 0.
+ */
+function installAsUser(sdkPath, projectPath, environment) {
+  const runNpm = (args) => {
+    const run = spawnSync(process.execPath, [findNpmCli(), ...args], {
+      cwd: projectPath,
+      stdio: 'inherit',
+      env: environment,
+    });
+    if (run.status !== 0) {
+      throw new Error(`npm ${args.join(' ')} exited ${String(run.status)}`);
+    }
+  };
+  mkdirSync(projectPath);
+  runNpm(['pack', sdkPath, join(sdkPath, 'packages/mcp-server/publish')]);
+  const tarballs = readdirSync(projectPath).map((name) => `./${name}`);
+  writeFileSync(join(projectPath, 'package.json'), '{ "private": true }\n');
+  runNpm(['install', ...tarballs]);
+}
+
+/**
+ * Bootstraps and builds the SDK with one package manager, online; with Yarn, installs it from the lockfile and builds it.
  *
  * @param {string} repositoryRoot - the stainlex checkout.
  * @param {string} packageManager - the manager.
@@ -175,10 +205,11 @@ export async function seedMcpPackage(repositoryRoot, packageManager) {
     );
     if (packageManager === 'yarn') {
       installFrozenWithYarn(repositoryRoot, sdkPath, environment);
-      return;
+    } else {
+      leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
     }
-    leaveOutDeno(join(sdkPath, 'packages/mcp-server/package.json'));
-    for (const script of ['scripts/bootstrap', 'scripts/build-all']) {
+    const scripts = packageManager === 'yarn' ? [] : ['scripts/bootstrap'];
+    for (const script of [...scripts, 'scripts/build-all']) {
       const run = spawnSync('bash', [script], {
         cwd: sdkPath,
         stdio: 'inherit',
@@ -187,6 +218,9 @@ export async function seedMcpPackage(repositoryRoot, packageManager) {
       if (run.status !== 0) {
         throw new Error(`${script} with ${packageManager} exited ${String(run.status)}`);
       }
+    }
+    if (packageManager === 'npm') {
+      installAsUser(sdkPath, join(scratchRoot, 'project'), environment);
     }
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
