@@ -218,13 +218,13 @@ Your users start the server from npm, with `npx -y bookshop-mcp`. For that, publ
 SDK. The folder above it is marked private. With `publish.npm` set, the `Publish NPM` workflow does that for each release:
 
 - **The server goes to the registry your SDK goes to,** also when only the `.npmrc` in the SDK's root names it.
-- **A new server is as visible as your SDK.** To choose yourself, set `publishConfig.access` to `public` or `restricted` in
-  `packages/mcp-server/package.json`. You must when a private registry does not say who may see your SDK: the release then
-  stops before it publishes anything. A server the registry has already keeps its level.
-- **The SDK is published without the server,** and the log says why, when the server's `publishConfig` names another
-  registry, or when it would be private and its name has no scope, which npm does not allow.
-- **With trusted publishing, publish the server once by hand first.** npm sets up a trusted publisher in the settings of a
-  package it has. Allow `npm publish` there, and release within two days. The `Release Doctor` workflow says what is missing.
+- **A new server is as visible as your SDK.** Or set `publishConfig.access` in `packages/mcp-server/package.json` to `public`
+  or `restricted`. You must if the registry hides who may see your SDK: the release then stops. A server it has keeps its level.
+- **The server is not published to npm,** and the log says why, when it would go to another registry, or be private with a
+  name that has no scope. The SDK, the bundle and the Docker image still come out.
+- **Claim a server name without a scope on npm before you share the README:** `npx -y <name>` runs whatever package holds it.
+- **With trusted publishing, publish the server once by hand first.** Then allow `npm publish` in its trusted publisher,
+  and release within two days. A private server also needs a token that may read it in the SDK's root `.npmrc`.
 
 The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
 The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the

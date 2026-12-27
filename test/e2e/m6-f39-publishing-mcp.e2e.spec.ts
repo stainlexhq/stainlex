@@ -9,6 +9,7 @@ import type { IFakeNpmRegistry } from '../support/interfaces/i-registry-fakes.js
 import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import type { IMcpRelease } from './interfaces/i-mcp-release.js';
 import {
+  oidcLogin,
   publishMcpRelease,
   seedPackage,
   stageMcpRelease,
@@ -58,8 +59,8 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
   };
 
   /** Publishes what was staged, and says how the script ended. */
-  const publish = (releasePath: string): ReturnType<typeof publishMcpRelease> =>
-    publishMcpRelease(releasePath, home.origin);
+  const publish = (releasePath: string, login?: string): ReturnType<typeof publishMcpRelease> =>
+    publishMcpRelease(releasePath, home.origin, login);
 
   /** The lines of an `.npmrc` that name the company's registry, with its token. */
   const corpNpmrc = (key: string): string =>
@@ -100,6 +101,45 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
           expect(tar.includes('.npmrc')).toBe(false);
           expect(tar.includes(corpToken)).toBe(false);
         }
+      },
+      testTimeoutMs,
+    );
+
+    it.each([
+      ['registry', '@acme/sdk-mcp'],
+      ['registry', 'acme-mcp'],
+      ['@acme:registry', 'acme-mcp'],
+    ])(
+      'is that of the SDK when %s names it without a slash at the end, for the server %s (N-2)',
+      async (key, serverName) => {
+        const npmrc = corpNpmrc(key).replace(`${corp.origin}/\n`, `${corp.origin}\n`);
+        const { exitCode, output } = await publish(stage({ serverName, npmrc }));
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, serverName), output).toEqual(['1.1.0']);
+        expect(hasPublish(home)).toBe(false);
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "is asked what it has when only the SDK's publishConfig names it, so a server that failed once is published (N-3)",
+      async () => {
+        const releasePath = stage({
+          sdkPublishConfig: { registry: `${corp.origin}/`, access: 'public' },
+          npmrc: corpNpmrc('unused'),
+        });
+        corp.failNext('PUT', '@acme/sdk-mcp', 503);
+        const failed = await publish(releasePath);
+        expect(failed.exitCode).toBe(1);
+        expect(versionsOf(corp, '@acme/sdk')).toEqual(['1.1.0']);
+        expect(versionsOf(corp, '@acme/sdk-mcp')).toEqual([]);
+
+        const second = await publish(releasePath);
+        expect(second.exitCode, second.output).toBe(0);
+        expect(second.output).toContain('@acme/sdk@1.1.0 is already on the registry');
+        expect(versionsOf(corp, '@acme/sdk-mcp')).toEqual(['1.1.0']);
+        expect(hasPublish(home)).toBe(false);
       },
       testTimeoutMs,
     );
@@ -169,6 +209,54 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
         const second = await publish(releasePath);
         expect(second.exitCode, second.output).toBe(0);
         expect(home.readPackument('acme-mcp')).toBeUndefined();
+      },
+      testTimeoutMs,
+    );
+
+    it.each([
+      ['acme-mcp', 503],
+      ['acme-mcp', 401],
+      ['@acme/sdk', 503],
+    ])(
+      'stops before anything is published when npm view of %s answers %i once (N-1)',
+      async (name, status) => {
+        await seedPrivateSdk(home);
+        home.failNext('GET', name, status);
+        const releasePath = stage({ serverName: 'acme-mcp' });
+        const publishedBefore = home.sentLevels.length;
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(1);
+        expect(home.sentLevels).toHaveLength(publishedBefore);
+        expect(output).toContain(`whether it has ${name}`);
+      },
+      testTimeoutMs,
+    );
+
+    it.each(['acme-mcp', '@acme/sdk-mcp'])(
+      'leaves the new server %s out under trusted publishing, though an .npmrc holds a token (N-1)',
+      async (serverName) => {
+        await seedPrivateSdk(home);
+        const { exitCode, output } = await publish(stage({ serverName }), oidcLogin);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(home, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
+        expect(home.readPackument(serverName)).toBeUndefined();
+        expect(output).toContain(`${serverName} is not published to npm`);
+        expect(output).toContain('once with a token');
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'publishes a server the registry has under trusted publishing',
+      async () => {
+        await seedPrivateSdk(home);
+        await seedPackage(home, 'acme-mcp');
+        const { exitCode, output } = await publish(stage({ serverName: 'acme-mcp' }), oidcLogin);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(home, 'acme-mcp')).toEqual(['1.0.0', '1.1.0']);
       },
       testTimeoutMs,
     );

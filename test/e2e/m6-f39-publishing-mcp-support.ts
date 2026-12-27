@@ -75,11 +75,18 @@ export function stageMcpRelease(releasePath: string, release: IMcpRelease): stri
   return releasePath;
 }
 
+/** The login of a job with an npm token. */
+const tokenLogin = "export NPM_TOKEN='fake'";
+
+/** The login of a job for trusted publishing (OIDC). */
+export const oidcLogin = "export ACTIONS_ID_TOKEN_REQUEST_TOKEN='fake'";
+
 /**
- * Publishes a staged release with its own `bin/publish-npm`, as a job with a token does.
+ * Publishes a staged release with its own `bin/publish-npm`, as a job with a token does, or one for trusted publishing.
  *
  * @param releasePath - what `stageMcpRelease` wrote.
  * @param defaultRegistry - the origin of the registry npm's user config names, which stands for npmjs.
+ * @param login - the line of bash that logs the job in; a token unless given.
  * @returns how the script ended.
  * @remarks
  * Only npm's own files say which registry it talks to. The user config also names a proxy that no one listens on, so
@@ -88,6 +95,7 @@ export function stageMcpRelease(releasePath: string, release: IMcpRelease): stri
 export async function publishMcpRelease(
   releasePath: string,
   defaultRegistry: string,
+  login = tokenLogin,
 ): Promise<IChildProcessOutcome> {
   const scratch = createScratchSdk('', releaseVersion);
   try {
@@ -137,8 +145,8 @@ ${toShim(findNpmCli())}`,
     writeFileSync(
       launcherPath,
       [
-        'unset ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_SERVER_URL GITHUB_REPOSITORY GITHUB_ACTIONS',
-        "export NPM_TOKEN='fake'",
+        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_SERVER_URL GITHUB_REPOSITORY GITHUB_ACTIONS',
+        login,
         `export HOME='${toPosix(join(scratch, 'home'))}'`,
         `export NPM_CONFIG_USERCONFIG='${toPosix(userConfig)}'`,
         `stubs='${toPosix(join(scratch, 'stubs'))}'`,

@@ -248,7 +248,9 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(run.stdout).toContain('NPM_TOKEN');
     expect(calls).toEqual([]);
   });
+});
 
+describe('the publish scripts of an SDK with an MCP server, run against stubs (F39)', () => {
   /** Writes the scripts of an SDK with an MCP server into a scratch SDK, both packages at 1.0.0. */
   function createMcpScratch(): string {
     const files = new NpmRegistryPublisher().listFiles(withMcpServer(model));
@@ -271,18 +273,19 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
   }
 
   it('publishes only what is missing on a second run, after the second package failed', () => {
+    const token = { NPM_TOKEN: 'stub-token' };
     const scratch = createMcpScratch();
     const listPublished = (calls: readonly string[]): string[] =>
       calls.filter((call) => call.startsWith('published '));
 
     const failed = runPublishScript(scratch, [], {
-      ...oidcCredentials,
+      ...token,
       STUB_FAILING_PACKAGE: '@acme/sdk-mcp',
     });
     expect(failed.run.status).toBe(1);
     expect(listPublished(failed.calls)).toEqual(['published @acme/sdk@1.0.0']);
 
-    const second = runPublishScript(scratch, [], oidcCredentials);
+    const second = runPublishScript(scratch, [], token);
     expect(second.run.status).toBe(0);
     expect(second.run.stdout).toContain('@acme/sdk@1.0.0 is already on the registry');
     expect(listPublished(second.calls)).toEqual([
@@ -290,7 +293,7 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       'published @acme/sdk-mcp@1.0.0',
     ]);
 
-    const third = runPublishScript(scratch, [], oidcCredentials);
+    const third = runPublishScript(scratch, [], token);
     expect(third.run.status).toBe(0);
     expect(listPublished(third.calls)).toHaveLength(2);
   });
@@ -365,8 +368,7 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     it.each<[string, Readonly<Record<string, string>>, readonly string[], object]>([
       ['its own package.json does', newServer, ['0.9.0'], { publishConfig: { access: 'public' } }],
       ['npm has it', token, ['0.9.0'], {}],
-      ['npm view answers nothing', { ...token, STUB_VIEW_ANSWER: '' }, [], {}],
-      ['the login is trusted publishing', oidcCredentials, [], {}],
+      ['the login is trusted publishing', oidcCredentials, ['0.9.0'], {}],
     ])('is not named when %s', (_case, variables, publishedVersions, server) => {
       const { run, calls } = publishBoth(variables, publishedVersions, { sdk: {}, server });
 
@@ -374,6 +376,40 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       expect(listPublishCalls(calls)[1]).toBe(serverCall);
       expect(calls.some(isAccessQuestion)).toBe(false);
     });
+
+    it.each(['', '[]', '{"error":{"code":"E503"}}'])(
+      "stops before it publishes anything when npm view answers '%s' (N-1)",
+      (answer) => {
+        const { run, calls } = publishBoth({ ...token, STUB_VIEW_ANSWER: answer });
+
+        expect(run.status).toBe(1);
+        expect(listPublishCalls(calls)).toEqual([]);
+        expect(run.stderr).toContain('did not say whether it has @acme/sdk');
+      },
+    );
+
+    const dryRun = (registry: string): string =>
+      `npm notice Publishing to ${registry} with tag latest and default access (dry-run)`;
+
+    it.each([
+      ['nothing usable (N-4)', 'npm error code EWHATEVER'],
+      [
+        'two registries (item 7)',
+        `${dryRun('https://a.example/')}\n${dryRun('https://b.example/')}`,
+      ],
+      ['a registry with a password', dryRun('https://user:***@a.example/')],
+    ])(
+      'leaves the server out, before the SDK is published, when the dry run names %s',
+      (_case, answer) => {
+        const { run, calls } = publishBoth({ ...token, STUB_DRY_RUN: answer });
+
+        expect(run.status, run.stderr).toBe(0);
+        expect(listPublishCalls(calls)).toEqual([sdkCall]);
+        expect(run.stdout).toContain('@acme/sdk-mcp is not published to npm: a dry run of npm');
+        expect(run.stdout).toContain('npm publish . --dry-run');
+        expect(run.stdout).not.toContain('Name one registry for both');
+      },
+    );
 
     it.each<[string, Readonly<Record<string, string>>, object]>([
       ['the SDK is private', { ...newServer, STUB_SDK_STATUS: 'private' }, {}],
@@ -541,16 +577,16 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
   it('publishes the root package, then the MCP server package from its staged folder (task 725)', () => {
     const scratch = createMcpScratch();
 
-    const { run, calls } = runPublishScript(scratch, [], oidcCredentials);
+    const { run, calls } = runPublishScript(scratch, ['0.9.0'], oidcCredentials);
 
     expect(run.status).toBe(0);
     expect(
       calls.filter((call) => call.startsWith('npm view @acme/sdk')).map(withoutRegistry),
     ).toEqual([
-      'npm view @acme/sdk@1.0.0 version',
       'npm view @acme/sdk version --json --tag latest',
-      'npm view @acme/sdk-mcp@1.0.0 version',
       'npm view @acme/sdk-mcp version --json --tag latest',
+      'npm view @acme/sdk@1.0.0 version',
+      'npm view @acme/sdk-mcp@1.0.0 version',
     ]);
     expect(
       calls.filter((call) => call.startsWith('oidc-npm publish')).map(withoutRegistry),

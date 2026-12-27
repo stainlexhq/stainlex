@@ -221,11 +221,11 @@ hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) 
 
 **The MCP server.**
 
-- `publish-npm.yml` publishes the SDK, then the server. A second run publishes only what is missing. A second job attaches the MCPB bundle to the release; GitHub refuses that when the repository has immutable releases on, and the script says so.
+- `publish-npm.yml` publishes the SDK, then the server. A second run publishes only what is missing, also when only the SDK's `publishConfig` names the registry. (An SDK without a server keeps the script of 0.3.1: with such a `publishConfig`, its second run asks the registry of the npm config, publishes again and fails.) A second job attaches the MCPB bundle to the release; GitHub refuses that when the repository has immutable releases on, and the script says so.
 - **One version.** The release PR moves the server's `package.json`, `manifest.json` and, when there is one, both versions in `server.json`. The build then takes the SDK's version for the server and the bundle whatever those files say, so a release made by release-please alone is right too.
 - **The registry (R94).** The server goes where the SDK goes. npm itself says where, in a dry run, so every `.npmrc` and `publishConfig` counts. The server is published from the SDK's root, where npm reads the root's `.npmrc`; that file, which can hold a token, is never copied to the folder that is packed.
-- **Visibility (R85, R94).** A new server gets the level its SDK has or will get: from the SDK's `publishConfig` or the npm config, else public for a new SDK, else what the registry answers. When it answers nothing, the release stops before it publishes anything. A user's own level for the server wins, and a server the registry has keeps its level.
-- **Left out (R94).** When the two registries differ, or the server would be private and has no scope, the script says so first, publishes the SDK and exits 0.
+- **Visibility (R85, R94).** A new server gets the level its SDK has or will get: from the SDK's `publishConfig` or the npm config, else public for a new SDK, else what the registry answers. When it answers nothing, the release stops before it publishes anything. A user's own level for the server wins, and a server the registry has keeps its level. The registry is asked once about each package: a version, E404, or anything else, which stops the release before it publishes.
+- **Left out (R94).** When the dry run does not name one registry for both, when the server would be private and has no scope, or when trusted publishing is used and the registry does not show the server, the script says so first, publishes the SDK and exits 0.
 - **The release doctor** checks both npm packages, and names the folder, the permission and the two days of a new trusted publisher.
 
 **The Docker image** (`mcp_server.publish.docker`).

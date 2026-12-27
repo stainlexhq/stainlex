@@ -43,6 +43,7 @@ set -x`;
 function buildPackagePublishSteps({
   manifest,
   viewOptions,
+  lastVersionSteps,
   accessSteps,
   publishSteps,
 }: INpmPublishStepWords): string {
@@ -56,20 +57,7 @@ if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version${viewOptions} 2>/dev/null || 
   exit 0
 fi
 
-# The last published version, by the latest tag whatever tag the npm config names. A package never published answers with
-# an E404 error object; an empty answer is not one.
-IS_NEW="false"
-NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest${viewOptions} 2>/dev/null || true)"
-if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
-  LAST_VERSION=""
-  IS_NEW="true"
-elif echo "$NPM_INFO" | jq -e '.error' > /dev/null 2>&1; then
-  echo "ERROR: npm view returned an error:"
-  echo "$NPM_INFO"
-  exit 1
-else
-  LAST_VERSION="$(echo "$NPM_INFO" | jq -r '.')"
-fi
+${lastVersionSteps}
 
 # The dist-tag: a pre-release (alpha, beta, rc) is tagged with its word once a stable version is
 # published, so it does not become latest. Otherwise the tag is latest.
@@ -90,6 +78,20 @@ ${publishSteps}`;
 const rootPackageWords: INpmPublishStepWords = {
   manifest: './package.json',
   viewOptions: '',
+  lastVersionSteps: `# The last published version, by the latest tag whatever tag the npm config names. A package never published answers with
+# an E404 error object; an empty answer is not one.
+IS_NEW="false"
+NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest 2>/dev/null || true)"
+if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
+  LAST_VERSION=""
+  IS_NEW="true"
+elif echo "$NPM_INFO" | jq -e '.error' > /dev/null 2>&1; then
+  echo "ERROR: npm view returned an error:"
+  echo "$NPM_INFO"
+  exit 1
+else
+  LAST_VERSION="$(echo "$NPM_INFO" | jq -r '.')"
+fi`,
   accessSteps: `# npm publishes a new package with a scope privately unless told otherwise, so a new one is published publicly. A
 # package.json with a publishConfig decides for itself: set its access there. No level is named for a package npm has,
 # because that would change who may see it. Trusted publishing cannot create a package, so there an E404 is one that npm
@@ -104,10 +106,18 @@ npm install --prefix ../oidc/ npm@${publishNpmVersion}
 "$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG" \${ACCESS:+--access "$ACCESS"}`,
 };
 
-/** The words for one package of an SDK with a server: the folder and the level of `publish_package`, then npm's options. */
+/**
+ * The words for one package of an SDK with a server: the folder, the last version and the level of `publish_package`, then
+ * npm's options.
+ */
 const folderPackageWords: INpmPublishStepWords = {
   manifest: '"$FOLDER/package.json"',
   viewOptions: ' "$@"',
+  lastVersionSteps: `IS_NEW="false"
+if [[ "$LAST_VERSION" == "new" ]]; then
+  LAST_VERSION=""
+  IS_NEW="true"
+fi`,
   accessSteps: `# No level is named for a package npm has, because that would change who may see it.
 ACCESS=""
 if [[ "$IS_NEW" == "true" ]]; then
@@ -133,6 +143,10 @@ fi`,
  *   (https://docs.npmjs.com/cli/v11/commands/npm-access, read 2026-12-26, names the command; its output is that of npm
  *   11.6.2's `lib/commands/access.js`). A registry other than npmjs may not answer it.
  * - npm refuses a private package without a scope, so a server that would be one is left out.
+ * - **The registry is asked once what it has of each package,** and `ask_last_version` alone reads the answer. Trusted
+ *   publishing cannot create a package, and its login may not see a private one, so there a server that the registry does
+ *   not show is left out. Without that, a token in an `.npmrc` would create it with no level checked.
+ * - The options that name the registry are the script's own arguments, `$@`: bash 3.2 fails on an empty array under `-u`.
  */
 const serverPublishSteps = `
 SERVER_FOLDER="./${mcpServerPublishDirectory}"
@@ -146,45 +160,71 @@ find_registry() {
     sed -n 's/^.*Publishing to \\([^ ]*\\) with tag .*$/\\1/p'
 }
 
-# Tells whether the registry says that a package does not exist. An empty answer does not say so.
-is_new_package() {
-  { npm view "$1" version --json --tag latest "\${REGISTRY_OPTIONS[@]}" 2>/dev/null || true; } | jq -e '.error.code == "E404"' > /dev/null 2>&1
+# Asks the registry, once, what it has of a package. Prints the last version, by the latest tag whatever tag the npm config
+# names, or "new" for its E404. Any other answer, or none, stops the release: nothing is published yet.
+ask_last_version() {
+  NAME="$1"
+  shift
+  NPM_INFO="$(npm view "$NAME" version --json --tag latest "$@" 2>/dev/null || true)"
+  ANSWER="$(echo "$NPM_INFO" | jq -r 'if type == "string" then . elif .error.code == "E404" then "new" else empty end' || true)"
+  if [[ -z "$ANSWER" ]]; then
+    echo "ERROR: the registry did not say whether it has $NAME. Nothing was published. Release again when it answers. npm view said: \${NPM_INFO:-nothing}" >&2
+    exit 1
+  fi
+  echo "$ANSWER"
 }
 
-# The server goes to the registry of the SDK, whatever the scopes of the two names. npm joins an option given twice.
+# The server goes to the registry of the SDK, whatever the scopes of the two names. npm joins an option given twice. The
+# options are kept as the arguments of this script; there are none when the dry run does not name one address to use.
 SDK_REGISTRY="$(find_registry .)"
-REGISTRY_OPTIONS=("--registry=$SDK_REGISTRY")
-for NAME in "$SDK_NAME" "$SERVER_NAME"; do
-  if [[ "$NAME" == @*/* && " \${REGISTRY_OPTIONS[*]} " != *" --\${NAME%%/*}:registry="* ]]; then
-    REGISTRY_OPTIONS+=("--\${NAME%%/*}:registry=$SDK_REGISTRY")
-  fi
-done
+set --
+if [[ "$SDK_REGISTRY" =~ ^https?://[^[:space:]*]+$ ]]; then
+  set -- "--registry=$SDK_REGISTRY"
+  for NAME in "$SDK_NAME" "$SERVER_NAME"; do
+    if [[ "$NAME" == @*/* && " $* " != *" --\${NAME%%/*}:registry="* ]]; then
+      set -- "$@" "--\${NAME%%/*}:registry=$SDK_REGISTRY"
+    fi
+  done
+fi
 if jq -e '.publishConfig // {} | keys | any(endswith("registry"))' "$SERVER_SOURCE" > /dev/null; then
   SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER")"
 else
-  SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER" "\${REGISTRY_OPTIONS[@]}")"
+  SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER" "$@")"
 fi
 
+# What the registry has, and whether the server is left out: all of it is decided before the SDK is published.
+SDK_LAST_VERSION="$(ask_last_version "$SDK_NAME" "$@")"
+SERVER_LAST_VERSION=""
 LEFT_OUT=""
 SERVER_ACCESS=""
-if [[ -z "$SDK_REGISTRY" || "$SDK_REGISTRY" == *"***"* || "$SERVER_REGISTRY" != "$SDK_REGISTRY" ]]; then
-  LEFT_OUT="it goes where $SDK_NAME goes, and npm names '$SDK_REGISTRY' for that and '$SERVER_REGISTRY' for the server. Name one registry for both, without a password in its address"
+if [[ $# == 0 ]]; then
+  LEFT_OUT="a dry run of npm did not name one registry for $SDK_NAME, or named one with a password in its address, so the server's cannot be the same for sure. Run 'npm publish . --dry-run' in the SDK's root to see what npm says"
+elif [[ -z "$SERVER_REGISTRY" ]]; then
+  LEFT_OUT="a dry run of npm did not name a registry for it. Run 'npm publish $SERVER_FOLDER --dry-run' in the SDK's root to see what npm says"
+elif [[ "\${SERVER_REGISTRY%/}" != "\${SDK_REGISTRY%/}" ]]; then
+  LEFT_OUT="it goes where $SDK_NAME goes, and npm names '$SDK_REGISTRY' for that and '$SERVER_REGISTRY' for the server. Name one registry for both"
 else
+  SERVER_LAST_VERSION="$(ask_last_version "$SERVER_NAME" "$@")"
+  if [[ "$SERVER_LAST_VERSION" == "new" && "$LOGIN" == "oidc" ]]; then
+    LEFT_OUT="the registry does not show it to this job, and trusted publishing cannot create a package. Publish it once with a token. If it is there already and private, give the .npmrc in the SDK's root a token that may read it"
+  fi
+fi
+if [[ -z "$LEFT_OUT" ]]; then
   # A new server is never more visible than the SDK. Its own package.json wins when it names a level.
   LEVEL="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
   CONFIG_LEVEL="$(npm config get access)"
-  if [[ "$LEVEL" == "null" && "$LOGIN" == "token" ]] && is_new_package "$SERVER_NAME"; then
+  if [[ "$LEVEL" == "null" && "$SERVER_LAST_VERSION" == "new" ]]; then
     LEVEL="$(jq -r '.publishConfig.access' ./package.json)"
     if [[ "$LEVEL" == "null" ]]; then
       LEVEL="$CONFIG_LEVEL"
     fi
-    if [[ "$LEVEL" == "null" ]] && is_new_package "$SDK_NAME"; then
+    if [[ "$LEVEL" == "null" && "$SDK_LAST_VERSION" == "new" ]]; then
       LEVEL="restricted"
       if [[ "$SDK_NAME" != @*/* || "$(jq -r '.publishConfig' ./package.json)" == "null" ]]; then
         LEVEL="public"
       fi
     elif [[ "$LEVEL" == "null" ]]; then
-      LEVEL="$({ npm access get status "$SDK_NAME" --json "\${REGISTRY_OPTIONS[@]}" 2>/dev/null || true; } | jq -r --arg name "$SDK_NAME" '.[$name]' || true)"
+      LEVEL="$({ npm access get status "$SDK_NAME" --json "$@" 2>/dev/null || true; } | jq -r --arg name "$SDK_NAME" '.[$name]' || true)"
     fi
     if [[ "$LEVEL" == "private" ]]; then
       LEVEL="restricted"
@@ -201,7 +241,7 @@ else
   fi
 fi
 if [[ -n "$LEFT_OUT" ]]; then
-  echo "\${GITHUB_ACTIONS:+::warning::}The MCP server $SERVER_NAME is not published: $LEFT_OUT. $SDK_NAME is published without it."
+  echo "\${GITHUB_ACTIONS:+::warning::}The MCP server $SERVER_NAME is not published to npm: $LEFT_OUT. $SDK_NAME is published without it."
 fi
 
 # npm publishes a new package with a scope privately unless told otherwise, so a new SDK is published publicly, unless its
@@ -272,18 +312,20 @@ ${buildPackagePublishSteps(rootPackageWords)}
 npm install --prefix ../oidc/ npm@${publishNpmVersion}
 PUBLISH_NPM="$(cd ../ && pwd)/oidc/node_modules/.bin/npm"
 ${serverPublishSteps}
-# Publishes the package of a folder, in a subshell, so its \`exit\` stays there. The second word is the access level of a new
-# package, and the others are options of npm. npm runs in the SDK's root, so the .npmrc there counts for every package.
+# Publishes the package of a folder, in a subshell, so its \`exit\` stays there. The second word is its last version, or
+# "new", the third the access level of a new package, and the others are options of npm. npm runs in the SDK's root, so the
+# .npmrc there counts for every package.
 publish_package() {
   FOLDER="$1"
-  ACCESS_OF_NEW="$2"
-  shift 2
+  LAST_VERSION="$2"
+  ACCESS_OF_NEW="$3"
+  shift 3
 ${publishPackage}
 }
 
-(publish_package . "$SDK_ACCESS")
+(publish_package . "$SDK_LAST_VERSION" "$SDK_ACCESS" "$@")
 if [[ -z "$LEFT_OUT" ]]; then
-  (publish_package "$SERVER_FOLDER" "$SERVER_ACCESS" "\${REGISTRY_OPTIONS[@]}")
+  (publish_package "$SERVER_FOLDER" "$SERVER_LAST_VERSION" "$SERVER_ACCESS" "$@")
 fi
 `;
 }

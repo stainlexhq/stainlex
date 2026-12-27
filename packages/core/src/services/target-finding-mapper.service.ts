@@ -266,8 +266,8 @@ export class TargetFindingMapperService {
   }
 
   /**
-   * Describes a refusal that left the generated MCP server, or only its Docker image, out of an SDK that is written, as
-   * an `Unsupported/Skipped` Warning at the config key to correct (F31, R93).
+   * Describes a refusal that left the generated MCP server, or only its Docker image, out of an SDK, as an
+   * `Unsupported/Skipped` Warning at the config key to correct (F31, R93).
    *
    * @param target - the target whose SDK has the server.
    * @param refusal - what the server cannot have, and how to change the config.
@@ -286,7 +286,7 @@ export class TargetFindingMapperService {
     return {
       code: 'Unsupported/Skipped',
       severity: DiagnosticSeverity.warning,
-      message: `${leftOut}, which is written: ${userPhrase ?? description}. ${mcpServerAdvice}. \`build --integrate\` removes the files of an earlier one from the SDK's branches.`,
+      message: `${leftOut}: ${userPhrase ?? description}. ${mcpServerAdvice}. \`build --integrate\` removes the files of an earlier one from the SDK's branches.`,
       location: {
         spec: null,
         config:

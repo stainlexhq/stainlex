@@ -154,7 +154,7 @@ describe('a refusal of the MCP server', () => {
           'Unsupported/Skipped',
           'warning',
           expect.stringMatching(
-            /^Left the MCP server out of the typescript SDK, which is written: no environment variable can fill a credential \(`(\w+)`\)\. Add `read_env: ACME_\w+` to `client_settings\.opts\.\1`\. `build --integrate` removes the files of an earlier one from the SDK's branches\.$/u,
+            /^Left the MCP server out of the typescript SDK: no environment variable can fill a credential \(`(\w+)`\)\. Add `read_env: ACME_\w+` to `client_settings\.opts\.\1`\. `build --integrate` removes the files of an earlier one from the SDK's branches\.$/u,
           ),
         ],
       ]);
@@ -176,7 +176,7 @@ describe('a refusal of the MCP server', () => {
         [
           'Unsupported/Skipped',
           'warning',
-          "Left the Docker image out of the MCP server of the typescript SDK, which is written: its Docker image has no name that a registry takes. Set `image_name: <owner>/<name>` below `targets.typescript.options.mcp_server.publish.docker`, in small letters and without a tag, and there `registry` when it is not docker.io. `build --integrate` removes the files of an earlier one from the SDK's branches.",
+          "Left the Docker image out of the MCP server of the typescript SDK: its Docker image has no name that a registry takes. Set `image_name: <owner>/<name>` below `targets.typescript.options.mcp_server.publish.docker`, in small letters and without a tag, and there `registry` when it is not docker.io. `build --integrate` removes the files of an earlier one from the SDK's branches.",
         ],
       ]);
     });
@@ -196,7 +196,7 @@ describe('a refusal of the MCP server', () => {
         'Unsupported/Skipped',
         'warning',
         expect.stringMatching(
-          /^Left the Docker image out of the MCP server of the typescript SDK, .*`docker`.*`npm`.*`codeflow\.release_environment`/u,
+          /^Left the Docker image out of the MCP server of the typescript SDK: .*`docker`.*`npm`.*`codeflow\.release_environment`/u,
         ),
       ],
     ]);

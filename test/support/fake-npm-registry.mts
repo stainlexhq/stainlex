@@ -232,6 +232,11 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
   return held === undefined ? notFoundReply : toJsonReply(200, held);
 }
 
+/** Reads the decoded path of a request target, without its query. */
+function toPath(target: string): string {
+  return decodeURIComponent(target.split('?')[0] ?? '');
+}
+
 /**
  * Starts the fake npm registry: the subset `npm publish`, `npm dist-tag` and `npm view` call.
  *
@@ -260,11 +265,17 @@ export async function startFakeNpmRegistry({
   const packuments: Packuments = new Map();
   const tarballs: Tarballs = new Map();
   const sentLevels: Array<string | null> = [];
+  const failures = new Map<string, number>();
   const registry = await startRegistryServer((method, target, body) => {
-    const path = decodeURIComponent(target.split('?')[0] ?? '');
+    const path = toPath(target);
     const tagRoute = distTagsPattern.exec(path)?.groups;
     if (tagRoute !== undefined) {
       return answerDistTags(packuments, tagRoute, method, body);
+    }
+    const failure = failures.get(`${method} ${path}`);
+    if (failure !== undefined) {
+      failures.delete(`${method} ${path}`);
+      return toJsonReply(failure, { error: 'planted failure' });
     }
     if (method === 'PUT') {
       sentLevels.push((JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody).access ?? null);
@@ -285,6 +296,9 @@ export async function startFakeNpmRegistry({
       if (held !== undefined) {
         packuments.set(name, { ...held, access: 'restricted' });
       }
+    },
+    failNext: (method, name, status): void => {
+      failures.set(`${method} /${name}`, status);
     },
   };
 }

@@ -19,7 +19,8 @@ const nodePath = process.execPath.replaceAll('\\', '/');
  *
  * What the second npm publishes is remembered in `$HOME/published`, so a second run finds it; it fails for the package
  * `STUB_FAILING_PACKAGE` names. `STUB_NEW_PACKAGES` are
- * packages npm does not have, whatever versions it has of the others, and `STUB_SDK_STATUS` is what `access get status` says. For `bin/check-npm-packages`: `STUB_NPM_PACKAGES` are the packages npm has,
+ * packages npm does not have, whatever versions it has of the others, and `STUB_SDK_STATUS` is what `access get status` says.
+ * `STUB_DRY_RUN`, when set, is what every dry run of a publish prints. For `bin/check-npm-packages`: `STUB_NPM_PACKAGES` are the packages npm has,
  * `STUB_WRITABLE` those the user may write to and `STUB_MAINTAINED` those it maintains; `whoami` refuses the token
  * `refused-token`.
  */
@@ -79,7 +80,7 @@ if [[ "$1" == "install" ]]; then
   cat > "$3/node_modules/.bin/npm" <<'STUB'
 #!/usr/bin/env bash
 if [[ " $* " == *" --dry-run "* ]]; then
-  echo "npm notice Publishing to https://registry.npmjs.org/ with tag latest and default access (dry-run)" >&2
+  echo "\${STUB_DRY_RUN-npm notice Publishing to https://registry.npmjs.org/ with tag latest and default access (dry-run)}" >&2
   exit 0
 fi
 echo "oidc-npm $*" >> "$STUB_LOG"
@@ -155,6 +156,12 @@ const filters = {
   '.[$user] // "none"': () => input[user] ?? 'none',
   'any(.[]?; split(" ")[0] == $user)': () =>
     (Array.isArray(input) ? input : []).some((entry) => entry.split(' ')[0] === user),
+  'if type == "string" then . elif .error.code == "E404" then "new" else empty end': () => {
+    if (typeof input === 'string') {
+      return input;
+    }
+    return input?.error?.code === 'E404' ? 'new' : process.exit(0);
+  },
   '.error.code == "E404"': () => (isObject ? input.error?.code === 'E404' : process.exit(5)),
 };
 const value = filters[filter]();

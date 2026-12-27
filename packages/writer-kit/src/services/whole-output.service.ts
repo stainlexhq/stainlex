@@ -10,9 +10,9 @@ import type { OwnedOutputService } from './owned-output.service.js';
 /** The entry that makes a directory a Git repository or worktree: a directory, or a file. */
 const gitEntryName = '.git';
 
-/** What to do about a file the build does not write, which an earlier build may have written itself (R94). */
+/** What to do about files the build does not write, which an earlier build may have written itself (R94). */
 const leftoverAdvice =
-  "A build replaces everything there, and deletes no file it does not know. If an earlier build of stainlex wrote it, for a setting that has changed since or a part that is left out now, delete it and build again. If it is yours, point the target's output_path in the workspace file at an empty or new directory.";
+  "A build replaces everything there, and deletes no file it does not know. Delete what an earlier build of stainlex wrote, for a setting that has changed since or a part that is left out now, and build again. If any of it is yours, point the target's output_path in the workspace file at an empty or new directory.";
 
 /**
  * Guards what an output path holds before a build that owns the whole of it swaps the directory: refuses what
@@ -33,9 +33,9 @@ export class WholeOutputService {
    * what the target's own scripts left there.
    *
    * @param content - the output path, the files the build writes and the scripts' outputs.
-   * @throws {OutputPathNotOwnedException} naming a `.git` entry first, then the first other entry
-   *   in path order that is neither one of the files nor a directory holding one. An output path
-   *   that exists but cannot be listed as a directory is refused too.
+   * @throws {OutputPathNotOwnedException} naming a `.git` entry alone, else every other entry in
+   *   path order that is neither one of the files nor a directory holding one; a directory stands for
+   *   what is in it. An output path that exists but cannot be listed as a directory is refused too.
    * @remarks
    * There is no ownership marker file: the build's own file set is the test, so an output path
    * written by an earlier build of the same inputs passes, and a hand-written file, a Git
@@ -56,15 +56,21 @@ export class WholeOutputService {
       throw new OutputPathNotOwnedException(outputPath, `'${gitEntryName}', a Git repository`);
     }
     const preparedEntryKeys = this.ownedOutputService.listEntryKeys(files);
-    const foreignEntry = entries.find(
+    const foreignEntries = entries.filter(
       (entry) =>
         !preparedEntryKeys.has(this.ownedOutputService.toEntryKey(entry)) &&
         !isScriptOutput(entry, scriptOutputs),
     );
-    if (foreignEntry !== undefined) {
+    if (foreignEntries.length > 0) {
+      const foreignDirectories = new Set(
+        foreignEntries.filter(({ isDirectory }) => isDirectory).map(({ path }) => path),
+      );
+      const names = foreignEntries
+        .filter(({ path }) => !foreignDirectories.has(dirname(path)))
+        .map(({ path }) => `'${path}'`);
       throw new OutputPathNotOwnedException(
         outputPath,
-        `'${foreignEntry.path}', which this build does not write`,
+        `${names.join(', ')}, which this build does not write`,
         leftoverAdvice,
       );
     }
