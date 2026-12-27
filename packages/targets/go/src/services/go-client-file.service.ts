@@ -1,5 +1,6 @@
 import type { IOutputFile } from '@stainlex/writer-kit';
 
+import { toLogCredentialLines } from '../constants/go-credential-names.constant.js';
 import { goSurfaceTemplateSlots } from '../constants/go-surface-template-slots.constant.js';
 import {
   goOptionsMemberName,
@@ -169,6 +170,7 @@ export class GoClientFileService {
     return new Map([
       ...goSurfaceTemplateSlots[namingContext.surface],
       ['client', this.buildClientSlot(context)],
+      ['log-credentials', toLogCredentialLines(context.model)],
       [
         'config-fields',
         this.joinLines(

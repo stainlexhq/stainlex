@@ -4,7 +4,7 @@ import { RequestEncoding } from '../enums/request-encoding.enum.js';
 import { ResponseKind } from '../enums/response-kind.enum.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
-import { isJsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
+import { isJsonMediaType, jsonMediaType, toMediaTypeEssence } from './openapi.constant.js';
 
 /** The multipart media type a file upload is sent as (F15, RFC 7578). */
 export const multipartFormMediaType = 'multipart/form-data';
@@ -17,6 +17,18 @@ export const eventStreamMediaType = 'text/event-stream';
 
 /** The prefix of every text media type, whose body is a string (MB-3, MB-4). */
 const textMediaTypePrefix = 'text/';
+
+/** The `Accept` of a response of any media type. */
+const anyMediaType = '*/*';
+
+/**
+ * A media type's essence as HTTP writes one: a `type/subtype` pair of tokens (RFC 9110 §8.3.1 and
+ * §5.6.2). A spec `content` key that is not one, such as Cloudflare's `string`, cannot be sent.
+ */
+const mediaTypeEssencePattern = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
+
+/** The `charset` parameter of a media type, with the semicolon before it. */
+const charsetParameterPattern = /\s*;\s*charset\s*=[^;]*/iu;
 
 /** The NDJSON media type, whose request body is sent as raw bytes (`RequestEncoding.ndjson`, F15). */
 const ndjsonMediaType = 'application/x-ndjson';
@@ -104,6 +116,29 @@ export const readRequestBodyEncoding = (
 });
 
 /**
+ * Resolves the media type a method must name for its JSON body, because its runtime would send
+ * `application/json`.
+ *
+ * @param method - the method.
+ * @returns the media type as the spec writes it (`application/vnd.api+json`,
+ *   `application/merge-patch+json`), or `null` for an `application/json` body, a range such as
+ *   `application/` plus a star and `+json`, which is no type to send, a body of another kind, or none.
+ * @remarks
+ * A server that accepts only the type its spec names refuses `application/json` with 415 (ruling
+ * M2-Q46, D79).
+ */
+export const resolveNamedJsonMediaType = ({
+  requestEncoding,
+  requestMediaType,
+}: IMethodModel): string | null =>
+  requestEncoding === RequestEncoding.json &&
+  requestMediaType !== null &&
+  toMediaTypeEssence(requestMediaType) !== jsonMediaType &&
+  !toMediaTypeEssence(requestMediaType).includes('*')
+    ? requestMediaType
+    : null;
+
+/**
  * Reads what a success response body is from the media type it is sent as (F14, F15; MB-1, MB-2,
  * MB-4).
  *
@@ -132,4 +167,50 @@ export const toResponseKind = (
     return ResponseKind.jsonl;
   }
   return essence.startsWith(textMediaTypePrefix) ? ResponseKind.text : ResponseKind.binary;
+};
+
+/**
+ * The `Accept` value that asks for a response of a spec's media type, in every target.
+ *
+ * @param mediaType - the success response's `content` key.
+ * @returns the media type as the spec writes it, a JSON type without its `charset`, or any media type when the
+ *   key is not a media type at all.
+ * @remarks
+ * A key that is not `type/subtype` would be sent as an invalid `Accept`: Prism 5.16.0 throws on it
+ * (`content-type` `parse`, "invalid media type") and its process exits, failing every test after it
+ * (task 138, three Cloudflare operations whose success `content` key is `string`). Any media type is
+ * asked for instead, which Prism answers with the operation's content.
+ *
+ * JSON is always UTF-8, so its `charset` says nothing, and a JSON:API server must answer 406 to an `Accept` whose
+ * every `application/vnd.api+json` has a parameter it does not know.
+ */
+export const toAcceptMediaType = (mediaType: string): string => {
+  const essence = toMediaTypeEssence(mediaType);
+  if (!mediaTypeEssencePattern.test(essence)) {
+    return anyMediaType;
+  }
+  return isJsonMediaType(essence) ? mediaType.replace(charsetParameterPattern, '') : mediaType;
+};
+
+/**
+ * Resolves the `Accept` of a method whose runtime would ask for `application/json` though the spec declares
+ * another JSON type, or JSON Lines.
+ *
+ * @param method - the method.
+ * @returns the `Accept` value (`toAcceptMediaType`), or `null` for an `application/json` response, a response of
+ *   another kind, or none.
+ * @remarks
+ * A server that serves only the type its spec names refuses `application/json` with 406. Stainless's own
+ * `Accept` for such a method is UNCONFIRMED.
+ */
+export const resolveNamedJsonAccept = ({
+  responseKind,
+  responseMediaType,
+}: IMethodModel): string | null => {
+  const isJson = responseKind === ResponseKind.json || responseKind === ResponseKind.jsonl;
+  return isJson &&
+    responseMediaType !== null &&
+    toMediaTypeEssence(responseMediaType) !== jsonMediaType
+    ? toAcceptMediaType(responseMediaType)
+    : null;
 };

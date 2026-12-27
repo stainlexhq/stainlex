@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import {
   type IConfigDocument,
@@ -55,7 +55,7 @@ export class BuildSourceService {
       this.parts.generatorVersion,
       collector,
     );
-    const loadedConfig = this.loadConfig(workspace, run);
+    const loadedConfig = this.loadConfig(workspace, request, run);
     const { configDocument, config, editions } = loadedConfig;
     const spec = await this.loadSpec(
       workspace,
@@ -171,9 +171,20 @@ export class BuildSourceService {
    * @returns the config as read, the validated config and the editions, the last two `null` when
    *   the config did not validate.
    */
-  private loadConfig(workspace: IWorkspace, run: IBuildRun): IBuildLoadedConfig {
+  private loadConfig(
+    workspace: IWorkspace,
+    { plannedProject }: IBuildSourceRequest,
+    run: IBuildRun,
+  ): IBuildLoadedConfig {
     const { configLoaderService, configValidationService } = this.parts.configModule;
-    const configDocument = configLoaderService.load(workspace.configPath, run.collector);
+    const configDocument =
+      plannedProject === undefined
+        ? configLoaderService.load(workspace.configPath, run.collector)
+        : configLoaderService.loadBytes(
+            workspace.configPath,
+            new TextEncoder().encode(plannedProject.configText),
+            run.collector,
+          );
     const config = configValidationService.validate(configDocument, run.collector);
     const editions = this.resolveEditionsAndIgnoreRules(configDocument, config, run);
     run.loaded = { workspace, configDocument, config, editions, spec: null };
@@ -184,10 +195,13 @@ export class BuildSourceService {
    * Stage 1: discovers the workspace, and from then on reports paths relative to its root.
    */
   private discoverWorkspace(request: IBuildSourceRequest, run: IBuildRun): IWorkspace {
-    const workspace = this.parts.configModule.workspaceDiscoveryService.discover(
-      request,
-      run.collector,
-    );
+    const { workspaceDiscoveryService } = this.parts.configModule;
+    const { plannedProject } = request;
+    const workspace =
+      plannedProject?.workspace ?? workspaceDiscoveryService.discover(request, run.collector);
+    if (plannedProject !== undefined) {
+      workspaceDiscoveryService.assertOutputPathsApart(workspace, resolve(request.startDirectory));
+    }
     run.pathScope = this.parts.workspaceRelativePathService.createWorkspaceScope(workspace);
     this.parts.buildInputService.recordWorkspace(workspace, run);
     return workspace;
@@ -337,7 +351,8 @@ export class BuildSourceService {
   }
 
   /**
-   * Stage 6: reports every unhonoured key, every opt-out key at an ambiguous placement and every
+   * Stage 6: reports every unhonoured key, every MCP server key that cannot be followed as written
+   * (F31), every opt-out key at an ambiguous placement and every
    * edition switch that is on and unhonoured. It needs the
    * validated config to know which targets are generated; an invalid config is already a failing
    * run, so its keys are not reported a second time.
@@ -355,7 +370,8 @@ export class BuildSourceService {
     if (config === null || editions === null) {
       return;
     }
-    const { editionService, unhonouredKeyReportService } = this.parts.configModule;
+    const { editionService, mcpServerKeyReportService, unhonouredKeyReportService } =
+      this.parts.configModule;
     const { shippedTargets } = this.parts;
     const enabledTargets = this.listEnabledTargets(config);
     unhonouredKeyReportService.report({
@@ -365,17 +381,19 @@ export class BuildSourceService {
       selectedTargets,
       collector,
     });
+    const generatedTargets = unhonouredKeyReportService.listGeneratedTargets(
+      enabledTargets,
+      shippedTargets,
+      selectedTargets,
+    );
+    mcpServerKeyReportService.report({ configDocument, config, generatedTargets, collector });
     editionService.reportAmbiguousPlacements(config, configDocument.positions, collector);
     editionService.reportUnhonouredSwitches(
       {
         config,
         editions,
         positions: configDocument.positions,
-        generatedTargets: unhonouredKeyReportService.listGeneratedTargets(
-          enabledTargets,
-          shippedTargets,
-          selectedTargets,
-        ),
+        generatedTargets,
       },
       collector,
     );

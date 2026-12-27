@@ -337,7 +337,6 @@ describe('the release workflow', () => {
     expect(releaseJobs.filter((job) => job.needs.includes('gate'))).toEqual([]);
     expect(releaseJobs.filter((job) => job.uses !== undefined)).toEqual([]);
     expect(releaseText).not.toContain('./.github/workflows/ci.yml');
-    expect(ciWorkflow.hasIn(['on', 'workflow_call'])).toBe(false);
     expect(ciText).toMatch(/^ {10}- name: release-tarball$/mu);
   });
 

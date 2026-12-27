@@ -3,7 +3,7 @@ id: F44
 title: Language server
 status: specified
 area: platform
-phase: 3
+phase: 4
 depends_on: [F2, F4, F5, F42]
 stainless_keys: []
 ---

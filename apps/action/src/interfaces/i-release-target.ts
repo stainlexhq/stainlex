@@ -1,5 +1,6 @@
 import type { ISuppressionRule } from '@stainlex/diagnostics';
 
+import type { IDependentCli } from './i-dependent-cli.js';
 import type { IReleaseAssetSource } from './i-release-asset-source.js';
 
 /**
@@ -15,6 +16,10 @@ export interface IReleaseTarget {
   readonly prerelease: boolean;
   /** `publish.github.release_assets`, each with its name and path, not yet read. */
   readonly assets: readonly IReleaseAssetSource[];
+  /** The CLI's module path as the config gives it, before any `/vN`; `null` for every other target (M10 task 833). */
+  readonly cliModulePath: string | null;
+  /** The CLI built on this target: `targets.cli` for the Go SDK, else `null` (M10 task 833). */
+  readonly dependentCli: IDependentCli | null;
   /** `codeflow.reviewers`; empty when absent. */
   readonly reviewers: readonly string[];
   /** The config's `diagnostics.ignored` rules, which acknowledge a detected break (F41). */

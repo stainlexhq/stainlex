@@ -13,9 +13,9 @@ export class ReleaseRepositoryUrlException extends DomainException {
   readonly exitCode = 2;
 
   /**
-   * @param remoteUrl - the `origin` URL as configured, or `null` when the repository has no `origin`.
+   * @param remoteUrl - the `origin` URL as configured, whose credentials the message leaves out, or `null` when the repository has no `origin`.
    */
-  constructor(readonly remoteUrl: string | null) {
+  constructor(remoteUrl: string | null) {
     super(
       remoteUrl === null
         ? "The repository has no 'origin' remote, so the changelog's compare link has no address. Add one with git remote add origin <url>."

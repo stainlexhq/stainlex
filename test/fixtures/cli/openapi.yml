@@ -1,0 +1,130 @@
+openapi: 3.1.0
+info: { title: Acme CLI API, version: 1.0.0 }
+security:
+  - BearerAuth: []
+paths:
+  /health:
+    get:
+      responses:
+        '200': { description: The status., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /accounts:
+    post:
+      description: Creates an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /accounts/{account_id}:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    get:
+      description: Gets one account.
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /accounts/{account_id}/members:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    get:
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /accounts/{account_id}/sync:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      responses: { '204': { description: Done. } }
+  /accounts/{account_id}/archive:
+    parameters: [{ $ref: '#/components/parameters/AccountId' }]
+    post:
+      responses: { '204': { description: Done. } }
+  /card_programs:
+    get:
+      parameters: [{ name: after, in: query, schema: { type: string } }]
+      responses:
+        '200':
+          description: A page of card programs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor, has_more]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CardProgram' } }
+                  next_cursor: { type: string }
+                  has_more: { type: boolean }
+  /files:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /files/raw:
+    post:
+      requestBody:
+        required: true
+        content: { application/octet-stream: { schema: { type: string, format: binary } } }
+      responses:
+        '200': { description: The account., content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+  /files/{file_id}/content:
+    get:
+      parameters: [{ name: file_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: The file., content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+  /messages:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties: { text: { type: string }, stream: { type: boolean } }
+      responses:
+        '200':
+          description: The message, or its events.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Message' } }
+            text/event-stream: { schema: { $ref: '#/components/schemas/Message' } }
+  /admin/purge:
+    post:
+      responses: { '204': { description: Done. } }
+  /sessions/refresh:
+    post:
+      parameters: [{ name: session_id, in: cookie, required: true, schema: { type: string } }]
+      responses: { '204': { description: Done. } }
+  /notes:
+    post:
+      requestBody:
+        required: true
+        content: { text/plain: { schema: { type: string } } }
+      responses: { '204': { description: Done. } }
+webhooks:
+  account.created:
+    post:
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/AccountCreatedEvent' } } }
+      responses: { '200': { description: OK } }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  parameters:
+    AccountId: { name: account_id, in: path, required: true, schema: { type: string } }
+  schemas:
+    Account: { type: object, required: [id], properties: { id: { type: string } } }
+    CardProgram: { type: object, required: [id], properties: { id: { type: string } } }
+    Message: { type: object, required: [text], properties: { text: { type: string } } }
+    AccountCreatedEvent:
+      type: object
+      required: [type, id]
+      properties: { type: { const: account.created }, id: { type: string } }
+    ClientEvent:
+      oneOf: [{ $ref: '#/components/schemas/PingEvent' }]
+      discriminator: { propertyName: type }
+    ServerEvent:
+      oneOf: [{ $ref: '#/components/schemas/PongEvent' }]
+      discriminator: { propertyName: type }
+    PingEvent: { type: object, required: [type], properties: { type: { type: string, enum: [ping] } } }
+    PongEvent: { type: object, required: [type], properties: { type: { type: string, enum: [pong] } } }

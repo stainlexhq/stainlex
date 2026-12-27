@@ -3,6 +3,10 @@ import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnost
 import type { ISpecDocument } from '@stainlex/openapi';
 
 import { extensionCatalogue } from '../constants/extension-catalogue.constant.js';
+import {
+  foreignExtensionPrefixes,
+  readExtensionPrefixes,
+} from '../constants/extension-prefixes.constant.js';
 import { findSuccessStatus } from '../constants/openapi.constant.js';
 import { specDataKeys, specNodeChildren } from '../constants/spec-node-children.constant.js';
 import { SpecNodeKind } from '../enums/spec-node-kind.enum.js';
@@ -16,11 +20,8 @@ import type { IExtensionWalk } from '../interfaces/i-extension-walk.js';
 import type { IHonouredExtension } from '../interfaces/i-honoured-extension.js';
 import { overrideSchemaName } from './extension-value.service.js';
 
-/** Every Stainless extension starts with this; one that is not catalogued is probably a typo. */
-const stainlessExtensionPrefix = 'x-stainless-';
-
 /**
- * Reads every `x-stainless-*` extension of a spec and checks it against F8's catalogue: where it
+ * Reads every `x-stainless-*` and `x-stainlex-*` extension of a spec and checks it against F8's catalogue: where it
  * sits, what shape its value has, and whether stainlex acts on it yet (P1).
  *
  * @remarks
@@ -35,13 +36,15 @@ const stainlessExtensionPrefix = 'x-stainless-';
  * for (`ExtensionScopeService`).
  *
  * Findings, per catalogued key:
- * 1. an `x-stainless-*` key nothing catalogues: `Config/UndocumentedKey`;
+ * 1. an `x-stainless-*` or `x-stainlex-*` key nothing catalogues: `Config/UndocumentedKey`;
  * 2. a placement the node does not hold: `OAS/ExtensionMisplaced`;
  * 3. a value of the wrong JSON kind (for an extension whose owner has no code for it):
  *    `OAS/ExtensionShapeInvalid`;
  * 4. an extension missing from the honoured list: `Config/NotYetHonoured`, tiered by F2: a Note
  *    when no generated target writes the node (nothing a configured method or declared model
- *    reaches, `$ref`s followed), otherwise the output-effect tier.
+ *    reaches, `$ref`s followed), otherwise the output-effect tier;
+ * 5. per foreign prefix (`x-fern-`, `x-speakeasy-`) with keys in the spec, one
+ *    `Import/ForeignAnnotationsUnread` Note carrying the count, located at the first key (D186).
  *
  * Keys under `example`, `default` and the like, and the values of extensions, are data and are not
  * read, with one exception: an `x-stainless-override-schema` value is the schema generation reads
@@ -102,6 +105,7 @@ export class ExtensionScanService {
         });
       }
     }
+    this.reportForeignAnnotations(spec, walk, collector);
   }
 
   /**
@@ -132,6 +136,7 @@ export class ExtensionScanService {
       allOfOwnerKinds: new Map(),
       pathParameterSchemaPointers: new Set(),
       collapsedVariantPointers: new Set(),
+      foreignKeyPointers: new Map(),
     };
   }
 
@@ -178,6 +183,7 @@ export class ExtensionScanService {
       const isExtension = !specNodeChildren[kind].isNameMap && key.startsWith('x-');
       if (isExtension) {
         this.recordSite(key, owner, walk);
+        this.recordForeignKey(key, owner, walk);
       }
       const childKind = isExtension
         ? this.resolveExtensionKind(kind, key)
@@ -256,9 +262,46 @@ export class ExtensionScanService {
     return specDataKeys.includes(key) ? null : (children.named[key] ?? children.other);
   }
 
-  /** Records a key stainlex catalogues or that looks like a Stainless extension. */
+  /** Records a key beginning with a foreign vendor's prefix, which `build` never reads. */
+  private recordForeignKey(name: string, owner: IExtensionNode, walk: IExtensionWalk): void {
+    const prefix = foreignExtensionPrefixes.find((candidate) => name.startsWith(candidate));
+    if (prefix !== undefined) {
+      const pointer = this.parts.specPointerService.format([...owner.segments, name]);
+      walk.foreignKeyPointers.set(prefix, [
+        ...(walk.foreignKeyPointers.get(prefix) ?? []),
+        pointer,
+      ]);
+    }
+  }
+
+  /** Raises one `Import/ForeignAnnotationsUnread` Note per foreign prefix the walk met, in prefix order. */
+  private reportForeignAnnotations(
+    spec: ISpecDocument,
+    walk: IExtensionWalk,
+    collector: DiagnosticCollector,
+  ): void {
+    for (const prefix of foreignExtensionPrefixes) {
+      const pointers = walk.foreignKeyPointers.get(prefix) ?? [];
+      const [firstPointer] = pointers;
+      if (firstPointer !== undefined) {
+        collector.add({
+          code: 'Import/ForeignAnnotationsUnread',
+          severity: DiagnosticSeverity.note,
+          message: `${pointers.length} ${prefix}* annotation${pointers.length === 1 ? ' is' : 's are'} not read: stainlex converts them to config once, at import.`,
+          fix: 'Run `stainlex migrate` to preview the mapping.',
+          location: this.parts.specPointerService.locateNode(spec.positions, firstPointer),
+          target: null,
+        });
+      }
+    }
+  }
+
+  /** Records a key stainlex catalogues or that looks like a Stainless or stainlex extension. */
   private recordSite(name: string, owner: IExtensionNode, walk: IExtensionWalk): void {
-    if (this.catalogueByName.has(name) || name.startsWith(stainlessExtensionPrefix)) {
+    if (
+      this.catalogueByName.has(name) ||
+      readExtensionPrefixes.some((prefix) => name.startsWith(prefix))
+    ) {
       walk.sites.push({
         ...owner,
         name,
@@ -343,7 +386,7 @@ export class ExtensionScanService {
     return {
       code: 'Config/UndocumentedKey',
       severity: DiagnosticSeverity.warning,
-      message: `${name} is not a documented Stainless extension.`,
+      message: `${name} is not a documented ${name.startsWith('x-stainlex-') ? 'stainlex' : 'Stainless'} extension.`,
       fix: suggestion === null ? null : `Did you mean ${suggestion}?`,
     };
   }

@@ -1,0 +1,9 @@
+# OpenAPI Overlay 1.0 (https://buildwithfern.com/learn/api-definitions/openapi/overlays, retrieved 2026-12-24).
+overlay: 1.0.0
+info:
+  title: Plant Store overlay
+  version: 1.0.0
+actions:
+  - target: $.paths['/plants'].get
+    update:
+      summary: List the plants

@@ -16,11 +16,11 @@ const fixtureDirectory = fileURLToPath(
 
 /** The fixture's workspace file with an output path for Python beside TypeScript's. */
 const workspaceWithPython =
-  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
+  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
 
 /** The fixture's workspace file with an output path for Go beside TypeScript's. */
 const workspaceWithGo =
-  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"},"go":{"output_path":"../out/go"}}}';
+  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml","targets":{"typescript":{"output_path":"../out/typescript"},"go":{"output_path":"../out/go"}}}';
 
 /**
  * Which targets `build` writes (ruling ON-22), through the real composition root. The Python writer is
@@ -50,12 +50,12 @@ describe('which targets build writes', () => {
 
   it('writes TypeScript and Python, with no Config/NotYetHonoured for Python (520-P)', async () => {
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(
       configPath,
       `${readFileSync(configPath, 'utf8').trimEnd()}\n  python: { package_name: acme }\n`,
     );
-    writeFileSync(join(directory, '.stainless/workspace.json'), workspaceWithPython);
+    writeFileSync(join(directory, '.stainlex/workspace.json'), workspaceWithPython);
 
     const outcome = await core.build({
       startDirectory: directory,
@@ -85,12 +85,12 @@ describe('which targets build writes', () => {
   it('writes TypeScript and Go, with no Config/NotYetHonoured for Go (520-G)', async () => {
     const goDirectory = join(directory, 'go');
     cpSync(fixtureDirectory, goDirectory, { recursive: true });
-    const configPath = join(goDirectory, 'stainless.yml');
+    const configPath = join(goDirectory, 'stainlex.yml');
     writeFileSync(
       configPath,
       `${readFileSync(configPath, 'utf8').trimEnd()}\n  go: { package_name: acme, options: { go_module_path_override: example.invalid/acme-go, enable_v2: true } }\n`,
     );
-    writeFileSync(join(goDirectory, '.stainless/workspace.json'), workspaceWithGo);
+    writeFileSync(join(goDirectory, '.stainlex/workspace.json'), workspaceWithGo);
 
     const outcome = await core.build({
       startDirectory: goDirectory,

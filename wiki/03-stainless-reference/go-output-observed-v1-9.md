@@ -31,9 +31,9 @@ Task 457 writes uploads, query and path shapes where a pin shows them, and refus
 
 ## What is written, and its basis
 
-- **v2 binary and text responses:** `*http.Response`, the caller closes the body. Bytes send A's
-  `application/binary`. A text response is written the same way, with the spec's response media type as its
-  `Accept`: **UNCONFIRMED**, no pin has one.
+- **v2 binary and text responses:** `*http.Response`, the caller closes the body. `Accept` is the
+  spec's response media type, as in TypeScript and Python. For bytes that diverges from A, whose `application/binary`
+  a server that checks `Accept` answers with 406 (R-K, 2026-12-26). A text response is **UNCONFIRMED**, no pin has one.
 - **v2 raw bodies:** a required binary or `text/*` body, on a method whose only other arguments are path arguments,
   is `body io.Reader` with `WithRequestBody(<spec media type>, body)`. H's one instance also takes query params,
   so the form without params is H's less the params: **UNCONFIRMED**. A text body as an `io.Reader` (not a

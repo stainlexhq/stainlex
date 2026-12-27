@@ -27,5 +27,5 @@ targetExceptions:
     reason: 'client option acme_version: a default value, which no pinned Python SDK shows (ON-65)'
   - target: go
     kind: notWritten
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'client option acme_version: a default value sent in a header, PARTIALLY PINNED (A fixes anthropic-version in internal/requestconfig/requestconfig.go:168 with no option); no Stainless Go SDK shows such an option (task 463 evidence survey)'

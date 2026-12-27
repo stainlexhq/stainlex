@@ -6,4 +6,6 @@ export interface IFileSystemEntry {
   path: string;
   /** Whether it is a directory; otherwise it is a file (or another non-directory entry). */
   isDirectory: boolean;
+  /** Whether it is a link: a symbolic link or a Windows junction, which is then not listed as a directory. */
+  isLink: boolean;
 }

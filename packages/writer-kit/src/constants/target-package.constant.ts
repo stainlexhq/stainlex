@@ -1,4 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import { findRootPackageName, type ISdkModel } from '@stainlex/sdk-model';
 
 import { MissingPackageNameException } from '../exceptions/missing-package-name.exception.js';
 
@@ -8,13 +8,12 @@ import { MissingPackageNameException } from '../exceptions/missing-package-name.
  *
  * @param model - the SDK model.
  * @param target - the target, e.g. `typescript`.
- * @returns the target's entry of `targetPackages`, from `targets.<target>.package_name`.
+ * @returns the package name of the target's root entry of `targetPackages` (`directory` `.`), from
+ *   `targets.<target>.package_name`.
  * @throws MissingPackageNameException when it is absent.
  */
 export function requirePackageName(model: ISdkModel, target: string): string {
-  const packageName = model.targetPackages.find(
-    (targetPackage) => targetPackage.target === target,
-  )?.packageName;
+  const packageName = findRootPackageName(model, target);
   if (packageName === undefined) {
     throw new MissingPackageNameException(target);
   }

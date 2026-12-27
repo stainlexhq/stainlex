@@ -175,6 +175,29 @@ describe('GitPathHistoryService', () => {
     );
   });
 
+  it('finds a staged rename at HEAD, then the parent of the commit that made it, and no other', async () => {
+    const config = Array.from({ length: 12 }, (_, index) => `key_${String(index)}: value\n`).join(
+      '',
+    );
+    const renamedPath = createRepository(scratchDirectory, 'renamed', 'main', [
+      ['stainless.yml', config],
+      ['openapi.yml', 'openapi: 3.1.0\n'],
+    ]);
+    const original = git(renamedPath, ['rev-parse', 'HEAD']);
+    git(renamedPath, ['mv', 'stainless.yml', 'stainlex.yml']);
+    writeFileSync(join(renamedPath, 'stainlex.yml'), `# a modeline\n${config}`);
+
+    const staged = await pathHistory.findRenameSource(renamedPath, 'stainlex.yml');
+    const committed = commitAt(renamedPath, 'notes.md', 'later\n', commitSeconds[0]);
+    commitAt(renamedPath, 'notes.md', 'later still\n', commitSeconds[1]);
+    const found = await pathHistory.findRenameSource(renamedPath, 'stainlex.yml');
+
+    expect(staged).toEqual({ revision: 'HEAD', path: 'stainless.yml' });
+    expect(found).toEqual({ revision: `${committed}^`, path: 'stainless.yml' });
+    expect(git(renamedPath, ['rev-parse', found?.revision ?? ''])).toBe(original);
+    expect(await pathHistory.findRenameSource(renamedPath, 'openapi.yml')).toBeNull();
+  });
+
   it('refuses an unknown revision', async () => {
     const failure = await pathHistory
       .readDatedCommit(repositoryPath, '--all')

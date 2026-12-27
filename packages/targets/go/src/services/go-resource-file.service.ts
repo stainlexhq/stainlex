@@ -94,9 +94,9 @@ export class GoResourceFileService {
       ]),
     ]);
     return {
-      path: this.parts.goNamingService.toResourceFilePath(
+      path: this.parts.goNamingService.goFileNameService.toSourceFilePath(
         resource.resourcePath,
-        context.namingContext,
+        context,
       ),
       content: `${context.header}package ${context.packageName}\n\n${imports}${body}\n`,
     };

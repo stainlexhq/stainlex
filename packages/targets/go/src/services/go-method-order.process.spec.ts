@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildFixtureModel } from '../../test/fixture-model.js';
 import { createGoModule } from '../go.module.js';
 
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 
 /** A spec with one operation per method the config below names. */
 const cardsSpec = `openapi: 3.0.3

@@ -38,7 +38,15 @@ describe('Go publishes by tag (F39, task 581)', () => {
     const publisher = new GoRegistryPublisher();
     const model = {
       ...acmeModel,
-      targetPackages: [{ target: 'go', packageName: 'acme', registries: [] }],
+      targetPackages: [
+        {
+          target: 'go',
+          packageName: 'acme',
+          registries: [],
+          directory: '.',
+          releaseAssetPattern: null,
+        },
+      ],
     };
     expect(publisher.listFiles(model)).toEqual([]);
     expect(publisher.listDoctorChecks(model)).toEqual([]);

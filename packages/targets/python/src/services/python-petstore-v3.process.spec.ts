@@ -73,7 +73,11 @@ describe('the Petstore v3 SDK, written with Python and run offline (M18 tasks 14
     const { pythonWriter } = createTestPythonModule();
     writeFiles(
       join(root, 'sdk'),
-      await pythonWriter.write(model, { generatorVersion: '0.0.0-spec' }),
+      await pythonWriter.write(model, {
+        generatorVersion: '0.0.0-spec',
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
     );
     python = await installPython(root, 2);
   }, installTimeoutMs);

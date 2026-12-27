@@ -39,12 +39,23 @@ const scannedDirectories = process.argv.includes('--sdk-output') ? ['.'] : ['pac
 // checked with `--sdk-output`, not as product source.
 const skippedDirectories = new Set(['node_modules', 'dist', 'coverage', '.fixtures']);
 
-/** Identifiers that mean the hosted Stainless service, matched case-insensitively. */
+/**
+ * Identifiers that mean the hosted Stainless service, matched case-insensitively as substrings: the one list
+ * every scan uses, `--sdk-output` included (P8, D179). Bare `stainless.com` is not here, because a user's own
+ * homepage or config schema URL names it; `@stainless-api/docs` is, which as a substring also covers
+ * `@stainless-api/docs-ui` and `docs-search`, while a user's own `@stainless-api/` package scope stays allowed.
+ */
 const hostedIdentifiers = [
   'stainless-sdks',
   'pkg.stainless.com',
   'stainless_api_key',
   'stainless-app[bot]',
+  'api.stainless.com',
+  'stlmcp.com',
+  'vscode.stainless.com',
+  'stldocs.app',
+  '@stainless/sdk-json',
+  '@stainless-api/docs',
 ];
 
 /** The one source path that may hold hosted identifiers on purpose. */

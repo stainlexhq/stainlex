@@ -29,6 +29,7 @@ import {
 import type { IGoClientFunctionCollision } from '../interfaces/i-go-client-function-collision.js';
 import type { IGoMethodNameCollision } from '../interfaces/i-go-method-name-collision.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
+import { GoFileNameService } from './go-file-name.service.js';
 
 /** What an enum value may hold: letters, digits and the separators Go drops, starting alphanumeric. */
 const enumValuePattern = /^[A-Za-z0-9][A-Za-z0-9\-_.:/ @]*$/;
@@ -80,6 +81,9 @@ const screamingWordPattern = /^[A-Z][A-Z0-9]*$/;
  * `toResourceTypePrefix` read the same casing.
  */
 export class GoNamingService {
+  /** Names each resource's files, no two alike. */
+  readonly goFileNameService = new GoFileNameService(this);
+
   /**
    * @param modelNamingService - the SDK model's namer, which owns casing and singularising.
    * @param modelRenameService - renames declared models everywhere the SDK model names them;
@@ -214,15 +218,15 @@ export class GoNamingService {
   }
 
   /**
-   * Names a resource's source file: its type prefix lower-cased, `.go` (`card.go`;
-   * go-output-observed-v1, "Repository layout").
+   * Names a resource's files, before any clash: its type prefix lower-cased (`card`;
+   * go-output-observed-v1, "Repository layout"). `GoFileNameService` gives the paths.
    *
    * @param resourcePath - the resource's snake_case config names, from the top-level resource down.
    * @param namingContext - the SDK model's casing and the Go surface.
-   * @returns the file's path from the SDK's root.
+   * @returns the name, without `.go`.
    */
-  toResourceFilePath(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
-    return `${this.toResourceTypePrefix(resourcePath, namingContext).toLowerCase()}.go`;
+  toResourceFileStem(resourcePath: readonly string[], namingContext: IGoNamingContext): string {
+    return this.toResourceTypePrefix(resourcePath, namingContext).toLowerCase();
   }
 
   /**

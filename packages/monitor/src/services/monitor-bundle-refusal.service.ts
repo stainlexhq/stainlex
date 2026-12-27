@@ -1,5 +1,5 @@
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import { type IToolchain, ToolchainKind } from '@stainlex/writer-kit';
@@ -49,8 +49,12 @@ export class MonitorBundleRefusalService {
 
   /**
    * @param checkFileDiagnosticService - locates a refused script in its check file.
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
    */
-  constructor(private readonly checkFileDiagnosticService: CheckFileDiagnosticService) {
+  constructor(
+    private readonly checkFileDiagnosticService: CheckFileDiagnosticService,
+    private readonly startDirectory = '.',
+  ) {
     this.checkPreflightService = new CheckPreflightService(checkFileDiagnosticService);
   }
 
@@ -203,9 +207,9 @@ export class MonitorBundleRefusalService {
 
   /** `Monitor/ImportTargetExists` when the output path is a file or a directory that is not empty. */
   findOccupiedOutput(outputDirectory: string): IDiagnostic[] {
+    const path = resolve(this.startDirectory, outputDirectory);
     const isOccupied =
-      existsSync(outputDirectory) &&
-      (!statSync(outputDirectory).isDirectory() || readdirSync(outputDirectory).length > 0);
+      existsSync(path) && (!statSync(path).isDirectory() || readdirSync(path).length > 0);
     return isOccupied
       ? [
           this.toError(

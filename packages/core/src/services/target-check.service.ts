@@ -5,15 +5,17 @@ import { join } from 'node:path';
 
 import type { DiagnosticCollector } from '@stainlex/diagnostics';
 import { mockServerHost, testBaseUrlVariable } from '@stainlex/sdk-model';
-import { ArtefactKind, TargetCheckStep } from '@stainlex/writer-kit';
+import { ArtefactKind, isSdkTargetWriter, TargetCheckStep } from '@stainlex/writer-kit';
 
 import { checkEnvironmentToolchains } from '../constants/python-check-environment.constant.js';
 import { CheckEnvironmentState } from '../enums/check-environment-state.enum.js';
 import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
+import type { ICheckRun } from '../interfaces/i-check-run.js';
 import { TargetCheckOutcome } from '../enums/target-check-outcome.enum.js';
 import type { ITargetCheckResult } from '../interfaces/i-target-check-result.js';
 import type { ITargetCheckParts } from '../interfaces/i-target-check-parts.js';
 import type { ITargetCheckRequest } from '../interfaces/i-target-check-request.js';
+import { listSdkCheckCommands } from './list-sdk-check-commands.function.js';
 
 /** The name prefix of the directory, in the operating system's temp directory, a check runs from. */
 const checkDirectoryPrefix = 'stainlex-check-';
@@ -50,6 +52,9 @@ export class TargetCheckService {
    *   environment is cold, and `notChecked`, with the reason, when a toolchain or environment could not
    *   be had: its checks are then not run and the SDK is written (H-17 (a)).
    * @remarks
+   * - The package a target writes beside its SDK (`CheckWorkspaceService`) is checked last. What it finds is reported and
+   *   does not change the outcome: the SDK is written.
+   * - A target with a project check is checked by that alone (`ProjectCheckService`).
    * - A Python target's checks run in the environment `PythonCheckEnvironmentService` prepares, held
    *   until they end (M18 task 1350).
    * - A toolchain or check environment that cannot be had raises one Warning; the checks are not run
@@ -61,6 +66,9 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<ITargetCheckResult> {
     const { writer } = request.selectedTarget;
+    if (writer.projectCheck !== undefined) {
+      return this.parts.projectCheckService.check(request, writer.projectCheck, collector);
+    }
     const lease = await this.parts.pythonCheckEnvironmentService.prepare(
       { writer, sdkPath: request.sdkPath, isOffline: request.isOffline },
       collector,
@@ -74,24 +82,41 @@ export class TargetCheckService {
         lease.uncheckedReason ??
         this.parts.checkCommandRunnerService.reportMissingToolchain(
           writer.target,
+          request.model,
           collector,
           providedToolchains,
         );
       if (uncheckedReason !== null) {
         return { outcome: TargetCheckOutcome.notChecked, uncheckedReason };
       }
-      const passed = await this.checkFromConfigDirectory(
-        request,
-        lease.environment ?? undefined,
-        collector,
-      );
-      return {
-        outcome: passed ? TargetCheckOutcome.passed : TargetCheckOutcome.failed,
-        uncheckedReason: null,
-      };
+      return await this.checkPrepared(request, lease.environment ?? undefined, collector);
     } finally {
       await lease.release();
     }
+  }
+
+  /**
+   * Checks a target whose toolchain and environment are there: the SDK, and when it passed the package beside it.
+   *
+   * @param request - the target, the SDK model and the prepared SDK.
+   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param collector - receives the checks' diagnostics.
+   * @returns `failed` when the SDK's checks failed; else `passed`, with a note when the package's check did not pass.
+   */
+  private async checkPrepared(
+    request: ITargetCheckRequest,
+    checkEnvironment: ICheckEnvironment | undefined,
+    collector: DiagnosticCollector,
+  ): Promise<ITargetCheckResult> {
+    if (!(await this.checkFromConfigDirectory(request, checkEnvironment, collector))) {
+      return { outcome: TargetCheckOutcome.failed, uncheckedReason: null };
+    }
+    const packageCheckNote = await this.parts.checkWorkspaceService.check(request, collector);
+    return {
+      outcome: TargetCheckOutcome.passed,
+      uncheckedReason: null,
+      ...(packageCheckNote === null ? {} : { packageCheckNote }),
+    };
   }
 
   /**
@@ -117,22 +142,43 @@ export class TargetCheckService {
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { selectedTarget, model, sdkPath } = request;
+    const { writer } = selectedTarget;
     const configDirectory = await mkdtemp(join(tmpdir(), checkDirectoryPrefix));
     try {
-      const configFiles = selectedTarget.writer.buildCheckConfigFiles(model, {
-        sdkPath,
-        configDirectory,
-        resolvePackageDirectory: (packageName) =>
-          this.parts.checkCommandRunnerService.resolveInstalledPath(
-            selectedTarget.writer.target,
-            packageName,
-          ),
-      });
+      const configFiles = isSdkTargetWriter(writer)
+        ? writer.buildCheckConfigFiles(model, {
+            sdkPath,
+            configDirectory,
+            resolvePackageDirectory: (packageName) =>
+              this.parts.checkCommandRunnerService.resolveInstalledPath(writer.target, packageName),
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
+          })
+        : [];
       for (const file of configFiles) {
         await writeFile(join(configDirectory, file.path), file.content, 'utf8');
       }
       const workingDirectory = configFiles.length === 0 ? sdkPath : configDirectory;
-      return await this.runChecks(request, workingDirectory, checkEnvironment, collector);
+      const run = {
+        workingDirectory,
+        checkEnvironment,
+        checkPaths: { sdkPath, configDirectory },
+        earlierDependencies: request.earlierDependencies ?? [],
+      };
+      const isPassed = await this.runChecks(request, run, collector);
+      if (isPassed && isSdkTargetWriter(writer)) {
+        await this.parts.snippetCheckService.check(
+          {
+            writer,
+            model,
+            sdkPath,
+            configDirectory,
+            resolveDependencyOutputPath: (target) => request.resolveDependencyOutputPath(target),
+            checkEnvironment,
+          },
+          collector,
+        );
+      }
+      return isPassed;
     } finally {
       await rm(configDirectory, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -143,8 +189,7 @@ export class TargetCheckService {
    * unless the tests are skipped.
    *
    * @param request - the target, its README and whether the test step is skipped.
-   * @param workingDirectory - where the check commands run.
-   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param run - where the check commands run, and with what.
    * @param collector - receives a failed step's diagnostic and each failing README block's.
    * @returns `true` when every step that ran passed.
    * @remarks
@@ -154,14 +199,16 @@ export class TargetCheckService {
    */
   private async runChecks(
     request: ITargetCheckRequest,
-    workingDirectory: string,
-    checkEnvironment: ICheckEnvironment | undefined,
+    run: ICheckRun,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { target, readmeCheckCommand } = request.selectedTarget.writer;
+    const { writer } = request.selectedTarget;
+    const { target } = writer;
+    const { model } = request;
+    const readmeCheckCommand = isSdkTargetWriter(writer) ? writer.readmeCheckCommand : null;
     const { checkCommandRunnerService } = this.parts;
     const lintPassed = await checkCommandRunnerService.run(
-      { target, step: TargetCheckStep.lint, workingDirectory, environment: {}, checkEnvironment },
+      { target, model, step: TargetCheckStep.lint, environment: {}, ...run },
       collector,
     );
     if (!lintPassed) {
@@ -174,23 +221,22 @@ export class TargetCheckService {
       await this.parts.readmeBlockCheckService.check(
         {
           target,
-          model: request.model,
+          model,
           readmeContent,
-          workingDirectory,
+          workingDirectory: run.workingDirectory,
           command: readmeCheckCommand,
         },
         collector,
       );
     }
-    return this.runTestStep(request, workingDirectory, checkEnvironment, collector);
+    return this.runTestStep(request, run, collector);
   }
 
   /**
    * Runs the test step, against a mock server on the SDK's mock spec when the target writes one.
    *
    * @param request - the target, its writer and whether the test step is skipped.
-   * @param workingDirectory - where the test command runs.
-   * @param checkEnvironment - the target's check environment, absent when it needs none.
+   * @param run - where the test command runs, and with what.
    * @param collector - receives the failed step's diagnostic.
    * @returns `true` when the step is skipped, declares no command, or passes.
    * @remarks
@@ -199,23 +245,25 @@ export class TargetCheckService {
    */
   private async runTestStep(
     request: ITargetCheckRequest,
-    workingDirectory: string,
-    checkEnvironment: ICheckEnvironment | undefined,
+    run: ICheckRun,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
     const { writer } = request.selectedTarget;
-    const hasTestCommand = writer.checkCommands.some(({ step }) => step === TargetCheckStep.test);
+    const { model } = request;
+    const hasTestCommand = listSdkCheckCommands(writer, model, TargetCheckStep.test).length > 0;
     if (request.isTestStepSkipped || !hasTestCommand) {
       return true;
     }
     const testStep = {
       target: writer.target,
+      model,
       step: TargetCheckStep.test,
-      workingDirectory,
-      checkEnvironment,
+      ...run,
     };
-    const { writtenArtefacts } = writer.languageProfile.artefactSupport;
-    if (!writtenArtefacts.includes(ArtefactKind.mockSpec)) {
+    const isMockSpecWritten =
+      isSdkTargetWriter(writer) &&
+      writer.languageProfile.artefactSupport.writtenArtefacts.includes(ArtefactKind.mockSpec);
+    if (!isMockSpecWritten || request.mockSpecPath === null) {
       return this.parts.checkCommandRunnerService.run({ ...testStep, environment: {} }, collector);
     }
     const mockServerHandle = await this.parts.mockServer.start(

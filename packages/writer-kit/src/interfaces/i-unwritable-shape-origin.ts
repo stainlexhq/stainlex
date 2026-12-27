@@ -22,4 +22,6 @@ export interface IUnwritableShapeOrigin {
    * absent when the subject says enough.
    */
   userDetail?: string;
+  /** How to change the config, for a shape that stops the MCP server alone (`IUnwritableShape.mcpServerAdvice`). */
+  mcpServerAdvice?: string;
 }

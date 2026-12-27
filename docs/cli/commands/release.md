@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex release
 
+<!-- generated:start -->
 The group for release commands. It has one subcommand, `status`, which reports the release state of the repository you run it in. Running it alone prints its help.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -23,6 +23,8 @@ stainlex release <command>
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it only groups its subcommands.
 <!-- generated:end -->
 
 ## Rules

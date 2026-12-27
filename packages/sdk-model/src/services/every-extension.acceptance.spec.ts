@@ -297,6 +297,13 @@ const extensionFieldCases: readonly IExtensionFieldCase[] = [
       expect(kindEnum(model).members[0]?.description).toBe('The first kind.');
     },
   },
+  {
+    // F30 (M10) reads the aliases into the CLI's flags; the model only carries them (M8 task 707).
+    name: 'x-stainless-cli-data-alias',
+    assertField: (model): void => {
+      expect(findProperty(model, 'tags').cliDataAliases).toEqual(['labels', 'widget_tags']);
+    },
+  },
 ];
 
 describe('every catalogued extension (F8)', () => {

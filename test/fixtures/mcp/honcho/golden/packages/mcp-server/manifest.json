@@ -1,0 +1,41 @@
+{
+  "manifest_version": "0.3",
+  "name": "honcho_ai_core_api",
+  "version": "0.1.0-alpha.1",
+  "description": "The MCP server for the Honcho API",
+  "author": {
+    "name": "Honcho"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "HONCHO_API_KEY": "${user_config.HONCHO_API_KEY}",
+        "DENO_PATH": "${user_config.DENO_PATH}"
+      }
+    }
+  },
+  "user_config": {
+    "HONCHO_API_KEY": {
+      "type": "string",
+      "title": "api_key",
+      "description": "api_key",
+      "required": false,
+      "default": "",
+      "sensitive": true
+    },
+    "DENO_PATH": {
+      "type": "file",
+      "title": "Deno path",
+      "description": "The Deno program that runs the code tool. Leave it empty to use the one this computer finds on its PATH.",
+      "required": false,
+      "default": "",
+      "sensitive": false
+    }
+  }
+}

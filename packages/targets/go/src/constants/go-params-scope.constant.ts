@@ -17,10 +17,10 @@ import type { IGoParamsScope } from '../interfaces/i-go-params-scope.js';
 import type { IGoParamsStruct } from '../interfaces/i-go-params-struct.js';
 import type { IGoV1ParamsStruct } from '../interfaces/i-go-v1-params-struct.js';
 import {
+  hasV2BodyFields,
   isBodyFieldParameter,
-  listEncodedFields,
+  isParamsArgumentSent,
   listHeaderFields,
-  listV2BodyFields,
 } from './go-written-scope.constant.js';
 import { isGoUnknownType } from './go-unknown-type.constant.js';
 
@@ -71,10 +71,9 @@ export function toParamFormScope(definition: IModelDefinition): IGoParamsScope {
 export function toMethodScope(method: IMethodModel, typeName: string): IGoParamsScope {
   const isMultipart = method.requestEncoding === RequestEncoding.multipart;
   const bodyEncoding = isMultipart ? GoParamsEncoding.multipart : GoParamsEncoding.json;
-  const encodedEncoding =
-    listV2BodyFields(method).length > 0 ? bodyEncoding : GoParamsEncoding.query;
+  const encodedEncoding = hasV2BodyFields(method) ? bodyEncoding : GoParamsEncoding.query;
   return {
-    encoding: listEncodedFields(method).length > 0 ? encodedEncoding : GoParamsEncoding.headers,
+    encoding: isParamsArgumentSent(method) ? encodedEncoding : GoParamsEncoding.headers,
     inlineEnumOwner: typeName,
     isDeclaringInlineEnums: true,
     isInlineObject: false,

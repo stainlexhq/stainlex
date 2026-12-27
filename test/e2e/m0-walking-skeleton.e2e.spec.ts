@@ -30,7 +30,7 @@ import {
 } from './e2e-support.js';
 
 /**
- * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainless.yml` and spec,
+ * The M0 acceptance criterion (phase 1 plan §3), end to end: an unchanged `stainlex.yml` and spec,
  * `stainlex build`, and a TypeScript SDK that type-checks, passes its own tests against Prism, is
  * byte-identical on rebuild, and has every unhonoured key reported.
  *
@@ -72,13 +72,13 @@ function runHostedCheck(sdkPath: string): Promise<IChildProcessOutcome> {
 }
 
 /**
- * Rewrites the scenario's `stainless.yml`.
+ * Rewrites the scenario's `stainlex.yml`.
  *
  * @param directory - the scenario directory.
  * @param edit - turns the fixture's text into the variant's.
  */
 function editConfig(directory: string, edit: (text: string) => string): void {
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(configPath, edit(readFileSync(configPath, 'utf8')));
 }
 
@@ -134,7 +134,7 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
       // reports it as a Note (F6), which is below every threshold but `note`.
       const report: unknown = JSON.parse(firstBuild.stdout);
       expect(report).toEqual({
-        schemaVersion: 7,
+        schemaVersion: 8,
         isFailing: false,
         diagnostics: [
           expect.objectContaining({ code: 'Endpoint/NotConfigured', severity: 'note' }),
@@ -149,8 +149,11 @@ describe('M0 walking skeleton: stainlex build on the acme fixture', () => {
         ],
         failedTargets: [],
         // Members `--skip-unsupported` left out (M18 task 1313) and patches `lint --fix` applied (F4):
-        // both always present in the v7 result (`cli-result.schema.ts`), empty on this build.
+        // both always present (`cli-result.schema.ts`), empty on this build.
         skipped: [],
+        // What `init` imported or found (v8, M19 tasks 1522, 1523): nothing, as this is a build.
+        import: null,
+        existingConfig: null,
         applied: [],
         error: null,
       });

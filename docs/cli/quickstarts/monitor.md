@@ -28,7 +28,7 @@ This downloads the pinned Deno and caches the script libraries. Checks with scri
 
 ## 2. Write the checks
 
-If you have an OpenAPI spec and a `stainless.yml`, generate starter checks from them:
+If you have an OpenAPI spec and a `stainlex.yml`, generate starter checks from them:
 
 ```sh
 $ npx @stainlex/cli monitor generate

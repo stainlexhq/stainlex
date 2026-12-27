@@ -175,6 +175,36 @@ describe('ReleasePullRequestService, implicit version files (597-Q)', () => {
     expect(findPlanned(plan, 'package.json')).toBe('{\n  "name": "sdk",\n  "version": "1.3.0"\n}');
   });
 
+  it.each([
+    ['on its own', []],
+    [
+      'also when extra-files lists them',
+      ['package.json', 'manifest.json'].map((name) => ({
+        type: 'json' as const,
+        path: `packages/mcp-server/${name}`,
+        jsonpath: '$.version' as const,
+      })),
+    ],
+  ])('bumps both MCP versions with the SDK, %s', async (_case, extraFiles) => {
+    const mcpFiles = ['package.json', 'manifest.json'].map((name) => ({
+      path: `packages/mcp-server/${name}`,
+      content: `{\n  "name": "acme-mcp",\n  "version": "0.0.1"\n}\n`,
+    }));
+    const plan = await service.planPullRequest(
+      sourceAt('1.2.3', {
+        config: { ...sdkConfig('node'), extraFiles },
+        implicitFiles: [{ path: 'package.json', content: '{"version":"1.2.3"}' }, ...mcpFiles],
+        extraFiles: extraFiles.length === 0 ? [] : mcpFiles,
+      }),
+      collector,
+    );
+
+    expect(findPlanned(plan, 'package.json')).toBe('{"version":"1.3.0"}');
+    for (const { path, content } of mcpFiles) {
+      expect(findPlanned(plan, path)).toBe(content.replace('0.0.1', '1.3.0'));
+    }
+  });
+
   it('an adopted python SDK with an unchanged config bumps pyproject.toml in the release PR', async () => {
     const plan = await service.planPullRequest(
       sourceAt('1.2.3', {

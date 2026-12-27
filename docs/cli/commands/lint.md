@@ -7,9 +7,9 @@ group: Get started
 
 # stainlex lint
 
+<!-- generated:start -->
 Loads the config and the spec, runs the diagnostic pass and prints the diagnostics. It generates nothing. Use it while you edit the config, and in CI to fail a change that adds findings.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -29,6 +29,8 @@ stainlex lint [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `lint` tool of [`stainlex mcp`](mcp.md), served by default.
 <!-- generated:end -->
 
 ## Rules

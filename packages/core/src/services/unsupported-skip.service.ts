@@ -1,10 +1,13 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import type { ITargetInspection, ITargetWriter, IUnwritableShape } from '@stainlex/writer-kit';
 
+import { nothingLeftOut } from '../constants/nothing-left-out.constant.js';
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
+import type { IMcpRefusalOutcome } from '../interfaces/i-mcp-refusal-outcome.js';
 import type { IMemberSkips } from '../interfaces/i-member-skips.js';
 import type { IRefusedMember } from '../interfaces/i-refused-member.js';
 import type { ITargetSkipOutcome } from '../interfaces/i-target-skip-outcome.js';
+import { McpRefusalService } from './mcp-refusal.service.js';
 import type { ShapeMemberService } from './shape-member.service.js';
 import type { SkippedMemberCascadeService } from './skipped-member-cascade.service.js';
 import type { SkippedReadmeExampleService } from './skipped-readme-example.service.js';
@@ -28,6 +31,8 @@ import type { SkippedReadmeExampleService } from './skipped-readme-example.servi
  *   shapes are reported.
  */
 export class UnsupportedSkipService {
+  private readonly mcpRefusalService: McpRefusalService;
+
   /**
    * @param shapeMemberService - finds the member each shape belongs to.
    * @param skippedMemberCascadeService - closes the skips over model uses and writes them in.
@@ -37,24 +42,49 @@ export class UnsupportedSkipService {
     private readonly shapeMemberService: ShapeMemberService,
     private readonly skippedMemberCascadeService: SkippedMemberCascadeService,
     private readonly skippedReadmeExampleService: SkippedReadmeExampleService,
-  ) {}
+  ) {
+    this.mcpRefusalService = new McpRefusalService(shapeMemberService, skippedMemberCascadeService);
+  }
+
+  /**
+   * Leaves out what the target's MCP server alone cannot have, which a build does with or without the flag (R93).
+   *
+   * @param writer - the target's writer.
+   * @param model - the SDK model.
+   * @param inspection - the writer's inspection of `model`.
+   * @returns the outcome, in which every other shape is still refused.
+   */
+  leaveOutMcpRefusals(
+    writer: Pick<ITargetWriter, 'target' | 'inspect'>,
+    model: ISdkModel,
+    inspection: ITargetInspection,
+  ): ITargetSkipOutcome {
+    return { ...nothingLeftOut, ...this.mcpRefusalService.leaveOut(writer, model, inspection) };
+  }
 
   /**
    * Skips every member the target cannot write yet, to a fixed point.
    *
    * @param writer - the target's writer: its target and its inspection, all a skip reads.
-   * @param model - the SDK model.
-   * @param firstInspection - the writer's inspection of `model`.
+   * @param sdkModel - the SDK model.
+   * @param sdkInspection - the writer's inspection of `sdkModel`.
    * @returns the model the writer writes, its last inspection and the members left out; for a
    *   blocked target, the SDK model, its first inspection with every shape any pass met, and none.
    */
   skipUnsupported(
     writer: Pick<ITargetWriter, 'target' | 'inspect'>,
-    model: ISdkModel,
-    firstInspection: ITargetInspection,
+    sdkModel: ISdkModel,
+    sdkInspection: ITargetInspection,
   ): ITargetSkipOutcome {
     const { skippedMemberCascadeService } = this;
-    const skips: IMemberSkips = { target: writer.target, skippedMembers: [], droppedSchemes: [] };
+    const mcpOutcome = this.mcpRefusalService.leaveOut(writer, sdkModel, sdkInspection);
+    const { writtenModel: model, inspection: firstInspection } = mcpOutcome;
+    const skips: IMemberSkips = {
+      target: writer.target,
+      skippedMembers: [],
+      mcpHiddenMembers: [],
+      droppedSchemes: [],
+    };
     const seenShapes: IUnwritableShape[] = [];
     let writtenModel = model;
     let inspection = firstInspection;
@@ -65,22 +95,33 @@ export class UnsupportedSkipService {
         return {
           writtenModel: model,
           inspection: { ...firstInspection, shapes: seenShapes },
-          skippedMembers: [],
-          readmeFallbacks: [],
+          ...nothingLeftOut,
         };
       }
       skippedMemberCascadeService.closeOverModelUses(model, skips);
       writtenModel = skippedMemberCascadeService.applySkips(model, skips);
       inspection = writer.inspect(writtenModel);
     }
+    return this.toOutcome({ ...mcpOutcome, writtenModel, inspection }, skips);
+  }
+
+  /** Ends the skips of a target that is written: its README examples move off the methods left out. */
+  private toOutcome(
+    { writtenModel, inspection, mcpHiddenMembers, mcpOmissions }: IMcpRefusalOutcome,
+    { skippedMembers, target }: IMemberSkips,
+  ): ITargetSkipOutcome {
     const { readmeExamples, fallbacks } = this.skippedReadmeExampleService.resolveReadmeExamples(
       writtenModel,
-      skips.target,
+      target,
     );
     return {
       writtenModel: { ...writtenModel, readmeExamples },
       inspection,
-      skippedMembers: skips.skippedMembers,
+      skippedMembers,
+      mcpHiddenMembers: mcpHiddenMembers.filter(
+        ({ name }) => !skippedMembers.some((skipped) => skipped.name === name),
+      ),
+      mcpOmissions,
       readmeFallbacks: fallbacks,
     };
   }
@@ -105,14 +146,19 @@ export class UnsupportedSkipService {
     if (members.includes(null)) {
       return false;
     }
-    const skipCount = skips.skippedMembers.length + skips.droppedSchemes.length;
+    const skipCount = this.countSkips(skips);
     shapes.forEach((shape, index) => {
       const member = members[index];
       if (member !== null && member !== undefined) {
         this.addMemberSkip(shape, member, model, skips);
       }
     });
-    return skips.skippedMembers.length + skips.droppedSchemes.length > skipCount;
+    return this.countSkips(skips) > skipCount;
+  }
+
+  /** Counts what the skips leave out, to see whether a pass added any. */
+  private countSkips({ skippedMembers, droppedSchemes }: IMemberSkips): number {
+    return skippedMembers.length + droppedSchemes.length;
   }
 
   /**

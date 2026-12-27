@@ -184,6 +184,8 @@ describe('the written headers, timeouts, idempotency and logging, run offline un
   async function writeSdk(name: string, model: ISdkModel): Promise<void> {
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     writeFiles(join(root, name), files);
   }

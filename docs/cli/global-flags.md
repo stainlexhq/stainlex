@@ -25,7 +25,7 @@ order: 2
 
 - `--config <path>`
 
-  the config file to read instead of the workspace file's or the stainlex.yml or stainless.yml in the working directory
+  the config file to read instead of the workspace file's or the stainlex.yml in the working directory
 
 - `--format <format>`
 
@@ -58,7 +58,7 @@ order: 2
 
 - A global flag works before or after the command. `stainlex --format json lint` and `stainlex lint --format json` are the same run.
 - `--spec` is repeatable: `--spec a.yml --spec b.yml` reads both. Without it, stainlex uses the spec named by the workspace file, then `openapi.yml` or `openapi.json` in the working directory.
-- `--config` replaces the config the workspace file names. Without it, stainlex looks for `stainlex.yml`, then `stainless.yml`, in the working directory.
+- `--config` replaces the config the workspace file names. Without either, stainlex reads `stainlex.yml` in the working directory. `--config stainless.yml` reads a config that is not moved yet, with a warning; [`stainlex init`](commands/init.md) moves it.
 - `--format` picks how the result is printed. `jsonl` is only for `lint --watch`, `preview --watch` and `monitor daemon`. `junit` is only for `monitor run`. Any other use exits 2 before the command starts. See [Output formats](output-formats.md).
 - `--fail-on` sets the lowest severity that makes a run exit 1. `never` ignores diagnostics. Severities run `note`, `warning`, `error`, `fatal`. An invalid value exits 2. See [Exit codes](exit-codes.md).
 - `--verbose` adds notes that report each discovery step and the resolved editions.

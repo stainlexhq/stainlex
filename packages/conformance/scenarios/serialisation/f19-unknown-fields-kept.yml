@@ -24,10 +24,10 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: "notWritten because fixture serialisation-plain is refused for items.list (query list, query object and query date-time: PARTIALLY PINNED, v1 only, K, L, O) (task 463 evidence survey; openai-go is not Stainless-generated, D103); this scenario's own method items.retrieve uses no refused shape; re-check when the fixture builds"
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: "notWritten on go v1 because fixture serialisation-plain is refused for items.list (the nullable query cursor: NOT PINNED: K's and L's specs are not pinned, and O's pinned spec (c42d3d0a) has no nullable parameter; its inline query object filter is pinned at K message.go:1380,1434-1452@4b86a0d, but writing it alone unlocks nothing) and items.update (the nullable body field nickname: NOT PINNED: K's and L's specs are not pinned, and O's pinned spec (c42d3d0a) has no nullable parameter) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); this scenario's own method items.retrieve uses no refused shape; re-check when the fixture builds"

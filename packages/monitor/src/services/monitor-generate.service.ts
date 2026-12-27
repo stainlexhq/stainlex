@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import {
@@ -11,6 +13,7 @@ import type { IMonitorStepConfig } from '../interfaces/i-monitor-step-config.js'
 import type { IMonitorGenerateRequest } from '../interfaces/i-monitor-generate-request.js';
 import type { IMonitorWriteOutcome } from '../interfaces/i-monitor-write-outcome.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
+import { trimTrailingSeparators } from '../constants/path-separator.constant.js';
 import { toUniqueSlugs } from './check-name.function.js';
 import { CheckFileWriterService } from './check-file-writer.service.js';
 import type { GenerateStepBuilderService } from './generate-step-builder.service.js';
@@ -28,10 +31,12 @@ export class MonitorGenerateService {
   /**
    * @param apiModelLoader - builds the SDK model.
    * @param generateStepBuilderService - builds each resource's steps.
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
    */
   constructor(
     private readonly apiModelLoader: IApiModelLoader,
     private readonly generateStepBuilderService: GenerateStepBuilderService,
+    private readonly startDirectory = '.',
   ) {}
 
   /**
@@ -57,7 +62,9 @@ export class MonitorGenerateService {
         isFailing: true,
       };
     }
-    const writer = new CheckFileWriterService(request.outputDirectory);
+    const writer = new CheckFileWriterService(
+      resolve(this.startDirectory, request.outputDirectory),
+    );
     const files: IPlannedFile[] = [];
     const leftOut: string[] = [];
     const checkNames = toUniqueSlugs(
@@ -72,7 +79,7 @@ export class MonitorGenerateService {
       }
     });
     const outcome = writer.writeAll(files, request.isDryRun);
-    const directory = request.outputDirectory.replace(/[\\/]+$/, '');
+    const directory = trimTrailingSeparators(request.outputDirectory);
     const withDirectory = (paths: readonly string[]): string[] =>
       paths.map((path) => `${directory}/${path}`);
     return {

@@ -1,0 +1,15 @@
+organization:
+  name: acme
+openapi:
+  code_samples: mintlify
+  code_sample_languages:
+    curl: true
+targets:
+  typescript:
+    package_name: acme-sdk
+  openapi:
+    production_repo: acme/acme-openapi
+    options:
+      files:
+        docs.yml:
+          with: [code-samples, transforms]

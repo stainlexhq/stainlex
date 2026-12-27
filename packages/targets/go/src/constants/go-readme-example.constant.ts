@@ -9,6 +9,15 @@ export const todoContext = 'context.TODO()';
 /** The variable an example assigns its result to when the slot's `assign_to` names none (K, H). */
 export const goExampleResultName = 'response';
 
+/**
+ * The slot name of the example a snippet's call is written as: no `readme.example_requests` slot,
+ * only the carrier of the method's `docs.response_property` (F36).
+ */
+export const goSnippetExampleName = 'snippet';
+
+/** The variable a streaming example assigns its stream to when `assign_to` names none, as TypeScript's README does. */
+export const goExampleStreamName = 'stream';
+
 /** The variable the pagination example calls each item when the slot's `assign_to` names none (UNCONFIRMED). */
 export const goExampleItemName = 'item';
 

@@ -1,0 +1,39 @@
+# Petstore
+
+Base URL: /docs/
+
+## API reference
+
+These pages show the HTTP API. The same reference exists for each SDK language; start from its overview:
+
+- [TypeScript](/docs/api/typescript/index.md)
+- [Python](/docs/api/python/index.md)
+- [Go](/docs/api/go/index.md)
+
+### HTTP pages
+
+- [Overview](/docs/api/index.md)
+- [Pets](/docs/api/resources/pets/index.md)
+  - [Add a new pet to the store.](/docs/api/resources/pets/methods/create/index.md): Add a new pet to the store.
+  - [Update an existing pet.](/docs/api/resources/pets/methods/update/index.md): Update an existing pet.
+  - [Find pet by ID.](/docs/api/resources/pets/methods/retrieve/index.md): Find pet by ID.
+  - [Deletes a pet.](/docs/api/resources/pets/methods/delete/index.md): Deletes a pet.
+  - [Updates a pet in the store with form data.](/docs/api/resources/pets/methods/update_with_form/index.md): Updates a pet in the store with form data.
+  - [Finds Pets by status.](/docs/api/resources/pets/methods/find_by_status/index.md): Finds Pets by status.
+  - [Finds Pets by tags.](/docs/api/resources/pets/methods/find_by_tags/index.md): Finds Pets by tags.
+  - [Uploads an image.](/docs/api/resources/pets/methods/upload_image/index.md): Uploads an image.
+- [Store](/docs/api/resources/store/index.md)
+  - [Returns pet inventories by status.](/docs/api/resources/store/methods/inventory/index.md): Returns pet inventories by status.
+  - [Orders](/docs/api/resources/store/subresources/orders/index.md)
+    - [Place an order for a pet.](/docs/api/resources/store/subresources/orders/methods/create/index.md): Place an order for a pet.
+    - [Find purchase order by ID.](/docs/api/resources/store/subresources/orders/methods/retrieve/index.md): Find purchase order by ID.
+    - [Delete purchase order by identifier.](/docs/api/resources/store/subresources/orders/methods/delete/index.md): Delete purchase order by identifier.
+- [Users](/docs/api/resources/users/index.md)
+  - [Create user.](/docs/api/resources/users/methods/create/index.md): Create user.
+  - [Creates list of users with given input array.](/docs/api/resources/users/methods/create_with_list/index.md): Creates list of users with given input array.
+  - [Get user by user name.](/docs/api/resources/users/methods/retrieve/index.md): Get user by user name.
+  - [Update user resource.](/docs/api/resources/users/methods/update/index.md): Update user resource.
+  - [Delete user resource.](/docs/api/resources/users/methods/delete/index.md): Delete user resource.
+  - [Logs user into the system.](/docs/api/resources/users/methods/login/index.md): Logs user into the system.
+  - [Logs out current logged in user session.](/docs/api/resources/users/methods/logout/index.md): Logs out current logged in user session.
+- [Shared](/docs/api/resources/$shared/index.md)

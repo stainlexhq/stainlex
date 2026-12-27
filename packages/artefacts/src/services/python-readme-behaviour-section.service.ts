@@ -1,5 +1,9 @@
 import { hasPaginatedMethod } from '@stainlex/sdk-model';
-import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
+import {
+  type ILanguageProfile,
+  type MethodCallRenderService,
+  ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import { defaultItemName } from '../constants/readme-example-names.constant.js';
 import {
@@ -15,7 +19,6 @@ import type {
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 import type { PythonReadmeSnippetService } from './python-readme-snippet.service.js';
-import type { ReadmeExampleCallService } from './readme-example-call.service.js';
 
 /**
  * Writes the Python README's sections about calling methods: nested params, pagination, file
@@ -34,12 +37,12 @@ import type { ReadmeExampleCallService } from './readme-example-call.service.js'
 export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource {
   /**
    * @param pythonReadmeSnippetService - builds the client constructions and the calls.
-   * @param readmeExampleCallService - renders the file a `file_uploads` example sends.
+   * @param methodCallRenderService - renders the file a `file_uploads` example sends.
    * @param languageProfile - writes the heads of the loops.
    */
   constructor(
     private readonly pythonReadmeSnippetService: PythonReadmeSnippetService,
-    private readonly readmeExampleCallService: ReadmeExampleCallService,
+    private readonly methodCallRenderService: MethodCallRenderService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
 
@@ -125,12 +128,17 @@ export class PythonReadmeBehaviourSectionService implements IReadmeSectionSource
       return null;
     }
     const { model, packageName } = context;
-    const path = this.readmeExampleCallService.toLiteral(
+    const path = this.methodCallRenderService.toLiteral(
       slotCall.example.filePath ?? defaultReadmeUploadPath,
     );
-    const call = this.readmeExampleCallService.build(model, slotCall.example, {
-      [fileParam]: `Path(${path})`,
-    });
+    const call = this.methodCallRenderService.build(
+      model,
+      slotCall.example,
+      slotCall.example.params,
+      {
+        [fileParam]: `Path(${path})`,
+      },
+    );
     return [
       '## File uploads',
       'Request parameters that correspond to file uploads can be passed as `bytes`, or a [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) instance or a tuple of `(filename, contents, media type)`.',

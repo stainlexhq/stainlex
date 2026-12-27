@@ -9,8 +9,11 @@ import type { ITargetWriter } from '@stainlex/writer-kit';
 export interface IWriterArtefacts {
   /** The target's registered writer. */
   writer: ITargetWriter;
-  /** The artefacts services built from `writer.languageProfile`. */
-  artefactsModule: IArtefactsModule;
+  /**
+   * The artefacts services built from `writer.languageProfile`, or `null` for a writer with no
+   * language profile (`isSdkTargetWriter`), which gets no README, `api.md` or other artefact.
+   */
+  artefactsModule: IArtefactsModule | null;
   /**
    * The registry publishers whose files this target's output carries, for example npm for
    * TypeScript (F39, task 579). Empty for a target that publishes by tag or not yet.

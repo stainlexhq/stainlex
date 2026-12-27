@@ -48,17 +48,20 @@ export function stubTargetWrites(): MockInstance<TargetBuildService['buildTarget
  * Runs a build of the acme M0 fixture through the real composition root up to its write stage,
  * writing nothing.
  *
+ * @param startDirectory - a changed copy of the fixture to build instead.
  * @returns the inputs the write stage was given: the SDK model, the config, the spec and the
  *   targets.
  */
-export async function buildAcmeTargetInputs(): Promise<ITargetBuildInputs> {
+export async function buildAcmeTargetInputs(
+  startDirectory: string = acmeDirectory,
+): Promise<ITargetBuildInputs> {
   const buildTargets = stubTargetWrites();
   try {
     const core = createStainlexCore({
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
     });
-    await core.build(createAcmeBuildRequest());
+    await core.build(createAcmeBuildRequest(startDirectory));
     const inputs = buildTargets.mock.calls[0]?.[0];
     if (inputs === undefined) {
       throw new Error('the acme M0 fixture did not reach the write stage');

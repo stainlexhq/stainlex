@@ -1,0 +1,14 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Acme Docs",
+  "navigation": { "groups": [{ "group": "Guides", "pages": ["index"] }] },
+  "api": {
+    "openapi": {
+      "source": "/api-reference/openapi.yaml",
+      "overlays": ["/overlay.yaml"]
+    },
+    "examples": { "languages": ["curl", "python", "javascript", "swift"], "autogenerate": false },
+    "playground": { "display": "simple" }
+  }
+}

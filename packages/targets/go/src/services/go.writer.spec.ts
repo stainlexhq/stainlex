@@ -10,6 +10,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import {
   TargetConfigurationException,
   type IOutputFile,
+  isScriptOutput,
   surfacePositionsFilePath,
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
@@ -25,7 +26,7 @@ import { createGoModule } from '../go.module.js';
 import { goColdBuildTimeoutMs } from '../../../../../test/support/go-build-limit.mjs';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** A spec with fields, options and descriptions of very different lengths, to test alignment. */
@@ -167,7 +168,7 @@ describe('GoWriter on client-core (M4 task 326)', () => {
       ].map(([description, configKeyPath]) => ({
         description: `${description ?? ''}, which no pinned Stainless Go SDK shows`,
         configKeyPath,
-        owner: 'phase 3, re-check on new evidence',
+        owner: 'phase 4, re-check on new evidence',
       })),
     );
     expect(
@@ -211,6 +212,16 @@ describe('GoWriter on client-core (M4 task 326)', () => {
 
   it('writes the same bytes twice (P3)', async () => {
     expect(await goWriter.write(model, context)).toEqual(files);
+  });
+
+  it('lets a build go over the mock log and no user file (R90)', () => {
+    const patterns = goWriter.listScriptOutputs();
+
+    expect(
+      ['.stdy.log', 'lib/.stdy.log', 'go.work', 'lib/custom.go'].filter((path) =>
+        isScriptOutput({ path, isDirectory: false, isLink: false }, patterns),
+      ),
+    ).toEqual(['.stdy.log']);
   });
 
   it('writes the surface-positions sidecar from the SDK model (task 1360)', () => {

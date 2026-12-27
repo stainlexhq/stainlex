@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { IUnwritableShape } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { resolveFixtureConfigPath } from '../../../../../test/support/fixture-config-path.mjs';
 import { buildConformanceFixtureModel, buildFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestPythonModule,
@@ -35,7 +36,7 @@ async function listFixtureShapes(): Promise<IUnwritableShape[]> {
   const targetModels = await Promise.all(
     readdirSync(targetFixturesDirectory)
       .map((name) => join(targetFixturesDirectory, name))
-      .filter((directory) => existsSync(join(directory, 'stainless.yml')))
+      .filter((directory) => existsSync(resolveFixtureConfigPath(directory)))
       .map((directory) => buildFixtureModel(directory, [pythonTarget])),
   );
   return [...conformanceModels, ...targetModels].flatMap(

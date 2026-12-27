@@ -60,7 +60,7 @@ describe('fixLint', () => {
     counter += 1;
     const directory = join(temporaryRoot, `run-${counter}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, edit(readFileSync(configPath, 'utf8')));
     return {
       startDirectory: directory,
@@ -83,7 +83,7 @@ describe('fixLint', () => {
 
   it('fixes a fixable diagnostic in the config, and the re-lint no longer reports it', async () => {
     const request = prepare((text) => `# acme\n${replaceOnce(text, readmeSection, '')}`);
-    const textBefore = read(request, 'stainless.yml');
+    const textBefore = read(request, 'stainlex.yml');
     const specBefore = read(request, 'openapi.yml');
     const linted = await core.lint(request);
     expect(linted.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
@@ -92,7 +92,7 @@ describe('fixLint', () => {
 
     const fixed = await core.fixLint(request);
 
-    expect(read(request, 'stainless.yml')).toBe(`${textBefore}readme: {}\n`);
+    expect(read(request, 'stainlex.yml')).toBe(`${textBefore}readme: {}\n`);
     expect(fixed.diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(
       'Config/DefaultApplied',
     );
@@ -101,14 +101,14 @@ describe('fixLint', () => {
 
   it('leaves an unfixable diagnostic untouched, in the config and in the report', async () => {
     const request = prepare((text) => text);
-    const textBefore = read(request, 'stainless.yml');
+    const textBefore = read(request, 'stainlex.yml');
     const linted = await core.lint(request);
     const unfixable = linted.diagnostics.filter((diagnostic) => diagnostic.patch === undefined);
     expect(unfixable.map((diagnostic) => diagnostic.code)).toContain('Endpoint/NotConfigured');
 
     const fixed = await core.fixLint(request);
 
-    expect(read(request, 'stainless.yml')).toBe(textBefore);
+    expect(read(request, 'stainlex.yml')).toBe(textBefore);
     expect(fixed).toEqual(linted);
   });
 
@@ -117,7 +117,7 @@ describe('fixLint', () => {
 
     const fixed = await core.fixLint(request);
 
-    const textAfter = read(request, 'stainless.yml');
+    const textAfter = read(request, 'stainlex.yml');
     expect(textAfter).toContain('# the health check is internal');
     expect(textAfter).not.toContain('OpenAPISpecFatalError');
     expect(textAfter).toMatch(/^readme: \{\}$/m);
@@ -145,11 +145,11 @@ describe('fixLint', () => {
   it('is idempotent: a second run changes nothing', async () => {
     const request = prepare((text) => replaceOnce(text, readmeSection, ''));
     await core.fixLint(request);
-    const textAfterFirst = read(request, 'stainless.yml');
+    const textAfterFirst = read(request, 'stainlex.yml');
 
     await core.fixLint(request);
 
-    expect(read(request, 'stainless.yml')).toBe(textAfterFirst);
+    expect(read(request, 'stainlex.yml')).toBe(textAfterFirst);
   });
 
   it('keeps a CRLF config in CRLF, and leaves no temporary file beside it', async () => {
@@ -159,7 +159,7 @@ describe('fixLint', () => {
 
     await core.fixLint(request);
 
-    const textAfter = read(request, 'stainless.yml');
+    const textAfter = read(request, 'stainlex.yml');
     expect(textAfter).toMatch(/readme: \{\}\r\n$/);
     expect(textAfter.replaceAll('\r\n', '')).not.toContain('\n');
     expect(readdirSync(request.startDirectory).filter((name) => name.endsWith('.tmp'))).toEqual([]);
@@ -200,8 +200,8 @@ describe('LintFixService guards', () => {
 
   it('refuses a patch aimed at a spec file, with nothing written', async () => {
     writeFileSync(join(temporaryRoot, 'openapi.yml'), 'openapi: 3.1.0\n');
-    writeFileSync(join(temporaryRoot, 'stainless.yml'), 'organization: acme\n');
-    const run = createPatchedRun(rootDirectory, 'openapi.yml', `${rootDirectory}/stainless.yml`);
+    writeFileSync(join(temporaryRoot, 'stainlex.yml'), 'organization: acme\n');
+    const run = createPatchedRun(rootDirectory, 'openapi.yml', `${rootDirectory}/stainlex.yml`);
     const service = new LintFixService({
       lint: (): Promise<ILintWithInputs> => Promise.resolve(run),
       configFixPatchService: new AppendingConfigFixPatchService(),
@@ -212,7 +212,7 @@ describe('LintFixService guards', () => {
     );
 
     expect(readFileSync(join(temporaryRoot, 'openapi.yml'), 'utf8')).toBe('openapi: 3.1.0\n');
-    expect(readFileSync(join(temporaryRoot, 'stainless.yml'), 'utf8')).toBe('organization: acme\n');
+    expect(readFileSync(join(temporaryRoot, 'stainlex.yml'), 'utf8')).toBe('organization: acme\n');
   });
 
   it('maps an unreadable config to LintFixConfigIoException, naming the file', async () => {

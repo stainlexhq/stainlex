@@ -1,8 +1,10 @@
 package authco_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"sync"
@@ -53,6 +55,36 @@ func TestTenConcurrentFirstRequestsMakeOneTokenRequest(t *testing.T) {
 		if authorization != "Bearer tok1" {
 			t.Fatalf("authorization %q", authorization)
 		}
+	}
+}
+
+func TestTheDebugLogShowsTheTokenRequestWithoutItsSecrets(t *testing.T) {
+	var output bytes.Buffer
+	client, server, _ := newOAuth(t, `,"expires_in":3600,"refresh_token":"ref1"`,
+		option.WithMaxRetries(1), option.WithDebugLog(log.New(&output, "", 0)))
+	server.tokenStatus = func(call int32) int {
+		if call == 1 {
+			return http.StatusServiceUnavailable
+		}
+		return http.StatusOK
+	}
+	if _, err := client.Records.Get(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	logged := output.String()
+	if got := strings.Count(logged, "POST /oauth/token"); got != 2 {
+		t.Fatalf("%d token requests in the log, want both attempts: %s", got, logged)
+	}
+	if !strings.Contains(logged, "grant_type=client_credentials") || !strings.Contains(logged, `"access_token":"***"`) {
+		t.Fatalf("log = %s, want the token request and its response", logged)
+	}
+	for _, secret := range []string{"csecret", "Y2lkOmNzZWNyZXQ=", "tok2", "ref1"} {
+		if strings.Contains(logged, secret) {
+			t.Fatalf("the log holds %q: %s", secret, logged)
+		}
+	}
+	if server.recordAuths[0] != "Bearer tok2" {
+		t.Fatalf("authorization %q", server.recordAuths[0])
 	}
 }
 

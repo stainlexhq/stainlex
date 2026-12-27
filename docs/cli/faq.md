@@ -35,11 +35,11 @@ Name the version in the command: `npx @stainlex/cli@<version> monitor run`, with
 
 ## Can I use it without Stainless?
 
-Yes. Write a `stainless.yml` and an OpenAPI spec, or run [`stainlex init`](commands/init.md) to guess a first config from the spec. You do not need a Stainless account or service.
+Yes. Run [`stainlex init`](commands/init.md) beside your OpenAPI spec to guess a first `stainlex.yml`. You do not need a Stainless account or service.
 
 ## Does stainlex change my `stainless.yml`?
 
-No. It reads your config as it is and never rewrites it. Your custom code is never lost either (principle P5). [`stainlex adopt`](commands/adopt.md) writes only in a scratch clone until you ask it to push. `migrate --write` is the one command that rewrites the config, and only when you pass the flag. See [`stainlex migrate`](commands/migrate.md).
+Once, when you ask it to. [`stainlex init`](commands/init.md) and `stainlex migrate --write` rename it to `stainlex.yml`, change the schema comment on its first line, and rename the old key `targets.node` to `targets.typescript`. They run only when git can restore the file, and they print the commands that undo it. No other command writes your config. Your custom code is never lost either: [`stainlex adopt`](commands/adopt.md) writes only in a scratch clone until you ask it to push.
 
 ## Where are reports written?
 
@@ -52,6 +52,12 @@ Add `--format json`. `stainlex schema --result` prints the schema of the result 
 ## What does each exit code mean?
 
 0 is success, 1 is a diagnostic at or above `--fail-on` or a failed step, 2 is invalid usage, and 3 is an internal fault. See [Exit codes](exit-codes.md).
+
+## Is the npm package of my SDK public?
+
+The first publish with `bin/publish-npm` and an `NPM_TOKEN` creates a public package. For a private one, set `"publishConfig": { "access": "restricted" }` in the SDK's `package.json` before that. With a `publishConfig` of your own, always set its `access` for a new package with a scope: the script then names none. Without a `publishConfig`, or an `access` in your npm config, later publishes never change who can see the package.
+
+A package in a folder of a monorepo needs its own `repository.directory` in `package.json`; the script fills in only a missing `repository`, without a directory.
 
 ## How do I report a bug?
 

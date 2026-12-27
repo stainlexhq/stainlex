@@ -1,0 +1,37 @@
+{
+  "name": "spotify-mcp",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "The MCP server for the Spotify API",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "mcp-server": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "src/docs-index.json",
+    "src/endpoint-tools.json",
+    "src/readmes"
+  ],
+  "scripts": {
+    "build": "bash ./build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "minisearch": "7.2.0",
+    "pino": "10.3.1",
+    "typescript": "5.8.3",
+    "yargs": "17.7.2",
+    "spotify": "link:../.."
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "@types/yargs": "17.0.35"
+  },
+  "optionalDependencies": {
+    "deno": "2.9.9"
+  }
+}

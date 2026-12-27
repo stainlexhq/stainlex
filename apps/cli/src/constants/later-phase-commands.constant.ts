@@ -10,6 +10,6 @@ import type { ILaterPhaseCommand } from '../interfaces/i-later-phase-command.js'
  * command error that would suggest the command does not exist at all.
  */
 export const laterPhaseCommands: readonly ILaterPhaseCommand[] = [
-  { name: 'studio', feature: 'F43', phase: 3 },
-  { name: 'lsp', feature: 'F44', phase: 3 },
+  { name: 'studio', feature: 'F43', phase: 4 },
+  { name: 'lsp', feature: 'F44', phase: 4 },
 ];

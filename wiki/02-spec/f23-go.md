@@ -8,25 +8,25 @@ depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35
 stainless_keys: [targets.go, targets.go.package_name, targets.go.module_path, targets.go.options.go_module_path_override, targets.go.options.option_package_name, targets.go.options.client_name, targets.go.options.go_language_version, targets.go.options.code_style, targets.go.options.enable_v2, targets.go.options.union_property_getters, targets.go.options.subtle_union_naming, targets.go.options.remove_params_suffix, targets.go.options.path_param_encoding, targets.go.options.escape_html_in_json, targets.go.options.nullable_map_items, targets.go.options.back_compat_options_field_name, x-stainless-go-rename-response-model, x-stainless-nominal]
 open_in_later_phase:
   - criterion: Webhooks and WebSockets, client option `default` or `server_variable`, `omit_stainless_headers`, v1 SSE and JSON Lines
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F23 status note, 2026-11-28 (tasks 456 and 463))
   - criterion: `code_style` including `v2_migration`, `option_package_name`, `back_compat_options_field_name` and `nullable_map_items`
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F23 status note, follow-up 460-K, 2026-12-06)
   - criterion: NDJSON bodies, path-parameter escaping and digit-leading enum values
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the F23 status note, 2026-11-28)
   - criterion: A scalar header parameter (refused, `Unsupported/NotYetWritten`)
-    owner: phase 3
+    owner: phase 4
     reason: no pinned Go SDK shows one; the refusal stays by the user decision of 2026-12-06 (M7 close triage B-6, D116 and D119), and hypeman-go's regeneration 7 takes an optional query flag in its place (F46, 2026-12-08)
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (D108, 2026-12-06)
   - criterion: A top-level array response (refused); when written, return `m18-breaking-parity`'s SC 10b2 to the evaluation's array-of-strings response
-    owner: phase 3
+    owner: phase 4
     reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
   - criterion: A response model that uses an unshared model (refused); when written, run `m18-breaking-parity`'s SC 10i3 with the go target
-    owner: phase 3
+    owner: phase 4
     reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)
 ---
 
@@ -394,3 +394,5 @@ M5 design decision 10 ("no lock files", so no `go.sum`, because resolving needs 
 **Update (2026-12-24, M18 tasks 1431 and 1434).** Go v1 shared models used in requests and page items from an undeclared object: see [F23 notes](f23-go-notes.md).
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): the Go lanes write non-string path and header parameters, map and array bodies, offset and the other pagination kinds, v2-only refusals, deprecation comments, repository files and the client credentials refusal (tasks 1330 to 1341), then the Honcho forms: query beside a body, unknown values, nullable maps, lists and inline objects, path field scopes and unnamed whole bodies (1420 to 1426, 1378, 1379), and v1 shared request models (1431). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 7 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

@@ -17,6 +17,7 @@ import {
   type IConfigLocation,
   type IDiagnostic,
   type ISpecLocation,
+  stripUrlCredentials,
 } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
@@ -26,8 +27,11 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { IDiagnosticDisplay } from '../interfaces/i-diagnostic-display.js';
 import type { IJsonReport } from '../interfaces/i-json-report.js';
+import type { IOutputStreams } from '../interfaces/i-output-streams.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
+import { ignoreStreamErrors } from './ignore-stream-errors.function.js';
+import { renderInitText, renderNextStepText } from './import-summary-lines.function.js';
 
 /**
  * The CLI's only writer to stdout and stderr (conventions §3, P6).
@@ -51,17 +55,35 @@ import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
  * - A diagnostic's `detail` (its owner, phase and evidence, design v1 §5.2) is printed under its
  *   message only with `--debug`; every JSON document carries it whenever the diagnostic has one.
  * - Every write is one string with LF line endings, so output is the same on every platform (P3).
+ * - Every write goes through its {@link IOutputStreams}: the process streams for a command line typed at a shell,
+ *   buffers for a nested run (M11 task 841).
  */
 export class DiagnosticsReporterService {
   /**
    * @param diagnosticJsonService - renders diagnostics in F4's JSON shape.
    * @param diffReportService - writes the `diff --format json` document, which the action's
    *   `preview` mode writes too.
+   * @param outputStreams - where stdout and stderr text goes: `processOutputStreams` at a shell.
    */
   constructor(
     private readonly diagnosticJsonService: DiagnosticJsonService,
     private readonly diffReportService: DiffReportService,
+    private readonly outputStreams: IOutputStreams,
   ) {}
+
+  /**
+   * A reporter that renders exactly as this one does, but writes to other streams: a nested run's buffers.
+   *
+   * @param outputStreams - where the new reporter writes.
+   * @returns a new reporter over the same renderers.
+   */
+  withOutputStreams(outputStreams: IOutputStreams): DiagnosticsReporterService {
+    return new DiagnosticsReporterService(
+      this.diagnosticJsonService,
+      this.diffReportService,
+      outputStreams,
+    );
+  }
 
   /**
    * Prints a finished run. In `pretty`, a target committed under `build --integrate` names the
@@ -81,13 +103,8 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
-    if (format === OutputFormat.json) {
-      this.writeJson(this.toJsonReport(outcome, exitCode === ExitCode.failed));
-      return;
-    }
-    if (format === OutputFormat.jsonl) {
-      this.writeOut(`${JSON.stringify(this.toJsonReport(outcome, exitCode === ExitCode.failed))}
-`);
+    if (format !== OutputFormat.pretty) {
+      this.writeJsonReport(this.toJsonReport(outcome, exitCode === ExitCode.failed), format);
       return;
     }
     const lines = [
@@ -102,9 +119,10 @@ export class DiagnosticsReporterService {
   }
 
   /**
-   * Prints a finished `init`: under `pretty`, the files it wrote and the diff against the config it
-   * wrote beside, then the diagnostic pass as for `lint`; under `json` and `jsonl` the same document
-   * as `lint`.
+   * Prints a finished `init`: under `pretty`, what it imported (the files, the steps outside the
+   * repository and the undo) and the files it wrote, then the diagnostic pass as for `lint` and the
+   * next step, or that the project is already set up; under `json` and `jsonl` the same document as `lint`,
+   * its `import` member filled when it imported.
    *
    * @param outcome - what `init` wrote and the findings.
    * @param format - `--format`.
@@ -117,16 +135,17 @@ export class DiagnosticsReporterService {
     exitCode: ExitCode,
     display: IDiagnosticDisplay,
   ): void {
-    if (format === OutputFormat.pretty) {
-      const written = [outcome.configPath, outcome.workspaceFilePath]
-        .filter((path) => path !== null)
-        .map((path) => `Wrote ${path}`);
-      const lines = outcome.diff === null ? written : [...written, outcome.diff];
-      if (lines.length > 0) {
-        this.writeOut(`${lines.join('\n')}\n`);
-      }
+    if (format !== OutputFormat.pretty) {
+      const report = this.toJsonReport(outcome, exitCode === ExitCode.failed);
+      const { existingConfigPath: existingConfig } = outcome;
+      this.writeJsonReport({ ...report, import: outcome.import, existingConfig }, format);
+      return;
     }
-    this.reportOutcome(outcome, format, exitCode, display);
+    this.writeOut(renderInitText(outcome));
+    if (outcome.existingConfigPath === null || outcome.diagnostics.length > 0) {
+      this.reportOutcome(outcome, format, exitCode, display);
+    }
+    this.writeOut(renderNextStepText(outcome));
   }
 
   /**
@@ -302,26 +321,24 @@ export class DiagnosticsReporterService {
       debug && error instanceof Error
         ? (error.stack ?? message)
         : 'Run again with --debug for the stack trace.';
-    this.writeErr(`internal error: ${message}\n${detail}\n`);
+    this.writeErr(stripUrlCredentials(`internal error: ${message}\n${detail}\n`));
   }
 
   /**
-   * Drops stdout's output quietly once its reader has closed (`stainlex --help | head -1`, or a large
-   * `--format json` piped into `head`), so the run ends with the exit code it decides itself. Called once, by the
+   * Drops the output quietly once its reader has closed (`stainlex --help | head -1`, or a large
+   * `--format json` piped into `head`) or its terminal has, so the run ends with the exit code it decides itself. Called once, by the
    * entry point.
    *
    * @remarks
    * A write after the reader closed fails with `EPIPE`, which Node raises as an `error` event on stdout; unhandled,
    * it prints a stack trace and exits `1`. Nothing more can reach that reader, so every such failure is ignored and
    * the run goes on: a run that succeeds exits `0`, and one that fails keeps its `1` or `2`, so `set -o pipefail`
-   * still sees the failure. Any other stdout error is thrown again, as before.
+   * still sees the failure. A closed terminal fails with `EIO` on Linux, on stdout and stderr alike, which would
+   * end `stainlex docs` before it has stopped its dev server. Any other error is thrown again, as before.
    */
   ignoreClosedReader(): void {
-    process.stdout.on('error', (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EPIPE') {
-        throw error;
-      }
-    });
+    ignoreStreamErrors(process.stdout, ['EPIPE', 'EIO']);
+    ignoreStreamErrors(process.stderr, ['EIO']);
   }
 
   /**
@@ -330,7 +347,7 @@ export class DiagnosticsReporterService {
    * @param text - the text, already ending in a newline.
    */
   writeOut(text: string): void {
-    process.stdout.write(text);
+    this.outputStreams.writeOut(text);
   }
 
   /**
@@ -339,7 +356,7 @@ export class DiagnosticsReporterService {
    * @param text - the text, already ending in a newline.
    */
   writeErr(text: string): void {
-    process.stderr.write(text);
+    this.outputStreams.writeErr(text);
   }
 
   /**
@@ -359,6 +376,20 @@ export class DiagnosticsReporterService {
     document: IJsonReport | IWorkspaceStatusReport | SchemaObject | IJsonObject,
   ): void {
     this.writeOut(`${JSON.stringify(document, null, 2)}\n`);
+  }
+
+  /**
+   * Writes a result document: indented under `json`, one compact line under `jsonl`.
+   *
+   * @param report - the document.
+   * @param format - `json` or `jsonl`.
+   */
+  private writeJsonReport(report: IJsonReport, format: OutputFormat): void {
+    if (format === OutputFormat.jsonl) {
+      this.writeOut(`${JSON.stringify(report)}\n`);
+      return;
+    }
+    this.writeJson(report);
   }
 
   /**
@@ -392,6 +423,8 @@ export class DiagnosticsReporterService {
               message: outcome.error.message,
               exitCode: outcome.error.exitCode,
             },
+      import: null,
+      existingConfig: null,
     };
   }
 

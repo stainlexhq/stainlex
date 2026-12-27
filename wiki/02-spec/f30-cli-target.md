@@ -1,16 +1,16 @@
 ---
 id: F30
 title: CLI target
-status: specified
+status: built
 area: target
-phase: 5
+phase: 3
 depends_on: [F6, F20, F23, F34, F38, F39]
 stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_format, targets.cli.default_json_get_format, targets.cli.default_error_format, targets.cli.options.go_module_path_override, targets.cli.options.go_sdk_package, targets.cli.options.go_sdk_version, targets.cli.options.go_language_version, "resources.*.methods.*.cli", "resources.*.methods.*.cli.enabled", "resources.*.methods.*.cli.filter", "resources.*.methods.*.cli.format"]
 ---
 
 # F30 — CLI target
 
-**Area: target · Phase 5 · Stainless parity: full**
+**Area: target · Phase 3 · Stainless parity: full**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
@@ -78,8 +78,45 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 4. A method with `cli.enabled: false` has no command, and `--help` does not list it.
 5. Completion scripts and man pages are generated and identical across two runs ([P3](../01-principles/principles.md)).
 
+**Notes, 2026-12-26 (M10, the CLI target as built).** The target ships since task 831. The user's page is
+[docs/targets/cli.md](../../docs/targets/cli.md). Where a note differs from the text above, the note holds.
+- **Command shape (D203).** A sub-resource's commands are one group at the root, joined with a colon:
+  `<binary> <resource>:<subresource> <method> --flag value`, not `<resource> <subresource> <method>`.
+- **`$client` methods** are commands at the root. UNCONFIRMED: no published CLI we have checked has one (U-1).
+- **Streaming (SSE)** prints one event per line, as JSON, as it arrives. UNCONFIRMED for the same reason (U-3).
+- **Linux packages are in scope (D207).** The release always builds apk, deb, rpm and Arch Linux packages. The "Out of
+  scope" entry above no longer holds.
+- **`--filter` does not exist.** `--transform` overrides a method's `cli.filter`.
+- **No flag** for retries, the timeout, extra headers or an idempotency key, and no raw request command (R71).
+- **Files.** `@path` reads a file only in a value typed on the command line; in piped data `@` is text (R41). A file
+  parameter also takes `@path`, when no file has that literal name (R63).
+- **Values.** A number is sent as typed (R63), and piped data keeps the type it was written with (R39).
+- **Completion** also has a PowerShell script, from the hidden command `@completion pwsh`.
+- **Help (R82)** marks required flags, also a field its object requires, and lists the values of an enum. The man page
+  and completion show the same, and completion offers the values. Help lists the first ten values and says how many more
+  there are; completion offers all.
+- **Deprecation (P1).** `(deprecated)`, or `(deprecated: <message>)` when the spec gives one, comes before the text of a
+  flag, an object's field, a command and a resource's group, in help, the man page and completion. The message is the one
+  for `cli`, else the default one.
+- **An upgrade from 0.3 (R92)**, which ignored `targets.cli` with a Warning: an import gives the target the output path
+  `sdks/cli`, or sets `skip: true` when it has no Go SDK or no repository for its module. A plain `build` still refuses a
+  target with no output path (D36), and names both ways out.
+- **The Go SDK's `package_name`** is required: without it `CLI/GoModuleUnresolved` stops the target. `--target cli` checks
+  the CLI against the Go SDK of an earlier build; when that fails, the finding says to build both.
+- **The Go SDK a CLI is checked against (R82)** under `build --integrate` is the integrated branch of the customer's
+  repository, their own methods included; this run's own output while a conflict review holds that branch back.
+- **`diff` and `adopt` do not compare a CLI.** `diff` raises `Breaking/DetectionNotRun` for it, and `adopt` refuses its
+  repository, because no surface reader reads commands and flags yet.
+- **Acceptance 1** is checked on the conformance package's scripted server, not on the F35 mock server, because the
+  scripted server chooses what each page answers.
+
 ---
 
 **Depends on:** [F6](f06-resources-and-methods.md), [F20](f20-target-contract.md), [F23](f23-go.md),
 [F34](f34-readme-and-repo-scaffolding.md), [F38](f38-versioning-and-release.md), [F39](f39-publishing.md)
 **Applies:** [P1, P3, P4](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**Status note, 2026-12-26 (M10, R71).** This page names no option for the number of retries, the timeout, a request header,
+the idempotency key or an undocumented request, and a streaming command always streams (R46). The conformance scenarios
+that need one of these are `notApplicable` for the CLI, listed in one place
+(`packages/conformance/src/constants/cli-missing-option.constant.ts`), so adding an option turns them on again.

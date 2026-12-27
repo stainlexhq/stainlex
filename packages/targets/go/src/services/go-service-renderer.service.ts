@@ -4,6 +4,7 @@ import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 import { goPaginationPackageName } from '../constants/go-pagination.constant.js';
 import {
   noResponseResult,
+  listContentTypeHeaders,
   prependResourceHeaders,
   toDecodedResult,
   toOptionsMergeLine,
@@ -12,6 +13,7 @@ import {
   toRequestLines,
   toSecurityLines,
   toPagedResult,
+  withNamedJsonAccept,
 } from '../constants/go-method-result.constant.js';
 import { toGoDeprecationParagraph } from '../constants/go-deprecation.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
@@ -242,7 +244,10 @@ export class GoServiceRenderer {
       toOptionsMergeLine(method),
       ...toRawBodyOptionLines(method),
       ...toSecurityLines(method, context.model.client),
-      ...prependResourceHeaders(result.preludeLines, resource.defaultHeaders),
+      ...prependResourceHeaders(result.preludeLines, [
+        ...resource.defaultHeaders,
+        ...listContentTypeHeaders(method),
+      ]),
       ...toPathLines(method.path, pathValues, result.errorReturn),
       ...toRequestLines(method, paramsArgument, result),
       '}',
@@ -356,9 +361,8 @@ export class GoServiceRenderer {
    */
   toMethodResult(method: IMethodModel, context: IGoSdkContext): IGoMethodResult {
     if (method.pagination !== null) {
-      return toPagedResult(
-        this.parts.paginationSchemeService.toPagedTypes(method, context).pageType,
-      );
+      const { pageType } = this.parts.paginationSchemeService.toPagedTypes(method, context);
+      return withNamedJsonAccept(method, toPagedResult(pageType));
     }
     if (isRawResponse(method, context.namingContext.surface)) {
       return toRawResponseResult(method);
@@ -370,7 +374,9 @@ export class GoServiceRenderer {
     if (resultType === undefined) {
       throw new UnwritableSdkModelException(goTarget, `method ${method.name}`, 'its response');
     }
-    return resultType === null ? noResponseResult : toDecodedResult(resultType);
+    return resultType === null
+      ? noResponseResult
+      : withNamedJsonAccept(method, toDecodedResult(resultType));
   }
 
   /**

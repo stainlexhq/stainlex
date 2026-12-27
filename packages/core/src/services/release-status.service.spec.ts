@@ -249,6 +249,19 @@ describe('ReleaseStatusService: detected breaks (577-B)', () => {
     expect(run.notRun[0]?.message).toContain('no usable address');
   });
 
+  it.each([
+    'ftp://bot:s3cret@h/acme/sdk',
+    'https://bot:s3cret@github.com',
+    'https://s3cret@github.com',
+    'bot:s3cret@github.com/acme',
+  ])('names the unusable origin %s without its credentials', async (originUrl) => {
+    const failing = runStatus({ targets: matching, originUrl, breaks: [] });
+    const error: unknown = await failing.catch((reason: unknown) => reason);
+
+    expect(error).toMatchObject({ code: 'releaseRepositoryUrl' });
+    expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain('s3cret');
+  });
+
   it('keeps the detection finding out of the maturity position, which reads the lint pass and the release config', async () => {
     const run = await runStatus({ targets: {}, originUrl: sdkOrigin, breaks: [] });
 

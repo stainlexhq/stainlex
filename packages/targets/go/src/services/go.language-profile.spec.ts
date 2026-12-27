@@ -131,4 +131,12 @@ describe('GoLanguageProfile (M4 task 326)', () => {
       expect(languageProfile.listWrittenResources({ ...model, models: [] })).toEqual([]);
     });
   });
+
+  it('says which guessed names an SDK can have (review M4)', () => {
+    expect(languageProfile.isClientNameWritable('123 Go!')).toBe(true);
+    expect(languageProfile.isPackageNameWritable('accounts')).toBe(true);
+    for (const name of ['go', 'type', 'range', 'internal', 'context', 'option', 'client', '1x']) {
+      expect(languageProfile.isPackageNameWritable(name), name).toBe(false);
+    }
+  });
 });

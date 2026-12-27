@@ -9,9 +9,10 @@ import type {
 } from '@stainlex/openapi';
 
 import { listJsonEncodedParts } from '../constants/media-type-encoding.constant.js';
-import { isJsonMediaType, findSuccessStatus } from '../constants/openapi.constant.js';
+import { findSuccessStatus, isJsonMediaType } from '../constants/openapi.constant.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
 import type { IEndpointBody } from '../interfaces/i-endpoint-body.js';
+import type { IEndpointResponse } from '../interfaces/i-endpoint-response.js';
 import type { IEndpointResolution } from '../interfaces/i-endpoint-resolution.js';
 import type { IEndpointShapeContext } from '../interfaces/i-endpoint-shape-context.js';
 import type { IResolvedSpecNode } from '../interfaces/i-resolved-spec-node.js';
@@ -66,6 +67,36 @@ export class EndpointShapeService {
       requestBody: this.resolveRequestBody(operation, resolution),
       successResponse: this.resolveSuccessResponse(operation, resolution),
     };
+  }
+
+  /**
+   * Reads responses an operation declares besides its success (M20 task 1573).
+   *
+   * @param operation - the operation.
+   * @param statuses - the keys of the responses to read.
+   * @param operationPointer - the operation's JSON pointer.
+   * @param context - the spec, and the collector that receives each `$ref` that points at nothing or loops.
+   * @returns the responses, in the order of the statuses; one whose `$ref` cannot be followed is left out.
+   */
+  resolveResponses(
+    operation: IOpenApiOperation,
+    statuses: readonly string[],
+    operationPointer: string,
+    context: IEndpointShapeContext,
+  ): IEndpointResponse[] {
+    const operationSegments = this.specPointerService.parse(operationPointer) ?? [];
+    const resolution: IEndpointResolution = { operationSegments, context };
+    return statuses.flatMap((status) => {
+      const resolved = this.resolveResponse(operation, status, resolution);
+      return resolved === null
+        ? []
+        : [
+            {
+              description: resolved.node.description,
+              body: this.toBody(status, resolved, false, resolution),
+            },
+          ];
+    });
   }
 
   /**
@@ -165,32 +196,34 @@ export class EndpointShapeService {
     operation: IOpenApiOperation,
     resolution: IEndpointResolution,
   ): IEndpointBody | null {
-    const responses = operation.responses ?? {};
-    const status = findSuccessStatus(Object.keys(responses));
-    const response = status === undefined ? undefined : responses[status];
+    const status = findSuccessStatus(Object.keys(operation.responses ?? {}));
     const resolved =
-      status === undefined || response === undefined
-        ? null
-        : this.followReference(
-            {
-              node: response,
-              specPointer: this.specPointerService.format([
-                ...resolution.operationSegments,
-                'responses',
-                status,
-              ]),
-            },
-            (reference) =>
-              this.referenceResolverService.resolveResponse(
-                resolution.context.spec,
-                reference,
-                resolution.context.collector,
-              ),
-            resolution,
-          );
+      status === undefined ? null : this.resolveResponse(operation, status, resolution);
     return resolved === null || status === undefined
       ? null
       : this.toBody(status, resolved, false, resolution);
+  }
+
+  /** Follows the response of one status to the response itself. */
+  private resolveResponse(
+    operation: IOpenApiOperation,
+    status: string,
+    resolution: IEndpointResolution,
+  ): IResolvedSpecNode<IOpenApiResponse> | null {
+    const node = operation.responses?.[status];
+    if (node === undefined) {
+      return null;
+    }
+    const { operationSegments, context } = resolution;
+    return this.followReference(
+      {
+        node,
+        specPointer: this.specPointerService.format([...operationSegments, 'responses', status]),
+      },
+      (reference) =>
+        this.referenceResolverService.resolveResponse(context.spec, reference, context.collector),
+      resolution,
+    );
   }
 
   /**

@@ -16,6 +16,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { GoSurface } from '../src/enums/go-surface.enum.js';
 import { createGoModule } from '../src/go.module.js';
 import type { IGoSdkContext } from '../src/interfaces/i-go-sdk-context.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /**
  * Builds a fixture's SDK model through the real pipeline, so a target is tested against
@@ -35,7 +36,7 @@ export async function buildFixtureModel(
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(directory, 'stainless.yml'),
+    resolveFixtureConfigPath(directory),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

@@ -40,6 +40,9 @@ function jsonLinesHandler(
 
 const runtimeTestsDirectory = fileURLToPath(new URL('../../runtime/tests/', import.meta.url));
 
+/** What the logs of the four targets show of a secret, which `test_logs.py` reads. */
+const logSecretCasesPath = join(repositoryRoot, 'test/fixtures/log-secrets/cases.json');
+
 /** The runtime's stand-in for the package name, which its tests import. */
 const packageNamePlaceholder = /_stainlex_pkg/g;
 
@@ -130,6 +133,8 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
     const model = await buildFixtureModel(skeletonFixtureDirectory, ['python']);
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     root = mkdtempSync(join(tmpdir(), 'stainlex-python-runtime-'));
     sdkDirectory = join(root, 'sdk');
@@ -144,6 +149,9 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
           .replace(environmentVariablePrefixPlaceholder, skeletonEnvironmentVariablePrefix),
       })),
     );
+    writeFiles(sdkDirectory, [
+      { path: 'tests/log-secrets.json', content: readFileSync(logSecretCasesPath, 'utf8') },
+    ]);
     pythons = new Map([
       [2, await installPython(root, 2)],
       [1, await installPython(root, 1)],
@@ -195,6 +203,8 @@ describe('the Python runtime, tested offline with pytest (M5 tasks 405, 406 and 
         'test_a_call_header_that_carries_a_credential_is_logged_as_stars',
         'test_a_query_key_is_logged_as_stars_in_the_clients_line_and_in_httpxs',
         'test_the_cookies_a_response_sets_are_logged_as_stars',
+        'test_a_failed_calls_traceback_and_retry_line_hide_the_query_key',
+        'test_a_field_that_holds_a_secret_is_logged_as_stars[client_secret]',
         'test_the_log_variable_turns_on_the_package_and_httpx_loggers[debug-10]',
         'test_the_log_variable_turns_on_the_package_and_httpx_loggers[info-20]',
         'test_any_other_value_leaves_the_loggers_alone',

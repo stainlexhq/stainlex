@@ -21,6 +21,23 @@ expect:
         user-agent: { present: true }
   outcomes: [{ result: { id: c1 } }]
 divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The CLI names itself, not the Go SDK it is built on.
+    expect:
+      requests:
+        - method: GET
+          path: /cards/c1
+          headers:
+            x-stainless-lang: { equals: cli }
+            x-stainless-package-version: { present: true }
+            x-stainless-os: { present: true }
+            x-stainless-arch: { present: true }
+            x-stainless-runtime: { equals: cli }
+            x-stainless-runtime-version: { present: true }
+            x-stainless-retry-count: { equals: '0' }
+            user-agent: { pattern: /CLI }
+      outcomes: [{ result: { id: c1 } }]
   - target: go
     editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
     # Go's language header is `go` (H internal/requestconfig/requestconfig.go:71@8dd4897, A the same; v1: O :72@f279718).

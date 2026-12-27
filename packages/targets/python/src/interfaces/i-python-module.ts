@@ -1,3 +1,5 @@
+import type { CodeSnippetService } from '@stainlex/writer-kit';
+
 import type { PythonConformanceDriver } from '../services/python.conformance-driver.js';
 import type { PythonWriter } from '../services/python.writer.js';
 import type { RuffFormatter } from '../services/ruff.formatter.js';
@@ -12,4 +14,6 @@ export interface IPythonModule {
   ruffFormatter: RuffFormatter;
   /** The `python` conformance driver (F20, D69). */
   pythonConformanceDriver: PythonConformanceDriver;
+  /** Renders each method's Python snippet (F36, D173), reading values as the generated tests do. */
+  codeSnippetService: CodeSnippetService;
 }

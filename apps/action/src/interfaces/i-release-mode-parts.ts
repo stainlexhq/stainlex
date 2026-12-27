@@ -1,7 +1,9 @@
 import type { IReleaseBreakFinder } from '@stainlex/core';
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
 import type {
+  CliDependencyBumpService,
   ConventionalCommitService,
+  GoModuleFilesService,
   IReleasePullRequestParts,
   ReleaseConfigService,
 } from '@stainlex/release';
@@ -11,6 +13,7 @@ import type {
   GitRepositoryService,
   GitTagService,
   IGithubHostSettings,
+  ProductionCloneService,
 } from '@stainlex/repo';
 
 import type { ActionInputService } from '../services/action-input.service.js';
@@ -43,6 +46,12 @@ export interface IReleaseModeParts {
   readonly releaseBreakFinder: IReleaseBreakFinder;
   /** The version rules and release-file writers the release PR is planned with. */
   readonly releasePullRequestParts: IReleasePullRequestParts;
+  /** Refuses a `cli_path` that is not a checkout of the CLI's repository (M10 task 833). */
+  readonly productionCloneService: Pick<ProductionCloneService, 'assertClone'>;
+  /** Reads and rewrites a CLI's `go.mod`, `go.sum` and imports. */
+  readonly goModuleFilesService: GoModuleFilesService;
+  /** Plans the commit that raises a CLI to a released Go SDK. */
+  readonly cliDependencyBumpService: CliDependencyBumpService;
   /**
    * Makes the forge host from the run's settings.
    *

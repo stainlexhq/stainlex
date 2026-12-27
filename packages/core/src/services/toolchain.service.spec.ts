@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 import { pythonBaselineCheckCommands, resolveToolInvocation } from '@stainlex/surface';
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
@@ -33,7 +33,11 @@ function writeExecutable(directory: string, name: string): string {
 
 describe('ToolchainService', () => {
   let binDirectory = '';
-  const toolchainService = new ToolchainService(new EnvService());
+  // A checkout that holds no seeded Deno, so a machine that has seeded one never changes a result.
+  const toolchainService = new ToolchainService(
+    new EnvService(),
+    join(tmpdir(), 'stainlex-no-seed'),
+  );
 
   beforeEach(() => {
     binDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-'));
@@ -70,6 +74,27 @@ describe('ToolchainService', () => {
 
     expect(toolchainService.resolve(kind)).toBe(expected);
   });
+
+  it.runIf(process.platform === 'win32').each([
+    ['npm', '%dp0%\\node_modules\\pnpm\\bin\\pnpm.mjs', '"%dp0%\\node.exe"'],
+    ['Corepack', '%~dp0\\node_modules\\corepack\\dist\\pnpm.js', '"%~dp0\\node.exe"'],
+  ])(
+    'resolves pnpm to the script of the command file %s installs on Windows, never to the file (M20 task 1553)',
+    (_installer, reference, node) => {
+      const script = join(binDirectory, ...reference.split('\\').slice(1));
+      mkdirSync(dirname(script), { recursive: true });
+      writeFileSync(script, 'run();\n');
+      writeFileSync(
+        join(binDirectory, 'pnpm.cmd'),
+        `@ECHO off\r\nIF EXIST ${node} (\r\n  ${node}  "${reference}" %*\r\n)\r\n`,
+      );
+
+      expect(toolchainService.resolve(ToolchainKind.pnpm)).toBe(script);
+      expect(() => toolchainService.resolve(ToolchainKind.yarn)).toThrow(
+        ToolchainNotFoundException,
+      );
+    },
+  );
 
   it('never resolves pyright from PATH (M18 task 1357)', () => {
     writeExecutable(binDirectory, 'pyright');
@@ -145,6 +170,27 @@ describe('ToolchainService', () => {
     } finally {
       rmSync(overrideDirectory, { recursive: true, force: true });
     }
+  });
+
+  it('finds the seeded Deno with no PATH entry', () => {
+    const repositoryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-toolchain-seed-'));
+    try {
+      const seedDirectory = join(repositoryDirectory, denoCacheLayout.seedDirectory);
+      mkdirSync(seedDirectory, { recursive: true });
+      const seededDeno = writeExecutable(seedDirectory, denoCacheLayout.executableName);
+
+      const seededToolchain = new ToolchainService(new EnvService(), repositoryDirectory);
+
+      expect(seededToolchain.resolve(ToolchainKind.deno)).toBe(seededDeno);
+    } finally {
+      rmSync(repositoryDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('names the seed command when Deno is missing', () => {
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('pnpm seed:deno');
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('https://deno.com');
+    expect(() => toolchainService.resolve(ToolchainKind.deno)).toThrow('stainlex monitor setup');
   });
 
   it('resolves deno from the setup cache before PATH', () => {

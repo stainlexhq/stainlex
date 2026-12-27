@@ -3,9 +3,10 @@ id: F31
 title: MCP server
 status: specified
 area: target
-phase: 5
+phase: 3
 depends_on: [F6, F20, F21, F34, F38, F39, F45]
 stainless_keys: [targets.typescript.options.mcp_server, targets.typescript.options.mcp_server.package_name, targets.typescript.options.mcp_server.enable_code_tool, targets.typescript.options.mcp_server.enable_docs_tool, targets.typescript.options.mcp_server.generate_cloudflare_worker, targets.typescript.options.mcp_server.instructions, targets.typescript.options.mcp_server.oauth_resource_metadata, targets.typescript.options.mcp_server.oauth_resource_metadata.authorization_servers, targets.typescript.options.mcp_server.oauth_resource_metadata.scopes_supported, targets.typescript.options.mcp_server.code_exec_permissions, targets.typescript.options.mcp_server.code_exec_permissions.allow_http_gets, targets.typescript.options.mcp_server.code_exec_permissions.allowed_methods, targets.typescript.options.mcp_server.code_exec_permissions.blocked_methods, targets.typescript.options.mcp_server.oauth_authorization_flow, targets.typescript.options.mcp_server.oauth_authorization_flow.token_url, targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url, targets.typescript.options.mcp_server.oauth_authorization_flow.scopes, "resources.*.mcp", "resources.*.mcp.tags", "resources.*.methods.*.mcp", "resources.*.methods.*.mcp.tags", "resources.*.methods.*.mcp.tool_name", "resources.*.methods.*.mcp.description", targets.typescript.options.mcp_server.enable_get_agentic_help_tool, targets.typescript.options.mcp_server.host.stainless, targets.typescript.options.mcp_server.publish.github.release_assets, targets.typescript.options.mcp_server.publish.release.branch, targets.typescript.options.mcp_server.publish.release.prerelease, targets.node.options.mcp_server]
+stainlex_keys: [targets.typescript.options.mcp_server.enable_all_resources]
 ---
 
 # F31 — MCP server
@@ -115,10 +116,101 @@ next to the SDK at the same version.
    returns the configured metadata.
 5. No generated file references `stainless.com`, `stlmcp.com` or `api.stainless.com`.
 
+**2026-12-25 (M8 task 726, D179): acceptance 5 is checked by one list.** `tools/check-no-hosted-stainless.mjs` bans `api.stainless.com`, `stlmcp.com`, `vscode.stainless.com`, `stldocs.app`, `@stainless/sdk-json` and `@stainless-api/docs`, beside its four earlier identifiers, in every `--sdk-output` scan. Bare `stainless.com` stays allowed, because a user's own homepage or schema URL may name it, so acceptance 5's `stainless.com` means the hosted hosts only.
+
+**2026-12-25 (M9 lane A, R49): what `mcp: false` and the permissions decide.** A hidden method is always refused by name, whatever the permissions are. Any `mcp: false`, like any permission, also refuses a raw request that matches no known method. The gate judges requests, not names, so a hidden method's request stays allowed while an exposed method sends the same one; the build then raises `MCP/HiddenMethodReachable` (Warning) naming both. `allow_http_gets: false` stops GETs being allowed as a group: a GET that `allowed_methods` matches stays allowed, and with nothing in `allowed_methods` no method is. `blocked_methods` wins over both.
+
+**2026-12-26 (M9 tasks 770 and 771, R83): endpoint tools, after their review.** A tool filter leaves `execute` out unless `code` is named (`--tools=all,code`, or `tools=all,code` in a query), because code could still call what the filter leaves out. A derived name that two methods want ends in a hash for both, so a name never moves to another method. A `tool_name` that cannot be used as it is raises `MCP/ToolNameChanged`. A request that got no answer is reported as sent or not sent, and a write is not sent again unless the API has an idempotency header (F12).
+
 **2026-12-09 (phase 3 planning, [M9 design](../07-implementation/phase-3/m9-mcp-design-v1.md)): conflicts found.** Recorded for the user's rulings; the text above is unchanged until they rule.
 - **Deprecated keys.** This page says `enable_get_agentic_help_tool` and `host.stainless` "raise a Warning". The diagnostic catalogue allows only Note for `Config/Deprecated` (`stainless-diagnostics.constant.ts:26`) and for `Migration/HostedServiceKey` (`stainlex-diagnostics.constant.ts:24`), which the migrate key mapping already raises for `host.stainless`. M9 recommends Note for both (M9 design decision 6, pending).
 - **`mcp_server.publish.release`.** The MCP package ships as an `extra-files` entry of the SDK's single release-please package (the user's publish ruling, as isaacus does), so `publish.release.{branch, prerelease}` cannot differ from the SDK's values. A differing value raises the existing `Config/KeyNotApplicable` (Warning) naming the SDK's value; an equal one is honoured (M8 task 724, M9 decision 7).
 - **The docs dependency on F45.** "Built from the SDK's SDKJSON" is replaced by the minimal local docs index F31 owns ([D131](../06-decisions/decision-log-phase-3.md), proposed): `packages/docs-index` builds it from the SDK model, core writes it into the package, and F45 later builds SDKJSON on the same records. The `depends_on` change is made by the phase renumber (M8 task 713).
+
+**2026-12-26 (M9 task 767, rulings D190–D199): what the built server does.** Where this note and the text above differ, the
+note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp-server.md).
+- **Part of the TypeScript target (D190),** not a target package of its own.
+- **Local only (D191).** Code and documentation search run on the user's machine. The hosted values of
+  `--code-execution-mode` and `--docs-search-mode`, and the other flags of older servers, are accepted, and a line says that
+  they have no effect (D193).
+- **The code tool (D192).** One Deno process for each call, over stdin and stdout, with no write, subprocess or environment
+  access beyond the names it needs. It reaches no host but the server's own gate.
+- **Permissions are enforced on requests (D195),** which replaces "static analysis" above. A gate outside the sandbox judges
+  every request by method and path, then adds the credential, so code never holds the key. A block wins over an allow. It
+  still is not a security boundary around the API: whoever holds the key can call the API without the server. The
+  sandbox's security test is open.
+- **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.
+- **Over HTTP, a caller's headers can only narrow what the operator allows (D196).** The OAuth flow is the Worker's; the Node
+  server publishes only the resource metadata.
+- **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; a Docker image with
+  `publish.docker`. How they are released is in [F39](f39-publishing.md), "npm publishes the SDK and its MCP server".
+- **A problem of the server never stops the SDK (760, R93).** Each raises an `Unsupported/Skipped` Warning that names the key
+  to correct. The second method with a `tool_name` leaves the server; the SDK keeps it. An image name that no registry
+  takes leaves out the Docker files alone. A credential that no environment variable can fill leaves out the server.
+- **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
+  `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
+  allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three are
+  raised since task 740.
+- **`build` checks the package (task 765, 2026-12-27).** It compiles the SDK and then the server with the server's own
+  `tsconfig.json`, starts it over stdio and lists its tools. On petstore-v3 that adds about 6 s, and 12 s more the first time, for npm (one
+  Windows machine, 2026-12-27). A failure is an Error, and the SDK is written. A check
+  that cannot run, for want of npm, the network or a cache folder, is a Warning (R93). The Worker's package is not checked. It does not
+  run the code tool: the sandbox's acceptance checks (tasks 749 and 779) stay open, awaiting a review by a person.
+  **2026-12-27:** the maintainer decided that 0.4.0 is released before that review; the docs recommend turning the tool off until then.
+- **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
+- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
+  `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
+  (Warning) naming the SDK's value. `publish.github.release_assets` are attached to the SDK's release, by paths from the
+  repository's root (UNCONFIRMED against Stainless). `enable_all_resources` is in `stainlex_keys` because public Stainless
+  configs set it and no Stainless document or schema names it; stainlex did not invent it.
+
+**2026-12-26 (M9 task 759, D196, D197): what the Cloudflare Worker does.** `packages/mcp-server/cloudflare-worker` is bundled with
+the server's own sources, so a rule of the server has one place.
+- **Its own OAuth server, always.** The client gets a token of the Worker, bound to the Worker's address, and never what the
+  user signed in with. Clients register themselves (RFC 7591) or name a document of their own (Client ID Metadata
+  Documents). The library is `@cloudflare/workers-oauth-provider` 1.5.0 (MIT); its consent and upstream helpers bind each page
+  and each `state` to one browser, for one use, and store tokens as hashes and credentials encrypted
+  ([guides](https://github.com/cloudflare/workers-oauth-provider/tree/main/docs), read in the published package on
+  2026-12-26).
+- **How a user signs in.** Without `oauth_authorization_flow`, on a page with one field for each option that is part of a
+  credential; an option that belongs to the base URL is never one (R74). With it, at the API's authorization server, after
+  the same page has asked for consent, with PKCE, `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET`; the token fills the client's
+  bearer option, and is renewed when the client renews its own. An incomplete flow, one for a client that also requires
+  another credential, or one without a Worker, raises `MCP/OAuthFlowUnusable`.
+- **Renewals.** One instance renews once for all who ask at the same moment, and a refusal ends a sign-in only when the
+  stored grant is still the same. Two instances can still collide, because KV is read late elsewhere and there is no
+  Durable Object (R91). A network error, a timeout, 429, 5xx, `invalid_client` and `unauthorized_client` end nothing. Any other
+  answer without a token ends the sign-in.
+- **The consent page lists the scopes** asked for at the API, as MCP's
+  [security best practices](https://modelcontextprotocol.io/docs/2025-11-25/tutorials/security/security_best_practices) require. Every
+  client must use PKCE. A stored sign-in with another content, such as one of another Worker, gives 401 and is revoked.
+- **The log** has one line for each failure at the API's authorization server: its status, and the error if the standard names it.
+- **No code tool:** a Worker starts no program, and the runtime allows neither `eval` nor `new Function`
+  ([web standards](https://developers.cloudflare.com/workers/runtime-apis/web-standards/), read 2026-12-26). Tools' inputs are
+  therefore checked by `@cfworker/json-schema` 4.1.9 (MIT), not by Ajv.
+- **Endpoint tools are on without `--tools=all` (task 772, D199),** since the Worker has no code tool. The query narrows them, and
+  `code_exec_permissions` holds for them. There is no limit on parallel calls as on Node: an instance that is cut off could
+  never give its place back.
+- **When the API answers 401 (R79),** the client gets 401 with `error="invalid_token"`, unless the call may have changed something.
+  A sign-in that cannot be renewed ends then, so the client asks the user again and does not renew it for ever.
+- **Stateless Streamable HTTP at `/mcp` and `/sse`,** with no Durable Object and without Cloudflare's `agents` library. The older
+  transport with SSE is not there: MCP replaced it in protocol 2025-03-26. A client that was given a `/sse` address and speaks
+  Streamable HTTP keeps working; one that speaks only the older transport does not.
+- **The settings headers are refused,** and the query can only take tools away.
+- **Limits of the platform:** 128 MB of memory for an instance, 1 s to start, and 10 ms of processor time for a request on the free
+  plan ([limits](https://developers.cloudflare.com/workers/platform/limits/), read 2026-12-26). So the documentation is indexed at
+  the first request. The flag `global_fetch_strictly_public` sends the Worker's requests over the public network
+  ([flags](https://developers.cloudflare.com/workers/configuration/compatibility-flags/), read 2026-12-26).
+- **Not tested on Cloudflare itself,** only in its local runtime.
+
+**2026-12-27 (M9 tasks 762, 763 and 773): what the conformance scenarios prove.** `stainlex conformance --target mcp` runs the
+`mcp` row over stdio and HTTP, and the row is audited like every other: a run in which nothing passed exits 1.
+- **Covered:** acceptance 1, 2 and 4; code that reads a paged list, whose request is retried after a 429 and a 503, and that
+  gets an API error; endpoint tools and their filters. An e2e test covers acceptance 3.
+- **Permissions by name only.** `mcp-allowed-method`, `mcp-get-methods`, `mcp-blocked-method` and `mcp-blocked-by-config` prove
+  that code naming a method it may not call is refused before a program starts.
+- **Open: D195, the judging of requests.** No scenario claims it. It waits for the review by a person in task 749, and the
+  scenario id `mcp-gate` is kept for it.
 
 ---
 

@@ -1,0 +1,5 @@
+# stainlex build refuses to replace a file of this folder that was changed.
+src/stainlex/
+
+dist/
+.astro/

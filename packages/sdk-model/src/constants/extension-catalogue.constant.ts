@@ -7,7 +7,10 @@ import type { IExtensionDefinition } from '../interfaces/i-extension-definition.
  * where F8 checks it, what shape its value has.
  *
  * @remarks
- * The 29 rows are F8's table as written (S1, retrieved 2026-10-28), in its order. `x-stainless-naming`
+ * The first 29 rows are F8's table as written (S1, retrieved 2026-10-28), in its order; the 30th,
+ * `x-stainless-cli-data-alias`, is F30's (M10 appendix A.23, the reference CLIs'
+ * `flagoptions.go:611`), added by M8 task 707 with no shape check because its value's shape is
+ * UNCONFIRMED. `x-stainless-naming`
  * is placed on schemas only: the extensions reference documents it on schemas and property schemas,
  * the Anthropic spec uses it on inline variants and array `items`, and no source places it on an
  * operation (erratum 33-R1, ruling R14). `x-enum-descriptions` is
@@ -188,5 +191,11 @@ export const extensionCatalogue: readonly IExtensionDefinition[] = [
     placements: [ExtensionPlacement.enumSchema],
     owner: 'F7',
     shape: ExtensionShape.stringArray,
+  },
+  {
+    name: 'x-stainless-cli-data-alias',
+    placements: [ExtensionPlacement.property],
+    owner: 'F30',
+    shape: null,
   },
 ];

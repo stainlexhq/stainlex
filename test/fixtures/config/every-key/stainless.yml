@@ -505,6 +505,7 @@ targets:
         enable_code_tool: true
         enable_docs_tool: true
         enable_get_agentic_help_tool: false
+        enable_all_resources: true
         generate_cloudflare_worker: true
         instructions: Use the acme tools to manage widgets.
         oauth_resource_metadata:

@@ -5,6 +5,7 @@ import {
   clientResourceName,
   reservedNamePrefix,
 } from '../constants/reserved-resource-names.constant.js';
+import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
 import type { ICasingModel } from '../interfaces/i-casing-model.js';
 import type { IConfigKeyOrder } from '../interfaces/i-config-key-order.js';
 import type { ICustomCasingModel } from '../interfaces/i-custom-casing-model.js';
@@ -377,6 +378,20 @@ export class ModelNamingService {
           : [capital];
       })
       .join(' ');
+  }
+
+  /**
+   * Cases a name in snake_case: lower-case words, a term spelled as its override's `snake` says.
+   *
+   * @param name - a name as the spec or the config writes it, for example `openApiURL`.
+   * @param casing - the SDK's casing.
+   * @returns `open_api_url`, or `openapi_url` when `custom_casings` gives `open_api` that spelling;
+   *   empty for a name with no ASCII letter or digit.
+   */
+  toSnakeCase(name: string, casing: ICasingModel): string {
+    return this.splitTerms(toPropertySnakeName(name), casing)
+      .map((term) => this.findOverride(term, casing)?.snake ?? term)
+      .join(termWordJoiner);
   }
 
   /**

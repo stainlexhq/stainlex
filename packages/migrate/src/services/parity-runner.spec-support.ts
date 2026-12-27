@@ -262,7 +262,8 @@ export class ScriptedPythonProcessRunner implements IProcessRunner {
     if (guardIndex === -1) {
       return this.answerPyright(request);
     }
-    const ownRoot = join(request.cwd, 'src');
+    const sourceRoot = join(request.cwd, 'src');
+    const ownRoot = existsSync(sourceRoot) ? sourceRoot : request.cwd;
     const root = request.cwd === this.pinnedTree ? ownRoot : (this.importRoot ?? ownRoot);
     return request.args
       .slice(guardIndex + 2)

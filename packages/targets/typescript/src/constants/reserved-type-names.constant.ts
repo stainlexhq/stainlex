@@ -29,7 +29,7 @@ export const versionConstantName = 'VERSION';
  *
  * @remarks
  * The one source of these names. The writer renders arrays and maps with them
- * (`TypeDeclarationService`) and reports them as `ITargetWriter.reservedTypeNames`, so nested type
+ * (`TypeDeclarationService`) and reports them as `ISdkTargetWriter.reservedTypeNames`, so nested type
  * naming never gives a nested type one of them: inside its namespace it would hide the global
  * (ruling M33, D46). Sorted, as the SDK model source's union of every writer's names is.
  */

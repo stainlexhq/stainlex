@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
@@ -79,7 +87,7 @@ describe('GitRepositoryService', () => {
     const service = new GitRepositoryService(new RecordingProcessRunner(), gitExecutable);
 
     await expect(service.resolveTopLevel(join(repositoryPath, 'src'))).resolves.toBe(
-      resolve(repositoryPath),
+      realpathSync.native(repositoryPath),
     );
   });
 

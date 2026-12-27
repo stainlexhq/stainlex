@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
@@ -157,10 +158,10 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
   const profile = goWriter.languageProfile;
   let root: string;
 
-  /** Builds the cards model with a config. */
-  const buildModel = async (config: string): Promise<ISdkModel> => {
+  /** Builds the cards model with a config, and the cards spec unless another is given. */
+  const buildModel = async (config: string, spec = cardsSpec): Promise<ISdkModel> => {
     const directory = mkdtempSync(join(root, 'cards-'));
-    writeFileSync(join(directory, 'openapi.yml'), cardsSpec);
+    writeFileSync(join(directory, 'openapi.yml'), spec);
     writeFileSync(join(directory, 'stainless.yml'), config);
     return buildFixtureModel(directory, ['go']);
   };
@@ -173,6 +174,8 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
   const writeFiles = async (config: string): Promise<Map<string, IOutputFile>> => {
     const files = await goWriter.write(await buildModel(config), {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     return new Map(files.map((file) => [file.path, file]));
   };
@@ -228,6 +231,45 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
 
     expect(listBlocks(usage)[0]).toContain(
       '\tcard, err := client.Cards.New(context.TODO(), acme.CardNewParams{\n\t\tName: "Pinned",\n\t})\n',
+    );
+  });
+
+  it('writes Usage around a method that only streams as a loop over its events (R-J)', async () => {
+    const config = cardsConfig(', enable_v2: true', readmeExamples)
+      .replace('    methods:\n', '    methods:\n      watch: get /cards/events\n')
+      .replace(
+        / {4}headline:[^]*? {4}errors:/u,
+        '    headline: { type: request, endpoint: get /cards/events, params: { since: card_1 } }\n    errors:',
+      );
+    const spec = cardsSpec.replace(
+      '  /cards/{card_id}:\n',
+      `  /cards/events:
+    get:
+      parameters: [{ name: since, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: ok, content: { text/event-stream: { schema: { type: string } } } }
+  /cards/{card_id}:
+`,
+    );
+    const usage = profile.renderReadmeSection?.(
+      ReadmeSectionKind.usage,
+      await buildModel(config, spec),
+    );
+
+    expect(listBlocks(usage ?? null)[0]).toContain(
+      [
+        '\tstream := client.Cards.WatchStreaming(context.TODO(), acme.CardWatchParams{',
+        '\t\tSince: acme.String("card_1"),',
+        '\t})',
+        '\tfor stream.Next() {',
+        '\t\tevent := stream.Current()',
+        '\t\tfmt.Printf("%+v\\n", event)',
+        '\t}',
+        '\tif err := stream.Err(); err != nil {',
+        '\t\tpanic(err.Error())',
+        '\t}',
+        '}',
+      ].join('\n'),
     );
   });
 
@@ -350,6 +392,26 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
     expect(contributing).toBe(
       '## Contributing\n\nSee [the contributing documentation](./CONTRIBUTING.md).',
     );
+  });
+
+  it('warns in the Middleware section of an API with client credentials only (M5)', async () => {
+    const warning =
+      'The middleware also sees the request for an OAuth2 token, which may go to another host: compare\n`req.URL.Host` before adding a credential.';
+    const fixtures = new URL('../../../../conformance/fixtures/', import.meta.url);
+    const buildModelOf = async (name: string): Promise<ISdkModel> =>
+      buildFixtureModel(fileURLToPath(new URL(name, fixtures)), ['go']);
+    const oauthModel = await buildModelOf('auth-oauth');
+    const coreModel = await buildModelOf('client-core');
+    const renderMiddleware = ({ client }: ISdkModel): string | null | undefined =>
+      profile.renderReadmeSection?.(ReadmeSectionKind.middleware, {
+        ...coreModel,
+        client,
+      });
+    const withToken = renderMiddleware(oauthModel);
+    const withoutToken = renderMiddleware(coreModel);
+
+    expect(withToken).toContain(`middleware has been applied.\n\n${warning}`);
+    expect(withoutToken).toMatch(/middleware has been applied\.$/u);
   });
 
   it('raises no Note when every block is written', async () => {

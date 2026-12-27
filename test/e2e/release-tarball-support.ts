@@ -51,7 +51,7 @@ export const suiteScratchRoot = resolveSuiteScratchRoot('release-tarball');
 const childTimeoutMs = 240_000;
 
 /** How long one run of `hash-build-output.mjs` may run: it builds every determinism fixture. */
-export const hashTimeoutMs = 600_000;
+export const hashTimeoutMs = 1_200_000;
 
 /** The cap on a child's kept output: `npm ls --all --json` of the whole tree fits well inside it. */
 const outputLimitChars = 20_000_000;

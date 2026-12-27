@@ -3,11 +3,14 @@ import { posix } from 'node:path';
 import {
   type IConfigDocument,
   type IConfigModule,
+  type IGithubPublishConfig,
   type IReleaseAssetConfig,
   type ISkippableTargetConfig,
   findTargetsNamingRepository,
   type IStainlessConfig,
+  resolveProductionRepo,
   resolveReleaseBranch,
+  resolveRepositorySlug,
 } from '@stainlex/config';
 import {
   DiagnosticCollector,
@@ -18,6 +21,7 @@ import type { GitPathHistoryService, IReleaseAsset } from '@stainlex/repo';
 
 import { releaseAssetContentType } from '../constants/release-mode.constant.js';
 import { ReleaseModeRefusedException } from '../exceptions/release-mode-refused.exception.js';
+import type { IDependentCli } from '../interfaces/i-dependent-cli.js';
 import type { IReleaseAssetSource } from '../interfaces/i-release-asset-source.js';
 import type { IReleaseTarget } from '../interfaces/i-release-target.js';
 
@@ -108,14 +112,70 @@ export class ReleaseTargetService {
     config: IStainlessConfig,
   ): Omit<IReleaseTarget, 'suppressionRules'> {
     const { release = {}, github = {} } = target.publish ?? {};
-    const { release_assets: assets = [] } = github;
     return {
       name,
       releaseBranch: resolveReleaseBranch(config.targets, name, config.organization.github_org),
       prerelease: release.prerelease ?? false,
-      assets: assets.map((entry) => this.toAssetSource(entry)),
+      assets: this.listAssets(name, github.release_assets, config),
       reviewers: config.codeflow?.reviewers ?? [],
+      ...this.readCliSettings(name, config),
     };
+  }
+
+  /**
+   * Lists the files to attach: the target's own, then those its MCP server's `publish.github.release_assets` names
+   * (F31, D198), because one release ships both packages. A name the target already uses is attached once.
+   */
+  private listAssets(
+    name: string,
+    entries: IGithubPublishConfig['release_assets'] = [],
+    config: IStainlessConfig,
+  ): IReleaseAssetSource[] {
+    const mcpEntries = name === 'typescript' ? this.listMcpAssetEntries(config) : [];
+    const assets = [...entries, ...mcpEntries].map((entry) => this.toAssetSource(entry));
+    return assets.filter(
+      (asset, index) => assets.findIndex((other) => other.name === asset.name) === index,
+    );
+  }
+
+  /** The entries under the MCP server's own `publish.github.release_assets`. */
+  private listMcpAssetEntries({
+    targets,
+  }: IStainlessConfig): ReadonlyArray<string | IReleaseAssetConfig> {
+    const mcpServer = targets?.typescript?.options?.mcp_server;
+    return typeof mcpServer === 'object' ? (mcpServer.publish?.github?.release_assets ?? []) : [];
+  }
+
+  /** What only a CLI's release and its Go SDK's read (M10 task 833). */
+  private readCliSettings(
+    name: string,
+    config: IStainlessConfig,
+  ): Pick<IReleaseTarget, 'cliModulePath' | 'dependentCli'> {
+    return {
+      cliModulePath: name === 'cli' ? this.resolveCliModulePath(config) : null,
+      dependentCli: name === 'go' ? this.findDependentCli(config) : null,
+    };
+  }
+
+  /** The CLI's module path as `build` resolves it: `go_module_path_override`, else its repository's address. */
+  private resolveCliModulePath({ organization, targets }: IStainlessConfig): string | null {
+    const override = targets?.cli?.options?.go_module_path_override;
+    const slug = resolveRepositorySlug(
+      resolveProductionRepo(targets?.cli?.production_repo, organization.github_org),
+    );
+    return override ?? (slug === null ? null : `github.com/${slug}`);
+  }
+
+  /** The CLI built on the Go SDK, or `null` when the config has none or skips it. */
+  private findDependentCli({ organization, targets }: IStainlessConfig): IDependentCli | null {
+    const cli = targets?.cli;
+    return cli === undefined || cli.skip === true
+      ? null
+      : {
+          productionRepo:
+            resolveProductionRepo(cli.production_repo, organization.github_org) ?? null,
+          pinnedSdkVersion: cli.options?.go_sdk_version ?? null,
+        };
   }
 
   /**

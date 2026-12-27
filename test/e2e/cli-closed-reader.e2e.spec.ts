@@ -78,7 +78,7 @@ describe('the CLI with a stdout reader that closes early (release 0.1)', () => {
       expect(run).toEqual({
         exitCode: 2,
         stderr:
-          'error: No stainless config file at ./. Name one with --config, or add stainless.yml, stainlex.yml or *.stainless.yml.\n',
+          'error: No config file at ./. Run stainlex init to write a stainlex.yml, or name a config with --config.\n',
       });
     },
     testTimeoutMs,

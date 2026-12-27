@@ -1,0 +1,389 @@
+{
+  "ownQueryName": "api_key",
+  "ownHeaderName": "X-Acme-Key",
+  "secretNames": [
+    "access_token",
+    "Access_Token",
+    "ACCESS_TOKEN",
+    "accessToken",
+    "access-token",
+    "oauth_access_token",
+    "oauthAccessToken",
+    "APIAccessToken",
+    "client_secret",
+    "clientSecret",
+    "acme-client-secret",
+    "refresh_token",
+    "refreshToken",
+    "old_refresh_token",
+    "authorization",
+    "Authorization",
+    "proxy_authorization",
+    "proxyAuthorization",
+    "auth[client_secret]",
+    "auth.accessToken",
+    "access_token[]",
+    "api_key",
+    "API_KEY"
+  ],
+  "shownNames": [
+    "tokenCount",
+    "max_tokens",
+    "next_page_token",
+    "nextPageToken",
+    "token_type",
+    "access_token_type",
+    "accessTokenExpiresIn",
+    "preauthorization",
+    "authorization_id",
+    "authorizationUrl",
+    "cookie",
+    "X-Acme-Key"
+  ],
+  "secretHeaders": [
+    "Authorization",
+    "Proxy-Authorization",
+    "X-Acme-Authorization",
+    "Access-Token",
+    "X-Acme-Access-Token",
+    "X-AccessToken",
+    "X-ClientSecret",
+    "X-Client-Secret",
+    "Client_secret",
+    "X-Refresh-Token",
+    "X-Acme-Key",
+    "Cookie"
+  ],
+  "shownHeaders": [
+    "X-Next-Page-Token",
+    "X-Token-Count",
+    "X-Authorization-Id"
+  ],
+  "addresses": [
+    {
+      "text": "https://a.invalid/p?api_key=s3cret&page=2",
+      "logged": "https://a.invalid/p?api_key=***&page=2"
+    },
+    {
+      "text": "https://a.invalid/p?page=2&api%5Fkey=s3cret",
+      "logged": "https://a.invalid/p?page=2&api%5Fkey=***"
+    },
+    {
+      "text": "https://a.invalid/p?client%5Fsecret=s3cret&auth%5BaccessToken%5D=s3cret&page=2",
+      "logged": "https://a.invalid/p?client%5Fsecret=***&auth%5BaccessToken%5D=***&page=2"
+    },
+    {
+      "text": "https://a.invalid/p?page=2#access_token=s3cret&state=5",
+      "logged": "https://a.invalid/p?page=2#access_token=***&state=5"
+    },
+    {
+      "text": "https://a.invalid/p?back=https://b.invalid/q?access_token=s3cret&page=2",
+      "logged": "https://a.invalid/p?back=https://b.invalid/q?access_token=***&page=2"
+    },
+    {
+      "text": "https://user:s3cret@a.invalid/p?page=2",
+      "logged": "https://a.invalid/p?page=2"
+    },
+    {
+      "text": "https://a.invalid/authorization:check?next_page_token=5",
+      "logged": "https://a.invalid/authorization:check?next_page_token=5"
+    }
+  ],
+  "texts": [
+    {
+      "text": "{\"access_token\":null,\"n\":\"KEEP\"}",
+      "logged": "{\"access_token\":\"***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"refresh_token\":{\"value\":[\"s3cret\"]},\"n\":\"KEEP\"}",
+      "logged": "{\"refresh_token\":\"***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"items\":[{\"clientSecret\":\"s3cret\"}],\"n\":\"KEEP\"}",
+      "logged": "{\"items\":[{\"clientSecret\":\"***\"}],\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"authorization\":{\"id\":\"auth_1\",\"amount\":5,\"accessToken\":\"s3cret\"}}",
+      "logged": "{\"authorization\":{\"id\":\"auth_1\",\"amount\":5,\"accessToken\":\"***\"}}"
+    },
+    {
+      "text": "{\"authorization\":[{\"id\":\"auth_1\"}],\"n\":\"KEEP\"}",
+      "logged": "{\"authorization\":[{\"id\":\"auth_1\"}],\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"authorization\":[\"Bearer s3cret\"],\"n\":\"KEEP\"}",
+      "logged": "{\"authorization\":\"***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"authorization\":true,\"n\":\"KEEP\"}",
+      "logged": "{\"authorization\":true,\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"next\":\"https://a.invalid/p?api_key=s3cret&page=2\",\"n\":\"KEEP\"}",
+      "logged": "{\"next\":\"https://a.invalid/p?api_key=***&page=2\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"next\":\"https://a.invalid/p?page=2&api_key=s3cret\",\"n\":\"KEEP\"}",
+      "logged": "{\"next\":\"https://a.invalid/p?page=2&api_key=***\",\"n\":\"KEEP\"}",
+      "loggedAsHttp": "{\"next\":\"https://a.invalid/p?page=2&api_key=***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"n\":\"KEEP\",\"raw\":\"{\\\"access_token\\\":\\\"s3cret\\\"}\"}",
+      "logged": "{\"n\":\"KEEP\",\"raw\":\"{\\\"access_token\\\":\\\"***\\\"}\"}",
+      "loggedAsHttp": "{\"n\":\"KEEP\",\"raw\":\"{\\\"access_token\\\":\"***\""
+    },
+    {
+      "text": "{\"n\":\"KEEP\",\"echo\":\"Authorization: Bearer s3cret\"}",
+      "logged": "{\"n\":\"KEEP\",\"echo\":\"Authorization: ***\"}",
+      "loggedAsHttp": "{\"n\":\"KEEP\",\"echo\":\"Authorization: ***"
+    },
+    {
+      "text": "{\"n\":\"KEEP\",\"access_token\":\"s3cre",
+      "logged": "{\"n\":\"KEEP\",\"access_token\":\"***\""
+    },
+    {
+      "text": "{\"authorization\":{\"id\":\"auth_1\",\"amount\":5",
+      "logged": "{\"authorization\":{\"id\":\"auth_1\",\"amount\":5"
+    },
+    {
+      "text": "{ \"tokenCount\": 3, \"max_tokens\": 12345678901234567890 }",
+      "logged": "{ \"tokenCount\": 3, \"max_tokens\": 12345678901234567890 }"
+    },
+    {
+      "text": "access_token=s3cret&n=KEEP&auth[client_secret]=s3cret",
+      "logged": "access_token=***&n=KEEP&auth[client_secret]=***"
+    },
+    {
+      "text": "Authorization: Digest username=\"s3cret\", response=\"s3cret\"",
+      "logged": "Authorization: ***"
+    },
+    {
+      "text": "The request had proxy-authorization: Basic s3cret",
+      "logged": "The request had proxy-authorization: ***"
+    },
+    {
+      "text": "{\"next\":\"https://a.invalid/p?page=2\\u0026api_key=s3cret\\u0026size=5\",\"n\":\"KEE",
+      "logged": "{\"next\":\"https://a.invalid/p?page=2\\u0026api_key=***\\u0026size=5\",\"n\":\"KEE"
+    },
+    {
+      "text": "<a href=\"https://a.invalid/p?page=2&amp;api_key=s3cret&amp;size=5\">",
+      "logged": "<a href=\"https://a.invalid/p?page=2&amp;api_key=***&amp;size=5\">"
+    },
+    {
+      "text": "{\"html\":\"page=2\\u0026amp;api_key=s3cret\",\"n\":\"KEEP\"}",
+      "logged": "{\"html\":\"page=2&amp;api_key=***\",\"n\":\"KEEP\"}",
+      "loggedAsHttp": "{\"html\":\"page=2\\u0026amp;api_key=***\",\"n\":\"KEEP\"}"
+    },
+    {
+      "text": "{\"authorization\":[{\"id\":1,\"authorization\":[\"s3cret\"]},{\"authorization\":[{\"id\":2}]}],\"n\":\"KEEP\"}",
+      "logged": "{\"authorization\":[{\"id\":1,\"authorization\":\"***\"},{\"authorization\":[{\"id\":2}]}],\"n\":\"KEEP\"}"
+    }
+  ],
+  "longTextLength": 1000000,
+  "longTexts": [
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": ".=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": "[=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a",
+      "suffix": "]x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a.",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "a[",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "[1]",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token[",
+      "unit": "1",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "access_token",
+      "unit": "[",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "accesstoken",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "authorization",
+      "suffix": "x=",
+      "closing": ""
+    },
+    {
+      "prefix": "authorization",
+      "unit": " ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "authorization:",
+      "unit": "\t",
+      "suffix": "\n",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "authorization ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "://",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "://",
+      "unit": "a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "://a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "\"a",
+      "unit": "\\",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "\"a\"",
+      "unit": " ",
+      "suffix": "x",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"\\",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"\"  ",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "&amp;",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "&amp;a",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\\u0026",
+      "suffix": "=",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "?a=",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "https://a.invalid/?",
+      "unit": "access_token=a&",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "access_token=",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[1,",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"access_token\":[1,\n",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "\"access_token\":{\n",
+      "suffix": "",
+      "closing": ""
+    },
+    {
+      "prefix": "",
+      "unit": "{\"authorization\":[{\"n\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},",
+      "suffix": "1",
+      "closing": "]}"
+    }
+  ]
+}

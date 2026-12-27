@@ -27,7 +27,7 @@ export class SpecFileNotFoundException extends DomainException {
     super(
       isNamedSpec
         ? `No OpenAPI spec at ${searched}. Name an existing one with --spec.`
-        : `No OpenAPI spec found from ${searched}. Name one with --spec, set openapi_spec in .stainless/workspace.json, or add openapi.yml or openapi.json.`,
+        : `No OpenAPI spec found from ${searched}. Name one with --spec, set openapi_spec in .stainlex/workspace.json, or add openapi.yml or openapi.json.`,
       [searched],
     );
   }

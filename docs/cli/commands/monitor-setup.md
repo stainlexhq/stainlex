@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor setup
 
+<!-- generated:start -->
 Download the pinned Deno, check it against its SHA-256, and cache the script libraries. Do this once so that `stainlex monitor run` can run checks that have scripts, offline. Checks without scripts never need it.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -25,6 +25,8 @@ stainlex monitor setup [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_setup` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

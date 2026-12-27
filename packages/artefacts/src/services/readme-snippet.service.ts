@@ -1,10 +1,12 @@
 import type { ReadmeExampleName } from '@stainlex/config';
-import type { ISdkModel } from '@stainlex/sdk-model';
-import type { ILanguageProfile, IRenderedArgument } from '@stainlex/writer-kit';
+import type {
+  ClientConstructionRenderService,
+  ILanguageProfile,
+  IMethodCall,
+} from '@stainlex/writer-kit';
 
 import { closingFence, openingFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
-import type { IReadmeExampleCall } from '../interfaces/i-readme-example-call.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 
@@ -12,15 +14,19 @@ import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
 const defaultSlot: ReadmeExampleName = 'default';
 
 /**
- * Builds the pieces every README section is made of: fenced code, the client's construction
- * statement, an example call as source text and the lookup of a slot's call (F34).
+ * Builds the pieces every README section is made of: fenced code, an example call as source text
+ * and the lookup of a slot's call (F34). The client's construction statement is
+ * `ClientConstructionRenderService`'s.
  */
 export class ReadmeSnippetService {
   /**
-   * @param languageProfile - the target's profile, which cases client option names the way the
-   *   writer does.
+   * @param languageProfile - the target's profile, which names the code fence's language.
+   * @param clientConstructionRenderService - writes the client's construction.
    */
-  constructor(private readonly languageProfile: ILanguageProfile) {}
+  constructor(
+    private readonly languageProfile: ILanguageProfile,
+    private readonly clientConstructionRenderService: ClientConstructionRenderService,
+  ) {}
 
   /**
    * Wraps lines in a code fence in the target's language.
@@ -55,45 +61,12 @@ export class ReadmeSnippetService {
   }
 
   /**
-   * Writes the statement that constructs the client, with its required options and any extra ones.
-   *
-   * @param model - the SDK model, for the client class, its options and the variable's name.
-   * @param extraOptions - further options, in the order they follow the required ones.
-   * @returns the statement, as the target's profile writes it.
-   */
-  buildClientConstruction(model: ISdkModel, extraOptions: readonly IRenderedArgument[]): string {
-    const requiredOptions = model.client.options
-      .filter((option) => option.isRequired)
-      .map((option): IRenderedArgument => {
-        const name = this.languageProfile.toClientOptionName(option.name, model.casing);
-        return option.environmentVariable === null
-          ? {
-              name,
-              valueSource: this.languageProfile.toScalarLiteral(
-                `My ${model.client.className} ${this.languageProfile.toTitleWords(option.name, model.casing)}`,
-              ),
-              comment: null,
-            }
-          : {
-              name,
-              valueSource: this.languageProfile.renderEnvironmentRead(option.environmentVariable),
-              comment: 'This is the default and can be omitted',
-            };
-      });
-    return this.languageProfile.renderClientConstruction(
-      model.readme.clientVariableName,
-      model.client.className,
-      [...requiredOptions, ...extraOptions],
-    );
-  }
-
-  /**
    * Renders a call as source text.
    *
    * @param call - the call.
    * @param optionsArgument - a per-request options argument to add after the call's own arguments.
    */
-  renderCall(call: IReadmeExampleCall, optionsArgument?: string): string {
+  renderCall(call: IMethodCall, optionsArgument?: string): string {
     const args = optionsArgument === undefined ? call.args : [...call.args, optionsArgument];
     return `${call.callee}(${args.join(', ')})`;
   }
@@ -123,7 +96,7 @@ export class ReadmeSnippetService {
           ];
     return this.fence([
       '// Configure the default for all requests:',
-      this.buildClientConstruction(context.model, text.clientOptions),
+      this.clientConstructionRenderService.build(context.model, text.clientOptions),
       ...perRequest,
     ]);
   }

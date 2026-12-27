@@ -1,5 +1,6 @@
 import type { IConformanceBuildVariant, IConformanceDriver } from '@stainlex/writer-kit';
 
+import type { IDriverBuildStaging } from './i-driver-build-staging.js';
 import type { IFixtureDirectories } from './i-fixture-directories.js';
 
 /**
@@ -11,6 +12,8 @@ export interface IFixturePreparation {
   driver: IConformanceDriver;
   /** The build variant whose target options are overlaid on the fixture's config. */
   buildVariant: IConformanceBuildVariant;
+  /** The driver's dependency targets, each overlaid and written beside the driver's own SDK. */
+  dependencies: readonly IDriverBuildStaging[];
   /** The fixture's name. */
   fixture: string;
   /**

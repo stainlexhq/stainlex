@@ -124,7 +124,10 @@ export class ResponseStructService {
         '}',
         '',
         '// Returns the unmodified JSON received from the API',
-        `func (r ${name}) RawJSON() string { return r.JSON.raw }`,
+        this.goSourceService.renderOneLineFunction({
+          signature: `func (r ${name}) RawJSON() string`,
+          statement: 'return r.JSON.raw',
+        }),
         `func (r *${name}) UnmarshalJSON(data []byte) error {`,
         '\treturn apijson.UnmarshalRoot(data, r)',
         '}',

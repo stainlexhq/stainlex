@@ -1,29 +1,39 @@
-import type {
-  ICasingModel,
-  IMethodModel,
-  IMethodStreamingModel,
-  IModelDefinition,
-  ISdkModel,
-  IWebhookUnwrapMethodModel,
-  ModelNamingService,
+import {
+  defaultInitialisms,
+  type ICasingModel,
+  type IMethodModel,
+  type IMethodStreamingModel,
+  type IModelDefinition,
+  type IParameterModel,
+  type ISdkModel,
+  type IWebhookUnwrapMethodModel,
+  type ModelNamingService,
 } from '@stainlex/sdk-model';
 import {
   ArtefactKind,
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
+  type ISnippetParts,
   type IWrittenResource,
   type ReadmeSectionKind,
+  requirePackageName,
+  snippetNames,
+  snippetPropertyPattern,
   UnwritableSdkModelException,
 } from '@stainlex/writer-kit';
 
 import type { IPythonLanguageProfileParts } from '../interfaces/i-python-language-profile-parts.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { reservedTypeNames } from '../constants/python-keywords.constant.js';
+import { takenTopLevelModuleNames } from '../constants/python-top-level-modules.constant.js';
 import { renderPythonContributingGuide } from '../constants/python-contributing.constant.js';
 import { pythonReadmeSectionPlan } from '../constants/python-readme-section-plan.constant.js';
 import { pythonPhase3Owner, pythonTarget } from '../constants/python-target.constant.js';
 import { takenClientMemberNames } from '../constants/conformance-option-names.constant.js';
+import { errorClassNamesByStatus } from '../constants/status-error-classes.constant.js';
 import type { PythonLayoutService } from './python-layout.service.js';
 import type { PythonNamingService } from './python-naming.service.js';
 
@@ -94,6 +104,15 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.nullLiteral} */
   readonly nullLiteral = 'None';
 
+  /** {@inheritDoc ILanguageProfile.errorClassNames} */
+  readonly errorClassNames = errorClassNamesByStatus;
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = pythonTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} Python: the shared README call. */
+  readonly hasOwnSnippetCall = false;
+
   /**
    * The README's sections, in the order of O's headings (`O README.md@b90fe1f`; topic 14 of
    * `python-output-observed-v1-2.md`). The conditional ones sit where I, L and H place
@@ -115,6 +134,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
     private readonly pythonLayoutService: PythonLayoutService,
     private readonly parts: IPythonLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /** {@inheritDoc ILanguageProfile.renderContributingGuide} */
   renderContributingGuide(model: ISdkModel): string {
@@ -152,6 +176,20 @@ export class PythonLanguageProfile implements ILanguageProfile {
    */
   isClientOptionNameFree(optionName: string): boolean {
     return isWritablePythonName(optionName) && !takenClientMemberNames.includes(optionName);
+  }
+
+  /** {@inheritDoc ILanguageProfile.isClientNameWritable} */
+  isClientNameWritable(organizationName: string): boolean {
+    const className = this.toTypeName(organizationName, {
+      initialisms: defaultInitialisms,
+      overrides: [],
+    });
+    return /^[A-Z]/i.test(className) && !reservedTypeNames.includes(className);
+  }
+
+  /** {@inheritDoc ILanguageProfile.isPackageNameWritable} */
+  isPackageNameWritable(packageName: string): boolean {
+    return isWritablePythonName(packageName) && !takenTopLevelModuleNames.includes(packageName);
   }
 
   /** A dict key: always a string literal. */
@@ -204,6 +242,11 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc PythonLayoutService.listWrittenMethods} */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return this.pythonLayoutService.listWrittenMethods(methods);
+  }
+
+  /** {@inheritDoc PythonLayoutService.listWrittenParameters} */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return this.pythonLayoutService.listWrittenParameters(method);
   }
 
   /**
@@ -312,5 +355,44 @@ export class PythonLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc PythonApiMdLineService.renderMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
     return this.parts.pythonApiMdLineService.renderMethodLine(method, owner, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * Python: the README's usage form (`O README.md:23-43@b90fe1f`, E-10): `import os` when the client
+   * reads the environment, the import, the client, then the call with its result printed, or its
+   * items looped over when it returns a page. The skeleton writes no stream, so no snippet loops over
+   * one.
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
+   */
+  renderSnippet({ model, call, clientConstruction, isPaginated }: ISnippetParts): string {
+    if (call === null || clientConstruction === null) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
+    }
+    const args = call.args.filter((argument) => argument !== '');
+    const callSource = `${call.callee}(${args.join(', ')})`;
+    const { result, item } = snippetNames;
+    const property = call.method.docsResponseProperty;
+    const printed =
+      typeof property === 'string' && snippetPropertyPattern.test(property)
+        ? `${result}.${property}`
+        : result;
+    const useLines = isPaginated
+      ? [this.renderIteration(item, callSource), `    print(${item})`]
+      : [`${result} = ${callSource}`, `print(${printed})`];
+    return [
+      ...(clientConstruction.includes('os.environ') ? ['import os'] : []),
+      `from ${requirePackageName(model, this.target)} import ${model.client.className}`,
+      '',
+      clientConstruction,
+      '',
+      ...useLines,
+    ].join('\n');
   }
 }

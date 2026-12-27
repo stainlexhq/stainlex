@@ -1,5 +1,9 @@
 import type { SpecPointerService } from '@stainlex/openapi';
-import type { ILanguageProfile } from '@stainlex/writer-kit';
+import {
+  ClientConstructionRenderService,
+  type ILanguageProfile,
+  MethodCallRenderService,
+} from '@stainlex/writer-kit';
 
 import { pythonReadmeTarget } from './constants/python-readme-target.constant.js';
 import type { IArtefactsModule } from './interfaces/i-artefacts-module.js';
@@ -17,7 +21,6 @@ import { PythonReadmeBehaviourSectionService } from './services/python-readme-be
 import { PythonReadmeIntroSectionService } from './services/python-readme-intro-section.service.js';
 import { PythonReadmeSnippetService } from './services/python-readme-snippet.service.js';
 import { ReadmeAdvancedSectionService } from './services/readme-advanced-section.service.js';
-import { ReadmeExampleCallService } from './services/readme-example-call.service.js';
 import { ReadmeFileService } from './services/readme-file.service.js';
 import { ReadmeSectionService } from './services/readme-section.service.js';
 import { ReadmeSnippetService } from './services/readme-snippet.service.js';
@@ -31,17 +34,20 @@ import { StatsFileService } from './services/stats-file.service.js';
  *
  * @param languageProfile - the writer's language profile.
  * @param readmeSnippetService - builds the code the sections hold.
- * @param readmeExampleCallService - renders a config value as a literal.
+ * @param methodCallRenderService - renders a config value as a literal, and a slot's call.
+ * @param clientConstructionRenderService - writes the client's construction.
  * @returns the section sources, whose builders the profile's `readmeSectionPlan` picks from.
  */
 function listReadmeSectionSources(
   languageProfile: ILanguageProfile,
   readmeSnippetService: ReadmeSnippetService,
-  readmeExampleCallService: ReadmeExampleCallService,
+  methodCallRenderService: MethodCallRenderService,
+  clientConstructionRenderService: ClientConstructionRenderService,
 ): IReadmeSectionSource[] {
   const readmeSectionService = new ReadmeSectionService(
     readmeSnippetService,
-    readmeExampleCallService,
+    methodCallRenderService,
+    clientConstructionRenderService,
     languageProfile,
   );
   if (languageProfile.renderReadmeSection !== undefined) {
@@ -60,7 +66,7 @@ function listReadmeSectionSources(
       ),
       new PythonReadmeBehaviourSectionService(
         pythonReadmeSnippetService,
-        readmeExampleCallService,
+        methodCallRenderService,
         languageProfile,
       ),
       new PythonReadmeAdvancedSectionService(pythonReadmeSnippetService),
@@ -70,10 +76,15 @@ function listReadmeSectionSources(
     readmeSectionService,
     new ReadmeStreamingUploadSectionService(
       readmeSnippetService,
-      readmeExampleCallService,
+      methodCallRenderService,
+      clientConstructionRenderService,
       languageProfile,
     ),
-    new ReadmeAdvancedSectionService(readmeSnippetService, languageProfile),
+    new ReadmeAdvancedSectionService(
+      readmeSnippetService,
+      clientConstructionRenderService,
+      languageProfile,
+    ),
   ];
 }
 
@@ -93,8 +104,12 @@ export function createArtefactsModule(
   languageProfile: ILanguageProfile,
   specPointerService: SpecPointerService,
 ): IArtefactsModule {
-  const readmeExampleCallService = new ReadmeExampleCallService(languageProfile);
-  const readmeSnippetService = new ReadmeSnippetService(languageProfile);
+  const methodCallRenderService = new MethodCallRenderService(languageProfile);
+  const clientConstructionRenderService = new ClientConstructionRenderService(languageProfile);
+  const readmeSnippetService = new ReadmeSnippetService(
+    languageProfile,
+    clientConstructionRenderService,
+  );
   // api.md: reads the writer's own layout, so its links and names match the files written.
   const apiMdFileService = new ApiMdFileService(
     languageProfile,
@@ -107,10 +122,15 @@ export function createArtefactsModule(
     migrationFileService: new MigrationFileService(languageProfile),
     mockSpecFileService: new MockSpecFileService(specPointerService),
     organisationFilesService: new OrganisationFilesService(languageProfile),
-    readmeExampleCallService,
+    methodCallRenderService,
     readmeFileService: new ReadmeFileService(
-      readmeExampleCallService,
-      listReadmeSectionSources(languageProfile, readmeSnippetService, readmeExampleCallService),
+      methodCallRenderService,
+      listReadmeSectionSources(
+        languageProfile,
+        readmeSnippetService,
+        methodCallRenderService,
+        clientConstructionRenderService,
+      ),
       languageProfile,
     ),
     statsFileService: new StatsFileService(),

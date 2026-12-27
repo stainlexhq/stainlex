@@ -17,6 +17,52 @@ export const findSuccessStatus = (statuses: readonly string[]): string | undefin
     .sort()
     .at(0);
 
+/** An error status key: a `4xx` or `5xx` code, or either range. */
+const errorStatusPattern = /^[45](?:\d\d|XX)$/i;
+
+/**
+ * Lists an operation's error statuses: its `4xx` and `5xx` codes and ranges, and `default` when another status is the
+ * success. A `default` alone is not known to be an error.
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns the error statuses, in the order given.
+ */
+export const listErrorStatuses = (statuses: readonly string[]): string[] =>
+  statuses.filter(
+    (status) =>
+      errorStatusPattern.test(status) ||
+      (status === 'default' && findSuccessStatus(statuses) !== undefined),
+  );
+
+/**
+ * Whether an operation's `default` response is the only sign of what a call answers with: no other status is a success,
+ * so it may be the success, an error, or both.
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns `true` when it is.
+ */
+const isDefaultUndecided = (statuses: readonly string[]): boolean =>
+  statuses.includes('default') && findSuccessStatus(statuses) === undefined;
+
+/** A success or redirect status key: a `2xx` or `3xx` code, or either range. */
+const answerStatusPattern = /^[23](?:\d\d|XX)$/i;
+
+/**
+ * Lists the statuses an operation answers with beside its success and its errors: every further `2xx`, every `3xx`, and
+ * a `default` that may be the success.
+ *
+ * @param statuses - the keys of the operation's `responses`.
+ * @returns the statuses, in the order given.
+ */
+export const listOtherStatuses = (statuses: readonly string[]): string[] => {
+  const successStatus = findSuccessStatus(statuses);
+  return statuses.filter(
+    (status) =>
+      (answerStatusPattern.test(status) && status !== successStatus) ||
+      (status === 'default' && isDefaultUndecided(statuses)),
+  );
+};
+
 /**
  * Whether an operation's declared statuses include one a server answers with success: a `2xx` code,
  * the `2XX` range (`findSuccessStatus`), or `default`, which may be one (T16).

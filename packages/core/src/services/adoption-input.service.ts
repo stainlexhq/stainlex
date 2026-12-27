@@ -200,6 +200,7 @@ export class AdoptionInputService {
     const singleSpec = spec.sourceFiles.length === 1 ? (onlySpecFile ?? null) : null;
     return {
       origin,
+      configPath: loaded.workspace.configPath,
       configMd5: inputHashService.md5Hex(configBytes),
       specMd5: inputHashService.hashSpecSources(spec.sourceFiles),
       specSha256: singleSpec === null ? null : inputHashService.sha256Hex(singleSpec.rawBytes),

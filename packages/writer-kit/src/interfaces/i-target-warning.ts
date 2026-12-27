@@ -33,6 +33,11 @@ export interface ITargetWarning {
   /** What happened, naming its subject, for example `method pets.create: tag … is left out`. */
   description: string;
   /**
+   * Why, worded to follow `because`, with no name of a method or a field, so that findings of many methods
+   * can be counted by it (R-N); absent when only the description says it.
+   */
+  cause?: string;
+  /**
    * Maintainer text: the owner, the phase or the evidence behind the finding, which core puts in
    * the diagnostic's `detail`, never its message (design v1 §5.3, task 1312); absent for none.
    */

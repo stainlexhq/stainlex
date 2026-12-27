@@ -25,6 +25,7 @@ import { findNpmCli } from '../../tools/lib/npm-cli.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { copyFixture, repositoryRoot, runJson, runTool } from './e2e-support.js';
 import type { IF39ReleaseRepository } from './interfaces/i-f39-release-repository.js';
+import type { IPublishScriptJob } from './interfaces/i-publish-script-job.js';
 
 /** A path as bash reaches it: forward slashes, so a Windows path survives a shell script. */
 const toPosix = (path: string): string => path.replaceAll('\\', '/');
@@ -52,7 +53,7 @@ export async function buildAcmeSdk(
   codeflowSetting: string | null,
 ): Promise<string> {
   const directory = copyFixture(acmeFixtureDirectory, join(scratchRoot, name));
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   const withPublish = replaceOnce(
     readFileSync(configPath, 'utf8'),
     typescriptTargetLine,
@@ -71,7 +72,7 @@ export async function buildAcmeSdk(
 
 /** The fixture's workspace file with an output path for Python beside TypeScript's. */
 const workspaceWithPython =
-  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
+  '{"openapi_spec":"../openapi.yml","stainless_config":"../stainlex.yml","targets":{"typescript":{"output_path":"../out/typescript"},"python":{"output_path":"../out/python"}}}';
 
 /**
  * Builds the acme fixture with the CLI as a Python SDK published to PyPI by token, and returns its
@@ -84,7 +85,7 @@ const workspaceWithPython =
  */
 export async function buildAcmePythonSdk(scratchRoot: string, name: string): Promise<string> {
   const directory = copyFixture(acmeFixtureDirectory, join(scratchRoot, name));
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(
     configPath,
     replaceOnce(
@@ -93,7 +94,7 @@ export async function buildAcmePythonSdk(scratchRoot: string, name: string): Pro
       `${typescriptTargetLine}\n  python: { package_name: acme, publish: { pypi: true } }`,
     ),
   );
-  writeFileSync(join(directory, '.stainless/workspace.json'), workspaceWithPython);
+  writeFileSync(join(directory, '.stainlex/workspace.json'), workspaceWithPython);
   const { outcome } = await runJson(directory, ['build', '--skip-tests']);
   if (outcome.exitCode !== 0) {
     throw new Error(`build of ${name} exited ${String(outcome.exitCode)}:\n${outcome.stdout}`);
@@ -107,8 +108,7 @@ export async function buildAcmePythonSdk(scratchRoot: string, name: string): Pro
  * @param script - the text of the generated `bin/publish-npm`.
  * @param version - the version the package declares.
  * @param registry - the started fake registry.
- * @param sdkTree - a released SDK's files, which replace the scratch SDK's `package.json` and script, or
- *   `undefined` to publish the scratch SDK's own.
+ * @param job - what the job releases and its variables; the scratch SDK's own files and a token unless given.
  * @returns how the script ended.
  * @remarks
  * The scratch SDK, `pnpm` and `jq` stubs are the release package's (task 579); only `npm` differs. Here it
@@ -121,7 +121,7 @@ export async function runPublishScriptAgainstFake(
   script: string,
   version: string,
   registry: IFakeNpmRegistry,
-  sdkTree?: string,
+  { sdkTree, variables = { NPM_TOKEN: fakeNpmToken } }: IPublishScriptJob = {},
 ): Promise<IChildProcessOutcome> {
   const scratch = createScratchSdk(script, version);
   if (sdkTree !== undefined) {
@@ -149,8 +149,8 @@ export async function runPublishScriptAgainstFake(
     writeFileSync(
       launcherPath,
       [
-        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN',
-        `export NPM_TOKEN='${fakeNpmToken}'`,
+        'unset NPM_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN GITHUB_SERVER_URL GITHUB_REPOSITORY',
+        ...Object.entries(variables).map(([name, value]) => `export ${name}='${value}'`),
         `export HOME='${toPosix(home)}'`,
         `export STUB_LOG='${toPosix(join(scratch, 'calls.log'))}'`,
         `stubs='${toPosix(join(scratch, 'stubs'))}'`,

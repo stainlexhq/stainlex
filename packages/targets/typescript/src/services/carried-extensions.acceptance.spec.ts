@@ -14,7 +14,7 @@ import { createTypescriptModule } from '../typescript.module.js';
 import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
@@ -184,7 +184,7 @@ async function writeWidgets(extensions: ISpecExtensions): Promise<readonly IOutp
 }
 
 describe('carried extensions in TypeScript (F8, D31)', () => {
-  it('the Go, Terraform, pagination, snippet, example and media-type fields change no TypeScript output', async () => {
+  it('the Go, Terraform, pagination, snippet, example, media-type and CLI fields change no TypeScript output', async () => {
     const plain = await writeWidgets({});
     const carrying = await writeWidgets({
       widget: [
@@ -206,7 +206,11 @@ describe('carried extensions in TypeScript (F8, D31)', () => {
       pageSize: '          x-stainless-useDefault: true\n',
       multipartMediaType: '            x-stainless-only: [python]\n',
       widgetKind: '          x-stainless-nominal: true\n',
-      widgetTags: '          x-stainless-collection-type: set\n',
+      widgetTags: [
+        '          x-stainless-collection-type: set',
+        '          x-stainless-cli-data-alias: [labels]',
+        '',
+      ].join('\n'),
     });
 
     expect(carrying).toEqual(plain);

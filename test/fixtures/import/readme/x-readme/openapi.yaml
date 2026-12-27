@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info: { title: Acme Reference, version: 1.0.0 }
+x-readme:
+  samples-languages: [node, python, swift]
+  explorer-enabled: true
+  proxy-enabled: false
+  headers:
+    - key: X-Docs-Only
+      value: 'yes'
+paths:
+  /pets:
+    get:
+      responses:
+        '200': { description: ok }

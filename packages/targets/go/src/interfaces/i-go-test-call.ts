@@ -1,3 +1,4 @@
+import type { IGoTestEmbeddedStruct } from './i-go-test-embedded-struct.js';
 import type { IGoTestOmission } from './i-go-test-omission.js';
 
 /**
@@ -13,6 +14,8 @@ export interface IGoTestCall {
   paramsType: string | null;
   /** The struct's fields as gofmt aligns them, each its key with the colon and its value with the comma. */
   fieldRows: ReadonlyArray<readonly string[]>;
+  /** The embedded params forms that have a field set, after the struct's own fields. */
+  embeddedStructs: readonly IGoTestEmbeddedStruct[];
   /** The standard library packages the values need beyond a test's own, for example `bytes`, `io`. */
   imports: readonly string[];
   /** Whether the method returns a result beside its error, which the call then assigns. */

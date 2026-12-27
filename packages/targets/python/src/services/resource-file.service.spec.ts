@@ -255,7 +255,17 @@ describe('ResourceFileService (M5a task 410)', () => {
         responseKind: ResponseKind.none,
       }),
     );
+    const scim = await writeResource(
+      clientCore,
+      withMethod({ ...list, responseMediaType: 'application/scim+json' }),
+    );
+    const notAMediaType = await writeResource(
+      clientCore,
+      withMethod({ ...list, responseMediaType: 'string', responseKind: ResponseKind.binary }),
+    );
 
+    expect(notAMediaType).toContain('"Accept": "*/*"');
+    expect(scim).toContain('"Accept": "application/scim+json"');
     expect(text).toContain('    ) -> str:\n');
     expect(text).toContain('            cast_to=str,\n');
     expect(text).not.toContain('"Accept"');

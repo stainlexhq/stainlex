@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info: { title: Acme, version: 1.0.0 }
+paths:
+  /pets:
+    get:
+      x-mint: { metadata: { title: List pets } }
+      responses:
+        '200': { description: ok }
+    post:
+      x-codeSamples:
+        - lang: curl
+          source: curl -X POST https://api.acme.test/pets
+      responses:
+        '200': { description: ok }

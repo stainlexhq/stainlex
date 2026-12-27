@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
-import { pythonCheckUnneededPackages } from '@stainlex/target-python';
+import { pythonCheckUnneededPackages, pythonTarget } from '@stainlex/target-python';
 import { pyrightGoldenToolchainVersion, ToolchainKind } from '@stainlex/writer-kit';
 
 import {
@@ -15,7 +15,6 @@ import {
   devLockFileName,
   checkEnvironmentKeyFiles,
   checkEnvironmentRecipe,
-  checkEnvironmentToolchains,
   checkVenvFolder,
   checkVenvPythonPath,
   conformanceConstraintsFileName,
@@ -33,6 +32,7 @@ import type { ICheckEnvironmentRequest } from '../interfaces/i-check-environment
 import type { IConformanceEnvironmentRequest } from '../interfaces/i-conformance-environment-request.js';
 import type { IPythonCheckEnvironmentParts } from '../interfaces/i-python-check-environment-parts.js';
 import { warnTargetNotChecked } from './check-environment-warning.function.js';
+import { installNpmPackages } from './install-npm-packages.function.js';
 import { PythonVenvService } from './python-venv.service.js';
 
 /** The distribution name a requirement starts with, such as `pydantic` in `pydantic<2`. */
@@ -45,8 +45,7 @@ const requirementNamePattern = /^[A-Za-z0-9][A-Za-z0-9._-]*/u;
  * pinned pyright.
  *
  * @remarks
- * - Only a writer with a command on a toolchain the environment provides (`python`, `pyright`) gets
- *   one; every other target is `notNeeded`.
+ * - Only the Python target gets one; every other target is `notNeeded`.
  * - uv comes from `STAINLEX_TOOLCHAIN_UV` or `PATH`. Without it, or without npm when pyright must be
  *   installed, one `Toolchain/NotFound` Warning is raised and the SDK is written unchecked (H-17 (a)).
  * - pyright is `STAINLEX_TOOLCHAIN_PYRIGHT`, else `pyright@1.1.399` installed with stainlex's npm into
@@ -88,10 +87,7 @@ export class PythonCheckEnvironmentService {
     request: ICheckEnvironmentRequest,
     collector: DiagnosticCollector,
   ): Promise<ICheckEnvironmentLease> {
-    const isNeeded = request.writer.checkCommands.some(({ toolchain }) =>
-      checkEnvironmentToolchains.includes(toolchain),
-    );
-    if (!isNeeded) {
+    if (request.writer.target !== pythonTarget) {
       return this.toLease(CheckEnvironmentState.notNeeded, null);
     }
     try {
@@ -187,44 +183,16 @@ export class PythonCheckEnvironmentService {
   }
 
   /**
-   * Installs the pinned pyright with stainlex's npm into a fresh sibling of its directory, then
-   * renames it into place.
+   * Installs the pinned pyright with stainlex's npm.
    *
    * @throws ToolchainNotFoundException when npm is not found.
    * @throws CheckEnvironmentUnavailableException when npm fails.
-   * @remarks
-   * A build that raced this one may have renamed its own install into place first: that one is kept,
-   * and this one's staging directory is deleted.
    */
   private async installPyright(): Promise<void> {
-    const { toolchainService } = this.parts;
-    const node = toolchainService.resolve(ToolchainKind.nodePackage);
-    const npm = toolchainService.resolve(ToolchainKind.npm);
-    const directory = toolchainService.resolvePinnedPyrightDirectory();
-    await mkdir(dirname(directory), { recursive: true });
-    const staging = await mkdtemp(join(dirname(directory), `${pyrightGoldenToolchainVersion}-`));
-    try {
-      await this.pythonVenvService.runInstallStep(
-        'npm install',
-        node,
-        [
-          npm,
-          'install',
-          '--prefix',
-          staging,
-          '--save-exact',
-          '--ignore-scripts',
-          '--no-audit',
-          '--no-fund',
-          '--update-notifier=false',
-          `${pyrightPackageName}@${pyrightGoldenToolchainVersion}`,
-        ],
-        staging,
-      );
-      await rename(staging, directory).catch(() => undefined);
-    } finally {
-      await rm(staging, { recursive: true, force: true }).catch(() => undefined);
-    }
+    await installNpmPackages(this.parts, {
+      directory: this.parts.toolchainService.resolvePinnedPyrightDirectory(),
+      packages: [`${pyrightPackageName}@${pyrightGoldenToolchainVersion}`],
+    });
   }
 
   /**

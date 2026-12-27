@@ -127,6 +127,24 @@ describe('ExtraFilesUpdaterService', () => {
     );
   });
 
+  it('bumps the MCP package version with the SDK', () => {
+    const manifestEntry: IJsonExtraFile = {
+      type: 'json',
+      path: 'packages/mcp-server/manifest.json',
+      jsonpath: '$.version',
+    };
+    const manifest = '{\n  "name": "acme-mcp",\n  "version": "0.1.0"\n}\n';
+
+    expect(
+      JSON.parse(service.update(packageEntry, '{"version": "0.1.0"}\n', '0.2.0', collector)),
+    ).toEqual({ version: '0.2.0' });
+    expect(JSON.parse(service.update(manifestEntry, manifest, '0.2.0', collector))).toEqual({
+      name: 'acme-mcp',
+      version: '0.2.0',
+    });
+    expect(collector.list()).toEqual([]);
+  });
+
   it('keeps the text around the root object and its key order', () => {
     const content = '\n{"b": 1, "version": "1.0.0", "a": {"version": "9.9.9"}}\n';
 

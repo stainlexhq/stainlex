@@ -13,11 +13,9 @@ const ci = parse(
 ) as IWorkflowTriggers;
 
 describe('ci.yml triggers (the branch model, D141)', () => {
-  it('runs exactly on PRs into main and develop and by hand, never on a push', () => {
-    expect(ci.on).toEqual({
-      pull_request: { branches: ['main', 'develop'] },
-      workflow_dispatch: null,
-    });
+  it('runs exactly on PRs into main and develop, by hand and from windows.yml, never on a push', () => {
+    expect(Object.keys(ci.on)).toEqual(['pull_request', 'workflow_dispatch', 'workflow_call']);
+    expect(ci.on.pull_request).toEqual({ branches: ['main', 'develop'] });
   });
 
   it('cancels an older run on the same branch, whatever started it, and keeps the one `CI` aggregate job', () => {
@@ -36,6 +34,33 @@ describe('ci.yml triggers (the branch model, D141)', () => {
     expect(ci.jobs.e2e?.needs).toBe('build-and-unit');
     expect(ci.jobs.determinism?.needs).toBe('build-and-unit');
     expect(ci.jobs.ci?.needs).toContain('changes');
+  });
+});
+
+describe('windows.yml', () => {
+  const windows = parse(
+    readFileSync(join(repositoryRoot, '.github/workflows/windows.yml'), 'utf8'),
+  ) as IWorkflowTriggers;
+
+  it('never runs on a PR, and runs on release branches', () => {
+    expect(windows.on).not.toHaveProperty('pull_request');
+    expect(windows.on.push?.branches).toContain('release/**');
+  });
+
+  it('runs the jobs of ci.yml on Windows, not a list of its own', () => {
+    expect(windows.jobs.pipeline).toMatchObject({
+      uses: './.github/workflows/ci.yml',
+      with: { runner: 'windows-latest' },
+    });
+  });
+
+  it('runs every check of ci.yml on the runner it names', () => {
+    for (const id of ['precheck', 'lint', 'typecheck', 'build-and-unit', 'e2e', 'parity']) {
+      expect(ci.jobs[id]).toHaveProperty(
+        'runs-on',
+        expect.stringContaining("inputs.runner || 'ubuntu-latest'"),
+      );
+    }
   });
 });
 

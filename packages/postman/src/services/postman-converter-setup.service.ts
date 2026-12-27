@@ -1,7 +1,7 @@
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-import { DomainException } from '@stainlex/diagnostics';
+import { DomainException, stripUrlCredentials } from '@stainlex/diagnostics';
 import { isForeignDirectory, replaceDirectory } from '@stainlex/monitor';
 import {
   type IChildProcessOutcome,
@@ -27,9 +27,6 @@ import type { IPostmanConverterSetupEnvironment } from '../interfaces/i-postman-
 import type { IPostmanConverterSetupListener } from '../interfaces/i-postman-converter-setup-listener.js';
 import type { IPostmanConverterSetupOutcome } from '../interfaces/i-postman-converter-setup-outcome.js';
 import { computePinnedSetupKey, readSetupMarker } from './postman-converter-marker.function.js';
-
-/** A URL's user name and password (`//user:secret@`), which no message may carry. */
-const urlCredentialsPattern = /(?<scheme>[a-z][\w+.-]*:\/\/)[^\s/]+@/giu;
 
 /** A URL's query and fragment, which may carry a token, up to the next space or quote. */
 const urlQueryPattern = /(?<base>[a-z][\w+.-]*:\/\/[^\s?#"']*)[?#][^\s"']*/giu;
@@ -243,9 +240,7 @@ export class PostmanConverterSetupService {
       failure = `${commandName} exited with ${String(exitCode ?? signal)}: ${firstLine ?? 'no output'}`;
     }
     if (failure !== null) {
-      const redacted = failure
-        .replace(urlCredentialsPattern, '$<scheme>')
-        .replace(urlQueryPattern, '$<base>');
+      const redacted = stripUrlCredentials(failure).replace(urlQueryPattern, '$<base>');
       throw new PostmanConverterSetupFailedException(redacted);
     }
   }

@@ -37,6 +37,8 @@ const property = (
   deprecation: null,
   excludedTargets,
   terraform: null,
+  defaultValue: null,
+  cliDataAliases: [],
 });
 
 /** A declared object model with a `param_model` counterpart named. */

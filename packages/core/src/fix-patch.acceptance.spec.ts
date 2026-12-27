@@ -73,7 +73,7 @@ describe('fix patch round trip', () => {
     counter += 1;
     const directory = join(temporaryRoot, `run-${counter}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, edit(readFileSync(configPath, 'utf8')));
     return {
       startDirectory: directory,
@@ -112,11 +112,11 @@ describe('fix patch round trip', () => {
    * @returns the config text before and after, and both runs' diagnostics.
    */
   async function applyPatchOf(request: IBuildRequest, code: string): Promise<IRoundTrip> {
-    const configPath = join(request.startDirectory, 'stainless.yml');
+    const configPath = join(request.startDirectory, 'stainlex.yml');
     const before = await core.lint(request);
     const [patched] = before.diagnostics.filter((diagnostic) => diagnostic.code === code);
     const textBefore = readFileSync(configPath, 'utf8');
-    expect(patched?.location.config?.file).toMatch(/stainless\.yml$/);
+    expect(patched?.location.config?.file).toMatch(/stainlex\.yml$/);
     expect(patched?.patch).toBeDefined();
     const textAfter = configFixPatchService.applyFixPatch(
       textBefore,

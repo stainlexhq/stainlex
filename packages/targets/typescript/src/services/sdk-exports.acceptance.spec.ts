@@ -97,7 +97,11 @@ async function buildFixtureSdk(fixtureName: string, packageName: string): Promis
     readFileSync(join(fixtureDirectory, 'openapi.yml'), 'utf8'),
     readFileSync(join(fixtureDirectory, 'stainless.yml'), 'utf8'),
   );
-  const sdkFiles = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+  const sdkFiles = await typeScriptWriter.write(model, {
+    generatorVersion: '0.0.0-test',
+    sdkJson: null,
+    dependencyReleases: new Map(),
+  });
   const sdkPath = mkdtempSync(join(temporaryDirectory, 'sdk-'));
   writeFiles(sdkPath, sdkFiles);
   linkDirectory(join(repositoryRoot, 'node_modules'), join(sdkPath, 'node_modules'));

@@ -1,6 +1,7 @@
 import {
   type IRegistryPublishingModel,
   type ISdkModel,
+  type ITargetPackageModel,
   npmRegistry,
   PackageManager,
   RegistryAuthMethod,
@@ -29,7 +30,15 @@ function publishing(
   return {
     ...acmeModel,
     client: { ...acmeModel.client, packageManager },
-    targetPackages: [{ target: 'typescript', packageName: 'acme', registries }],
+    targetPackages: [
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries,
+      },
+    ],
   };
 }
 
@@ -85,7 +94,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
             {
               name: 'Set up Node',
               uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
-              with: { 'node-version': '20' },
+              with: { 'node-version': '24' },
             },
             { name: 'Install pnpm', run: 'npm install --global pnpm' },
             { name: 'Install dependencies', run: 'pnpm install\n' },
@@ -111,7 +120,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
             {
               name: 'Set up Node',
               uses: 'actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610',
-              with: { 'node-version': '20' },
+              with: { 'node-version': '24' },
             },
             { name: 'Install dependencies', run: 'yarn install\n' },
             {
@@ -171,5 +180,130 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
 
     expect(scriptText.split('\n')).toContain(buildCommand);
     expect(scriptText.startsWith('#!/usr/bin/env bash\n')).toBe(true);
+  });
+
+  describe('multi-package publishing (F38, F39, D178, task 725)', () => {
+    const npmRegistries = [npmEntry(RegistryAuthMethod.oidc)];
+    const mcpServerPackage: ITargetPackageModel = {
+      target: 'typescript',
+      packageName: '@acme/sdk-mcp',
+      directory: 'packages/mcp-server',
+      releaseAssetPattern: null,
+      registries: npmRegistries,
+    };
+
+    /** The acme model with a root package and the given MCP server package, listed in that order. */
+    function withMcpServer(mcpPackage: ITargetPackageModel = mcpServerPackage): ISdkModel {
+      return {
+        ...acmeModel,
+        targetPackages: [mcpPackage, ...publishing(npmRegistries).targetPackages],
+      };
+    }
+
+    it('publishes . and the folder the MCP server is staged in', () => {
+      const scriptText = readFile(withMcpServer(), scriptPath);
+
+      expect(scriptText).toContain(
+        '(publish_package "$SERVER_FOLDER" "$SERVER_LAST_VERSION" "$SERVER_ACCESS"',
+      );
+      expect(readFile(publishing(npmRegistries), scriptPath).includes('publish_package')).toBe(
+        false,
+      );
+    });
+
+    it('installs the packages of the server too, also when only the SDK is published', () => {
+      const install = '          bash ./scripts/bootstrap\n';
+
+      expect(readFile(withMcpServer(), workflowPath)).toContain(install);
+      expect(
+        readFile(withMcpServer({ ...mcpServerPackage, registries: [] }), workflowPath),
+      ).toContain(install);
+      expect(readFile(publishing(npmRegistries), workflowPath)).not.toContain('bootstrap');
+    });
+
+    it('lists only the packages published to npm', () => {
+      const unpublished = { ...mcpServerPackage, registries: [] };
+
+      expect(readFile(withMcpServer(unpublished), scriptPath)).not.toContain('publish_package');
+    });
+
+    it('keeps contents: read without a release asset', () => {
+      expect(parse(readFile(withMcpServer(), workflowPath))).toMatchObject({
+        jobs: { publish: { permissions: { contents: 'read' } } },
+      });
+    });
+
+    it('keeps contents read without an MCP package', () => {
+      const workflowText = readFile(publishing(npmRegistries), workflowPath);
+
+      expect(Object.keys((parse(workflowText) as { jobs: object }).jobs)).toEqual(['publish']);
+      expect(workflowText).not.toContain('contents: write');
+      expect(npmRegistryPublisher.listFiles(publishing(npmRegistries))).toHaveLength(2);
+      expect(npmRegistryPublisher.listRepositoryChecks(publishing(npmRegistries))).toEqual([]);
+    });
+
+    it('publishes both paths and uploads the bundle', () => {
+      const withAsset = withMcpServer({ ...mcpServerPackage, releaseAssetPattern: '*.mcpb' });
+      const workflowText = readFile(withAsset, workflowPath);
+
+      expect(readFile(withAsset, scriptPath)).toContain(
+        '(publish_package "$SERVER_FOLDER" "$SERVER_LAST_VERSION" "$SERVER_ACCESS"',
+      );
+      expect(parse(workflowText)).toMatchObject({
+        jobs: {
+          publish: { permissions: { contents: 'read', 'id-token': 'write' } },
+          upload_release_assets: {
+            needs: 'publish',
+            permissions: { contents: 'write' },
+            steps: [
+              {
+                uses: 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803',
+                with: { 'persist-credentials': false },
+              },
+              {
+                uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333',
+                with: { name: 'release-assets', path: 'release-assets' },
+              },
+              {
+                run: 'bash ./bin/upload-release-assets release-assets\n',
+                env: {
+                  GH_REPO: `\${{ github.repository }}`,
+                  GH_TOKEN: `\${{ github.token }}`,
+                  RELEASE_TAG: `\${{ github.event.release.tag_name }}`,
+                },
+              },
+            ],
+          },
+        },
+      });
+      const { jobs } = parse(workflowText) as {
+        jobs: { publish: { steps: object[] }; upload_release_assets: { permissions: object } };
+      };
+      expect(jobs.publish.steps.at(-1)).toEqual({
+        name: 'Keep the release assets for the next job',
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
+        with: {
+          name: 'release-assets',
+          path: 'packages/mcp-server/*.mcpb\n',
+          'if-no-files-found': 'error',
+          overwrite: true,
+        },
+      });
+      expect(jobs.upload_release_assets.permissions).toEqual({ contents: 'write' });
+      expect(workflowText.match(/contents: write/gu)).toHaveLength(1);
+    });
+
+    it('has the doctor check both packages, from their folders and never by name', () => {
+      const [check, ...others] = npmRegistryPublisher.listRepositoryChecks(withMcpServer());
+
+      expect(others).toEqual([]);
+      expect(check?.test).toBe('bash ./bin/check-npm-packages . packages/mcp-server');
+      expect(readFile(withMcpServer(), 'bin/check-npm-packages')).not.toContain('acme');
+      expect(
+        npmRegistryPublisher.listRepositoryChecks(
+          withMcpServer({ ...mcpServerPackage, registries: [] }),
+        ),
+      ).toEqual([]);
+    });
   });
 });

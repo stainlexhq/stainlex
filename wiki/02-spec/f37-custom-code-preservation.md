@@ -8,13 +8,13 @@ depends_on: [F4, F34, F42]
 stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
 open_in_later_phase:
   - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
-    owner: phase 3
+    owner: phase 4
     reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
   - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
-    owner: phase 3
+    owner: phase 4
     reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
   - criterion: Acceptance 1 to 5 on the Python and Go targets
-    owner: phase 3
+    owner: phase 4
     reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance matrix runs on TypeScript only
 ---
 
@@ -392,6 +392,4 @@ No status change.
 - **Tested.** `merge-chain.python-vetting.spec.ts` (an offline scripted pyright on a repository whose Python lacks pytest): a regeneration whose only new errors follow from the missing pytest lands with `AlreadyFailing` and the note; one that breaks custom code still fails, worded for a failing parent, and the note names the command; a merged review's resolution with only follow-on errors lets integration resume. `merge-chain.vetting.spec.ts`: TypeScript still fails a new generated-file error with two trees checked, and each `MergeVetFailed` case is worded for what was checked. `integrated-tree-check.service.spec.ts`: pyright's `--pythonpath`, and the cascade flag per checker.
 No status change.
 
-**2026-12-05 (M7 task 641): the success metric on an adopted real fixture.** On hypeman-ts, adopted by the real `stainlex adopt --push`, 10 regenerations through the `build --integrate --push` chain (run by the action's `build` mode) lose 0 custom-code lines (real `src/lib/` plus a synthetic overlay), and the one conflict (synthetic patch 09 against the overlay's edited generated line) becomes a pull request on the scripted GitHub API that lands after a human merges it; nothing is force-pushed. Through the CLI alone the review is the branch pair on `LocalGitHost`, with no forge PR. Details and the fixtures not adopted are in the [F46](f46-stainless-migration.md) note of the same date. No status change.
-
-**2026-12-06 and 2026-12-08:** the config-branch notes (task C-branch-merge) and the Go merge-vet note (G2) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.
+**2026-12-05 to 2026-12-26:** the success metric on an adopted SDK (task 641), the config-branch notes (task C-branch-merge), the Go merge-vet note (G2), the phase renumber (D168) and what generated scripts leave in `output_path` (R-L) are on [F37 dated notes](f37-custom-code-notes.md), for the page budget.

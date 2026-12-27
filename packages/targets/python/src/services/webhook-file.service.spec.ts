@@ -38,7 +38,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     expect(shapes).toEqual([
       expect.stringMatching(
-        /^phase 3, re-check on new evidence: resource webhooks: targets\.python\.options\.standardwebhooks_extra_name is not set/,
+        /^phase 4, re-check on new evidence: resource webhooks: targets\.python\.options\.standardwebhooks_extra_name is not set/,
       ),
     ]);
   });
@@ -79,7 +79,7 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     expect(shapes).toContainEqual(
       expect.stringMatching(
-        /^phase 3, re-check on new evidence: websocket method realtime\.connect: not written yet/,
+        /^phase 4, re-check on new evidence: websocket method realtime\.connect: not written yet/,
       ),
     );
   });
@@ -89,6 +89,8 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     const files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';
 
@@ -102,7 +104,11 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
     const uv = { ...rye, pythonTarget: rye.pythonTarget && { ...rye.pythonTarget, useUv: true } };
     const { pythonWriter } = createTestPythonModule();
 
-    const files = await pythonWriter.write(uv, { generatorVersion: '0.0.0-test' });
+    const files = await pythonWriter.write(uv, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const pyproject = files.find((file) => file.path === 'pyproject.toml')?.content ?? '';
 
     expect(pyproject).toContain('[tool.uv]');
@@ -115,7 +121,11 @@ describe('the written webhooks resource and its refusals (M5a task 416)', () => 
 
     expect(pythonWriter.inspect(model).shapes).toEqual([]);
 
-    const files = await pythonWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await pythonWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const read = (path: string): string => files.find((file) => file.path === path)?.content ?? '';
 
     expect(read('pyproject.toml')).toContain('webhooks = ["standardwebhooks >= 1.0.1, < 2"]');
