@@ -114,7 +114,8 @@ export default defineConfig({
             'packages/targets/*/conformance/mcp/**/*.spec.ts',
             'apps/**/src/**/*.spec.ts',
           ],
-          exclude: [...configDefaults.exclude, ...processSpecs],
+          // A build's output can hold copies of specs (the packed action does); Vitest 4 no longer skips these folders itself.
+          exclude: [...configDefaults.exclude, '**/dist/**', '**/.cache/**', ...processSpecs],
         },
       },
       {
@@ -127,7 +128,7 @@ export default defineConfig({
           // After every `unit` file has finished, then one file at a time.
           sequence: { groupOrder: 1 },
           pool: 'forks',
-          poolOptions: { forks: { singleFork: true } },
+          maxWorkers: 1,
         },
       },
       {
@@ -139,7 +140,7 @@ export default defineConfig({
           exclude: [...configDefaults.exclude, 'test/e2e/.tmp/**'],
           // One file at a time: the suites that run conformance share its built fixtures.
           pool: 'forks',
-          poolOptions: { forks: { singleFork: true } },
+          maxWorkers: 1,
         },
       },
       {
