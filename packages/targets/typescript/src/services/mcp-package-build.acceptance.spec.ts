@@ -198,6 +198,71 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
     expect(JSON.parse(packAndRead('package.json'))).toEqual(staged);
   });
 
+  // `bin/publish-npm` asks npm who may see the SDK, so the package names no level of its own (R85).
+  it('names no access level, and goes to the registry the SDK names', () => {
+    const sdkManifestPath = join(sdkPath, 'package.json');
+    const sdkManifest = readFileSync(sdkManifestPath, 'utf8');
+    const stage = (publishConfig: Readonly<Record<string, string>>): object => {
+      const edited = { ...(JSON.parse(sdkManifest) as object), publishConfig };
+      writeFileSync(sdkManifestPath, JSON.stringify(edited));
+      const outcome = run('node', ['scripts/stage-package.cjs'], serverPath);
+      expect(outcome.status, outcome.output).toBe(0);
+      return readManifest(publishPath);
+    };
+
+    expect(readManifest(publishPath)).not.toHaveProperty('publishConfig');
+    const registry = 'https://npm.acme.example/';
+    expect(stage({ access: 'restricted', registry })).toHaveProperty('publishConfig', { registry });
+    expect(stage({ access: 'public', registry })).toHaveProperty('publishConfig', { registry });
+    writeFileSync(sdkManifestPath, sdkManifest);
+    expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
+  });
+
+  // npm refuses a package whose `repository.url` is not the repository that publishes it with trusted publishing (C-2).
+  it('names the repository of the SDK when the config names none, with its own folder', () => {
+    const sdkManifestPath = join(sdkPath, 'package.json');
+    const sdkManifest = readFileSync(sdkManifestPath, 'utf8');
+    const stage = (repository: object | string): object => {
+      const edited = { ...(JSON.parse(sdkManifest) as object), repository };
+      writeFileSync(sdkManifestPath, JSON.stringify(edited));
+      const outcome = run('node', ['scripts/stage-package.cjs'], serverPath);
+      expect(outcome.status, outcome.output).toBe(0);
+      return readManifest(publishPath);
+    };
+    const url = 'git+https://github.com/acme/acme-typescript.git';
+    const directory = 'packages/mcp-server';
+
+    expect(readManifest(publishPath)).not.toHaveProperty('repository');
+    expect(stage({ type: 'git', url })).toMatchObject({
+      repository: { type: 'git', url, directory },
+    });
+    expect(stage('github:acme/acme-typescript')).toMatchObject({
+      repository: { type: 'git', url: 'github:acme/acme-typescript', directory },
+    });
+    writeFileSync(sdkManifestPath, sdkManifest);
+    expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
+  });
+
+  // An SDK whose release PR knows nothing of the server moves the SDK's version alone (I-3).
+  it("has the SDK's version, whatever its own package.json and manifest say", () => {
+    const sdkManifestPath = join(sdkPath, 'package.json');
+    const sdkManifest = readFileSync(sdkManifestPath, 'utf8');
+    writeFileSync(sdkManifestPath, sdkManifest.replace(readManifest(sdkPath).version, '3.2.1'));
+    const stage = run('node', ['scripts/stage-package.cjs'], serverPath);
+
+    expect(stage.status, stage.output).toBe(0);
+    expect(readManifest(publishPath).version).toBe('3.2.1');
+    expect(readManifest(publishPath).dependencies.acme).toBe('3.2.1');
+    const bundle = JSON.parse(readFileSync(join(publishPath, 'manifest.json'), 'utf8')) as object;
+    expect(bundle).toMatchObject({ manifest_version: '0.3', version: '3.2.1' });
+    expect(run('npm', ['pack', '--dry-run', '--json'], publishPath).output).not.toContain(
+      '"manifest.json"',
+    );
+
+    writeFileSync(sdkManifestPath, sdkManifest);
+    expect(run('node', ['scripts/stage-package.cjs'], serverPath).status).toBe(0);
+  });
+
   it('never edits the source package.json, also when a pack fails', () => {
     const failed = run('npm', ['pack', '--pack-destination', './nope'], publishPath);
 
@@ -217,6 +282,52 @@ describe('the MCP package after scripts/build-all (F31, D197, M9 task 753)', () 
 
     expect(publish.status).not.toBe(0);
     expect(publish.output).toContain('EPRIVATE');
+  });
+
+  // npm would take the newest versions for the bundle and the image, not those the SDK was tested with (M-7).
+  it('gives npm the versions that are installed, for the bundle and the image', () => {
+    const install = (path: string, manifest: object): void => {
+      mkdirSync(join(sdkPath, path), { recursive: true });
+      writeFileSync(join(sdkPath, path, 'package.json'), JSON.stringify(manifest));
+    };
+    const folder = join(scratch, 'locked');
+    mkdirSync(folder);
+    const server = JSON.parse(readFileSync(join(serverPath, 'package.json'), 'utf8')) as object;
+    install('packages/mcp-server', {
+      ...server,
+      dependencies: { acme: 'link:../..', one: '^1.0.0', '@a/two': '2' },
+    });
+    install('packages/mcp-server/node_modules/one', {
+      name: 'one',
+      version: '1.0.5',
+      dependencies: { '@a/two': '^1.1.0' },
+      optionalDependencies: { absent: '1' },
+    });
+    install('packages/mcp-server/node_modules/one/node_modules/@a/two', {
+      name: '@a/two',
+      version: '1.1.9',
+    });
+    install('node_modules/@a/two', { name: '@a/two', version: '2.7.0' });
+    const lock = run('node', ['scripts/lock-installed.cjs', folder], serverPath);
+
+    expect(lock.status, lock.output).toBe(0);
+    expect(readFileSync(join(folder, 'yarn.lock'), 'utf8')).toBe(
+      `# yarn lockfile v1
+
+"@a/two@2":
+  version "2.7.0"
+  resolved "https://registry.npmjs.org/@a/two/-/two-2.7.0.tgz"
+
+"@a/two@^1.1.0":
+  version "1.1.9"
+  resolved "https://registry.npmjs.org/@a/two/-/two-1.1.9.tgz"
+
+"one@^1.0.0":
+  version "1.0.5"
+  resolved "https://registry.npmjs.org/one/-/one-1.0.5.tgz"
+`,
+    );
+    writeFileSync(join(serverPath, 'package.json'), sourceManifest);
   });
 
   it('stops with the reason when the server is not compiled', () => {

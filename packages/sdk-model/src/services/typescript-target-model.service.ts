@@ -1,5 +1,7 @@
 import {
+  type ICodeflowConfig,
   type IMcpCodeExecPermissionsConfig,
+  type IMcpDockerPublishConfig,
   type IMcpOAuthAuthorizationFlowConfig,
   type IMcpOAuthResourceMetadataConfig,
   type IMcpServerConfig,
@@ -23,6 +25,9 @@ const mcpPackageNameSuffix = '-mcp';
 
 /** The registry a Docker image is pushed to when `registry` is not set ([SCH], mcp.md). */
 const defaultDockerRegistry = 'docker.io';
+
+/** The bundle the MCP server's build leaves in its package (`scripts/pack-bundle`), named after the server. */
+const mcpBundlePattern = '*.mcpb';
 
 /**
  * Builds the TypeScript target model, whose MCP server comes from
@@ -51,7 +56,11 @@ export class TypeScriptTargetModelService {
       target: 'typescript',
       packageName: typescript.package_name,
       // The schema requires package_name of an enabled target, so the fallback is never read.
-      mcpServer: this.buildMcpServer(typescript.options?.mcp_server, typescript.package_name ?? ''),
+      mcpServer: this.buildMcpServer(
+        typescript.options?.mcp_server,
+        typescript.package_name ?? '',
+        config.codeflow ?? {},
+      ),
       repositorySlug: resolveRepositorySlug(
         resolveProductionRepo(typescript.production_repo, config.organization.github_org),
       ),
@@ -64,11 +73,13 @@ export class TypeScriptTargetModelService {
    * @param mcpServer - `options.mcp_server` as written: absent, a flag or the object form.
    * @param typescriptPackageName - the TypeScript package name, which the default MCP package name
    *   extends.
+   * @param codeflow - `codeflow`, which can turn publishing off and names the default environment.
    * @returns the model, or `null` when `mcp_server` is absent or `false`.
    */
   private buildMcpServer(
     mcpServer: boolean | IMcpServerConfig | undefined,
     typescriptPackageName: string,
+    codeflow: ICodeflowConfig,
   ): IMcpServerModel | null {
     if (mcpServer === undefined || mcpServer === false) {
       return null;
@@ -81,15 +92,15 @@ export class TypeScriptTargetModelService {
       oauthResourceMetadata: this.toResourceMetadata(options.oauth_resource_metadata),
       oauthAuthorizationFlow: this.toAuthorizationFlow(options.oauth_authorization_flow),
       codePermissions: this.toCodePermissions(options.code_exec_permissions ?? {}),
-      docker: this.toDocker(options.publish),
+      docker: this.toDocker(options.publish, codeflow),
     };
   }
 
   /**
    * Lists the MCP server's package, which ships beside the TypeScript package it wraps: same target,
    * the MCP package name, `packages/mcp-server`, and the TypeScript package's registries (the
-   * server is published with the same version as the SDK, mcp.md). M9 task 757 sets its release
-   * asset.
+   * server is published with the same version as the SDK, mcp.md). Its release asset is the MCPB bundle its
+   * build packs (M9 task 757).
    *
    * @param typescriptPackage - the TypeScript target's root package.
    * @param mcpServer - the MCP server model, or `null`.
@@ -108,7 +119,7 @@ export class TypeScriptTargetModelService {
         packageName: mcpServer.packageName,
         directory: mcpServerPackageDirectory,
         registries: typescriptPackage.registries,
-        releaseAssetPattern: null,
+        releaseAssetPattern: mcpBundlePattern,
       },
     ];
   }
@@ -178,23 +189,40 @@ export class TypeScriptTargetModelService {
   /**
    * Maps `publish.docker`: a string is the image name, the object form names it in `image_name`.
    *
-   * @returns the image, or `null` when the key is absent, a flag, or an object with no `image_name`.
+   * @returns the image, or `null` when the key is absent or `false`, or under `codeflow.publish_packages: false`.
    * @remarks
-   * `true` names no image and the reference documents only `false`, a string and the object (mcp.md),
-   * so it publishes nothing here; M9, which honours the key, decides whether it raises a finding.
+   * `true`, which the reference does not document (mcp.md), and an object without `image_name` name no image. No name is
+   * made up for them: `imageName` is `null`, which the TypeScript target refuses.
    */
-  private toDocker(publish: IMcpServerPublishConfig | undefined): IMcpDockerPublishingModel | null {
-    const docker = publish?.docker;
-    if (typeof docker === 'string') {
-      return { imageName: docker, registry: defaultDockerRegistry, releaseEnvironment: null };
-    }
-    if (typeof docker !== 'object' || docker.image_name === undefined) {
+  private toDocker(
+    publish: IMcpServerPublishConfig | undefined,
+    codeflow: ICodeflowConfig,
+  ): IMcpDockerPublishingModel | null {
+    const settings =
+      codeflow.publish_packages === false ? null : this.toDockerSettings(publish?.docker);
+    if (settings === null) {
       return null;
     }
     return {
-      imageName: docker.image_name,
-      registry: docker.registry ?? defaultDockerRegistry,
-      releaseEnvironment: docker.release_environment ?? null,
+      imageName: settings.image_name ?? null,
+      registry: settings.registry ?? defaultDockerRegistry,
+      releaseEnvironment: settings.release_environment ?? codeflow.release_environment ?? null,
     };
+  }
+
+  /**
+   * Reads the short forms of `publish.docker` as the object form: a string names the image, `true` sets nothing, and
+   * `false`, like no key, is `null`.
+   */
+  private toDockerSettings(
+    docker: string | boolean | IMcpDockerPublishConfig | undefined,
+  ): IMcpDockerPublishConfig | null {
+    if (docker === undefined || docker === false) {
+      return null;
+    }
+    if (typeof docker === 'string') {
+      return { image_name: docker };
+    }
+    return docker === true ? {} : docker;
   }
 }

@@ -4,6 +4,7 @@ import {
   FixOperationKind,
   type IDiagnostic,
   type IDiagnosticLocation,
+  type IFixOperation,
 } from '@stainlex/diagnostics';
 import type { SpecPointerService } from '@stainlex/openapi';
 import {
@@ -13,6 +14,7 @@ import {
   type TargetConfigurationException,
 } from '@stainlex/writer-kit';
 
+import { mcpDockerRefusalKinds } from '../constants/mcp-docker-refusal-kinds.constant.js';
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { IReadmeExampleFallback } from '../interfaces/i-readme-example-fallback.js';
@@ -140,7 +142,13 @@ export class TargetFindingMapperService {
       fix: null,
       detail: this.toShapeDetail(shape),
     };
-    return member === null ? diagnostic : this.addSkipPatch(diagnostic, target, member, sources);
+    return member === null
+      ? diagnostic
+      : this.addSkipPatch(diagnostic, member, sources, {
+          kind: FixOperationKind.append,
+          keyPath: `${member.configKeyPath ?? ''}.skip`,
+          value: target,
+        });
   }
 
   /**
@@ -235,6 +243,64 @@ export class TargetFindingMapperService {
   }
 
   /**
+   * Describes one method left out of the generated MCP server, which the SDK keeps, as an `Unsupported/Skipped` Warning
+   * (F31, M9 task 760, R93), located as its refusal is, with the patch `lint --fix` applies.
+   *
+   * @param hiddenMember - the method and why it was left out.
+   * @param sources - the config that locates it.
+   */
+  toMcpHiddenMemberDiagnostic(hiddenMember: ISkippedMember, sources: IBuildSources): IDiagnostic {
+    const { target, name, refusal } = hiddenMember;
+    const lintFixHint = hiddenMember.isPatchable ? ' (`stainlex lint --fix` does it)' : '';
+    const advice = refusal?.mcpServerAdvice === undefined ? '' : ` ${refusal.mcpServerAdvice}.`;
+    const diagnostic = {
+      ...this.toSkippedMemberDiagnostic(hiddenMember, sources),
+      message: `Left \`${name}\` out of the MCP server of the ${target} SDK: ${hiddenMember.reason}.${advice} The SDK still has it. To leave it out on purpose, set \`mcp: false\` on the method${lintFixHint}.`,
+    };
+    const member = { ...hiddenMember, isSkippableInConfig: hiddenMember.isPatchable };
+    return this.addSkipPatch(diagnostic, member, sources, {
+      kind: FixOperationKind.set,
+      keyPath: `${hiddenMember.configKeyPath ?? ''}.mcp`,
+      value: false,
+    });
+  }
+
+  /**
+   * Describes a refusal that left the generated MCP server, or only its Docker image, out of an SDK, as an
+   * `Unsupported/Skipped` Warning at the config key to correct (F31, R93).
+   *
+   * @param target - the target whose SDK has the server.
+   * @param refusal - what the server cannot have, and how to change the config.
+   * @param sources - the config that locates it.
+   */
+  toMcpOmissionDiagnostic(
+    target: string,
+    refusal: IUnwritableShape,
+    sources: IBuildSources,
+  ): IDiagnostic {
+    const { positions } = sources.modelSource.configDocument;
+    const { configKeyPath, description, kind, mcpServerAdvice = '', userPhrase } = refusal;
+    const leftOut = mcpDockerRefusalKinds.has(kind)
+      ? `Left the Docker image out of the MCP server of the ${target} SDK`
+      : `Left the MCP server out of the ${target} SDK`;
+    return {
+      code: 'Unsupported/Skipped',
+      severity: DiagnosticSeverity.warning,
+      message: `${leftOut}: ${userPhrase ?? description}. ${mcpServerAdvice}. \`build --integrate\` removes the files of an earlier one from the SDK's branches.`,
+      location: {
+        spec: null,
+        config:
+          (configKeyPath === null ? null : positions.positionOf(configKeyPath)) ??
+          positions.positionOf(`targets.${target}`),
+        surface: null,
+      },
+      target,
+      fix: null,
+      detail: this.toShapeDetail(refusal),
+    };
+  }
+
+  /**
    * The user's message for an unwritable shape: in the user's words when the shape carries its
    * user phrase (from its refusal registry row), naming its subject, else its member, when it
    * belongs to one, else the target as a whole, with the ways forward for a member; else its
@@ -273,7 +339,7 @@ export class TargetFindingMapperService {
   /**
    * Adds to a method's or model's finding the patch that adds the target to its `skip` list: its
    * short form (`retrieve: get /pets/{id}`, `pet: Pet`) turned into its object form under
-   * `endpoint` or `openapi_uri`, then the target appended to `skip`. Both operations are
+   * `endpoint` or `openapi_uri`, then `skipOperation`, the target appended to `skip`. Both operations are
    * idempotent, so two targets' patches on one member compose (ruling Q1 (a)). The finding is
    * located at the member's config key too, the file the patch edits.
    *
@@ -282,9 +348,9 @@ export class TargetFindingMapperService {
    */
   private addSkipPatch(
     diagnostic: IDiagnostic,
-    target: string,
     member: IRefusedMember,
     sources: IBuildSources,
+    skipOperation: IFixOperation,
   ): IDiagnostic {
     const { kind, configKeyPath } = member;
     const config =
@@ -305,7 +371,7 @@ export class TargetFindingMapperService {
             keyPath: configKeyPath,
             value: kind === ShapeMemberKind.method ? 'endpoint' : 'openapi_uri',
           },
-          { kind: FixOperationKind.append, keyPath: `${configKeyPath}.skip`, value: target },
+          skipOperation,
         ],
       },
     };

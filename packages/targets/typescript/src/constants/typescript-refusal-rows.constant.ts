@@ -7,6 +7,8 @@ import {
   UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
+import { typeScriptMcpRefusalRows } from './typescript-mcp-refusal-rows.constant.js';
+
 /**
  * The TypeScript refusal registry (task 1312, design v1 §6.2): one row per kind of shape the writer
  * cannot write yet, with its user phrase, its internal reason, its evidence status, and the feature
@@ -320,13 +322,16 @@ export const typeScriptRefusalRows: Readonly<Record<UnwritableShapeKind, IUnwrit
     owner: 'F22 (M5)',
     evidence: ShapeEvidence.unsurveyed,
   },
+  ...typeScriptMcpRefusalRows,
 };
 
 /**
  * The TypeScript refusal registry for the support matrix (task 1370): each kind's row with its
- * stable id, `kind.<kind>`, in kind order.
+ * stable id, `kind.<kind>`, in kind order, then the MCP server's rows, `mcpServer.<kind>` (M9 task 760).
  */
-export const typeScriptRefusalRegistry: readonly IRefusalRegistryEntry[] = listRegistryEntries(
-  'kind',
-  typeScriptRefusalRows,
-);
+export const typeScriptRefusalRegistry: readonly IRefusalRegistryEntry[] = [
+  ...listRegistryEntries('kind', typeScriptRefusalRows).filter(
+    ({ row }) => !Object.hasOwn(typeScriptMcpRefusalRows, row.kind),
+  ),
+  ...listRegistryEntries('mcpServer', typeScriptMcpRefusalRows),
+];

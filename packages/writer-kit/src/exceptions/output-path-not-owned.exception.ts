@@ -23,8 +23,8 @@ export class OutputPathNotOwnedException extends DomainException {
    * @param outputPath - the output path, as the caller gave it.
    * @param content - what is there that the build would not write, worded for the user, for example
    *   `'.git'` or `'src/custom.ts', which this build does not write`.
-   * @param ownedPathAdvice - what to do about it, for a target with owned paths; `null`, the default,
-   *   for a target that owns its whole output path.
+   * @param ownedPathAdvice - what to do about it, for a target with owned paths or a file an earlier build may have
+   *   written; `null`, the default, for anything else in an output path the target owns whole.
    */
   constructor(
     readonly outputPath: string,

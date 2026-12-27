@@ -18,7 +18,7 @@ export const toRowShape = (
   row: IUnwritableShapeRow,
   origin: IUnwritableShapeOrigin,
 ): IUnwritableShape => {
-  const { description, specPointer, configKeyPath, subject, userDetail } = origin;
+  const { description, specPointer, configKeyPath, subject, userDetail, mcpServerAdvice } = origin;
   return {
     kind: row.kind,
     specPointer,
@@ -27,6 +27,7 @@ export const toRowShape = (
     description,
     subject,
     userPhrase: userDetail === undefined ? row.userPhrase : `${row.userPhrase} (\`${userDetail}\`)`,
+    ...(mcpServerAdvice === undefined ? {} : { mcpServerAdvice }),
   };
 };
 

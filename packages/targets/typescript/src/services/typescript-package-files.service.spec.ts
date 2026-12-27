@@ -220,6 +220,14 @@ describe('TypeScriptPackageFilesService', () => {
     expect(packageJson).not.toHaveProperty('optionalDependencies');
   });
 
+  // A field here could open a package that is private on npm, or take the place of a user's own (R89).
+  it('leaves how and from where npm publishes it to the user and bin/publish-npm', () => {
+    const packageJson = JSON.parse(contentOf('package.json')) as IParsedPackageJson;
+
+    expect(packageJson).not.toHaveProperty('publishConfig');
+    expect(packageJson).not.toHaveProperty('repository');
+  });
+
   it('declares exactly the devDependency versions stainlex runs the SDK with', () => {
     const rootPackageJson = JSON.parse(
       readFileSync(rootPackageJsonPath, 'utf8'),

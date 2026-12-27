@@ -17,6 +17,14 @@ export interface ISupportMatrixEntry {
   };
 }
 
+/** The refusals the support matrix shows under one heading. */
+export interface ISupportMatrixGroup {
+  /** The heading. */
+  title: string;
+  /** Its rows, in id order. */
+  rows: readonly ISupportMatrixEntry[];
+}
+
 /** Something a target writes in a form no Stainless SDK shows (`IUnconfirmedForm`). */
 export interface ISupportMatrixForm {
   /** Its id. */

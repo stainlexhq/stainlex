@@ -30,6 +30,7 @@ import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { McpReadmeSectionKind } from '../enums/mcp-readme-section-kind.enum.js';
 import type { IMcpServerFileBuilder } from '../interfaces/i-mcp-server-file-builder.js';
 import type { IMcpServerFileRequest } from '../interfaces/i-mcp-server-file-request.js';
+import { buildDockerReadmeSection } from './build-docker-readme-section.function.js';
 import type { McpInstallLinkService } from './mcp-install-link.service.js';
 import type { McpNamingService } from './mcp-naming.service.js';
 import { toCodeBlock, toCodeSpan, toMarkdownText } from './to-markdown-text.function.js';
@@ -41,8 +42,7 @@ import { toShellWord } from './to-shell-word.function.js';
  * @remarks
  * The first section is one text to copy for each client. Every name, header and description that comes from the
  * API is escaped for where it lands: a code span or an escaped cell in Markdown, JSON or a percent-encoded link in
- * the install lines. The section for the Docker image is a slot in `mcpReadmeSectionPlan` that writes nothing until its
- * task (758) does.
+ * the install lines.
  */
 export class McpReadmeService implements IMcpServerFileBuilder {
   /**
@@ -92,7 +92,11 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       [McpReadmeSectionKind.install]: () => this.buildInstall(request),
       [McpReadmeSectionKind.tools]: () => this.buildTools(request),
       [McpReadmeSectionKind.remote]: () => this.buildRemote(request),
-      [McpReadmeSectionKind.docker]: () => null,
+      [McpReadmeSectionKind.docker]: () =>
+        buildDockerReadmeSection(
+          request.mcpServer.docker,
+          this.mcpNamingService.listSettings(request.model.client),
+        ),
       [McpReadmeSectionKind.cloudflareWorker]: () =>
         request.mcpServer.isCloudflareWorkerGenerated ? workerStatement : null,
       [McpReadmeSectionKind.publicDeployment]: () =>

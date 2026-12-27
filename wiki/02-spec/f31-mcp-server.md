@@ -142,7 +142,11 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
 - **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.
 - **Over HTTP, a caller's headers can only narrow what the operator allows (D196).** The OAuth flow is the Worker's; the Node
   server publishes only the resource metadata.
-- **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; Docker in progress (758).
+- **Packaging (D197).** npm, pnpm and Yarn; an MCPB bundle with no Deno in it; a Docker image with
+  `publish.docker`. How they are released is in [F39](f39-publishing.md), "npm publishes the SDK and its MCP server".
+- **A problem of the server never stops the SDK (760, R93).** Each raises an `Unsupported/Skipped` Warning that names the key
+  to correct. The second method with a `tool_name` leaves the server; the SDK keeps it. An image name that no registry
+  takes leaves out the Docker files alone. A credential that no environment variable can fill leaves out the server.
 - **Deprecated keys are Notes, not Warnings (D198).** `enable_get_agentic_help_tool` and `enable_all_resources` raise
   `Config/Deprecated`, and `host.stainless` raises `Migration/HostedServiceKey`: each has severity Note, the only one both codes
   allow. `enable_all_resources` has no other effect: every method is reachable unless it has `mcp: false`. All three are
@@ -153,8 +157,7 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   that cannot run, for want of npm, the network or a cache folder, is a Warning (R93). The Worker's package is not checked. It does not
   run the code tool: the sandbox's acceptance checks (tasks 749 and 779) stay open, awaiting a review by a person.
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
-- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. (F39's
-  `publish.docker` keeps `Config/NotYetHonoured` until task 758.) A
+- **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
   `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
   (Warning) naming the SDK's value. `publish.github.release_assets` are attached to the SDK's release, by paths from the
   repository's root (UNCONFIRMED against Stainless). `enable_all_resources` is in `stainlex_keys` because public Stainless

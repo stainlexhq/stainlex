@@ -28,7 +28,7 @@ Targets with no writer yet: `java`, `kotlin`, `ruby`, `php`, `csharp`, `terrafor
 ## Written with caveats
 
 - **`MIGRATION.md`.** typescript writes it when `targets.typescript.options.node_migration` is set. cli and go and python write none, and no setting of theirs asks for one.
-- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
+- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. A shape of the generated MCP server alone never does, with or without the flag: the server, or only the part it names, is left out with the same Warning. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.
 
 ## Pagination
 
@@ -362,7 +362,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## typescript: shapes not written yet
 
-42 shapes are refused, in 42 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+46 shapes are refused, in 46 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `typescript`: Alias cycle
 
@@ -615,3 +615,12 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | Row | Not supported | Evidence |
 |---|---|---|
 | `kind.webhookKeyOptionType` | a webhook key option must be a string | A mistake in the spec or settings, not an SDK shape |
+
+### `typescript`: MCP server (TypeScript option)
+
+| Row | Not supported | Evidence |
+|---|---|---|
+| `mcpServer.mcpCredentialWithoutEnvironmentVariable` | no environment variable can fill a credential | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpDockerImageWithoutName` | its Docker image has no name that a registry takes | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpDockerReleaseEnvironment` | it is released in another GitHub environment than npm, and the release doctor checks both logins in one | A mistake in the spec or settings, not an SDK shape |
+| `mcpServer.mcpToolNameCollision` | another method already has its tool name | A mistake in the spec or settings, not an SDK shape |

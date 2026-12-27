@@ -178,6 +178,29 @@ describe('OutputFileWriterService', () => {
     expect(await readFile(join(outputPath, path), 'utf8')).toBe('mine');
   });
 
+  // An earlier build may have written it, such as the `.dockerignore` of a Docker image that is left out now (R94).
+  it('says what to do about a file an earlier build may have written', async () => {
+    await mkdir(outputPath, { recursive: true });
+    await writeFile(join(outputPath, '.dockerignore'), '*');
+
+    await expect(writer.writeAtomically(outputPath, [file('src/index.ts')])).rejects.toThrow(
+      /holds '\.dockerignore', which this build does not write\. .*Delete what an earlier build of stainlex wrote, .*and build again\./,
+    );
+  });
+
+  it('names every such file at once, and a folder that is all foreign once (N-5)', async () => {
+    const files = [file('src/index.ts')];
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, 'packages/mcp-server/src'), { recursive: true });
+    await writeFile(join(outputPath, 'packages/mcp-server/src/index.ts'), '');
+    await writeFile(join(outputPath, 'packages-old.md'), '');
+    await writeFile(join(outputPath, 'src/custom.ts'), 'mine');
+
+    await expect(writer.writeAtomically(outputPath, files)).rejects.toThrow(
+      "holds 'packages', 'packages-old.md', 'src/custom.ts', which this build does not write. ",
+    );
+  });
+
   it.each([
     ['a .git directory', '.git/HEAD', /holds '\.git', a Git repository/],
     ['a .git file (a worktree)', '.git', /holds '\.git', a Git repository/],
@@ -201,7 +224,7 @@ describe('OutputFileWriterService', () => {
       await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
       await expect(failure).rejects.toMatchObject({ code: 'outputPathNotOwned', exitCode: 2 });
       await expect(failure).rejects.toThrow(message);
-      await expect(failure).rejects.toThrow(/F37.*empty or new directory/);
+      await expect(failure).rejects.toThrow(/empty or new directory/);
       expect(await readFile(join(outputPath, 'src', 'index.ts'), 'utf8')).toBe('old');
       expect(await listSiblings()).toEqual(['sdk']);
     },

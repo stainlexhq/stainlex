@@ -17,6 +17,7 @@ describe('@stainlex/release', () => {
       'CliDependencyBumpService',
       'CommitMessageService',
       'ConventionalCommitService',
+      'DockerRegistryPublisher',
       'ExtraFilesUpdaterService',
       'GoModuleFilesService',
       'GoModuleUpgradeService',

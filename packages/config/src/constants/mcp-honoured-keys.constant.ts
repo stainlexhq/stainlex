@@ -5,7 +5,6 @@
  * `McpServerKeyReportService` says what each key with no effect of its own does instead: the removed agentic-help tool,
  * Stainless hosting, and a release setting that differs from the SDK's. `instructions` and `oauth_resource_metadata`
  * are listed with the target's other options (`typescriptOptionHonouredKeys`), each by the task that wrote what it sets.
- * `publish.docker` is not honoured until the image is written (M9 task 758).
  */
 export const mcpHonouredKeys: readonly string[] = [
   'targets.node.options.mcp_server',
@@ -24,6 +23,10 @@ export const mcpHonouredKeys: readonly string[] = [
   'targets.typescript.options.mcp_server.oauth_authorization_flow.authorization_url',
   'targets.typescript.options.mcp_server.oauth_authorization_flow.scopes',
   'targets.typescript.options.mcp_server.host.stainless',
+  'targets.typescript.options.mcp_server.publish.docker',
+  'targets.typescript.options.mcp_server.publish.docker.image_name',
+  'targets.typescript.options.mcp_server.publish.docker.registry',
+  'targets.typescript.options.mcp_server.publish.docker.release_environment',
   'targets.typescript.options.mcp_server.publish.github.release_assets',
   'targets.typescript.options.mcp_server.publish.release.branch',
   'targets.typescript.options.mcp_server.publish.release.prerelease',

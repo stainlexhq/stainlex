@@ -1,3 +1,4 @@
+import type { IDoctorCheck } from '../interfaces/i-doctor-check.js';
 import type { IRepositoryCheck } from '../interfaces/i-repository-check.js';
 
 /** Where the release doctor workflow is written (release workflow observed, §5.5). */
@@ -19,27 +20,28 @@ export const releaseDoctorScriptPath = 'bin/check-release-environment';
  * prints the variable's name, never its value: it has no tracing, no `echo` of a value and writes no
  * file, so a token never reaches the log.
  *
- * @param variableNames - the secrets to check, in the order they are checked.
+ * @param variables - the secrets and the repository variables to check, in the order they are checked.
  * @param repositoryChecks - what the repository itself must have, checked after the secrets; only a CLI has any.
  * @returns the script.
  */
 export function buildReleaseDoctorScript(
-  variableNames: readonly string[],
+  variables: readonly IDoctorCheck[],
   repositoryChecks: readonly IRepositoryCheck[] = [],
 ): string {
-  const secretChecks = variableNames.map(
-    (variableName) => `if [[ -z "\${${variableName}:-}" ]]; then
-  errors+=("The ${variableName} secret has not been set. Set it in this repository's secrets or your organization's secrets.")
+  const variableChecks = variables.map(({ isRepositoryVariable, variableName }) => {
+    const kind = isRepositoryVariable === true ? 'variable' : 'secret';
+    return `if [[ -z "\${${variableName}:-}" ]]; then
+  errors+=("The ${variableName} ${kind} has not been set. Set it in this repository's ${kind}s or your organization's ${kind}s.")
 fi
-`,
-  );
+`;
+  });
   const otherChecks = repositoryChecks.map(
     ({ problem, test }) => `if ! ${test}; then
   errors+=("${problem}")
 fi
 `,
   );
-  const checks = [...secretChecks, ...otherChecks].join('\n');
+  const checks = [...variableChecks, ...otherChecks].join('\n');
   return `#!/usr/bin/env bash
 
 set -euo pipefail
