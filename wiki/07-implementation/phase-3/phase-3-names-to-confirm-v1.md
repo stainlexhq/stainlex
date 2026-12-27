@@ -1,18 +1,18 @@
 ---
 title: Phase 3 names to confirm (v1)
 version: 1
-status: draft 2026-12-27, pending the maintainer
+status: confirmed 2026-12-27 by the maintainer
 milestone: M8 to M20
 ---
 
 # Phase 3 names to confirm (v1)
 
 The new names of phase 3 of **stainlex**, the open-source SDK generator with the full functionality of Stainless, that a
-user meets or that are hard to change after 0.4.0 is on npm. **How to answer:** "all as recommended", or the numbers you
-want changed. Names that Stainless chose (`mcp_server`, `execute`, `search_docs`, `tap_repo` and so on) are not here: stainlex
+user meets or that are hard to change after 0.4.0 is on npm. **Confirmed on 2026-12-27: "all as recommended".** Every name
+below stays as it is. Names that Stainless chose (`mcp_server`, `execute`, `search_docs`, `tap_repo` and so on) are not here: stainlex
 keeps them on purpose.
 
-**Look at these five first.** They are permanent for a user, or I recommend a change: 1, 9, 17, 26, 30.
+The five that are permanent for a user, or that were closest to a change: 1, 9, 17, 26, 30.
 
 ## Commands and flags of stainlex
 
