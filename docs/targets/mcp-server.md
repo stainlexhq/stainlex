@@ -103,15 +103,14 @@ Use the full path. **The file now holds a key: do not commit it.** The name of t
 
 ## What an agent may do, and how to limit it
 
-**By default, everything your API key may do.** The agent's code can call every method of the SDK, the ones that delete
-and pay included, and it can also send requests to your API that no SDK method sends. Decide on this before you connect a
-client.
+**By default, everything your API key may do.** The agent's code can call every method of the SDK, the ones that delete and pay
+included, and it can also send requests to your API that no SDK method sends. Decide on this before you connect a client.
 
-**The strongest limit is the key.** Give the server a key that can do only what the agent needs. The server's own
-settings apply only to calls that go through the server.
+**The strongest limit is the key.** Give the server a key that can do only what the agent needs. The server's own settings apply
+only to calls that go through the server.
 
-Then limit the methods. The server checks every request, not only the text of the code, and names of methods are as in
-the SDK, such as `books.delete`:
+Then limit the methods. The server checks every request, not only the text of the code, and names of methods are as in the SDK,
+such as `books.delete`:
 
 | You want | Start the server with |
 |---|---|
@@ -121,16 +120,15 @@ the SDK, such as `books.delete`:
 | Everything but some methods | `'--code-blocked-methods=^books\.delete$'` |
 | No calls at all, only the documentation | `--no-tools=code` |
 
-- The values are regular expressions. `list` matches every method with `list` in its name, so write `^books\.list$` for
-  one method.
+- The values are regular expressions. `list` matches every method with `list` in its name, so write `^books\.list$` for one
+  method.
 - A block always wins over an allow.
 - With any of these set, requests that match no SDK method are refused too.
-- A pattern that matches nothing gets a warning in the server's log at start, with the nearest name. Read it once: a
-  block with a typing mistake blocks nothing.
+- A pattern that matches nothing gets a warning in the server's log at start, with the nearest name. Read it once: a block with
+  a typing mistake blocks nothing.
 - "Only GET" means "only read" when your API keeps to that. A GET that changes something is still allowed.
 
-To set the limits for everyone who uses your server, put them in `stainlex.yml`. Use single quotes, or YAML reads the
-backslash:
+To set the limits for everyone who uses your server, put them in `stainlex.yml`. Use single quotes, or YAML reads the backslash:
 
 ```yaml
 mcp_server:
@@ -140,11 +138,11 @@ mcp_server:
     blocked_methods: ['^books\.delete$']
 ```
 
-A person who starts the server can change `allow_http_gets` and `allowed_methods` with the flags, because the server is
-theirs. Their blocks are added to yours.
+A person who starts the server can change `allow_http_gets` and `allowed_methods` with the flags, because the server is theirs.
+Their blocks are added to yours.
 
-To hide one method from agents, set `mcp: false` on it. Code can then not call it, whatever the flags say. If another
-method sends the same request, that one still can, and the build warns you:
+To hide one method from agents, set `mcp: false` on it. Code can then not call it, whatever the flags say. If another method
+sends the same request, that one still can, and the build warns you:
 
 ```yaml
 resources:
@@ -155,48 +153,34 @@ resources:
         mcp: false
 ```
 
-**What comes back is data, not instructions.** Text from your API can hold anything, also a sentence that tells the
-assistant to do something. The server marks search results as quoted text and tells the assistant that they are not
-instructions. The results of `execute` come back as your API gave them. An assistant can still be misled, so do not rely
-on this: limit the key and the methods, and keep your client's own question before each call switched on for methods that
-change something.
+**What comes back is data, not instructions.** Text from your API can hold anything, also a sentence that tells the assistant to
+do something. The server marks search results as quoted text and tells the assistant that they are not instructions. The results
+of `execute` come back as your API gave them. An assistant can still be misled, so do not rely on this: limit the key and the
+methods, and keep your client's own question before each call switched on for methods that change something.
 
 ## Which credential goes where
 
-- **The API key goes into the environment of the server**, under `env` in the client's settings. Never write it into a
-  prompt, `stainlex.yml` or your spec.
+- **The API key goes into the environment of the server**, under `env` in the client's settings. Never write it into a prompt,
+  `stainlex.yml` or your spec.
 - **The server adds the key to a request after it has checked the request.** The agent's code does not get it: it sees a
   stand-in, `held-by-the-mcp-server`. If the key appears in a result, the server hides it.
 - **The server starts without a key.** `search_docs` works, and `execute` says which variable is missing.
-- **Who sees the data:** results go to the assistant, and so to whoever runs its model. The server sends nothing to
-  stainlex or to Stainless.
+- **Who sees the data:** results go to the assistant, and so to whoever runs its model. The server sends nothing to stainlex or
+  to Stainless.
 
 ## How safe is it to run the agent's code?
 
-Each run is a separate Deno process that ends with the run. Deno lets it reach only the server itself, which passes
-allowed requests on to your API. It has no other network, starts no programs and writes no files. It may read only
-package files: the server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds, and a result 100,000 characters.
+Each run is a separate Deno process that ends with the run. Deno lets it reach only the server itself, which passes allowed
+requests on to your API. It has no other network, starts no programs and writes no files. It may read only package files: the
+server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds, and a result 100,000 characters.
 
-**Do not take this as a promise against hostile code.** This sandbox has not had its security review yet. If you use it all
-the same, run the server where a mistake is affordable, with a key that can do little, and do not let people you do not trust
-send it code.
+**Do not take this as a promise against hostile code:** the sandbox has not had its security review yet. If you use it, run the
+server where a mistake is affordable, with a key that can do little, and let nobody you do not trust send it code.
 
 ### Turn off the code tool
 
-- **For everyone who uses your server:** set `enable_code_tool: false` in `stainlex.yml` and build again. The server then has no
-  `execute`.
-
-  ```yaml
-  targets:
-    typescript:
-      options:
-        mcp_server:
-          enable_code_tool: false
-  ```
-
-- **For one server that is built already:** start it with `--no-tools=code`.
-
-Either way, add `--tools=all` where the server is started to get one tool for each method of your API.
+Set `enable_code_tool: false` under `mcp_server` in `stainlex.yml` and build again. Or start a server that is built already with
+`--no-tools=code`. Add `--tools=all` where the server is started to get one tool for each method of your API.
 
 ## Settings
 
@@ -245,9 +229,8 @@ SDK. The folder above it is marked private. With `publish.npm` set, the `Publish
   `npm publish` in its trusted publisher, and release within two days. For a private server also set `publishConfig.access`.
 
 The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
-The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the
-SDK, but not Deno, so `execute` also needs Deno installed on that computer. It is self-signed: it proves no publisher, and
-an assistant may call it unsigned.
+The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the SDK, but
+not Deno, which `execute` needs on that computer. It is self-signed: it proves no publisher, and an assistant may call it unsigned.
 
 ## Run it remotely
 
@@ -265,8 +248,7 @@ npx -y bookshop-mcp --transport=http --port=3000 --public-url=https://mcp.booksh
   `README.md` names.
 - **Callers sign in by themselves** when you set `oauth_resource_metadata` in `stainlex.yml`: their assistant then learns
   which authorization server to use. Your API has to check the tokens.
-- **`execute` runs the callers' code on your machine.** Read [how safe that is](#how-safe-is-it-to-run-the-agents-code) first.
-  `--no-tools=code --tools=all` offers one tool for each method instead.
+- **`execute` runs the callers' code on your machine.** Until its security review is done, [turn it off](#turn-off-the-code-tool).
 
 The generated `README.md` lists the headers and the other flags.
 
