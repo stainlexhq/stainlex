@@ -106,6 +106,7 @@ describe.skipIf(isMcpInstallSkipped)(
 
         expect(listCheckFindings(run)).toEqual([]);
         expect(run.result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
+        expect(run.outcome.exitCode).toBe(0);
       },
     );
 

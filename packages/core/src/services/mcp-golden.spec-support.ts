@@ -1,6 +1,6 @@
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import { SpecPointerService } from '@stainlex/openapi';
-import { type ISdkModel, ModelNamingService } from '@stainlex/sdk-model';
+import { type ISdkModel, mcpServerPackageDirectory, ModelNamingService } from '@stainlex/sdk-model';
 import { createWriterKitModule } from '@stainlex/writer-kit';
 import { expect, vi } from 'vitest';
 
@@ -54,12 +54,16 @@ export async function writeTypeScriptSdk(
   }
 }
 
-/** Takes the MCP server out of a model. */
+/** Takes the MCP server out of a model: its options, and its package, which the release files are written for. */
 function dropMcpServer(model: ISdkModel): ISdkModel {
-  const { typescriptTarget } = model;
-  return typescriptTarget === null
-    ? model
-    : { ...model, typescriptTarget: { ...typescriptTarget, mcpServer: null } };
+  const { typescriptTarget, targetPackages } = model;
+  return {
+    ...model,
+    typescriptTarget: typescriptTarget === null ? null : { ...typescriptTarget, mcpServer: null },
+    targetPackages: targetPackages.filter(
+      ({ directory }) => directory !== mcpServerPackageDirectory,
+    ),
+  };
 }
 
 /**

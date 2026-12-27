@@ -77,6 +77,26 @@ When you use any of these options, `execute` is left out, because code could sti
 
 The users of this API sign in with OAuth, and over HTTP only the Cloudflare Worker of this server does that (`generate_cloudflare_worker` in the configuration it was generated with). The server in this package runs over stdio alone.
 
+## Docker
+
+The server is also a Docker image. The commands below run its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.
+
+For a client that starts the server itself, over stdio:
+
+```sh
+docker run --rm --interactive --env SPOTIFY_ACCESS_TOKEN docker.io/example/spotify-mcp
+```
+
+For clients that reach it over HTTP:
+
+```sh
+docker run --rm --publish 127.0.0.1:3000:3000 --env SPOTIFY_ACCESS_TOKEN docker.io/example/spotify-mcp --transport=http
+```
+
+Inside the container the server listens on every address, because only a published port leads there. **Publish the port to this machine alone**, as above, unless a proxy with TLS stands in front of the server: `--publish 3000:3000` would open it to your whole network.
+
+Set the variables first: `--env` with a name alone passes on the value they have.
+
 ## Cloudflare Worker
 
 `cloudflare-worker/` holds this server as a Cloudflare Worker, for people who should install nothing: they add its address to their assistant and sign in on a page. It has no `execute`, and one tool for each API method in its place. The `README.md` in that folder has the steps to deploy it. It is in the repository of the SDK, not in the npm package.

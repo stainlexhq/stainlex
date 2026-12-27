@@ -1,9 +1,350 @@
+=== .dockerignore
++ # Everything stays out of the Docker build but what it reads.
++ *
++ !LICENSE*
++ !README.md
++ !package.json
++ !package-lock.json
++ !npm-shrinkwrap.json
++ !pnpm-lock.yaml
++ !pnpm-workspace.yaml
++ !yarn.lock
++ !tsconfig*.json
++ !scripts
++ !src
++ !packages
++ # Of those, what holds a secret or is made by a build.
++ **/.env*
++ **/.git
++ **/.npmrc
++ **/.yarnrc*
++ **/node_modules
++ packages/*/dist
++ packages/*/publish
++ packages/*/bundle-staging
++ packages/*/sdk-tarball
++ packages/*/*.mcpb
++ 
+=== .github/workflows/docker-mcp.yml
++ # Builds the MCP server's Docker image and pushes it, when a GitHub release is published. To finish a release that
++ # failed, run it by hand on that release's tag. It needs the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret.
++ name: Publish MCP Docker image
++ on:
++   workflow_dispatch:
++   release:
++     types: [published]
++ 
++ # One at a time, so that two releases never choose their tags at once. The others wait: without `queue`, GitHub would
++ # cancel all but the last.
++ concurrency:
++   group: docker-mcp
++   cancel-in-progress: false
++   queue: max
++ 
++ jobs:
++   docker:
++     name: docker
++     runs-on: ubuntu-latest
++     permissions:
++       contents: read
++ 
++     steps:
++       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
++         with:
++           persist-credentials: false
++ 
++       - name: Set up Node
++         uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 # v3
++         with:
++           node-version: '24'
++ 
++       - name: Choose the tags
++         id: tags
++         run: |
++           TAGS="$(node ./bin/docker-tags)"
++           IS_PUBLISHED="$(node ./bin/docker-tags --published)"
++           {
++             echo "published=$IS_PUBLISHED"
++             echo 'tags<<END_OF_TAGS'
++             echo "$TAGS"
++             echo 'END_OF_TAGS'
++           } >> "$GITHUB_OUTPUT"
++         env:
++           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
++           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
++ 
++       - name: Log in to the registry
++         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
++         with:
++           registry: "docker.io"
++           username: ${{ vars.DOCKERHUB_USERNAME }}
++           password: ${{ secrets.DOCKERHUB_TOKEN }}
++ 
++       - name: Set up Buildx
++         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
++ 
++       - name: Build and push the image
++         if: steps.tags.outputs.published == 'false'
++         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
++         with:
++           context: .
++           file: packages/mcp-server/Dockerfile
++           platforms: linux/amd64,linux/arm64
++           push: true
++           provenance: mode=max
++           sbom: true
++           tags: ${{ steps.tags.outputs.tags }}
++ 
++       - name: Give the image that is there the tags it lacks
++         if: steps.tags.outputs.published == 'true'
++         run: |
++           mapfile -t TAGS <<< "$IMAGE_TAGS"
++           docker buildx imagetools create "${TAGS[@]/#/--tag=}" "${TAGS[0]}"
++         env:
++           IMAGE_TAGS: ${{ steps.tags.outputs.tags }}
++ 
+=== .github/workflows/release-doctor.yml
++ # Checks the secrets the publish workflows read. Run it by hand before a release.
++ name: Release Doctor
++ on:
++   pull_request:
++     branches:
++       - main
++   workflow_dispatch:
++ jobs:
++   release_doctor:
++     name: release doctor
++     runs-on: ubuntu-latest
++     if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please')
++     permissions:
++       contents: read
++ 
++     steps:
++       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
++ 
++       - name: Check release environment
++         run: |
++           bash ./bin/check-release-environment
++         env:
++           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
++           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
++ 
 === README.md
 + ## MCP Server
 + Use the Spotify API from an AI assistant with [`spotify-mcp`](https://www.npmjs.com/package/spotify-mcp), its MCP server. The package's page has the setup for each client, and one click adds it to VS Code:
 + [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522spotify_api%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522spotify-mcp%2522%255D%252C%2522env%2522%253A%257B%2522SPOTIFY_ACCESS_TOKEN%2522%253A%2522your-SPOTIFY_ACCESS_TOKEN%2522%257D%257D)
 + 
 + 
++ 
+=== bin/check-release-environment
++ #!/usr/bin/env bash
++ set -euo pipefail
++ 
++ errors=()
++ 
++ if [[ -z "${DOCKERHUB_TOKEN:-}" ]]; then
++   errors+=("The DOCKERHUB_TOKEN secret has not been set. Set it in this repository's secrets or your organization's secrets.")
++ fi
++ 
++ if [[ -z "${DOCKERHUB_USERNAME:-}" ]]; then
++   errors+=("The DOCKERHUB_USERNAME variable has not been set. Set it in this repository's variables or your organization's variables.")
++ fi
++ 
++ if [[ ${#errors[@]} -gt 0 ]]; then
++   echo "Found the following errors in the release environment:"
++   echo
++   for error in "${errors[@]}"; do
++     echo "- $error"
++   done
++   exit 1
++ fi
++ 
++ echo "The environment is ready to publish releases."
++ 
+=== bin/docker-tags
++ #!/usr/bin/env node
++ // Prints the tags of the MCP server's Docker image for this version, one on each line, the version's own first:
++ //   node ./bin/docker-tags [version]              the version in package.json unless one is given
++ //   node ./bin/docker-tags --published [version]  true when the registry has the image of the version, else false
++ //
++ // A stable version gets 1.2.3, 1.2, 1 and latest, each only when no newer stable version has it. A prerelease gets its
++ // own version and its channel, such as beta, and never latest.
++ //
++ // DOCKERHUB_USERNAME and DOCKERHUB_TOKEN let it read a private image. They are never printed.
++ 
++ const { readFileSync } = require('node:fs');
++ const { join } = require('node:path');
++ 
++ const registry = "docker.io";
++ const imageName = "example/spotify-mcp";
++ 
++ const versionPattern = /^([0-9]+)[.]([0-9]+)[.]([0-9]+)(?:-([0-9A-Za-z.-]+))?$/;
++ const imageNamePattern = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:[/][a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$/;
++ const registryPattern = /^[A-Za-z0-9.-]+(?::[0-9]+)?$/;
++ 
++ const isDockerHub = registry === 'docker.io';
++ const host = isDockerHub ? 'registry-1.docker.io' : registry;
++ const isLocal = /^(?:localhost|127[.]0[.]0[.]1)(?::|$)/.test(host);
++ const repository = isDockerHub && !imageName.includes('/') ? 'library/' + imageName : imageName;
++ 
++ /** Reads a version's three numbers and the parts of its prerelease; undefined for any other text. */
++ function parseVersion(text) {
++   const match = versionPattern.exec(text);
++   return match === null
++     ? undefined
++     : { text, numbers: match.slice(1, 4).map(Number), prerelease: match[4]?.split('.') ?? [] };
++ }
++ 
++ /** Orders two parts of a prerelease: numbers by value and before words, words by their letters. */
++ function comparePart(left, right) {
++   const [leftNumber, rightNumber] = [left, right].map((part) => (/^[0-9]+$/.test(part) ? Number(part) : NaN));
++   if (Number.isNaN(leftNumber) !== Number.isNaN(rightNumber)) {
++     return Number.isNaN(leftNumber) ? 1 : -1;
++   }
++   const isNumber = !Number.isNaN(leftNumber);
++   const [first, second] = isNumber ? [leftNumber, rightNumber] : [left, right];
++   return first === second ? 0 : first < second ? -1 : 1;
++ }
++ 
++ /** Orders two versions as Semantic Versioning does: positive when the left one is newer. */
++ function compareVersions(left, right) {
++   for (let index = 0; index < 3; index += 1) {
++     if (left.numbers[index] !== right.numbers[index]) {
++       return left.numbers[index] - right.numbers[index];
++     }
++   }
++   if (left.prerelease.length === 0 || right.prerelease.length === 0) {
++     return right.prerelease.length - left.prerelease.length;
++   }
++   for (let index = 0; index < Math.min(left.prerelease.length, right.prerelease.length); index += 1) {
++     const order = comparePart(left.prerelease[index], right.prerelease[index]);
++     if (order !== 0) {
++       return order;
++     }
++   }
++   return left.prerelease.length - right.prerelease.length;
++ }
++ 
++ /** The word a prerelease starts with, such as beta; undefined for a stable version or one that starts with a number. */
++ function findChannel({ prerelease }) {
++   return /^[A-Za-z]+/.exec(prerelease[0] ?? '')?.[0];
++ }
++ 
++ /** Chooses the tags of a version, knowing the versions that are published. */
++ function chooseTags(version, published) {
++   const isNewest = (others) => others.every((other) => compareVersions(other, version) <= 0);
++   if (version.prerelease.length > 0) {
++     const channel = findChannel(version);
++     const isChannelTagged =
++       channel !== undefined &&
++       channel.toLowerCase() !== 'latest' &&
++       isNewest(published.filter((other) => findChannel(other) === channel));
++     return isChannelTagged ? [version.text, channel] : [version.text];
++   }
++   const stable = published.filter(({ prerelease }) => prerelease.length === 0);
++   const lines = [2, 1, 0].filter((depth) =>
++     isNewest(stable.filter(({ numbers }) => numbers.slice(0, depth).join() === version.numbers.slice(0, depth).join())),
++   );
++   return [version.text, ...lines.map((depth) => version.numbers.slice(0, depth).join('.') || 'latest')];
++ }
++ 
++ /** Gets the authorization the registry asks for in its refusal. */
++ async function authorize(challenge) {
++   const { DOCKERHUB_USERNAME: username, DOCKERHUB_TOKEN: token } = process.env;
++   const basic = username && token ? 'Basic ' + Buffer.from(username + ':' + token).toString('base64') : undefined;
++   if (!/^bearer /i.test(challenge)) {
++     return basic;
++   }
++   const readField = (name) => new RegExp(name + '="([^"]*)"', 'i').exec(challenge)?.[1];
++   const address = new URL(readField('realm') ?? '');
++   if (address.protocol !== 'https:' && !isLocal) {
++     throw new Error(registry + ' asks for a login over a connection that is not encrypted');
++   }
++   address.searchParams.set('service', readField('service') ?? host);
++   address.searchParams.set('scope', 'repository:' + repository + ':' + (basic === undefined ? 'pull' : 'pull,push'));
++   const response = await fetch(address, {
++     headers: basic === undefined ? {} : { authorization: basic },
++     signal: AbortSignal.timeout(30_000),
++   });
++   if (!response.ok) {
++     throw new Error(registry + ' refused the login (' + response.status + ')');
++   }
++   const answer = await response.json();
++   return 'Bearer ' + (answer.token ?? answer.access_token);
++ }
++ 
++ /** Lists the versions that have an image. A repository that does not exist yet has none. */
++ async function listPublished() {
++   const origin = (isLocal ? 'http://' : 'https://') + host;
++   const tags = [];
++   let address = new URL('/v2/' + repository + '/tags/list?n=1000', origin);
++   let authorization;
++   while (address !== undefined) {
++     const ask = () =>
++       fetch(address, {
++         headers: authorization === undefined ? {} : { authorization },
++         signal: AbortSignal.timeout(30_000),
++       });
++     let response = await ask();
++     if (response.status === 401 && authorization === undefined) {
++       authorization = await authorize(response.headers.get('www-authenticate') ?? '');
++       response = await ask();
++     }
++     if (response.status === 404) {
++       // Any other 404, such as a page of a proxy, says nothing about the image.
++       const { errors } = await response.json().catch(() => ({}));
++       if (Array.isArray(errors) && errors.some((error) => error?.code === 'NAME_UNKNOWN')) {
++         return [];
++       }
++     }
++     if (!response.ok) {
++       throw new Error(
++         registry + ' did not list the tags of ' + imageName + ' (' + response.status + '). ' +
++           'Check that its repository exists and that the login may push to it.',
++       );
++     }
++     const { tags: page } = await response.json().catch(() => ({}));
++     if (page !== null && !Array.isArray(page)) {
++       throw new Error(registry + ' answered with something else than the tags of ' + imageName);
++     }
++     tags.push(...(page ?? []));
++     const next = /<([^>]+)>[^<]*; *rel="?next"?/i.exec(response.headers.get('link') ?? '')?.[1];
++     address = next === undefined ? undefined : new URL(next, address);
++     if (address !== undefined && address.origin !== origin) {
++       throw new Error(registry + ' continues its list of tags at another address');
++     }
++   }
++   // Someone who pushed by hand may have written v1.2.3.
++   return tags.flatMap((tag) => {
++     const version = parseVersion(tag.replace(/^v(?=[0-9])/, ''));
++     return version === undefined ? [] : [{ ...version, text: tag }];
++   });
++ }
++ 
++ async function main() {
++   const words = process.argv.slice(2);
++   const isAskingPublished = words[0] === '--published';
++   const text =
++     words[isAskingPublished ? 1 : 0] ??
++     JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')).version;
++   const version = parseVersion(text);
++   if (version === undefined) {
++     throw new Error(JSON.stringify(text) + ' is not a version such as 1.2.3 or 1.2.3-beta.1');
++   }
++   if (!imageNamePattern.test(imageName) || !registryPattern.test(registry)) {
++     throw new Error(JSON.stringify(registry + '/' + imageName) + ' is not the name of a Docker image');
++   }
++   const published = await listPublished();
++   const lines = isAskingPublished
++     ? [String(published.some((other) => other.text === version.text))]
++     : chooseTags(version, published).map((tag) => registry + '/' + imageName + ':' + tag);
++   console.log(lines.join('\n'));
++ }
++ 
++ main().catch((error) => {
++   console.error('ERROR: ' + error.message + (error.cause ? ': ' + (error.cause.message || error.cause.code) : ''));
++   process.exitCode = 1;
++ });
 + 
 === jest.config.ts
 -   modulePathIgnorePatterns: ['<rootDir>/dist/'],
