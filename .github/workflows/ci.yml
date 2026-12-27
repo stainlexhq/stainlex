@@ -9,7 +9,8 @@ name: CI
 #
 # Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
 # Stage 2: `build-and-unit`. Stage 3: `e2e` in shards, and `determinism` (the Linux build
-# manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
+# manifest). All on ubuntu for a PR; `windows.yml` calls this same pipeline with `runner: windows-latest` every week,
+# on release branches and by hand (user, 2026-12-27), so the two systems never have two lists of jobs.
 
 # Branch model (D141): feature and fix branches open PRs into `develop`; `release/x.y` is cut from `develop` at code
 # freeze and opens a PR into `main`; `hotfix/*` opens a PR into `main`. This workflow runs on every one of those PRs,
@@ -23,6 +24,13 @@ on:
     branches: [main, develop]
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
+  # `windows.yml` runs the same jobs on Windows. Without a `runner` (every other event) they run on ubuntu.
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner label for the checks, such as `windows-latest`.
+        type: string
+        required: true
 
 # A newer run on the same branch cancels the older one, whichever event started each: a PR's run
 # (`refs/pull/<n>/merge`) and a dispatched run on its head branch share the group.
@@ -33,6 +41,11 @@ concurrency:
 # Least privilege at the workflow level; no job here writes anything back to the repository.
 permissions:
   contents: read
+
+# Windows runners default to PowerShell; every script here is Bash.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -68,8 +81,8 @@ jobs:
   # `verify-wiki.py` is a plan section 8 gate step that `pnpm check` does not run, so it lives here.
   precheck:
     name: Harness, formatting and wiki
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,8 +96,8 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,8 +113,8 @@ jobs:
 
   typecheck:
     name: Typecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,12 +137,10 @@ jobs:
       fail-fast: false
       matrix:
         unitShard: [1, 2, 3]
-    # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
-    # local pre-push hook already runs the unit suite on Windows.
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     # 45, not 30: a cold run installs the toolchains and downloads the Go module cache and every pinned
     # reference SDK (the caches are empty on the first run and after any pin changes) before the build.
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.runner && 150 || 45 }}
     # The Deno seed and the specs that run it read `STAINLEX_DENO_DIR`, which defaults to a folder under the
     # user cache directory. Naming the checkout's `.cache/deno-dir` keeps the cache step, its key and the specs
     # on the one folder.
@@ -241,8 +252,8 @@ jobs:
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball
-    runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.shard.timeoutMinutes || 60 }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 300 || matrix.shard.timeoutMinutes || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -384,7 +395,8 @@ jobs:
         shell: bash
         run: pnpm test:e2e ${{ matrix.shard.files }}
         env:
-          STAINLEX_MCP_DOCKER: ${{ matrix.shard.name == 'mcp-docker' && '1' || '' }}
+          # GitHub's Windows runners cannot run Linux containers, so there the suite skips itself.
+          STAINLEX_MCP_DOCKER: ${{ matrix.shard.name == 'mcp-docker' && runner.os == 'Linux' && '1' || '' }}
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
 
@@ -401,12 +413,13 @@ jobs:
   determinism:
     name: Determinism manifest
     needs: build-and-unit
-    # Linux only in CI (user, 2026-11-10: no Windows runners). The Windows half of the two-OS check is
-    # a local manifest, compared with this job's artifact at M3 close:
-    #   node tools/hash-build-output.mjs --out determinism --os Windows
-    #   node tools/compare-determinism.mjs <downloaded determinism-Linux.json> determinism/determinism-Windows.json
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A PR writes the Linux manifest. A Windows run writes both, and `determinism-compare` compares them.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runner && format('["ubuntu-latest", "{0}"]', inputs.runner) || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ inputs.runner && 120 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -430,6 +443,24 @@ jobs:
           path: determinism/determinism-${{ runner.os }}.json
           if-no-files-found: error
 
+  determinism-compare:
+    name: Determinism, Windows against Linux
+    needs: determinism
+    if: inputs.runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: determinism-*
+          path: determinism
+          merge-multiple: true
+      - run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
+
   # ---------------------------------------------------------------------------
   # Parity - the Stainless-generated reference SDKs against stainlex's output.
   # ---------------------------------------------------------------------------
@@ -443,8 +474,8 @@ jobs:
     name: Parity
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 120 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -484,9 +515,9 @@ jobs:
     name: Runtime matrix (non-gating)
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.runner && 150 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -499,12 +530,12 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - run: echo "STAINLEX_MATRIX_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - run: echo "STAINLEX_MATRIX_NODE22=$(node -p process.execPath)" >> "$GITHUB_ENV"
       - name: Install Node 20
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
-      - run: echo "STAINLEX_MATRIX_NODE20=$(command -v node)" >> "$GITHUB_ENV"
+      - run: echo "STAINLEX_MATRIX_NODE20=$(node -p process.execPath)" >> "$GITHUB_ENV"
       - name: Restore the repo's Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -534,7 +565,18 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [changes, precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
+    needs:
+      [
+        changes,
+        precheck,
+        lint,
+        typecheck,
+        build-and-unit,
+        e2e,
+        determinism,
+        determinism-compare,
+        parity,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
