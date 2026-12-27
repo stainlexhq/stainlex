@@ -138,6 +138,8 @@ export default defineConfig({
           include: ['test/e2e/**/*.spec.ts'],
           // The suite's scratch copies (fixtures and the SDKs built from them) are never specs.
           exclude: [...configDefaults.exclude, 'test/e2e/.tmp/**'],
+          // An `afterAll` that deletes an installed CLI's whole tree outlasts the 10 s default on a Windows runner.
+          hookTimeout: 90_000,
           // One file at a time: the suites that run conformance share its built fixtures.
           pool: 'forks',
           maxWorkers: 1,
