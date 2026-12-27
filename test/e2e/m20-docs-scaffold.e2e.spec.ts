@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -42,7 +42,8 @@ describe('the docs scaffold (M20 task 1552)', () => {
   it.skipIf(!hasRuntime || (!isSeeded && !hasVariable('ci')))(
     'gives targets.docs alone a site that builds as the scaffold is, with no request made',
     async () => {
-      const root = mkdtempSync(join(tmpdir(), 'stainlex-docs-scaffold-'));
+      // The real path: Astro does not build a site under a Windows short name (`RUNNER~1`).
+      const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'stainlex-docs-scaffold-')));
       const sitePath = join(root, 'docs');
       const requests: string[] = [];
       const denyAllProxy = createServer((request, response) => {
