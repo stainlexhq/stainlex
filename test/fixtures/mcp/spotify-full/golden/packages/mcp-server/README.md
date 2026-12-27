@@ -87,14 +87,6 @@ For a client that starts the server itself, over stdio:
 docker run --rm --interactive --env SPOTIFY_ACCESS_TOKEN docker.io/example/spotify-mcp
 ```
 
-For clients that reach it over HTTP:
-
-```sh
-docker run --rm --publish 127.0.0.1:3000:3000 --env SPOTIFY_ACCESS_TOKEN docker.io/example/spotify-mcp --transport=http
-```
-
-Inside the container the server listens on every address, because only a published port leads there. **Publish the port to this machine alone**, as above, unless a proxy with TLS stands in front of the server: `--publish 3000:3000` would open it to your whole network.
-
 Set the variables first: `--env` with a name alone passes on the value they have.
 
 ## Cloudflare Worker
