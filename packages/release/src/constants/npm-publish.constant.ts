@@ -118,12 +118,14 @@ if [[ "$LAST_VERSION" == "new" ]]; then
   LAST_VERSION=""
   IS_NEW="true"
 fi`,
-  accessSteps: `# No level is named for a package npm has, because that would change who may see it.
-ACCESS=""
-if [[ "$IS_NEW" == "true" ]]; then
-  ACCESS="$ACCESS_OF_NEW"
+  accessSteps: `# No level is named for a package npm has, because that would change who may see it. "keep" also stops npm from
+# taking one from its config.
+if [[ "$ACCESS" == "keep" ]]; then
+  set -- --no-access "$@"
+elif [[ "$IS_NEW" == "true" && -n "$ACCESS" ]]; then
+  set -- --access "$ACCESS" "$@"
 fi`,
-  publishSteps: `"$PUBLISH_NPM" publish "$FOLDER" --tag "$TAG" \${ACCESS:+--access "$ACCESS"} "$@"`,
+  publishSteps: `"$PUBLISH_NPM" publish "$FOLDER" --tag "$TAG" "$@"`,
 };
 
 /**
@@ -169,7 +171,8 @@ ask_last_version() {
   NPM_INFO="$(npm view "$NAME" version --json --tag latest "$@" 2>/dev/null || true)"
   ANSWER="$(echo "$NPM_INFO" | jq -r 'if type == "string" then . elif .error.code == "E404" then "new" else empty end' || true)"
   if [[ -z "$ANSWER" ]]; then
-    echo "ERROR: the registry did not say whether it has $NAME. Nothing was published. Release again when it answers. npm view said: \${NPM_INFO:-nothing}" >&2
+    REASON="$(echo "$NPM_INFO" | jq -r '.error | [.code, .summary] | map(strings) | join(": ")' 2>/dev/null | tr '\\n' ' ' || true)"
+    echo "ERROR: the registry did not say whether it has $NAME. Nothing was published. Release again when it answers. npm view said: \${REASON:-\${NPM_INFO:-nothing}}" >&2
     exit 1
   fi
   echo "$ANSWER"
@@ -206,17 +209,19 @@ elif [[ "\${SERVER_REGISTRY%/}" != "\${SDK_REGISTRY%/}" ]]; then
   LEFT_OUT="it goes where $SDK_NAME goes, and npm names '$SDK_REGISTRY' for that and '$SERVER_REGISTRY' for the server. Name one registry for both"
 else
   SERVER_LAST_VERSION="$(ask_last_version "$SERVER_NAME" "$@")"
-  if [[ "$SERVER_LAST_VERSION" == "new" && "$LOGIN" == "oidc" ]]; then
+  LEVEL="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
+  if [[ "$LEVEL" != "null" && "$LEVEL" != "public" && "$LEVEL" != "restricted" ]]; then
+    LEFT_OUT="publishConfig.access in $SERVER_SOURCE is '$LEVEL', which npm does not know. Set it to public or restricted"
+  elif [[ "$SERVER_LAST_VERSION" == "new" && "$LOGIN" == "oidc" ]]; then
     # It may be there and private, which this login cannot see. Only the level its own package.json names is no guess.
-    SERVER_ACCESS="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
-    if [[ "$SERVER_ACCESS" != "public" && "$SERVER_ACCESS" != "restricted" ]]; then
+    SERVER_ACCESS="$LEVEL"
+    if [[ "$LEVEL" == "null" ]]; then
       LEFT_OUT="the registry does not show it to this job, so who may see it is not known. If it is on the registry, set publishConfig.access in $SERVER_SOURCE to public or restricted, or give the .npmrc in the SDK's root a token that may read it. If it is not, publish it once with a token: trusted publishing cannot create a package"
     fi
   fi
 fi
 if [[ -z "$LEFT_OUT" ]]; then
   # A new server is never more visible than the SDK. Its own package.json wins when it names a level.
-  LEVEL="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
   CONFIG_LEVEL="$(npm config get access)"
   if [[ "$LEVEL" == "null" && "$SERVER_LAST_VERSION" == "new" ]]; then
     LEVEL="$(jq -r '.publishConfig.access' ./package.json)"
@@ -240,6 +245,7 @@ if [[ -z "$LEFT_OUT" ]]; then
     SERVER_ACCESS="$LEVEL"
   elif [[ "$LEVEL" == "null" ]]; then
     LEVEL="$CONFIG_LEVEL"
+    SERVER_ACCESS="keep"
   fi
   if [[ "$SERVER_NAME" != @*/* && ( "$LEVEL" == "restricted" || "$LEVEL" == "private" ) ]]; then
     LEFT_OUT="it would have to be private, as $SDK_NAME is, and npm has no private packages without a scope. Give it a name with a scope: mcp_server.package_name in your stainlex.yml"
@@ -318,12 +324,12 @@ npm install --prefix ../oidc/ npm@${publishNpmVersion}
 PUBLISH_NPM="$(cd ../ && pwd)/oidc/node_modules/.bin/npm"
 ${serverPublishSteps}
 # Publishes the package of a folder, in a subshell, so its \`exit\` stays there. The second word is its last version, or
-# "new", the third the access level of a new package, and the others are options of npm. npm runs in the SDK's root, so the
-# .npmrc there counts for every package.
+# "new", the third the access level of a new package or "keep", and the others are options of npm. npm
+# runs in the SDK's root, so the .npmrc there counts for every package.
 publish_package() {
   FOLDER="$1"
   LAST_VERSION="$2"
-  ACCESS_OF_NEW="$3"
+  ACCESS="$3"
   shift 3
 ${publishPackage}
 }

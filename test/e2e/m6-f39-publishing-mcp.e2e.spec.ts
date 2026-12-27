@@ -229,6 +229,7 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
         expect(exitCode, output).toBe(1);
         expect(home.sentLevels).toHaveLength(publishedBefore);
         expect(output).toContain(`whether it has ${name}`);
+        expect(output).toMatch(new RegExp(String.raw`npm view said: E${String(status)}: \S`));
       },
       testTimeoutMs,
     );
@@ -285,6 +286,60 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
         expect(exitCode, output).toBe(0);
         expect(versionsOf(home, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
         expect(home.readPackument(serverName)).toBeUndefined();
+      },
+      testTimeoutMs,
+    );
+
+    it.each([
+      ['a private server private', 'restricted', undefined, 'restricted'],
+      ['a public server public', 'public', undefined, 'public'],
+      ['a server at its own level', 'public', 'restricted', 'restricted'],
+      ['a server at its own level', 'restricted', 'public', 'public'],
+    ])(
+      'keeps %s when it was %s and the npm config says public (P-1)',
+      async (_case, before, ownLevel, after) => {
+        await seedPrivateSdk(corp);
+        await seedPackage(corp, '@acme/sdk-mcp');
+        if (before === 'restricted') {
+          corp.restrictPackage('@acme/sdk-mcp');
+        }
+        const releasePath = stage({
+          npmrc: `${corpNpmrc('registry')}access=public
+`,
+          sdkPublishConfig: { access: 'restricted' },
+          ...(ownLevel === undefined ? {} : { serverPublishConfig: { access: ownLevel } }),
+        });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, '@acme/sdk-mcp')).toEqual(['1.0.0', '1.1.0']);
+        expect(corp.sentLevels.at(-1)).toBe(ownLevel ?? null);
+        expect(corp.readPackument('@acme/sdk-mcp')?.access).toBe(after);
+        expect(corp.readPackument('@acme/sdk')?.access).toBe('restricted');
+      },
+      testTimeoutMs,
+    );
+
+    it.each([false, true])(
+      'is left out before the SDK is published when its own level is one npm does not know (P-2; on the registry: %s)',
+      async (isOnRegistry) => {
+        await seedPrivateSdk(corp);
+        if (isOnRegistry) {
+          await seedPackage(corp, '@acme/sdk-mcp');
+        }
+        const versionsBefore = versionsOf(corp, '@acme/sdk-mcp');
+        const { exitCode, output } = await publish(
+          stage({
+            npmrc: corpNpmrc('registry'),
+            serverPublishConfig: { access: 'Restricted' },
+          }),
+        );
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, '@acme/sdk-mcp')).toEqual(versionsBefore);
+        const notice = output.indexOf("is 'Restricted', which npm does not know");
+        expect(notice).toBeGreaterThan(-1);
+        expect(notice).toBeLessThan(output.indexOf('+ @acme/sdk@1.1.0'));
       },
       testTimeoutMs,
     );

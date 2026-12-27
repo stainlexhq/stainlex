@@ -365,15 +365,15 @@ describe('the publish scripts of an SDK with an MCP server, run against stubs (F
       );
     });
 
-    it.each<[string, Readonly<Record<string, string>>, readonly string[], object]>([
-      ['its own package.json does', newServer, ['0.9.0'], { publishConfig: { access: 'public' } }],
-      ['npm has it', token, ['0.9.0'], {}],
-      ['the login is trusted publishing', oidcCredentials, ['0.9.0'], {}],
-    ])('is not named when %s', (_case, variables, publishedVersions, server) => {
-      const { run, calls } = publishBoth(variables, publishedVersions, { sdk: {}, server });
+    it.each<[string, Readonly<Record<string, string>>, object, string]>([
+      ['its own package.json does', newServer, { publishConfig: { access: 'public' } }, ''],
+      ['npm has it', token, {}, ' --no-access'],
+      ['npm has it, under trusted publishing', oidcCredentials, {}, ' --no-access'],
+    ])('is not named when %s', (_case, variables, server, option) => {
+      const { run, calls } = publishBoth(variables, ['0.9.0'], { sdk: {}, server });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(listPublishCalls(calls)[1]).toBe(serverCall);
+      expect(listPublishCalls(calls)[1]).toBe(`${serverCall}${option}`);
       expect(calls.some(isAccessQuestion)).toBe(false);
     });
 
@@ -592,7 +592,7 @@ describe('the publish scripts of an SDK with an MCP server, run against stubs (F
       calls.filter((call) => call.startsWith('oidc-npm publish')).map(withoutRegistry),
     ).toEqual([
       'oidc-npm publish . --tag latest',
-      'oidc-npm publish ./packages/mcp-server/publish --tag latest',
+      'oidc-npm publish ./packages/mcp-server/publish --tag latest --no-access',
     ]);
   });
 });

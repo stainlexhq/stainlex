@@ -162,6 +162,10 @@ const filters = {
     }
     return input?.error?.code === 'E404' ? 'new' : process.exit(0);
   },
+  '.error | [.code, .summary] | map(strings) | join(": ")': () =>
+    Array.isArray(input) || typeof input !== 'object'
+      ? process.exit(5)
+      : [input?.error?.code, input?.error?.summary].filter((part) => typeof part === 'string').join(': '),
   '.error.code == "E404"': () => (isObject ? input.error?.code === 'E404' : process.exit(5)),
 };
 const value = filters[filter]();
