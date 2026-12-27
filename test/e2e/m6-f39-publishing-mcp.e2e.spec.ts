@@ -243,7 +243,66 @@ describe('bin/publish-npm for an SDK with an MCP server, against two registries 
         expect(versionsOf(home, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
         expect(home.readPackument(serverName)).toBeUndefined();
         expect(output).toContain(`${serverName} is not published to npm`);
-        expect(output).toContain('once with a token');
+        expect(output).toContain('publishConfig.access');
+        expect(output).toContain('a token that may read it');
+      },
+      testTimeoutMs,
+    );
+
+    it.each([
+      ['@acme/sdk-mcp', 'restricted'],
+      ['@acme/sdk-mcp', 'public'],
+      ['acme-mcp', 'public'],
+    ])(
+      'publishes %s, which the registry does not show, under trusted publishing at its own level %s',
+      async (serverName, access) => {
+        await seedPrivateSdk(corp);
+        const releasePath = stage({
+          serverName,
+          npmrc: corpNpmrc('registry'),
+          serverPublishConfig: { access },
+        });
+        const { exitCode, output } = await publish(releasePath, oidcLogin);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, serverName)).toEqual(['1.1.0']);
+        expect(corp.sentLevels.at(-1)).toBe(access);
+        expect(output).toContain(`--access ${access}`);
+      },
+      testTimeoutMs,
+    );
+
+    it.each([
+      ['@acme/sdk-mcp', 'Restricted'],
+      ['acme-mcp', 'restricted'],
+    ])(
+      'leaves %s out under trusted publishing when its own level is %s, which npm would not take',
+      async (serverName, access) => {
+        await seedPrivateSdk(home);
+        const releasePath = stage({ serverName, serverPublishConfig: { access } });
+        const { exitCode, output } = await publish(releasePath, oidcLogin);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(home, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
+        expect(home.readPackument(serverName)).toBeUndefined();
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "ends with npm's own error when the registry refuses a server at its own level",
+      async () => {
+        await seedPrivateSdk(corp);
+        corp.failNext('PUT', '@acme/sdk-mcp', 404);
+        const releasePath = stage({
+          npmrc: corpNpmrc('registry'),
+          serverPublishConfig: { access: 'restricted' },
+        });
+        const { exitCode, output } = await publish(releasePath, oidcLogin);
+
+        expect(exitCode).toBe(1);
+        expect(output).toContain('E404');
+        expect(versionsOf(corp, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
       },
       testTimeoutMs,
     );

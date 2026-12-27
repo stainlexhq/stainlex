@@ -145,7 +145,8 @@ fi`,
  * - npm refuses a private package without a scope, so a server that would be one is left out.
  * - **The registry is asked once what it has of each package,** and `ask_last_version` alone reads the answer. Trusted
  *   publishing cannot create a package, and its login may not see a private one, so there a server that the registry does
- *   not show is left out. Without that, a token in an `.npmrc` would create it with no level checked.
+ *   not show is published only at the level its own `package.json` names, and is left out without one. Else a token in an
+ *   `.npmrc` would create it with no level checked.
  * - The options that name the registry are the script's own arguments, `$@`: bash 3.2 fails on an empty array under `-u`.
  */
 const serverPublishSteps = `
@@ -206,7 +207,11 @@ elif [[ "\${SERVER_REGISTRY%/}" != "\${SDK_REGISTRY%/}" ]]; then
 else
   SERVER_LAST_VERSION="$(ask_last_version "$SERVER_NAME" "$@")"
   if [[ "$SERVER_LAST_VERSION" == "new" && "$LOGIN" == "oidc" ]]; then
-    LEFT_OUT="the registry does not show it to this job, and trusted publishing cannot create a package. Publish it once with a token. If it is there already and private, give the .npmrc in the SDK's root a token that may read it"
+    # It may be there and private, which this login cannot see. Only the level its own package.json names is no guess.
+    SERVER_ACCESS="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
+    if [[ "$SERVER_ACCESS" != "public" && "$SERVER_ACCESS" != "restricted" ]]; then
+      LEFT_OUT="the registry does not show it to this job, so who may see it is not known. If it is on the registry, set publishConfig.access in $SERVER_SOURCE to public or restricted, or give the .npmrc in the SDK's root a token that may read it. If it is not, publish it once with a token: trusted publishing cannot create a package"
+    fi
   fi
 fi
 if [[ -z "$LEFT_OUT" ]]; then

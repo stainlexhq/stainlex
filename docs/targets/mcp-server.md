@@ -223,8 +223,8 @@ SDK. The folder above it is marked private. With `publish.npm` set, the `Publish
 - **The server is not published to npm,** and the log says why, when it would go to another registry, or be private with a
   name that has no scope. The SDK, the bundle and the Docker image still come out.
 - **Claim a server name without a scope on npm before you share the README:** `npx -y <name>` runs whatever package holds it.
-- **With trusted publishing, publish the server once by hand first.** Then allow `npm publish` in its trusted publisher,
-  and release within two days. A private server also needs a token that may read it in the SDK's root `.npmrc`.
+- **With trusted publishing, publish the server once by hand first.** The first publish needs a token. Then allow
+  `npm publish` in its trusted publisher, and release within two days. For a private server also set `publishConfig.access`.
 
 The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
 The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the
