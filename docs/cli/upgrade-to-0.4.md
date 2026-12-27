@@ -60,7 +60,7 @@ Up to 0.3, `targets.typescript.options.mcp_server` (or the same key under `targe
   written, and the build exits 1. That is also so for a config that ignored `Config/NotYetHonoured` and exited 0 before.
 - **A setting that only one part of the server needs leaves that part out,** with the warning `Unsupported/Skipped`, and the
   SDK is written. Of two methods with one `tool_name`, the server has the first. A `publish.docker` that is no image name
-  gives no Docker image. A credential without `read_env` gives no server, because nothing could fill it. The warning names
+  gives no Docker image, nor does one whose `release_environment` differs from that of `publish.npm` with a token. A credential without `read_env` gives no server, because nothing could fill it. The warning names
   the key to correct.
 - **The build checks the server.** The first time, it downloads npm packages into the stainlex cache. Where it cannot, as with
   `--offline` or a cache folder it may not write to, it prints a warning that the server was not checked, and the SDK is

@@ -223,14 +223,16 @@ hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) 
 
 - `publish-npm.yml` publishes the SDK, then the server. A second run publishes only what is missing. A second job attaches the MCPB bundle to the release; GitHub refuses that when the repository has immutable releases on, and the script says so.
 - **One version.** The release PR moves the server's `package.json`, `manifest.json` and, when there is one, both versions in `server.json`. The build then takes the SDK's version for the server and the bundle whatever those files say, so a release made by release-please alone is right too.
-- **Visibility (R85).** A new server package is never more visible than its SDK. `bin/publish-npm` asks npm who may see the SDK before it publishes anything, and stops when npm does not say. A `publishConfig` in `packages/mcp-server/package.json` decides instead when a user sets one.
+- **The registry (R94).** The server goes where the SDK goes. npm itself says where, in a dry run, so every `.npmrc` and `publishConfig` counts. The server is published from the SDK's root, where npm reads the root's `.npmrc`; that file, which can hold a token, is never copied to the folder that is packed.
+- **Visibility (R85, R94).** A new server gets the level its SDK has or will get: from the SDK's `publishConfig` or the npm config, else public for a new SDK, else what the registry answers. When it answers nothing, the release stops before it publishes anything. A user's own level for the server wins, and a server the registry has keeps its level.
+- **Left out (R94).** When the two registries differ, or the server would be private and has no scope, the script says so first, publishes the SDK and exits 0.
 - **The release doctor** checks both npm packages, and names the folder, the permission and the two days of a new trusted publisher.
 
 **The Docker image** (`mcp_server.publish.docker`).
 
 - `docker-mcp.yml` logs in with the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN`, for any registry, and the doctor checks both. The image follows `codeflow.publish_packages` and `codeflow.release_environment`, as npm does.
 - `bin/docker-tags` gives a stable version `1.2.3`, `1.2`, `1` and `latest`, each only when no newer version has it, and a prerelease its version and its channel. When the registry's answer is not a list of tags, the job fails rather than guess.
-- An image name that no registry takes (capitals, a tag, a registry in front) is found when the SDK is built: a Warning names the key, and only the Docker files are left out (R93).
+- An image name that no registry takes (capitals, a tag, a registry in front) is found when the SDK is built: a Warning names the key, and only the Docker files are left out (R93). So is a `release_environment` that differs from npm's when npm uses a token, because the release doctor runs in one environment (R94).
 - The bundle and the image hold the versions the SDK's lockfile chose (`scripts/lock-installed.cjs`).
 
 ### Moving the base images
