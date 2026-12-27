@@ -14,6 +14,22 @@ export const npmTokenVariable = 'NPM_TOKEN';
  */
 export const publishNpmVersion = '11.6.2';
 
+/** The steps of `bin/publish-npm` that choose how to log in to npm, and keep the choice in `LOGIN`. */
+const npmLoginSteps = `# A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
+# needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
+# is never printed, and the npm config holds a reference that npm expands, never the token itself.
+set +x
+LOGIN="token"
+if [[ -n "\${${npmTokenVariable}:-}" ]]; then
+  npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
+elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+  echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
+  exit 1
+else
+  LOGIN="oidc"
+fi
+set -x`;
+
 /**
  * Builds the text of `bin/publish-npm`.
  *
@@ -30,6 +46,14 @@ export const publishNpmVersion = '11.6.2';
  * - a version already on the registry is not published again (`npm view <name>@<version>`), so a
  *   re-run succeeds (F39 "idempotent publishing"; §5.4 observes no such check);
  * - that npm publishes for every package manager, where `hy-ts` runs `pnpm publish --npm-path`;
+ * - a new package is published publicly, because npm publishes one with a scope privately unless told otherwise
+ *   (https://docs.npmjs.com/creating-and-publishing-scoped-public-packages, read 2026-12-26). Only the registry's E404
+ *   says that a package is new, and only a token can create one: trusted publishing needs a package that exists (F39,
+ *   "Per registry"). No other publish names a level, since a level named for an existing package changes who may see it
+ *   (https://docs.npmjs.com/cli/v11/using-npm/config, read 2026-12-26). A level the user set in an
+ *   npm config stands. Beside a `publishConfig` none is named either: `npm publish` obeys it and `npm view` does not, so
+ *   the two may ask different registries;
+ * - a `package.json` without a `repository` gets the publishing one, for this publish only;
  * - the token is never printed or written to disk: tracing is off while it is handled, and the npm
  *   config holds the literal reference `${NPM_TOKEN}`, which npm expands when it reads the file.
  *   `hy-ts :3-6` traces the block under `set -eux` and writes the token itself;
@@ -40,17 +64,13 @@ export function buildNpmPublishScript(buildCommand: string): string {
 
 set -euxo pipefail
 
-# A token publishes when ${npmTokenVariable} is set. Without one, npm trusted publishing (OIDC)
-# needs a GitHub Actions job with the id-token: write permission. Tracing is off here, so the token
-# is never printed, and the npm config holds a reference that npm expands, never the token itself.
-set +x
-if [[ -n "\${${npmTokenVariable}:-}" ]]; then
-  npm config set '//registry.npmjs.org/:_authToken' '\${${npmTokenVariable}}'
-elif [[ -z "\${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-  echo "ERROR: set ${npmTokenVariable}, or run in a GitHub Actions job with the id-token: write permission"
-  exit 1
+${npmLoginSteps}
+
+# Trusted publishing refuses a package whose \`repository\` is not the one that publishes it, so a package.json without
+# one gets this repository's.
+if [[ -n "\${GITHUB_REPOSITORY:-}" && "$(jq -r '.repository' ./package.json)" == "null" ]]; then
+  npm pkg set repository.type=git "repository.url=git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
 fi
-set -x
 
 ${buildCommand}
 
@@ -64,10 +84,13 @@ if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version 2>/dev/null || true)" == "$VE
   exit 0
 fi
 
-# The last published version. A package never published answers with an E404 error object.
-NPM_INFO="$(npm view "$PACKAGE_NAME" version --json 2>/dev/null || true)"
+# The last published version, by the latest tag whatever tag the npm config names. A package never published answers with
+# an E404 error object; an empty answer is not one.
+IS_NEW="false"
+NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest 2>/dev/null || true)"
 if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
   LAST_VERSION=""
+  IS_NEW="true"
 elif echo "$NPM_INFO" | jq -e '.error' > /dev/null 2>&1; then
   echo "ERROR: npm view returned an error:"
   echo "$NPM_INFO"
@@ -86,8 +109,18 @@ if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
   fi
 fi
 
+# npm publishes a new package with a scope privately unless told otherwise, so a new one is published publicly. A
+# package.json with a publishConfig decides for itself: set its access there. No level is named for a package npm has,
+# because that would change who may see it. Trusted publishing cannot create a package, so there an E404 is one that npm
+# does not show.
+ACCESS=""
+if [[ "$IS_NEW" == "true" && "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./package.json)" == "null" &&
+  "$(npm config get access)" == "null" ]]; then
+  ACCESS="public"
+fi
+
 # Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
 npm install --prefix ../oidc/ npm@${publishNpmVersion}
-"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG"
+"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG" \${ACCESS:+--access "$ACCESS"}
 `;
 }

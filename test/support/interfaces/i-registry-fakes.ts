@@ -76,10 +76,14 @@ export interface IFakeNpmPackument {
   readonly name: string;
   readonly versions: Readonly<Record<string, IFakeNpmVersion>>;
   readonly 'dist-tags': Readonly<Record<string, string>>;
+  /** Who may see the package. In a publish body it is the level npm was told, or `null` for none. */
+  readonly access?: string | null;
 }
 
 /** The fake npm registry. */
 export interface IFakeNpmRegistry extends IFakeRegistry {
+  /** The access level each publish named, refused ones included, in arrival order; `null` for none. */
+  readonly sentLevels: ReadonlyArray<string | null>;
   /**
    * Reads what the registry holds for a package.
    *
@@ -87,6 +91,13 @@ export interface IFakeNpmRegistry extends IFakeRegistry {
    * @returns its packument, or `undefined` when nothing was published under that name.
    */
   readPackument(name: string): IFakeNpmPackument | undefined;
+
+  /**
+   * Makes a published package private, as `npm access set status=private` does.
+   *
+   * @param name - the package name, scope included.
+   */
+  restrictPackage(name: string): void;
 }
 
 /** One file uploaded to the fake PyPI index. */
