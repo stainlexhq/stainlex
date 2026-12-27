@@ -1,3 +1,7 @@
+import { readdirSync } from 'node:fs';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import {
   CredentialRole,
   type IMcpServerModel,
@@ -66,6 +70,21 @@ describe('McpWorkerFilesService (F31, D196, D197, M9 task 759)', () => {
     const worker = await writeWorker(withServer(model, { isCloudflareWorkerGenerated: false }));
 
     expect([...worker.keys()]).toEqual([]);
+  });
+
+  it('writes a .gitignore, and has no template that npm would leave out of a published stainlex', async () => {
+    const worker = await writeWorker(withServer(model));
+    const templates = readdirSync(fileURLToPath(new URL('../../runtime', import.meta.url)), {
+      recursive: true,
+      encoding: 'utf8',
+    });
+
+    expect(worker.get('.gitignore')?.split('\n')).toEqual(
+      expect.arrayContaining(['.dev.vars*', '.wrangler', 'node_modules']),
+    );
+    expect(
+      templates.filter((path) => ['.gitignore', '.npmignore', '.npmrc'].includes(basename(path))),
+    ).toEqual([]);
   });
 
   it('writes a Worker that names no account, and says where the id of the storage goes', async () => {

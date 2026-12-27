@@ -3,6 +3,7 @@ import type { IOutputFile } from '@stainlex/writer-kit';
 import { mcpWorkerTemplates } from '../constants/mcp-server-templates.constant.js';
 import {
   mcpWorkerCompilerOptions,
+  mcpWorkerGitignore,
   mcpWorkerKvIdPlaceholder,
   mcpWorkerPackage,
   mcpWorkerRuntime,
@@ -58,6 +59,7 @@ export class McpWorkerFilesService implements IMcpServerFileBuilder {
     };
     const tsconfig = { include: ['src'], compilerOptions: mcpWorkerCompilerOptions };
     const files = [
+      { path: '.gitignore', content: mcpWorkerGitignore },
       { path: 'package.json', content: toJson({ name, ...mcpWorkerPackage }) },
       { path: 'tsconfig.json', content: toJson(tsconfig) },
       { path: 'wrangler.jsonc', content: toJson(wrangler) },

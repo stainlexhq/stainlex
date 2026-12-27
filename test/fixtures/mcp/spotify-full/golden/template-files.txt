@@ -1,5 +1,4 @@
 8ce61dd9b926a6f98992c5b80b3f981a1b68153f1fcf746ee9c33f814e455571  packages/mcp-server/build
-58bec531ce9e8123612a655f34afb51698cb36427d13647520ef047d316b3fe3  packages/mcp-server/cloudflare-worker/.gitignore
 7b4c5a9432fceecffd0d69f885e28f007fa8072415e494b3b44624e904b054f3  packages/mcp-server/cloudflare-worker/src/api-authorization.ts
 510bcf7171f034a38eff2fe6963d7c4d5ace79ad9157ef1fb4cba0eecf4a421d  packages/mcp-server/cloudflare-worker/src/app.ts
 fc5b5529a20ebea94c76bf8dad31e77d246178c6145e8dfd0f028f6f49b3b913  packages/mcp-server/cloudflare-worker/src/input-validator.ts

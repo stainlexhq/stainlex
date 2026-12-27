@@ -21,6 +21,12 @@ export const mcpWorkerRuntime = {
   rules: [{ type: 'Text', globs: ['**/*.md'], fallthrough: true }],
 };
 
+/**
+ * The Worker's `.gitignore`: installed packages, what `wrangler` leaves and the files it reads local secrets from. Written from
+ * here and not a template, because npm leaves every `.gitignore` out of the packages it publishes, stainlex's own too.
+ */
+export const mcpWorkerGitignore = '.dev.vars*\n.env*\n.wrangler\nnode_modules\n';
+
 /** The compiler options of the Worker, which checks the server's shared sources as well as its own. */
 export const mcpWorkerCompilerOptions = {
   target: 'es2022',
