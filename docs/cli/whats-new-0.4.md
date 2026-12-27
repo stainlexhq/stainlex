@@ -121,7 +121,7 @@ Every step, CI included, is in [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
   each target refuses.
 - **The MCP server needs the TypeScript SDK,** and the CLI needs the Go SDK.
 - **The MCP server's Worker** speaks Streamable HTTP only, so a client that knows just the older SSE transport cannot
-  connect. It has not been tried with every assistant.
+  connect. It was tried, deployed, with Claude Code, and not yet with other assistants.
 - **The CLI** has no flags for retries, timeouts or extra headers. Its release steps were tested on local repositories, not on
   GitHub. `stainlex adopt` cannot take over an existing CLI.
 - **The docs site** does not show the commands of the CLI, webhook events or several versions of an API.

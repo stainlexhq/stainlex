@@ -155,7 +155,8 @@ The rulings R74 to R93 that touch the server. The suites are in `test/e2e/` and 
 | Tasks 757, 758, 760, 761 and 764 on Linux | They came after the Linux run | The final run |
 | A real publish to npm, a pushed Docker image, an arm64 image | Only stand-ins were used | The first release |
 | Linux compared with Windows | Nothing does it by itself | `tools/compare-determinism.mjs` on CI's list and a Windows one |
-| macOS; a deployed Worker; a real OAuth provider; a real browser | No test has run there | nobody yet |
+| A deployed Worker with claude.ai, VS Code and Cursor | On 2026-12-27 a Worker of `petstore-v3` was deployed to Cloudflare and tried by hand. Claude Code 2.1.337 signed in through a real browser, and an agent used `search_docs` and a method's tool; with `?operation=read` it had no tool that writes. A client that registers itself: refused and allowed consent, `/mcp` and `/sse`, the filters, renewal and revocation. It found two faults, both fixed: the advice after an empty credential, and a build that refused the files `wrangler` leaves | The maintainer, in those apps |
+| macOS; a real OAuth provider | No test has run there | nobody yet |
 | `build` does not check the Worker's own package | Only `mcp-worker.e2e` compiles it | accepted, and said in F31 |
 
 **Not confirmed against Stainless.** The design's appendix lists these; none has new evidence:
