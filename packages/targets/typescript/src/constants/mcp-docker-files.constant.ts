@@ -62,9 +62,8 @@ export function buildMcpDockerfile(
   return `# The MCP server as a Docker image. Build it from the root of the repository:
 #   docker build --file ${mcpDockerfilePath} --tag mcp-server .
 #
-# \`docker run --interactive\` serves one client over stdio. \`--transport=http\` after the image's name serves HTTP on port
-# 3000. The server then listens on every address of the container, so publish the port to this machine alone,
-# \`--publish 127.0.0.1:3000:3000\`, unless a proxy with TLS stands in front of it.
+# The README.md beside this file says how to run it. A server that answers over HTTP listens on every address of the
+# container, so publish its port to this machine alone, \`--publish 127.0.0.1:3000:3000\`, unless a proxy with TLS stands in front of it.
 
 # This stage makes JavaScript, which is the same for every kind of processor, so it runs on the builder's own.
 FROM --platform=$BUILDPLATFORM ${dockerBaseImages.node} AS build

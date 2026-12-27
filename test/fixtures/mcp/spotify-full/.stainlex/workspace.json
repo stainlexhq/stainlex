@@ -1,0 +1,9 @@
+{
+  "openapi_spec": "../../../openapi/spotify/openapi.yml",
+  "stainless_config": "../stainlex.yml",
+  "targets": {
+    "typescript": {
+      "output_path": "../out/typescript"
+    }
+  }
+}

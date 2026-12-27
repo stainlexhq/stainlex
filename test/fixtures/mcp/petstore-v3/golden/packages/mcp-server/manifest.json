@@ -1,0 +1,50 @@
+{
+  "manifest_version": "0.3",
+  "name": "petstore_api",
+  "version": "0.1.0-alpha.1",
+  "description": "The MCP server for the Petstore API",
+  "author": {
+    "name": "Petstore"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
+      "env": {
+        "PETSTORE_API_KEY": "${user_config.PETSTORE_API_KEY}",
+        "PETSTORE_OAUTH_TOKEN": "${user_config.PETSTORE_OAUTH_TOKEN}",
+        "DENO_PATH": "${user_config.DENO_PATH}"
+      }
+    }
+  },
+  "user_config": {
+    "PETSTORE_API_KEY": {
+      "type": "string",
+      "title": "api_key",
+      "description": "api_key",
+      "required": false,
+      "default": "",
+      "sensitive": true
+    },
+    "PETSTORE_OAUTH_TOKEN": {
+      "type": "string",
+      "title": "petstore_auth_value",
+      "description": "petstore_auth_value",
+      "required": false,
+      "default": "",
+      "sensitive": true
+    },
+    "DENO_PATH": {
+      "type": "file",
+      "title": "Deno path",
+      "description": "The Deno program that runs the code tool. Leave it empty to use the one this computer finds on its PATH.",
+      "required": false,
+      "default": "",
+      "sensitive": false
+    }
+  }
+}

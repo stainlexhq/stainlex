@@ -927,7 +927,9 @@ describe('the determinism fixture list', () => {
   it('lists a TypeScript, a Python, a Go, a CLI and the init fixture in a fixed order', () => {
     const names = fixtures.map(({ name }) => name);
 
-    expect(names.filter((name) => !/^(?:conformance|postman|docs|openapi)\//.test(name))).toEqual([
+    expect(
+      names.filter((name) => !/^(?:conformance|postman|docs|openapi|mcp)\//.test(name)),
+    ).toEqual([
       'acme/m0',
       'acme/m1',
       'readme',

@@ -94,7 +94,7 @@ export class McpReadmeService implements IMcpServerFileBuilder {
       [McpReadmeSectionKind.remote]: () => this.buildRemote(request),
       [McpReadmeSectionKind.docker]: () =>
         buildDockerReadmeSection(
-          request.mcpServer.docker,
+          request.mcpServer,
           this.mcpNamingService.listSettings(request.model.client),
         ),
       [McpReadmeSectionKind.cloudflareWorker]: () =>

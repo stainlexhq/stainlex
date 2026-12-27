@@ -16,6 +16,7 @@ import {
   testTimeoutMs,
 } from './e2e-support.js';
 import { isMcpInstallSkipped } from './mcp-server-support.js';
+import { mcpFixtures } from '../support/determinism-fixtures.mts';
 import { replaceOnce } from '../support/replace-once.mts';
 
 /**
@@ -89,6 +90,25 @@ describe.skipIf(isMcpInstallSkipped)(
       expect(readdirSync(serverPath)).not.toContain('dist');
       expect(readdirSync(serverPath)).not.toContain('node_modules');
     });
+
+    it.each([...mcpFixtures])(
+      'compiles the server of the %s fixture and starts it',
+      async (name, specName) => {
+        const directory = join(scratchRoot, 'mcp', name);
+        copyFixture(join(repositoryRoot, 'test/fixtures/mcp', name), directory);
+        const specDirectory = join('openapi', specName);
+        copyFixture(
+          join(repositoryRoot, 'test/fixtures', specDirectory),
+          join(scratchRoot, specDirectory),
+        );
+
+        const run = await build(directory, '--target', 'typescript');
+
+        expect(listCheckFindings(run)).toEqual([]);
+        expect(run.result.writtenTargets).toMatchObject([{ target: 'typescript' }]);
+        expect(run.outcome.exitCode).toBe(0);
+      },
+    );
 
     it('writes the SDK when the cache folder cannot be created, and says so in the summary (R93)', async () => {
       const directory = stageFixture('no-cache', ', options: { mcp_server: true }');

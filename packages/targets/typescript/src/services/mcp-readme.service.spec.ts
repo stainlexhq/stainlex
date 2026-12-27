@@ -204,7 +204,7 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     const [, section = ''] = file?.content.split('## Docker\n') ?? [];
     const commands = section.split('\n').filter((line) => line.startsWith('docker run'));
     expect(section.indexOf('`:alpha`')).toBeGreaterThan(-1);
-    expect(section.indexOf('`:alpha`')).toBeLessThan(section.indexOf('docker run'));
+    expect(section.indexOf('`:alpha`')).toBeLessThan(section.indexOf('docker run --rm'));
 
     expect(commands).toEqual([
       expect.stringMatching(
@@ -215,6 +215,34 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
       ),
     ]);
     expect(section).toContain('Publish the port to this machine alone');
+  });
+
+  it('gives a Docker command over HTTP only when the server starts with it', async () => {
+    const listCommands = async (options: Partial<typeof defaultMcpServer>): Promise<string[]> => {
+      const [file] = await readmeService.buildFiles({
+        ...buildMcpFileRequest(model),
+        mcpServer: {
+          ...defaultMcpServer,
+          docker: { imageName: 'acme/mcp', registry: 'ghcr.io', releaseEnvironment: null },
+          ...options,
+        },
+      });
+      return (file?.content ?? '').split('\n').filter((line) => line.startsWith('docker run'));
+    };
+
+    // Its users sign in through the Worker, and the server refuses `--transport=http`.
+    const flow = await listCommands({
+      oauthAuthorizationFlow: { tokenUrl: null, authorizationUrl: null, scopes: [] },
+    });
+    expect(flow).toEqual([expect.stringContaining('--interactive')]);
+    // It does not start over HTTP without `--public-url`.
+    const signedIn = await listCommands({
+      oauthResourceMetadata: { authorizationServers: ['https://a.example'], scopesSupported: null },
+    });
+    expect(signedIn).toEqual([
+      expect.stringContaining('--interactive'),
+      expect.stringMatching(/ --transport=http --public-url=https:\/\/mcp\.example\.com$/u),
+    ]);
   });
 
   it('writes nothing without a Docker image, for the Worker slot, and for a tool that is off', async () => {

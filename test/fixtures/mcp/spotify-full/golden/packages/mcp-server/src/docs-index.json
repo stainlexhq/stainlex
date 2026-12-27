@@ -1,0 +1,218 @@
+[
+  {
+    "name": "retrieve",
+    "endpoint": "/albums/{id}",
+    "httpMethod": "get",
+    "summary": "Get Album\n",
+    "description": "Get Spotify catalog information for a single album.\n",
+    "stainlessPath": "(resource) albums > (method) retrieve",
+    "qualified": "client.albums.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.albums.retrieve",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.albums.retrieve('4aawyAB9vmqN3uQ7FjRGTy');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/albums/4aawyAB9vmqN3uQ7FjRGTy' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/albums",
+    "httpMethod": "get",
+    "summary": "Get Several Albums\n",
+    "description": "Get Spotify catalog information for multiple albums identified by their Spotify IDs.\n",
+    "stainlessPath": "(resource) albums > (method) list",
+    "qualified": "client.albums.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.albums.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.albums.list({ ids: '382ObEPsp2rxGrnsizN5TX,1A2GTWGtFfWp7KSQTwWOyo,2noRn2Aes5aoNVsU6iWThc' });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/albums?ids=382ObEPsp2rxGrnsizN5TX%2C1A2GTWGtFfWp7KSQTwWOyo%2C2noRn2Aes5aoNVsU6iWThc' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/albums/{id}/tracks",
+    "httpMethod": "get",
+    "summary": "Get Album Tracks\n",
+    "description": "Get Spotify catalog information about an album’s tracks.\nOptional parameters can be used to limit the number of tracks returned.\n",
+    "stainlessPath": "(resource) albums.tracks > (method) list",
+    "qualified": "client.albums.tracks.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.albums.tracks.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nfor await (const item of client.albums.tracks.list('4aawyAB9vmqN3uQ7FjRGTy')) {\n  console.log(item);\n}"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/albums/4aawyAB9vmqN3uQ7FjRGTy/tracks' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/artists/{id}",
+    "httpMethod": "get",
+    "summary": "Get Artist\n",
+    "description": "Get Spotify catalog information for a single artist identified by their unique Spotify ID.\n",
+    "stainlessPath": "(resource) artists > (method) retrieve",
+    "qualified": "client.artists.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.artists.retrieve",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.artists.retrieve('0TnOYISbd1XYRBk9myaseg');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/artists/0TnOYISbd1XYRBk9myaseg' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/artists",
+    "httpMethod": "get",
+    "summary": "Get Several Artists\n",
+    "description": "Get Spotify catalog information for several artists based on their Spotify IDs.\n",
+    "stainlessPath": "(resource) artists > (method) list",
+    "qualified": "client.artists.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.artists.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.artists.list({ ids: '2CIMQHirSU0MQqyYHq0eOx,57dN52uHvrHOxijzpIgu3E,1vCWHaC5f2uS3yhpwWbIA6' });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/artists?ids=2CIMQHirSU0MQqyYHq0eOx%2C57dN52uHvrHOxijzpIgu3E%2C1vCWHaC5f2uS3yhpwWbIA6' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/artists/{id}/albums",
+    "httpMethod": "get",
+    "summary": "Get Artist's Albums\n",
+    "description": "Get Spotify catalog information about an artist's albums.\n",
+    "stainlessPath": "(resource) artists.albums > (method) list",
+    "qualified": "client.artists.albums.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.artists.albums.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nfor await (const item of client.artists.albums.list('0TnOYISbd1XYRBk9myaseg')) {\n  console.log(item);\n}"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/artists/0TnOYISbd1XYRBk9myaseg/albums' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/tracks/{id}",
+    "httpMethod": "get",
+    "summary": "Get Track\n",
+    "description": "Get Spotify catalog information for a single track identified by its\nunique Spotify ID.\n",
+    "stainlessPath": "(resource) tracks > (method) retrieve",
+    "qualified": "client.tracks.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.tracks.retrieve",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.tracks.retrieve('11dFghVXANMlKmJXsNCbNl');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/tracks/11dFghVXANMlKmJXsNCbNl' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/tracks",
+    "httpMethod": "get",
+    "summary": "Get Several Tracks\n",
+    "description": "Get Spotify catalog information for multiple tracks based on their Spotify IDs.\n",
+    "stainlessPath": "(resource) tracks > (method) list",
+    "qualified": "client.tracks.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.tracks.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.tracks.list({ ids: '7ouMYWpwJ422jRcDASZB7P,4VqPOruhp5EdPBeR92t6lQ,2takcwOaAZWiXQijPHIx7B' });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/tracks?ids=7ouMYWpwJ422jRcDASZB7P%2C4VqPOruhp5EdPBeR92t6lQ%2C2takcwOaAZWiXQijPHIx7B' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/shows/{id}",
+    "httpMethod": "get",
+    "summary": "Get Show\n",
+    "description": "Get Spotify catalog information for a single show identified by its\nunique Spotify ID.\n",
+    "stainlessPath": "(resource) shows > (method) retrieve",
+    "qualified": "client.shows.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.shows.retrieve",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.shows.retrieve('38bS44xjbVVZ3No3ByF1dJ');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/shows/38bS44xjbVVZ3No3ByF1dJ' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "query",
+    "endpoint": "/search",
+    "httpMethod": "get",
+    "summary": "Search for Item\n",
+    "description": "Get Spotify catalog information about albums, artists, playlists, tracks, shows, episodes or audiobooks\nthat match a keyword string. Audiobooks are only available within the US, UK, Canada, Ireland, New Zealand and Australia markets.\n",
+    "stainlessPath": "(resource) search > (method) query",
+    "qualified": "client.search.query",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.search.query",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.search.query({ q: 'remaster%20track:Doxy%20artist:Miles%20Davis', type: ['album'] });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/search?q=remaster%2520track%3ADoxy%2520artist%3AMiles%2520Davis&type=album' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/me",
+    "httpMethod": "get",
+    "summary": "Get Current User's Profile\n",
+    "description": "Get detailed profile information about the current user (including the\ncurrent user's username).\n",
+    "stainlessPath": "(resource) me > (method) retrieve",
+    "qualified": "client.me.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.me.retrieve",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nconst response = await client.me.retrieve();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/me' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "list",
+    "endpoint": "/me/top/artists",
+    "httpMethod": "get",
+    "summary": "Get User's Top Artists\n",
+    "description": "Get the current user's top artists based on calculated affinity.\n",
+    "stainlessPath": "(resource) me.top_artists > (method) list",
+    "qualified": "client.me.topArtists.list",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.me.topArtists.list",
+        "example": "import Spotify from 'spotify';\n\nconst client = new Spotify();\n\nfor await (const item of client.me.topArtists.list()) {\n  console.log(item);\n}"
+      },
+      "http": {
+        "example": "curl 'https://api.spotify.com/v1/me/top/artists' \\\n    -H 'Authorization: Bearer '\"$SPOTIFY_ACCESS_TOKEN\""
+      }
+    }
+  }
+]

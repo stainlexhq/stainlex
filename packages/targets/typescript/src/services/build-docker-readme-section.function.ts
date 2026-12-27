@@ -1,5 +1,6 @@
-import type { IMcpDockerPublishingModel } from '@stainlex/sdk-model';
+import type { IMcpServerModel } from '@stainlex/sdk-model';
 
+import { examplePublicUrlOption } from '../constants/mcp-readme-sections.constant.js';
 import type { IMcpServerSetting } from '../interfaces/i-mcp-server-setting.js';
 import { toCodeBlock } from './to-markdown-text.function.js';
 import { toShellWord } from './to-shell-word.function.js';
@@ -10,18 +11,19 @@ const portStatement =
 
 /** What the README says of the image's tag: Docker asks for `latest`, which only a stable version gets. */
 const channelStatement =
-  'The server is also a Docker image. The commands below run its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.';
+  'The server is also a Docker image. `docker run` takes its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.';
 
 /**
  * Writes the MCP package README's section on its Docker image (F31, M9 task 758).
  *
- * @param docker - the image, or `null` when the config publishes none.
+ * @param mcpServer - the server's options. A server whose users sign in through its Worker does not start over HTTP, so it
+ *   gets no such command; one that describes where to sign in gets the `--public-url` it needs to start.
  * @param settings - what the server is asked for; `docker run` takes each from the environment it is started in, so no
  *   value is in the command.
- * @returns the section's Markdown, or `null` without an image.
+ * @returns the section's Markdown, or `null` when the config publishes no image.
  */
 export function buildDockerReadmeSection(
-  docker: IMcpDockerPublishingModel | null,
+  { docker, oauthAuthorizationFlow, oauthResourceMetadata }: IMcpServerModel,
   settings: readonly IMcpServerSetting[],
 ): string | null {
   const imageName = docker?.imageName ?? null;
@@ -39,9 +41,19 @@ export function buildDockerReadmeSection(
     channelStatement,
     'For a client that starts the server itself, over stdio:',
     toCommand(['--interactive'], []),
-    'For clients that reach it over HTTP:',
-    toCommand(['--publish 127.0.0.1:3000:3000'], ['--transport=http']),
-    portStatement,
+    ...(oauthAuthorizationFlow === null
+      ? [
+          'For clients that reach it over HTTP:',
+          toCommand(
+            ['--publish 127.0.0.1:3000:3000'],
+            [
+              '--transport=http',
+              ...(oauthResourceMetadata === null ? [] : [examplePublicUrlOption]),
+            ],
+          ),
+          portStatement,
+        ]
+      : []),
     ...(settings.length === 0
       ? []
       : ['Set the variables first: `--env` with a name alone passes on the value they have.']),
