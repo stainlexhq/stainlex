@@ -3,9 +3,7 @@
     "repository": "zylon-ai/private-gpt",
     "commit": "a140cf5cc7f1dd70fcf3378c9033d00d2e2205e5",
     "cacheDirectory": "private-gpt-fern-a140cf5c-source",
-    "include": [
-      "^fern/[^/]+[.](yml|json)$"
-    ],
+    "include": ["^fern/[^/]+[.](yml|json)$"],
     "files": [
       {
         "path": "fern/docs.yml",
