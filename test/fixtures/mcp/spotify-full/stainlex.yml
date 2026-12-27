@@ -1,5 +1,5 @@
 # MCP fixture (M9 task 764): ../spotify with everything an MCP server can add: the Cloudflare Worker, which signs users in with
-# Spotify, the Docker image, and the OAuth metadata over HTTP.
+# Spotify, the Docker image, and the OAuth metadata, which its own server never serves: with that sign-in it runs over stdio alone.
 organization:
   name: spotify
 edition: 2026-05-06

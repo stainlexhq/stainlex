@@ -83,25 +83,77 @@ export function withoutMcpServer(inputs: ITargetBuildInputs): ITargetBuildInputs
   };
 }
 
-/**
- * Lists the lines of one text that another does not have, a repeated line as often as it is missing.
- *
- * @param text - the text whose lines are listed.
- * @param other - the text they are looked up in.
- */
-function listLinesMissingFrom(text: string, other: string): string[] {
-  const left = other.split('\n');
-  return text.split('\n').filter((line) => {
-    const index = left.indexOf(line);
-    if (index !== -1) {
-      left.splice(index, 1);
-    }
-    return index === -1;
-  });
+/** One line of two compared texts: in both (` `), only in the old one (`-`) or only in the new one (`+`). */
+interface IComparedLine {
+  readonly mark: ' ' | '-' | '+';
+  readonly line: string;
 }
 
 /**
- * Describes what changed in a file: the lines that went, then the lines that came.
+ * Counts the lines that two texts share in order, from every pair of positions to their ends.
+ *
+ * @param oldLines - the lines of one text.
+ * @param newLines - the lines of the other.
+ * @returns the count by a line's index in each; 0 past the end.
+ */
+function countSharedLines(
+  oldLines: readonly string[],
+  newLines: readonly string[],
+): (oldIndex: number, newIndex: number) => number {
+  const counts = new Map<string, number>();
+  const read = (oldIndex: number, newIndex: number): number =>
+    counts.get(`${oldIndex}:${newIndex}`) ?? 0;
+  for (const oldIndex of [...oldLines.keys()].reverse()) {
+    for (const newIndex of [...newLines.keys()].reverse()) {
+      const count =
+        oldLines[oldIndex] === newLines[newIndex]
+          ? read(oldIndex + 1, newIndex + 1) + 1
+          : Math.max(read(oldIndex + 1, newIndex), read(oldIndex, newIndex + 1));
+      counts.set(`${oldIndex}:${newIndex}`, count);
+    }
+  }
+  return read;
+}
+
+/** Chooses what becomes of the next old and the next new line; a text that has ended has no line. */
+function chooseMark(
+  oldLine: string | undefined,
+  newLine: string | undefined,
+  isRemovalBetter: boolean,
+): IComparedLine['mark'] {
+  if (oldLine === undefined) {
+    return '+';
+  }
+  if (oldLine === newLine) {
+    return ' ';
+  }
+  return isRemovalBetter ? '-' : '+';
+}
+
+/** Compares two texts line by line, in order. */
+function compareLines(before: string, after: string): readonly IComparedLine[] {
+  const oldLines = before.split('\n');
+  const newLines = after.split('\n');
+  const readShared = countSharedLines(oldLines, newLines);
+  const compared: IComparedLine[] = [];
+  let oldIndex = 0;
+  let newIndex = 0;
+  while (oldIndex < oldLines.length || newIndex < newLines.length) {
+    const oldLine = oldLines[oldIndex];
+    const newLine = newLines[newIndex];
+    const isRemovalBetter =
+      readShared(oldIndex + 1, newIndex) >= readShared(oldIndex, newIndex + 1);
+    const mark = chooseMark(oldLine, newLine, isRemovalBetter);
+    compared.push({ mark, line: (mark === '+' ? newLine : oldLine) ?? '' });
+    oldIndex += mark === '+' ? 0 : 1;
+    newIndex += mark === '-' ? 0 : 1;
+  }
+  return compared;
+}
+
+/**
+ * Describes what changed in a file: the lines that went and came, in order, each group under the last kept line before it
+ * that is not blank. So a line that only moved is a change too.
  *
  * @param path - the file's path in the SDK.
  * @param before - its text without the MCP server; empty when the file is new.
@@ -109,10 +161,17 @@ function listLinesMissingFrom(text: string, other: string): string[] {
  * @returns the path and the lines, with LF line ends.
  */
 export function describeFileChange(path: string, before: string, after: string): string {
-  return [
-    `=== ${path}`,
-    ...listLinesMissingFrom(before, after).map((line) => `- ${line}`),
-    ...listLinesMissingFrom(after, before).map((line) => `+ ${line}`),
-    '',
-  ].join('\n');
+  const description = [`=== ${path}`];
+  let place = '@ at the start';
+  let isInGroup = false;
+  for (const { mark, line } of compareLines(before, after)) {
+    if (mark === ' ') {
+      place = line.trim() === '' ? place : `@ after: ${line}`;
+      isInGroup = false;
+      continue;
+    }
+    description.push(...(isInGroup ? [] : [place]), `${mark} ${line}`);
+    isInGroup = true;
+  }
+  return `${description.join('\n')}\n`;
 }

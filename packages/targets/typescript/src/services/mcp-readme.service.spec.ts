@@ -204,7 +204,7 @@ describe('McpReadmeService (F31, D197, M9 task 755)', () => {
     const [, section = ''] = file?.content.split('## Docker\n') ?? [];
     const commands = section.split('\n').filter((line) => line.startsWith('docker run'));
     expect(section.indexOf('`:alpha`')).toBeGreaterThan(-1);
-    expect(section.indexOf('`:alpha`')).toBeLessThan(section.indexOf('docker run'));
+    expect(section.indexOf('`:alpha`')).toBeLessThan(section.indexOf('docker run --rm'));
 
     expect(commands).toEqual([
       expect.stringMatching(

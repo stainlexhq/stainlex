@@ -17,7 +17,7 @@ design, which are on the planning branch `docs/p3-plans-v2`. There is no version
 
 **The runs:**
 - **Linux:** CI run 52027289501 on `11ce96dcf`, 2026-12-26, green 18 of 18. "Rest" is its job `E2E rest`, with every MCP
-  end-to-end suite there was. It has no task after 740 and 765: not 757, 758, 760, 761 or 764.
+  end-to-end suite there was. It does not have tasks 757, 758, 760, 761 and 764.
 - **The final run,** on the integration tip with all of M9: **to be filled in** (run, commit, date, result).
 - **Windows 11:** this branch, `m9/proof`, on 2026-12-27, for sections 2 to 4, with `m9/release` merged where a section says
   so. Older runs are in the lanes' reports.
@@ -25,7 +25,8 @@ design, which are on the planning branch `docs/p3-plans-v2`. There is no version
 ## 1. Acceptance
 
 A scenario is a file in `packages/conformance/scenarios/mcp/`. `test/e2e/mcp-conformance.e2e.spec.ts` runs each over stdio and
-over HTTP, with the MCP SDK's own client, against the compiled server. It passed on Linux (Rest: 3 of 3).
+over HTTP (`mcp-http-callers`, `mcp-http-health` and `mcp-oauth-metadata` over HTTP only), with the MCP SDK's own client,
+against the compiled server. It passed on Linux (Rest: 3 of 3).
 
 | # | Criterion | What proves it | State |
 |---|---|---|---|
@@ -36,7 +37,7 @@ over HTTP, with the MCP SDK's own client, against the compiled server. It passed
 | 2 | Code that names a method in `blocked_methods` is refused before it runs | `mcp-blocked-by-config`, for the config; `mcp-blocked-method`, for the flag. No program is started | proven |
 | 2 | A request that reaches a blocked method without naming it is refused (D195) | specs exist and were written with the code; nobody has reviewed them | **open: the review** |
 | 3 | Both tools off fails the build with `MCP/NoToolsEnabled` | `mcp-conformance.e2e`, `mcp-no-tools`; `mcp-build-check.e2e`: it is the only Error, and the SDK is written (R93) | proven |
-| 4 | The server works over stdio and over HTTP | every scenario above, on both; `mcp-http-health`, `mcp-http-callers`; `mcp-server.e2e` (21 tests), `mcp-http.e2e` (28) | proven |
+| 4 | The server works over stdio and over HTTP | the scenarios above, on both but for the three named there; `mcp-http-health`, `mcp-http-callers`; `mcp-server.e2e` (21 tests), `mcp-http.e2e` (28) | proven |
 | 4 | `/.well-known/oauth-protected-resource` gives the configured metadata | `mcp-oauth-metadata`; `mcp-http-oauth.e2e` (22 tests) | proven |
 | 5 | No generated file names a hosted Stainless service | `mcp-golden.spec.ts`, "names no hosted Stainless service": the whole SDK of each fixture of section 2, by the one list of banned names; `mcp-determinism.spec.ts`: the same for four more configurations, and a planted name is found (task 761) | proven on Windows; Linux with the final run |
 
@@ -48,7 +49,7 @@ There Honcho's target is renamed to `typescript`; the fixture of section 2 has i
 | Task | What proves it | State |
 |---|---|---|
 | 757: the server is released with the SDK | `m6-f39-publishing-mcp.e2e`: `bin/publish-npm` with the real npm and two stand-in registries, 45 of 45 with the F39 suite, by the build ledger. The golden of `honcho`: the workflow, its second job and the scripts | Windows. Nothing was published to npm |
-| 758: the Docker image | `mcp-docker-files.service.spec.ts`. `mcp-docker.e2e` builds both images and calls them over stdio and HTTP: 8 of 8, by the lane's report, before its last changes. The golden of `spotify-full` | Windows; CI has the job `E2E mcp-docker`. No image was pushed |
+| 758: the Docker image | `mcp-docker-files.service.spec.ts`. `mcp-docker.e2e` builds both images and calls them over stdio and HTTP: 8 of 8, by the lane's report, before its last changes. The golden of `spotify-full`. `mcp-readme.service.spec`: "gives a Docker command over HTTP only when the server starts with it" | Windows; CI has the job `E2E mcp-docker`. No image was pushed |
 | 760: what cannot be built is refused | `mcp-shape-finder.service.spec.ts`: two methods with one tool name, a credential that no variable fills, an image without a name. Each leaves out the server or the part, and the SDK is written (R93) | Windows |
 | 761: no hosted name, the same bytes twice | `mcp-determinism.spec.ts`, four configurations | Windows |
 
@@ -151,7 +152,6 @@ The rulings R74 to R93 that touch the server. The suites are in `test/e2e/` and 
 | What | Why | Who closes it |
 |---|---|---|
 | **The sandbox and the request gate** (749, 779, D195, `mcp-second-host`) | No person has reviewed them | A reviewer the maintainer names. `execute` does not ship before |
-| **The README of `spotify-full` gives a Docker command that does not start** | With `oauth_authorization_flow` the Node server refuses `--transport=http` and names the Worker (`mcp-http-oauth`: "does not start with oauth_authorization_flow, and names the Worker"). The README says so, and its Docker section still gives `docker run ... --transport=http` | A fix in `build-docker-readme-section.function.ts`, then the golden |
 | Tasks 757, 758, 760, 761 and 764 on Linux | They came after the Linux run | The final run |
 | A real publish to npm, a pushed Docker image, an arm64 image | Only stand-ins were used | The first release |
 | Linux compared with Windows | Nothing does it by itself | `tools/compare-determinism.mjs` on CI's list and a Windows one |

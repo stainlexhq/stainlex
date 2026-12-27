@@ -1,4 +1,5 @@
 === .dockerignore
+@ at the start
 + # Everything stays out of the Docker build but what it reads.
 + *
 + !LICENSE*
@@ -13,6 +14,7 @@
 + !scripts
 + !src
 + !packages
+@ at the start
 + # Of those, what holds a secret or is made by a build.
 + **/.env*
 + **/.git
@@ -26,11 +28,13 @@
 + packages/*/*.mcpb
 + 
 === .github/workflows/docker-mcp.yml
+@ at the start
 + # Builds the MCP server's Docker image and pushes it, when a GitHub release is published. To finish a release that
 + # failed, run it by hand on that release's tag. It needs the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret.
 + name: Publish MCP Docker image
 + on:
 +   workflow_dispatch:
+@ at the start
 +   release:
 +     types: [published]
 + 
@@ -104,6 +108,7 @@
 +           IMAGE_TAGS: ${{ steps.tags.outputs.tags }}
 + 
 === .github/workflows/release-doctor.yml
+@ at the start
 + # Checks the secrets the publish workflows read. Run it by hand before a release.
 + name: Release Doctor
 + on:
@@ -111,6 +116,7 @@
 +     branches:
 +       - main
 +   workflow_dispatch:
+@ at the start
 + jobs:
 +   release_doctor:
 +     name: release doctor
@@ -130,14 +136,17 @@
 +           DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
 + 
 === README.md
+@ after: This library provides convenient access to the Spotify REST API from server-side TypeScript or JavaScript.
 + ## MCP Server
++ 
 + Use the Spotify API from an AI assistant with [`spotify-mcp`](https://www.npmjs.com/package/spotify-mcp), its MCP server. The package's page has the setup for each client, and one click adds it to VS Code:
++ 
 + [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522spotify_api%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522spotify-mcp%2522%255D%252C%2522env%2522%253A%257B%2522SPOTIFY_ACCESS_TOKEN%2522%253A%2522your-SPOTIFY_ACCESS_TOKEN%2522%257D%257D)
 + 
-+ 
-+ 
 === bin/check-release-environment
+@ at the start
 + #!/usr/bin/env bash
+@ at the start
 + set -euo pipefail
 + 
 + errors=()
@@ -162,7 +171,9 @@
 + echo "The environment is ready to publish releases."
 + 
 === bin/docker-tags
+@ at the start
 + #!/usr/bin/env node
+@ at the start
 + // Prints the tags of the MCP server's Docker image for this version, one on each line, the version's own first:
 + //   node ./bin/docker-tags [version]              the version in package.json unless one is given
 + //   node ./bin/docker-tags --published [version]  true when the registry has the image of the version, else false
@@ -347,14 +358,17 @@
 + });
 + 
 === jest.config.ts
+@ after:   },
 -   modulePathIgnorePatterns: ['<rootDir>/dist/'],
 +   modulePathIgnorePatterns: ['<rootDir>/dist/', '<rootDir>/packages/'],
 === pnpm-workspace.yaml
+@ after:   '@scarf/scarf': false
 +   'deno': false
 + packages:
 +   - '.'
 +   - 'packages/*'
 === scripts/build-all
+@ after: bash ./scripts/build
 + for package in packages/*/; do
 +   if [ -f "$package/build" ]; then
 +     echo "==> Building $package"

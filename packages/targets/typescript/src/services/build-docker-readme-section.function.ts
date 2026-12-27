@@ -11,7 +11,7 @@ const portStatement =
 
 /** What the README says of the image's tag: Docker asks for `latest`, which only a stable version gets. */
 const channelStatement =
-  'The server is also a Docker image. The commands below run its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.';
+  'The server is also a Docker image. `docker run` takes its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.';
 
 /**
  * Writes the MCP package README's section on its Docker image (F31, M9 task 758).

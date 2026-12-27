@@ -1,19 +1,23 @@
 === README.md
+@ after: This library provides convenient access to the Spotify REST API from server-side TypeScript or JavaScript.
 + ## MCP Server
++ 
 + Use the Spotify API from an AI assistant with [`spotify-mcp`](https://www.npmjs.com/package/spotify-mcp), its MCP server. The package's page has the setup for each client, and one click adds it to VS Code:
++ 
 + [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522spotify_api%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522spotify-mcp%2522%255D%252C%2522env%2522%253A%257B%2522SPOTIFY_ACCESS_TOKEN%2522%253A%2522your-SPOTIFY_ACCESS_TOKEN%2522%257D%257D)
 + 
-+ 
-+ 
 === jest.config.ts
+@ after:   },
 -   modulePathIgnorePatterns: ['<rootDir>/dist/'],
 +   modulePathIgnorePatterns: ['<rootDir>/dist/', '<rootDir>/packages/'],
 === pnpm-workspace.yaml
+@ after:   '@scarf/scarf': false
 +   'deno': false
 + packages:
 +   - '.'
 +   - 'packages/*'
 === scripts/build-all
+@ after: bash ./scripts/build
 + for package in packages/*/; do
 +   if [ -f "$package/build" ]; then
 +     echo "==> Building $package"

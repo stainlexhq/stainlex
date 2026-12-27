@@ -79,7 +79,7 @@ The users of this API sign in with OAuth, and over HTTP only the Cloudflare Work
 
 ## Docker
 
-The server is also a Docker image. The commands below run its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.
+The server is also a Docker image. `docker run` takes its newest stable version. **Until there is one**, add the tag of the prerelease channel to the name of the image, such as `:alpha` for the version `0.1.0-alpha.1`: without a tag Docker finds nothing.
 
 For a client that starts the server itself, over stdio:
 

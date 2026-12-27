@@ -39,7 +39,8 @@ const readIfWritten = (path: string): string =>
 /**
  * The generated MCP server of each MCP fixture (F31, M9 task 764) against `test/fixtures/mcp/<fixture>/golden/`: the files
  * that are made from the API as text, those that are copied from a template by hash, and what the server changes in the
- * rest of the SDK.
+ * rest of the SDK. Not covered: the files' modes, and the
+ * hash of the configuration in `.stats.yml`, which a real build computes from the file.
  *
  * To rewrite the goldens after a change that is meant, run this file with `-u` and read the diff. A golden of a file
  * that is written no more is deleted by hand, and new ones pass on the second run.
@@ -124,6 +125,14 @@ describe.each([...mcpFixtures.keys()])('the generated MCP server of %s', (name) 
     );
 
     expect(guard.status, guard.stdout).toBe(0);
+  });
+});
+
+describe('the description of a changed file', () => {
+  it('shows a line that only moved, and where', () => {
+    expect(describeFileChange('build', 'a\nsdk\nserver\n', 'a\nserver\nsdk\n')).toBe(
+      '=== build\n@ after: a\n- sdk\n@ after: server\n+ sdk\n',
+    );
   });
 });
 
