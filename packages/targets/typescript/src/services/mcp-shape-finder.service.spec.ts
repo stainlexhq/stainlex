@@ -3,6 +3,8 @@ import {
   type IResourceModel,
   type ISdkModel,
   ModelNamingService,
+  npmRegistry,
+  RegistryAuthMethod,
 } from '@stainlex/sdk-model';
 import { type IUnwritableShape, UnwritableShapeKind } from '@stainlex/writer-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -22,6 +24,7 @@ const mcpKinds = [
   UnwritableShapeKind.mcpToolNameCollision,
   UnwritableShapeKind.mcpCredentialWithoutEnvironmentVariable,
   UnwritableShapeKind.mcpDockerImageWithoutName,
+  UnwritableShapeKind.mcpDockerReleaseEnvironment,
 ];
 const writer = createTypeScriptWriter(new ModelNamingService());
 
@@ -118,6 +121,42 @@ describe('two methods with one tool name', () => {
     ],
   ])('accepts the methods when %s', (_case, build) => {
     expect(listShapes(build())).toEqual([]);
+  });
+});
+
+describe('a Docker image released in another environment than npm (R94)', () => {
+  /** Lists the kinds of what is refused for the two environments. */
+  const listKinds = (
+    authMethod: RegistryAuthMethod,
+    npmEnvironment: string | null,
+    dockerEnvironment: string | null,
+  ): readonly string[] =>
+    listShapes(
+      {
+        ...model,
+        targetPackages: model.targetPackages.map((targetPackage) => ({
+          ...targetPackage,
+          registries: [{ registry: npmRegistry, authMethod, releaseEnvironment: npmEnvironment }],
+        })),
+      },
+      {
+        ...defaultMcpServer,
+        docker: {
+          imageName: 'acme/mcp',
+          registry: 'docker.io',
+          releaseEnvironment: dockerEnvironment,
+        },
+      },
+    ).map(({ kind }) => kind);
+
+  it('refuses it when npm has a token, whose secret the one doctor job checks too', () => {
+    const { token, oidc } = RegistryAuthMethod;
+    const refused = [UnwritableShapeKind.mcpDockerReleaseEnvironment];
+
+    expect(listKinds(token, 'npm', 'docker')).toEqual(refused);
+    expect(listKinds(token, null, 'docker')).toEqual(refused);
+    expect(listKinds(token, 'release', 'release')).toEqual([]);
+    expect(listKinds(oidc, 'npm', 'docker')).toEqual([]);
   });
 });
 

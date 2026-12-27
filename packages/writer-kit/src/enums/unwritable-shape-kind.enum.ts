@@ -201,4 +201,9 @@ export enum UnwritableShapeKind {
   mcpCredentialWithoutEnvironmentVariable = 'mcpCredentialWithoutEnvironmentVariable',
   /** An `mcp_server.publish.docker` that asks for a Docker image and gives it no name (F31, F39, M9 task 758). */
   mcpDockerImageWithoutName = 'mcpDockerImageWithoutName',
+  /**
+   * An `mcp_server.publish.docker` released in another GitHub environment than npm with a token (R94): the release
+   * doctor's one job could not see both logins.
+   */
+  mcpDockerReleaseEnvironment = 'mcpDockerReleaseEnvironment',
 }

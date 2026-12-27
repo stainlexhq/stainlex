@@ -12,9 +12,9 @@ import {
   type ITargetWriter,
   type IUnwritableShape,
   type TargetConfigurationException,
-  UnwritableShapeKind,
 } from '@stainlex/writer-kit';
 
+import { mcpDockerRefusalKinds } from '../constants/mcp-docker-refusal-kinds.constant.js';
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IBuildSources } from '../interfaces/i-build-sources.js';
 import type { IReadmeExampleFallback } from '../interfaces/i-readme-example-fallback.js';
@@ -280,14 +280,13 @@ export class TargetFindingMapperService {
   ): IDiagnostic {
     const { positions } = sources.modelSource.configDocument;
     const { configKeyPath, description, kind, mcpServerAdvice = '', userPhrase } = refusal;
-    const leftOut =
-      kind === UnwritableShapeKind.mcpDockerImageWithoutName
-        ? `Left the Docker image out of the MCP server of the ${target} SDK`
-        : `Left the MCP server out of the ${target} SDK`;
+    const leftOut = mcpDockerRefusalKinds.has(kind)
+      ? `Left the Docker image out of the MCP server of the ${target} SDK`
+      : `Left the MCP server out of the ${target} SDK`;
     return {
       code: 'Unsupported/Skipped',
       severity: DiagnosticSeverity.warning,
-      message: `${leftOut}, which is written: ${userPhrase ?? description}. ${mcpServerAdvice}.`,
+      message: `${leftOut}, which is written: ${userPhrase ?? description}. ${mcpServerAdvice}. \`build --integrate\` removes the files of an earlier one from the SDK's branches.`,
       location: {
         spec: null,
         config:

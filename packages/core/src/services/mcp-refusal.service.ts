@@ -1,11 +1,7 @@
 import { type ISdkModel, mcpServerPackageDirectory } from '@stainlex/sdk-model';
-import {
-  type ITargetInspection,
-  type ITargetWriter,
-  type IUnwritableShape,
-  UnwritableShapeKind,
-} from '@stainlex/writer-kit';
+import type { ITargetInspection, ITargetWriter, IUnwritableShape } from '@stainlex/writer-kit';
 
+import { mcpDockerRefusalKinds } from '../constants/mcp-docker-refusal-kinds.constant.js';
 import { ShapeMemberKind } from '../enums/shape-member-kind.enum.js';
 import type { IMcpRefusalOutcome } from '../interfaces/i-mcp-refusal-outcome.js';
 import type { ISkippedMember } from '../interfaces/i-skipped-member.js';
@@ -19,7 +15,7 @@ import type { SkippedMemberCascadeService } from './skipped-member-cascade.servi
  * It works on the shapes that speak of the server alone (`IUnwritableShape.mcpServerAdvice`), with or without
  * `--skip-unsupported`, and leaves out as little as clears them:
  * - a method, such as the second one with a tool name, leaves the server, as `mcp: false` would do;
- * - an image without a usable name leaves the server without its Docker files;
+ * - an image that cannot be released leaves the server without its Docker files;
  * - any other shape, such as a credential nothing can fill, leaves the SDK without a server and its npm package.
  */
 export class McpRefusalService {
@@ -56,7 +52,7 @@ export class McpRefusalService {
     );
     const serverRefusals = refusals.filter(
       (refusal) =>
-        refusal.kind !== UnwritableShapeKind.mcpDockerImageWithoutName &&
+        !mcpDockerRefusalKinds.has(refusal.kind) &&
         !mcpHiddenMembers.some((member) => member.refusal === refusal),
     );
     const outcome =
@@ -69,9 +65,7 @@ export class McpRefusalService {
         : {
             writtenModel: this.removeParts(model, writer.target, refusals, mcpHiddenMembers),
             mcpHiddenMembers,
-            mcpOmissions: refusals.filter(
-              ({ kind }) => kind === UnwritableShapeKind.mcpDockerImageWithoutName,
-            ),
+            mcpOmissions: refusals.filter(({ kind }) => mcpDockerRefusalKinds.has(kind)),
           };
     return { ...outcome, inspection: writer.inspect(outcome.writtenModel) };
   }
@@ -125,7 +119,7 @@ export class McpRefusalService {
     });
     const { typescriptTarget } = writtenModel;
     const mcpServer = typescriptTarget?.mcpServer ?? null;
-    return refusals.some(({ kind }) => kind === UnwritableShapeKind.mcpDockerImageWithoutName) &&
+    return refusals.some(({ kind }) => mcpDockerRefusalKinds.has(kind)) &&
       typescriptTarget !== null &&
       mcpServer !== null
       ? {
