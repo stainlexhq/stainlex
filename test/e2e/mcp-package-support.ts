@@ -109,6 +109,7 @@ export async function publishAndInstall(
       'README.md',
       'bin',
       'dist',
+      'packages/mcp-server/package.json',
       'packages/mcp-server/publish',
     ]) {
       cpSync(join(sdkPath, path), join(releasePath, path), { recursive: true });

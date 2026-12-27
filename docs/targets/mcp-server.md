@@ -215,30 +215,25 @@ The person who starts the server has these flags. Each is also an environment va
 
 Your users start the server from npm, with `npx -y bookshop-mcp`. For that, publish the SDK, then the folder
 `packages/mcp-server/publish`, which the build fills. Both have the same version, and the server needs that version of the
-SDK. Publish that folder and not the one above it, which is marked private.
-
-With `publish.npm` set, the `Publish NPM` workflow does that for each release:
+SDK. The folder above it is marked private. With `publish.npm` set, the `Publish NPM` workflow does that for each release:
 
 - **The server goes to the registry your SDK goes to,** also when only the `.npmrc` in the SDK's root names it.
-- **A new server is as visible as your SDK,** whatever else the SDK's `publishConfig` says. To choose yourself, set
-  `publishConfig.access` to `public` or `restricted` in `packages/mcp-server/package.json`. A server the registry has
-  already keeps its level. Some private registries do not say who may see a package. The release then stops before it
-  publishes anything, and tells you to set this.
-- **The SDK is published without the server,** and the log says why, when the server's own `publishConfig` names another
-  registry, or when the server would have to be private and its name has no scope. npm has no private packages without one.
+- **A new server is as visible as your SDK.** To choose yourself, set `publishConfig.access` to `public` or `restricted` in
+  `packages/mcp-server/package.json`. You must when a private registry does not say who may see your SDK: the release then
+  stops before it publishes anything. A server the registry has already keeps its level.
+- **The SDK is published without the server,** and the log says why, when the server's `publishConfig` names another
+  registry, or when it would be private and its name has no scope, which npm does not allow.
 - **With trusted publishing, publish the server once by hand first.** npm sets up a trusted publisher in the settings of a
   package it has. Allow `npm publish` there, and release within two days. The `Release Doctor` workflow says what is missing.
 
 The server's `README.md` then has the text to copy for each client, and a button that installs it in VS Code.
-
 The build also writes a bundle, `bookshop_api.mcpb`, for assistants that install MCP bundles. It holds the server and the
 SDK, but not Deno, so `execute` also needs Deno installed on that computer. It is self-signed: it proves no publisher, and
 an assistant may call it unsigned.
 
 ## Run it remotely
 
-There are three ways: the server over HTTP on a machine of yours, a [Docker image](#as-a-docker-image) of it, or a
-[Cloudflare Worker](#as-a-cloudflare-worker).
+Run it over HTTP on your machine, as a [Docker image](#as-a-docker-image), or as a [Cloudflare Worker](#as-a-cloudflare-worker).
 
 ### Over HTTP
 
@@ -269,10 +264,8 @@ Each release then builds the image and pushes it to Docker Hub. The repository n
 the secret `DOCKERHUB_TOKEN`. For another registry, write `docker` as a group with `image_name: bookshop/mcp` and
 `registry: ghcr.io`; the login keeps its two names. The generated `README.md` has the commands that run the image.
 
-- **The image contains your SDK.** Whoever can pull the image can read the SDK in it. For a private SDK, create the image's
-  repository as a private one, before the first release pushes to it.
-- **Give Docker the `release_environment` of npm,** when npm publishes with a token. Otherwise the build leaves the Docker files
-  out, with a warning, because the release doctor checks both logins in one environment.
+- **The image contains your SDK.** For a private SDK, create a private image repository before the first release.
+- **Give Docker the `release_environment` of npm** when npm uses a token. Otherwise the build leaves Docker out, with a warning.
 - **Publish its port to your machine alone,** `--publish 127.0.0.1:3000:3000`, unless a proxy with HTTPS stands in front.
 - **`latest` is the newest stable version.** Until there is one, name the channel, such as `bookshop/mcp:alpha`.
 
