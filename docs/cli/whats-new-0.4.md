@@ -31,7 +31,9 @@ npx @stainlex/cli build --target typescript
 - It can also give the assistant one tool for each method of your API; the guide names the option.
 - It runs with Node on the user's machine, or over HTTP on a server of yours.
 - It can also be a Cloudflare Worker, where users sign in on a web page.
-- <!-- after 758 --> It can be published as a Docker image, for a client on the same machine or over HTTP.
+- Each release can publish it as a Docker image too, for a client on the same machine or over HTTP.
+- With `publish.npm` set, each release publishes it to npm after the SDK. A new server package is never more visible than your
+  SDK.
 
 <!-- after 749 -->
 The `execute` tool runs TypeScript that the assistant writes, in a separate Deno process that can reach only your API. A

@@ -147,7 +147,8 @@ export class TargetBuildService {
 
   /**
    * Ends one target's inspection: under `--skip-unsupported`, at the fixed point of its skips
-   * (`UnsupportedSkipService`); else the inspection itself, of the SDK model as it is.
+   * (`UnsupportedSkipService`); else the inspection itself, of the SDK model less what its MCP server alone cannot have
+   * (`McpRefusalService`, R93).
    */
   private resolveOutcome(
     writer: ITargetWriter,
@@ -158,7 +159,7 @@ export class TargetBuildService {
     if (isSkippingUnsupported) {
       return this.parts.unsupportedSkipService.skipUnsupported(writer, model, inspection);
     }
-    return { writtenModel: model, inspection, skippedMembers: [], readmeFallbacks: [] };
+    return this.parts.unsupportedSkipService.leaveOutMcpRefusals(writer, model, inspection);
   }
 
   /**
@@ -183,6 +184,12 @@ export class TargetBuildService {
     const findings = [
       ...outcome.skippedMembers.map((skippedMember) =>
         targetFindingMapperService.toSkippedMemberDiagnostic(skippedMember, sources),
+      ),
+      ...outcome.mcpHiddenMembers.map((hiddenMember) =>
+        targetFindingMapperService.toMcpHiddenMemberDiagnostic(hiddenMember, sources),
+      ),
+      ...outcome.mcpOmissions.map((refusal) =>
+        targetFindingMapperService.toMcpOmissionDiagnostic(writer.target, refusal, sources),
       ),
       ...targetFindingMapperService.toReadmeFallbackDiagnostics(outcome.readmeFallbacks, sources),
       ...shapes.map((shape) =>

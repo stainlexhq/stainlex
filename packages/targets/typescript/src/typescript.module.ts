@@ -23,6 +23,7 @@ import { CredentialReferenceService } from './services/credential-reference.serv
 import { FileHeaderService } from './services/file-header.service.js';
 import { McpCheckCommandService } from './services/mcp-check-command.service.js';
 import { McpNamingService } from './services/mcp-naming.service.js';
+import { McpShapeFinderService } from './services/mcp-shape-finder.service.js';
 import { MemberExclusionService } from './services/member-exclusion.service.js';
 import { ParamsFieldNamingService } from './services/params-field-naming.service.js';
 import { MethodShapeService } from './services/method-shape.service.js';
@@ -367,5 +368,6 @@ function createUnwritableShapeFinderService(
     ),
     typeShapeService,
     namingOverrideShapeService: new NamingOverrideShapeService(),
+    mcpShapeFinderService: new McpShapeFinderService(resourceLayoutService),
   });
 }

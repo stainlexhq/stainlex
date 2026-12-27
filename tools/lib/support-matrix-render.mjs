@@ -24,6 +24,9 @@ const artefactFiles = {
   mockSpec: 'scripts/mock-spec.json',
 };
 
+/** The registry tables that hold the refusals of one option of a target, by the ids' prefix, with their title. */
+const optionTables = { mcpServer: 'MCP server (TypeScript option)' };
+
 const migrationGuideKind = 'migrationGuide';
 /** The artefact cells of a target with no language profile: the SDK artefacts do not apply to it. */
 const notApplicableCell = 'not applicable: no language profile';
@@ -130,6 +133,29 @@ function renderTargetTable(input) {
 }
 
 /**
+ * Groups one target's refusals: a table of rows that belongs to an option is one group with a title of its own, and
+ * every other row is grouped by its kind of shape.
+ *
+ * @param {readonly import('../interfaces/support-matrix.interface.ts').ISupportMatrixEntry[]} entries the rows, sorted
+ * @param {readonly string[]} kinds the kinds, sorted
+ * @returns {import('../interfaces/support-matrix.interface.ts').ISupportMatrixGroup[]} the groups with a row, the kinds first
+ */
+function listRefusalGroups(entries, kinds) {
+  const toTable = (entry) => entry.id.split('.', 1)[0];
+
+  return [
+    ...kinds.map((kind) => ({
+      title: toKindLabel(kind),
+      rows: entries.filter((entry) => entry.row.kind === kind && !(toTable(entry) in optionTables)),
+    })),
+    ...Object.entries(optionTables).map(([table, title]) => ({
+      title,
+      rows: entries.filter((entry) => toTable(entry) === table),
+    })),
+  ].filter(({ rows }) => rows.length > 0);
+}
+
+/**
  * Renders one target's refusals, grouped by kind of shape, in the order of the rows' ids.
  *
  * @param {import('../interfaces/support-matrix.interface.ts').ISupportMatrixTarget} target the target
@@ -147,18 +173,16 @@ function renderTargetRefusals(target) {
     '',
   ];
 
-  for (const kind of kinds) {
+  for (const { title, rows } of listRefusalGroups(entries, kinds)) {
     lines.push(
-      `### \`${target.name}\`: ${toKindLabel(kind)}`,
+      `### \`${target.name}\`: ${title}`,
       '',
       '| Row | Not supported | Evidence |',
       '|---|---|---|',
-      ...entries
-        .filter((entry) => entry.row.kind === kind)
-        .map(
-          (entry) =>
-            `| \`${entry.id}\` | ${toCell(entry.row.userPhrase)} | ${toEvidenceLabel(entry.row.evidence)} |`,
-        ),
+      ...rows.map(
+        (entry) =>
+          `| \`${entry.id}\` | ${toCell(entry.row.userPhrase)} | ${toEvidenceLabel(entry.row.evidence)} |`,
+      ),
       '',
     );
   }
@@ -273,7 +297,7 @@ function renderCaveats(input) {
     '## Written with caveats',
     '',
     `- **\`MIGRATION.md\`.** ${lines.join('; ')}. ${others.map((target) => target.name).join(' and ')} write none${unasked.length === others.length ? ', and no setting of theirs asks for one' : ''}.`,
-    '- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.',
+    '- **Skipping members.** By default a shape a target cannot write stops that target. With `stainlex build --skip-unsupported`, each method or model with such a shape is left out instead, exactly as a `skip: [<target>]` on it in `stainless.yml` would leave it out: it is absent from the code, `api.md` and the README, and one `Unsupported/Skipped` Warning names it. A model that a written type still uses takes the methods that use it with it, and a pagination scheme takes every method that uses it. A shape of the client itself still blocks the target. A shape of the generated MCP server alone never does, with or without the flag: the server, or only the part it names, is left out with the same Warning. The build exits 0 when the rest is written and passes its checks, and 1 with `--fail-on warning`.',
     '',
   ];
 }

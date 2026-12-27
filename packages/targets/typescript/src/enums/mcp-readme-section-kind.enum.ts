@@ -8,7 +8,7 @@ export enum McpReadmeSectionKind {
   tools = 'tools',
   /** Running the server over HTTP, with the header for each credential. */
   remote = 'remote',
-  /** The Docker image's steps: a slot for M9 task 758, which writes nothing until then. */
+  /** Running the server as a Docker image, when the config publishes one. */
   docker = 'docker',
   /** Where the Cloudflare Worker is, when it is generated. */
   cloudflareWorker = 'cloudflareWorker',

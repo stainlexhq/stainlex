@@ -2,6 +2,7 @@ import { createArtefactsModule, ReadmeBlockUnitService } from '@stainlex/artefac
 import { targetDependencies, typescriptTarget } from '@stainlex/config';
 import { createMockServerModule } from '@stainlex/mock-server';
 import {
+  DockerRegistryPublisher,
   GoRegistryPublisher,
   GoreleaserRegistryPublisher,
   NpmRegistryPublisher,
@@ -252,12 +253,13 @@ function createTargetBuildService(
 /**
  * Binds `IRegistryPublisher` (F39): each adapter, with the target whose output carries its files.
  *
- * @returns npm for TypeScript (M6 task 579) and PyPI for Python (580), Go (581, tag-only: it writes no file) and
+ * @returns npm for TypeScript (M6 task 579), Docker for its MCP server's image (M9 task 758), and PyPI for Python (580), Go (581, tag-only: it writes no file) and
  *   GoReleaser for the CLI (M10 task 820).
  */
 function createRegistryPublishers(): readonly ITargetRegistryPublisher[] {
   return [
     { target: typescriptTarget, registryPublisher: new NpmRegistryPublisher() },
+    { target: typescriptTarget, registryPublisher: new DockerRegistryPublisher() },
     { target: pythonTarget, registryPublisher: new PypiRegistryPublisher() },
     { target: goTarget, registryPublisher: new GoRegistryPublisher() },
     { target: cliTarget, registryPublisher: new GoreleaserRegistryPublisher() },

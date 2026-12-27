@@ -22,7 +22,24 @@ if (!existsSync(join(root, manifest.main))) {
   throw new Error(`${manifest.main} is missing. Run \`bash ./build\`, which compiles the server first.`);
 }
 const sdk = readManifest(sdkRoot);
+// One version for both, whatever the release moved: the server depends on exactly this SDK.
+manifest.version = sdk.version;
 manifest.dependencies[sdk.name] = sdk.version;
+// npm compares the repository with the one that publishes. The SDK's is written in either form npm allows.
+if (!manifest.repository && sdk.repository) {
+  const repository =
+    typeof sdk.repository === 'string' ? { type: 'git', url: sdk.repository } : sdk.repository;
+  const directory = [repository.directory, 'packages/mcp-server'].filter(Boolean).join('/');
+  manifest.repository = { ...repository, directory };
+}
+// What the SDK's `publishConfig` says holds for the server too, less who may see it: `bin/publish-npm` decides that for a
+// new server, by the SDK, and one that npm has keeps its level.
+const sdkPublishConfig = { ...sdk.publishConfig };
+delete sdkPublishConfig.access;
+const publishConfig = { ...sdkPublishConfig, ...manifest.publishConfig };
+if (Object.keys(publishConfig).length > 0) {
+  manifest.publishConfig = publishConfig;
+}
 for (const name of ['private', 'scripts', 'devDependencies']) {
   delete manifest[name];
 }
@@ -36,3 +53,9 @@ for (const name of readdirSync(sdkRoot).filter((name) => /^LICENSE(?:\.|$)/.test
   cpSync(join(sdkRoot, name), join(publishFolder, name));
 }
 writeFileSync(join(publishFolder, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+// `scripts/pack-bundle` takes the bundle's manifest from here. npm does not publish it: `files` does not list it.
+const bundleManifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
+writeFileSync(
+  join(publishFolder, 'manifest.json'),
+  `${JSON.stringify({ ...bundleManifest, version: sdk.version }, null, 2)}\n`,
+);

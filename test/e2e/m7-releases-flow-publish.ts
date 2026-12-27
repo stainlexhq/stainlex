@@ -115,12 +115,9 @@ export async function publishToNpmFake(releasedTree: string): Promise<IM7Publica
       isPackageJson,
     );
     const script = readFileSync(join(releasedTree, 'bin/publish-npm'), 'utf8');
-    const run = await runPublishScriptAgainstFake(
-      script,
-      packageJson.version,
-      registry,
-      releasedTree,
-    );
+    const run = await runPublishScriptAgainstFake(script, packageJson.version, registry, {
+      sdkTree: releasedTree,
+    });
     const response = await fetch(`${registry.origin}/${encodeURIComponent(packageJson.name)}`);
     const served =
       response.status === 200

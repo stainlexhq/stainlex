@@ -25,15 +25,22 @@ export {
 } from './constants/go-toolchain.constant.js';
 export { pyrightGoldenToolchainVersion } from './constants/pyright-toolchain.constant.js';
 export { isStreamRead } from './constants/mock-unserved-operation.constant.js';
+export { dockerCredentialNames } from './constants/docker-credential-names.constant.js';
 export {
+  npmWorkflowNodeVersion,
   observedCheckoutActionReference,
   observedCiCheckoutActionReference,
   observedCiSetupGoActionReference,
   observedSetupGoActionReference,
   observedSetupNodeActionReference,
   pinnedCheckoutActionReference,
+  pinnedDockerBuildPushActionReference,
+  pinnedDockerLoginActionReference,
+  pinnedDownloadArtifactActionReference,
+  pinnedSetupBuildxActionReference,
   pinnedSetupNodeActionReference,
   pinnedSetupUvActionReference,
+  pinnedUploadArtifactActionReference,
 } from './constants/github-action-references.constant.js';
 export {
   renderCliJobSetupLines,

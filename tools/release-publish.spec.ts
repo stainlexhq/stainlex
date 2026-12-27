@@ -95,6 +95,7 @@ describe('the npm publish script', () => {
       method: 'PUT',
       body: JSON.stringify({
         name: packageName,
+        access: 'public',
         versions: Object.fromEntries(
           versions.map((version) => [version, { name: packageName, version }]),
         ),

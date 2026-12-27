@@ -8,6 +8,7 @@ import type { IMcpModuleParts } from './interfaces/i-mcp-module-parts.js';
 import { McpBundleManifestService } from './services/mcp-bundle-manifest.service.js';
 import { McpCallerSettingsService } from './services/mcp-caller-settings.service.js';
 import { McpCodeToolFileService } from './services/mcp-code-tool-file.service.js';
+import { McpDockerFilesService } from './services/mcp-docker-files.service.js';
 import { McpDocsSearchFileService } from './services/mcp-docs-search-file.service.js';
 import { McpEndpointToolsFileService } from './services/mcp-endpoint-tools-file.service.js';
 import { McpExposureWarningService } from './services/mcp-exposure-warning.service.js';
@@ -79,6 +80,7 @@ export function createMcpServerWriterService(parts: IMcpModuleParts): McpServerW
       new McpRegistryFileService(mcpNamingService),
       createMcpReadmeService(),
       ...sourceFiles,
+      new McpDockerFilesService(),
       docsSearchFileService,
       endpointToolsFileService,
       new McpWorkerFilesService(

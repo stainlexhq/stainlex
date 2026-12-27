@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
@@ -12,6 +12,7 @@ import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
 import type { IMcpStdioSession } from '../support/interfaces/i-mcp-stdio-session.ts';
 import { offlineInstallEnvironment, runTool } from './e2e-support.js';
 import type { IBundleStart, IFakeApi, IPublishedManifest } from './interfaces/i-mcp-package.js';
+import { runPublishScriptAgainstFake } from './m6-f39-publishing-support.js';
 import { openMcpSession, seededDeno } from './mcp-server-support.js';
 
 /**
@@ -83,7 +84,7 @@ async function runNpm(
 }
 
 /**
- * Publishes the SDK and its server to a registry on this machine, and installs the server from it in an empty folder.
+ * Publishes the SDK and its server to a registry on this machine with the SDK's own `bin/publish-npm`, and installs the server from it in an empty folder.
  *
  * @param sdkPath - the built SDK.
  * @param projectPath - the folder to install in, which must not exist.
@@ -94,7 +95,6 @@ export async function publishAndInstall(
   projectPath: string,
 ): Promise<{ record: IPublishedManifest; installedPath: string }> {
   const registry = await startFakeNpmRegistry();
-  const { host } = new URL(registry.origin);
   const registryOptions = [
     `--registry=${registry.origin}/`,
     `--@acme:registry=${registry.origin}/`,
@@ -102,10 +102,29 @@ export async function publishAndInstall(
   const online = { npm_config_offline: 'false' };
   try {
     mkdirSync(projectPath);
-    for (const directory of [sdkPath, join(sdkPath, 'packages/mcp-server/publish')]) {
-      const token = `--//${host}/:_authToken=not-a-secret`;
-      const publish = ['publish', '--access=public', '--tag=latest', ...registryOptions, token];
-      await runNpm(publish, directory, online);
+    // The SDK is built already, so the script's own build is a stub, and only what it publishes from is copied.
+    const releasePath = `${projectPath}-release`;
+    for (const path of [
+      'package.json',
+      'README.md',
+      'bin',
+      'dist',
+      'packages/mcp-server/package.json',
+      'packages/mcp-server/publish',
+    ]) {
+      cpSync(join(sdkPath, path), join(releasePath, path), { recursive: true });
+    }
+    mkdirSync(join(releasePath, 'scripts'));
+    writeFileSync(join(releasePath, 'scripts/build-all'), 'echo built already\n');
+    const { version } = JSON.parse(readFileSync(join(sdkPath, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const script = readFileSync(join(sdkPath, 'bin/publish-npm'), 'utf8');
+    const publish = await runPublishScriptAgainstFake(script, version, registry, {
+      sdkTree: releasePath,
+    });
+    if (publish.exitCode !== 0) {
+      throw new Error(`bin/publish-npm exited ${String(publish.exitCode)}:\n${publish.output}`);
     }
     for (const name of ['@acme/sdk', '@acme/sdk-mcp']) {
       // The install is offline, so what only this registry has goes into npm's cache first.

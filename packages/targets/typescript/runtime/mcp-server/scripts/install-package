@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+
+# Makes a folder that holds the server and everything it needs to run, from the package in `publish/`. The MCPB bundle and
+# the Docker image are made from such a folder.
+# Usage: bash ./scripts/install-package <folder>, which must not exist yet.
+
+set -euo pipefail
+
+mkdir "$1"
+folder="$(cd "$1" && pwd)"
+cd "$(dirname "$0")/.."
+
+cp -r publish/. "$folder"
+# Only the MCPB bundle has one, and `scripts/pack-bundle` copies it.
+rm "$folder/manifest.json"
+rm -rf sdk-tarball
+mkdir sdk-tarball
+
+# The SDK comes from this repository, because its version may not be on the registry yet. `package.json` keeps the plain
+# version. Deno is left out: it is large, and the one of this machine would run on no other kind.
+npm pack ../.. --pack-destination sdk-tarball
+tarball="$(cd sdk-tarball && pwd)/$(ls sdk-tarball)"
+node scripts/lock-installed.cjs "$folder"
+(cd "$folder" && npm install --no-save --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund "$tarball")
+# The versions npm was given, and its own record of the install, which holds the path of that tarball.
+rm -f "$folder/yarn.lock" "$folder/node_modules/.package-lock.json"
+rm -rf sdk-tarball
