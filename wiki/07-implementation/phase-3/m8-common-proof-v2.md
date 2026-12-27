@@ -17,7 +17,7 @@ merged.
 **The run:** CI [51999528652](https://github.com/stainlexhq/stainlex/actions/runs/51999528652) on `58b4bd33b`, Ubuntu, 2026-12-26.
 **It ended as cancelled, not green:** the next push stopped `E2E python-go` when 11 of its 16 spec files had passed and none had
 failed. Every job before it had passed. "Unit" below is its `Build and unit` jobs. A spec is named only when its log lists it as
-passed. The integration branch has moved on since, so **the final run has to repeat this** (§4).
+passed. The integration branch has moved on since, so **the final run has to repeat this** (§5).
 
 ## 1. The gate
 
@@ -32,8 +32,8 @@ passed. The integration branch has moved on since, so **the final run has to rep
 | SDKJSON is the same each time, and the docs UI can address it | `sdk-json.service.spec.ts`: "writes the same bytes on two runs", "keys every snippet by a stainlessPath the docs UI parses", "lists every configured language and http in docs.languages" | unit |
 | SDKJSON only when needed | `sdk-json-build.service.spec.ts`: "builds SDKJSON only when a selected writer needs it", "passes null to writers that do not need it" | unit |
 | Docs search entries match the observed record | `docs-search.service.spec.ts`: "writes the E-9 record field for field for a two-language SDK" | unit |
-| Drivers are keyed and staged | `conformance-runner.targets.spec.ts`: "builds typescript for a driver keyed mcp", "stages go beside a cli driver". That driver files never reach a customer's output has no test of its own that I found | unit |
-| Two npm packages from one repository | `npm.registry-publisher.spec.ts`: "publishes . and the folder the MCP server is staged in", "keeps contents: read without a release asset", "asks for contents: write when a package has a release asset" | unit |
+| Drivers are keyed and staged | `conformance-runner.targets.spec.ts`: "builds typescript for a driver keyed mcp", "stages go beside a cli driver". `target-build.wiring.spec.ts`: "the … driver stays beside the SDK, and no customer gets a file of it" | unit |
+| Two npm packages from one repository | `npm.registry-publisher.spec.ts`: "publishes . and the folder the MCP server is staged in", "keeps contents: read without a release asset", "publishes both paths and uploads the bundle" | unit |
 | The guard bans the hosts | `check-no-hosted-stainless.spec.ts`, 10 tests. Generated SDKs are scanned in the e2e specs of M0, the README, Go's own tests, publishing, the CLI and the docs site: many fixtures, **not every one** | unit; `E2E rest`, `E2E go-checks` |
 | The MCP skeleton works offline | `mcp-skeleton.e2e.spec.ts`, 10 tests: "writes no mcp file without mcp_server, and changes only what names the server", "lists execute and search_docs to the shared v2 client". M9 has since filled the skeleton | `E2E rest` |
 | The CLI skeleton works offline | The skeleton's spec is gone. The real CLI took its place in `cli-conformance.e2e.spec.ts`: "the driver runs one await scenario through the built CLI, and go vet passes" | `E2E cli-conformance` |
@@ -93,7 +93,12 @@ line, and which ones a developer can do without before a push is the maintainer'
 | The skeleton e2e is in a shard | Held: `mcp-skeleton` in `rest`; the CLI's in `cli-conformance` | `ci-e2e-shards.spec.ts` |
 | Every e2e file is in exactly one shard | Held | `ci-e2e-shards.spec.ts`: "put every e2e spec file in exactly one shard" |
 
-## 4. Not proven, or open
+## 4. The review against the design
+
+The self-review against appendix 1 was done by reading the code at `a69c45292`: of 77 items, 50 are built as designed, 26 differ by a
+recorded ruling, task or commit, and one, `IMcpScenarioStep`, was removed on purpose by M9 task 762.
+
+## 5. Not proven, or open
 
 | What | Who closes it |
 |---|---|
@@ -101,4 +106,3 @@ line, and which ones a developer can do without before a push is the maintainer'
 | `pnpm check` on Windows | The controller |
 | Whether anything leaves `pnpm check` (§2) | The maintainer |
 | The names of the phase | The maintainer, on [the names page](phase-3-names-to-confirm-v1.md) |
-| The self-review against the design's appendix 1, which the plan asks for | Not done here |
