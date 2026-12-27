@@ -1,5 +1,5 @@
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import {
   auditedContractRows,
@@ -494,7 +494,9 @@ describe('stainlex conformance: where it builds', () => {
     expect(directories.builtFixturesDirectory).toBe(
       join(cacheDirectory, 'conformance', '.fixtures'),
     );
-    expect(relative(packageRoot, directories.builtFixturesDirectory).startsWith('..')).toBe(true);
+    // On Windows the two can be on different drives, and then the path between them is absolute.
+    const fromPackage = relative(packageRoot, directories.builtFixturesDirectory);
+    expect(fromPackage.startsWith('..') || isAbsolute(fromPackage)).toBe(true);
     expect(directories.scenariosDirectory).toBe(defaultConformanceDirectories.scenariosDirectory);
     expect(directories.fixturesDirectory).toBe(defaultConformanceDirectories.fixturesDirectory);
   });

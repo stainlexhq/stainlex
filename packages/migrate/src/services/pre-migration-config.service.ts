@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, relative } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 
 import { toPosixPath } from '@stainlex/config';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
@@ -48,7 +48,9 @@ export class PreMigrationConfigService {
     if (root === null) {
       return null;
     }
-    const filePath = toPosixPath(relative(root, configPath));
+    // git names the root by its real path, so the config's directory is compared by its own.
+    const realDirectory = realpathSync.native(dirname(configPath));
+    const filePath = toPosixPath(relative(root, join(realDirectory, basename(configPath))));
     const source = await pathHistory.findRenameSource(root, filePath);
     if (source === null) {
       return null;

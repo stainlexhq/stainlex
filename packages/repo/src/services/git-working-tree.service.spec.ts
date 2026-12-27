@@ -1,7 +1,15 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -46,7 +54,7 @@ describe('GitWorkingTreeService', () => {
 
   it('finds the root of the working tree from a subdirectory', async () => {
     expect(await workingTree.findWorkTreeRoot(join(repositoryPath, 'src'))).toBe(
-      resolve(repositoryPath),
+      realpathSync.native(repositoryPath),
     );
   });
 

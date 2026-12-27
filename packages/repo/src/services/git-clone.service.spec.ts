@@ -268,13 +268,17 @@ describe('GitCloneService', () => {
   it('resolves a working tree, its .git directory and a subdirectory to the top level, and a bare repository to itself', async () => {
     const barePath = join(scratchDirectory, 'sdk-bare.git');
     git(scratchDirectory, ['clone', '--quiet', '--bare', sourcePath, barePath]);
-    const topLevel = realpathSync(sourcePath);
-    const realRoots = async (path: string): Promise<readonly string[]> =>
-      (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync(root));
+    const topLevel = realpathSync.native(sourcePath);
+    // Git can name one directory by a short (8.3) and a long name on Windows; it counts once.
+    const realRoots = async (path: string): Promise<readonly string[]> => [
+      ...new Set(
+        (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync.native(root)),
+      ),
+    ];
 
     expect(await realRoots(sourcePath)).toContain(topLevel);
     expect(await realRoots(join(sourcePath, '.git'))).toEqual([topLevel]);
-    expect(await realRoots(barePath)).toEqual([realpathSync(barePath)]);
+    expect(await realRoots(barePath)).toEqual([realpathSync.native(barePath)]);
     await expect(clones.resolveRepositoryRoots(join(sourcePath, 'src'))).rejects.toThrow(
       GitCommandFailedException,
     );
@@ -283,14 +287,14 @@ describe('GitCloneService', () => {
   it('lists every linked worktree as a root, from the main tree, its .git directory and the worktree .git file', async () => {
     const worktreePath = join(scratchDirectory, 'sdk-wt');
     git(sourcePath, ['worktree', 'add', '--quiet', '--detach', worktreePath, 'generated']);
-    const realWorktree = realpathSync(worktreePath);
+    const realWorktree = realpathSync.native(worktreePath);
     const realRoots = async (path: string): Promise<readonly string[]> =>
-      (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync(root));
+      (await clones.resolveRepositoryRoots(path)).map((root) => realpathSync.native(root));
 
     expect(await realRoots(sourcePath)).toContain(realWorktree);
     expect(await realRoots(join(sourcePath, '.git'))).toContain(realWorktree);
     expect(await realRoots(join(worktreePath, '.git'))).toEqual(
-      expect.arrayContaining([realWorktree, realpathSync(sourcePath)]),
+      expect.arrayContaining([realWorktree, realpathSync.native(sourcePath)]),
     );
   });
 

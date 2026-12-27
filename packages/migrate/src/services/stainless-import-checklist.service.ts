@@ -1,4 +1,5 @@
-import { relative } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import { stainlessConfigFileName, toPosixPath } from '@stainlex/config';
 import type { GitRepositoryService, IGitGrepMatch } from '@stainlex/repo';
@@ -73,8 +74,12 @@ export class StainlessImportChecklistService {
     if (rootDirectory === null) {
       return [];
     }
+    // git names the root by its real path, so the start directory is compared by its own.
+    const startFromRoot = relative(rootDirectory, realpathSync.native(request.startDirectory));
     const retired = new Set(
-      request.retiredPaths.map((path) => toPosixPath(relative(rootDirectory, path))),
+      request.retiredPaths.map((path) =>
+        toPosixPath(join(startFromRoot, relative(request.startDirectory, path))),
+      ),
     );
     const matches = (
       await workingTree.grepTrackedFiles(rootDirectory, [

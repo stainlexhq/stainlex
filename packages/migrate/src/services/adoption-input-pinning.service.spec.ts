@@ -1,6 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -302,6 +310,20 @@ describe('AdoptionInputPinningService', () => {
       expect(codesOf(run)).toEqual([]);
     },
   );
+
+  it('pins rung 2 through git when the config is reached through a link, though git names its real path', async () => {
+    const [configPath, migrated] = migrateConfigRepository('migrated-linked', true);
+    const link = join(scratchDirectory, 'link-to-migrated');
+    symlinkSync(dirname(configPath), link, 'junction');
+    const run = await pin({
+      repositoryPath: isaacusRepository,
+      candidate: measure(migrated, isaacusSpec, 5, join(link, 'stainlex.yml')),
+      configRepositoryPath: null,
+    });
+
+    expect(run.pinning.isPinned).toBe(true);
+    expect(codesOf(run)).toEqual([]);
+  });
 
   it('pins rung 2 through git when the migrated config is checked out with CRLF', async () => {
     const [configPath, migrated] = migrateConfigRepository('migrated-crlf', true);

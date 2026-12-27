@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -497,7 +497,7 @@ describe('AdoptionPushService', () => {
 
     const pushed = await createService(new SpawnProcessRunner()).push(createRequest(adoption));
 
-    expect(pushed.remoteUrl).toBe(remotePath);
+    expect(pushed.remoteUrl).toBe(realpathSync.native(remotePath));
     expect(git(remotePath, 'rev-parse', 'generated')).toBe(integration.adoptedGenerated);
     expect(git(remotePath, 'rev-parse', 'stainlex/adopt')).toBe(integration.adoptedIntegrated);
   });
