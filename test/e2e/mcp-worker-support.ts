@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/client';
 import { expect } from 'vitest';
 
-import { offlineInstallEnvironment, repositoryRoot, runTool } from './e2e-support.js';
+import { frozenInstallEnvironment, repositoryRoot, runTool } from './e2e-support.js';
 import type {
   ILocalRuntimeModule,
   ILocalWorker,
@@ -59,7 +59,7 @@ export async function buildWorker(workerDirectory: string): Promise<void> {
     {
       command: isWindows ? 'cmd.exe' : 'pnpm',
       args: isWindows ? ['/d', '/s', '/c', 'pnpm', ...install] : install,
-      environment: offlineInstallEnvironment,
+      environment: frozenInstallEnvironment,
     },
     // The rest of the SDK's `scripts/build`: `installMcpServer` compiles its CommonJS alone, and a bundle takes the other.
     {
