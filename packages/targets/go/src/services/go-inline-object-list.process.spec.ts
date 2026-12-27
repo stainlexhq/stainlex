@@ -20,7 +20,7 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 
 /**
  * Spotify's `GET /albums` cut down (test/fixtures/openapi/spotify/openapi.yml:4159-4171): a list of

@@ -38,3 +38,23 @@ export const toSharedModelNames = (declared: IGoDeclaredName): IGoDeclaredName[]
         { ...declared, source: `the alias of ${declared.source}` },
       ]
     : [declared];
+
+/**
+ * Places the names a v1 method declares: its types in the root package, and its params struct's fields
+ * in the struct (`NameCollisionService.listV1Collisions`).
+ *
+ * @param paramsName - the params struct's name.
+ * @param typeNames - the types the method declares.
+ * @param fieldNames - the params struct's Go field names.
+ * @param source - what declares them, for the description.
+ * @returns the names.
+ */
+export const toV1MethodNames = (
+  paramsName: string,
+  typeNames: readonly string[],
+  fieldNames: readonly string[],
+  source: string,
+): IGoDeclaredName[] => [
+  ...typeNames.map((name) => ({ scope: goRootPackageScope, name, source })),
+  ...fieldNames.map((name) => ({ scope: `type ${paramsName}`, name, source })),
+];

@@ -21,6 +21,9 @@ const specFixture = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/openapi.yml', import.meta.url),
 );
 
+/** The key an import adds to a `targets.cli` it cannot build yet. */
+const cliSkipKey = 'targets.cli.skip';
+
 /** Sums the per-status counts of one section of a report. */
 function sumStatuses(statuses: IMigrationReport['summary']['keyStatuses']): number {
   return statuses.reduce((total, { count }) => total + count, 0);
@@ -76,6 +79,11 @@ describe('F46 acceptance 1', () => {
       isVerbose: false,
       allowRemoteRefs: false,
       isWrite: false,
+      from: null,
+      apiName: null,
+      targets: [],
+      org: null,
+      isDirtyAllowed: false,
       exportCheck: null,
     });
     return outcome.report;
@@ -134,8 +142,10 @@ describe('F46 acceptance 1', () => {
         parse(readFileSync(join(realDirectory, name, 'stainless.yml'), 'utf8')),
         '',
       );
+      // An import turns off a CLI that cannot be built yet, with the one key it adds (R92).
+      const isCliTurnedOff = !walkedPaths.includes(cliSkipKey);
       expect(
-        report.keys.map(({ key }) => key),
+        report.keys.map(({ key }) => key).filter((key) => !(isCliTurnedOff && key === cliSkipKey)),
         name,
       ).toEqual(walkedPaths);
       expect(report.summary.keyCount, name).toBe(report.keys.length);

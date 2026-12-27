@@ -1,0 +1,24 @@
+# The CLI settings of https://www.speakeasy.com/docs/speakeasy-reference/generation/cli-config and
+# https://www.speakeasy.com/docs/cli-generation/customize-cli (retrieved 2026-12-26).
+configVersion: 2.0.0
+generation:
+  sdkClassName: Acme
+cli:
+  version: 0.2.0
+  cliName: acme
+  packageName: github.com/acme/acme-cli
+  envVarPrefix: ACME
+  interactiveMode: true
+  interactiveAuth: true
+  baseErrorName: AcmeError
+  distribution:
+    homebrew:
+      enabled: true # tap
+      tap: acme/homebrew-tap
+    winget:
+      enabled: false
+      publisher: Acme
+    nfpm:
+      enabled: true
+      formats: deb,rpm
+      maintainer: Acme <cli@example.com>

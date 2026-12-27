@@ -58,6 +58,16 @@ describe('OutputFileWriterService', () => {
     expect(await readFile(join(outputPath, 'empty.ts'), 'utf8')).toBe('');
   });
 
+  it('writes a verbatim file byte for byte, line endings and last line included', async () => {
+    const content = '\uFEFFa: 1\r\nb: "x"\r\n\r\nc: 2';
+
+    await writer.writeAtomically(outputPath, [
+      { ...file('openapi.yml', content), isVerbatim: true },
+    ]);
+
+    expect(await readFile(join(outputPath, 'openapi.yml'))).toEqual(Buffer.from(content, 'utf8'));
+  });
+
   it('writes nested files, creating their directories', async () => {
     await writer.writeAtomically(outputPath, [file('src/resources/users.ts', 'u\n')]);
 
@@ -106,6 +116,91 @@ describe('OutputFileWriterService', () => {
     expect(await listSiblings()).toEqual(['sdk']);
   });
 
+  it('goes ahead over what the scripts of the target left, and removes it (R-L)', async () => {
+    const files = [file('go.mod'), file('src/index.ts')];
+    await writer.writeAtomically(outputPath, files);
+    await writeFile(join(outputPath, 'petstore'), 'a program');
+    await mkdir(join(outputPath, 'src', 'node_modules', 'zod'), { recursive: true });
+
+    await expect(writer.prepare(outputPath, files)).rejects.toThrow(/holds 'petstore'/);
+    await writer.commit(
+      await writer.prepare(outputPath, files, null, ['/petstore', 'node_modules/']),
+    );
+
+    expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
+      'go.mod',
+      'src',
+      'src/index.ts',
+    ]);
+  });
+
+  it('carries a lock file over byte for byte, unless the build writes it (R90)', async () => {
+    const files = [file('package.json'), file('uv.lock', 'built\n')];
+    const patterns = ['/yarn.lock', '/packages/mcp-server/yarn.lock', '/uv.lock', 'node_modules/'];
+    const lockBytes = Buffer.from([0x61, 0x0d, 0x0a, 0xff, 0x62]);
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, 'packages', 'mcp-server'), { recursive: true });
+    await mkdir(join(outputPath, 'node_modules', 'zod'), { recursive: true });
+    await writeFile(join(outputPath, 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'packages', 'mcp-server', 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'node_modules', 'zod', 'yarn.lock'), lockBytes);
+    await writeFile(join(outputPath, 'uv.lock'), 'resolved');
+
+    await writer.commit(await writer.prepare(outputPath, files, null, patterns));
+
+    expect((await fileSystem.listEntries(outputPath)).map(({ path }) => path)).toEqual([
+      'package.json',
+      'packages',
+      'packages/mcp-server',
+      'packages/mcp-server/yarn.lock',
+      'uv.lock',
+      'yarn.lock',
+    ]);
+    expect(await readFile(join(outputPath, 'yarn.lock'))).toEqual(lockBytes);
+    expect(await readFile(join(outputPath, 'packages', 'mcp-server', 'yarn.lock'))).toEqual(
+      lockBytes,
+    );
+    expect(await readFile(join(outputPath, 'uv.lock'), 'utf8')).toBe('built\n');
+  });
+
+  it.each([
+    ['man/guide.md', /holds 'man\/guide\.md'/],
+    ['petstore/custom.go', /holds 'petstore'/],
+  ])('refuses %s beside what the scripts write, and keeps it (R90)', async (path, message) => {
+    const files = [file('go.mod')];
+    const patterns = ['/petstore', '/man/man1/petstore.1'];
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, path, '..'), { recursive: true });
+    await writeFile(join(outputPath, path), 'mine');
+
+    await expect(writer.prepare(outputPath, files, null, patterns)).rejects.toThrow(message);
+
+    expect(await readFile(join(outputPath, path), 'utf8')).toBe('mine');
+  });
+
+  // An earlier build may have written it, such as the `.dockerignore` of a Docker image that is left out now (R94).
+  it('says what to do about a file an earlier build may have written', async () => {
+    await mkdir(outputPath, { recursive: true });
+    await writeFile(join(outputPath, '.dockerignore'), '*');
+
+    await expect(writer.writeAtomically(outputPath, [file('src/index.ts')])).rejects.toThrow(
+      /holds '\.dockerignore', which this build does not write\. .*Delete what an earlier build of stainlex wrote, .*and build again\./,
+    );
+  });
+
+  it('names every such file at once, and a folder that is all foreign once (N-5)', async () => {
+    const files = [file('src/index.ts')];
+    await writer.writeAtomically(outputPath, files);
+    await mkdir(join(outputPath, 'packages/mcp-server/src'), { recursive: true });
+    await writeFile(join(outputPath, 'packages/mcp-server/src/index.ts'), '');
+    await writeFile(join(outputPath, 'packages-old.md'), '');
+    await writeFile(join(outputPath, 'src/custom.ts'), 'mine');
+
+    await expect(writer.writeAtomically(outputPath, files)).rejects.toThrow(
+      "holds 'packages', 'packages-old.md', 'src/custom.ts', which this build does not write. ",
+    );
+  });
+
   it.each([
     ['a .git directory', '.git/HEAD', /holds '\.git', a Git repository/],
     ['a .git file (a worktree)', '.git', /holds '\.git', a Git repository/],
@@ -129,7 +224,7 @@ describe('OutputFileWriterService', () => {
       await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
       await expect(failure).rejects.toMatchObject({ code: 'outputPathNotOwned', exitCode: 2 });
       await expect(failure).rejects.toThrow(message);
-      await expect(failure).rejects.toThrow(/F37.*empty or new directory/);
+      await expect(failure).rejects.toThrow(/empty or new directory/);
       expect(await readFile(join(outputPath, 'src', 'index.ts'), 'utf8')).toBe('old');
       expect(await listSiblings()).toEqual(['sdk']);
     },
@@ -355,9 +450,9 @@ describe('OutputFileWriterService', () => {
       await writer.commit(prepared);
 
       expect(await fileSystem.listEntries(outputPath)).toEqual([
-        { path: 'package.json', isDirectory: false },
-        { path: 'src', isDirectory: true },
-        { path: 'src/index.ts', isDirectory: false },
+        { path: 'package.json', isDirectory: false, isLink: false },
+        { path: 'src', isDirectory: true, isLink: false },
+        { path: 'src/index.ts', isDirectory: false, isLink: false },
       ]);
       expect(await listSiblings()).toEqual(['sdk']);
     });

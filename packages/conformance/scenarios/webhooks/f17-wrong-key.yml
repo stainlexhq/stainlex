@@ -18,12 +18,12 @@ targetExceptions:
   - {
       target: python,
       kind: notWritten,
-      owner: 'phase 3, re-check on new evidence',
+      owner: 'phase 4, re-check on new evidence',
       reason: 'the fixture sets no standardwebhooks_extra_name, whose default is UNCONFIRMED (ON-49)',
     }
   - {
       target: go,
       kind: notWritten,
-      owner: 'phase 3, re-check on new evidence',
+      owner: 'phase 4, re-check on new evidence',
       reason: 'webhooks are not written for go: no pinned v2 SDK shows them, and the one v1 instance needs standard-webhooks seeded (ON-50, M5 task 459)',
     }

@@ -85,7 +85,7 @@ describe('stainlex CLI acceptance', () => {
     counter += 1;
     const directory = join(temporaryRoot, `run-${counter}`);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
     return directory;
   }
@@ -154,7 +154,7 @@ describe('stainlex CLI acceptance', () => {
     const isValid = validate(report);
     expect(validate.errors ?? []).toEqual([]);
     expect(isValid).toBe(true);
-    expect(report).toMatchObject({ schemaVersion: 7, isFailing: true });
+    expect(report).toMatchObject({ schemaVersion: 8, isFailing: true });
   });
 
   it('f42-acceptance-5: a diagnostic carrying a fix patch validates against schema --result', async () => {
@@ -195,7 +195,7 @@ describe('stainlex CLI acceptance', () => {
     expect(namesScratchDirectory(lint.stdout)).toBe(false);
     expect(JSON.parse(lint.stdout)).toMatchObject({
       diagnostics: [
-        { location: { spec: null, config: { file: 'stainless.yml', line: 4 }, surface: null } },
+        { location: { spec: null, config: { file: 'stainlex.yml', line: 4 }, surface: null } },
         { location: { spec: { file: 'openapi.yml' }, config: null, surface: null } },
       ],
     });
@@ -228,7 +228,7 @@ describe('stainlex CLI acceptance', () => {
     expect(run.exitCode).toBe(ExitCode.failed);
     expect(parse(run.stdout)).toMatchObject({ openapi: '3.0.3' });
     expect(run.stderr).toContain(
-      'warning Config/UndocumentedKey stainless.yml:4:1 client_setings\n  client_setings is not a documented Stainless config key.',
+      'warning Config/UndocumentedKey stainlex.yml:4:1 client_setings\n  client_setings is not a documented Stainless config key.',
     );
   });
 
@@ -280,7 +280,7 @@ describe('stainlex CLI acceptance', () => {
     expect(JSON.parse(run.stdout)).toMatchObject({
       error: {
         code: 'configFileNotFound',
-        message: expect.stringContaining('No stainless config file at missing.yml.') as unknown,
+        message: expect.stringContaining('No config file at missing.yml.') as unknown,
       },
     });
   });
@@ -288,8 +288,8 @@ describe('stainlex CLI acceptance', () => {
   it('specFileNotFound names the searched root as ./', async () => {
     const directory = prepareFixture((text) => text);
     rmSync(join(directory, 'openapi.yml'));
-    editFile(directory, '.stainless/workspace.json', () =>
-      JSON.stringify({ stainless_config: '../stainless.yml' }),
+    editFile(directory, '.stainlex/workspace.json', () =>
+      JSON.stringify({ stainless_config: '../stainlex.yml' }),
     );
 
     const run = await runCli(directory, ['lint', '--format', 'json']);
@@ -306,7 +306,7 @@ describe('stainlex CLI acceptance', () => {
 
   it('outputPathOverlap names the output path and what it overlaps relative to the workspace root', async () => {
     const directory = prepareFixture((text) => text);
-    editFile(directory, '.stainless/workspace.json', (text) =>
+    editFile(directory, '.stainlex/workspace.json', (text) =>
       replaceOnce(text, '"../out/typescript"', '"../"'),
     );
 
@@ -374,7 +374,7 @@ describe('stainlex CLI acceptance', () => {
             location: expect.objectContaining({
               config: expect.objectContaining({ keyPath: 'targets.kotlin' }) as unknown,
             }) as unknown,
-            detail: 'Owner: F25, phase 4.',
+            detail: 'Owner: F25, phase 5.',
           }) as unknown,
         ]) as unknown,
       });
@@ -404,7 +404,7 @@ describe('stainlex CLI acceptance', () => {
             'typescript: { package_name: acme }\n  python: { package_name: acme }',
           ),
         );
-        editFile(directory, '.stainless/workspace.json', (text) =>
+        editFile(directory, '.stainlex/workspace.json', (text) =>
           replaceOnce(
             text,
             '"typescript":{"output_path":"../out/typescript"}',

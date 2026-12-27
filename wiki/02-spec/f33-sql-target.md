@@ -3,7 +3,7 @@ id: F33
 title: SQL target (Postgres extension)
 status: specified
 area: target
-phase: 5
+phase: 6
 depends_on: [F6, F13, F20, F22, F38, F39]
 stainless_keys: [targets.sql, targets.sql.extension_name, targets.sql.options]
 ---

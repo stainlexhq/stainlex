@@ -30,6 +30,7 @@ export { GitFileTooLongException } from './exceptions/git-file-too-long.exceptio
 export { ForgeRequestFailedException } from './exceptions/forge-request-failed.exception.js';
 export { ForgeReviewerNotFoundException } from './exceptions/forge-reviewer-not-found.exception.js';
 export { ForgeTokenMissingException } from './exceptions/forge-token-missing.exception.js';
+export { PartialCloneOfflineException } from './exceptions/partial-clone-offline.exception.js';
 export { PushRejectedException } from './exceptions/push-rejected.exception.js';
 export { SpecBranchMovedException } from './exceptions/spec-branch-moved.exception.js';
 export { RemoteBranchRewoundException } from './exceptions/remote-branch-rewound.exception.js';
@@ -93,6 +94,9 @@ export { GitCommitReaderService } from './services/git-commit-reader.service.js'
 export { GitRepositoryService } from './services/git-repository.service.js';
 export { GitPathHistoryService } from './services/git-path-history.service.js';
 export { GitCloneService } from './services/git-clone.service.js';
+export { GitWorkingTreeService } from './services/git-working-tree.service.js';
+export type { IGitPathState } from './interfaces/i-git-path-state.js';
+export type { IGitGrepMatch } from './interfaces/i-git-grep-match.js';
 export type { IRevisionFetch } from './interfaces/i-revision-fetch.js';
 export type { IAddedLine } from './interfaces/i-added-line.js';
 export { GeneratedBranchService } from './services/generated-branch.service.js';
@@ -119,3 +123,5 @@ export {
   hostedStainlessBotName,
   hostedStainlessIdentifiers,
 } from './constants/hosted-stainless-identifiers.constant.js';
+export type { IScaffoldCommit } from './interfaces/i-scaffold-commit.js';
+export { UserScaffoldService } from './services/user-scaffold.service.js';

@@ -46,9 +46,10 @@ describe('release-manifest', () => {
     expect(manifest.packageJson.private).toBeUndefined();
   });
 
-  it('lists only dist, the licences, the README and the shrinkwrap in files', () => {
+  it('lists only dist, the schema, the licences, the README and the shrinkwrap in files', () => {
     expect(manifest.packageJson.files).toEqual([
       'dist/',
+      'schema/',
       'LICENSE',
       'LICENSE-EXCEPTION',
       'README.md',

@@ -1,0 +1,343 @@
+[
+  {
+    "name": "create",
+    "endpoint": "/pet",
+    "httpMethod": "post",
+    "summary": "Add a new pet to the store.",
+    "description": "Add a new pet to the store.",
+    "stainlessPath": "(resource) pets > (method) create",
+    "qualified": "client.pets.create",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.create",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.create({ name: 'doggie', photoUrls: ['photoUrls'] });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet' \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\" \\\n    -H 'Content-Type: application/json' \\\n    -d '{\n          \"name\": \"doggie\",\n          \"photoUrls\": [\n            \"photoUrls\"\n          ]\n        }'"
+      }
+    }
+  },
+  {
+    "name": "update",
+    "endpoint": "/pet",
+    "httpMethod": "put",
+    "summary": "Update an existing pet.",
+    "description": "Update an existing pet by Id.",
+    "stainlessPath": "(resource) pets > (method) update",
+    "qualified": "client.pets.update",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.update",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.update({ name: 'doggie', photoUrls: ['photoUrls'] });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet' \\\n    -X PUT \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\" \\\n    -H 'Content-Type: application/json' \\\n    -d '{\n          \"name\": \"doggie\",\n          \"photoUrls\": [\n            \"photoUrls\"\n          ]\n        }'"
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/pet/{petId}",
+    "httpMethod": "get",
+    "summary": "Find pet by ID.",
+    "description": "Returns a single pet.",
+    "stainlessPath": "(resource) pets > (method) retrieve",
+    "qualified": "client.pets.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.retrieve",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.retrieve(0);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/0' \\\n    -H 'api_key: '\"$PETSTORE_API_KEY\""
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "endpoint": "/pet/{petId}",
+    "httpMethod": "delete",
+    "summary": "Deletes a pet.",
+    "description": "Delete a pet.",
+    "stainlessPath": "(resource) pets > (method) delete",
+    "qualified": "client.pets.delete",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.delete",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.delete(0);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/0' \\\n    -X DELETE \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "update_with_form",
+    "endpoint": "/pet/{petId}",
+    "httpMethod": "post",
+    "summary": "Updates a pet in the store with form data.",
+    "description": "Updates a pet resource based on the form data.",
+    "stainlessPath": "(resource) pets > (method) update_with_form",
+    "qualified": "client.pets.updateWithForm",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.updateWithForm",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.updateWithForm(0);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/0' \\\n    -X POST \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "find_by_status",
+    "endpoint": "/pet/findByStatus",
+    "httpMethod": "get",
+    "summary": "Finds Pets by status.",
+    "description": "Multiple status values can be provided with comma separated strings.",
+    "stainlessPath": "(resource) pets > (method) find_by_status",
+    "qualified": "client.pets.findByStatus",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.findByStatus",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.findByStatus({ status: 'available' });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/findByStatus?status=available' \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "find_by_tags",
+    "endpoint": "/pet/findByTags",
+    "httpMethod": "get",
+    "summary": "Finds Pets by tags.",
+    "description": "Multiple tags can be provided with comma separated strings. Use tag1, tag2, tag3 for testing.",
+    "stainlessPath": "(resource) pets > (method) find_by_tags",
+    "qualified": "client.pets.findByTags",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.findByTags",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.pets.findByTags({ tags: ['tags'] });\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/findByTags?tags=tags' \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\""
+      }
+    }
+  },
+  {
+    "name": "upload_image",
+    "endpoint": "/pet/{petId}/uploadImage",
+    "httpMethod": "post",
+    "summary": "Uploads an image.",
+    "description": "Upload image of the pet.",
+    "stainlessPath": "(resource) pets > (method) upload_image",
+    "qualified": "client.pets.uploadImage",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.pets.uploadImage"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/pet/0/uploadImage' \\\n    -H 'Authorization: Bearer '\"$PETSTORE_OAUTH_TOKEN\" \\\n    --data-binary '@/path/to/file'"
+      }
+    }
+  },
+  {
+    "name": "inventory",
+    "endpoint": "/store/inventory",
+    "httpMethod": "get",
+    "summary": "Returns pet inventories by status.",
+    "description": "Returns a map of status codes to quantities.",
+    "stainlessPath": "(resource) store > (method) inventory",
+    "qualified": "client.store.inventory",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.store.inventory",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.store.inventory();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/store/inventory' \\\n    -H 'api_key: '\"$PETSTORE_API_KEY\""
+      }
+    }
+  },
+  {
+    "name": "create",
+    "endpoint": "/store/order",
+    "httpMethod": "post",
+    "summary": "Place an order for a pet.",
+    "description": "Place a new order in the store.",
+    "stainlessPath": "(resource) store.orders > (method) create",
+    "qualified": "client.store.orders.create",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.store.orders.create",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.store.orders.create();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/store/order' \\\n    -X POST"
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/store/order/{orderId}",
+    "httpMethod": "get",
+    "summary": "Find purchase order by ID.",
+    "description": "For valid response try integer IDs with value <= 5 or > 10. Other values will generate exceptions.",
+    "stainlessPath": "(resource) store.orders > (method) retrieve",
+    "qualified": "client.store.orders.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.store.orders.retrieve",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.store.orders.retrieve(0);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/store/order/0'"
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "endpoint": "/store/order/{orderId}",
+    "httpMethod": "delete",
+    "summary": "Delete purchase order by identifier.",
+    "description": "For valid response try integer IDs with value < 1000. Anything above 1000 or non-integers will generate API errors.",
+    "stainlessPath": "(resource) store.orders > (method) delete",
+    "qualified": "client.store.orders.delete",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.store.orders.delete",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.store.orders.delete(0);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/store/order/0' \\\n    -X DELETE"
+      }
+    }
+  },
+  {
+    "name": "create",
+    "endpoint": "/user",
+    "httpMethod": "post",
+    "summary": "Create user.",
+    "description": "This can only be done by the logged in user.",
+    "stainlessPath": "(resource) users > (method) create",
+    "qualified": "client.users.create",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.create",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.create();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user' \\\n    -X POST"
+      }
+    }
+  },
+  {
+    "name": "create_with_list",
+    "endpoint": "/user/createWithList",
+    "httpMethod": "post",
+    "summary": "Creates list of users with given input array.",
+    "description": "Creates list of users with given input array.",
+    "stainlessPath": "(resource) users > (method) create_with_list",
+    "qualified": "client.users.createWithList",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.createWithList",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.createWithList([{}]);\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/createWithList' \\\n    -H 'Content-Type: application/json' \\\n    -d '[\n          {}\n        ]'"
+      }
+    }
+  },
+  {
+    "name": "retrieve",
+    "endpoint": "/user/{username}",
+    "httpMethod": "get",
+    "summary": "Get user by user name.",
+    "description": "Get user detail based on username.",
+    "stainlessPath": "(resource) users > (method) retrieve",
+    "qualified": "client.users.retrieve",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.retrieve",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.retrieve('username');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/username'"
+      }
+    }
+  },
+  {
+    "name": "update",
+    "endpoint": "/user/{username}",
+    "httpMethod": "put",
+    "summary": "Update user resource.",
+    "description": "This can only be done by the logged in user.",
+    "stainlessPath": "(resource) users > (method) update",
+    "qualified": "client.users.update",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.update",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.update('username');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/username' \\\n    -X PUT"
+      }
+    }
+  },
+  {
+    "name": "delete",
+    "endpoint": "/user/{username}",
+    "httpMethod": "delete",
+    "summary": "Delete user resource.",
+    "description": "This can only be done by the logged in user.",
+    "stainlessPath": "(resource) users > (method) delete",
+    "qualified": "client.users.delete",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.delete",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.delete('username');\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/username' \\\n    -X DELETE"
+      }
+    }
+  },
+  {
+    "name": "login",
+    "endpoint": "/user/login",
+    "httpMethod": "get",
+    "summary": "Logs user into the system.",
+    "description": "Log into the system.",
+    "stainlessPath": "(resource) users > (method) login",
+    "qualified": "client.users.login",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.login",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.login();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/login'"
+      }
+    }
+  },
+  {
+    "name": "logout",
+    "endpoint": "/user/logout",
+    "httpMethod": "get",
+    "summary": "Logs out current logged in user session.",
+    "description": "Log user out of the system.",
+    "stainlessPath": "(resource) users > (method) logout",
+    "qualified": "client.users.logout",
+    "perLanguage": {
+      "typescript": {
+        "method": "client.users.logout",
+        "example": "import Petstore from 'petstore';\n\nconst client = new Petstore();\n\nconst response = await client.users.logout();\n\nconsole.log(response);"
+      },
+      "http": {
+        "example": "curl 'https://petstore3.swagger.io/api/v3/user/logout'"
+      }
+    }
+  }
+]

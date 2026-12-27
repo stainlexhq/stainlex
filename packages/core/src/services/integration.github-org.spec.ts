@@ -47,7 +47,7 @@ describe('build --integrate with organization.github_org', () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-integrate-github-org-spec-'));
     workspace = join(root, 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       readFileSync(configPath, 'utf8')

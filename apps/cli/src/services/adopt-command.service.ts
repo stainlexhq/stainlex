@@ -51,8 +51,11 @@ export class AdoptCommandService {
   register(program: Command, commandRun: ICommandRun): void {
     program
       .command('adopt')
-      .description(
+      .summary(
         'Adopt a Stainless-generated SDK repository: regenerate its baseline in a scratch clone, classify the drift, commit and verify the adoption, and with --push publish it (F46).',
+      )
+      .description(
+        'Takes over an SDK repository that Stainless generated. Use it to move a published SDK to stainlex with its custom code intact. It regenerates the baseline in a scratch clone under `.stainlex/adopt/<repo-name>/`, classifies the drift, commits and verifies the adoption, and with `--push` publishes it. The repository itself is never written. Only `--push` and `--rollback` write to its remote, and never by force.',
       )
       .argument('<repo>', 'the Stainless-generated repository: a clone or a git clone --mirror')
       .option('--frozen-at <time>', 'when Stainless was frozen, as an ISO 8601 time (required)')

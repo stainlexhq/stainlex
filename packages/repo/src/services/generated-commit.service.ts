@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 
@@ -18,6 +18,7 @@ import { KeepFilePathInvalidException } from '../exceptions/keep-file-path-inval
 import type { IGeneratedCommitRequest } from '../interfaces/i-generated-commit-request.js';
 import type { IGitCommitMessage } from '../interfaces/i-git-commit-message.js';
 import type { IGitTrailer } from '../interfaces/i-git-trailer.js';
+import type { IScaffoldCommit } from '../interfaces/i-scaffold-commit.js';
 import type { GeneratedBranchService } from './generated-branch.service.js';
 import type { GitRepositoryService } from './git-repository.service.js';
 
@@ -61,14 +62,21 @@ export class GeneratedCommitService {
    * (never moving an existing local branch, ON-39). With neither, this commit is the root of a new
    * branch: no previous tree, so nothing is carried forward, and nothing is compared with a tip.
    * Trailer values come only from the request, never from the clock (P3), so the same inputs give
-   * the same commit. `examples/` is protected like a `keep_files` path (F37). A protected path that
-   * the previous tree lacks is not invented: the generator's own output for it stays.
+   * the same commit. `examples/` and each scaffold path are protected like a `keep_files` path (F37,
+   * M20 D222). A protected path that the previous tree lacks is not invented: the generator's own
+   * output for it stays, so a scaffold file is committed the first time and kept after that. A
+   * scaffold file is not committed at all while only the user's branch has it or its equivalent, and
+   * one that this stainlex version no longer writes stays, because deleting it here would delete it
+   * from the user's branch too.
    */
   async commit(
     request: IGeneratedCommitRequest,
     collector: DiagnosticCollector,
   ): Promise<string | null> {
-    const protectedPaths = this.resolveProtectedPaths(request.keepFiles);
+    const protectedPaths = this.resolveProtectedPaths(
+      request.keepFiles,
+      request.scaffold?.scaffoldPaths ?? [],
+    );
     const trailers = this.buildTrailers(request);
     const { repositoryPath, branch } = request;
     const hasBranch = await this.generatedBranchService.ensureLocalBranch(
@@ -139,7 +147,7 @@ export class GeneratedCommitService {
    * (absent for a new branch, so nothing is carried).
    *
    * @param request - the build's request.
-   * @param protectedPaths - the validated keep_files and `examples/`.
+   * @param protectedPaths - the validated keep_files, `examples/` and the scaffold paths.
    * @param scratchRoot - an empty directory this call may fill.
    * @param collector - receives one note per path carried forward.
    * @returns once `<scratchRoot>/staged` holds the commit's tree.
@@ -153,6 +161,9 @@ export class GeneratedCommitService {
     const previousTree = join(scratchRoot, 'previous');
     const stagedTree = join(scratchRoot, 'staged');
     await cp(request.treeDirectory, stagedTree, { recursive: true });
+    if (request.scaffold !== null) {
+      await this.leaveScaffoldToUser(previousTree, stagedTree, request.scaffold);
+    }
     for (const path of protectedPaths) {
       if (await this.carryForward(previousTree, stagedTree, path)) {
         this.raiseKept(collector, request.target, path);
@@ -161,13 +172,53 @@ export class GeneratedCommitService {
   }
 
   /**
-   * Validates the keep_files paths and adds `examples/`.
+   * Removes the scaffold files the user's branch has and the generated branch does not, and carries
+   * forward every file outside the owned prefixes that this build no longer writes.
+   *
+   * @param previousTree - the branch's previous tree; absent for a new branch.
+   * @param stagedTree - the generator's output, which becomes the commit's tree.
+   * @param scaffold - the target's owned prefixes and scaffold files.
+   */
+  private async leaveScaffoldToUser(
+    previousTree: string,
+    stagedTree: string,
+    { ownedPaths, userScaffoldPaths }: IScaffoldCommit,
+  ): Promise<void> {
+    const previousPaths = await this.listFiles(previousTree);
+    for (const path of userScaffoldPaths.filter((path) => !previousPaths.includes(path))) {
+      await rm(join(stagedTree, path), { force: true });
+    }
+    const stagedPaths = await this.listFiles(stagedTree);
+    const droppedPaths = previousPaths.filter(
+      (path) =>
+        !stagedPaths.includes(path) && !ownedPaths.some((ownedPath) => path.startsWith(ownedPath)),
+    );
+    for (const path of droppedPaths) {
+      await cp(join(previousTree, path), join(stagedTree, path), { recursive: true });
+    }
+  }
+
+  /** Lists a tree's files, links included, as sorted POSIX paths; none for a missing tree. */
+  private async listFiles(tree: string): Promise<readonly string[]> {
+    const entries = await readdir(tree, { recursive: true, withFileTypes: true }).catch(() => []);
+    return entries
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => relative(tree, join(entry.parentPath, entry.name)).split(sep).join('/'))
+      .sort();
+  }
+
+  /**
+   * Validates the keep_files paths and adds `examples/` and the scaffold paths.
    *
    * @param keepFiles - the paths as the config wrote them.
+   * @param scaffoldPaths - the target's scaffold files, POSIX paths its writer already validated.
    * @returns the normalised, de-duplicated paths in sorted order.
    * @throws KeepFilePathInvalidException for a path that is not plain and repo-relative.
    */
-  private resolveProtectedPaths(keepFiles: readonly string[]): readonly string[] {
+  private resolveProtectedPaths(
+    keepFiles: readonly string[],
+    scaffoldPaths: readonly string[],
+  ): readonly string[] {
     const normalised = keepFiles.map((keepFile) => {
       const path = posix.normalize(keepFile.replaceAll('\\', '/')).replace(/\/$/, '');
       const [firstSegment] = path.split('/');
@@ -182,7 +233,7 @@ export class GeneratedCommitService {
       }
       return path;
     });
-    return [...new Set([...normalised, examplesDirectory])].sort();
+    return [...new Set([...normalised, examplesDirectory, ...scaffoldPaths])].sort();
   }
 
   /**

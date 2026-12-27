@@ -25,6 +25,7 @@ import { GitConflictService } from './git-conflict.service.js';
 import { GitHistoryService } from './git-history.service.js';
 import { GitPatchService } from './git-patch.service.js';
 import { GitPathHistoryService } from './git-path-history.service.js';
+import { GitWorkingTreeService } from './git-working-tree.service.js';
 import { ScratchWorktreeService } from './scratch-worktree.service.js';
 
 /** Printed by `git push` on stderr, in the pinned locale, for a ref the remote refused or turned away. */
@@ -63,6 +64,9 @@ export class GitRepositoryService {
   /** Makes and prepares `adopt`'s scratch clone, which holds every ref of the user's repository (F46). */
   readonly clones: GitCloneService;
 
+  /** Finds the working tree, reads whether git can restore files, and moves and removes them (M19 import). */
+  readonly workingTree: GitWorkingTreeService;
+
   /**
    * @param runner - runs each git command.
    * @param gitExecutable - the git to run: `git` from `PATH`, or an absolute path.
@@ -75,6 +79,7 @@ export class GitRepositoryService {
     this.history = new GitHistoryService(this.commands);
     this.pathHistory = new GitPathHistoryService(this.commands);
     this.clones = new GitCloneService(this.commands);
+    this.workingTree = new GitWorkingTreeService(this.commands);
   }
 
   /**

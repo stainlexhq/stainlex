@@ -14,4 +14,10 @@ export interface IDiscoveryRequest {
   specOverrides: readonly string[];
   /** Whether `--verbose` is on, which makes each discovery step that matched a Note. */
   isVerbose: boolean;
+  /**
+   * Whether the run builds a past revision, such as the base side of `diff`. A revision from before
+   * the migration holds only Stainless names, so discovery falls back to them without a diagnostic
+   * (M19 design §2.2). Absent means the working tree, which never takes the fallback.
+   */
+  isHistoricalRevision?: boolean;
 }

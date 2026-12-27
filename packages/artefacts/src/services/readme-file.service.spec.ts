@@ -101,7 +101,7 @@ describe('ReadmeFileService', () => {
 
   it('fails as an internal fault when an example misses a positional value the model promised (m1)', () => {
     expect(() => readmeFileService.build(withExample('retrieve', {}))).toThrow(
-      'README example default gives no account_id',
+      'The call to accounts.retrieve gives no account_id',
     );
   });
 

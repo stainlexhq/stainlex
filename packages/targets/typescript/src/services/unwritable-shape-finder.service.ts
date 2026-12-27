@@ -45,7 +45,7 @@ export class UnwritableShapeFinderService {
    *
    * @param model - the SDK model.
    * @returns the shapes in model order: the package, the client, the layout, each written method in
-   *   layout order (the client's last), each written model, then the excluded models used; each
+   *   layout order (the client's last), each written model, then the excluded models used, then what stops the MCP server; each
    *   once. The warnings are the `Test/ValueOmitted` of each written method's tests, in the same
    *   method order, each once across methods, so a model reached by several warns once (T11, D4;
    *   review M1).
@@ -80,6 +80,7 @@ export class UnwritableShapeFinderService {
           this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
         ),
       ),
+      ...this.parts.mcpShapeFinderService.listShapes(model),
     ];
     return {
       shapes: keepFirst(shapes, ({ kind, specPointer, description }) =>

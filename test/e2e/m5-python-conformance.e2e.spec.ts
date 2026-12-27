@@ -10,7 +10,7 @@ import {
 } from '@stainlex/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { repositoryRoot } from './e2e-support.js';
+import { repositoryRoot, withoutMcpRow } from './e2e-support.js';
 import {
   describePrereleaseInterpreter,
   requirePythonWheelhouse,
@@ -53,7 +53,7 @@ import {
 const conformanceTimeoutMs = 900_000;
 
 /** The shipped scenarios, each with one result per run variant. */
-const scenarioCount = 133;
+const scenarioCount = 142;
 
 /** The webhook (owned by phase 3, ON-49) and WebSocket (task 416) scenarios, `notWritten`. */
 const phase3ScenarioIds: readonly string[] = [
@@ -167,13 +167,14 @@ describe.skipIf(prereleaseReason !== null)('M5a gate 425: Python conformance gre
   beforeAll(async () => {
     requirePythonWheelhouse(repositoryRoot);
     core = createStainlexCore({ clock: new SystemClock(), random: new CryptoRandom() });
-    report = await core.runConformance({
+    const fullReport = await core.runConformance({
       target: 'python',
       scenarioPatterns: null,
       runtime: null,
       isIsolated: true,
       buildVariant: null,
     });
+    report = withoutMcpRow(fullReport);
   }, conformanceTimeoutMs);
 
   afterAll(async () => {

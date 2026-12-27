@@ -40,12 +40,24 @@ export const externalToolchains: Readonly<Record<ExternalToolchainKind, IExterna
     executableNames: ['deno'],
     environmentVariable: 'STAINLEX_TOOLCHAIN_DENO',
     installHint:
-      'Run `stainlex monitor setup`, which downloads Deno into the cache; or install Deno from https://deno.com.',
+      'In a stainlex checkout run `pnpm seed:deno`; otherwise run `stainlex monitor setup`, which downloads Deno into the cache; or install Deno from https://deno.com.',
   },
   npm: {
     tool: 'npm',
     environmentVariable: 'STAINLEX_TOOLCHAIN_NPM',
     installHint: 'npm ships with Node.js; install Node from https://nodejs.org.',
+  },
+  pnpm: {
+    tool: 'pnpm',
+    executableNames: ['pnpm'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_PNPM',
+    installHint: 'Install it with `npm install --global pnpm`.',
+  },
+  yarn: {
+    tool: 'Yarn',
+    executableNames: ['yarn'],
+    environmentVariable: 'STAINLEX_TOOLCHAIN_YARN',
+    installHint: 'Install it with `npm install --global yarn`.',
   },
   bash: {
     tool: 'bash',

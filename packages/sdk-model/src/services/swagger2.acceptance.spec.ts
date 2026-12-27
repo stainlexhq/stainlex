@@ -32,7 +32,7 @@ interface IBuildOutcome {
 async function buildPetstore(specFile: string): Promise<IBuildOutcome> {
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(fixtureDirectory, 'stainless.yml'),
+    join(fixtureDirectory, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

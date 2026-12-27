@@ -267,6 +267,11 @@ the second request carries `limit=2&page=2` where the scenario expects `page=2`.
   composed.
 - A query parameter beside a **multipart** body stays refused on v2 by the `queryBesideBody` row, now re-cited for
   multipart only. Conformance scenario `f19-query-beside-body` (fixture `parameters`) sends both.
+- **One Go name for a query parameter and a body field** (`api_key` beside `api-key`, both `APIKey`; R-C, 2026-12-25):
+  both surfaces write `QueryAPIKey` and `BodyAPIKey`, each under its own wire name. This is the TypeScript target's rule
+  (OD-66), and cloudflare-go writes the same names (`QueryDevices`, `BodyDevices`,
+  `zero_trust/organization.go:1898-1900`, `main`, read 2026-12-25; not a pinned SHA). v1 used to declare the field twice
+  and v2 to refuse it. Any other clash of two params fields is refused on both surfaces.
 
 ## Update, 2026-12-24: v2 path fields beside query fields, multipart bodies and alone on a GET (M18 task 1424)
 
@@ -313,8 +318,8 @@ Go writes every pagination kind and option F13 defines on both surfaces: `cursor
 pages forward only), `cursor_id`, `cursor_url` (a field or the `Link` header), `page_number`, `offset` (a total, none
 or a start field), `fake_page`, header and nested fields, body cursors, `continue_on_empty_items` and paged POSTs. The
 table of each kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenario keeps a Go
-`notWritten` exception. Two Go divergences are recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
-the call's, as SG's field form) and `f13-backward` (forward only, PG-2). The compositions with no pin are U-28 to U-37
+`notWritten` exception. One Go divergence is recorded: `f13-acceptance-3` (the `rel="next"` URL's query is laid over
+the call's, as SG's field form); `f13-backward` passes since 2026-12-26 (R-G). The compositions with no pin are U-28 to U-37
 and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).
 
 **Update (2026-12-24, M18 task 1431, R50).** On v1 a `$shared` object model used in requests is written in `shared/shared.go` as its response struct then its `<Model>Param` form, aliased in `aliases.go`, and a root params field names it `shared.<Model>Param`, as lithic-go does (L `shared/shared.go:28,69,93@008aeaf`, `aliases.go:24-30`, `accountholder.go:756`). A `$shared` enum or union on v1 is still refused (L's enum alias form, `aliases.go:17-18`, is not written). Petstore v3 with the `$shared` block `lint --fix` closes builds Go v1.
@@ -324,3 +329,24 @@ and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python
 **Update (2026-12-23, M18 task 1339).** A deprecated method, request field and response field is written under a `Deprecated: <message>` paragraph, as lithic-go writes it (L `card.go:160-168`, `account.go:150-156@0.116.0`; the message is the `go` entry, else the default, and `deprecated` without one reads `deprecated`), so the method warning is gone; a deprecated resource still raises `Unsupported/BehaviourNotWritten`. UNCONFIRMED: where the paragraph sits beside an enum's `Any of` line, and a deprecated model's comment. The README's code blocks that call an SDK method are written from the `readme.example_requests` slot each section reads (Usage `headline`, then `default`; RequestOptions `default`; Pagination `pagination`; Errors, Timeouts, Retries and Accessing raw response data their own slot, then `default`), in the shapes of L, K and H. UNCONFIRMED: which slot each section reads, the result variable, the pagination item variable, and the client's environment line (L `README.md:57-58`), which is left out. A block whose slot is not set, names a method the README cannot call or gives a value the writer cannot write is left out with the Note `Unsupported/ReadmeBlockOmitted`.
 
 **Update (2026-12-23, M18 task 1340).** The repository files: `SECURITY.md` and `CODEOWNERS` are written by the shared organisation-files writer from `organization.security_*` and `codeflow.code_owners` (nothing invented), and `CONTRIBUTING.md` by `ILanguageProfile.renderContributingGuide`, from the scripts the writer writes and `lib/`. UNCONFIRMED: no pinned Go repository holds any of the four files (the pins list only go files, `README.md`, `api.md`, `go.mod`, `.stats.yml`, `scripts/*`, workflows and release-please files); the guide's prose and headings are stainlex's own, and only the README's `./CONTRIBUTING.md` link (L `README.md:446-448`, K `:399-401`, H `:515-517`) is pinned. The README ends with the Contributing section linking `./CONTRIBUTING.md` (L `README.md:446-448@0.116.0`, K `:399-401`, H `:515-517`). `MIGRATION.md` is not written for Go: it is triggered only by `targets.typescript.options.node_migration`, `code_style: v2_migration` is refused, and no pin shows one; the support matrix (task 1370) says so.
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the owner of the writer gaps with no evidence and of the Go module seed from phase 3 to phase 4 (the [F23](f23-go.md) front matter says so). The mentions of `phase 3` above are the history of 2026-12-06 and are not rewritten.
+
+**Note, 2026-12-25 (D129, D168).** The writer gaps with no pinned evidence (D116) and the wire-equality part of acceptance 3 on hypeman (check 3; D108) are owned by `phase 4`, as the open-entry list of [F23](f23-go.md) says.
+
+**Update (2026-12-25, M8 task 735).** A JSON request body that composes declared models with `allOf` is written on both surfaces: the method's params struct holds its own fields, then embeds each composed model's params form (`BaseParam`), and every field is sent. Before, the composed models' fields were left out with no diagnostic (P1).
+- **Evidence.** The pins embed on the request side: `SpendVelocityFiltersParam` ends with `VelocityLimitFiltersParam` on v1 (L `authrulev2.go:6971-6981@0.116.0`), and `AppReplaceParamsBody` embeds `AppParam` on v2, whose shadow `MarshalJSON` is copied (GG `fastedge/app.go:511-533@b5bb6af9`).
+- **UNCONFIRMED.** Embedding directly in `<Resource><Method>Params`. GG's one composed body has no field of its own and sits in a `Body` field, and its spec is not pinned; no pin shows a composed body beside own fields.
+- **A field the body redeclares** with the same type is written once: the model that declares it is not embedded, and its fields become the struct's own, required when either part requires them. So no field is shadowed.
+- **Refused** (`method.bodyComposition`): a field the body redeclares with another type, two composed models that declare one field (Go's JSON encoder would drop both), a composed model Go does not write as an object, a field named like an embedded type, and a composed body that is not JSON. A declared model that is itself an `allOf` stays refused as a model.
+
+**Update (2026-12-25, M8 task 736).** Each resource is written to a file of its own. Two resources whose type prefixes lower-case to one name (`foo_bar` and `foobar`), or one named like a root file of the SDK's own (`client`), took one path: a build stopped on the output writer's duplicate-path error, and a caller that writes the files itself kept only the last. The resource the config calls by the name keeps `foobar.go`, else the first by config path; the next is `foobar_.go`, then `foobar_2.go`. The order of the config never decides, and the rule is the CLI target's, so both name a resource alike. `api.md` links the file written. A `usage` resource's tests stay in `usage_test.go` unless the SDK writes its own there from the README's `headline` example. No existing fixture's file name changes. UNCONFIRMED: no pin shows a clash, so the rule and the suffix are stainlex's own.
+
+**Update (2026-12-26, M10 conformance fixes).** Three changes to what the Go target writes, on both surfaces:
+- **Request media type (R-F).** A JSON body whose operation names another JSON type (`application/vnd.api+json`,
+  `application/merge-patch+json`) is sent as that type, by `option.WithHeader("Content-Type", …)` among the method's
+  prepended options, so a caller's own header wins. UNCONFIRMED: no Go pin has such a body. Scenario
+  `f19-json-media-types`. Python had the same fault and has the same fix.
+- **Debug log (CB-2).** The OAuth2 token request runs through the request's middlewares, so `option.WithDebugLog` shows
+  it, and a caller's own middleware sees it too (F18 contract 7). The log hides more: see [F18](f18-escape-hatches.md).
+- **`cursor_id` pages back (R-G).** See [F13 notes](f13-pagination-notes.md).

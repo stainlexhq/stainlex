@@ -330,6 +330,56 @@ export class SchemaExtensionService {
   }
 
   /**
+   * Reads a schema's `default`: its own, else that of the schema it refers to, by a bare `$ref` or by an `allOf` of one
+   * part, which is how OpenAPI 3.0 adds a description to a `$ref`.
+   *
+   * @param node - the schema, if there is one.
+   * @param context - the spec.
+   * @param followed - the references followed so far, so a loop ends.
+   * @returns the default, or `null` for none, as for a literal `null`.
+   */
+  readDefault(
+    node: OpenApiSchemaNode | undefined,
+    context: ISpecContext,
+    followed: readonly string[] = [],
+  ): JsonValue | null {
+    if (typeof node !== 'object') {
+      return null;
+    }
+    const { default: own, $ref: reference } = node;
+    if (own !== undefined) {
+      return own;
+    }
+    if (reference === undefined) {
+      return this.readDefault(this.findLoneEntry(node), context, followed);
+    }
+    const target = followed.includes(reference)
+      ? null
+      : this.referenceResolverService.lookUp(context.spec, reference);
+    return this.readDefault(target ?? undefined, context, [...followed, reference]);
+  }
+
+  /**
+   * Reads the default of a parameter's schema. One the SDK sends (`x-stainless-useDefault`) is not read through an
+   * `allOf`, as that would change what the SDK sends; the documentation shows any other.
+   *
+   * @param parameter - the parameter.
+   * @param resolved - the schema its schema's `$ref` chain ends at, or `null`.
+   * @param context - the spec.
+   * @returns the default, or `null` for none.
+   */
+  readParameterDefault(
+    parameter: IOpenApiParameter,
+    resolved: IOpenApiSchema | null,
+    context: ISpecContext,
+  ): JsonValue | null {
+    const { schema } = parameter;
+    return parameter['x-stainless-useDefault'] === true
+      ? (schema?.default ?? resolved?.default ?? null)
+      : this.readDefault(schema, context);
+  }
+
+  /**
    * Looks up the component a use `$ref`s, unless it is a declared model, which carries its own
    * extensions (F-3: stop at a declared model).
    */
@@ -344,9 +394,14 @@ export class SchemaExtensionService {
 
   /** Reads the `$ref` of a schema's lone `allOf` entry, which stands for the schema (F-3). */
   private readLoneEntryReference(schema: IOpenApiSchema | undefined): string | undefined {
-    const entries = schema?.allOf ?? [];
-    const entry = entries.length === 1 ? entries[0] : undefined;
+    const entry = this.findLoneEntry(schema);
     return typeof entry === 'object' ? entry.$ref : undefined;
+  }
+
+  /** Finds the one part of an `allOf` that has no other. */
+  private findLoneEntry(schema: IOpenApiSchema | undefined): OpenApiSchemaNode | undefined {
+    const entries = schema?.allOf ?? [];
+    return entries.length === 1 ? entries[0] : undefined;
   }
 
   /** Reads a `true`-or-language-list skip extension; `false` and an absent value are unset. */

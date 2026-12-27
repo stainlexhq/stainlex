@@ -31,6 +31,7 @@ function buildWalk(): IExtensionWalk {
     allOfOwnerKinds: new Map(),
     pathParameterSchemaPointers: new Set(),
     collapsedVariantPointers: new Set(),
+    foreignKeyPointers: new Map(),
     parameterContentSchemaPointers: new Set(),
   };
 }

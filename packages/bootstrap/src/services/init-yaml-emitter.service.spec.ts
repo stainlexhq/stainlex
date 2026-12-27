@@ -92,6 +92,14 @@ function parse(text: string): IJsonObject {
 }
 
 describe('InitYamlEmitterService', () => {
+  it('writes the stainlex modeline first', () => {
+    const text = emitFor({ '/cards': { get: listOperation() } });
+
+    expect(text.split('\n')[0]).toBe(
+      '# yaml-language-server: $schema=https://stainlex.dev/schema/stainlex.json',
+    );
+  });
+
   it('writes paginated: true on every list that fits no scheme, top-level lists included', () => {
     const text = emitFor({
       '/': { get: listOperation() },
@@ -153,7 +161,7 @@ describe('InitYamlEmitterService', () => {
   it('puts a rule comment above each guessed block and the required keys in the config', () => {
     const text = emitFor({ '/cards': { get: listOperation() } });
 
-    expect(text.split('\n').slice(0, 6)).toEqual([
+    expect(text.split('\n').slice(1, 7)).toEqual([
       '# init: organization-name',
       'organization:',
       '  name: Acme Inc',

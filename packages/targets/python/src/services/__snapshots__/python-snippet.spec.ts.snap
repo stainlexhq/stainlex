@@ -1,0 +1,119 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Python snippets (M8 task 715) > writes a whole program per method: a list, a create with a body, a page and a stream 1`] = `
+{
+  "accounts.create": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.accounts.create(name="name")
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "accounts.list": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+for item in client.accounts.list():
+    print(item)",
+    "language": "python",
+    "warnings": [],
+  },
+  "accounts.retrieve": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.accounts.retrieve("acc_123")
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "accounts.tags": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.accounts.tags("account_id")
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "messages.create": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.messages.create(model="model")
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "orders.amend": null,
+  "orders.import_all": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.orders.import_all(body=[{"id": "id"}])
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "orders.place": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.orders.place()
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+  "orders.update": {
+    "customSnippets": [],
+    "defaultSnippet": "import os
+from acme import Acme
+
+client = Acme(
+    api_key=os.environ.get("ACME_API_KEY"),  # This is the default and can be omitted
+)
+
+response = client.orders.update(0, photo_urls=["photoUrls"])
+print(response)",
+    "language": "python",
+    "warnings": [],
+  },
+}
+`;

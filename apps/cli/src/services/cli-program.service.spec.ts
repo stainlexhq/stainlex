@@ -176,7 +176,14 @@ const passingSpecOutcome: ISpecOutcome = {
 };
 
 /** The result's list keys an outcome that wrote, skipped and applied nothing prints empty. */
-const emptyReportLists = { writtenTargets: [], failedTargets: [], skipped: [], applied: [] };
+const emptyReportParts = {
+  writtenTargets: [],
+  failedTargets: [],
+  skipped: [],
+  applied: [],
+  import: null,
+  existingConfig: null,
+};
 
 /**
  * Runs one command line against a fake pipeline.
@@ -256,6 +263,7 @@ const writtenTypescriptTarget: IWrittenTarget = {
   fileCount: 3,
   hasCheckCommands: true,
   uncheckedReason: null,
+  ownedOutput: null,
 };
 
 describe('CliProgramService build checks (M18 task 1350)', () => {
@@ -265,6 +273,53 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
 
     expect(offline.requests[0]?.isOffline).toBe(true);
     expect(online.requests[0]?.isOffline).toBe(false);
+  });
+
+  it('never says that tests passed when --skip-tests left them out', async () => {
+    const { reporter } = await runCli(['build', '--skip-tests'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [{ ...writtenTypescriptTarget, areTestsSkipped: true }],
+      }),
+    );
+
+    expect(reporter.stdout).toContain('(3 files); lint passed, tests not run.');
+    expect(reporter.stdout).not.toContain('tests passed');
+  });
+
+  it('never says that all passed when the check of the MCP server did not (R93)', async () => {
+    const packageCheckNote = 'the MCP server failed its check';
+    const summarise = async (target: Partial<IWrittenTarget>): Promise<string> => {
+      const { reporter } = await runCli(['build'], () =>
+        Promise.resolve({
+          ...passingOutcome,
+          writtenTargets: [{ ...writtenTypescriptTarget, packageCheckNote, ...target }],
+        }),
+      );
+      return reporter.stdout;
+    };
+
+    const full = await summarise({});
+    expect(full).toContain(
+      `(3 files); the SDK passed its lint and its tests, but ${packageCheckNote}.`,
+    );
+    expect(full).not.toContain('lint and tests passed');
+    expect(await summarise({ areTestsSkipped: true })).toContain(
+      `(3 files); the SDK passed its lint, its tests were not run, and ${packageCheckNote}.`,
+    );
+  });
+
+  it('says what the check of a docs site looked at, never that its tests passed', async () => {
+    const checkedSummary = 'the site was not built; only its HTTP samples were checked';
+    const { reporter } = await runCli(['build', '--skip-tests'], () =>
+      Promise.resolve({
+        ...passingOutcome,
+        writtenTargets: [{ ...writtenTypescriptTarget, target: 'docs', checkedSummary }],
+      }),
+    );
+
+    expect(reporter.stdout).toContain(`(3 files); ${checkedSummary}.`);
+    expect(reporter.stdout).not.toContain('tests passed');
   });
 
   it('says a target was written but not checked, and why, instead of "no lint or test"', async () => {
@@ -278,6 +333,7 @@ describe('CliProgramService build checks (M18 task 1350)', () => {
             fileCount: 3,
             hasCheckCommands: true,
             uncheckedReason: 'uv was not found',
+            ownedOutput: null,
           },
         ],
       }),
@@ -379,7 +435,7 @@ describe('CliProgramService', () => {
 
       expect(exitCode).toBe(expectedExitCode);
       expect(JSON.parse(reporter.stdout)).toMatchObject({
-        schemaVersion: 7,
+        schemaVersion: 8,
         isFailing: expectedIsFailing,
       });
     },
@@ -402,7 +458,7 @@ describe('CliProgramService', () => {
     const members = printed.anyOf as SchemaObject[];
 
     expect(printed.$schema).toBe('http://json-schema.org/draft-07/schema#');
-    expect(members).toHaveLength(10);
+    expect(members).toHaveLength(11);
     for (const member of members) {
       expect(member).not.toHaveProperty('$schema');
       expect(member).not.toHaveProperty('title');
@@ -503,7 +559,7 @@ describe('CliProgramService', () => {
     const { exitCode, reporter } = await runCli(['studio']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 3 (F43).\n');
+    expect(reporter.stderr).toBe('error: stainlex studio lands in phase 4 (F43).\n');
   });
 
   it('prints the version and exits 0', async () => {
@@ -567,10 +623,10 @@ describe('CliProgramService', () => {
     expect(json.reporter.stderr).toBe('');
     const report: unknown = JSON.parse(json.reporter.stdout);
     expect(report).toEqual({
-      schemaVersion: 7,
+      schemaVersion: 8,
       isFailing: false,
       diagnostics: [expect.objectContaining({ code: 'Config/UndocumentedKey' })],
-      ...emptyReportLists,
+      ...emptyReportParts,
       error: {
         code: 'missingOutputPath',
         message: expect.stringContaining('targets.typescript.output_path') as unknown,

@@ -90,6 +90,11 @@ describe('fake npm registry access levels', () => {
       expect(await put('@acme/private', null)).toBe(402);
       expect(await put('@acme/open', 'public')).toBe(200);
       expect(await put('plain', null)).toBe(200);
+      const readVisibility = async (name: string): Promise<unknown> =>
+        (await fetch(`${registry.origin}/-/package/${encodeURIComponent(name)}/visibility`)).json();
+      expect(await readVisibility('@acme/open')).toEqual({ public: true });
+      registry.restrictPackage('@acme/open');
+      expect(await readVisibility('@acme/open')).toEqual({ public: false });
       expect(registry.readPackument('@acme/private')).toBeUndefined();
     } finally {
       await registry.stop();

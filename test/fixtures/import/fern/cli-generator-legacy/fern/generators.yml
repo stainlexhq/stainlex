@@ -1,0 +1,24 @@
+# The CLI generator as https://buildwithfern.com/learn/cli-generator/legacy/get-started/configuration
+# describes it (retrieved 2026-12-26).
+api:
+  specs:
+    - openapi: ./openapi/openapi.yml
+groups:
+  cli:
+    generators:
+      - name: fernapi/fern-cli-generator
+        version: 0.72.2
+        config:
+          binaryName: plants
+          rootGroup: api
+          packageIdentity:
+            license: MIT
+          distribution:
+            homebrew:
+              tap: plantstore/homebrew-tap
+              formula: plant
+            scoop:
+              bucket: plantstore/scoop-bucket
+        github:
+          repository: plantstore/plants-cli
+          mode: pull-request

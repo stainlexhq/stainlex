@@ -11,4 +11,11 @@ import type { ITransformConfig } from './i-transform-config.js';
 export interface IOpenApiConfig {
   /** The transforms, run in declared order before the spec is validated. */
   readonly transforms?: readonly ITransformConfig[];
+  /**
+   * The docs tools that code samples are written for: one provider's name, or each provider with
+   * whether it is on (F36).
+   */
+  readonly code_samples?: string | Readonly<Record<string, boolean>>;
+  /** Whether each language's samples are written, by language; an absent one keeps its default (F36). */
+  readonly code_sample_languages?: Readonly<Record<string, boolean>>;
 }

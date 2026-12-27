@@ -12,12 +12,10 @@ import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
 import { schemaErrorMessages } from '../constants/schema-error-messages.constant.js';
 import {
   stainlessDirectoryName,
-  stainlessWorkspaceFileName,
   stainlexDirectoryName,
   stainlexWorkspaceFileName,
   workspaceFileNames,
 } from '../constants/workspace-file-names.constant.js';
-import type { IFoundWorkspaceFile } from '../interfaces/i-found-workspace-file.js';
 import type { ILoadedWorkspaceFile } from '../interfaces/i-loaded-workspace-file.js';
 import type { IWorkspaceFile } from '../interfaces/i-workspace-file.js';
 import { workspaceFileSchema } from '../schemas/workspace-file.schema.js';
@@ -65,17 +63,23 @@ export class WorkspaceFileReaderService {
    * @param startDirectory - an absolute directory; the search walks up from here and stops after the
    *   first directory holding `.git`, so a parent project's workspace is never picked up.
    * @param collector - the run's collector.
+   * @param areStainlessNamesRead - whether the Stainless workspace file names are read too: in a past
+   *   revision, which may hold only those, and beside a `--config` naming a Stainless config (M19
+   *   design §2.2, §2.3).
    * @returns the file's keys, or a result of `null`s when there is no workspace file.
    * @throws PipelineStoppedException carrying `UserGeneratedFatalError` when the file cannot be
    *   read, is not well-formed YAML or JSON, or has the wrong shape.
    * @remarks
-   * Of `.stainlex/workspace.json` and `.stainless/workspace.json` in one directory, the stainlex
-   * one wins and `Config/WorkspaceFileShadowed` names both. The search stops at the nearest
-   * directory holding any workspace file, so a nearer `.stainless` is never shadowed by a farther
-   * `.stainlex`.
+   * Otherwise only `.stainlex/workspace.json` is read. A `.stainless/workspace.json`, alone or beside it, is
+   * never read, so the search passes it; discovery reports it as `Migration/NotMigrated` or
+   * `Migration/LeftoverStainlessFile`.
    */
-  read(startDirectory: string, collector: DiagnosticCollector): ILoadedWorkspaceFile {
-    const found = this.find(startDirectory);
+  read(
+    startDirectory: string,
+    collector: DiagnosticCollector,
+    areStainlessNamesRead = false,
+  ): ILoadedWorkspaceFile {
+    const found = this.find(startDirectory, areStainlessNamesRead);
     if (found === null) {
       return {
         path: null,
@@ -85,24 +89,13 @@ export class WorkspaceFileReaderService {
         generatorVersionLocation: null,
       };
     }
-    const root = this.resolveProjectRoot(found.path);
-    const shownPath = toPosixPath(relative(root, found.path));
-    if (found.shadowedPath !== null) {
-      this.configDiagnosticService.reportWorkspaceFileShadowed(
-        collector,
-        shownPath,
-        toPosixPath(relative(root, found.shadowedPath)),
-      );
-    }
-    const parsed = this.parse(
-      shownPath,
-      this.readBytes(found.path, shownPath, collector),
-      collector,
-    );
+    const root = this.resolveProjectRoot(found);
+    const shownPath = toPosixPath(relative(root, found));
+    const parsed = this.parse(shownPath, this.readBytes(found, shownPath, collector), collector);
     const file = this.validate(parsed, shownPath, collector);
     const generatorVersion = this.reportSpecialKeys(file, parsed, shownPath, collector);
     return {
-      path: toPosixPath(found.path),
+      path: toPosixPath(found),
       rootDirectory: toPosixPath(root),
       file,
       generatorVersion,
@@ -130,17 +123,21 @@ export class WorkspaceFileReaderService {
     return directories;
   }
 
-  private find(startDirectory: string): IFoundWorkspaceFile | null {
+  /**
+   * The nearest workspace file: `.stainlex/workspace.json`, and the Stainless
+   * names too when asked, in the documented precedence. In a working tree a `.stainless/workspace.json` is
+   * never read (M19 design §2.2).
+   *
+   * @returns the file's operating-system path, or `null` when there is none.
+   */
+  private find(startDirectory: string, areStainlessNamesRead: boolean): string | null {
+    const names = areStainlessNamesRead ? workspaceFileNames : [stainlexWorkspaceFileName];
     for (const directory of this.listSearchedDirectories(startDirectory)) {
-      const present = workspaceFileNames
+      const [winner] = names
         .map((name) => join(directory, name))
         .filter((candidate) => existsSync(candidate));
-      const [winner] = present;
       if (winner !== undefined) {
-        const shadowedPath = join(directory, stainlessWorkspaceFileName);
-        const isShadowing =
-          winner === join(directory, stainlexWorkspaceFileName) && present.includes(shadowedPath);
-        return { path: winner, shadowedPath: isShadowing ? shadowedPath : null };
+        return winner;
       }
     }
     return null;

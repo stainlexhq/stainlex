@@ -1,6 +1,7 @@
 export { YamlSyntaxException } from './exceptions/yaml-syntax.exception.js';
 export type { IDuplicateKey } from './interfaces/i-duplicate-key.js';
 export type { IYamlComment } from './interfaces/i-yaml-comment.js';
+export type { IYamlValueEdit } from './interfaces/i-yaml-value-edit.js';
 export type { IParsedYaml } from './interfaces/i-parsed-yaml.js';
 export type { ISourceEntry } from './interfaces/i-source-entry.js';
 export type { ISourcePosition } from './interfaces/i-source-position.js';

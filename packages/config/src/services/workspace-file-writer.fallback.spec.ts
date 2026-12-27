@@ -102,7 +102,17 @@ describe('WorkspaceFileWriterService faults during the write (review M3)', () =>
     const thrown = captureInitFailure(root);
 
     expect(thrown).toMatchObject({ code: 'ENOSPC' });
-    expect(existsSync(join(root, '.stainless', 'workspace.json'))).toBe(false);
+    expect(existsSync(join(root, '.stainlex', 'workspace.json'))).toBe(false);
+  });
+
+  it('removes workspace.json and the new .stainlex/ when the .gitignore write fails', () => {
+    const root = createProject();
+    faults.truncatedWriteSuffix = '.gitignore';
+
+    const thrown = captureInitFailure(root);
+
+    expect(thrown).toMatchObject({ code: 'ENOSPC' });
+    expect(existsSync(join(root, '.stainlex'))).toBe(false);
   });
 
   it('reports the real failure when the temporary file cannot be removed afterwards (triage #8)', () => {

@@ -1,0 +1,196 @@
+# Hand-written from Fern's documentation; each extension cites its page (retrieved 2026-12-24,
+# the MCP ones 2026-12-25). No pinned file carries x-fern-* (U-M19-3).
+openapi: 3.1.0
+info:
+  title: Plant Store
+  version: '1'
+servers:
+  - url: https://api.plantstore.example
+# https://buildwithfern.com/learn/api-definitions/openapi/extensions/global-headers
+x-fern-global-headers:
+  - header: X-API-Version
+    name: version
+    optional: true
+    x-fern-default: "2024-02-08"
+# https://buildwithfern.com/learn/api-definitions/openapi/extensions/idempotency
+x-fern-idempotency-headers:
+  - header: Idempotency-Key
+    name: idempotency_key
+  - header: Idempotency-Expiration
+    name: idempotency_expiration
+# https://buildwithfern.com/learn/api-definitions/openapi/extensions/sdk-variables
+x-fern-sdk-variables:
+  warehouseId:
+    type: string
+    description: Identifier of the warehouse
+    x-fern-env: STORE_WAREHOUSE_ID
+paths:
+  /plants:
+    get:
+      operationId: list_plants
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/method-names
+      x-fern-sdk-group-name: plants
+      x-fern-sdk-method-name: list
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/pagination
+      x-fern-pagination:
+        cursor: $request.cursor
+        next_cursor: $response.next
+        results: $response.results
+      parameters:
+        - name: cursor
+          in: query
+          # https://buildwithfern.com/learn/api-definitions/openapi/extensions/parameter-names
+          x-fern-parameter-name: page_cursor
+          schema:
+            type: string
+        - name: debug
+          in: query
+          # https://buildwithfern.com/learn/api-definitions/openapi/extensions/ignoring-elements
+          x-fern-ignore: true
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next:
+                    type: string
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Plant'
+    post:
+      operationId: create_plant
+      x-fern-sdk-group-name: plants
+      x-fern-sdk-method-name: create
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/retry-behavior
+      x-fern-retries:
+        disabled: true
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/availability
+      x-fern-availability:
+        status: deprecated
+        message: Use PUT /plants instead.
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/request-response-examples
+      x-fern-examples:
+        - name: Create a fern
+          request:
+            name: Fern
+        - name: Create a cactus
+          request:
+            name: Cactus
+      # https://buildwithfern.com/learn/mcp-generator/get-started/quickstart names these two
+      # extensions but shows no value, so the string values here are UNCONFIRMED (stainlex's own reading).
+      x-fern-mcp-name: add_plant
+      x-fern-mcp-description: Adds a plant to the store.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Plant'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plant'
+  /events:
+    post:
+      operationId: stream_events
+      x-fern-sdk-group-name:
+        - plants
+        - events
+      x-fern-sdk-method-name: stream
+      # https://buildwithfern.com/learn/api-definitions/openapi/endpoints/sse
+      x-fern-streaming:
+        format: sse
+        terminator: "[DONE]"
+        stream-condition: $request.stream
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stream:
+                  type: boolean
+      responses:
+        '200':
+          description: ok
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /internal:
+    get:
+      operationId: internal_status
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/ignoring-elements
+      x-fern-ignore: true
+      responses:
+        '200':
+          description: ok
+  /internal-health:
+    get:
+      operationId: internal_health
+      x-fern-ignore: true
+      responses:
+        '200':
+          description: ok
+  /odd:
+    get:
+      operationId: odd_values
+      x-fern-retries:
+        disabled: false
+      x-fern-availability: experimental
+      x-fern-ignore: maybe
+      responses:
+        '200':
+          description: ok
+  /preview:
+    get:
+      operationId: preview_plants
+      x-fern-availability: beta
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/availability#deprecation-details
+      x-fern-deprecation:
+        sunset: "2027-01-15T00:00:00Z"
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/api-explorer-control
+      x-fern-explorer: false
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/audiences
+      x-fern-audiences:
+        - internal
+      responses:
+        '200':
+          description: ok
+  /hooks:
+    post:
+      operationId: plant_webhook
+      # https://buildwithfern.com/learn/api-definitions/openapi/endpoints/webhooks
+      x-fern-webhook: true
+      responses:
+        '200':
+          description: ok
+  /overridden:
+    get:
+      operationId: read_overridden
+      responses:
+        '200':
+          description: ok
+components:
+  schemas:
+    Hidden:
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/ignoring-elements
+      x-fern-ignore: true
+      type: object
+    Named:
+      # https://buildwithfern.com/learn/api-definitions/openapi/extensions/schema-names
+      x-fern-type-name: Person
+      type: object
+    Plant:
+      type: object
+      properties:
+        name:
+          type: string

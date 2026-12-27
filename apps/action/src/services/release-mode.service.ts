@@ -33,6 +33,7 @@ import type {
 } from '../interfaces/i-release-event.js';
 import type { IReleaseModeParts } from '../interfaces/i-release-mode-parts.js';
 import type { IReleaseRunContext } from '../interfaces/i-release-run-context.js';
+import { CliReleaseBumpService } from './cli-release-bump.service.js';
 import { ReleasePullRequestUpdateService } from './release-pull-request-update.service.js';
 
 /**
@@ -46,7 +47,9 @@ import { ReleasePullRequestUpdateService } from './release-pull-request-update.s
  * - **an edited release PR whose title changed**: the same, so a person's title override re-renders
  *   the branch at that version (F38 "Overrides");
  * - **a merged release PR into the release branch**: tag the merge commit and create the release
- *   with 576's `ReleasePublicationService`, its pre-release flag and assets from the config;
+ *   with 576's `ReleasePublicationService`, its pre-release flag and assets from the config; for a
+ *   Go SDK, raise its CLI to the version (M10 task 833). A CLI's programs are never its assets: the
+ *   tag starts `publish-release.yml`, whose GoReleaser uploads them to this release (task 822);
  * - **anything else** (another PR, a closed but unmerged release PR, a body-only edit, a push to
  *   another branch): nothing, with no forge write.
  *
@@ -57,11 +60,15 @@ export class ReleaseModeService implements IActionModeRunner {
   /** Keeps the release PR current. */
   private readonly updates: ReleasePullRequestUpdateService;
 
+  /** Raises the CLI to a Go SDK release. */
+  private readonly cliBumps: CliReleaseBumpService;
+
   /**
    * @param parts - the inputs, the config, git, the forge and the release rules.
    */
   constructor(private readonly parts: IReleaseModeParts) {
     this.updates = new ReleasePullRequestUpdateService(parts);
+    this.cliBumps = new CliReleaseBumpService(parts);
   }
 
   /**
@@ -200,7 +207,7 @@ export class ReleaseModeService implements IActionModeRunner {
       this.parts.gitTagService,
       this.parts.releasePullRequestParts.titles,
     );
-    await publication.publish({
+    const { version } = await publication.publish({
       mergedRequest: {
         id: String(pullRequest.number),
         url: null,
@@ -225,6 +232,7 @@ export class ReleaseModeService implements IActionModeRunner {
         target.assets,
       ),
     });
+    await this.cliBumps.bumpCli(context, { commit: releaseCommit, version });
   }
 
   private async readFileAtOrThrow(
@@ -266,11 +274,18 @@ export class ReleaseModeService implements IActionModeRunner {
         repository,
         collector,
       ),
+      cliPath: this.readCliPath(inputs),
       host: this.parts.createHost(
         this.parts.actionInputService.toGithubHostSettings(repository, inputs, environment),
       ),
       collector,
     };
+  }
+
+  /** The checkout `cli_path` names, or `null` when it is unset or empty. */
+  private readCliPath(inputs: IActionInputs): string | null {
+    const cliPath = inputs.values.get('cli_path') ?? '';
+    return cliPath === '' ? null : cliPath;
   }
 
   /**

@@ -9,6 +9,7 @@ import {
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
 
 import { toCacheConformanceDirectories } from './constants/conformance-directories.constant.js';
+import { processOutputStreams } from './constants/process-output-streams.constant.js';
 import { CliProgramService } from './services/cli-program.service.js';
 import { DiagnosticsReporterService } from './services/diagnostics-reporter.service.js';
 import { ExitCodeService } from './services/exit-code.service.js';
@@ -24,11 +25,13 @@ const { diagnosticJsonService } = createDiagnosticsModule();
 const diagnosticsReporterService = new DiagnosticsReporterService(
   diagnosticJsonService,
   new DiffReportService(diagnosticJsonService),
+  processOutputStreams,
 );
 diagnosticsReporterService.ignoreClosedReader();
 const cliProgramService = new CliProgramService(
-  () =>
+  (startDirectory) =>
     createStainlexCore({
+      startDirectory,
       clock: new SystemClock(),
       random: new CryptoRandom(),
       conformanceDirectories: toCacheConformanceDirectories(

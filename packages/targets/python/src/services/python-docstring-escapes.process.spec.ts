@@ -36,6 +36,11 @@ const escapeCases: readonly IEscapeCase[] = [
   { description: 'Ends in two quotes ""', value: 'Ends in two quotes ""' },
   { description: 'Ends in three quotes """', value: 'Ends in three quotes """' },
   { description: '"Starts" with a quote', value: '"Starts" with a quote' },
+  { description: 'Holds a NUL\u0000 inside.', value: 'Holds a NUL\uFFFD inside.' },
+  {
+    description: 'Holds \u0001\u0008\u001b\u007f.',
+    value: 'Holds \u0001\u0008\u001b\u007f.',
+  },
 ];
 
 /** Parses each module under warnings as errors and prints the docstrings that do not read back. */

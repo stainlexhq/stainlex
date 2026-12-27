@@ -51,10 +51,11 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 /**
  * The probes of this machine: core's `ToolchainService`, uv, `go env` and the seeded module cache.
  *
+ * @param {string} [checkoutDirectory] - the stainlex checkout, where `pnpm seed:deno` puts its Deno.
  * @returns {import('./interfaces/toolchain-check.interface.ts').IToolchainProbes} the real probes.
  */
-export function createMachineProbes() {
-  const toolchain = new ToolchainService(new EnvService());
+export function createMachineProbes(checkoutDirectory = repositoryRoot) {
+  const toolchain = new ToolchainService(new EnvService(), checkoutDirectory);
   return {
     resolve: (kind) => toolchain.resolve(kind),
     findPython: (uvExecutable, version) => {

@@ -77,16 +77,16 @@ describe('build --skip-unsupported on Petstore v3', () => {
       const workspace = join(scratchRoot, 'petstore');
       cpSync(petstoreDirectory, workspace, { recursive: true });
       cpSync(join(petstoreDirectory, 'openapi3.yaml'), join(workspace, 'openapi.yml'));
-      const config = readFileSync(join(workspace, 'stainless.yml'), 'utf8')
+      const config = readFileSync(join(workspace, 'stainlex.yml'), 'utf8')
         .replace(/^(\s{4}api_key:.*\n)/mu, `$1${petstoreOAuthOption}`)
         .replace(/^ {2}typescript: .*\n/mu, petstoreTargets);
       writeFileSync(
-        join(workspace, 'stainless.yml'),
+        join(workspace, 'stainlex.yml'),
         petstoreExcludedMethods.reduce((text, method) => text.replace(method, ''), config),
       );
-      mkdirSync(join(workspace, '.stainless'));
+      mkdirSync(join(workspace, '.stainlex'));
       writeFileSync(
-        join(workspace, '.stainless', 'workspace.json'),
+        join(workspace, '.stainlex', 'workspace.json'),
         JSON.stringify({
           targets: { python: { output_path: '../out/python' }, go: { output_path: '../out/go' } },
         }),

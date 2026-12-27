@@ -805,3 +805,19 @@ describe('ConfigValidationService hosted service keys (F35, OD-52)', () => {
     ]);
   });
 });
+
+describe('ConfigValidationService: the method cli block (M8 task 705)', () => {
+  it('accepts cli.format: jsonl on a method', () => {
+    const { config, diagnostics } = validateData({
+      organization: { name: 'acme' },
+      ...defaultedSections,
+      resources: {
+        accounts: { methods: { list: { endpoint: 'get /accounts', cli: { format: 'jsonl' } } } },
+      },
+    });
+    const list = config?.resources?.accounts?.methods?.list;
+
+    expect(diagnostics).toEqual([]);
+    expect(typeof list === 'object' ? list.cli?.format : list).toBe('jsonl');
+  });
+});

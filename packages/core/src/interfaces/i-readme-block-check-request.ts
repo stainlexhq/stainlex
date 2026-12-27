@@ -13,6 +13,6 @@ export interface IReadmeBlockCheckRequest {
   readmeContent: string;
   /** The target's check-only config directory, where the units are written and tsc runs. */
   workingDirectory: string;
-  /** The target writer's README check command (`ITargetWriter.readmeCheckCommand`). */
+  /** The target writer's README check command (`ISdkTargetWriter.readmeCheckCommand`). */
   command: IToolCommand;
 }

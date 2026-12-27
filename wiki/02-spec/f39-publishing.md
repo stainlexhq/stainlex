@@ -199,6 +199,48 @@ The front matter moves from `specified` to `in-progress`; what stays open is in 
 
 hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) note of this date), so task 644's Go leg in `m7-releases-flow.e2e.spec.ts` runs the same flow as the npm and PyPI legs: `adopt --push`, the adoption PR's merge, the spec change (synthetic patch 01) through the `build` mode, the release PR `release: 0.22.0`, its merge, and the `release` mode's tag `v0.22.0`. Go publishes by tag, so `publishToGoProxyFake` now takes the clone at that tag. It puts the tag into M6's Go proxy directory (`addGoModuleFromTag`, served over loopback by `startFakeGoProxy`), and the real `go mod download` resolves `github.com/kernel/hypeman-go@v0.22.0`. The released tree's `internal/version.go` carries `PackageVersion = "0.22.0"`, and its `health.go` names the new path. The preview build route, the constructed tag `v0.21.1` and the stand-in labels are removed. Result: 4/4, with no egress beyond localhost.
 
-## Update, 2026-12-26: npm publishing faults fixed (0.3.1, R81)
+## Update, 2026-12-26: the CLI publishes with GoReleaser (M10 tasks 820 to 822, D207, R62)
 
-The first publish of a package is public: `bin/publish-npm` passes `--access public` when the registry answers E404 and the login is a token. To choose restricted, set `publishConfig.access` to `restricted` in `package.json` before the first publish. With any `publishConfig` of the user's own the script names no level, because `npm publish` obeys it and `npm view` does not, so set its `access` for a new scoped package. No level is named for a package npm has, for an empty answer or with trusted publishing, which needs a package that exists (the npm row of the table above), so a private package stays private (R89). The script names the publishing repository when `package.json` has no `repository`; the generated `package.json` holds neither field. The workflows that install or publish npm packages set up Node 24, and the Node an SDK supports is unchanged.
+**Written.** Every CLI gets `.goreleaser.yml`, `.github/workflows/publish-release.yml` and the release doctor, unless `codeflow.publish_packages: false`. The CLI writer writes `.github/workflows/ci.yml` in every case; its `build` job builds what a release builds, with no `scripts/bootstrap` before it. The files follow GoReleaser's own documentation (https://goreleaser.com/customization/, retrieved 2026-12-26), not a generated CLI.
+
+- **The release.** stainlex pushes the tag and creates the release with its notes (F38). The tag starts `publish-release.yml`, whose GoReleaser adds the archives for macOS, Linux and Windows and the Linux packages, and keeps the notes. The action uploads none of them. The job may write to the repository's contents and nothing else.
+- **Homebrew and macOS.** `publish.homebrew` adds the cask and `HOMEBREW_TAP_GITHUB_TOKEN`; `publish.macos` adds signing and notarisation and the five `MACOS_*` secrets. Without its key, nothing goes to a third party. Only `publish.homebrew` raises the Note `CLI/HomebrewNotSigned`, because macOS blocks a program that is not signed. The doctor names each secret that is missing. A `tap_repo` that is not `owner/repository` is `CLI/HomebrewTapInvalid`.
+- **`release_environment`** (`targets.cli.publish`, else `codeflow`) is the environment of the release job and of the doctor. The release job runs on a tag, so the environment's rules must allow `v*`.
+- **The first release.** [Release a CLI](../../docs/cli/guides/release-a-cli.md) lists what a person sets up. The CLI's doctor also checks `release-please-config.json`, the `next` branch, `production_repo` and `STAINLEX_RELEASE_TOKEN`.
+
+**Stainlex's own (UNCONFIRMED).** The list of processors; the packages' maintainer (`organization.contact`, else its name); the object form of `publish.macos`, read as `true`; the pinned GoReleaser version. The CLI target ships since task 831, so the keys are honoured.
+
+## Update, 2026-12-26: npm publishes the SDK and its MCP server (M9 tasks 757 and 758, R81, R85)
+
+**For every TypeScript SDK (R81, R89).**
+
+- **`package.json` names no `publishConfig` and no `repository`.** A field there could open a package that is private on npm, or take the place of a user's own. `bin/publish-npm` decides at each publish, and what a user wrote wins.
+- **A new package is published publicly.** npm publishes a new scoped package privately otherwise ([npm](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages), read 2026-12-26). The script passes `--access public` only with a token, when npm answers E404 for the name. It names no level for a package npm has, for an empty answer, beside a `publishConfig` of the user's own, or when their npm config names one. So a private package stays private.
+- **`repository`** is the publishing repository when `package.json` names none. Trusted publishing compares the two ([npm](https://docs.npmjs.com/trusted-publishers), read 2026-12-26).
+- **Node 24** is set up in `publish-npm.yml`, `ci.yml` and `detect-breaking-changes.yml`, from the constant `npmWorkflowNodeVersion`. `@stoplight/prism-cli` 5.16.0 asks for 24.18 and Yarn 1 refuses to install without it; npm asks for 22.14 for trusted publishing. What an SDK supports does not change.
+
+**The MCP server.**
+
+- `publish-npm.yml` publishes the SDK, then the server. A second run publishes only what is missing, also when only the SDK's `publishConfig` names the registry. (An SDK without a server keeps the script of 0.3.1: with such a `publishConfig`, its second run asks the registry of the npm config, publishes again and fails.) A second job attaches the MCPB bundle to the release; GitHub refuses that when the repository has immutable releases on, and the script says so.
+- **One version.** The release PR moves the server's `package.json`, `manifest.json` and, when there is one, both versions in `server.json`. The build then takes the SDK's version for the server and the bundle whatever those files say, so a release made by release-please alone is right too.
+- **The registry (R94).** The server goes where the SDK goes. npm itself says where, in a dry run, so every `.npmrc` and `publishConfig` counts. The server is published from the SDK's root, where npm reads the root's `.npmrc`; that file, which can hold a token, is never copied to the folder that is packed.
+- **Visibility (R85, R94).** A new server gets the level its SDK has or will get: from the SDK's `publishConfig` or the npm config, else public for a new SDK, else what the registry answers. When it answers nothing, the release stops before it publishes anything. A user's own level for the server wins, and a server the registry has keeps its level, whatever level the npm config names (`--no-access`). The registry is asked once about each package: a version, E404, or anything else, which stops the release before it publishes.
+- **Left out (R94).** When the dry run does not name one registry for both, when the server's own `publishConfig.access` is neither `public` nor `restricted`, when the server would be private and has no scope, or when trusted publishing is used, the registry does not show the server and its own `publishConfig.access` names no level, the script says so first, publishes the SDK and exits 0.
+- **The release doctor** checks both npm packages, and names the folder, the permission and the two days of a new trusted publisher.
+
+**The Docker image** (`mcp_server.publish.docker`).
+
+- `docker-mcp.yml` logs in with the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN`, for any registry, and the doctor checks both. The image follows `codeflow.publish_packages` and `codeflow.release_environment`, as npm does.
+- `bin/docker-tags` gives a stable version `1.2.3`, `1.2`, `1` and `latest`, each only when no newer version has it, and a prerelease its version and its channel. When the registry's answer is not a list of tags, the job fails rather than guess.
+- An image name that no registry takes (capitals, a tag, a registry in front) is found when the SDK is built: a Warning names the key, and only the Docker files are left out (R93). So is a `release_environment` that differs from npm's when npm uses a token, because the release doctor runs in one environment (R94).
+- The bundle and the image hold the versions the SDK's lockfile chose (`scripts/lock-installed.cjs`).
+
+### Moving the base images
+
+`dockerBaseImages` (`packages/targets/typescript/src/constants/docker-base-images.constant.ts`) pins each base by digest, so no security fix of a base reaches an SDK by itself. Move them with every stainlex release:
+
+1. Run `docker buildx imagetools inspect node:24-alpine`, and the same for `alpine:<version>` and `denoland/deno:alpine-<version>`. Take the `Digest` at the top, which is the one for every processor.
+2. When `mcpDenoVersions.installed` moves, move Deno's tag with it. A spec fails otherwise.
+3. Run `STAINLEX_MCP_DOCKER=1 pnpm test:e2e mcp-docker`, which CI's `mcp-docker` shard runs too.
+
+**Stainlex's own (UNCONFIRMED).** The scripts' names, the Docker tags and the visibility rule.

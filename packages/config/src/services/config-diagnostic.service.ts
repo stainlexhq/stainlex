@@ -10,6 +10,9 @@ import {
 import type { IDeprecatedKey } from '../interfaces/i-deprecated-key.js';
 import type { ConfigDiscoveryStep } from '../enums/config-discovery-step.enum.js';
 
+/** The command that moves a Stainless project it finds in the current directory. */
+const plainInitCommand = 'stainlex init';
+
 /**
  * Builds and records the diagnostics F2 raises while it finds and reads the config and the
  * workspace file, so each code is declared with its severity in one place.
@@ -44,25 +47,80 @@ export class ConfigDiagnosticService {
   }
 
   /**
-   * Records that two workspace files sit in one directory and one of them was ignored.
+   * Records `Migration/NotMigrated` at Fatal and stops the run: a Stainless config or workspace
+   * file is found and there is no `stainlex.yml` (M19 design §2.2).
    *
    * @param collector - the run's collector.
-   * @param winnerPath - the `.stainlex/workspace.json` that is read, as a POSIX path.
-   * @param shadowedPath - the `.stainless/workspace.json` that is not, as a POSIX path.
+   * @param stainlessFiles - the files the scan found, relative to the start directory, POSIX.
+   * @param configFile - the one of them to pass to `--config`, or `null` when none is a config.
+   * @throws PipelineStoppedException always, carrying the diagnostic it recorded.
    */
-  reportWorkspaceFileShadowed(
+  raiseNotMigrated(
     collector: DiagnosticCollector,
-    winnerPath: string,
-    shadowedPath: string,
+    stainlessFiles: readonly string[],
+    configFile: string | null,
+  ): never {
+    const diagnostic: IDiagnostic = {
+      ...this.build(
+        'Migration/NotMigrated',
+        DiagnosticSeverity.fatal,
+        null,
+        `This project has Stainless files (${stainlessFiles.join(', ')}) and no stainlex.yml. Run \`stainlex init\` once to move them.`,
+      ),
+      fix: this.describeMigrationFix(plainInitCommand, configFile),
+      detail: stainlessFiles.join('\n'),
+    };
+    collector.add(diagnostic);
+    throw new PipelineStoppedException(diagnostic);
+  }
+
+  /**
+   * Records that `--config` or a workspace file points at a Stainless-named file. It is read as
+   * asked, so this is a Warning and never a stop (M19 design §2.3).
+   *
+   * @param collector - the run's collector.
+   * @param configFile - the pointed-at file, relative to the start directory, POSIX.
+   * @param isImportedFromStart - whether a plain `init` finds the file; one in another folder has to
+   *   be named, or `init` would set up a new project instead.
+   */
+  reportNotMigratedPointer(
+    collector: DiagnosticCollector,
+    configFile: string,
+    isImportedFromStart: boolean,
+  ): void {
+    const command = isImportedFromStart
+      ? plainInitCommand
+      : `${plainInitCommand} --config ${configFile}`;
+    collector.add({
+      ...this.build(
+        'Migration/NotMigrated',
+        DiagnosticSeverity.warning,
+        null,
+        `${configFile} is a Stainless-named config. It is read as you asked. Run \`${command}\` once to move it to its stainlex name.`,
+      ),
+      fix: this.describeMigrationFix(command, configFile),
+    });
+  }
+
+  /**
+   * Records Stainless files still beside the config stainlex reads, which are never read.
+   *
+   * @param collector - the run's collector.
+   * @param stainlessFiles - the leftover files, relative to the start directory, POSIX.
+   */
+  reportLeftoverStainlessFile(
+    collector: DiagnosticCollector,
+    stainlessFiles: readonly string[],
   ): void {
     collector.add({
       ...this.build(
-        'Config/WorkspaceFileShadowed',
-        DiagnosticSeverity.warning,
+        'Migration/LeftoverStainlessFile',
+        DiagnosticSeverity.error,
         null,
-        `${winnerPath} and ${shadowedPath} both exist; only ${winnerPath} is read.`,
+        `${stainlessFiles.join(', ')} is still here, but stainlex.yml is the config and the Stainless file is ignored.`,
       ),
-      fix: `Delete ${shadowedPath}, or merge it into ${winnerPath}.`,
+      fix: `Run \`stainlex init\` to finish the migration, or move any change you still need into stainlex.yml and \`git rm ${stainlessFiles.join(' ')}\`.`,
+      detail: stainlessFiles.join('\n'),
     });
   }
 
@@ -299,6 +357,12 @@ export class ConfigDiagnosticService {
         },
       }),
     });
+  }
+
+  /** The one fix text of every `Migration/NotMigrated` finding: what to run, and the way to keep building. */
+  private describeMigrationFix(command: string, configFile: string | null): string {
+    const shownConfigFile = configFile ?? '<path to your Stainless config>';
+    return `Run \`${command}\` once (\`${command.replace('stainlex', 'npx @stainlex/cli')}\` when stainlex is not installed): it writes stainlex.yml from your Stainless files and retires them, and git keeps the originals. To keep building until then, pass \`--config ${shownConfigFile}\` (in the GitHub Action, \`config_path: ${shownConfigFile}\`).`;
   }
 
   private build(

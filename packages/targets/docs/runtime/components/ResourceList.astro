@@ -1,0 +1,20 @@
+---
+import type { IResourceEntry } from '../interfaces/i-reference-page.js';
+
+interface Props {
+  readonly resources: readonly IResourceEntry[];
+}
+
+const { resources } = Astro.props;
+---
+
+<ul>
+  {
+    resources.map(({ title, href, methodCount }) => (
+      <li>
+        <a href={href}>{title}</a>
+        {methodCount > 0 && ` (${methodCount} ${methodCount === 1 ? 'method' : 'methods'})`}
+      </li>
+    ))
+  }
+</ul>

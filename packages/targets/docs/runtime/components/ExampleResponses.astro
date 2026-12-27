@@ -1,0 +1,24 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import type { IReferenceResponse } from '../interfaces/i-reference-snippet.js';
+import { isJsonMediaType } from '../lib/markdown-text.js';
+
+interface Props {
+  readonly responses: readonly IReferenceResponse[];
+}
+
+const { responses } = Astro.props;
+---
+
+{
+  responses.map(({ label, status, contentType, content }) => (
+    <>
+      {label !== undefined && <h3>{label}</h3>}
+      <p>
+        Status <code>{status}</code>, <code>{contentType}</code>
+      </p>
+      <Code code={content} lang={isJsonMediaType(contentType) ? 'json' : 'plaintext'} frame="none" />
+    </>
+  ))
+}

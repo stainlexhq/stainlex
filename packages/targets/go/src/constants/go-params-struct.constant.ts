@@ -50,6 +50,24 @@ export const listV1ParamsImports = (
 };
 
 /**
+ * The packages a v1 file's fields use: `time` for a `time.Time` field, `net/url` and `apiquery` for
+ * a query field (moved out of `V1ResourceFileService` in M8 task 735, unchanged).
+ *
+ * @param hasTime - whether a field is a `time.Time`.
+ * @param hasQuery - whether a params struct has a query field.
+ * @param modulePath - the SDK's module path.
+ * @returns the import paths.
+ */
+export const listV1FieldImports = (
+  hasTime: boolean,
+  hasQuery: boolean,
+  modulePath: string,
+): string[] => [
+  ...(hasTime ? ['time'] : []),
+  ...(hasQuery ? ['net/url', `${modulePath}/internal/apiquery`] : []),
+];
+
+/**
  * The run a params field is ordered in, by its requiredness and Go type (`ParamStructService`'s
  * field order; moved here in task 636 part B, unchanged).
  *

@@ -5,19 +5,8 @@ import { asyncClientFlavour, syncClientFlavour } from '../constants/client-flavo
 import { clientWrapperKinds } from '../constants/client-wrapper-kinds.constant.js';
 import type { IClientFileParts } from '../interfaces/i-client-file-parts.js';
 import type { IClientFlavour } from '../interfaces/i-client-flavour.js';
+import { statusErrorClasses } from '../constants/status-error-classes.constant.js';
 import type { IPythonResourceLocation } from '../interfaces/i-python-resource-location.js';
-import type { IStatusErrorClass } from '../interfaces/i-status-error-class.js';
-
-/** The status errors the client maps a status to, in the stock mapper's order (`I _client.py:209-237@12b6674`). */
-const statusErrorClasses: readonly IStatusErrorClass[] = [
-  { status: 400, errorClassName: 'BadRequestError' },
-  { status: 401, errorClassName: 'AuthenticationError' },
-  { status: 403, errorClassName: 'PermissionDeniedError' },
-  { status: 404, errorClassName: 'NotFoundError' },
-  { status: 409, errorClassName: 'ConflictError' },
-  { status: 422, errorClassName: 'UnprocessableEntityError' },
-  { status: 429, errorClassName: 'RateLimitError' },
-];
 
 /**
  * Writes the Python skeleton's `_client.py`: the synchronous client class, its async twin and their

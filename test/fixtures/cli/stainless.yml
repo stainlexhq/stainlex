@@ -1,0 +1,68 @@
+# The CLI target fixture (M10 tasks 793 to 795): one method of each kind the command tree and the shape finder tell
+# apart. `sessions`, `notes`, `webhooks` and `realtime` hold what the CLI warns about and leaves out.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+  sandbox: https://sandbox.acme.example
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+    webhook_secret: { type: string, nullable: true, read_env: ACME_WEBHOOK_SECRET }
+pagination:
+  - name: cursor_page
+    type: cursor
+    request:
+      after: { type: string, x-stainless-pagination-property: { purpose: next_cursor_param } }
+    response:
+      data: { type: array, x-stainless-pagination-property: { purpose: items } }
+      next_cursor: { type: string, x-stainless-pagination-property: { purpose: next_cursor_field } }
+      has_more: { type: boolean, x-stainless-pagination-property: { purpose: has_next_page } }
+resources:
+  $client:
+    methods:
+      health: get /health
+  accounts:
+    models: { account: Account }
+    methods:
+      retrieve: get /accounts/{account_id}
+      create: post /accounts
+      list_members: get /accounts/{account_id}/members
+      sync: { endpoint: 'post /accounts/{account_id}/sync', cli: { enabled: false } }
+      archive: { endpoint: 'post /accounts/{account_id}/archive', skip: [go] }
+    subresources:
+      card_programs:
+        models: { card_program: CardProgram }
+        methods:
+          list: { endpoint: get /card_programs, paginated: cursor_page }
+  files:
+    methods:
+      upload: post /files
+      upload_raw: post /files/raw
+      download: get /files/{file_id}/content
+  messages:
+    models: { message: Message }
+    methods:
+      create: { endpoint: post /messages, streaming: { param_discriminator: stream } }
+  admin:
+    methods:
+      purge: { endpoint: post /admin/purge, cli: { enabled: false } }
+  sessions:
+    methods:
+      refresh: post /sessions/refresh
+  notes:
+    methods:
+      write: post /notes
+  webhooks:
+    methods:
+      unwrap: { type: webhook_unwrap, discriminator: type, webhook_key_opt: webhook_secret }
+      unwrap_hidden: { type: webhook_unwrap, webhook_key_opt: null, cli: { enabled: false } }
+  realtime:
+    methods:
+      connect:
+        type: websocket
+        path: /realtime
+        client_event_schema_uri: '#/components/schemas/ClientEvent'
+        server_event_schema_uri: '#/components/schemas/ServerEvent'
+targets:
+  go: { package_name: acme, production_repo: acme/acme-go }
+  cli: {}

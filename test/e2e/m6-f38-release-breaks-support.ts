@@ -57,7 +57,7 @@ ${renameBreakSymbols
 /**
  * The head config's edit: the model renamed, and every break it causes acknowledged.
  *
- * @param text - the acme `stainless.yml`.
+ * @param text - the acme `stainlex.yml`.
  * @returns the edited text.
  */
 export const renameAcknowledged = (text: string): string =>
@@ -67,7 +67,7 @@ export const renameAcknowledged = (text: string): string =>
  * Builds the acme fixture with the CLI after an edit to its config.
  *
  * @param directory - a scratch directory for the workspace; anything there is removed first.
- * @param editConfig - the edit to `stainless.yml`.
+ * @param editConfig - the edit to `stainlex.yml`.
  * @returns the workspace and the directory the TypeScript SDK was written to.
  * @throws Error when the build does not exit 0.
  */
@@ -76,7 +76,7 @@ export async function buildAcmeTypescript(
   editConfig: (text: string) => string,
 ): Promise<string> {
   copyFixture(acmeFixtureDirectory, directory);
-  const configPath = join(directory, 'stainless.yml');
+  const configPath = join(directory, 'stainlex.yml');
   writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
   const { outcome } = await runJson(directory, ['build', '--skip-tests']);
   if (outcome.exitCode !== 0) {
@@ -88,7 +88,7 @@ export async function buildAcmeTypescript(
 /**
  * Reads a workspace's `diagnostics.ignored` rules as release mode reads them from the config repo.
  *
- * @param workspace - the directory holding `stainless.yml`.
+ * @param workspace - the directory holding `stainlex.yml`.
  * @returns the rules.
  * @throws Error when the config does not validate.
  */
@@ -96,12 +96,12 @@ export function readSuppressionRules(workspace: string): ISuppressionRule[] {
   const configModule = createConfigModule(createSourcePositionsModule().yamlSourceService);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const document = configModule.configLoaderService.load(
-    join(workspace, 'stainless.yml'),
+    join(workspace, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(document, collector);
   if (config === null) {
-    throw new Error(`${workspace}/stainless.yml does not validate`);
+    throw new Error(`${workspace}/stainlex.yml does not validate`);
   }
   return configModule.diagnosticIgnoreRuleService.toSuppressionRules(
     config,
@@ -135,7 +135,7 @@ function commitFixture(fixture: string, directory: string): string {
 export async function runAcknowledgedDiff(root: string): Promise<IF38DiffRun> {
   const specRepository = commitFixture(acmeFixtureDirectory, join(root, 'spec'));
   const sdkRepository = commitFixture(breakingSdkFixtureDirectory, join(root, 'sdk'));
-  const configPath = join(specRepository, 'stainless.yml');
+  const configPath = join(specRepository, 'stainlex.yml');
   writeFileSync(configPath, renameAcknowledged(readFileSync(configPath, 'utf8')));
   const outcome = await runCli(specRepository, [
     'diff',

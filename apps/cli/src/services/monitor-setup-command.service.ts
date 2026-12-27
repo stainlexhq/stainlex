@@ -51,8 +51,11 @@ export class MonitorSetupCommandService {
   register(monitor: Command, commandRun: ICommandRun): void {
     monitor
       .command('setup')
-      .description(
+      .summary(
         'Download the pinned Deno and cache the script libraries, so monitor run works offline.',
+      )
+      .description(
+        'Download the pinned Deno, check it against its SHA-256, and cache the script libraries. Do this once so that `stainlex monitor run` can run checks that have scripts, offline. Checks without scripts never need it.',
       )
       .addOption(
         new Option(

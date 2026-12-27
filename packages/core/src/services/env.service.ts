@@ -96,6 +96,16 @@ export class EnvService {
   }
 
   /**
+   * Tells which kind of shell the user is likely to paste a command into.
+   *
+   * @returns `true` everywhere but Windows, and on Windows in Git Bash or another MSYS shell, which
+   *   sets `MSYSTEM`; `false` for PowerShell and `cmd`.
+   */
+  isPosixShell(): boolean {
+    return process.platform !== 'win32' || this.readSetVariable('MSYSTEM') !== null;
+  }
+
+  /**
    * Resolves the directory stainlex keeps its writable state in, such as conformance builds, so no
    * command writes under its own installed package (release 0.1, D-6).
    *

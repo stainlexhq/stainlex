@@ -1,3 +1,5 @@
+import type { SnippetCheckUnitService } from '@stainlex/writer-kit';
+
 import type { ClientFileService } from '../services/client-file.service.js';
 import type { ClientSecurityService } from '../services/client-security.service.js';
 import type { ModelFileService } from '../services/model-file.service.js';
@@ -60,4 +62,6 @@ export interface IPythonWriterParts {
   pythonTestFileService: PythonTestFileService;
   /** Writes the surface-positions sidecar (F41, design 3 §10.2). */
   pythonSurfacePositionService: PythonSurfacePositionService;
+  /** Turns every generated snippet into a compile unit for the snippet check (F36, task 717). */
+  snippetCheckUnitService: SnippetCheckUnitService;
 }

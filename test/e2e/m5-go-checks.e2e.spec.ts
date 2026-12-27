@@ -92,6 +92,14 @@ const writtenFixtureNames: readonly string[] = [
   'browser@v2',
   'client-core-static@v1',
   'client-core-static@v2',
+  'json-media-types@v1',
+  'json-media-types@v2',
+  'log-secret-fields@v1',
+  'log-secret-fields@v2',
+  'mcp-oauth@v1',
+  'mcp-oauth@v2',
+  'mcp@v1',
+  'mcp@v2',
   'pagination-body-cursor@v1',
   'pagination-body-cursor@v2',
   'pagination-continue-on-empty@v1',
@@ -231,7 +239,11 @@ describe('M5b gate 468: Go vet, build, gofmt and the 1.22 matrix', () => {
           return;
         }
         const sdkDirectory = mkdtempSync(join(scratchRoot, `${fixture}-${buildVariant.name}-sdk-`));
-        for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+        for (const file of await goWriter.write(model, {
+          generatorVersion: '0.0.0-test',
+          sdkJson: null,
+          dependencyReleases: new Map(),
+        })) {
           mkdirSync(dirname(join(sdkDirectory, file.path)), { recursive: true });
           writeFileSync(join(sdkDirectory, file.path), file.content);
         }

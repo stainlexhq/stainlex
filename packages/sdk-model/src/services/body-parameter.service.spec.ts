@@ -133,6 +133,22 @@ describe('readOnly and writeOnly properties (F19, ruling F-d)', () => {
   });
 });
 
+describe('a closed body (M10, ruling R52)', () => {
+  it('tells a body closed by additionalProperties: false from one that does not say', async () => {
+    const closedYaml = specYaml.replace(
+      '              required: [name]',
+      ['              required: [name]', '              additionalProperties: false'].join('\n'),
+    );
+
+    const open = await buildInlineSdkModel(specYaml, config);
+    const closed = await buildInlineSdkModel(closedYaml, config);
+
+    expect(findMethod(open, 'create').isBodyClosed).toBe(false);
+    expect(findMethod(open, 'retrieve').isBodyClosed).toBe(false);
+    expect(findMethod(closed, 'create').isBodyClosed).toBe(true);
+  });
+});
+
 /** A spec whose `POST /accounts` body composes the declared model `Base` beside its own `id`. */
 const composedSpecYaml = [
   'openapi: 3.0.3',

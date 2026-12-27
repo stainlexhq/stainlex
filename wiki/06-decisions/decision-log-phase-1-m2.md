@@ -344,7 +344,7 @@ with its recommended options.
 Signed off by the user on 2026-11-10. Decided by the user on 2026-11-10 (each paid run counts); amends D86 and the M3 design §4.
 - Build and unit, e2e and determinism run on `ubuntu-latest` only. The workflow has only `workflow_dispatch`.
 - "CI green on ubuntu and windows" becomes "CI green on ubuntu, plus the local Windows pre-push check" (unit 3658, e2e 177).
-- "Byte-identical on Windows and Linux" is proved by comparing CI's Linux manifest with a local Windows one (`tools/compare-determinism.mjs`): identical over 24 fixtures.
+- "Byte-identical on Windows and Linux" is proved by comparing CI's Linux manifest with a local Windows one (`tools/compare-determinism.mjs`): identical over 24 fixtures. **2026-12-27, amended by the user:** the repository is public, so GitHub's Windows runners are free. `windows.yml` runs the jobs of `ci.yml` on Windows every week on `develop`, on release branches and by hand, and compares the two manifests. A PR still runs on Ubuntu only.
 
 ### D88 — Per-run fixture isolation is built, parallel e2e is not (OM-15)
 

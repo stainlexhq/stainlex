@@ -118,7 +118,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
       {
         command: 'go',
         toolchain: ToolchainKind.go,
-        args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+        args: ['-C', 'conformance', 'build', '-trimpath', '-o', `../build/${driverBinary}`, '.'],
         env: [...offlineEnvironment, { name: 'GOTOOLCHAIN', value: 'local' }],
       },
     ]);
@@ -268,7 +268,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         {
           command: 'go',
           toolchain: ToolchainKind.go,
-          args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+          args: ['-C', 'conformance', 'build', '-trimpath', '-o', `../build/${driverBinary}`, '.'],
           env: [
             { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
             { name: 'GOWORK', value: 'off' },
@@ -318,6 +318,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         { name: 'GOFLAGS', value: '-mod=mod', isAppended: true },
         { name: 'GOWORK', value: 'off' },
         { name: 'GOPROXY', value: 'off' },
+        { name: 'GONOPROXY', value: 'none' },
         { name: 'GOTOOLCHAIN', value: 'local' },
       ];
 
@@ -332,7 +333,7 @@ describe('GoConformanceDriver (M5 task 461, ON-11)', () => {
         {
           command: 'go',
           toolchain: ToolchainKind.go,
-          args: ['-C', 'conformance', 'build', '-o', `../build/${driverBinary}`, '.'],
+          args: ['-C', 'conformance', 'build', '-trimpath', '-o', `../build/${driverBinary}`, '.'],
           env,
         },
       ]);

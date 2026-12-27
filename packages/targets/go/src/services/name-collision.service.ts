@@ -11,8 +11,8 @@ import {
   resolveGoClientName,
 } from '../constants/go-target.constant.js';
 import {
+  hasParamsStruct,
   isDeclaredInResource,
-  listParamsFields,
   listPathArguments,
   listRequestProperties,
   listV1ParamsFields,
@@ -24,8 +24,10 @@ import {
 import {
   describeNameCollisions,
   toSharedModelNames,
+  toV1MethodNames,
 } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -69,14 +71,15 @@ export class NameCollisionService {
    * names, each service and its constructor, each method's params struct and each declared model's
    * top-level types, a `$shared` model's in package `shared` and as its root alias, each method's own
    * response struct with its inline objects (task 636 B3-v1), each params struct's inline enums,
-   * a list's items' too, which can coincide (`kind` and `kinds` both give `…Kind`; 457-E);
+   * a list's items' too, which can coincide (`kind` and `kinds` both give `…Kind`; 457-E), and its
+   * fields (R-C);
    * and 450's member clashes, which v1 carries too: `Client`'s `Options`, runtime
    * methods and resource fields (O:client.go:16-50, 146-182@f279718), and each service's `Options`
    * field against its methods.
    *
    * @remarks
    * v1 writes its types through `V1ResourceFileService`, whose other names (enum constants, response
-   * inline enums and unions, struct fields) v2's lists do not describe, so they are not checked here.
+   * inline enums and unions, response struct fields) v2's lists do not describe, so they are not checked here.
    *
    * @param context - the SDK model and its naming, on v1.
    * @returns one description per clashing name, in first-declaration order.
@@ -84,23 +87,21 @@ export class NameCollisionService {
   listV1Collisions(context: IGoTypeContext): string[] {
     const resources = listWrittenResources(context.model.resources);
     const { goNamingService, v1TypeService } = this.parts;
-    const paramsTypeNames = resources.flatMap((resource) =>
-      listWrittenMethods(resource.methods).flatMap((method) => {
-        const paramsName = goNamingService.toParamsTypeName(
-          resource.resourcePath,
-          method.name,
-          context.namingContext,
-        );
+    const { namingContext } = context;
+    const methodNames = resources.flatMap(({ resourcePath: path, methods }) =>
+      listWrittenMethods(methods).flatMap((method) => {
+        const paramsName = goNamingService.toParamsTypeName(path, method.name, namingContext);
         const fields = listV1ParamsFields(method);
-        return [
-          ...(fields.length > 0 ? [paramsName] : []),
-          ...v1TypeService.v1InlineEnumService.listEnumNames(fields, paramsName, context),
-          ...v1TypeService.v1InlineObjectService.listMethodResponseTypeNames(method, context),
-        ].map((name) => ({
-          scope: goRootPackageScope,
-          name,
-          source: `method ${resource.resourcePath.join('.')}.${method.name}`,
-        }));
+        return toV1MethodNames(
+          paramsName,
+          [
+            ...(hasParamsStruct(method, GoSurface.v1) ? [paramsName] : []),
+            ...v1TypeService.v1InlineEnumService.listEnumNames(fields, paramsName, context),
+            ...v1TypeService.v1InlineObjectService.listMethodResponseTypeNames(method, context),
+          ],
+          fields.map(({ name }) => v1TypeService.toFieldName(name, context)),
+          `method ${path.join('.')}.${method.name}`,
+        );
       }),
     );
     return describeNameCollisions([
@@ -109,7 +110,7 @@ export class NameCollisionService {
         ...this.listServiceNames(resource, context),
         ...this.listServiceMemberNames(resource, context),
       ]),
-      ...paramsTypeNames,
+      ...methodNames,
       ...this.listResourceModels(resources, context).flatMap((definition) =>
         this.listV1ModelNames(definition, context),
       ),
@@ -327,7 +328,6 @@ export class NameCollisionService {
     const { goNamingService, responseTypeService } = this.parts;
     const scope = `method ${resource.resourcePath.join('.')}.${method.name}`;
     const hasResult = responseTypeService.toMethodResultType(method, context) !== null;
-    const hasParams = listParamsFields(method).length > 0;
     const rawBody = findRawBody(method);
     return [
       ...[
@@ -349,7 +349,7 @@ export class NameCollisionService {
               source: `raw body ${rawBody.wireName}`,
             },
           ]),
-      ...(hasParams
+      ...(hasParamsStruct(method, GoSurface.v2)
         ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
         : []),
     ];

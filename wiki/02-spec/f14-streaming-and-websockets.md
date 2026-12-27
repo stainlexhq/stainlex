@@ -8,13 +8,13 @@ depends_on: [F6, F7, F10, F12, F16]
 stainless_keys: [streaming, streaming.on_event, "streaming.on_event[].kind", "streaming.on_event[].handle", "streaming.on_event[].event_type", "streaming.on_event[].data_starts_with", "streaming.on_event[].error_property", "resources.*.methods.*.streaming", "resources.*.methods.*.streaming.type", "resources.*.methods.*.streaming.param_discriminator", "resources.*.methods.*.streaming.params_type_name", "resources.*.methods.*.streaming.method_name", "resources.*.methods.*.streaming.stream_event_model", "resources.*.methods.*.streaming.synthesize_event_and_data_properties", "resources.*.methods.*.streaming.skip", "resources.*.methods.*.path", "resources.*.methods.*.client_event_schema_uri", "resources.*.methods.*.server_event_schema_uri", "resources.*.methods.*.query_params_schema_uri", "resources.*.methods.*.event_name_separator", settings.require_websocket_dependencies]
 open_in_later_phase:
   - criterion: `webSocketPathParameter`: the only generated example is a Castiron file
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: The WebSocket upgrade 401 replay under OAuth2: no source, no replay shipped
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: The four `streamingMethodShape` refusals: no source
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
@@ -193,3 +193,5 @@ rule) decides what each SSE event means.
 an `event_type` list to name at least one type (`Config/SchemaViolation`). An empty list would match nothing, and
 both the TypeScript and the Python renderers would write a condition with no terms. The Stainless docs state no
 rule for it, so the refusal is stainlex's reading (UNCONFIRMED).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 3 open entries in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

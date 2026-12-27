@@ -1,0 +1,30 @@
+{
+  "tests": {
+    "repository": "mistralai/client-python",
+    "commit": "b53a00c8156b802392f86d12474ba4d1b4a78f38",
+    "cacheDirectory": "mistral-client-python-speakeasy-b53a00c8-source",
+    "include": ["^[.]speakeasy/[^/]+$"],
+    "files": [
+      {
+        "path": ".speakeasy/gen.lock",
+        "sha256": "1dd2f77c3955e1c8a8cbc182702ff463e8b9046177b22970c3771dab7c765ac2"
+      },
+      {
+        "path": ".speakeasy/gen.yaml",
+        "sha256": "bc56836f726f3f8a3bd1f9ed540d9b5cfd34cc4376a9dcf2be72e0ab2b956b06"
+      },
+      {
+        "path": ".speakeasy/python-overlay.yaml",
+        "sha256": "62d074f0d0d7d7739087c41ec5705fd7c896aaead835d00e7c5f4151dfb62ee1"
+      },
+      {
+        "path": ".speakeasy/workflow.lock",
+        "sha256": "ad826a0a0a61122b78ee410a4f74107bc29d2497cb30d2d0dff77a2e08a8f0c5"
+      },
+      {
+        "path": ".speakeasy/workflow.yaml",
+        "sha256": "a8058f729015c1e90821ee136491a787c72156ef11d25316f30130ec473e283c"
+      }
+    ]
+  }
+}

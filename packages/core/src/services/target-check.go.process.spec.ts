@@ -36,8 +36,13 @@ import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
 import { PythonCheckEnvironmentService } from './python-check-environment.service.js';
 import { ReadmeBlockCheckService } from './readme-block-check.service.js';
+import { SnippetCheckService } from './snippet-check.service.js';
 import { TargetCheckService } from './target-check.service.js';
 import { ToolchainService } from './toolchain.service.js';
+import { refuseDependencyOutputPath } from './refuse-dependency-output-path.function.js';
+import { createUnusedCheckWorkspaceService } from './check-workspace.spec-support.js';
+import { createUnusedProjectCheckService } from './project-check.spec-support.js';
+import { resolveFixtureConfigPath } from '../../../../test/support/fixture-config-path.mjs';
 
 /** The repository root, where the seeded Go module cache lives. */
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -110,11 +115,12 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
   const offlineEnv = Object.entries(planGoSeed(repositoryRoot).offlineEnv).map(
     ([name, value]): IToolEnvironmentVariable => ({ name, value }),
   );
+  const offlineCommands = goWriter.resolveCheckCommands().map((command): ITargetCheckCommand => ({
+    ...command,
+    env: [...offlineEnv, ...(command.env ?? [])],
+  }));
   const offlineWriter = Object.assign(goWriter, {
-    checkCommands: goWriter.checkCommands.map((command): ITargetCheckCommand => ({
-      ...command,
-      env: [...offlineEnv, ...(command.env ?? [])],
-    })),
+    resolveCheckCommands: (): readonly ITargetCheckCommand[] => offlineCommands,
   });
   const runner = new CheckCommandRunnerService(
     new TargetWriterRegistryService([offlineWriter]),
@@ -148,7 +154,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     const staged = join(scratchRoot, `${name}-source`);
     cpSync(fixtureDirectory, staged, { recursive: true });
     cpSync(join(fixtureDirectory, specFile), join(staged, 'openapi.yml'));
-    const configPath = join(staged, 'stainless.yml');
+    const configPath = resolveFixtureConfigPath(staged);
     const config = readFileSync(configPath, 'utf8');
     if (!config.includes('  go:')) {
       writeFileSync(configPath, stagePetstoreConfig(config));
@@ -174,13 +180,19 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
     }
     const mockSpecFile = artefactsModule.mockSpecFileService.build(spec);
     const sdkPath = join(scratchRoot, `${name}-sdk`);
-    for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+    for (const file of await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    })) {
       mkdirSync(dirname(join(sdkPath, file.path)), { recursive: true });
       writeFileSync(join(sdkPath, file.path), file.content);
     }
     writeFileSync(join(sdkPath, mockSpecFile.path), mockSpecFile.content);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const check = new TargetCheckService({
+      checkWorkspaceService: createUnusedCheckWorkspaceService(),
+      projectCheckService: createUnusedProjectCheckService(),
       checkCommandRunnerService: runner,
       readmeBlockCheckService: new ReadmeBlockCheckService(
         new ReadmeBlockUnitService(),
@@ -188,6 +200,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         runner,
         checkTimeoutMs,
       ),
+      snippetCheckService: new SnippetCheckService(runner),
       mockServer: createMockServerModule(processes).mockServer,
       pythonCheckEnvironmentService: new PythonCheckEnvironmentService({
         processRunner: processes,
@@ -211,6 +224,7 @@ describe('TargetCheckService on a written Go SDK (M18 task 1351)', () => {
         readmeContent: null,
         isTestStepSkipped,
         isOffline: false,
+        resolveDependencyOutputPath: refuseDependencyOutputPath,
       },
       collector,
     );

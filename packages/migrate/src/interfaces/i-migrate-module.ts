@@ -13,7 +13,6 @@ import type { AdoptionWorkspaceService } from '../services/adoption-workspace.se
 import type { ExportCheckService } from '../services/export-check.service.js';
 import type { MigrationClassificationService } from '../services/migration-classification.service.js';
 import type { MigrationReportService } from '../services/migration-report.service.js';
-import type { MigrationRewriteService } from '../services/migration-rewrite.service.js';
 import type { ParityRunnerService } from '../services/parity-runner.service.js';
 import type { IAdoptionForgeSteps } from './i-adoption-forge-steps.js';
 
@@ -55,8 +54,6 @@ export interface IMigrateModule {
   migrationClassificationService: MigrationClassificationService;
   /** Assembles the migration report and writes it as Markdown. */
   migrationReportService: MigrationReportService;
-  /** Applies `migrate --write`'s two opt-in rewrites to the config's text. */
-  migrationRewriteService: MigrationRewriteService;
   /** Runs parity checks 1–3: a fixture's run, and `adopt`'s `IParityCheck` (M7 task 631). */
   parityRunnerService: ParityRunnerService;
 }

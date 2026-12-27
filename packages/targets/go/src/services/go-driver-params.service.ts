@@ -14,7 +14,11 @@ import {
 } from '../constants/go-conformance-driver.constant.js';
 import { argumentFaultLines } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
-import { findWholeBody, listRequestProperties } from '../constants/go-written-scope.constant.js';
+import {
+  findWholeBody,
+  hasParamsStruct,
+  listRequestProperties,
+} from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral } from '../constants/go-string-literal.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDriverFileParts } from '../interfaces/i-go-driver-file-parts.js';
@@ -42,7 +46,8 @@ export class GoDriverParamsService {
   constructor(private readonly parts: IGoDriverFileParts) {}
 
   /**
-   * Writes the params struct, each field set from its argument.
+   * Writes the params struct, each field set from its argument, a composed model's in the params form
+   * the struct embeds (M8 task 735).
    *
    * @param resource - the method's resource.
    * @param method - a written method.
@@ -56,10 +61,17 @@ export class GoDriverParamsService {
     fields: readonly IParameterModel[],
     context: IGoTypeContext,
   ): string[] {
-    if (fields.length === 0) {
+    const { namingContext } = context;
+    if (!hasParamsStruct(method, namingContext.surface)) {
       return [];
     }
-    const { namingContext } = context;
+    const composedSetters = this.parts.goTypeService.goComposedBodyService
+      .listEmbeddedModels(method, context)
+      .flatMap((embedded) =>
+        embedded.fields.map((field) =>
+          this.toFieldSetter(field, method, context, `body.${embedded.fieldName}`),
+        ),
+      );
     const typeName = this.parts.goNamingService.toParamsTypeName(
       resource.resourcePath,
       method.name,
@@ -67,10 +79,10 @@ export class GoDriverParamsService {
     );
     return [
       `\t\tbody := sdk.${typeName}{}`,
-      ...fields.flatMap((parameter) => [
-        `\t\tif ${this.toFieldSetter(parameter, method, context)}; err != nil {`,
-        ...argumentFaultLines,
-      ]),
+      ...[
+        ...fields.map((parameter) => this.toFieldSetter(parameter, method, context, 'body')),
+        ...composedSetters,
+      ].flatMap((setter) => [`\t\tif ${setter}; err != nil {`, ...argumentFaultLines]),
     ];
   }
 
@@ -80,6 +92,7 @@ export class GoDriverParamsService {
    * when its items or values decode, and a list is else built element by element
    * (`toArrayBodySetter`).
    *
+   * @param target - the struct that holds the field: `body`, or an embedded params form in it.
    * @throws UnwritableSdkModelException for a map of declared objects sent whole on v1, which no
    *   conformance fixture has: its values cannot be decoded from JSON (M18 task 1425).
    */
@@ -87,8 +100,9 @@ export class GoDriverParamsService {
     parameter: IParameterModel,
     method: IMethodModel,
     context: IGoTypeContext,
+    target: string,
   ): string {
-    const head = this.toSetterHead(parameter, parameter.name, false, context);
+    const head = this.toSetterHead(parameter, parameter.name, ['call.Args', target], context);
     const { type } = parameter;
     if (context.namingContext.surface === GoSurface.v2) {
       return `_, err := decodeArg(${head})`;
@@ -122,7 +136,7 @@ export class GoDriverParamsService {
     }
     const setters = listRequestProperties(definition.properties).map((property) =>
       toV1FieldSetter(
-        this.toSetterHead(property, property.wireName, true, context),
+        this.toSetterHead(property, property.wireName, ['item', 'element'], context),
         isV1DecodableType(property.type, context.model),
       ),
     );
@@ -132,15 +146,15 @@ export class GoDriverParamsService {
 
   /**
    * A setter's leading arguments: the arguments read, the name, whether it is required and the
-   * field's address, in the params struct or, for a list's element, in the element.
+   * field's address, in the struct that holds it: the params struct, an embedded params form or a
+   * list's element.
    */
   private toSetterHead(
     field: IParameterModel | IPropertyModel,
     snakeName: string,
-    isElement: boolean,
+    [args, target]: readonly [args: string, target: string],
     context: IGoTypeContext,
   ): string {
-    const [args, target] = isElement ? ['item', 'element'] : ['call.Args', 'body'];
     const fieldName =
       context.namingContext.surface === GoSurface.v1
         ? this.parts.v1TypeService.toFieldName(snakeName, context)

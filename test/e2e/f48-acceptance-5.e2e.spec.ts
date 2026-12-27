@@ -88,8 +88,8 @@ async function runDriftCheck(scenario: string, origin: string): Promise<IDriftRu
   mkdirSync(checks, { recursive: true });
   copyFileSync(join(fixtureRoot, 'openapi.yml'), join(root, 'openapi.yml'));
   writeFileSync(
-    join(root, 'stainless.yml'),
-    readFileSync(join(fixtureRoot, 'stainless.yml'), 'utf8').replace('__ORIGIN__', origin),
+    join(root, 'stainlex.yml'),
+    readFileSync(join(fixtureRoot, 'stainlex.yml'), 'utf8').replace('__ORIGIN__', origin),
   );
   for (const [name, step] of Object.entries(stepLines)) {
     writeFileSync(
@@ -109,7 +109,7 @@ async function runDriftCheck(scenario: string, origin: string): Promise<IDriftRu
     '--format',
     'json',
     '--config',
-    join(root, 'stainless.yml'),
+    join(root, 'stainlex.yml'),
     '--spec',
     join(root, 'openapi.yml'),
     'monitor',

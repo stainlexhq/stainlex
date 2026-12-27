@@ -77,8 +77,9 @@ export interface IParameterModel {
    */
   example: JsonValue | null;
   /**
-   * A path, query, header or cookie parameter's schema `default`, or `null` when it has none. A
-   * body parameter's is `null`: `x-stainless-useDefault` takes top-level parameters only.
+   * A path, query, header or cookie parameter's schema `default`, or a body field's
+   * ({@link IPropertyModel.defaultValue}); `null` when it has none, and for a body sent whole. It is sent only with
+   * {@link isDefaultSent}, which `x-stainless-useDefault` sets on top-level parameters only.
    */
   defaultValue: JsonValue | null;
   /**
@@ -105,4 +106,11 @@ export interface IParameterModel {
    * `typescript`: the extension scan reports that skip as not honoured.
    */
   excludedTargets: readonly string[];
+  /**
+   * The alternate names the CLI accepts for it in piped YAML or JSON input, as
+   * {@link IPropertyModel.cliDataAliases}: a body field's are its property's. Empty for any other
+   * parameter and for a body sent whole, where the catalogue does not place the extension (F30,
+   * M10 task 807).
+   */
+  cliDataAliases: readonly string[];
 }

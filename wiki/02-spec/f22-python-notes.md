@@ -99,3 +99,5 @@ kind's source page is on [F13 notes](f13-pagination-notes.md). No `f13-*` scenar
 exception. Two Python divergences are recorded: `f13-acceptance-3` and `f13-cursor-url-query-authoritative` (the base
 client lays the next URL's query over the call's). The compositions with no pin are U-21 to U-27, U-47 to U-49 in the
 [register](../07-implementation/phase-3/m18-python-go-gaps-design-appendix-v1.md).
+
+**Note, 2026-12-25 (D129, D168).** The writer gaps with no pinned evidence (an operation's `deprecated: true` writes nothing, a scalar header parameter is refused; D116) are owned by `phase 4`, as the open-entry list of [F22](f22-python.md) says.

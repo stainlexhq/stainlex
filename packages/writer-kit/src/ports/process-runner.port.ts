@@ -12,6 +12,11 @@ import type { IChildProcessRequest } from '../interfaces/i-child-process-request
  */
 export interface IProcessRunner {
   /**
+   * Whether the run that is asking may not use the network (`--offline`, and every command that promises none), so
+   * a package that starts a tool can turn off what the environment alone does not. Absent when never offline.
+   */
+  readonly isOffline?: boolean;
+  /**
    * Runs one child process.
    *
    * @param request - the executable, its arguments, directory, environment, time limit and output

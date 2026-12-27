@@ -1,8 +1,11 @@
 import type { ICasingModel } from './i-casing-model.js';
+import type { ICliTargetModel } from './i-cli-target-model.js';
 import type { IClientModel } from './i-client-model.js';
+import type { IDocumentedSchemas } from './i-documented-schemas.js';
 import type { IGoTargetModel } from './i-go-target-model.js';
 import type { IModelDefinition } from './i-model-definition.js';
 import type { IMultipartSettingsModel } from './i-multipart-settings-model.js';
+import type { IOpenApiPublicationModel } from './i-openapi-publication-model.js';
 import type { IPackageConstantModel } from './i-package-constant-model.js';
 import type { IPaginationSchemeModel } from './i-pagination-scheme-model.js';
 import type { IPythonTargetModel } from './i-python-target-model.js';
@@ -13,6 +16,7 @@ import type { IResourceModel } from './i-resource-model.js';
 import type { IStreamingHandlerModel } from './i-streaming-handler-model.js';
 import type { ITargetPackageModel } from './i-target-package-model.js';
 import type { ITestSettingsModel } from './i-test-settings-model.js';
+import type { ITypeScriptTargetModel } from './i-typescript-target-model.js';
 
 /**
  * The language-neutral description of one SDK: the only input a target writer reads.
@@ -61,6 +65,11 @@ export interface ISdkModel {
    */
   targetPackages: readonly ITargetPackageModel[];
   /**
+   * The TypeScript target's options beyond its package, from `targets.typescript` (or the deprecated
+   * `targets.node`): its MCP server (F31). `null` when the target is absent or skipped.
+   */
+  typescriptTarget: ITypeScriptTargetModel | null;
+  /**
    * The Python target's package and options, from `targets.python` and `client_settings.python`
    * (F22), or `null` when `targets.python` is absent or skipped. Nothing is defaulted.
    */
@@ -70,6 +79,16 @@ export interface ISdkModel {
    * `targets.go` is absent or skipped. Nothing is defaulted.
    */
   goTarget: IGoTargetModel | null;
+  /**
+   * The CLI target, from `targets.cli` with its repository and binary name resolved (F30), or `null`
+   * when `targets.cli` is absent or skipped.
+   */
+  cliTarget: ICliTargetModel | null;
+  /**
+   * What the OpenAPI target publishes (F32, F36), or `null` when `targets.openapi` is absent or
+   * skipped.
+   */
+  openapiPublication: IOpenApiPublicationModel | null;
   /** The organisation's name as written in `organization.name`, such as the MIT licence's holder (F34). */
   organizationName: string;
   /** The API documentation link, from `organization.docs`, or `null` (F34). */
@@ -97,4 +116,9 @@ export interface ISdkModel {
   streamingHandlers: readonly IStreamingHandlerModel[];
   /** The SDK-wide settings of the generated tests, such as whether mock tests are skipped (F35). */
   testSettings: ITestSettingsModel;
+  /**
+   * The spec's schemas only the documentation shows, typed when it asks for them (R76): error bodies, and the envelopes
+   * of unwrapped responses.
+   */
+  documentedSchemas: IDocumentedSchemas;
 }

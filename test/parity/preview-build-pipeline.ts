@@ -116,7 +116,7 @@ export function createPreviewBuildService(target: string): BuildService {
     openapiModule,
     configModule,
   );
-  const { writers } = createTargetModules(modelNamingService);
+  const { writers, snippetSources } = createTargetModules(modelNamingService);
   const buildServices = createConformanceBuildServices(
     {
       configModule,
@@ -134,6 +134,7 @@ export function createPreviewBuildService(target: string): BuildService {
       modelNamingService,
       httpRequester: new NodeHttpRequester(new GlobalMonotonicClock()),
       checkEnvironmentListener: silentCheckEnvironmentListener,
+      snippetSources,
     },
     writers,
   );

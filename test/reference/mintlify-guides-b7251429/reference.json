@@ -1,0 +1,14 @@
+{
+  "tests": {
+    "repository": "mintlify/guides",
+    "commit": "b72514292f6772f9d766e1b446aa473d77eb5275",
+    "cacheDirectory": "mintlify-guides-b7251429-source",
+    "include": ["^docs[.]json$"],
+    "files": [
+      {
+        "path": "docs.json",
+        "sha256": "8714c7e11e71eea34b264345fcba77f25937b2676764386fea33bfb44b5e7bf6"
+      }
+    ]
+  }
+}

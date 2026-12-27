@@ -25,7 +25,8 @@ export const goStreamPackageNames: Readonly<Record<StreamFormat, string>> = {
  * The `Accept` header a stream no param switches on prepends: `text/event-stream`
  * (H:build.go:89@8dd4897) and `application/x-jsonl` (A:messagebatch.go:164@80df704). Each pin's
  * spec names the same media type, so whether Stainless writes the spec's or a fixed one is
- * UNCONFIRMED; these are the observed literals.
+ * UNCONFIRMED; these are the observed literals. A JSON Lines response, which has three media types,
+ * is asked for by the spec's own (`GoStreamingMethodService.toResult`).
  */
 export const goStreamAcceptMediaTypes: Readonly<Record<StreamFormat, string>> = {
   [StreamFormat.sse]: 'text/event-stream',

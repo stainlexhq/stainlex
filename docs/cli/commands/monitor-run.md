@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor run
 
+<!-- generated:start -->
 Run the checks once, post the result to Slack, and write the state file and an HTML report. The exit code says whether every check passed, so a CI job can act on it.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -77,6 +77,8 @@ stainlex monitor run [names...] [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because a check file can send any environment variable to any address. Run it in a terminal or in CI.
 <!-- generated:end -->
 
 ## Rules

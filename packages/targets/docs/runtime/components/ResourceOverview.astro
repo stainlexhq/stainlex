@@ -1,0 +1,76 @@
+---
+import type { IResourcePage } from '../interfaces/i-reference-page.js';
+import { resourceSections } from '../lib/resource-page.js';
+import DeclarationTree from './DeclarationTree.astro';
+import Endpoint from './Endpoint.astro';
+import ResourceList from './ResourceList.astro';
+import SectionHeading from './SectionHeading.astro';
+
+interface Props {
+  readonly page: IResourcePage;
+  /** The name of the page's language. */
+  readonly languageLabel: string;
+}
+
+const { page, languageLabel } = Astro.props;
+---
+
+{
+  page.methods.length > 0 && (
+    <>
+      <SectionHeading section={resourceSections.methods} />
+      <ul role="list" class="methods">
+        {page.methods.map(({ title, href, endpoint, summary, isDeprecated, isAvailable }) => (
+          <li>
+            <a href={href}>{title}</a>
+            {isDeprecated && ' (deprecated)'}
+            {!isAvailable && ` (not available in the ${languageLabel} SDK)`}
+            <br />
+            <Endpoint endpoint={endpoint} />
+            {summary !== undefined && <p>{summary}</p>}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+{
+  page.subresources.length > 0 && (
+    <>
+      <SectionHeading section={resourceSections.subresources} />
+      <ResourceList resources={page.subresources} />
+    </>
+  )
+}
+{
+  page.models.length > 0 && (
+    <>
+      <SectionHeading section={resourceSections.models} />
+      {page.models.map(({ title, anchor, declaration }) => (
+        <section aria-labelledby={anchor}>
+          <h3 id={anchor}>{title}</h3>
+          {declaration !== undefined && (
+            <DeclarationTree nodes={[declaration]} owner={title} isInput={false} />
+          )}
+        </section>
+      ))}
+    </>
+  )
+}
+
+<style>
+  .methods {
+    padding: 0;
+    list-style: none;
+  }
+
+  .methods li {
+    margin: 0;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--sl-color-gray-6);
+  }
+
+  .methods li:first-child {
+    border-top: 0;
+  }
+</style>

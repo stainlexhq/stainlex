@@ -6,6 +6,7 @@ import {
   type OpenApiSchemaNode,
 } from '@stainlex/openapi';
 
+import { readCliDataAliases } from '../constants/cli-data-alias.constant.js';
 import { emptyObject } from '../constants/empty-object.constant.js';
 import { applyComponentNullability } from '../constants/nullable-component.constant.js';
 import { toPropertySnakeName } from '../constants/property-snake-name.constant.js';
@@ -335,6 +336,7 @@ export class ObjectModelService {
             context,
             target,
           ),
+          cliDataAliases: readCliDataAliases(node),
         };
       });
   }

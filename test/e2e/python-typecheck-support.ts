@@ -118,7 +118,14 @@ async function writeSdk(
       refusals: shapes.map(({ owner, description }) => `${owner} :: ${description}`),
     };
   }
-  writeFiles(sdkDirectory, await pythonWriter.write(model, { generatorVersion: '0.0.0-test' }));
+  writeFiles(
+    sdkDirectory,
+    await pythonWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    }),
+  );
   return { name, sdkDirectory, refusals: [] };
 }
 

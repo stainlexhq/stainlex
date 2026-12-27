@@ -105,7 +105,7 @@ describe('M2c task 103: targets.node is read as targets.typescript (F21 acceptan
       acmeFixtureDirectory,
       join(scratchRoot, 'f21-acceptance-5', 'node'),
     );
-    const configPath = join(nodeDirectory, 'stainless.yml');
+    const configPath = join(nodeDirectory, 'stainlex.yml');
     const typescriptConfig = readFileSync(configPath, 'utf8');
     if (!typescriptConfig.includes(typescriptTargetLine)) {
       throw new Error('the acme M1 fixture no longer ends with its one-line TypeScript target');
@@ -150,7 +150,7 @@ describe('M2c task 103: targets.node is read as targets.typescript (F21 acceptan
     expect(deprecatedTargetFindings).toMatchObject([
       {
         severity: 'warning',
-        location: { config: { file: 'stainless.yml', keyPath: 'targets.node' } },
+        location: { config: { file: 'stainlex.yml', keyPath: 'targets.node' } },
       },
     ]);
     expect(nodeFindings.filter(({ code }) => code !== 'Migration/DeprecatedTarget')).toEqual(
@@ -452,12 +452,12 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
    * Builds a copy of the fixture without running its tests, and links its dependencies.
    *
    * @param name - the copy's directory name.
-   * @param extraConfig - text added to the end of its `stainless.yml`.
+   * @param extraConfig - text added to the end of its `stainlex.yml`.
    * @returns the generated SDK's directory.
    */
   async function buildSdk(name: string, extraConfig: string): Promise<string> {
     const directory = copyFixture(endpointsFixtureDirectory, join(scenarioDirectory, name));
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, readFileSync(configPath, 'utf8') + extraConfig);
     const build = await runJson(directory, ['build', '--skip-tests']);
     expect(build.outcome.exitCode, build.outcome.output).toBe(0);
@@ -568,7 +568,7 @@ describe('M2c task 127: the 30-endpoint fixture, tested through scripts/test of 
       // Only the widgets resource is kept, so the build's own Jest run has one test file to run: it
       // takes up to four workers and cannot be capped from here.
       const directory = copyFixture(endpointsFixtureDirectory, join(scenarioDirectory, 'failing'));
-      const configPath = join(directory, 'stainless.yml');
+      const configPath = join(directory, 'stainlex.yml');
       const config = readFileSync(configPath, 'utf8');
       writeFileSync(
         configPath,

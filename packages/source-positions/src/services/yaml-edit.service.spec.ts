@@ -42,6 +42,23 @@ describe('YamlEditService', () => {
     expect(service.setIn(withReadme, ['readme'], {})).toBe(withReadme);
   });
 
+  it('writes several values in one pass, a later edit winning, as setIn one by one would', () => {
+    const edits = [
+      { segments: ['organization', 'name'], value: 'acme' },
+      { segments: ['readme', 'example_requests'], value: {} },
+      { segments: ['organization', 'name'], value: 'globex' },
+    ];
+    const oneByOne = edits.reduce(
+      (text, { segments, value }) => service.setIn(text, segments, value),
+      'edition: 2025-10-10\n',
+    );
+
+    expect(service.setEachIn('edition: 2025-10-10\n', edits)).toBe(oneByOne);
+    expect(oneByOne).toBe(
+      'edition: 2025-10-10\norganization:\n  name: globex\nreadme:\n  example_requests: {}\n',
+    );
+  });
+
   it('adds the missing parents of an absent nested key', () => {
     expect(service.setIn('name: acme\n', ['readme', 'example_requests'], {})).toBe(
       'name: acme\nreadme:\n  example_requests: {}\n',
@@ -65,6 +82,27 @@ describe('YamlEditService', () => {
     expect(service.removeIn(text, ['ignored', 'Config/Odd.Code'])).toBe(
       'ignored:\n  Odd: { Code: true }\n',
     );
+  });
+
+  it.each([
+    [
+      'a block mapping',
+      'targets:\n  cli:\n    publish:\n      homebrew: {  tap_repo: a/b  } # tap\n  go: {  }\n',
+      'targets:\n  cli:\n    publish:\n      homebrew: {  tap_repo: a/b  } # tap\n    skip: true\n  go: {  }\n',
+    ],
+    [
+      'a flow mapping',
+      'targets:\n  cli: { binary_name: acme }\n',
+      'targets:\n  cli: { binary_name: acme, skip: true }\n',
+    ],
+    ['an empty mapping', 'targets:\n  cli: {}\n', 'targets:\n  cli: { skip: true }\n'],
+    [
+      'a key already there',
+      'targets:\n  cli:\n    skip: false\n',
+      'targets:\n  cli:\n    skip: true\n',
+    ],
+  ])('inserts a scalar into %s and keeps every other byte', (_, text, expected) => {
+    expect(service.insertIn(text, ['targets', 'cli', 'skip'], true)).toBe(expected);
   });
 
   it('removes every copy of a repeated key, so whichever copy was read is gone', () => {

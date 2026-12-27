@@ -1,0 +1,12 @@
+{
+  "openapi_spec": "../../../openapi/honcho/openapi.json",
+  "stainless_config": "../stainlex.yml",
+  "targets": {
+    "typescript": { "output_path": "../out/typescript" },
+    "python": { "output_path": "../out/python" },
+    "go": { "output_path": "../out/go" },
+    "cli": { "output_path": "../out/cli" },
+    "docs": { "output_path": "../out/docs" },
+    "openapi": { "output_path": "../out/openapi" }
+  }
+}

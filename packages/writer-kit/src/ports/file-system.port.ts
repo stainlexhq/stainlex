@@ -1,3 +1,4 @@
+import type { FileSystemEntryKind } from '../enums/file-system-entry-kind.enum.js';
 import type { IFileSystemEntry } from '../interfaces/i-file-system-entry.js';
 
 /**
@@ -62,4 +63,57 @@ export interface IFileSystem {
    *   code-unit order so the result is the same on every machine.
    */
   listEntries(path: string): Promise<readonly IFileSystemEntry[]>;
+  /**
+   * Reads a file as UTF-8.
+   *
+   * @param path - the file to read. It must exist.
+   * @returns its text.
+   */
+  readFile(path: string): Promise<string>;
+  /**
+   * Copies a file's bytes, replacing any file at the destination. Works across volumes, where a
+   * rename does not.
+   *
+   * @param from - the file to copy. It must exist.
+   * @param to - the destination. Its directory must exist.
+   */
+  copyFile(from: string, to: string): Promise<void>;
+  /**
+   * Creates a new, uniquely named directory in the operating system's temp directory, never under
+   * an output path.
+   *
+   * @param prefix - the start of the directory's name, such as `stainlex-stage-`.
+   * @returns the absolute path of the new directory.
+   */
+  createTemporaryDirectory(prefix: string): Promise<string>;
+  /**
+   * Tells what a path itself is, without following a link there, unlike `exists`.
+   *
+   * @param path - the path to look at.
+   * @returns its kind; `null` when nothing is there.
+   */
+  readEntryKind(path: string): Promise<FileSystemEntryKind | null>;
+  /**
+   * Resolves every link of a path.
+   *
+   * @param path - an existing path.
+   * @returns the absolute path with no link left in it.
+   * @throws when nothing exists there, a dangling link included.
+   */
+  resolveRealPath(path: string): Promise<string>;
+  /**
+   * Writes a new file as UTF-8, never replacing or following anything already at the path.
+   *
+   * @param path - the file to create. Its directory must exist.
+   * @param content - the text to write.
+   * @returns whether it was created; `false` when something, a dangling link included, was there.
+   */
+  createFile(path: string, content: string): Promise<boolean>;
+  /**
+   * Deletes a directory only when it is empty.
+   *
+   * @param path - the directory.
+   * @throws when it is not empty, or is not a directory.
+   */
+  removeEmptyDirectory(path: string): Promise<void>;
 }

@@ -24,10 +24,10 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v2
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'multipart optional single file and inline object: NOT PINNED; a multipart string list: PARTIALLY PINNED (v2 shows only a file list, A betaskill.go:298); an x-www-form-urlencoded body: NOT PINNED (task 463 evidence survey; openai-go is not Stainless-generated, D103)'
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'notWritten on go v1: its own method forms.submit is refused (an x-www-form-urlencoded body: NOT PINNED, it appears in no K, L or O file) (task 464 v1 survey of K, L and O; openai-go is not Stainless-generated, D103); re-check on new evidence'

@@ -239,8 +239,9 @@ export class ScenarioConsistencyService {
     if (mode !== CallMode.concurrent && outcome.runs !== undefined) {
       this.refuse(source, [...segments, 'runs'], `${pointer}/runs is only for a concurrent call`);
     }
-    if (mode !== CallMode.withResponse && outcome.response !== undefined) {
-      const reason = `${pointer}/response is only for a withResponse call`;
+    const hasResponse = mode === CallMode.withResponse || mode === CallMode.mcpHttpRequest;
+    if (!hasResponse && outcome.response !== undefined) {
+      const reason = `${pointer}/response is only for a withResponse or mcpHttpRequest call`;
       this.refuse(source, [...segments, 'response'], reason);
     }
   }
@@ -305,7 +306,17 @@ export class ScenarioConsistencyService {
             },
           ],
     );
-    return [...requestSites, ...partSites, ...responseSites, ...messageSites];
+    const resultTextSites = expectation.outcomes.flatMap(({ resultText }, outcomeIndex) =>
+      resultText === undefined
+        ? []
+        : [
+            {
+              segments: [...segments, 'outcomes', String(outcomeIndex), 'resultText'],
+              matcher: resultText,
+            },
+          ],
+    );
+    return [...requestSites, ...partSites, ...responseSites, ...messageSites, ...resultTextSites];
   }
 
   /** A matcher's `sameAs` names an expected request, and its `pattern` compiles. */

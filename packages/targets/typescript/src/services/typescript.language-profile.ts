@@ -4,6 +4,7 @@ import {
   type IMethodModel,
   type IMethodStreamingModel,
   type IModelDefinition,
+  type IParameterModel,
   type IResourceModel,
   type ISdkModel,
   type IWebhookUnwrapMethodModel,
@@ -14,8 +15,14 @@ import {
   type IApiMdMethodOwner,
   type IArtefactSupport,
   type ILanguageProfile,
+  type ISdkJsonDeclarationWriter,
   type IRenderedArgument,
+  type ISnippetParts,
   type ReadmeSectionKind,
+  requirePackageName,
+  UnwritableSdkModelException,
+  snippetNames,
+  snippetPropertyPattern,
 } from '@stainlex/writer-kit';
 
 import {
@@ -23,6 +30,10 @@ import {
   constructorOptionNames,
   tokenReplayMemberNames,
 } from '../constants/client-member-names.constant.js';
+import { apiErrorClassNamesByStatus } from '../constants/api-error-class-names.constant.js';
+import { nodeCoreModuleNames } from '../constants/node-core-module-names.constant.js';
+import { toCallArguments } from '../constants/params-argument.constant.js';
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { topLevelFilePath } from '../constants/resource-file-paths.constant.js';
 import { findWrittenStreaming } from '../constants/streaming-method.constant.js';
 import { toBaseClassName } from '../constants/tree-shaking.constant.js';
@@ -78,6 +89,15 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.codeFenceLanguage} */
   readonly codeFenceLanguage = 'ts';
 
+  /** {@inheritDoc ILanguageProfile.errorClassNames} */
+  readonly errorClassNames = apiErrorClassNamesByStatus;
+
+  /** {@inheritDoc ILanguageProfile.snippetLanguage} */
+  readonly snippetLanguage = typescriptTarget;
+
+  /** {@inheritDoc ILanguageProfile.hasOwnSnippetCall} TypeScript: the shared README call. */
+  readonly hasOwnSnippetCall = false;
+
   /** {@inheritDoc ILanguageProfile.readmeSectionPlan} TypeScript: every section, in README order. */
   readonly readmeSectionPlan: readonly ReadmeSectionKind[] = readmeSectionPlan;
 
@@ -94,6 +114,11 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
     private readonly resourceLayoutService: ResourceLayoutService,
     private readonly parts: ITypeScriptLanguageProfileParts,
   ) {}
+
+  /** {@inheritDoc ILanguageProfile.declarationWriter} */
+  get declarationWriter(): ISdkJsonDeclarationWriter {
+    return this.parts.declarationWriter;
+  }
 
   /**
    * {@inheritDoc ILanguageProfile.toMemberName}
@@ -143,6 +168,30 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
       ...schemeNames.map((name) => this.typeScriptNamingService.toAuthHelperName(name, casing)),
     ];
     return !takenNames.includes(this.typeScriptNamingService.toCamelCase(optionName, casing));
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isClientNameWritable}
+   *
+   * @remarks
+   * TypeScript: a class name that starts with a letter and is no global type the SDK's source uses.
+   */
+  isClientNameWritable(organizationName: string): boolean {
+    const className = this.toTypeName(organizationName, {
+      initialisms: defaultInitialisms,
+      overrides: [],
+    });
+    return /^[A-Z]/i.test(className) && !reservedTypeNames.includes(className);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.isPackageNameWritable}
+   *
+   * @remarks
+   * TypeScript: a name that is not empty and is no core module of Node, which npm refuses to publish.
+   */
+  isPackageNameWritable(packageName: string): boolean {
+    return packageName !== '' && !nodeCoreModuleNames.includes(packageName);
   }
 
   /**
@@ -237,6 +286,19 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
    */
   listWrittenMethods(methods: readonly IMethodModel[]): IMethodModel[] {
     return this.resourceLayoutService.listWrittenMethods(methods);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.listCallParameters}
+   *
+   * @remarks
+   * TypeScript: the SDK model's own, those excluded from TypeScript left out. The writer names and
+   * places them as the model does; a rule it gains for that belongs here too.
+   */
+  listCallParameters(method: IMethodModel): IParameterModel[] {
+    return method.parameters.filter(
+      ({ excludedTargets }) => !excludedTargets.includes(this.target),
+    );
   }
 
   /**
@@ -396,6 +458,19 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   }
 
   /**
+   * {@inheritDoc ILanguageProfile.renderMcpServerSection}
+   *
+   * @remarks
+   * TypeScript: the section of an SDK whose config sets `mcp_server`, `null` for any other.
+   */
+  renderMcpServerSection(model: ISdkModel): string | null {
+    const mcpServer = model.typescriptTarget?.mcpServer ?? null;
+    return mcpServer === null
+      ? null
+      : this.parts.mcpReadmeService.buildSdkReadmeSection(mcpServer, model);
+  }
+
+  /**
    * {@inheritDoc ILanguageProfile.renderApiMdTypes}
    *
    * @remarks
@@ -408,6 +483,77 @@ export class TypeScriptLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.renderApiMdMethodLine} */
   renderApiMdMethodLine(method: IMethodModel, owner: IApiMdMethodOwner, model: ISdkModel): string {
     return this.parts.typeScriptApiMdLineService.renderMethodLine(method, owner, model);
+  }
+
+  /**
+   * {@inheritDoc ILanguageProfile.renderSnippet}
+   *
+   * @remarks
+   * TypeScript: the README's usage form (E-10) with a top-level `await`: the default import, the
+   * client, then the call with its result logged, its items looped over when it returns a page, or
+   * its events when it streams. An empty params object, which the README keeps so an options
+   * argument lands in place, is left off unless the signature requires it (`toCallArguments`).
+   * @throws UnwritableSdkModelException, as an internal guard, when the shared call is missing.
+   */
+  renderSnippet({
+    model,
+    call,
+    clientConstruction,
+    isPaginated,
+    isStreamed,
+  }: ISnippetParts): string {
+    if (call === null || clientConstruction === null) {
+      throw new UnwritableSdkModelException(
+        this.target,
+        `the snippet of ${model.client.className}`,
+        'a snippet without the shared call, which hasOwnSnippetCall: false always gives',
+      );
+    }
+    const args = call.isParamsEmpty
+      ? toCallArguments(call.method, call.args.slice(0, -1), [])
+      : call.args;
+    const callSource = `${call.callee}(${args.join(', ')})`;
+    return [
+      `import ${model.client.className} from '${requirePackageName(model, this.target)}';`,
+      '',
+      clientConstruction,
+      '',
+      ...this.renderSnippetUse(callSource, call.method, isPaginated, isStreamed),
+    ].join('\n');
+  }
+
+  /**
+   * Writes what a snippet does with its call: loops over a page's items or a stream's events, or
+   * logs the result, its `docs.response_property` when that reads with a dot.
+   *
+   * @param callSource - the call, as source text.
+   * @param method - the method called.
+   * @param isPaginated - whether the call returns a page.
+   * @param isStreamed - whether the call streams.
+   * @returns the lines.
+   */
+  private renderSnippetUse(
+    callSource: string,
+    method: IMethodModel,
+    isPaginated: boolean,
+    isStreamed: boolean,
+  ): string[] {
+    const { result, item, stream, event } = snippetNames;
+    if (isPaginated) {
+      return [this.renderAsyncIteration(item, callSource), `  console.log(${item});`, '}'];
+    }
+    if (isStreamed) {
+      return [
+        `const ${stream} = await ${callSource};`,
+        this.renderAsyncIteration(event, stream),
+        `  console.log(${event});`,
+        '}',
+      ];
+    }
+    const property = method.docsResponseProperty;
+    const isPropertyLogged = typeof property === 'string' && snippetPropertyPattern.test(property);
+    const logged = isPropertyLogged ? `${result}.${property}` : result;
+    return [`const ${result} = await ${callSource};`, '', `console.log(${logged});`];
   }
 
   /**

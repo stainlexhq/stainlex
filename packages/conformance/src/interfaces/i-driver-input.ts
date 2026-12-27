@@ -26,4 +26,6 @@ export interface IDriverInput {
   captureLogs?: true;
   /** Whether the driver makes its runtime browser-like first: the scenario client's `browserLike`. */
   browserLike?: true;
+  /** The MCP server's command line besides the transport: the scenario client's `mcpServerOptions`. */
+  mcpServerOptions?: string[];
 }

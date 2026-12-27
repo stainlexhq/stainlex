@@ -31,7 +31,10 @@ export class MonitorGenerateCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('generate')
-      .description('Write starter checks from the SDK model, never over a file.')
+      .summary('Write starter checks from the SDK model, never over a file.')
+      .description(
+        'Write starter smoke checks from the SDK model. Use it to get a first set of checks to edit. It is deterministic and uses no language model. It never overwrites a file.',
+      )
       .option(
         '--out <dir>',
         'the directory the checks are written to',

@@ -1,4 +1,4 @@
-import { FailOnThreshold } from '@stainlex/diagnostics';
+import { FailOnThreshold, stripUrlCredentials } from '@stainlex/diagnostics';
 import {
   generatedBranch,
   generatedConflictBranch,
@@ -92,7 +92,7 @@ export class AdoptionPushService {
       adoptedIntegrated === null
         ? null
         : await this.findOrOpenReviewRequest(request, adoptedIntegrated);
-    return { remoteUrl, pushedBranches, reviewRequest };
+    return { remoteUrl: stripUrlCredentials(remoteUrl), pushedBranches, reviewRequest };
   }
 
   /**

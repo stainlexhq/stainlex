@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import {
   ChildProcessService,
   childProcessKillGraceMs,
+  ContractRow,
   EnvService,
   type IChildProcessOutcome,
+  type IConformanceReport,
 } from '@stainlex/core';
 import { createMockServerModule } from '@stainlex/mock-server';
 import { Ajv } from 'ajv';
@@ -20,6 +22,10 @@ import {
   compileStrictly,
   type ICompileOutcome,
 } from '../../packages/targets/typescript/src/test-support/typescript-compile.spec-support.js';
+import {
+  resolveFrozenCacheEnvironment,
+  resolveReleaseAgeEnvironment,
+} from '../../tools/lib/seed-release-age.mjs';
 import { resolveSeededCheckEnvironment } from '../../tools/lib/seeded-check-environment.mjs';
 import { listFiles } from '../support/tree-manifest.mts';
 
@@ -142,13 +148,36 @@ export interface IGeneratedScriptOptions {
 }
 
 /**
+ * Leaves the generated MCP server's row out of a report, for the suites of the other targets: none of them runs
+ * one (`addMcpRowExceptions`, M9 task 762).
+ *
+ * @param report - the report of an unfiltered run.
+ * @returns the report with the results and the excepted rows of every other row.
+ */
+export function withoutMcpRow(report: IConformanceReport): IConformanceReport {
+  return {
+    ...report,
+    results: report.results.filter(({ row }) => row !== ContractRow.mcp),
+    exceptedRows: report.exceptedRows.filter((row) => row !== ContractRow.mcp),
+  };
+}
+
+/**
  * Keeps a package manager to what its local store already holds, with no network (M2-Q33): npm's
  * `npm_config_offline` and pnpm 11's own `pnpm_config_offline`, because pnpm 11 no longer reads the
- * `npm_config_` spelling.
+ * `npm_config_` spelling. pnpm resolves with the seed's own release-age cutoff, so it chooses what the seed chose (R86).
  */
 export const offlineInstallEnvironment: Readonly<Record<string, string>> = {
   npm_config_offline: 'true',
   pnpm_config_offline: 'true',
+  ...resolveReleaseAgeEnvironment(new EnvService().resolveProcessEnvironment(), new Date()),
+};
+
+/** The same for an install frozen to a lockfile, which resolves nothing and reads a cache of its own. */
+export const frozenInstallEnvironment: Readonly<Record<string, string>> = {
+  npm_config_offline: 'true',
+  pnpm_config_offline: 'true',
+  ...resolveFrozenCacheEnvironment(new EnvService().resolveProcessEnvironment()),
 };
 
 /**
@@ -211,17 +240,35 @@ export function copyFixture(fixtureDirectory: string, directory: string): string
  *
  * @param cwd - where it runs.
  * @param args - the command line after `stainlex`, without `--format`.
+ * @param timeoutMs - how long it may run; defaults to one child's limit.
+ * @param environment - as `runCli` takes it.
  * @returns how it ended and its result.
  */
-export async function runJson(cwd: string, args: readonly string[]): Promise<ICliRun> {
-  const outcome = await runCli(cwd, [...args, '--format', 'json']);
-  const parsed: unknown = JSON.parse(outcome.stdout);
+export async function runJson(
+  cwd: string,
+  args: readonly string[],
+  timeoutMs: number = childTimeoutMs,
+  environment: Readonly<Record<string, string>> = {},
+): Promise<ICliRun> {
+  const outcome = await runCli(cwd, [...args, '--format', 'json'], timeoutMs, environment);
+  return { outcome, result: parseCliReport(outcome.stdout) };
+}
+
+/**
+ * Parses what `--format json` printed, and validates it against `cliResultSchema`.
+ *
+ * @param stdout - the output.
+ * @returns the result.
+ * @throws Error when it is no JSON, or does not fit the schema.
+ */
+export function parseCliReport(stdout: string): IJsonReport {
+  const parsed: unknown = JSON.parse(stdout);
   if (!validateCliResult(parsed)) {
     throw new Error(
       `the result does not fit the result schema: ${ajv.errorsText(validateCliResult.errors)}`,
     );
   }
-  return { outcome, result: parsed };
+  return parsed;
 }
 
 /**
@@ -422,6 +469,26 @@ export function splitAssertions(testRun: IGeneratedTestRun): ISplitAssertions {
 }
 
 /**
+ * Serves a spec with Prism while something runs.
+ *
+ * @param specPath - the spec.
+ * @param use - what runs, given the server's address.
+ * @returns what it returned; the server is stopped, also when it throws.
+ */
+export async function serveMock<TResult>(
+  specPath: string,
+  use: (baseUrl: string) => TResult | Promise<TResult>,
+): Promise<TResult> {
+  const { mockServer } = createMockServerModule(childProcessService);
+  const handle = await mockServer.start(specPath, await findFreePort());
+  try {
+    return await use(handle.baseUrl);
+  } finally {
+    await handle.stop();
+  }
+}
+
+/**
  * Runs a generated SDK's own Jest suite against Prism serving its bundled spec, with
  * `TEST_API_BASE_URL` pointing at it.
  *
@@ -434,25 +501,18 @@ export async function runGeneratedTests(
   outputPath: string,
   resultPath: string,
 ): Promise<IGeneratedTestRun> {
-  const { mockServer } = createMockServerModule(childProcessService);
-  const handle = await mockServer.start(
-    join(outputPath, 'scripts/mock-spec.json'),
-    await findFreePort(),
-  );
-  try {
+  return serveMock(join(outputPath, 'scripts/mock-spec.json'), async (baseUrl) => {
     const run = await runBin(
       'jest/bin/jest',
       ['--ci', '--json', `--outputFile=${resultPath}`, 'tests'],
       outputPath,
-      { TEST_API_BASE_URL: handle.baseUrl },
+      { TEST_API_BASE_URL: baseUrl },
     );
     const report = existsSync(resultPath)
       ? (JSON.parse(readFileSync(resultPath, 'utf8')) as IJestSummary)
       : null;
     return { run, report };
-  } finally {
-    await handle.stop();
-  }
+  });
 }
 
 /**

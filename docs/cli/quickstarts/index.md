@@ -13,7 +13,7 @@ Each quickstart is a few numbered steps. Every step is one command and what it p
 |---|---|
 | [API monitoring CLI quickstart](monitor.md) | Write checks, run them, and run them on a schedule. |
 | [Migrate Runscope tests to stainlex monitor](migrate-from-runscope.md) | Import your Runscope tests and run them in CI. |
-| [Stainless SDK migration guide](migrate-from-stainless.md) | Keep your `stainless.yml`, build, and adopt the existing repository. |
+| [Stainless SDK migration guide](migrate-from-stainless.md) | Move `stainless.yml` to `stainlex.yml` with one command, build, and adopt the existing repository. |
 
 To run the checks on a schedule on one platform, follow a [deploy guide](../guides/index.md): GitHub Actions, GitLab CI, AWS Lambda, Cloudflare Workers or Google Cloud Run.
 

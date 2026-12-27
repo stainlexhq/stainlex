@@ -108,4 +108,4 @@ attribution ([P10](../01-principles/principles.md)).
 - [How stainlex works](how-stainlex-works.md): the pipeline, stage by stage
 - [Success metric](success-metric.md): what "full functionality" and "easy migration" mean as numbers
 - [Design principles](../01-principles/principles.md): the ten rules every feature obeys
-- [Specification](../02-spec/index.md): all 46 features
+- [Specification](../02-spec/index.md): all 49 features

@@ -8,7 +8,7 @@ depends_on: [F6, F7, F10]
 stainless_keys: [pagination, "pagination[].name", "pagination[].type", "pagination[].description", "pagination[].request", "pagination[].response", "pagination[].param_location", "pagination[].continue_on_empty_items", "resources.*.methods.*.paginated", x-stainless-pagination-property, x-stainless-pagination-property.purpose, x-stainless-pagination-property.from_header, x-stainless-pagination-property.is_top_level_array, x-stainless-pagination-property.required]
 open_in_later_phase:
   - criterion: `continue_on_empty_items` with no stop field: the refusal is correct and stays
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 

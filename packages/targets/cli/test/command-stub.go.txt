@@ -1,0 +1,25 @@
+package cmd
+
+import (
+	"stainlex.invalid/cli/internal/debugmiddleware"
+	"stainlex.invalid/runtime/option"
+
+	"github.com/urfave/cli/v3"
+)
+
+const (
+	Version    = "1.2.3"
+	clientName = "Stub"
+)
+
+var (
+	credentials           = debugmiddleware.Credentials{Headers: []string{"X-Stub-Key"}}
+	sendsStainlessHeaders = true
+)
+
+func listClientOptions(root *cli.Command) []option.RequestOption {
+	if !root.IsSet("stub-key") {
+		return nil
+	}
+	return []option.RequestOption{option.WithHeader("X-Stub-Key", root.String("stub-key"))}
+}

@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info: { title: Composed union bodies, version: 1.0.0 }
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/PaymentSource'
+                - type: object
+                  required: [amount]
+                  properties:
+                    amount: { type: integer }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+  /payments/authorize:
+    post:
+      operationId: authorizePayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Capture'
+                - $ref: '#/components/schemas/PaymentSource'
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+components:
+  schemas:
+    CardSource:
+      type: object
+      required: [card_number]
+      properties:
+        card_number: { type: string }
+        holder: { type: string }
+    BankSource:
+      type: object
+      required: [sort_code, account]
+      properties:
+        sort_code: { type: string }
+        account: { type: string }
+    PaymentSource:
+      oneOf:
+        - $ref: '#/components/schemas/CardSource'
+        - $ref: '#/components/schemas/BankSource'
+    Capture:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [automatic, manual] }
+    Payment:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }

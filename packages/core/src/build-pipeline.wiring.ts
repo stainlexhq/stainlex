@@ -1,4 +1,5 @@
-import type { ITargetWriter } from '@stainlex/writer-kit';
+import { targetDependencies } from '@stainlex/config';
+import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
 import type { IBuildParts } from './interfaces/i-build-parts.js';
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
@@ -35,6 +36,8 @@ export function createBuildPipeline(
       generatorVersion,
       specPointerService: openapiModule.specPointerService,
       checkEnvironmentListener: parts.checkEnvironmentListener,
+      clock: parts.clock,
+      snippetSources: parts.snippetSources,
     },
     parts.childProcessService,
   );
@@ -62,7 +65,8 @@ export function createBuildPipeline(
 
 /**
  * Wires one build pipeline per writer for `conformance`, so a run builds only its own target, preview
- * or not, and reserves only that target's type names (ruling ON-22).
+ * or not, and the targets it is built on (`targetDependencies`: the CLI's Go SDK, M8 task 728), and
+ * reserves only those targets' type names (ruling ON-22).
  *
  * @param parts - what every pipeline shares.
  * @param writers - every registered writer.
@@ -73,7 +77,13 @@ export function createConformanceBuildServices(
   writers: readonly ITargetWriter[],
 ): ReadonlyMap<string, BuildService> {
   return new Map(
-    writers.map((writer) => [writer.target, createBuildPipeline(parts, [writer]).buildService]),
+    writers.map((writer) => {
+      const dependencies = targetDependencies.get(writer.target) ?? [];
+      const pipelineWriters = writers.filter(
+        (candidate) => candidate === writer || dependencies.includes(candidate.target),
+      );
+      return [writer.target, createBuildPipeline(parts, pipelineWriters).buildService];
+    }),
   );
 }
 
@@ -110,8 +120,11 @@ function createBuildService(
     buildSourceService: new BuildSourceService({
       ...sourceParts,
       shippedTargets: writers.map((writer) => writer.target),
+      // A writer with no language profile declares no type names, so it reserves none.
       reservedTypeNamesByTarget: new Map(
-        writers.map((writer) => [writer.target, writer.reservedTypeNames]),
+        writers
+          .filter(isSdkTargetWriter)
+          .map((writer) => [writer.target, writer.reservedTypeNames]),
       ),
       workspaceRelativePathService,
       buildInputService,

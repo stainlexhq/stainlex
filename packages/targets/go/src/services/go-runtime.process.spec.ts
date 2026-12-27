@@ -26,6 +26,8 @@ import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const runtimeDirectory = fileURLToPath(new URL('../../runtime/', import.meta.url));
+/** What the logs of the four targets show of a secret, which the debug log's Go tests read. */
+const logSecretCasesPath = join(repositoryRoot, 'test/fixtures/log-secrets/cases.json');
 const toolchain = new ToolchainService(new EnvService());
 
 /**
@@ -42,7 +44,7 @@ function writeFiles(directory: string, files: readonly IOutputFile[]): void {
 }
 
 /**
- * Copies one surface's runtime Go tests into a written SDK, beside the files they test. They are
+ * Copies one surface's runtime Go tests, and the cases they read, into a written SDK, beside the files they test. They are
  * never shipped, so the writer leaves them out; the module path is the SDK's, as in every runtime
  * file.
  *
@@ -68,6 +70,12 @@ function copyRuntimeTests(sdkDirectory: string, modulePath: string, surface: GoS
       ]);
     }
   }
+  writeFiles(sdkDirectory, [
+    {
+      path: 'option/testdata/log-secrets.json',
+      content: readFileSync(logSecretCasesPath, 'utf8'),
+    },
+  ]);
 }
 
 describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453)', () => {
@@ -89,7 +97,14 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
     // v2: the whole SDK the writer writes.
     v2Directory = join(root, 'client-core-v2');
     const v2Context = goWriter.buildSdkContext(model, '0.0.0-test');
-    writeFiles(v2Directory, await goWriter.write(model, { generatorVersion: '0.0.0-test' }));
+    writeFiles(
+      v2Directory,
+      await goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
+    );
     copyRuntimeTests(v2Directory, v2Context.modulePath, GoSurface.v2);
 
     // v1: the whole SDK the writer writes for the fixture itself, which sets no `enable_v2`, so the
@@ -97,7 +112,14 @@ describe('the Go runtime, compiled and tested offline (M5 tasks 445, 446 and 453
     v1Directory = join(root, 'client-core-v1');
     const v1Model = await buildClientCoreModel(repositoryRoot, GoSurface.v1);
     const v1Context = goWriter.buildSdkContext(v1Model, '0.0.0-test');
-    writeFiles(v1Directory, await goWriter.write(v1Model, { generatorVersion: '0.0.0-test' }));
+    writeFiles(
+      v1Directory,
+      await goWriter.write(v1Model, {
+        generatorVersion: '0.0.0-test',
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      }),
+    );
     copyRuntimeTests(v1Directory, v1Context.modulePath, GoSurface.v1);
   });
 

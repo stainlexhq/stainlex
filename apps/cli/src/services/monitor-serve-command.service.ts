@@ -46,7 +46,10 @@ export class MonitorServeCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('serve')
-      .description('Serve POST /run, which runs the due checks once (Cloud Run).')
+      .summary('Serve POST /run, which runs the due checks once (Cloud Run).')
+      .description(
+        'Serve `POST /run`, which runs the due checks once per call. This is the entry point of the Cloud Run deployment. It listens until SIGINT or SIGTERM.',
+      )
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
       .option(
         '--state <file|gs://bucket/object>',

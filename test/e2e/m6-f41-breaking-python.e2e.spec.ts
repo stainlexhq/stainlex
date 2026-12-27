@@ -45,7 +45,7 @@ describe('F41 diff --breaking HEAD HEAD on Python (U2)', () => {
 
   beforeAll(async () => {
     const specRepository = copyFixture(specRepositoryFixture, join(scratchRoot, 'spec'));
-    const configPath = join(specRepository, 'stainless.yml');
+    const configPath = join(specRepository, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -55,10 +55,10 @@ describe('F41 diff --breaking HEAD HEAD on Python (U2)', () => {
       ),
     );
     writeFileSync(
-      join(specRepository, '.stainless', 'workspace.json'),
+      join(specRepository, '.stainlex', 'workspace.json'),
       JSON.stringify({
         openapi_spec: '../openapi.yml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { python: { output_path: '../out/python' } },
       }),
     );

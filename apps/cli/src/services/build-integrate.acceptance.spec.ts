@@ -111,7 +111,7 @@ describe('stainlex build --integrate', () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-build-integrate-spec-'));
     workspace = join(root, 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -209,6 +209,23 @@ describe('stainlex build --integrate', () => {
     expect(git(remote, ['rev-parse', 'main'])).toBe(git(clone, ['rev-parse', 'main']));
   });
 
+  it(
+    "runs the user's pre-push hook on --push, with --offline too",
+    { timeout: 90_000 },
+    async () => {
+      const ran = join(root, 'pre-push-ran').replaceAll('\\', '/');
+      const hooks = join(clone, '.git', 'hooks');
+      mkdirSync(hooks, { recursive: true });
+      writeFileSync(join(hooks, 'pre-push'), `#!/bin/sh\necho ran >> '${ran}'\n`, { mode: 0o755 });
+
+      const run = await runCli(['build', '--offline', '--integrate', '--skip-tests', '--push']);
+
+      expect(run.exitCode, run.stdout).toBe(ExitCode.success);
+      expect(git(remote, ['rev-parse', 'generated'])).toBe(git(clone, ['rev-parse', 'generated']));
+      expect(existsSync(ran)).toBe(true);
+    },
+  );
+
   it('creates a missing local generated branch from origin/generated and commits on top of it (ON-39)', async () => {
     const originGenerated = git(clone, ['rev-parse', 'refs/remotes/origin/generated']);
     git(clone, ['branch', '--delete', 'generated']);
@@ -246,7 +263,7 @@ describe('stainlex build --integrate', () => {
   });
 
   it("starts a new SDK's release branch from publish.release.branch, not main, when production_repo names no #branch (F38, M6-H)", async () => {
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -446,7 +463,7 @@ describe('stainlex build --integrate', () => {
 
   describe('--target, with a second enabled target that has no output path (D110)', () => {
     beforeEach(() => {
-      const configPath = join(workspace, 'stainless.yml');
+      const configPath = join(workspace, 'stainlex.yml');
       writeFileSync(
         configPath,
         replaceOnce(

@@ -19,6 +19,12 @@ export interface ICoreOptions {
   /** The only source of randomness. */
   random: IRandom;
   /**
+   * Where stainlex was run: the monitor reads and writes every relative path against it. Every other method takes its
+   * start directory in its request. Left out, it is the process's directory, the same place for a command typed at a
+   * shell; a nested run (`stainlex mcp --cwd`) has its own (M11 lane C, finding I-2).
+   */
+  startDirectory?: string;
+  /**
    * The scenarios, fixtures and built fixtures `runConformance` uses; left out, the conformance
    * package's own (`defaultConformanceDirectories`). Only a test passes others: F20 acceptance 5 runs
    * the shipped driver on a temporary scenarios directory to prove a new scenario needs no driver

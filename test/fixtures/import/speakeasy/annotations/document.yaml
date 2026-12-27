@@ -1,0 +1,53 @@
+# Hand-written from Speakeasy's extension reference (retrieved 2026-12-24, 2026-12-26):
+#   https://www.speakeasy.com/docs/sdks/customize/runtime/retries (x-speakeasy-retries)
+#   https://www.speakeasy.com/docs/sdks/customize/globals (x-speakeasy-globals)
+#   https://www.speakeasy.com/docs/speakeasy-reference/extensions (server-id, extension-rewrite)
+openapi: 3.1.0
+info:
+  title: Document level
+  version: 1.0.0
+servers:
+  - url: https://api.example.com
+    x-speakeasy-server-id: prod
+  - url: https://sandbox.example.com
+    x-speakeasy-server-id: sandbox
+x-speakeasy-extension-rewrite:
+  x-speakeasy-name-override: x-sdk-method
+x-speakeasy-retries:
+  strategy: backoff
+  backoff:
+    initialInterval: 500
+    maxInterval: 60000
+    maxElapsedTime: 3600000
+    exponent: 1.5
+  statusCodes:
+    - 5XX
+  retryConnectionErrors: true
+x-speakeasy-globals:
+  parameters:
+    - $ref: '#/components/parameters/CustomerId'
+    - name: X-Region
+      in: header
+      schema:
+        type: string
+paths:
+  /things:
+    get:
+      operationId: listThings
+      x-speakeasy-group: things
+      x-sdk-method: list
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  parameters:
+    CustomerId:
+      name: customerId
+      in: query
+      description: The customer.
+      schema:
+        type: integer

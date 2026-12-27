@@ -1,4 +1,5 @@
-import type { IMigrationReport, MigrationRewriteKind } from '@stainlex/migrate';
+import type { DomainException } from '@stainlex/diagnostics';
+import type { IMigrationReport } from '@stainlex/migrate';
 
 /**
  * What `stainlex migrate` found (F46).
@@ -10,8 +11,9 @@ export interface IMigrateOutcome {
   markdown: string;
   /** Whether the run failed: an unsuppressed Error or Fatal, or no config or spec could be read. */
   isFailing: boolean;
-  /** The rewrites `--write` applied to the config; empty without `--write` or when none was needed. */
-  appliedRewrites: readonly MigrationRewriteKind[];
-  /** The `edition` the `targets.node` rename dropped, or `null` when none was dropped. */
-  droppedNodeEdition: string | null;
+  /**
+   * The deliberate failure that stopped the report after `--write` changed files (such as a spec
+   * that is not there), or `null`; the report still carries the undo.
+   */
+  error: DomainException | null;
 }

@@ -18,6 +18,11 @@ export interface ISpecDocument {
    * `type: [T, "null"]` is still as written. The mock spec serves it.
    */
   bundledDocument: IJsonObject;
+  /**
+   * The bundled data as it was before `openapi.transforms`: every root and every file it references
+   * in one document, and a Swagger 2.0 spec upgraded. The OpenAPI target publishes it (F32).
+   */
+  untransformedDocument: IJsonObject;
   /** The typed subset of the spec, with 3.1 nullable types normalised. */
   document: IOpenApiDocument;
   /** The source position of every node, in the file it was read from, and the transform that wrote it. */

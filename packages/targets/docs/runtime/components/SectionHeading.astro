@@ -1,0 +1,11 @@
+---
+import type { IPageSection } from '../interfaces/i-reference-page.js';
+
+interface Props {
+  readonly section: IPageSection;
+}
+
+const { section } = Astro.props;
+---
+
+<h2 id={section.id}>{section.title}</h2>

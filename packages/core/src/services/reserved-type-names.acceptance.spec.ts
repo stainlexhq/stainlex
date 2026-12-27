@@ -120,7 +120,7 @@ describe('BuildSourceService reserved type names', () => {
   async function loadReservedNames(name: string, targetLines: string): Promise<readonly string[]> {
     const directory = join(temporaryRoot, name);
     cpSync(fixtureDirectory, directory, { recursive: true });
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     const config = readFileSync(configPath, 'utf8');
     writeFileSync(configPath, config.replace(/targets:[\s\S]*$/, targetLines));
     const run = {

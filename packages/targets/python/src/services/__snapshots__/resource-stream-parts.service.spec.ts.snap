@@ -43,6 +43,7 @@ class BatchesResource(SyncAPIResource):
     ) -> JSONLDecoder[BatchResult]:
         if not batch_id:
             raise ValueError(f"Expected a non-empty value for \`batch_id\` but received {batch_id!r}")
+        extra_headers = {"Accept": "application/x-jsonl", **(extra_headers or {})}
         return self._get(
             path_template("/batches/{batch_id}/results", batch_id=batch_id),
             options=make_request_options(
@@ -74,6 +75,7 @@ class AsyncBatchesResource(AsyncAPIResource):
     ) -> AsyncJSONLDecoder[BatchResult]:
         if not batch_id:
             raise ValueError(f"Expected a non-empty value for \`batch_id\` but received {batch_id!r}")
+        extra_headers = {"Accept": "application/x-jsonl", **(extra_headers or {})}
         return await self._get(
             path_template("/batches/{batch_id}/results", batch_id=batch_id),
             options=make_request_options(

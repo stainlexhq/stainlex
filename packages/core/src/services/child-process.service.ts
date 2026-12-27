@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { type ChildProcessByStdio, spawn, spawnSync } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -10,6 +11,7 @@ import type {
 } from '@stainlex/writer-kit';
 
 import { childProcessStoppingRefusal } from '../constants/child-process-stopping-refusal.constant.js';
+import { offlineToolEnvironment } from '../constants/offline-tool-environment.constant.js';
 import type { IActiveChildProcess } from '../interfaces/i-active-child-process.js';
 import type { EnvService } from './env.service.js';
 
@@ -39,9 +41,13 @@ const leadingLowSurrogatePattern = /^[\uDC00-\uDFFF]/;
  * - Because a POSIX child leads its own group, a terminal's Ctrl+C does not reach it. Whoever owns
  *   the process (the CLI) must call {@link stopAll} when it is interrupted, and {@link killAllNow}
  *   when it is interrupted again and about to exit, so no child outlives stainlex.
+ * - A run that promises no network is wrapped in {@link runOffline}. Being the one spawn path, it is the one place
+ *   the promise can be kept for every caller, those written later included.
  */
 export class ChildProcessService implements IProcessLauncher, IProcessRunner {
   private readonly activeChildren = new Set<IActiveChildProcess>();
+
+  private readonly offlineScope = new AsyncLocalStorage<boolean>();
 
   private isStopping = false;
 
@@ -53,6 +59,25 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
     private readonly envService: EnvService,
     private readonly killGraceMs: number,
   ) {}
+
+  /** Whether the caller is inside {@link runOffline}. */
+  get isOffline(): boolean {
+    return this.offlineScope.getStore() === true;
+  }
+
+  /**
+   * Runs work whose every child process, however deep the call that starts it, gets
+   * {@link offlineToolEnvironment}.
+   *
+   * @param work - the work, such as one `build --offline`.
+   * @returns what the work returns.
+   * @remarks
+   * The scope follows the work's own asynchronous calls, so an online run beside it on the same service is not
+   * affected.
+   */
+  runOffline<T>(work: () => Promise<T>): Promise<T> {
+    return this.offlineScope.run(true, work);
+  }
 
   /**
    * Runs one child process.
@@ -120,7 +145,7 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
     }
     const child = this.trySpawnChild(
       request,
-      this.envService.resolveChildEnvironment(request.environment),
+      this.envService.resolveChildEnvironment(this.withOfflineVariables(request.environment)),
     );
     if (typeof child === 'string') {
       return this.toExitedLaunch(child);
@@ -164,9 +189,20 @@ export class ChildProcessService implements IProcessLauncher, IProcessRunner {
    */
   private resolveRunEnvironment(request: IChildProcessRequest): NodeJS.ProcessEnv {
     const { envService } = this;
+    const environment = this.withOfflineVariables(request.environment);
     return request.isEnvironmentIsolated
-      ? envService.resolveIsolatedEnvironment(request.environment)
-      : envService.resolveChildEnvironment(request.environment);
+      ? envService.resolveIsolatedEnvironment(environment)
+      : envService.resolveChildEnvironment(environment);
+  }
+
+  /**
+   * Adds {@link offlineToolEnvironment} to a child's variables in an offline run. It goes on last, so no caller's
+   * own variable puts the network back.
+   */
+  private withOfflineVariables(
+    environment: Readonly<Record<string, string>>,
+  ): Readonly<Record<string, string>> {
+    return this.isOffline ? { ...environment, ...offlineToolEnvironment } : environment;
   }
 
   /**

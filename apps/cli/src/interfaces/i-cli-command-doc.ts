@@ -7,7 +7,12 @@ import type { ICliOptionDoc } from './i-cli-option-doc.js';
 export interface ICliCommandDoc {
   /** The full command path, space-joined and without the program name, for example `monitor import runscope`. */
   path: string;
-  /** The command's one-sentence description. */
+  /** The one line `--help` lists and the reference tables show. */
+  summary: string;
+  /**
+   * What the command does and when to use it: the lead paragraph of its reference page, and the start of its
+   * `stainlex mcp` tool's description. Markdown.
+   */
   description: string;
   /** The command's positional arguments, in order. */
   arguments: readonly ICliArgumentDoc[];

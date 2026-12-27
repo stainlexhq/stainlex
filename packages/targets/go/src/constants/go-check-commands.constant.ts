@@ -9,7 +9,7 @@ import {
  * `GOFLAGS=-mod=readonly`: a check resolves no module the written `go.sum` does not already hold,
  * so a check never edits the SDK's `go.mod` or `go.sum` (F23; H-19 (a)).
  */
-const goReadonlyModulesVariable: IToolEnvironmentVariable = {
+export const goReadonlyModulesVariable: IToolEnvironmentVariable = {
   name: 'GOFLAGS',
   value: '-mod=readonly',
 };

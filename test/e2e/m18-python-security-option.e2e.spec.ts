@@ -46,6 +46,8 @@ describe('a per-endpoint-security client without schemes passes no security= (ga
     expect(model.client.securitySchemes).toEqual([]);
     files = await createTestPythonModule().pythonWriter.write(model, {
       generatorVersion: '0.0.0-spec',
+      sdkJson: null,
+      dependencyReleases: new Map(),
     });
     writeFiles(sdkDirectory, files);
   }, suiteTimeoutMs);

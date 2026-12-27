@@ -137,7 +137,11 @@ describe('M5b task 466: the generated Go tests against Prism', () => {
       const model = await buildFixtureModel(stagedDirectory, [goTarget]);
       expect(goWriter.inspect(model).shapes).toEqual([]);
       const sdkDirectory = join(scratchRoot, `${surface}-sdk`);
-      for (const file of await goWriter.write(model, { generatorVersion: '0.0.0-test' })) {
+      for (const file of await goWriter.write(model, {
+        generatorVersion: '0.0.0-test',
+        sdkJson: null,
+        dependencyReleases: new Map(),
+      })) {
         mkdirSync(dirname(join(sdkDirectory, file.path)), { recursive: true });
         writeFileSync(join(sdkDirectory, file.path), file.content);
       }

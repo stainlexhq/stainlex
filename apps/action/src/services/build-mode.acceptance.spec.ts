@@ -178,7 +178,7 @@ describe('the action build mode', { timeout: integratingTestTimeoutMs }, () => {
       specPath,
       replaceOnce(readFileSync(specPath, 'utf8'), '  /accounts:\n', `${deleteOperation}\n`),
     );
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(
@@ -222,7 +222,7 @@ describe('the action build mode', { timeout: integratingTestTimeoutMs }, () => {
     root = mkdtempSync(join(tmpdir(), 'stainlex-action-build-spec-'));
     workspace = join(root, 'workspace');
     cpSync(fixtureDirectory, workspace, { recursive: true });
-    const configPath = join(workspace, 'stainless.yml');
+    const configPath = join(workspace, 'stainlex.yml');
     writeFileSync(
       configPath,
       replaceOnce(

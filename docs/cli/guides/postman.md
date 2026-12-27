@@ -13,7 +13,7 @@ Every command's flags and exit codes are in the [`stainlex postman`](../commands
 
 ## Before you start
 
-- The repository that releases your SDK, where the spec and `stainless.yml` live.
+- The repository that releases your SDK, where the spec and `stainlex.yml` live.
 - A Postman API key. Store it as the repository secret `POSTMAN_API_KEY`. The key is sent only in the `X-API-Key` header and is never printed.
 - A collection in Postman, or the workspace ID to create one in. See "The first time" below.
 - A `<version>` of `@stainlex/cli` that includes `stainlex postman`. Pin it, so the cache key and the command agree.

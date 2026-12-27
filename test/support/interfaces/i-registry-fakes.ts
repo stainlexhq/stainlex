@@ -80,6 +80,14 @@ export interface IFakeNpmPackument {
   readonly access?: string | null;
 }
 
+/** How a fake npm registry differs from npmjs, as a company's own registry can. */
+export interface IFakeNpmRegistryOptions {
+  /** Whether it stores a new private package, which npmjs does for a paid plan only. */
+  readonly isPrivatePackageTaken?: boolean;
+  /** Whether it lacks the route `npm access get status` asks. */
+  readonly isVisibilityHidden?: boolean;
+}
+
 /** The fake npm registry. */
 export interface IFakeNpmRegistry extends IFakeRegistry {
   /** The access level each publish named, refused ones included, in arrival order; `null` for none. */
@@ -98,6 +106,15 @@ export interface IFakeNpmRegistry extends IFakeRegistry {
    * @param name - the package name, scope included.
    */
   restrictPackage(name: string): void;
+
+  /**
+   * Answers the next request for a package's document with a failure, once; the one after it is answered as usual.
+   *
+   * @param method - `GET` for the next `npm view`, `PUT` for the next publish.
+   * @param name - the package name, scope included.
+   * @param status - the HTTP status, such as `503` or `401`.
+   */
+  failNext(method: 'GET' | 'PUT', name: string, status: number): void;
 }
 
 /** One file uploaded to the fake PyPI index. */

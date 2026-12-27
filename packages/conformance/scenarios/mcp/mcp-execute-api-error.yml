@@ -1,0 +1,16 @@
+fixture: mcp
+description: When the API answers with an error that code does not catch, its status and the API's own message reach the caller.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes:
+  - method: GET
+    path: /accounts/acc_9
+    responses:
+      - { action: respond, status: 404, body: { message: There is no account acc_9. } }
+calls: [{ target: accounts.retrieve, args: { account_id: acc_9 }, mode: await }]
+expect:
+  requests: [{ method: GET, path: /accounts/acc_9 }]
+  outcomes:
+    - error:
+        kind: client
+        message: { pattern: '^Errors:\sError: 404 There is no account acc_9\.' }
+divergences: []

@@ -20,9 +20,9 @@ import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
  * The M1a pipeline, end to end (model plan task 24, design §3C): on the acme M1 fixture, `lint`
  * and `build` agree on every finding, every finding is located, and the config builds an SDK.
  *
- * The fixture's `stainless.yml` binds two methods whose shapes TypeScript could not write until
+ * The fixture's `stainlex.yml` binds two methods whose shapes TypeScript could not write until
  * M1b task 37: two path parameters, and a path, a query and a body parameter together. That was
- * the last end-to-end refusal, so `stainless.yml` now builds, and task 48 removed the
+ * the last end-to-end refusal, so `stainlex.yml` now builds, and task 48 removed the
  * `stainless.buildable.yml` that stood in for it (ruling R28). Properties beside
  * `additionalProperties` are written, as an index signature (task 30). Its union response,
  * `payment_sources.retrieve`, is written. The built SDK's compile, its generated tests against Prism
@@ -129,11 +129,11 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       const workspace = {
         project: 'acme',
         openapi_spec: '../openapi/models.yaml',
-        stainless_config: '../stainless.yml',
+        stainless_config: '../stainlex.yml',
         targets: { typescript: { output_path: '../sdks/acme-typescript' } },
       };
       writeFileSync(
-        join(directory, '.stainless/workspace.json'),
+        join(directory, '.stainlex/workspace.json'),
         `${JSON.stringify(workspace, null, 2)}\n`,
       );
 
@@ -145,7 +145,7 @@ describe('M1a pipeline: lint and build on the acme M1 fixture', () => {
       ).toMatchObject([
         {
           severity: 'note',
-          location: { config: { file: '.stainless/workspace.json', keyPath: 'project' } },
+          location: { config: { file: '.stainlex/workspace.json', keyPath: 'project' } },
         },
       ]);
       expect(

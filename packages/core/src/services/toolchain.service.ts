@@ -1,5 +1,6 @@
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { denoCacheLayout, denoLambdaPlatform, denoPins } from '@stainlex/monitor';
 import {
@@ -24,6 +25,9 @@ import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.ex
 import type { IExternalToolchain } from '../interfaces/i-external-toolchain.js';
 import type { EnvService } from './env.service.js';
 
+/** The repository root, from `src/services/` or `dist/services/`: where `.cache/deno` is seeded. */
+const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+
 /**
  * A path inside a `WindowsApps` directory: Windows puts App Execution Alias stubs there, such as the
  * `python.exe` that opens the Microsoft Store when Python is not installed.
@@ -35,6 +39,12 @@ const appExecutionAliasPattern = /[\\/]WindowsApps[\\/]/i;
  * own Node and package managers) rather than a bash for this checkout, so a `PATH` search skips it.
  */
 const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
+
+/** The programs npm and Corepack install as command files on Windows. */
+const nodeScriptKinds: readonly ToolchainKind[] = [ToolchainKind.pnpm, ToolchainKind.yarn];
+
+/** The script a command file runs, relative to its own folder: `"%dp0%\node_modules\pnpm\bin\pnpm.mjs" %*`. */
+const commandFileScriptPattern = /"%(?:~dp0|dp0%)\\?([^"%]+\.[cm]?js)"/;
 
 /**
  * Resolves the executable each toolchain runs on (`IToolchain`).
@@ -48,6 +58,8 @@ const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
  *   Node (`npmCliScriptPaths`). That is the npm bundled with the running Node, not a global npm
  *   the user upgraded separately. A script, not an executable, because Windows installs `npm` as a
  *   `.cmd` file that the process runner never starts.
+ * - pnpm and Yarn come from `STAINLEX_TOOLCHAIN_PNPM` or `_YARN`, or `PATH`. Windows installs them as `.cmd`
+ *   files, which are never started: the Node script such a file names is returned instead.
  * - Python, uv, Go and bash come from `STAINLEX_TOOLCHAIN_PYTHON`, `_UV`, `_GO` or `_BASH` when set, otherwise the
  *   first match on `PATH`. A variable that is set wins even when it names nothing, so a typo is
  *   reported rather than silently replaced by another install. On Windows the override must carry
@@ -60,15 +72,22 @@ const wslLauncherPattern = /[\\/]System32[\\/]bash(\.exe)?$/i;
  *   names.
  * - Deno is looked for after its variable and before `PATH` where `stainlex monitor setup` writes it, under the
  *   cache directory for the pinned version and this host's platform and architecture
- *   (`denoCacheLayout`); only a file that is there counts.
+ *   (`denoCacheLayout`); only a file that is there counts. When neither it nor `PATH` has one, the Deno
+ *   `pnpm seed:deno` put in the checkout's `.cache/deno` is the last resort, so the generated MCP server's checks
+ *   reuse the one pinned Deno (`denoPins`, F31, D176).
  * - Nothing is spawned and the network is never read. A missing program is a
  *   `ToolchainNotFoundException`, never an `ENOENT` from a later spawn.
  */
 export class ToolchainService implements IToolchain {
   /**
    * @param envService - the one reader of the process environment.
+   * @param repositoryDirectory - the stainlex checkout, where `pnpm seed:deno` puts its Deno; defaults
+   *   to the one this file sits in, which an installed package has no seed under.
    */
-  constructor(private readonly envService: EnvService) {}
+  constructor(
+    private readonly envService: EnvService,
+    private readonly repositoryDirectory: string = repositoryRoot,
+  ) {}
 
   /**
    * {@inheritDoc IToolchain.resolveModulesDirectory}
@@ -190,12 +209,13 @@ export class ToolchainService implements IToolchain {
     pathValue: string,
   ): string | null {
     if (kind === ToolchainKind.deno) {
-      const setupDeno = this.toExecutablePath(this.resolveSetupDenoPath());
-      if (setupDeno !== null) {
-        return setupDeno;
-      }
+      return this.findDeno(toolchain, pathValue);
     }
-    const found = this.findOnPath(toolchain.executableNames ?? [], pathValue);
+    const names = toolchain.executableNames ?? [];
+    const found = this.findOnPath(names, pathValue);
+    if (found === null && nodeScriptKinds.includes(kind)) {
+      return this.findCommandFileScript(names, pathValue);
+    }
     if (found !== null || kind !== ToolchainKind.bash) {
       return found;
     }
@@ -203,6 +223,22 @@ export class ToolchainService implements IToolchain {
     return git === null
       ? null
       : this.toExecutablePath(resolve(dirname(git), `${gitForWindowsBashPath}${executableSuffix}`));
+  }
+
+  /**
+   * Finds Deno: where `stainlex monitor setup` puts it, then on `PATH`, then where `pnpm seed:deno` puts it in a
+   * checkout.
+   *
+   * @param toolchain - its program names.
+   * @param pathValue - the `PATH` value.
+   * @returns the absolute path of the executable, or `null` when there is none.
+   */
+  private findDeno(toolchain: IExternalToolchain, pathValue: string): string | null {
+    return (
+      this.toExecutablePath(this.resolveSetupDenoPath()) ??
+      this.findOnPath(toolchain.executableNames ?? [], pathValue) ??
+      this.toExecutablePath(this.resolveSeededDenoPath())
+    );
   }
 
   /**
@@ -216,6 +252,19 @@ export class ToolchainService implements IToolchain {
       denoCacheLayout.toolDirectory,
       denoPins.version,
       `${process.platform}-${process.arch}`,
+      `${denoCacheLayout.executableName}${executableSuffix}`,
+    );
+  }
+
+  /**
+   * Names where `pnpm seed:deno` puts the pinned Deno in a stainlex checkout.
+   *
+   * @returns `<repository>/<seedDirectory>/<executableName>[.exe]`, whether or not it exists.
+   */
+  private resolveSeededDenoPath(): string {
+    return join(
+      this.repositoryDirectory,
+      denoCacheLayout.seedDirectory,
       `${denoCacheLayout.executableName}${executableSuffix}`,
     );
   }
@@ -235,6 +284,29 @@ export class ToolchainService implements IToolchain {
         const found = this.toExecutablePath(join(directory, `${name}${executableSuffix}`));
         if (found !== null && !wslLauncherPattern.test(found)) {
           return found;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Finds the Node script a Windows command file runs, such as the `pnpm.cmd` that npm and Corepack
+   * install: Windows cannot start such a file without a shell.
+   *
+   * @param names - the program names.
+   * @param pathValue - the `PATH` value.
+   * @returns the absolute path of the script the first command file names, or `null` when there is none.
+   */
+  private findCommandFileScript(names: readonly string[], pathValue: string): string | null {
+    const directories = pathValue.split(delimiter).filter((directory) => isAbsolute(directory));
+    for (const directory of directories) {
+      for (const name of names) {
+        const commandFile = join(directory, `${name}.cmd`);
+        const text = this.isNonEmptyFile(commandFile) ? readFileSync(commandFile, 'utf8') : '';
+        const script = commandFileScriptPattern.exec(text)?.[1];
+        if (script !== undefined && this.isNonEmptyFile(join(directory, script))) {
+          return join(directory, script);
         }
       }
     }

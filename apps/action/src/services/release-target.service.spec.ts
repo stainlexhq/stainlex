@@ -61,8 +61,30 @@ describe('ReleaseTargetService', () => {
         { name: 'notes.txt', path: 'docs/NOTES.md' },
       ],
       reviewers: ['alice', 'bob'],
+      cliModulePath: null,
+      dependentCli: null,
       suppressionRules: [],
     });
+  });
+
+  it("attaches the MCP server's release assets to the SDK's release, each name once (F31, D198)", () => {
+    const path = writeConfig(
+      [
+        '  typescript:',
+        '    package_name: acme',
+        '    production_repo: acme/acme-node',
+        '    publish: { github: { release_assets: [dist/cli.tar.gz] } }',
+        '    options:',
+        '      mcp_server:',
+        '        publish: { github: { release_assets: [out/cli.tar.gz, out/server.tgz] } }',
+        '',
+      ].join('\n'),
+    );
+
+    expect(service.resolveTarget(path, 'acme/acme-node', collector).assets).toEqual([
+      { name: 'cli.tar.gz', path: 'dist/cli.tar.gz' },
+      { name: 'server.tgz', path: 'out/server.tgz' },
+    ]);
   });
 
   it('resolves a bare production_repo under organization.github_org, as the SDK model files it (F37, ruling R36)', () => {

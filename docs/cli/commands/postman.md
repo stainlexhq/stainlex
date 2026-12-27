@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman
 
+<!-- generated:start -->
 Generate a Postman collection from your SDK and push it to Postman. Run `stainlex postman setup` once first: it installs the pinned converter the collection is built with.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -25,6 +25,8 @@ stainlex postman <command>
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it only groups its subcommands.
 <!-- generated:end -->
 
 ## Rules

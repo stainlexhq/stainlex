@@ -5,6 +5,7 @@ environments:
 targets:
   node:
     package_name: acme
+    publish: { jsr: true }
     options:
       mcp_server:
         package_name: acme-mcp

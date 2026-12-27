@@ -1,0 +1,8 @@
+# An override file is a partial OpenAPI document merged over the spec
+# (https://buildwithfern.com/learn/api-definitions/openapi/overrides, retrieved 2026-12-24).
+# The extension below is read through the annotation table once the override is applied.
+paths:
+  /overridden:
+    get:
+      x-fern-sdk-group-name: overridden
+      x-fern-sdk-method-name: read
