@@ -35,10 +35,9 @@ npx @stainlex/cli build --target typescript
 - With `publish.npm` set, each release publishes it to npm after the SDK. A new server package is never more visible than your
   SDK.
 
-<!-- after 749 -->
 The `execute` tool runs TypeScript that the assistant writes, in a separate Deno process that can reach only your API.
-Give the server a key that can do little, and limit the methods it may call. The Cloudflare Worker does not have this tool.
-<!-- end after 749 -->
+**It has not had its security review yet, so we recommend that you
+[turn it off](../targets/mcp-server.md#turn-off-the-code-tool) for now.** The Cloudflare Worker does not have this tool.
 
 Guide: [Generate an MCP server](../targets/mcp-server.md).
 
@@ -120,6 +119,8 @@ Every step, CI included, is in [Upgrade to stainlex 0.4](upgrade-to-0.4.md).
 - **SDKs** are written in TypeScript, Python and Go only. The [support matrix](../targets/support-matrix.md) lists the shapes
   each target refuses.
 - **The MCP server needs the TypeScript SDK,** and the CLI needs the Go SDK.
+- **The MCP server's `execute` tool** has not had its security review yet.
+  [Turn it off](../targets/mcp-server.md#turn-off-the-code-tool) until it has.
 - **The MCP server's Worker** speaks Streamable HTTP only, so a client that knows just the older SSE transport cannot
   connect. It was tried, deployed, with Claude Code, and not yet with other assistants.
 - **The CLI** has no flags for retries, timeouts or extra headers. Its release steps were tested on local repositories, not on

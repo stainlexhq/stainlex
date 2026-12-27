@@ -10,8 +10,8 @@ An MCP server lets an AI assistant, such as Claude, Cursor or VS Code's agent, u
 [Model Context Protocol](https://modelcontextprotocol.io).) stainlex writes one next to your TypeScript SDK. It runs on the
 machine of the person who uses it, or [on a server of yours](#run-it-remotely), and it calls your API through that SDK.
 
-**The security test of the sandbox that runs an agent's code is not finished.** Read
-[how safe it is](#how-safe-is-it-to-run-the-agents-code) before you give the server to anyone.
+**The `execute` tool, which runs an agent's code, has not had its security review yet.** Until it has, we recommend that you
+[turn it off](#turn-off-the-code-tool). The server can offer one tool for each method of your API instead.
 
 - [Write and connect your first server](#write-and-connect-your-first-server)
 - [What an agent may do, and how to limit it](#what-an-agent-may-do-and-how-to-limit-it)
@@ -177,8 +177,26 @@ Each run is a separate Deno process that ends with the run. Deno lets it reach o
 allowed requests on to your API. It has no other network, starts no programs and writes no files. It may read only
 package files: the server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds, and a result 100,000 characters.
 
-**Do not take this as a promise against hostile code.** The security test of this sandbox is not finished. Run the server
-where a mistake is affordable, with a key that can do little, and do not let people you do not trust send it code.
+**Do not take this as a promise against hostile code.** This sandbox has not had its security review yet. If you use it all
+the same, run the server where a mistake is affordable, with a key that can do little, and do not let people you do not trust
+send it code.
+
+### Turn off the code tool
+
+- **For everyone who uses your server:** set `enable_code_tool: false` in `stainlex.yml` and build again. The server then has no
+  `execute`.
+
+  ```yaml
+  targets:
+    typescript:
+      options:
+        mcp_server:
+          enable_code_tool: false
+  ```
+
+- **For one server that is built already:** start it with `--no-tools=code`.
+
+Either way, add `--tools=all` where the server is started to get one tool for each method of your API.
 
 ## Settings
 

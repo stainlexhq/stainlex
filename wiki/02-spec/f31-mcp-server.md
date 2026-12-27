@@ -156,6 +156,7 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   Windows machine, 2026-12-27). A failure is an Error, and the SDK is written. A check
   that cannot run, for want of npm, the network or a cache folder, is a Warning (R93). The Worker's package is not checked. It does not
   run the code tool: the sandbox's acceptance checks (tasks 749 and 779) stay open, awaiting a review by a person.
+  **2026-12-27:** the maintainer decided that 0.4.0 is released before that review; the docs recommend turning the tool off until then.
 - **Endpoint tools (D199),** `--tools=all` with its filters, are back in scope. In progress.
 - **Every key above is honoured since task 740 (2026-12-27).** `mcp_server` raises no error, and the build exits 0. A
   `publish.release.branch` or `publish.release.prerelease` that differs from the SDK's raises `Config/KeyNotApplicable`
