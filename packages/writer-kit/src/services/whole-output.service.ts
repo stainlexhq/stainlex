@@ -10,6 +10,10 @@ import type { OwnedOutputService } from './owned-output.service.js';
 /** The entry that makes a directory a Git repository or worktree: a directory, or a file. */
 const gitEntryName = '.git';
 
+/** What to do about a file the build does not write, which an earlier build may have written itself (R94). */
+const leftoverAdvice =
+  "A build replaces everything there, and deletes no file it does not know. If an earlier build of stainlex wrote it, for a setting that has changed since or a part that is left out now, delete it and build again. If it is yours, point the target's output_path in the workspace file at an empty or new directory.";
+
 /**
  * Guards what an output path holds before a build that owns the whole of it swaps the directory: refuses what
  * the build does not know, and keeps the lock files of the target's scripts (P5, R90).
@@ -61,6 +65,7 @@ export class WholeOutputService {
       throw new OutputPathNotOwnedException(
         outputPath,
         `'${foreignEntry.path}', which this build does not write`,
+        leftoverAdvice,
       );
     }
   }

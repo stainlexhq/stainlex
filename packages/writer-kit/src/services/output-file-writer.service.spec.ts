@@ -178,6 +178,16 @@ describe('OutputFileWriterService', () => {
     expect(await readFile(join(outputPath, path), 'utf8')).toBe('mine');
   });
 
+  // An earlier build may have written it, such as the `.dockerignore` of a Docker image that is left out now (R94).
+  it('says what to do about a file an earlier build may have written', async () => {
+    await mkdir(outputPath, { recursive: true });
+    await writeFile(join(outputPath, '.dockerignore'), '*');
+
+    await expect(writer.writeAtomically(outputPath, [file('src/index.ts')])).rejects.toThrow(
+      /holds '\.dockerignore', which this build does not write\. .*If an earlier build of stainlex wrote it, .*delete it and build again\./,
+    );
+  });
+
   it.each([
     ['a .git directory', '.git/HEAD', /holds '\.git', a Git repository/],
     ['a .git file (a worktree)', '.git', /holds '\.git', a Git repository/],
@@ -201,7 +211,7 @@ describe('OutputFileWriterService', () => {
       await expect(failure).rejects.toBeInstanceOf(OutputPathNotOwnedException);
       await expect(failure).rejects.toMatchObject({ code: 'outputPathNotOwned', exitCode: 2 });
       await expect(failure).rejects.toThrow(message);
-      await expect(failure).rejects.toThrow(/F37.*empty or new directory/);
+      await expect(failure).rejects.toThrow(/empty or new directory/);
       expect(await readFile(join(outputPath, 'src', 'index.ts'), 'utf8')).toBe('old');
       expect(await listSiblings()).toEqual(['sdk']);
     },
