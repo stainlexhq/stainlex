@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -89,7 +89,8 @@ export class IntegrationService {
     >,
     collector: DiagnosticCollector,
   ): Promise<ITargetsOutcome> {
-    const scratchRoot = await mkdtemp(join(tmpdir(), 'stainlex-integrate-'));
+    // The real path: Jest reads an SDK under it, so under a Windows short name (`RUNNER~1`) a class loads twice.
+    const scratchRoot = await realpath(await mkdtemp(join(tmpdir(), 'stainlex-integrate-')));
     try {
       const integrationChainService = this.parts.createIntegrationChainService(flags.reviewHost);
       const clones = await this.prepareClones(
