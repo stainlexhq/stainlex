@@ -4,7 +4,6 @@ import {
   type ISdkModel,
   type ITargetPackageModel,
   mcpServerPackageDirectory,
-  mcpServerPublishDirectory,
   npmRegistry,
   RegistryAuthMethod,
 } from '@stainlex/sdk-model';
@@ -107,9 +106,7 @@ export class NpmRegistryPublisher implements IRegistryPublisher {
         path: npmPublishScriptPath,
         content: buildNpmPublishScript(
           `${commands.runScript} build`,
-          npmPackages.map(({ directory }) =>
-            directory === mcpServerPackageDirectory ? mcpServerPublishDirectory : directory,
-          ),
+          hasMcpServer && npmPackages.length > 1,
         ),
       },
       ...(assetPaths.length === 0

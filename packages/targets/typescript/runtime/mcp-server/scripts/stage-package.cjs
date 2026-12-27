@@ -32,13 +32,11 @@ if (!manifest.repository && sdk.repository) {
   const directory = [repository.directory, 'packages/mcp-server'].filter(Boolean).join('/');
   manifest.repository = { ...repository, directory };
 }
-// The server goes where the SDK goes, and is never more public than it. That the SDK may be public says nothing of an SDK
-// that npm has already, so `bin/publish-npm` asks npm before it publishes a new server.
-const { access, ...sdkPublishConfig } = sdk.publishConfig ?? {};
+// What the SDK's `publishConfig` says holds for the server too, less who may see it: `bin/publish-npm` decides that for a
+// new server, by the SDK, and one that npm has keeps its level.
+const sdkPublishConfig = { ...sdk.publishConfig };
+delete sdkPublishConfig.access;
 const publishConfig = { ...sdkPublishConfig, ...manifest.publishConfig };
-if (access === 'restricted') {
-  publishConfig.access = access;
-}
 if (Object.keys(publishConfig).length > 0) {
   manifest.publishConfig = publishConfig;
 }

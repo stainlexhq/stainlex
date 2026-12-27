@@ -78,10 +78,16 @@ if [[ "$1" == "install" ]]; then
   mkdir -p "$3/node_modules/.bin"
   cat > "$3/node_modules/.bin/npm" <<'STUB'
 #!/usr/bin/env bash
+if [[ " $* " == *" --dry-run "* ]]; then
+  echo "npm notice Publishing to https://registry.npmjs.org/ with tag latest and default access (dry-run)" >&2
+  exit 0
+fi
 echo "oidc-npm $*" >> "$STUB_LOG"
-NAME="$(jq -r .name package.json)"
+FOLDER="."
+if [[ -d "$2" ]]; then FOLDER="$2"; fi
+NAME="$(jq -r .name "$FOLDER/package.json")"
 if [[ "$NAME" == "\${STUB_FAILING_PACKAGE:-}" ]]; then exit 1; fi
-PUBLISHED="$NAME@$(jq -r .version package.json)"
+PUBLISHED="$NAME@$(jq -r .version "$FOLDER/package.json")"
 echo "$PUBLISHED" >> "$HOME/published"
 echo "published $PUBLISHED" >> "$STUB_LOG"
 STUB
@@ -141,6 +147,9 @@ const filters = {
   '.version': () => (isObject ? input.version : process.exit(5)),
   '.repository': () => (isObject ? input.repository ?? null : process.exit(5)),
   '.publishConfig': () => (isObject ? input.publishConfig ?? null : process.exit(5)),
+  '.publishConfig.access': () => (isObject ? input.publishConfig?.access ?? null : process.exit(5)),
+  '.publishConfig // {} | keys | any(endswith("registry"))': () =>
+    Object.keys(input.publishConfig ?? {}).some((key) => key.endsWith('registry')),
   '.[$name]': () => (isObject ? input[user] ?? null : process.exit(5)),
   '.error': () => (isObject ? input.error ?? null : process.exit(5)),
   '.[$user] // "none"': () => input[user] ?? 'none',

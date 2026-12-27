@@ -6,6 +6,7 @@ import type {
   IFakeNpmPackument,
   IFakeNpmPublishBody,
   IFakeNpmRegistry,
+  IFakeNpmRegistryOptions,
   IFakeNpmVersion,
   IRegistryReply,
 } from './interfaces/i-registry-fakes.js';
@@ -30,6 +31,12 @@ type Tarballs = Map<string, Buffer>;
 
 /** Marks the versions of a publish body and keeps their tarballs; {@link acceptVersions} bound to a fake. */
 type VersionAcceptor = (incoming: IFakeNpmPublishBody) => IFakeNpmPackument['versions'];
+
+/** How a publish is judged and kept. */
+interface IPublishRules {
+  readonly accept: VersionAcceptor;
+  readonly isPrivatePackageTaken: boolean;
+}
 
 /** Matches a tarball route, `/<name>/-/<file>.tgz`, the scoped name's `/` decoded or not. */
 const tarballPattern = /^\/(?:@[^/]+\/)?[^/]+\/-\/[^/]+\.tgz$/;
@@ -117,7 +124,8 @@ function resolveAccess(
  * @param packuments - what the registry holds.
  * @param name - the package name.
  * @param body - the published packument as JSON.
- * @param accept - marks the incoming versions and keeps their tarballs; called only when none is refused.
+ * @param rules - marks the incoming versions and keeps their tarballs, called only when none is refused; and whether a new
+ *   private package is stored rather than refused.
  * @returns `200`, `403` naming the repeated versions, or `402` for a new package with a scope that is not published
  *   publicly; nothing changes with the last two. A level the body names becomes the package's.
  */
@@ -125,7 +133,7 @@ function publish(
   packuments: Packuments,
   name: string,
   body: Buffer,
-  accept: VersionAcceptor,
+  { accept, isPrivatePackageTaken }: IPublishRules,
 ): IRegistryReply {
   const incoming = JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody;
   const held = packuments.get(name);
@@ -138,7 +146,7 @@ function publish(
     });
   }
   const access = resolveAccess(name, incoming, held);
-  if (held === undefined && access !== 'public') {
+  if (held === undefined && access !== 'public' && !isPrivatePackageTaken) {
     return toJsonReply(paymentRequiredStatus, {
       error: 'You must sign up for private packages',
     });
@@ -227,6 +235,7 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
 /**
  * Starts the fake npm registry: the subset `npm publish`, `npm dist-tag` and `npm view` call.
  *
+ * @param options - how it differs from npmjs; not at all unless given.
  * @returns the started fake.
  * @remarks
  * Served routes, as spike 554 settled them against npm 11.19.1:
@@ -244,7 +253,10 @@ function answerGet(packuments: Packuments, tarballs: Tarballs, path: string): IR
  *
  * The `Authorization` header is recorded but not enforced.
  */
-export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
+export async function startFakeNpmRegistry({
+  isPrivatePackageTaken = false,
+  isVisibilityHidden = false,
+}: IFakeNpmRegistryOptions = {}): Promise<IFakeNpmRegistry> {
   const packuments: Packuments = new Map();
   const tarballs: Tarballs = new Map();
   const sentLevels: Array<string | null> = [];
@@ -256,11 +268,13 @@ export async function startFakeNpmRegistry(): Promise<IFakeNpmRegistry> {
     }
     if (method === 'PUT') {
       sentLevels.push((JSON.parse(body.toString('utf8')) as IFakeNpmPublishBody).access ?? null);
-      return publish(packuments, path.slice(1), body, (incoming) =>
-        acceptVersions(incoming, tarballs, registry.origin),
-      );
+      const accept: VersionAcceptor = (incoming) =>
+        acceptVersions(incoming, tarballs, registry.origin);
+      return publish(packuments, path.slice(1), body, { accept, isPrivatePackageTaken });
     }
-    return answerGet(packuments, tarballs, path);
+    return isVisibilityHidden && visibilityPattern.test(path)
+      ? notFoundReply
+      : answerGet(packuments, tarballs, path);
   });
   return {
     ...registry,

@@ -1,8 +1,6 @@
-import {
-  mcpServerPackageDirectory,
-  mcpServerPublishDirectory,
-  rootPackageDirectory,
-} from '@stainlex/sdk-model';
+import { mcpServerPackageDirectory, mcpServerPublishDirectory } from '@stainlex/sdk-model';
+
+import type { INpmPublishStepWords } from '../interfaces/i-npm-publish-step-words.js';
 
 /** Where the npm publish workflow is written (release workflow observed, §5). */
 export const npmPublishWorkflowPath = '.github/workflows/publish-npm.yml';
@@ -40,21 +38,20 @@ set -x`;
  * The per-package steps of `bin/publish-npm`: read the name and version, skip a version already on the registry, pick the
  * dist-tag and the access level, and publish with a recent npm.
  *
- * @param newPackageAccess - the shell word for the level of a new package; no level is named when it is empty.
- * @param oidcFolder - the shell word for the folder the recent npm is installed in.
- * @param oidcNpm - the shell word for that npm.
+ * @param words - what differs between the SDK alone and one with an MCP server.
  */
-function buildPackagePublishSteps(
-  newPackageAccess: string,
-  oidcFolder: string,
-  oidcNpm: string,
-): string {
+function buildPackagePublishSteps({
+  manifest,
+  viewOptions,
+  accessSteps,
+  publishSteps,
+}: INpmPublishStepWords): string {
   return `# The name and version this release publishes.
-PACKAGE_NAME="$(jq -r -e '.name' ./package.json)"
-VERSION="$(jq -r -e '.version' ./package.json)"
+PACKAGE_NAME="$(jq -r -e '.name' ${manifest})"
+VERSION="$(jq -r -e '.version' ${manifest})"
 
 # A version already on the registry is not published again, so running this twice succeeds.
-if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version 2>/dev/null || true)" == "$VERSION" ]]; then
+if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version${viewOptions} 2>/dev/null || true)" == "$VERSION" ]]; then
   echo "$PACKAGE_NAME@$VERSION is already on the registry; nothing to publish."
   exit 0
 fi
@@ -62,7 +59,7 @@ fi
 # The last published version, by the latest tag whatever tag the npm config names. A package never published answers with
 # an E404 error object; an empty answer is not one.
 IS_NEW="false"
-NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest 2>/dev/null || true)"
+NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest${viewOptions} 2>/dev/null || true)"
 if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
   LAST_VERSION=""
   IS_NEW="true"
@@ -84,57 +81,134 @@ if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
   fi
 fi
 
-# npm publishes a new package with a scope privately unless told otherwise, so a new one is published publicly. A
+${accessSteps}
+
+${publishSteps}`;
+}
+
+/** The words for an SDK alone: the package in the script's own directory. */
+const rootPackageWords: INpmPublishStepWords = {
+  manifest: './package.json',
+  viewOptions: '',
+  accessSteps: `# npm publishes a new package with a scope privately unless told otherwise, so a new one is published publicly. A
 # package.json with a publishConfig decides for itself: set its access there. No level is named for a package npm has,
 # because that would change who may see it. Trusted publishing cannot create a package, so there an E404 is one that npm
 # does not show.
 ACCESS=""
 if [[ "$IS_NEW" == "true" && "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./package.json)" == "null" &&
   "$(npm config get access)" == "null" ]]; then
-  ACCESS=${newPackageAccess}
-fi
+  ACCESS="public"
+fi`,
+  publishSteps: `# Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
+npm install --prefix ../oidc/ npm@${publishNpmVersion}
+"$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG" \${ACCESS:+--access "$ACCESS"}`,
+};
 
-# Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
-npm install --prefix ${oidcFolder}/ npm@${publishNpmVersion}
-${oidcNpm} publish --tag "$TAG" \${ACCESS:+--access "$ACCESS"}`;
-}
+/** The words for one package of an SDK with a server: the folder and the level of `publish_package`, then npm's options. */
+const folderPackageWords: INpmPublishStepWords = {
+  manifest: '"$FOLDER/package.json"',
+  viewOptions: ' "$@"',
+  accessSteps: `# No level is named for a package npm has, because that would change who may see it.
+ACCESS=""
+if [[ "$IS_NEW" == "true" ]]; then
+  ACCESS="$ACCESS_OF_NEW"
+fi`,
+  publishSteps: `"$PUBLISH_NPM" publish "$FOLDER" --tag "$TAG" \${ACCESS:+--access "$ACCESS"} "$@"`,
+};
 
 /**
- * The part of `bin/publish-npm` that chooses who may see a new MCP server package: never more people than see the SDK
- * (F39, R85). It runs before anything is published, so a release that stops here is not half done.
+ * The part of `bin/publish-npm` that decides, before anything is published, where the MCP server goes and who may see it
+ * (F39, R85, R94). A server that npm could not take, or that would be more visible than its SDK, is left out, and the SDK
+ * is published.
  *
  * @remarks
- * - It chooses for a new server only, by the rules of the SDK (R89): the registry's E404, a token, and no level of the
- *   user's own in a `publishConfig`.
+ * - **The registry is the SDK's.** npm itself says where a publish goes, in a dry run, so every config file and
+ *   `publishConfig` counts as it does for the publish. The server is published from the SDK's root as well, where npm reads
+ *   the root's `.npmrc` and the token in it: the file is never copied to the folder that is packed.
+ * - **The level of a new server is the SDK's.** A level the SDK's `publishConfig` or the npm config names is the one npm
+ *   gives the SDK, new or not (https://docs.npmjs.com/cli/v11/using-npm/config, `access`, read 2026-12-26). Else a new SDK
+ *   is public by this script, or, with a scope and a `publishConfig`, private by npm's default; and the registry is asked
+ *   about one it has. A server the registry has keeps its level, and a user's own level for the server wins.
  * - `npm access get status <package> --json` prints `{"<package>":"public"}` or `"private"`
  *   (https://docs.npmjs.com/cli/v11/commands/npm-access, read 2026-12-26, names the command; its output is that of npm
- *   11.6.2's `lib/commands/access.js`).
- * - The npm config is read here, in the SDK's root, because npm does not read the root's `.npmrc` from the server's folder.
+ *   11.6.2's `lib/commands/access.js`). A registry other than npmjs may not answer it.
+ * - npm refuses a private package without a scope, so a server that would be one is left out.
  */
-const serverAccessSteps = `
-# Tells whether the registry says that a package does not exist. An empty answer does not say so.
-is_new_package() {
-  { npm view "$1" version --json --tag latest 2>/dev/null || true; } | jq -e '.error.code == "E404"' > /dev/null 2>&1
+const serverPublishSteps = `
+SERVER_FOLDER="./${mcpServerPublishDirectory}"
+SERVER_SOURCE="./${mcpServerPackageDirectory}/package.json"
+SDK_NAME="$(jq -r -e '.name' ./package.json)"
+SERVER_NAME="$(jq -r -e '.name' "$SERVER_FOLDER/package.json")"
+
+# Prints the registry npm would publish a folder to. A dry run publishes nothing.
+find_registry() {
+  { "$PUBLISH_NPM" publish "$@" --tag latest --dry-run --force --ignore-scripts --loglevel=notice --color=false 2>&1 || true; } |
+    sed -n 's/^.*Publishing to \\([^ ]*\\) with tag .*$/\\1/p'
 }
 
-# A new MCP server package is never more visible than the SDK. A publishConfig in its package.json decides for itself.
+# Tells whether the registry says that a package does not exist. An empty answer does not say so.
+is_new_package() {
+  { npm view "$1" version --json --tag latest "\${REGISTRY_OPTIONS[@]}" 2>/dev/null || true; } | jq -e '.error.code == "E404"' > /dev/null 2>&1
+}
+
+# The server goes to the registry of the SDK, whatever the scopes of the two names. npm joins an option given twice.
+SDK_REGISTRY="$(find_registry .)"
+REGISTRY_OPTIONS=("--registry=$SDK_REGISTRY")
+for NAME in "$SDK_NAME" "$SERVER_NAME"; do
+  if [[ "$NAME" == @*/* && " \${REGISTRY_OPTIONS[*]} " != *" --\${NAME%%/*}:registry="* ]]; then
+    REGISTRY_OPTIONS+=("--\${NAME%%/*}:registry=$SDK_REGISTRY")
+  fi
+done
+if jq -e '.publishConfig // {} | keys | any(endswith("registry"))' "$SERVER_SOURCE" > /dev/null; then
+  SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER")"
+else
+  SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER" "\${REGISTRY_OPTIONS[@]}")"
+fi
+
+LEFT_OUT=""
 SERVER_ACCESS=""
-SDK_NAME="$(jq -r -e '.name' ./package.json)"
-SERVER_NAME="$(jq -r -e '.name' ./${mcpServerPublishDirectory}/package.json)"
-if [[ "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./${mcpServerPublishDirectory}/package.json)" == "null" ]] &&
-  is_new_package "$SERVER_NAME"; then
-  SERVER_ACCESS="$(npm config get access)"
-  if [[ "$SERVER_ACCESS" == "null" ]] && is_new_package "$SDK_NAME"; then
-    SERVER_ACCESS="public"
-  elif [[ "$SERVER_ACCESS" == "null" ]]; then
-    SERVER_ACCESS="$({ npm access get status "$SDK_NAME" --json 2>/dev/null || true; } | jq -r --arg name "$SDK_NAME" '.[$name]' || true)"
-    if [[ "$SERVER_ACCESS" == "private" ]]; then
-      SERVER_ACCESS="restricted"
-    elif [[ "$SERVER_ACCESS" != "public" ]]; then
-      echo "ERROR: npm did not say whether $SDK_NAME is public or private, and $SERVER_NAME must not be more visible than it. Nothing was published. Set publishConfig.access in ${mcpServerPackageDirectory}/package.json to public or restricted, and release again." >&2
+if [[ -z "$SDK_REGISTRY" || "$SDK_REGISTRY" == *"***"* || "$SERVER_REGISTRY" != "$SDK_REGISTRY" ]]; then
+  LEFT_OUT="it goes where $SDK_NAME goes, and npm names '$SDK_REGISTRY' for that and '$SERVER_REGISTRY' for the server. Name one registry for both, without a password in its address"
+else
+  # A new server is never more visible than the SDK. Its own package.json wins when it names a level.
+  LEVEL="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
+  CONFIG_LEVEL="$(npm config get access)"
+  if [[ "$LEVEL" == "null" && "$LOGIN" == "token" ]] && is_new_package "$SERVER_NAME"; then
+    LEVEL="$(jq -r '.publishConfig.access' ./package.json)"
+    if [[ "$LEVEL" == "null" ]]; then
+      LEVEL="$CONFIG_LEVEL"
+    fi
+    if [[ "$LEVEL" == "null" ]] && is_new_package "$SDK_NAME"; then
+      LEVEL="restricted"
+      if [[ "$SDK_NAME" != @*/* || "$(jq -r '.publishConfig' ./package.json)" == "null" ]]; then
+        LEVEL="public"
+      fi
+    elif [[ "$LEVEL" == "null" ]]; then
+      LEVEL="$({ npm access get status "$SDK_NAME" --json "\${REGISTRY_OPTIONS[@]}" 2>/dev/null || true; } | jq -r --arg name "$SDK_NAME" '.[$name]' || true)"
+    fi
+    if [[ "$LEVEL" == "private" ]]; then
+      LEVEL="restricted"
+    elif [[ "$LEVEL" != "public" && "$LEVEL" != "restricted" ]]; then
+      echo "ERROR: $SDK_REGISTRY did not say whether $SDK_NAME is public or private, so who may see the new package $SERVER_NAME is yours to say. Nothing was published. Add \\"publishConfig\\": { \\"access\\": \\"restricted\\" } to $SERVER_SOURCE, or \\"public\\" if everyone may see it, and release again. The server goes to the registry of the SDK in both cases." >&2
       exit 1
     fi
+    SERVER_ACCESS="$LEVEL"
+  elif [[ "$LEVEL" == "null" ]]; then
+    LEVEL="$CONFIG_LEVEL"
   fi
+  if [[ "$SERVER_NAME" != @*/* && ( "$LEVEL" == "restricted" || "$LEVEL" == "private" ) ]]; then
+    LEFT_OUT="it would have to be private, as $SDK_NAME is, and npm has no private packages without a scope. Give it a name with a scope: mcp_server.package_name in your stainlex.yml"
+  fi
+fi
+if [[ -n "$LEFT_OUT" ]]; then
+  echo "\${GITHUB_ACTIONS:+::warning::}The MCP server $SERVER_NAME is not published: $LEFT_OUT. $SDK_NAME is published without it."
+fi
+
+# npm publishes a new package with a scope privately unless told otherwise, so a new SDK is published publicly, unless its
+# publishConfig or the npm config decides. Trusted publishing cannot create a package.
+SDK_ACCESS=""
+if [[ "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./package.json)" == "null" && "$(npm config get access)" == "null" ]]; then
+  SDK_ACCESS="public"
 fi
 `;
 
@@ -142,9 +216,7 @@ fi
  * Builds the text of `bin/publish-npm`.
  *
  * @param buildCommand - how the SDK's package manager runs its `build` script, e.g. `pnpm run build`.
- * @param packageDirectories - the directories of the npm packages to publish, in publish order. One
- *   root package (`.`) publishes from the script's own directory; several are published in turn, each
- *   from its own directory (F38, D178, M8 task 725).
+ * @param hasMcpServer - whether the SDK has an MCP server, whose package is published after the SDK's.
  * @returns the script.
  * @remarks
  * Shaped from `hy-ts bin/publish-npm@22f83f9` (release workflow observed, §5.4; bot-only): the token
@@ -164,17 +236,14 @@ fi
  *   (https://docs.npmjs.com/cli/v11/using-npm/config, read 2026-12-26). A level the user set in an
  *   npm config stands. Beside a `publishConfig` none is named either: `npm publish` obeys it and `npm view` does not, so
  *   the two may ask different registries;
- * - a new MCP server package gets the level of its SDK ({@link serverAccessSteps}, R85);
+ * - an MCP server goes to the registry of its SDK, with its level, or is left out ({@link serverPublishSteps}, R94);
  * - a `package.json` without a `repository` gets the publishing one, for this publish only;
  * - the token is never printed or written to disk: tracing is off while it is handled, and the npm
  *   config holds the literal reference `${NPM_TOKEN}`, which npm expands when it reads the file.
  *   `hy-ts :3-6` traces the block under `set -eux` and writes the token itself;
  * - `pipefail` beside `-eux`, where `hy-ts :3` sets `-eux` alone.
  */
-export function buildNpmPublishScript(
-  buildCommand: string,
-  packageDirectories: readonly string[] = [rootPackageDirectory],
-): string {
+export function buildNpmPublishScript(buildCommand: string, hasMcpServer = false): string {
   const header = `#!/usr/bin/env bash
 
 set -euxo pipefail
@@ -189,34 +258,32 @@ fi
 
 ${buildCommand}
 `;
-  const isRootOnly =
-    packageDirectories.length === 1 && packageDirectories[0] === rootPackageDirectory;
-  if (isRootOnly) {
+  if (!hasMcpServer) {
     return `${header}
-${buildPackagePublishSteps('"public"', '../oidc', '"$(cd ../ && pwd)/oidc/node_modules/.bin/npm"')}
+${buildPackagePublishSteps(rootPackageWords)}
 `;
   }
-  const publishPackage = buildPackagePublishSteps(
-    '"$2"',
-    '"$SDK_ROOT/../oidc"',
-    '"$SDK_ROOT/../oidc/node_modules/.bin/npm"',
-  )
+  const publishPackage = buildPackagePublishSteps(folderPackageWords)
     .split('\n')
     .map((line) => (line === '' ? line : `  ${line}`))
     .join('\n');
-  const hasMcpServer = packageDirectories.includes(mcpServerPublishDirectory);
-  const publishCalls = packageDirectories.map(
-    (directory) =>
-      `(publish_package ${directory} ${directory === mcpServerPublishDirectory ? '"$SERVER_ACCESS"' : 'public'})\n`,
-  );
-  return `${header}${hasMcpServer ? serverAccessSteps : ''}
-# Each package publishes from its own directory, in a subshell, so its \`cd\` and \`exit\` stay there. The second word is
-# the access level of a new package.
-SDK_ROOT="$(pwd)"
+  return `${header}
+# Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
+npm install --prefix ../oidc/ npm@${publishNpmVersion}
+PUBLISH_NPM="$(cd ../ && pwd)/oidc/node_modules/.bin/npm"
+${serverPublishSteps}
+# Publishes the package of a folder, in a subshell, so its \`exit\` stays there. The second word is the access level of a new
+# package, and the others are options of npm. npm runs in the SDK's root, so the .npmrc there counts for every package.
 publish_package() {
-  cd "$SDK_ROOT/$1"
+  FOLDER="$1"
+  ACCESS_OF_NEW="$2"
+  shift 2
 ${publishPackage}
 }
 
-${publishCalls.join('')}`;
+(publish_package . "$SDK_ACCESS")
+if [[ -z "$LEFT_OUT" ]]; then
+  (publish_package "$SERVER_FOLDER" "$SERVER_ACCESS" "\${REGISTRY_OPTIONS[@]}")
+fi
+`;
 }

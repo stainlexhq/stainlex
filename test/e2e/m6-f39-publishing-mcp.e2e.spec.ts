@@ -1,0 +1,252 @@
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
+import type { IFakeNpmRegistry } from '../support/interfaces/i-registry-fakes.js';
+import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
+import type { IMcpRelease } from './interfaces/i-mcp-release.js';
+import {
+  publishMcpRelease,
+  seedPackage,
+  stageMcpRelease,
+} from './m6-f39-publishing-mcp-support.js';
+
+/**
+ * Where `bin/publish-npm` publishes an MCP server, and who may see it there (F39, R94): the generated script, the
+ * generated `stage-package.cjs` and the real npm, which reads its registry from the `.npmrc` files as it does for a user.
+ * No `--registry` is forced on it. `home` stands for npmjs, the default of npm's user config, and `corp` for a company's
+ * registry. A proxy that answers nothing catches a request to any other host.
+ */
+describe('bin/publish-npm for an SDK with an MCP server, against two registries (F39, R94)', () => {
+  const scratchRoot = resolveSuiteScratchRoot('m6-f39-publishing-mcp');
+  /** A token of the company's registry, which only the SDK's root `.npmrc` holds. */
+  const corpToken = 'corp_SENTINEL_0123456789';
+  let home: IFakeNpmRegistry;
+  let corp: IFakeNpmRegistry;
+  let releaseCount = 0;
+
+  beforeAll(() => {
+    rmSync(scratchRoot, { recursive: true, force: true });
+    mkdirSync(scratchRoot, { recursive: true });
+  });
+
+  beforeEach(async () => {
+    home = await startFakeNpmRegistry();
+    corp = await startFakeNpmRegistry({ isPrivatePackageTaken: true });
+  });
+
+  afterEach(async () => {
+    await Promise.all([home.stop(), corp.stop()]);
+  });
+
+  afterAll(() => {
+    rmSync(scratchRoot, { recursive: true, force: true });
+  });
+
+  /** Stages version 1.1.0 of an SDK and its server. */
+  const stage = (release: Partial<IMcpRelease>): string => {
+    releaseCount += 1;
+    return stageMcpRelease(join(scratchRoot, String(releaseCount)), {
+      sdkName: '@acme/sdk',
+      serverName: '@acme/sdk-mcp',
+      npmrc: '',
+      ...release,
+    });
+  };
+
+  /** Publishes what was staged, and says how the script ended. */
+  const publish = (releasePath: string): ReturnType<typeof publishMcpRelease> =>
+    publishMcpRelease(releasePath, home.origin);
+
+  /** The lines of an `.npmrc` that name the company's registry, with its token. */
+  const corpNpmrc = (key: string): string =>
+    `${key}=${corp.origin}/\n${corp.origin.replace('http:', '')}/:_authToken=${corpToken}\n`;
+
+  /** Lists the versions a registry has of a package. */
+  const versionsOf = (registry: IFakeNpmRegistry, name: string): string[] =>
+    Object.keys(registry.readPackument(name)?.versions ?? {});
+
+  /** Whether a registry was sent a publish. */
+  const hasPublish = (registry: IFakeNpmRegistry): boolean =>
+    registry.requests.some(({ method }) => method === 'PUT');
+
+  describe('the registry (C-1)', () => {
+    it.each([
+      ['registry', '@acme/sdk-mcp'],
+      ['registry', 'acme-mcp'],
+      ['@acme:registry', '@acme/sdk-mcp'],
+      ['@acme:registry', 'acme-mcp'],
+    ])(
+      'is that of the SDK when only its root .npmrc names it, as %s, for the server %s',
+      async (key, serverName) => {
+        const releasePath = stage({ serverName, npmrc: corpNpmrc(key) });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, '@acme/sdk')).toEqual(['1.1.0']);
+        expect(versionsOf(corp, serverName)).toEqual(['1.1.0']);
+        expect(hasPublish(home)).toBe(false);
+        expect(output).not.toContain(corpToken);
+
+        // The token's file is nowhere but in the SDK's root, and in no tarball.
+        expect(existsSync(join(releasePath, 'packages/mcp-server/publish/.npmrc'))).toBe(false);
+        for (const name of ['@acme/sdk', serverName]) {
+          const address = corp.readPackument(name)?.versions['1.1.0']?.dist?.tarball ?? '';
+          const tar = gunzipSync(Buffer.from(await (await fetch(address)).arrayBuffer()));
+          expect(tar.includes('package/package.json')).toBe(true);
+          expect(tar.includes('.npmrc')).toBe(false);
+          expect(tar.includes(corpToken)).toBe(false);
+        }
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "is that of the SDK's publishConfig, also for a server without the scope it names",
+      async () => {
+        const releasePath = stage({
+          serverName: 'acme-mcp',
+          sdkPublishConfig: { '@acme:registry': `${corp.origin}/`, access: 'public' },
+          npmrc: corpNpmrc('unused'),
+        });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, 'acme-mcp')).toEqual(['1.1.0']);
+        expect(hasPublish(home)).toBe(false);
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'leaves the server out when its own package.json names another one, and publishes the SDK',
+      async () => {
+        const releasePath = stage({
+          npmrc: corpNpmrc('registry'),
+          serverPublishConfig: { registry: `${home.origin}/` },
+        });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(versionsOf(corp, '@acme/sdk')).toEqual(['1.1.0']);
+        expect(versionsOf(corp, '@acme/sdk-mcp')).toEqual([]);
+        expect(hasPublish(home)).toBe(false);
+        expect(output).toContain('@acme/sdk-mcp is not published');
+      },
+      testTimeoutMs,
+    );
+  });
+
+  describe('who may see a new server', () => {
+    /** Gives a registry version 1.0.0 of the SDK, private. */
+    const seedPrivateSdk = async (registry: IFakeNpmRegistry): Promise<void> => {
+      await seedPackage(registry, '@acme/sdk');
+      registry.restrictPackage('@acme/sdk');
+    };
+
+    it.each([
+      ['a publishConfig without a level (I-1)', { tag: 'latest' }],
+      ['no publishConfig (I-3)', undefined],
+    ])(
+      'leaves an unscoped server out beside a private SDK with %s, on every run',
+      async (_case, sdkPublishConfig) => {
+        await seedPrivateSdk(home);
+        const releasePath = stage({ serverName: 'acme-mcp', sdkPublishConfig });
+
+        const first = await publish(releasePath);
+        expect(first.exitCode, first.output).toBe(0);
+        expect(versionsOf(home, '@acme/sdk')).toEqual(['1.0.0', '1.1.0']);
+        expect(home.readPackument('@acme/sdk')?.access).toBe('restricted');
+        expect(home.readPackument('acme-mcp')).toBeUndefined();
+        // It is said before the SDK is published.
+        const notice = first.output.indexOf('acme-mcp is not published');
+        expect(notice).toBeGreaterThan(-1);
+        expect(notice).toBeLessThan(first.output.indexOf('+ @acme/sdk@1.1.0'));
+
+        const second = await publish(releasePath);
+        expect(second.exitCode, second.output).toBe(0);
+        expect(home.readPackument('acme-mcp')).toBeUndefined();
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'is private beside a private SDK, whatever other keys its publishConfig has (I-1)',
+      async () => {
+        await seedPrivateSdk(corp);
+        const sdkPublishConfig = { registry: `${corp.origin}/`, tag: 'latest' };
+        const releasePath = stage({ sdkPublishConfig, npmrc: corpNpmrc('unused') });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(corp.readPackument('@acme/sdk-mcp')?.access).toBe('restricted');
+        expect(corp.sentLevels.at(-1)).toBe('restricted');
+        expect(hasPublish(home)).toBe(false);
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'is public beside an SDK whose publishConfig says public, among other keys (I-2)',
+      async () => {
+        const releasePath = stage({ sdkPublishConfig: { access: 'public', tag: 'latest' } });
+        const { exitCode, output } = await publish(releasePath);
+
+        expect(exitCode, output).toBe(0);
+        expect(home.readPackument('@acme/sdk')?.access).toBe('public');
+        expect(home.readPackument('@acme/sdk-mcp')?.access).toBe('public');
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      "names no level for a server the registry has, and keeps the SDK's from it",
+      async () => {
+        await seedPackage(home, '@acme/sdk');
+        await seedPackage(home, '@acme/sdk-mcp');
+        home.restrictPackage('@acme/sdk-mcp');
+        const { exitCode, output } = await publish(
+          stage({ sdkPublishConfig: { access: 'public', tag: 'latest' } }),
+        );
+
+        expect(exitCode, output).toBe(0);
+        expect(home.readPackument('@acme/sdk-mcp')?.access).toBe('restricted');
+        expect(versionsOf(home, '@acme/sdk-mcp')).toEqual(['1.0.0', '1.1.0']);
+      },
+      testTimeoutMs,
+    );
+
+    it(
+      'stops at a registry that does not say who may see the SDK, with advice that stays there (M-3)',
+      async () => {
+        const silent = await startFakeNpmRegistry({
+          isPrivatePackageTaken: true,
+          isVisibilityHidden: true,
+        });
+        try {
+          await seedPrivateSdk(silent);
+          const npmrc = `registry=${silent.origin}/\n${silent.origin.replace('http:', '')}/:_authToken=${corpToken}\n`;
+          const stopped = await publish(stage({ npmrc }));
+
+          expect(stopped.exitCode).toBe(1);
+          expect(versionsOf(silent, '@acme/sdk')).toEqual(['1.0.0']);
+          expect(stopped.output).toContain(`${silent.origin}/ did not say`);
+          expect(stopped.output).toContain('"access": "restricted"');
+
+          const advised = await publish(
+            stage({ npmrc, serverPublishConfig: { access: 'restricted' } }),
+          );
+          expect(advised.exitCode, advised.output).toBe(0);
+          expect(silent.readPackument('@acme/sdk-mcp')?.access).toBe('restricted');
+          expect(hasPublish(home)).toBe(false);
+        } finally {
+          await silent.stop();
+        }
+      },
+      testTimeoutMs,
+    );
+  });
+});

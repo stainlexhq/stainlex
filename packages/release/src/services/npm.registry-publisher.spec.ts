@@ -203,9 +203,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
     it('publishes . and the folder the MCP server is staged in', () => {
       const scriptText = readFile(withMcpServer(), scriptPath);
 
-      expect(scriptText).toContain(
-        '(publish_package . public)\n(publish_package packages/mcp-server/publish "$SERVER_ACCESS")\n',
-      );
+      expect(scriptText).toContain('(publish_package "$SERVER_FOLDER" "$SERVER_ACCESS"');
       expect(readFile(publishing(npmRegistries), scriptPath).includes('publish_package')).toBe(
         false,
       );
@@ -247,7 +245,7 @@ describe('NpmRegistryPublisher (F39, task 579)', () => {
       const workflowText = readFile(withAsset, workflowPath);
 
       expect(readFile(withAsset, scriptPath)).toContain(
-        '(publish_package . public)\n(publish_package packages/mcp-server/publish "$SERVER_ACCESS")\n',
+        '(publish_package "$SERVER_FOLDER" "$SERVER_ACCESS"',
       );
       expect(parse(workflowText)).toMatchObject({
         jobs: {

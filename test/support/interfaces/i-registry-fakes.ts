@@ -80,6 +80,14 @@ export interface IFakeNpmPackument {
   readonly access?: string | null;
 }
 
+/** How a fake npm registry differs from npmjs, as a company's own registry can. */
+export interface IFakeNpmRegistryOptions {
+  /** Whether it stores a new private package, which npmjs does for a paid plan only. */
+  readonly isPrivatePackageTaken?: boolean;
+  /** Whether it lacks the route `npm access get status` asks. */
+  readonly isVisibilityHidden?: boolean;
+}
+
 /** The fake npm registry. */
 export interface IFakeNpmRegistry extends IFakeRegistry {
   /** The access level each publish named, refused ones included, in arrival order; `null` for none. */

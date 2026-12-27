@@ -70,6 +70,11 @@ function publish(
   return runPublishScript(scratch, publishedVersions, credentials);
 }
 
+/** A recorded call without the options that name the registry, which the end-to-end suite judges. */
+function withoutRegistry(call: string): string {
+  return call.replaceAll(/ --\S*registry=\S+/gu, '');
+}
+
 /** The arguments the installed npm published with, or `null` when nothing was published. */
 function findPublishCall(calls: readonly string[]): string | null {
   return calls.find((call) => call.startsWith('oidc-npm publish')) ?? null;
@@ -290,31 +295,31 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     expect(listPublished(third.calls)).toHaveLength(2);
   });
 
-  describe('who may see a new MCP server package (R85)', () => {
+  describe('who may see an MCP server package (R85, R94)', () => {
     const token = { NPM_TOKEN: 'npm_SENTINEL_0123456789' };
-    const newServer = { ...token, STUB_NEW_PACKAGES: '@acme/sdk-mcp' };
-    const noLevel = 'oidc-npm publish --tag latest';
+    const newServer = { ...token, STUB_NEW_PACKAGES: '@acme/sdk-mcp acme-mcp' };
+    const sdkCall = 'oidc-npm publish . --tag latest';
+    const serverCall = 'oidc-npm publish ./packages/mcp-server/publish --tag latest';
     /** Publishes the SDK, of which npm has 0.9.0 unless it is new, and its server; both are 1.0.0. */
     const publishBoth = (
       variables: Readonly<Record<string, string>>,
       publishedVersions: readonly string[] = ['0.9.0'],
-      serverPublishConfig?: Readonly<Record<string, string>>,
+      manifests: Readonly<Record<'sdk' | 'server', object>> = { sdk: {}, server: {} },
     ): ReturnType<typeof runPublishScript> => {
       const scratch = createMcpScratch();
-      writeFileSync(
-        join(scratch, 'sdk/packages/mcp-server/publish/package.json'),
-        JSON.stringify({
-          name: '@acme/sdk-mcp',
-          version: '1.0.0',
-          publishConfig: serverPublishConfig,
-        }),
-      );
+      const write = (folder: string, name: string, fields: object): void => {
+        const manifest = { name, version: '1.0.0', ...fields };
+        writeFileSync(join(scratch, 'sdk', folder, 'package.json'), JSON.stringify(manifest));
+      };
+      write('.', '@acme/sdk', manifests.sdk);
+      write('packages/mcp-server', '@acme/sdk-mcp', manifests.server);
+      write('packages/mcp-server/publish', '@acme/sdk-mcp', manifests.server);
       const outcome = runPublishScript(scratch, publishedVersions, variables);
       expect(`${outcome.run.stdout}${outcome.run.stderr}`).not.toContain(token.NPM_TOKEN);
       return outcome;
     };
     const listPublishCalls = (calls: readonly string[]): string[] =>
-      calls.filter((call) => call.startsWith('oidc-npm publish'));
+      calls.filter((call) => call.startsWith('oidc-npm publish')).map(withoutRegistry);
     const isAccessQuestion = (call: string): boolean => call.startsWith('npm access');
 
     it.each([
@@ -324,49 +329,66 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
       const { run, calls } = publishBoth({ ...newServer, STUB_SDK_STATUS: status });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(calls).toContain('npm access get status @acme/sdk --json');
-      expect(listPublishCalls(calls)).toEqual([noLevel, `${noLevel} --access ${access}`]);
+      expect(calls.filter(isAccessQuestion).map(withoutRegistry)).toEqual([
+        'npm access get status @acme/sdk --json',
+      ]);
+      expect(listPublishCalls(calls)).toEqual([sdkCall, `${serverCall} --access ${access}`]);
     });
 
-    it('is public beside an SDK that is new too', () => {
-      const { run, calls } = publishBoth(token, []);
+    it.each<[string, object, string]>([
+      ['no publishConfig', {}, 'public'],
+      [
+        'access: public and another key',
+        { publishConfig: { access: 'public', tag: 'a' } },
+        'public',
+      ],
+      ['access: restricted', { publishConfig: { access: 'restricted' } }, 'restricted'],
+      ['a publishConfig without a level', { publishConfig: { tag: 'a' } }, 'restricted'],
+    ])('is that of a new SDK with %s', (_case, sdk, access) => {
+      const { run, calls } = publishBoth(token, [], { sdk, server: {} });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(listPublishCalls(calls)).toEqual([
-        `${noLevel} --access public`,
-        `${noLevel} --access public`,
-      ]);
+      expect(listPublishCalls(calls)[1]).toBe(`${serverCall} --access ${access}`);
       expect(calls.some(isAccessQuestion)).toBe(false);
     });
 
-    it('stops before it publishes anything when npm does not say who may see the SDK', () => {
+    it('stops before it publishes anything when the registry does not say who may see the SDK', () => {
       const { run, calls } = publishBoth(newServer);
 
       expect(run.status).toBe(1);
       expect(listPublishCalls(calls)).toEqual([]);
-      expect(run.stderr).toContain('npm did not say whether @acme/sdk is public or private');
-      expect(run.stderr).toContain('publishConfig.access in packages/mcp-server/package.json');
+      expect(run.stderr).toContain(
+        'https://registry.npmjs.org/ did not say whether @acme/sdk is public or private',
+      );
     });
 
-    it.each<[string, Readonly<Record<string, string>>, readonly string[], string | undefined]>([
-      ['its package.json has a publishConfig', newServer, ['0.9.0'], 'https://npm.acme.example/'],
-      ['npm has it', token, ['0.9.0'], undefined],
-      ['npm view answers nothing', { ...token, STUB_VIEW_ANSWER: '' }, [], undefined],
-      ['the login is trusted publishing', oidcCredentials, [], undefined],
-    ])('is not named when %s', (_case, variables, publishedVersions, registry) => {
-      const publishConfig = registry === undefined ? undefined : { registry };
-      const { run, calls } = publishBoth(variables, publishedVersions, publishConfig);
+    it.each<[string, Readonly<Record<string, string>>, readonly string[], object]>([
+      ['its own package.json does', newServer, ['0.9.0'], { publishConfig: { access: 'public' } }],
+      ['npm has it', token, ['0.9.0'], {}],
+      ['npm view answers nothing', { ...token, STUB_VIEW_ANSWER: '' }, [], {}],
+      ['the login is trusted publishing', oidcCredentials, [], {}],
+    ])('is not named when %s', (_case, variables, publishedVersions, server) => {
+      const { run, calls } = publishBoth(variables, publishedVersions, { sdk: {}, server });
 
       expect(run.status, run.stderr).toBe(0);
-      expect(listPublishCalls(calls)[1]).toBe(noLevel);
+      expect(listPublishCalls(calls)[1]).toBe(serverCall);
       expect(calls.some(isAccessQuestion)).toBe(false);
     });
 
-    it("is not named when the user's npm config names one", () => {
-      const { calls } = publishBoth({ ...newServer, STUB_NPM_ACCESS: 'restricted' });
+    it.each<[string, Readonly<Record<string, string>>, object]>([
+      ['the SDK is private', { ...newServer, STUB_SDK_STATUS: 'private' }, {}],
+      ['its own level is private', newServer, { publishConfig: { access: 'restricted' } }],
+      ['the npm config says private', { ...token, STUB_NPM_ACCESS: 'restricted' }, {}],
+    ])('leaves a server without a scope out when %s', (_case, variables, fields) => {
+      const { run, calls } = publishBoth(variables, ['0.9.0'], {
+        sdk: {},
+        server: { name: 'acme-mcp', ...fields },
+      });
 
-      expect(listPublishCalls(calls)[1]).toBe(noLevel);
-      expect(calls.some(isAccessQuestion)).toBe(false);
+      expect(run.status, run.stderr).toBe(0);
+      expect(listPublishCalls(calls)).toEqual([sdkCall]);
+      expect(run.stdout).toContain('The MCP server acme-mcp is not published');
+      expect(run.stdout).toContain('mcp_server.package_name');
     });
   });
 
@@ -522,15 +544,19 @@ describe('bin/publish-npm, run against a stub registry (F39, task 579)', () => {
     const { run, calls } = runPublishScript(scratch, [], oidcCredentials);
 
     expect(run.status).toBe(0);
-    expect(calls.filter((call) => call.startsWith('npm view @acme/sdk'))).toEqual([
+    expect(
+      calls.filter((call) => call.startsWith('npm view @acme/sdk')).map(withoutRegistry),
+    ).toEqual([
       'npm view @acme/sdk@1.0.0 version',
       'npm view @acme/sdk version --json --tag latest',
       'npm view @acme/sdk-mcp@1.0.0 version',
       'npm view @acme/sdk-mcp version --json --tag latest',
     ]);
-    expect(calls.filter((call) => call.startsWith('oidc-npm publish'))).toEqual([
-      'oidc-npm publish --tag latest',
-      'oidc-npm publish --tag latest',
+    expect(
+      calls.filter((call) => call.startsWith('oidc-npm publish')).map(withoutRegistry),
+    ).toEqual([
+      'oidc-npm publish . --tag latest',
+      'oidc-npm publish ./packages/mcp-server/publish --tag latest',
     ]);
   });
 });
