@@ -74,8 +74,11 @@ function listReadablePaths(): string[] {
     ...['package.json', 'dist', 'node_modules'].map((name) => join(sdkRoot, name)),
     ...findEnclosingModuleFolder(sdkRoot),
   ];
-  // Both the path as it is written and where its links lead, because Deno asks for each.
-  return [...new Set(paths.filter((path) => existsSync(path)).flatMap((path) => [path, realpathSync(path)]))];
+  // Both the path as it is written and where its links lead, because Deno asks for each. `native` also writes a short
+  // Windows name (`RUNNER~1`) in full, as Deno does.
+  return [
+    ...new Set(paths.filter((path) => existsSync(path)).flatMap((path) => [path, realpathSync.native(path)])),
+  ];
 }
 
 /** Finds the `node_modules` this file loads a package from. */
