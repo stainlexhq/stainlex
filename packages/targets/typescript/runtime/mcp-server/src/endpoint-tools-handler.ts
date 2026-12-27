@@ -43,6 +43,8 @@ interface GuardedClient {
   client: object;
   mask: SecretMask;
   guard: RequestGuard;
+  /** What the user can do when a request lacks a credential. */
+  unsentAdvice: string | undefined;
 }
 
 /** What the tools of one connection work with. */
@@ -93,7 +95,7 @@ function createGuardedClient(policy: CallPolicy, clientSource: ApiClientSource):
     credentialHeaders,
     credentialQueryNames,
   });
-  return { client, mask, guard };
+  return { client, mask, guard, unsentAdvice: clientSource.signInAdvice };
 }
 
 /** What the calls of one connection share. */
@@ -141,7 +143,7 @@ async function callMethod(
   tool: EndpointTool,
   callArguments: readonly unknown[],
   signal: AbortSignal,
-  { client, mask, guard }: GuardedClient,
+  { client, mask, guard, unsentAdvice }: GuardedClient,
 ): Promise<CallToolResult> {
   const timeout = AbortSignal.timeout(runLimitSeconds * 1000);
   const options = { signal: AbortSignal.any([signal, timeout]) };
@@ -156,6 +158,7 @@ async function callMethod(
     return toEndpointError(guard.findCause(error) ?? stop ?? error, mask, {
       isSent: guard.isSent(options.signal),
       isWrite: tool.operation === 'write',
+      unsentAdvice,
     });
   }
 }

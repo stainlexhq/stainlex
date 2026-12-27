@@ -36,6 +36,10 @@ export type CredentialPlace = 'headers' | 'page';
 /** Says that the API client cannot be created, and what to do about it. Its message never holds a variable's value. */
 export class ApiClientError extends Error {}
 
+/** How a user of the page fills in what was left empty there. The assistant asks for a sign-in only when it adds the server. */
+const signInRemedy =
+  'Remove this server from your assistant, add it again, and fill that in when you sign in again.';
+
 /** Creates the API client when it is first needed, so that the server starts without any credential. */
 export class ApiClientSource {
   private client: ApiClient | undefined;
@@ -72,6 +76,25 @@ export class ApiClientSource {
   getClient(): ApiClient {
     this.client ??= this.createClient();
     return this.client;
+  }
+
+  /**
+   * Says what the user of a page left empty at the sign-in, for a call that the client could not send: some methods need a
+   * credential that others do not. The client's own words name its options, which that user cannot set.
+   */
+  get signInAdvice(): string | undefined {
+    if (this.given === undefined || this.credentialPlace !== 'page') {
+      return undefined;
+    }
+    const empty = clientOptions
+      .filter(
+        ({ name, isCredential, callerHeader }) =>
+          isCredential && callerHeader !== null && !this.given?.has(name),
+      )
+      .map(({ name }) => name);
+    return empty.length === 0 ?
+        undefined
+      : `At the sign-in, ${empty.join(' and ')} was left empty. If this call needs it: ${signInRemedy}`;
   }
 
   /** Sets how much the client logs, from now on. */
@@ -181,7 +204,7 @@ function checkSignIn(given: ReadonlyMap<string, string>): void {
     .map(({ name }) => name);
   if (missing.length > 0) {
     throw new ApiClientError(
-      `The API client needs ${missing.join(' and ')}, which was not given at the sign-in. Remove this server from your assistant, add it again, and fill that in when you sign in again.`,
+      `The API client needs ${missing.join(' and ')}, which was not given at the sign-in. ${signInRemedy}`,
     );
   }
 }

@@ -236,6 +236,18 @@ describe('toEndpointError (F31, D199, M9 task 771)', () => {
     ]);
   });
 
+  it("adds the user's way out when the client could not send the request, and only then", () => {
+    const unsentAdvice = 'At the sign-in, apiKey was left empty.';
+    const error = new Error('No credentials for this request: set apiKey.');
+
+    expect(
+      textsOf(toEndpointError(error, mask, { isSent: false, isWrite: false, unsentAdvice })),
+    ).toEqual(['The request was not sent.', `> ${error.message}`, unsentAdvice]);
+    expect(
+      textsOf(toEndpointError(error, mask, { isSent: true, isWrite: false, unsentAdvice })),
+    ).not.toContain(unsentAdvice);
+  });
+
   it.each([
     [{ isSent: false, isWrite: true }, 'Too large. The request was not sent.'],
     [{ isSent: true, isWrite: false }, 'Too large.'],

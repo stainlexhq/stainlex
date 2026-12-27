@@ -30,6 +30,8 @@ interface Sending {
   isSent: boolean;
   /** Whether it may change something. */
   isWrite: boolean;
+  /** What the user can do when the client could not send it. */
+  unsentAdvice?: string | undefined;
 }
 
 /** What a model must know before it repeats a call. */
@@ -79,7 +81,7 @@ export async function toEndpointResult(
 export function toEndpointError(
   error: unknown,
   mask: SecretMask,
-  { isSent, isWrite }: Sending,
+  { isSent, isWrite, unsentAdvice }: Sending,
 ): EndpointResult {
   const reason = describeFailure(error, mask);
   if (error instanceof CallProblem) {
@@ -94,7 +96,11 @@ export function toEndpointError(
     status !== undefined ? `The API answered with status ${status}:`
     : isSent ? sentNotice
     : unsentNotice;
-  return { isError: true, content: [{ type: 'text', text: title }, ...reason] };
+  const advice: EndpointContent[] =
+    status !== undefined || isSent || unsentAdvice === undefined ?
+      []
+    : [{ type: 'text', text: unsentAdvice }];
+  return { isError: true, content: [{ type: 'text', text: title }, ...reason, ...advice] };
 }
 
 /** Gives the status the API answered with, when an error is such an answer. */
