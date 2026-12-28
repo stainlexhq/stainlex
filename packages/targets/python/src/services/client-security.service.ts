@@ -160,7 +160,7 @@ export class ClientSecurityService {
     ];
   }
 
-  /** Writes `_select_security` and `_has_credentials`. */
+  /** Writes `_select_security` and `_has_credentials`, which asks only for the optional credentials: a required one is always set. */
   private renderSelection(client: IClientModel): string[] {
     const schemes = this.clientAuthService.resolveSchemes(client);
     return [
@@ -178,10 +178,15 @@ export class ClientSecurityService {
       `        raise ${client.className}Error(f"Could not resolve authentication for this request. Expected {needed} to be set.")`,
       '',
       '    def _has_credentials(self, scheme: str) -> bool:',
-      ...schemes.flatMap(({ scheme, optionsByRole }) => [
-        `        if scheme == ${JSON.stringify(scheme.name)}:`,
-        `            return ${[...optionsByRole.values()].map(({ name }) => `self.${name} is not None`).join(' and ')}`,
-      ]),
+      ...schemes.flatMap(({ scheme, optionsByRole }) => {
+        const checks = [...optionsByRole.values()]
+          .filter(({ isRequired }) => !isRequired)
+          .map(({ name }) => `self.${name} is not None`);
+        return [
+          `        if scheme == ${JSON.stringify(scheme.name)}:`,
+          `            return ${checks.length === 0 ? 'True' : checks.join(' and ')}`,
+        ];
+      }),
       '        return False',
       '',
     ];
