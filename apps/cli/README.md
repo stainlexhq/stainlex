@@ -1,10 +1,26 @@
 # @stainlex/cli
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless. `stainlex init` turns an
-existing `stainless.yml` into `stainlex.yml` once, keeping every key, and `stainlex adopt` takes over existing
-Stainless-generated SDK repositories with their custom code intact.
+**Your API, ready for AI agents and developers.** From one OpenAPI spec, stainlex writes SDKs for TypeScript, Python and Go,
+an MCP server, a CLI and a docs site, and it monitors your API. It is open source and runs on your machine and in your CI.
+
+![An OpenAPI spec with the endpoint GET /books/id, and the same endpoint in five products: SDKs, MCP server, CLI, docs site and monitoring.](https://raw.githubusercontent.com/stainlexhq/stainlex/main/docs/assets/one-spec-dark.svg)
 
 Source, docs and issues: <https://github.com/stainlexhq/stainlex>.
+
+## Quick start
+
+In the folder of your `openapi.yml`:
+
+```sh
+npx @stainlex/cli init     # reads the spec and writes stainlex.yml
+npx @stainlex/cli build    # writes a tested TypeScript SDK to sdks/typescript
+```
+
+Then turn on the [MCP server](https://github.com/stainlexhq/stainlex/blob/main/docs/targets/mcp-server.md), the [CLI](https://github.com/stainlexhq/stainlex/blob/main/docs/targets/cli.md) or the
+[docs site](https://github.com/stainlexhq/stainlex/blob/main/docs/guides/docs-site/index.md).
+
+> **The MCP server's `execute` tool, which runs code that the assistant writes, has not had its security review yet.** Until
+> then, we recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/main/docs/targets/mcp-server.md#turn-off-the-code-tool).
 
 ## Install
 
@@ -31,6 +47,9 @@ pnpm and yarn ignore a shrinkwrap file and resolve the dependency ranges in `pac
 | `stainlex init` | Sets stainlex up: imports an existing Stainless, Fern, Speakeasy or Mintlify project, or guesses a first config from your spec. |
 | `stainlex lint` | Checks your spec and config and reports diagnostics. |
 | `stainlex build` | Builds every enabled target and runs its checks. |
+| `stainlex docs` | Writes the docs site and serves it while you write. |
+| `stainlex mcp` | Serves these commands to a coding agent as tools, read-only and offline by default. |
+| `stainlex monitor` | Runs API checks, once or on a schedule. |
 | `stainlex migrate` | Previews the import `init` would run and reports how every key is handled; `--write` applies it. |
 | `stainlex adopt` | Adopts an existing Stainless-generated SDK repository, keeping its custom code. |
 | `stainlex postman` | Generates a Postman collection from your SDK and pushes it to Postman. |
@@ -40,12 +59,12 @@ Run `stainlex <command> --help` for each command's flags. The full documentation
 
 ## Monitor quick start
 
-`stainlex monitor` runs API checks against your SDK and its API. It replaces a Runscope setup.
+`stainlex monitor` checks your live API against your spec.
 
 ```sh
 stainlex monitor setup             # download the pinned Deno, so scripts run offline
-stainlex monitor import runscope   # convert a Runscope export into check files
 stainlex monitor generate          # generate checks from your spec
+stainlex monitor import runscope   # or convert a Runscope export into check files
 stainlex monitor run               # run the checks once
 stainlex monitor init --target github   # write the workflow that runs them on a schedule
 ```
@@ -76,7 +95,7 @@ provenance attestation:
 npm audit signatures
 ```
 
-**The monitor image.** It is signed keyless with cosign. Verify the signature of the release you pulled:
+**The monitor image.** It is signed keyless with cosign 3; cosign 2 does not find the signature. Verify the signature of the release you pulled:
 
 ```sh
 cosign verify ghcr.io/stainlexhq/stainlex-monitor:<version> \
