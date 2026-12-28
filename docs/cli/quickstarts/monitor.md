@@ -98,6 +98,17 @@ slack:
 
 Stainlex posts one message per run, with a card per check. Failed checks come first.
 
+**Or run them in a container.** The image runs `stainlex monitor daemon` and has Deno inside. It is linux/amd64 only:
+
+```sh
+docker pull ghcr.io/stainlexhq/stainlex-monitor:latest
+docker run -d --env-file .env -v "$PWD/monitors:/work/monitors:ro" -v monitor-state:/state ghcr.io/stainlexhq/stainlex-monitor:latest
+```
+
+The `.env` file holds the Slack webhook URL and the tokens your checks name. Never commit it.
+[`docker/monitor/compose.example.yml`](../../../docker/monitor/compose.example.yml) is the same run as a Compose file. Check
+the [signature of the image](../../../README.md#verify-a-release) first.
+
 ## Next steps
 
 - [`monitor run`](../commands/monitor-run.md): every option, the exit codes and the JSON report.

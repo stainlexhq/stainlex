@@ -21,7 +21,7 @@
 // any of them, or a cache restored on another platform, misses. The packed tarball's own integrity is not in the
 // key: it changes with every commit and nothing in the cache depends on it.
 //
-// Every machine runs this once before `pnpm check` (the README's Contributing section says so), as for
+// Every machine runs this once before `pnpm check` (CONTRIBUTING.md says so), as for
 // `pnpm seed:deno`. Needs `pnpm build` first, as `packCli` does.
 //
 // Usage: node tools/seed-release-install.mjs      (or `pnpm seed:release-install`)
