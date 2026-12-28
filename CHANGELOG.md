@@ -2,10 +2,14 @@
 
 ## [0.4.1](https://github.com/stainlexhq/stainlex/compare/v0.4.0...v0.4.1) (2026-12-28)
 
+Security fixes from GitHub's code scanning. Nothing changes in how you use stainlex.
 
 ### Bug Fixes
 
-* **security:** settle the CodeQL alerts of 0.4.0 in the code ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+* **security:** a very long, crafted spec, `go.mod` or config can no longer slow stainlex down through six of its text patterns ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+* **MCP server:** the code tool escapes a method's name in full before it looks for it in the code. After you upgrade, the next build changes one line of `src/code-tool.ts` in a generated MCP server ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.4.1/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
 
 ## [0.4.0](https://github.com/stainlexhq/stainlex/compare/v0.3.1...v0.4.0) (2026-12-28)
 
