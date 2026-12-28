@@ -58,8 +58,10 @@ F9 owns no config key. It *writes* keys that other features own.
   - Every guessed block carries a YAML comment saying which rule produced it.
   - `init` then runs a full diagnostic pass and prints the result, so the user starts from a known list
     of things to refine.
-- **Never overwrite.** If a config already exists, `init` writes `stainlex.init.yml` alongside it and
-  prints a diff. It never replaces the existing file.
+- **Import before guessing.** A Stainless, Fern, Speakeasy or Mintlify project in the directory is imported
+  into `stainlex.yml` ([F46](f46-stainless-migration.md)). Only a directory with none of them is guessed from the spec.
+- **Never overwrite.** In a project that already has its `stainlex.yml`, `init` changes nothing and says so. A
+  `--target` or `--org` it did not apply is named in a Warning.
 - **Workspace.** `init` also writes the stainlex workspace file ([F2](f02-config-file.md)), with the spec
   path, the config path and one `output_path` per target.
 
@@ -92,7 +94,8 @@ F9 owns no config key. It *writes* keys that other features own.
    `accounts.methods.{list, retrieve, create}` and an `accounts.models.account` model.
 3. A cursor-paginated list response with `data` and `next_cursor` produces a `cursor` scheme with the
    `items` and `next_cursor_field` purposes.
-4. Running `init` where `stainless.yml` exists leaves it untouched and writes `stainlex.init.yml`.
+4. Running `init` where `stainless.yml` exists imports it: the file is renamed to `stainlex.yml`, and the printed
+   undo restores it.
 
 **Note (2026-11-10, M7 task 601, ON-13 item 5).** A name collision during `init` raises `Name/Collision` at Stainless's Warning severity, not Error. The acceptance criteria above are unchanged.
 
@@ -105,6 +108,10 @@ F9 owns no config key. It *writes* keys that other features own.
 **Note (2026-11-11, M7 task 608).** Auth, environments and editions details that are stainlex's own choices, not Stainless behaviour. A scheme that is not Basic or OAuth2 client credentials (bearer, API key, the other OAuth2 flows, OpenID Connect, a `$ref` entry) gets one `value` option. Options are named after their scheme (`<scheme>_username`, `<scheme>_password`, `<scheme>_client_id`, `<scheme>_client_secret`, or just `<scheme>`; task 609 adds `_value` where a shipped target's client already uses the name), schemes are listed in code-point order, and an option name an earlier scheme took gets `_2`, `_3`. `<ORG>` is the `--org` value or `info.title`, each run of non-alphanumerics made one `_`, upper-cased. An environment is named from its `description` as snake_case words, `environment_<n>` (1-based position) when it has none, with `_<n>` appended on a repeated name; URLs are kept as written, and each `{variable}` in them gets one `server_variable` client option (F10), named after the variable, with `default` and `description` taken from the server's `variables` entry (the first server to mention a variable wins, `enum` is not written because F10 has no key for it), so the fresh config has no `Environment/InvalidURL`. A target's edition is the newest *verified* row of the edition registry for it (`EditionService.newestVerifiedEdition`); a later unverified row, such as the later Go editions, is skipped so `init` never writes an edition that raises `Config/UnverifiedEdition`. The acceptance criteria are unchanged.
 
 **Note (2026-11-11, M7 task 607).** Pagination matching is stainlex's own table, not Stainless behaviour: Stainless published no matcher for `init`, so the wire names (`data`, `next_cursor`, `starting_after`, `offset`, `page` and the rest, in `init-pagination-matchers.constant.ts`) are common API conventions chosen here; the purposes and the `request`/`response` split are F13's. Only a `get` method named `list` is matched, inside a resource or at the top level. A response that is itself an array has no fields, so it stays unmatched. A type is proposed when every purpose F13 requires of it is found by name and JSON type, query parameters and `components.parameters` `$ref`s included, and the response body's direct properties (one `$ref` hop) are the fields. Types are tried in the order `cursor_id`, `cursor`, `offset`, `page_number`, `cursor_url`, and the first fit wins. Lists of one type, field names and field types share one scheme, named `<type>_page`, then `_2`, `_3`. `fake_page` and `max_per_page` are never proposed (both UNCONFIRMED in F13). A list that fits nothing gets no scheme, and `init` raises nothing for it itself: the emitter writes `paginated: true` on that method, so F13's pass raises `Method/PaginatedWithoutMatchingScheme` (Warning) for it, once per method, and nothing is dropped silently. F13's pass raises that code only for a method with `paginated` set. The acceptance criteria are unchanged.
+
+**Note (2026-12-25, M19 R40).** "Never overwrite" still holds, but `init` no longer writes `stainlex.init.yml`. On a project
+that already has `stainlex.yml` it changes nothing, says so and exits 0. Acceptance 4 becomes: `init` on a project that is
+already set up leaves every file untouched. A lone `stainless.yml` is now imported (M19, D183).
 
 **Note (2026-11-11, M7 task 609).** Emitter, write path and command details that are stainlex's own choices, not Stainless behaviour. Every key `init` writes is one the config schema models. The config opens with a `# init: <rule id>` comment above `organization`, `edition`, `environments`, `client_settings` (and each option), `targets`, `pagination`, each resource, each `methods` and `models` map (a model's id names the rule that declared it) and each list left unmatched; rule ids are stainlex's own names. `organization.name` is `--org`, else `info.title`, as written, and `targets.typescript.package_name`, which the schema requires, is that name in kebab-case; no other target gets a `package_name`. Methods are the shorthand `"<verb> <path>"` with the path as the spec writes it (after no prefix strip); top-level methods go under `resources.$client`, shared models under `resources.$shared`; a list that fits no pagination scheme is the object form `{ endpoint, paginated: true }`, so F13 raises `Method/PaginatedWithoutMatchingScheme`. An operation whose only response is `default` is left out of the resources and written under `unspecified_endpoints` with a `# init: default-only-response` comment, because binding it raises `Response/OnlyDefaultResponse` (Error); F6's `Endpoint/IsIgnored` (Note) reports it, deleting its line undoes the choice, and the Petstore builds with zero Errors. A server whose URL is relative (`/api/v3`) is kept as written under `environments` with a `# init: server-url-relative` comment asking for an absolute URL, and raises one `Init/RelativeServerUrl` Note (M18 task 1363; `init` reads a file, so there is no base to resolve it against, and lint reports `Environment/InvalidURL` until the user makes it absolute). A client option (a scheme's or a server variable's) whose name a shipped target's client already uses gets `_value` appended, then `_2`, `_3`: each writer's language profile says which names are taken (`isClientOptionNameFree`), so the TypeScript client's members, constructor names (`environment`, `opts`, `timeout`, `fetch`, `logger`, `console`) and `<scheme>Auth` helpers are covered (`petstore_auth` gives `petstore_auth_value`). Every name-keyed map is printed in the documented order (`$shared`, `$client`, then walk order; code-point order for options and environments), including an integer-like name such as `2`, which a plain JavaScript object would list first. `init` reads one spec (`--spec`, else `openapi.yml` or `openapi.json`) with no transforms and enables the targets `--target <name>` names (repeatable; M18 task 1362, H-23), TypeScript only by default; a name with no writer exits 2 (`targetSelectionInvalid`) before anything is written. `--config` is refused on `init` (exit 2), since `init` writes a config and does not read one. The `sdks/<target>` output path is for the workspace file only; D36 is unaffected, because `build` still refuses a target with no `output_path`. Where no config exists it writes `stainlex.yml` and `.stainless/workspace.json` (the spec, the config and `sdks/<target>` output paths); a workspace file that already exists is left as it is. Where a config exists it writes `stainlex.init.yml` beside it and prints the changed lines (`-` only in the existing file, `+` only in the new one), writes no workspace file (one naming the new file would redirect discovery away from the user's config), and refuses with exit 2 when `stainlex.init.yml` exists too. Files are created with an exclusive write, never over another. The proposed config is loaded and validated from its bytes before anything is written; one that fails is a stainlex bug (exit 1) and nothing is written. The diagnostic pass is `lint` over the written config, merged with the guess's own findings (`Name/Collision`, located at the operation in the spec). A workspace write that fails removes the config this run wrote, so a rerun takes the same branch. The assist seam (`IAssistProvider`) receives a copy of the finished config (`IInitConfig`) and may return comment text per key; each line becomes a whole `#` line above that key, so the data written is byte-identical with or without a provider, and none is registered by default. `--format json` prints the same document as `lint`. The acceptance criteria are unchanged.
 
@@ -131,3 +138,31 @@ F9 owns no config key. It *writes* keys that other features own.
 **Note (2026-12-24, M18 task 1430, maintainer ruling M2).** The generated test client sets a credential for a root security `[scheme, {}]` on every target, not Python alone (R51): every Stainless-generated test sets one, so the TypeScript and Go tests changing with it is intended. Pinned for TypeScript by `typescript-optional-security.acceptance.spec.ts`.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): `init` takes `--target` (task 1362), resolves a relative server URL (1363) and writes no model that `Name/Collision` would rename (1366). The Petstore v3 keeps `$shared` closed by `lint --fix` on a copy, not by the generator (R50), and `lint --fix` reports what it changed (1365). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-25 (M19): `init` imports, and `stainlex.init.yml` is gone.** The Must do and acceptance 4 above are
+rewritten (D183, R40).
+
+**Note, 2026-12-25 (M8 task 738): a guessed config builds for every target `--target` can name.** Python and Go need
+keys TypeScript does not: a package name, for Go a module path, and a first environment. `init` guesses each and
+raises one `Import/Guessed` Note per guess: the package name from the organization, the Go module as
+`github.com/<org>/<org>-go` (`options.go_module_path_override`, so no repository is named that may not exist), and,
+where the spec names no server, `https://api.example.com`, a host reserved for examples.
+
+**Note, 2026-12-25 (M19, user ruling N2): hand-written `x-codeSamples` become snippets once.** Where `init` guesses,
+or imports a Fern, Speakeasy or Mintlify project, each operation's `x-codeSamples` (or `x-code-samples`) is written
+as one `openapi.transforms` entry that sets `x-stainless-snippets` ([F36](f36-code-samples.md)). The first sample of a
+language wins. A sample in a language with no snippet key, such as `curl`, is counted in one `Import/PartialMapping`
+Warning. Converted snippets are printed as written and never type-checked (R36). A Stainless import converts nothing,
+because it must build the same SDK as before.
+
+**Note, 2026-12-26 (M19 L11 review, I3, I4, I6, M4).**
+- Each converted sample's transform targets `$.paths` and holds the path as a key, so a path JSONPath cannot select, such
+  as `/users('{id}')`, stops nothing.
+- `init` guesses no config while git tracks a Stainless config in a folder below. It stops with `Migration/NotMigrated`
+  and gives `stainlex init --config <file>`, which imports that file (R69).
+- A guessed name is one the targets accept, by each language profile's own check (`isClientNameWritable`,
+  `isPackageNameWritable`). A title that gives none gets `sdk` added, or is `sdk`, with an `Import/Guessed` Note.
+
+**Note (2026-12-27, M10 R92).** An import also sets up an enabled `cli`, `docs` or `openapi` target, which 0.3 ignored: it adds
+the output path `sdks/<target>` to a workspace file, or sets `skip: true` on a CLI with no Go SDK or no repository for its
+module. When it skips a CLI, `migrate` judges the planned config rather than the user's own file, so its verdict is `init`'s.

@@ -1,0 +1,28 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import type { IDocsLanguageMetadata } from '../interfaces/i-docs-sdk-json.js';
+import type { IResourceEntry } from '../interfaces/i-reference-page.js';
+import { overviewSections } from '../lib/overview-page.js';
+import ResourceList from './ResourceList.astro';
+import SectionHeading from './SectionHeading.astro';
+
+interface Props {
+  readonly resources: readonly IResourceEntry[];
+  /** The language's SDK package; `undefined` on the HTTP page. */
+  readonly sdkPackage: IDocsLanguageMetadata | undefined;
+}
+
+const { resources, sdkPackage } = Astro.props;
+---
+
+{
+  sdkPackage !== undefined && sdkPackage.install !== '' && (
+    <>
+      <SectionHeading section={overviewSections.installation} />
+      <Code code={sdkPackage.install} lang="bash" frame="none" />
+    </>
+  )
+}
+<SectionHeading section={overviewSections.resources} />
+<ResourceList resources={resources} />

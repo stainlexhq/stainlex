@@ -451,7 +451,8 @@ describe('ConformanceRunnerService', () => {
     const unfiltered = await runner.run(unfilteredRequest);
     const filtered = await runner.run({ ...unfilteredRequest, scenarioPatterns: ['client/*'] });
 
-    expect(auditedContractRows).toHaveLength(12);
+    expect(auditedContractRows).toHaveLength(13);
+    expect(auditedContractRows).toContain(ContractRow.mcp);
     expect(auditedContractRows).not.toContain(ContractRow.harness);
     expect(unfiltered.uncoveredRows).toEqual([ContractRow.errors]);
     expect(unfiltered.isFailing).toBe(true);
@@ -580,7 +581,7 @@ describe('ConformanceRunnerService, an isolated run (OD-68(b))', () => {
     const parts: IConformanceRunnerParts = {
       buildWithModel: (request) => {
         recorded.builds.push(request);
-        expect(existsSync(join(request.startDirectory, 'stainless.yml'))).toBe(true);
+        expect(existsSync(join(request.startDirectory, 'stainlex.yml'))).toBe(true);
         return Promise.resolve({
           outcome: { ...passingOutcome, isFailing: isBuildFailing },
           model,

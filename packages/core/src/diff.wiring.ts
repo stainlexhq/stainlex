@@ -29,6 +29,7 @@ import { DiffService } from './services/diff.service.js';
 import { EnvService } from './services/env.service.js';
 import type { PythonCheckEnvironmentService } from './services/python-check-environment.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
+import { listSdkCheckCommands } from './services/list-sdk-check-commands.function.js';
 import { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
 import { createConfigBuilder } from './writer-check.wiring.js';
 
@@ -61,11 +62,7 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
   const { childProcessService } = wiring;
   const toolchain = new ToolchainService(new EnvService());
   const git = new GitRepositoryService(childProcessService, 'git');
-  const checkCommandsByTarget = new Map<string, readonly IToolCommand[]>([
-    ...wiring.writers.map((writer): [string, readonly IToolCommand[]] => [
-      writer.target,
-      writer.checkCommands.filter(({ step }) => step === TargetCheckStep.lint),
-    ]),
+  const baselineCheckCommands = new Map<string, readonly IToolCommand[]>([
     ['python', pythonBaselineCheckCommands],
     ['go', goBaselineCheckCommands],
   ]);
@@ -93,7 +90,13 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
         toolchain,
         { timeoutMs: checkCommandTimeoutMs, outputLimitChars: baselineCheckOutputLimitChars },
       ),
-      checkCommandsByTarget,
+      resolveCheckCommands: (target, model): readonly IToolCommand[] => {
+        const writer = wiring.writers.find((candidate) => candidate.target === target);
+        return (
+          baselineCheckCommands.get(target) ??
+          (writer === undefined ? [] : listSdkCheckCommands(writer, model, TargetCheckStep.lint))
+        );
+      },
       pythonCheckEnvironmentService: wiring.pythonCheckEnvironmentService,
       writers: wiring.writers,
       createConfigBuilder: (target, model): IScratchConfigBuilder | null =>
@@ -103,5 +106,10 @@ export function createDiffMethod(wiring: IDiffWiring): Pick<IStainlexCore, 'diff
     diagnosticsModule: createDiagnosticsModule(),
     workspaceRelativePathService,
   });
-  return { diff: (request) => diffService.diff(request) };
+  return {
+    diff: (request) =>
+      request.isOffline === true
+        ? childProcessService.runOffline(() => diffService.diff(request))
+        : diffService.diff(request),
+  };
 }

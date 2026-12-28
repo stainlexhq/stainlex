@@ -4,8 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
+import { KeyOrigin } from '../enums/key-origin.enum.js';
 import { createConfigModule } from '../config.module.js';
 import { honouredKeys } from '../constants/honoured-keys.constant.js';
+import { KeyPathService } from './key-path.service.js';
+import { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const registry = createConfigModule(
@@ -29,6 +32,7 @@ describe('KeyOwnershipRegistryService', () => {
       keyPattern: 'pagination',
       feature: 'F13',
       phase: 1,
+      origin: KeyOrigin.stainless,
     });
     expect(registry.ownerOf('pagination[0].name')?.keyPattern).toBe('pagination[].name');
   });
@@ -39,6 +43,7 @@ describe('KeyOwnershipRegistryService', () => {
       keyPattern: 'resources.*',
       feature: 'F6',
       phase: 1,
+      origin: KeyOrigin.stainless,
     });
   });
 
@@ -57,7 +62,8 @@ describe('KeyOwnershipRegistryService', () => {
     expect(registry.ownerOf('targets.kotlin')).toEqual({
       keyPattern: 'targets.kotlin',
       feature: 'F25',
-      phase: 4,
+      phase: 5,
+      origin: KeyOrigin.stainless,
     });
     expect(registry.ownerOf('targets.typscript')).toBeNull();
   });
@@ -113,5 +119,25 @@ describe('KeyOwnershipRegistryService', () => {
 
     expect(registry.findNearestName('x-stainless-modle', names)).toBe('x-stainless-model');
     expect(registry.findNearestName('completely-different-name', names)).toBeNull();
+  });
+
+  it('finds the origin of a stainless key, a stainlex key and an undocumented key', () => {
+    const originRegistry = new KeyOwnershipRegistryService(
+      [
+        {
+          feature: 'F13',
+          phase: 1,
+          keyPatterns: ['pagination'],
+          stainlexKeyPatterns: ['mcp.tools', 'mcp.tools[].name'],
+        },
+      ],
+      new KeyPathService(),
+    );
+
+    expect(originRegistry.findOrigin('pagination')).toBe(KeyOrigin.stainless);
+    expect(originRegistry.findOrigin('mcp.tools[0].name')).toBe(KeyOrigin.stainlex);
+    expect(originRegistry.findOrigin('mcp.tools')).toBe(KeyOrigin.stainlex);
+    expect(originRegistry.findOrigin('nothing_here')).toBeNull();
+    expect(registry.findOrigin('pagination')).toBe(KeyOrigin.stainless);
   });
 });

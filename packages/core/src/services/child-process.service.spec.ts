@@ -212,6 +212,31 @@ describe('ChildProcessService', () => {
     }
   });
 
+  it('gives every child of an offline run, and no other, variables that refuse a download', async () => {
+    vi.stubEnv('GOPROXY', 'https://proxy.invalid');
+    const service = new ChildProcessService(new EnvService(), 1_000);
+    const request = nodeScript(
+      'process.stdout.write([process.env.GOPROXY, process.env.GONOPROXY, process.env.GOTOOLCHAIN].join())',
+      '',
+      { environment: { GONOPROXY: 'example.invalid/*', GOTOOLCHAIN: 'auto' } },
+    );
+
+    try {
+      const [offline, isolated, online] = await Promise.all([
+        service.runOffline(() => service.run(request)),
+        service.runOffline(() => service.run({ ...request, isEnvironmentIsolated: true })),
+        service.run(request),
+      ]);
+
+      expect(offline.stdout).toBe('off,none,local');
+      expect(isolated.stdout).toBe('off,none,local');
+      expect(online.stdout).toBe('https://proxy.invalid,example.invalid/*,auto');
+      expect(service.isOffline).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('keeps the head of the combined output as well as its tail, and counts every character', async () => {
     const service = new ChildProcessService(new EnvService(), 1_000);
     const script = "process.stdout.write('begin ' + 'x'.repeat(5000) + ' end');";

@@ -1,0 +1,797 @@
+[
+  {
+    "path": "build",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--skip-tests",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--skip-unsupported",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--offline",
+        "effect": "read",
+        "omittedEffect": "remote"
+      },
+      {
+        "long": "--integrate",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--push",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--resume",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--config-branch",
+        "effect": "unservable",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "lint",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--watch",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--fix",
+        "effect": "write",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "schema",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--result",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "spec",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--transformed",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "explain",
+    "effect": "read",
+    "optionEffects": []
+  },
+  {
+    "path": "init",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--org",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--from",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow-dirty",
+        "effect": "unservable",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "diff",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--breaking",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--sdk-repo",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--offline",
+        "effect": "read",
+        "omittedEffect": "remote"
+      }
+    ]
+  },
+  {
+    "path": "migrate",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "write",
+        "omittedEffect": null
+      },
+      {
+        "long": "--write",
+        "effect": "write",
+        "omittedEffect": null
+      },
+      {
+        "long": "--from",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--org",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow-dirty",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--check-export",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--repo",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--config-repo",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--transformed-spec",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--build-record",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "preview",
+    "effect": "remote",
+    "optionEffects": [
+      {
+        "long": "--base",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--watch",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--skip-unsupported",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "docs",
+    "effect": "unservable",
+    "optionEffects": []
+  },
+  {
+    "path": "adopt",
+    "effect": "remote",
+    "optionEffects": [
+      {
+        "long": "--frozen-at",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--config-repo",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--transformed-spec",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--bot-identity",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--push",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--resume",
+        "effect": "remote",
+        "omittedEffect": null
+      },
+      {
+        "long": "--rollback",
+        "effect": "unservable",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "release",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "release status",
+    "effect": "read",
+    "optionEffects": []
+  },
+  {
+    "path": "conformance",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--scenario",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--runtime",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--isolated",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--build-variant",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--offline",
+        "effect": "read",
+        "omittedEffect": "remote"
+      }
+    ]
+  },
+  {
+    "path": "workspace",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "workspace init",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--output-path",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "workspace status",
+    "effect": "read",
+    "optionEffects": []
+  },
+  {
+    "path": "monitor",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "monitor run",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dir",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--due",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--environment",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--label",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--location",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--history",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dashboard",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-excerpts",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--runner-interval",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-notify",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--report-file",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-report-file",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor daemon",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dir",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--environment",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--label",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--location",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--history",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dashboard",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-excerpts",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor serve",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dir",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--report-prefix",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--port",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--label",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--location",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--history",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dashboard",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-excerpts",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor init",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dir",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--output",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor import",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "monitor import runscope",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--bucket",
+        "effect": "remote",
+        "omittedEffect": null
+      },
+      {
+        "long": "--token-env",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api-url",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor generate",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor bundle",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--target",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dir",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor setup",
+    "effect": "remote",
+    "optionEffects": [
+      {
+        "long": "--platform",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor explain",
+    "effect": "read",
+    "optionEffects": []
+  },
+  {
+    "path": "monitor schema",
+    "effect": "read",
+    "optionEffects": [
+      {
+        "long": "--report",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--settings",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "monitor dashboard",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--history",
+        "effect": "remote",
+        "omittedEffect": null
+      },
+      {
+        "long": "--out",
+        "effect": "remote",
+        "omittedEffect": null
+      },
+      {
+        "long": "--no-excerpts",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "postman",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "postman setup",
+    "effect": "remote",
+    "optionEffects": []
+  },
+  {
+    "path": "postman generate",
+    "effect": "write",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "postman push",
+    "effect": "remote",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--collection",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api-key-env",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--api-url",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--prune",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--create",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--workspace",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "mcp",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--cwd",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--toolsets",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "(global flags)",
+    "effect": null,
+    "optionEffects": [
+      {
+        "long": "--spec",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--allow-remote-refs",
+        "effect": "remote",
+        "omittedEffect": null
+      },
+      {
+        "long": "--config",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--format",
+        "effect": "unservable",
+        "omittedEffect": null
+      },
+      {
+        "long": "--fail-on",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--verbose",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--debug",
+        "effect": "unservable",
+        "omittedEffect": null
+      }
+    ]
+  }
+]

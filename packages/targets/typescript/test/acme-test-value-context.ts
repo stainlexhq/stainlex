@@ -31,7 +31,7 @@ export async function buildContext(): Promise<ITestValueContext> {
   const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
   const collector = new DiagnosticCollector(diagnosticCatalogue);
   const configDocument = configModule.configLoaderService.load(
-    join(acmeFixtureDirectory, 'stainless.yml'),
+    join(acmeFixtureDirectory, 'stainlex.yml'),
     collector,
   );
   const config = configModule.configValidationService.validate(configDocument, collector);

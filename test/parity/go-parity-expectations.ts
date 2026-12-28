@@ -136,6 +136,11 @@ const runtimeSpellingReason =
  * unreached and left out, though A writes them (its real config is not published).
  * Parity round 5, fix round 1 (2026-12-06): by user decision D112, anthropic-go is owned by phase 3. Its 91 refusals
  * stay recorded; writing them would still leave check 1 failing on hand edits inside generated files.
+ *
+ * Named difference (R-K, 2026-12-26), which no check compares, since none reads a method's body: `Accept` on a
+ * binary response. A sends `application/binary` for its `application/octet-stream` download
+ * (A:betafile.go:94@80df704); stainlex asks for the spec's own type, as its TypeScript and Python SDKs do,
+ * because a server that checks `Accept` refuses A's with 406.
  */
 export const goParityExpectations: readonly IParityExpectation[] = [
   {

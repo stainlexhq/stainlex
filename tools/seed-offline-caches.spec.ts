@@ -1,9 +1,12 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { EnvService } from '@stainlex/core';
 import {
   denoPins as pins,
   denoRegistryRecordName,
@@ -238,6 +241,57 @@ describe('planGoSeed', () => {
     const graph = ['main a@v1', 'a@v1 b@v1.2.0', 'a@v1 go@1.24.0', 'b@v1.2.0 c@v0.1.0'].join('\n');
     expect(parseModuleGraph(graph)).toEqual(['a@v1', 'b@v1.2.0', 'c@v0.1.0']);
   });
+});
+
+describe('the Go CLI module seed', () => {
+  const cliModules = [
+    'github.com/urfave/cli/v3@v3.6.2',
+    'github.com/urfave/cli-docs/v3@v3.1.0',
+    'github.com/charmbracelet/bubbletea@v1.3.10',
+  ];
+
+  it('pins the stainless-api-cli library set and leaves out its hand-only dependencies', () => {
+    const pins = parsePins(
+      readFileSync(join(repositoryRoot, 'tools/seeds/go-modules.txt'), 'utf8'),
+    );
+    expect(pins).toEqual(expect.arrayContaining(cliModules));
+    expect(pins).toEqual(
+      expect.arrayContaining([
+        'github.com/charmbracelet/x/term@v0.2.2',
+        'github.com/goccy/go-yaml@v1.19.2',
+        'github.com/itchyny/json2yaml@v0.1.4',
+        'github.com/muesli/reflow@v0.3.0',
+      ]),
+    );
+    expect(pins.some((pin) => /glamour|charmbracelet\/huh|aurora|pkg\/browser/u.test(pin))).toBe(
+      false,
+    );
+  });
+
+  it('resolves urfave/cli/v3 from the seeded module cache with GOFLAGS=-mod=mod GOPROXY=off', async () => {
+    requireGoModuleCache(repositoryRoot);
+    const { offlineEnv } = planGoSeed(repositoryRoot);
+    const scratch = mkdtempSync(join(tmpdir(), 'stainlex-go-cli-seed-'));
+    try {
+      const requirements = cliModules.map((pin) => `\t${pin.replace('@', ' ')}`).join('\n');
+      writeFileSync(
+        join(scratch, 'go.mod'),
+        `module stainlex.invalid/clicheck\n\ngo 1.25\n\nrequire (\n${requirements}\n)\n`,
+      );
+      writeFileSync(
+        join(scratch, 'main.go'),
+        'package main\n\nimport (\n\t_ "github.com/charmbracelet/bubbletea"\n\t_ "github.com/urfave/cli-docs/v3"\n\t_ "github.com/urfave/cli/v3"\n)\n\nfunc main() {}\n',
+      );
+      const { stdout, stderr } = await promisify(execFile)('go', ['list', '-deps', './...'], {
+        cwd: scratch,
+        env: new EnvService().resolveChildEnvironment({ ...offlineEnv, GOPROXY: 'off' }),
+      });
+      expect(stderr).toBe('');
+      expect(stdout).toContain('github.com/urfave/cli/v3');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }, 240_000);
 });
 
 describe('an offline miss', () => {

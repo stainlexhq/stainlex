@@ -1,0 +1,38 @@
+fixture: mcp
+description: Over HTTP each caller's own token goes to the API, never another caller's nor the one in the server's environment.
+client: { env: { CONFORMANCE_API_KEY: test-key }, mcpServerOptions: [--tools=all] }
+routes:
+  - method: GET
+    path: /reports
+    responses:
+      - { action: respond, status: 200, body: [{ id: rep_1 }] }
+      - { action: respond, status: 200, body: [{ id: rep_1 }] }
+calls:
+  - target: POST /
+    mode: mcpHttpRequest
+    args:
+      headers: { authorization: Bearer first-caller }
+      body:
+        { jsonrpc: '2.0', id: 1, method: tools/call, params: { name: list_reports, arguments: {} } }
+  - target: POST /
+    mode: mcpHttpRequest
+    args:
+      headers: { authorization: Bearer second-caller }
+      body:
+        { jsonrpc: '2.0', id: 1, method: tools/call, params: { name: list_reports, arguments: {} } }
+expect:
+  requests:
+    - method: GET
+      path: /reports
+      headers: { authorization: { equals: Bearer first-caller } }
+    - method: GET
+      path: /reports
+      headers: { authorization: { equals: Bearer second-caller } }
+  outcomes: [{ response: { status: 200 } }, { response: { status: 200 } }]
+divergences: []
+targetExceptions:
+  - target: mcp
+    kind: notApplicable
+    owner: F31
+    reason: it sends plain HTTP requests, which a server on stdin and stdout does not take
+    runVariant: stdio

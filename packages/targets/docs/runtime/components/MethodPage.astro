@@ -1,0 +1,126 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+import type { IMethodPage } from '../interfaces/i-reference-page.js';
+import { resolveFenceLanguage } from '../lib/languages.js';
+import { methodSections } from '../lib/method-page.js';
+import { httpLanguage } from '../lib/routes.js';
+import DeclarationTree from './DeclarationTree.astro';
+import Description from './Description.astro';
+import Endpoint from './Endpoint.astro';
+import ErrorResponses from './ErrorResponses.astro';
+import ExampleResponses from './ExampleResponses.astro';
+import SectionHeading from './SectionHeading.astro';
+import Snippets from './Snippets.astro';
+
+interface Props {
+  readonly page: IMethodPage;
+  readonly language: string;
+}
+
+const { page, language } = Astro.props;
+const owner = `${page.endpoint.verb} ${page.endpoint.path}`;
+---
+
+<p><Endpoint endpoint={page.endpoint} /></p>
+{
+  page.isDeprecated && (
+    <p>
+      <strong>Deprecated.</strong> {page.deprecationMessage}
+    </p>
+  )
+}
+{
+  page.description !== undefined && (
+    <>
+      <h2 class="sr-only">Description</h2>
+      <Description text={page.description} owner={owner} />
+    </>
+  )
+}
+{
+  page.signature !== undefined && (
+    <>
+      <SectionHeading section={methodSections.signature} />
+      <Code
+        code={page.signature}
+        lang={resolveFenceLanguage(language)}
+        title={page.qualified}
+        frame="code"
+        wrap
+      />
+    </>
+  )
+}
+{
+  page.authentication.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.authentication} />
+      <ul>
+        {page.authentication.map(({ title, header, scopes }) => (
+          <li>
+            {title}
+            {header !== undefined && (
+              <>
+                , sent in <code>{header}</code>
+              </>
+            )}
+            {scopes.length > 0 && (
+              <>
+                , with the scopes{' '}
+                {scopes.map((scope) => (
+                  <>
+                    <code>{scope}</code>{' '}
+                  </>
+                ))}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+{
+  page.parameters.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.parameters} />
+      <DeclarationTree nodes={page.parameters} owner={owner} isInput />
+    </>
+  )
+}
+{
+  page.responses.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.responses} />
+      <DeclarationTree nodes={page.responses} owner={owner} isInput={false} />
+    </>
+  )
+}
+{
+  page.errors.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.errors} />
+      <ErrorResponses errors={page.errors} owner={owner} />
+    </>
+  )
+}
+{
+  page.snippets.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.snippets} />
+      <Snippets
+        snippets={page.snippets}
+        syncKey={language === httpLanguage ? 'stainlex-http-snippet' : undefined}
+      />
+    </>
+  )
+}
+{
+  page.exampleResponses.length > 0 && (
+    <>
+      <SectionHeading section={methodSections.exampleResponses} />
+      <ExampleResponses responses={page.exampleResponses} />
+    </>
+  )
+}

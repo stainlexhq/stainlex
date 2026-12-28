@@ -1,6 +1,7 @@
 import {
   type ICasingModel,
   type INestedTypeNameModel,
+  type IObjectTypeReference,
   type IUnionTypeReference,
   type ModelNamingService,
   TypeReferenceKind,
@@ -14,6 +15,7 @@ import {
 import { toPythonName, toSnakeCaseByInitialisms } from '../constants/python-identifier.constant.js';
 import { pythonKeywords, reservedTypeNames } from '../constants/python-keywords.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
+import { pythonTypeRefusalRows } from '../constants/python-type-refusal-rows.constant.js';
 import type { IResourceClassNames } from '../interfaces/i-resource-class-names.js';
 import type { IStreamingSplitNames } from '../interfaces/i-streaming-split-names.js';
 
@@ -132,6 +134,30 @@ export class PythonNamingService {
     return nestedName === undefined || nestedName === null
       ? null
       : this.toNestedTypeName({ ...nestedName, pathNames: nestedName.pathNames.slice(0, -1) });
+  }
+
+  /**
+   * Names a declaration `PythonAnnotationService.listNestedDeclarations` returned, which always has a
+   * name: an inline object's class name, or a union's alias name.
+   *
+   * @param declaration - the inline object or union.
+   * @returns the name.
+   * @throws UnwritableSdkModelException for one with no name.
+   */
+  requireNestedName(declaration: IObjectTypeReference | IUnionTypeReference): string {
+    const name =
+      declaration.kind === TypeReferenceKind.object
+        ? declaration.nestedName && this.toNestedTypeName(declaration.nestedName)
+        : this.toUnionAliasName(declaration);
+    if (name === null) {
+      throw new UnwritableSdkModelException(
+        pythonTarget,
+        'an inline object',
+        'no nested name',
+        pythonTypeRefusalRows.unnamedInlineObject,
+      );
+    }
+    return name;
   }
 
   /**

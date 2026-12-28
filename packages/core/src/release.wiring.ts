@@ -96,5 +96,9 @@ export function createReleaseStatusMethod(
     releaseManifestService: new ReleaseManifestService(releaseJsonService),
     maturityLadderService: new MaturityLadderService(),
   });
-  return { releaseStatus: (request) => releaseStatusService.releaseStatus(request) };
+  return {
+    // It promises no network and has no `--offline` to say so: it only reads the repository.
+    releaseStatus: (request) =>
+      childProcessService.runOffline(() => releaseStatusService.releaseStatus(request)),
+  };
 }

@@ -1,0 +1,300 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CliRootCommandService (M10 task 804) > writes the petstore-v3 root command 1`] = `
+"// File generated from our OpenAPI spec by stainlex 0.0.0-spec.
+
+package cmd
+
+import (
+	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"example.com/petstore-cli/internal/autocomplete"
+	"example.com/petstore-cli/internal/debugmiddleware"
+	docs "github.com/urfave/cli-docs/v3"
+	"github.com/urfave/cli/v3"
+)
+
+// Command is the root command of petstore.
+var Command *cli.Command
+
+// credentials names what the debug log and the error messages leave the values of out.
+var credentials = debugmiddleware.Credentials{
+	Headers:     []string{"api_key", "Authorization"},
+	QueryParams: []string{},
+}
+
+func init() {
+	Command = &cli.Command{
+		Name:            "petstore",
+		Usage:           "CLI for the Petstore API",
+		Version:         Version,
+		Suggest:         true,
+		HideHelpCommand: true,
+		Flags: []cli.Flag{
+			&cli.BoolFlag{
+				Name:  "debug",
+				Usage: "Log each request and response, without credentials",
+			},
+			&cli.StringFlag{
+				Name:      "base-url",
+				Usage:     "The base URL to send requests to",
+				Validator: func(value string) error { return ValidateBaseURL(value, "--base-url") },
+			},
+			&cli.StringFlag{
+				Name:      "format",
+				Usage:     "How to print a response (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:      "format-error",
+				Usage:     "How to print an error (one of: " + strings.Join(OutputFormats, ", ") + ")",
+				Value:     "auto",
+				Validator: validateFormat,
+			},
+			&cli.StringFlag{
+				Name:  "transform",
+				Usage: "A GJSON path to apply to a response",
+			},
+			&cli.StringFlag{
+				Name:  "transform-error",
+				Usage: "A GJSON path to apply to an error",
+			},
+			&cli.BoolFlag{
+				Name:    "raw-output",
+				Usage:   "Print a string without its quotes",
+				Aliases: []string{"r"},
+			},
+			&cli.StringFlag{
+				Name:    "api-key",
+				Usage:   "The client option api_key",
+				Sources: cli.EnvVars("PETSTORE_API_KEY"),
+			},
+			&cli.StringFlag{
+				Name:    "petstore-auth-value",
+				Usage:   "The client option petstore_auth_value",
+				Sources: cli.EnvVars("PETSTORE_OAUTH_TOKEN"),
+			},
+		},
+		Commands: []*cli.Command{
+			{
+				Name:     "pets",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&petsCreate,
+					&petsUpdate,
+					&petsRetrieve,
+					&petsDelete,
+					&petsUpdateWithForm,
+					&petsFindByStatus,
+					&petsFindByTags,
+					&petsUploadImage,
+				},
+			},
+			{
+				Name:     "store",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeInventory,
+				},
+			},
+			{
+				Name:     "store:orders",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&storeOrdersCreate,
+					&storeOrdersRetrieve,
+					&storeOrdersDelete,
+				},
+			},
+			{
+				Name:     "users",
+				Category: "API RESOURCE",
+				Suggest:  true,
+				Commands: []*cli.Command{
+					&usersCreate,
+					&usersCreateWithList,
+					&usersRetrieve,
+					&usersUpdate,
+					&usersDelete,
+					&usersLogin,
+					&usersLogout,
+				},
+			},
+			{
+				Name:            "@manpages",
+				Usage:           "Write the man page, compressed unless --text is given",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          generateManpages,
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:    "output",
+						Aliases: []string{"o"},
+						Usage:   "The directory to write man1/ in",
+						Value:   "man",
+					},
+					&cli.BoolFlag{
+						Name:  "gzip",
+						Usage: "Write the page compressed, as .1.gz (the default without --text)",
+					},
+					&cli.BoolFlag{
+						Name:  "text",
+						Usage: "Write the page as text, as .1",
+					},
+				},
+			},
+			{
+				Name:            "__complete",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.Complete,
+			},
+			{
+				Name:            "@completion",
+				Usage:           "Print the completion script of a shell: bash, zsh, fish or pwsh",
+				ArgsUsage:       "<shell>",
+				Hidden:          true,
+				HideHelpCommand: true,
+				Action:          autocomplete.PrintScript,
+			},
+		},
+	}
+}
+
+// validateFormat refuses a format that is not one of OutputFormats, in any case.
+func validateFormat(format string) error {
+	if !slices.Contains(OutputFormats, strings.ToLower(format)) {
+		return fmt.Errorf("format %q is not one of: %s", format, strings.Join(OutputFormats, ", "))
+	}
+	return nil
+}
+
+// takeArguments sets the first unset flag of names to the command's argument, so an ID needs no flag,
+// and refuses any argument left over.
+func takeArguments(cmd *cli.Command, names ...string) error {
+	arguments := cmd.Args().Slice()
+	index := slices.IndexFunc(names, func(name string) bool { return !cmd.IsSet(name) })
+	if index >= 0 && len(arguments) > 0 {
+		if err := cmd.Set(names[index], arguments[0]); err != nil {
+			return fmt.Errorf("invalid value %q for --%s: %w", arguments[0], names[index], err)
+		}
+		arguments = arguments[1:]
+	}
+	if len(arguments) > 0 {
+		return fmt.Errorf("unexpected arguments: %q", arguments)
+	}
+	return nil
+}
+
+// newDisplayOptions reads how to print a response from the global flags. defaultFormat and
+// defaultTransform are the command's own, used when the flag is not given and they are not empty.
+func newDisplayOptions(cmd *cli.Command, defaultFormat string, defaultTransform string) DisplayOptions {
+	root := cmd.Root()
+	display := DisplayOptions{
+		Format:           root.String("format"),
+		IsFormatExplicit: root.IsSet("format"),
+		Output:           os.Stdout,
+		RawOutput:        root.Bool("raw-output"),
+		Transform:        root.String("transform"),
+	}
+	if defaultFormat != "" && !display.IsFormatExplicit {
+		display.Format = defaultFormat
+	}
+	if defaultTransform != "" && !root.IsSet("transform") {
+		display.Transform = defaultTransform
+	}
+	return display
+}
+
+// RedactURL returns an address without its user, its password or the value of a query parameter that
+// holds a credential; the rest stays as sent.
+func RedactURL(address *url.URL) string {
+	redacted := *address
+	if redacted.User != nil {
+		redacted.User = url.User(redactedValue)
+	}
+	parameters := strings.Split(redacted.RawQuery, "&")
+	for index, parameter := range parameters {
+		escaped, _, hasValue := strings.Cut(parameter, "=")
+		name, err := url.QueryUnescape(escaped)
+		if err != nil {
+			name = escaped
+		}
+		if hasValue && slices.Contains(credentials.QueryParams, name) {
+			parameters[index] = escaped + "=" + redactedValue
+		}
+	}
+	redacted.RawQuery = strings.Join(parameters, "&")
+	return redacted.String()
+}
+
+// RedactError returns an error's message with the address of a request that failed redacted, as
+// [RedactURL] does, and with the flags in place of the options the Go SDK names.
+func RedactError(err error) string {
+	message := clientFlagNames.Replace(err.Error())
+	var requestErr *url.Error
+	if !errors.As(err, &requestErr) || requestErr.URL == "" {
+		return message
+	}
+	redacted := redactedValue
+	if address, parseErr := url.Parse(requestErr.URL); parseErr == nil {
+		redacted = RedactURL(address)
+	}
+	return strings.ReplaceAll(message, requestErr.URL, redacted)
+}
+
+// redactedValue stands for a credential.
+const redactedValue = "REDACTED"
+
+// generateManpages writes the CLI's man page, from its commands alone.
+func generateManpages(_ context.Context, cmd *cli.Command) error {
+	page, err := docs.ToManWithSection(Command, 1)
+	if err != nil {
+		return err
+	}
+	directory := filepath.Join(cmd.String("output"), "man1")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(directory, "petstore.1")
+	if cmd.Bool("text") {
+		if err := os.WriteFile(path, []byte(page), 0o644); err != nil {
+			return err
+		}
+		if !cmd.Bool("gzip") {
+			return nil
+		}
+	}
+	return writeCompressed(path+".gz", page)
+}
+
+// writeCompressed writes text to a gzip file, with no time in it.
+func writeCompressed(path string, text string) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	writer := gzip.NewWriter(file)
+	if _, err := writer.Write([]byte(text)); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	return file.Close()
+}
+"
+`;

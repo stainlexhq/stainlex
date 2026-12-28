@@ -84,14 +84,22 @@ export interface IGoCursorNavigation {
   isBodyLocated: boolean;
 }
 
-/** A `cursor_id` page's navigation: the last item's id sent as the parameter (L:pagination.go:54-56@008aeaf). */
+/**
+ * A `cursor_id` page's navigation: the last item's id sent as the parameter (L:pagination.go:54-56@008aeaf),
+ * or the first item's when the request pages back.
+ */
 export interface IGoCursorIdNavigation {
   /** The kind. */
   kind: PaginationKind.cursorId;
   /** The Go field of an item that holds its id, read by reflection. */
   itemFieldName: string;
-  /** The wire name of the query parameter the id is sent as. */
+  /** The wire name of the query parameter the last item's id is sent as. */
   paramName: string;
+  /**
+   * The wire name of the parameter a request that pages back carries, sent the first item's id, or
+   * `null` for a scheme that pages forward only.
+   */
+  previousParamName: string | null;
 }
 
 /**

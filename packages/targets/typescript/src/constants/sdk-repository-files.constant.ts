@@ -1,4 +1,4 @@
-import type { PackageManager } from '@stainlex/sdk-model';
+import { PackageManager } from '@stainlex/sdk-model';
 import { npmWorkflowNodeVersion, packageManagerCommands } from '@stainlex/writer-kit';
 
 import type { ICiJobStep } from '../interfaces/i-ci-job-step.js';
@@ -16,15 +16,34 @@ cd "$(dirname "$0")/.."
  * package manager (F34).
  *
  * @param packageManager - the package manager, from `options.package_manager`.
+ * @param hasPackages - whether the SDK has packages beside it (`mcp_server`).
  * @remarks UNCONFIRMED: AN's `scripts/bootstrap` is observed only by name (AN-M2c 5); its steps
- *   here, one install, are stainlex's own.
+ *   here are stainlex's own. pnpm's one install covers `packages/*` (`pnpm-workspace.yaml`). npm and Yarn
+ *   install each in its own directory: Yarn 1 allows workspaces only in a private package, and the SDK is not one.
  */
-export function buildBootstrapScript(packageManager: PackageManager): string {
-  return `${scriptPreamble}
+export function buildBootstrapScript(packageManager: PackageManager, hasPackages: boolean): string {
+  const { install } = packageManagerCommands[packageManager];
+  const script = `${scriptPreamble}
 echo "==> Installing dependencies"
-${packageManagerCommands[packageManager].install}
+${install}
+`;
+  return !hasPackages || packageManager === PackageManager.pnpm
+    ? script
+    : `${script}
+for package in packages/*/; do
+  echo "==> Installing dependencies of $package"
+  (cd "$package" && ${install})
+done
 `;
 }
+
+/**
+ * The bash expansion of every existing directory, written into `scripts/format`. It is joined from two parts because
+ * written whole it reads as a JavaScript template placeholder: escaped inside a template literal, CodeQL takes the
+ * escape for a regular-expression escape (`js/useless-regexp-character-escape`); in a plain string, ESLint flags it
+ * (`no-template-curly-in-string`).
+ */
+const directoriesExpansion = ['$', '{directories[@]}'].join('');
 
 /**
  * The text of a generated SDK's `scripts/format`: formats the SDK's source directories with
@@ -45,7 +64,7 @@ for directory in src tests examples; do
 done
 
 echo "==> Running prettier"
-${packageManagerCommands[packageManager].execute} prettier --write --ignore-unknown "\${directories[@]}"
+${packageManagerCommands[packageManager].execute} prettier --write --ignore-unknown "${directoriesExpansion}"
 `;
 }
 

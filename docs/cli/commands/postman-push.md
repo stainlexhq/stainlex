@@ -7,9 +7,9 @@ group: Postman
 
 # stainlex postman push
 
-Upload the collection file `stainlex postman generate` wrote into your Postman collection. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
-
 <!-- generated:start -->
+Upload the collection file `stainlex postman generate` wrote into your Postman collection. Use it after each generate to publish the change. Push keeps what your team edited in Postman: the collection's description and scripts, each request's scripts and saved examples, and the requests stainlex did not generate. With `--create --workspace <id>` it creates the collection the first time.
+
 **Usage**
 
 ```sh
@@ -53,6 +53,8 @@ stainlex postman push [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `postman_push` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets postman`.
 <!-- generated:end -->
 
 ## Rules
@@ -66,7 +68,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - With `--dry-run` it reads the collection, prints the change and sends nothing else.
 - With `--create --workspace <id>`, a missing collection is created in that workspace. Push prints its UID: set `POSTMAN_COLLECTION_UID` to it for the next push.
 - With `--format json` it prints one document with `added`, `changed`, `removed`, `kept`, `unchangedCount` and `created`. Its schema is part of `stainlex schema --result`. The `Postman/RequestKept` warnings go to stderr as a JSON array, so stdout stays one document.
-- EU teams pass `--api-url https://api.eu.postman.com`.
+- EU teams pass `--api-url https://api.eu.postman.com`. An agent cannot pass it over [`stainlex mcp`](mcp.md), which pushes only to the default address, so EU teams run the push themselves.
 
 ## Examples
 

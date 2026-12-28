@@ -1,5 +1,5 @@
 import { readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { writeFileAtomically } from './atomic-file-write.function.js';
@@ -15,6 +15,11 @@ import { isRunReportName } from './run-report-name.function.js';
  */
 export class FileRunReportStore implements IRunReportStore {
   /**
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
+   */
+  constructor(private readonly startDirectory = '.') {}
+
+  /**
    * Writes one report, replacing the file whole.
    *
    * @param path - the report file; its directory is created when missing.
@@ -22,7 +27,7 @@ export class FileRunReportStore implements IRunReportStore {
    * @returns once the file is in place; rejects when it cannot be written, after removing the temporary file.
    */
   async write(path: string, chunks: Iterable<string>): Promise<void> {
-    await writeFileAtomically(path, chunks);
+    await writeFileAtomically(resolve(this.startDirectory, path), chunks);
   }
 
   /**
@@ -32,11 +37,12 @@ export class FileRunReportStore implements IRunReportStore {
    * @param kept - how many of the newest to keep.
    */
   async prune(directory: string, kept: number): Promise<void> {
-    const reportNames = (await readdir(directory)).filter(isRunReportName).sort();
+    const root = resolve(this.startDirectory, directory);
+    const reportNames = (await readdir(root)).filter(isRunReportName).sort();
     await Promise.all(
       reportNames
         .slice(0, Math.max(0, reportNames.length - kept))
-        .map((name) => rm(join(directory, name), { force: true })),
+        .map((name) => rm(join(root, name), { force: true })),
     );
   }
 }

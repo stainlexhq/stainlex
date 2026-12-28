@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: Plant Store
+  version: '1'
+servers:
+  - url: https://api.plantstore.example
+paths:
+  /plants:
+    get:
+      operationId: list_plants
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  next:
+                    type: string
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Plant'
+    post:
+      operationId: create_plant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Plant'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plant'
+components:
+  schemas:
+    Plant:
+      type: object
+      properties:
+        name:
+          type: string

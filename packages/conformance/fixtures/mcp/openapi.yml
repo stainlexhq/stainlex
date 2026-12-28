@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info: { title: Conformance MCP API, version: 1.0.0 }
+security: [{ BearerAuth: [] }]
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Account:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    Report:
+      type: object
+      required: [id]
+      properties: { id: { type: string } }
+    Transaction:
+      type: object
+      required: [id]
+      properties: { id: { type: string } }
+paths:
+  /accounts:
+    get:
+      summary: Lists the accounts.
+      parameters: [{ name: limit, in: query, schema: { type: integer } }]
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            {
+              application/json:
+                { schema: { type: array, items: { $ref: '#/components/schemas/Account' } } },
+            }
+    post:
+      summary: Opens an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        '200':
+          description: The account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+  /accounts/{account_id}:
+    get:
+      summary: Reads one account.
+      parameters: [{ name: account_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: The account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+    delete:
+      summary: Closes one account.
+      parameters: [{ name: account_id, in: path, required: true, schema: { type: string } }]
+      responses: { '204': { description: The account is closed. } }
+  /reports:
+    get:
+      summary: Lists the reports.
+      responses:
+        '200':
+          description: The reports.
+          content:
+            {
+              application/json:
+                { schema: { type: array, items: { $ref: '#/components/schemas/Report' } } },
+            }
+    delete:
+      summary: Deletes every report.
+      responses: { '204': { description: The reports are gone. } }
+  /reports/{report_id}/archive:
+    post:
+      summary: Archives one report.
+      parameters: [{ name: report_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: The report.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } }
+  /transactions:
+    get:
+      summary: Lists the transactions, a page at a time.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: starting_after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: One page of transactions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+                  has_more: { type: boolean }

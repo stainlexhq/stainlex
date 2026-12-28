@@ -69,6 +69,7 @@ export function createMonitorMethods(
   const envService = new EnvService();
   const historySources: IRunHistoryStoreSources = {
     gcsClient,
+    startDirectory: options.startDirectory,
     s3Client: new LazyAwsSdkS3ObjectClient({
       read: () => envService.resolveMonitorS3Variables(),
     }),
@@ -85,20 +86,21 @@ export function createMonitorMethods(
       ),
     stateStore: new RoutingMonitorStateStore(
       new GcsMonitorStateStore(gcsClient, validatorSource),
-      new JsonFileMonitorStateStore(validatorSource),
+      new JsonFileMonitorStateStore(validatorSource, options.startDirectory),
     ),
     createRunHistoryStore: (history) => new RoutingRunHistoryStore(history, historySources),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
-      new FileRunReportStore(),
+      new FileRunReportStore(options.startDirectory),
     ),
     ...createScriptParts(pipelineParts, envService),
-    fileSource: new NodeMonitorFileSource(),
+    fileSource: new NodeMonitorFileSource(options.startDirectory),
     timer: new GlobalTimer(),
     yamlSourceService,
     specPointerService: pipelineParts.openapiModule.specPointerService,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     generatorVersion: pipelineParts.generatorVersion,
+    startDirectory: options.startDirectory,
     loadApiModel: { load: (source) => loadApiModel(buildService, source) },
     validatorSource,
     ...overrides,

@@ -144,8 +144,9 @@ async function runCli(
 function writeWorkspace(
   files: Readonly<Record<string, string>>,
   state?: IMonitorState,
+  parentDirectory: string = tmpdir(),
 ): IRunWorkspace {
-  const root = mkdtempSync(join(tmpdir(), 'stainlex-monitor-run-'));
+  const root = mkdtempSync(join(parentDirectory, 'stainlex-monitor-run-'));
   directories.push(root);
   const directory = join(root, 'monitors');
   mkdirSync(directory);
@@ -546,9 +547,9 @@ describe('stainlex monitor run (F48, task 941)', () => {
   it('links Edit check by the repository path for a ./-prefixed --dir, and not for a check outside the repository', async () => {
     const target = await startTarget();
     const slack = await startSlack(200);
-    const workspace = writeWorkspace({
-      'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, slackEveryRun),
-    });
+    // In `node_modules`, not the temporary directory: a `./` path cannot reach another Windows drive.
+    const files = { 'ok.monitor.yml': checkText('ok', `${target.origin}/ok`, slackEveryRun) };
+    const workspace = writeWorkspace(files, undefined, join(process.cwd(), 'node_modules'));
     const root = dirname(workspace.directory);
     stubGithubRun(root);
     const dottedDirectory = `./${relative(process.cwd(), workspace.directory).replaceAll('\\', '/')}`;

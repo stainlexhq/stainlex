@@ -1,0 +1,178 @@
+# Hand-written from Speakeasy's extension reference (retrieved 2026-12-24, 2026-12-26):
+#   https://www.speakeasy.com/docs/speakeasy-reference/extensions (group, name-override, ignore,
+#     deprecation-message, usage-example, mcp)
+#   https://www.speakeasy.com/docs/sdks/customize/runtime/pagination (x-speakeasy-pagination)
+openapi: 3.1.0
+info:
+  title: Annotated
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: listUsers
+      x-speakeasy-group: users.admins
+      x-speakeasy-name-override: list
+      x-speakeasy-pagination:
+        type: offsetLimit
+        inputs:
+          - name: page
+            in: parameters
+            type: page
+          - name: limit
+            in: parameters
+            type: limit
+        outputs:
+          results: $.data
+          numPages: $.pages
+      x-speakeasy-deprecation-message: Use /v2/users.
+      x-speakeasy-usage-example: true
+      x-speakeasy-mcp:
+        name: list_users
+        description: Lists the users.
+        scopes: [read]
+        readOnlyHint: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                  pages:
+                    type: integer
+  /events:
+    get:
+      operationId: listEvents
+      x-speakeasy-group: events
+      x-speakeasy-name-override: list
+      x-speakeasy-usage-example: true
+      x-speakeasy-pagination:
+        type: cursor
+        inputs:
+          - name: after
+            in: requestBody
+            type: cursor
+        outputs:
+          results: $.items
+          nextCursor: $.next
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                  next:
+                    type: string
+  /links:
+    get:
+      operationId: listLinks
+      x-speakeasy-group: links
+      x-speakeasy-name-override: list
+      x-speakeasy-pagination:
+        type: url
+        outputs:
+          results: $.links
+          nextUrl: $.next
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                  next:
+                    type: string
+  /deep:
+    get:
+      operationId: listDeep
+      x-speakeasy-group: deep
+      x-speakeasy-name-override: list
+      x-speakeasy-pagination:
+        type: cursor
+        inputs:
+          - name: since
+            in: parameters
+            type: cursor
+        outputs:
+          results: $.data.items
+          nextCursor: $.data.items[-1].created_at
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /internal:
+    get:
+      operationId: internalStatus
+      x-speakeasy-ignore: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /legacy:
+    get:
+      operationId: legacyStatus
+      x-speakeasy-ignore: true
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+  /tools:
+    post:
+      operationId: runTool
+      x-speakeasy-group: tools
+      x-speakeasy-name-override: run
+      x-speakeasy-mcp:
+        disabled: true
+      x-speakeasy-errors:
+        statusCodes: [4XX]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  parameters:
+    Trace:
+      name: trace
+      in: header
+      schema:
+        type: string
+      x-speakeasy-ignore: true
+  schemas:
+    Hidden:
+      type: object
+      x-speakeasy-ignore: true
+    Color:
+      type: string
+      enum: [red, blue]
+      x-speakeasy-enums: [Red, Blue]
+      x-speakeasy-enum-descriptions: [The red one, The blue one]
+      x-speakeasy-name-override: Colour
+      x-speakeasy-entity: Colour

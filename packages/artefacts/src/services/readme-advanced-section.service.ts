@@ -1,6 +1,10 @@
 import type { ReadmeExampleName } from '@stainlex/config';
 import { BrowserState } from '@stainlex/sdk-model';
-import { type ILanguageProfile, ReadmeSectionKind } from '@stainlex/writer-kit';
+import {
+  type ClientConstructionRenderService,
+  type ILanguageProfile,
+  ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import type {
   IReadmeSectionSource,
@@ -26,11 +30,13 @@ const advancedUsageHeading = '## Advanced usage';
 export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
   /**
    * @param readmeSnippetService - builds the code, client construction and calls the sections hold.
+   * @param clientConstructionRenderService - writes the client's construction.
    * @param languageProfile - lists the written resources and names their base classes, for the
    *   tree-shaking section.
    */
   constructor(
     private readonly readmeSnippetService: ReadmeSnippetService,
+    private readonly clientConstructionRenderService: ClientConstructionRenderService,
     private readonly languageProfile: ILanguageProfile,
   ) {}
 
@@ -206,7 +212,7 @@ export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
       '### Logging',
       `The client logs at \`warn\` by default. Set the \`logLevel\` option, or the \`${model.client.environmentVariablePrefix}_LOG\` environment variable, to \`debug\`, \`info\`, \`warn\`, \`error\` or \`off\`. Credentials are written as \`***\`.`,
       this.readmeSnippetService.fence([
-        this.readmeSnippetService.buildClientConstruction(model, [
+        this.clientConstructionRenderService.build(model, [
           {
             name: 'logLevel',
             valueSource: "'debug'",
@@ -261,7 +267,7 @@ export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
       lines.push(
         'The client throws when it is constructed in a browser-like environment, because every user of the page could read the credentials it sends. If you accept that risk, opt in:',
         this.readmeSnippetService.fence([
-          this.readmeSnippetService.buildClientConstruction(model, [
+          this.clientConstructionRenderService.build(model, [
             { name: 'dangerouslyAllowBrowser', valueSource: 'true', comment: null },
           ]),
         ]),

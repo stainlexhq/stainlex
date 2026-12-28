@@ -1,4 +1,5 @@
 import {
+  type IMethodCliConfig,
   type IMethodConfig,
   type KeyPathService,
   nodeTargetSynonyms,
@@ -6,8 +7,10 @@ import {
 } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnosticLocation } from '@stainlex/diagnostics';
 
+import { cliOutputFormatByName } from '../constants/cli-output-format.constant.js';
 import { documentationKeys, variantOnlyKeys } from '../constants/variant-only-keys.constant.js';
 import type { IKeyFinding } from '../interfaces/i-key-finding.js';
+import type { IMethodCliModel } from '../interfaces/i-method-cli-model.js';
 import type { IMethodModel } from '../interfaces/i-method-model.js';
 import type { IResourceScope } from '../interfaces/i-resource-scope.js';
 import type { ISdkModelBuildContext } from '../interfaces/i-sdk-model-build-context.js';
@@ -60,7 +63,7 @@ export class MethodConfigReadService {
    * @param location - where the method is configured.
    * @param context - the build context.
    * @returns the method's excluded targets, deprecation, whether it is documented, why its
-   *   tests are skipped, and its `docs.response_property`.
+   *   tests are skipped, its `docs.response_property` and its `cli` block.
    */
   readAttributes(
     scope: IResourceScope,
@@ -75,6 +78,7 @@ export class MethodConfigReadService {
     | 'skipTestReason'
     | 'pythonSkipTestReason'
     | 'docsResponseProperty'
+    | 'cli'
   > {
     return {
       excludedTargets: this.targetAttributeService.resolveExcludedTargets(
@@ -91,6 +95,21 @@ export class MethodConfigReadService {
         pythonLanguage,
       ]),
       docsResponseProperty: this.resolveDocsResponseProperty(declaration.docs?.response_property),
+      cli: this.resolveCli(declaration.cli ?? {}),
+    };
+  }
+
+  /**
+   * Reads a method's `cli` block (F30, M8 task 707): `enabled` defaults to `true` ([SCH], cli.md);
+   * `filter` and `format` stay absent unless set.
+   *
+   * @param cli - the block, `{}` when absent.
+   */
+  private resolveCli(cli: IMethodCliConfig): IMethodCliModel {
+    return {
+      isEnabled: cli.enabled ?? true,
+      ...(cli.filter === undefined ? {} : { filter: cli.filter }),
+      ...(cli.format === undefined ? {} : { format: cliOutputFormatByName[cli.format] }),
     };
   }
 

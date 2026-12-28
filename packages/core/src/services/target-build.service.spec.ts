@@ -98,7 +98,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   }
 
   it('lint and build report the same Unsupported/NotYetWritten for a cookie-parameter method, located at its operation', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         text,
         '      create: post /accounts\n',
@@ -150,7 +150,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('reports a Test/ValueOmitted Warning at lint for a body no value satisfies, from one inspection, and blocks no target (D4)', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         text,
         '      create: post /accounts\n',
@@ -199,7 +199,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('reports an Unsupported/ConstantNotEmitted Note per constants.package value a target does not emit, at its config key, and blocks no target', async () => {
-    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+    const request = prepareFixture('stainlex.yml', (text) => addPackageConstant(text));
     vi.spyOn(TypeScriptWriter.prototype, 'inspect').mockReturnValue({
       shapes: [],
       warnings: [],
@@ -219,7 +219,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('raises no Unsupported/ConstantNotEmitted Note for the TypeScript target, which emits every constants.package value', async () => {
-    const request = prepareFixture('stainless.yml', (text) => addPackageConstant(text));
+    const request = prepareFixture('stainlex.yml', (text) => addPackageConstant(text));
 
     const { diagnostics } = await core.lint(request);
 
@@ -227,7 +227,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('an unknown README example param is ReadmeExample/UnknownProperty at lint', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, 'params: { name: Jane }', 'params: { name: Jane, nick: J }'),
     );
 
@@ -247,7 +247,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('asks only generated targets: a skipped typescript raises no Unsupported/NotYetWritten', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         replaceOnce(
           text,
@@ -283,7 +283,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('locates a shape only the config makes at the key that makes it (m2)', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(text, '  accounts:\n', '  accounts:\n    custom: true\n'),
     );
 
@@ -322,7 +322,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('with tests skipped, runs lint only, starts no mock server and raises Build/TestsSkipped', async () => {
     const request = {
-      ...prepareFixture('stainless.yml', (text) => text),
+      ...prepareFixture('stainlex.yml', (text) => text),
       isTestStepSkipped: true,
     };
     fakeChecks([TargetCheckStep.lint]);
@@ -343,7 +343,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('writes api.md beside the SDK, listing the config methods it was built from (F34)', async () => {
     const request = {
-      ...prepareFixture('stainless.yml', (text) => text),
+      ...prepareFixture('stainlex.yml', (text) => text),
       isTestStepSkipped: true,
     };
     fakeChecks([TargetCheckStep.lint]);
@@ -359,7 +359,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('with tests skipped, still fails the build when lint fails, and raises no Build/TestsSkipped', async () => {
     const request = {
-      ...prepareFixture('stainless.yml', (text) => text),
+      ...prepareFixture('stainlex.yml', (text) => text),
       isTestStepSkipped: true,
     };
     fakeChecks([]);
@@ -376,7 +376,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('with tests skipped, raises no Build/TestsSkipped when the target cannot be committed', async () => {
     const request = {
-      ...prepareFixture('stainless.yml', (text) => text),
+      ...prepareFixture('stainlex.yml', (text) => text),
       isTestStepSkipped: true,
     };
     fakeChecks([TargetCheckStep.lint]);
@@ -392,7 +392,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('without the flag, runs lint then test against the mock server and raises no Build/TestsSkipped', async () => {
-    const request = prepareFixture('stainless.yml', (text) => text);
+    const request = prepareFixture('stainlex.yml', (text) => text);
     fakeChecks([TargetCheckStep.lint, TargetCheckStep.test]);
 
     const outcome = await core.build(request);
@@ -404,7 +404,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('writes CONTRIBUTING.md, SECURITY.md and CODEOWNERS beside the SDK when the config asks for them', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         text,
         'organization:',
@@ -422,7 +422,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   });
 
   it('node_migration writes MIGRATION.md beside the SDK, and the three keys raise no Config/NotYetHonoured (M2c task 106)', async () => {
-    const request = prepareFixture('stainless.yml', (text) =>
+    const request = prepareFixture('stainlex.yml', (text) =>
       replaceOnce(
         text,
         'typescript: { package_name: acme }',
@@ -441,7 +441,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
   it('settings.license and settings.file_header reach the written SDK: LICENSE, the header on source files, none elsewhere (F34 acceptance 3)', async () => {
     const request = {
       ...prepareFixture(
-        'stainless.yml',
+        'stainlex.yml',
         (text) => `${text}\nsettings:\n  license: MIT\n  file_header: Copyright Acme.\n`,
       ),
       isTestStepSkipped: true,
@@ -466,7 +466,7 @@ describe('TargetBuildService through createStainlexCore (design §3C)', () => {
 
   it('the F35 test keys reach the written SDK: a skipped method, the spec bundled whatever upload_spec says, and the mock substitution noted (M2c task 121)', async () => {
     const request = {
-      ...prepareFixture('stainless.yml', (text) =>
+      ...prepareFixture('stainlex.yml', (text) =>
         replaceOnce(
           replaceOnce(
             text,
@@ -675,7 +675,7 @@ describe('TargetBuildService: README blocks type-check against the built SDK (F3
   beforeAll(async () => {
     cpSync(fixtureDirectory, directory, { recursive: true });
     writeFileSync(join(directory, 'openapi.yml'), cardsSpec);
-    writeFileSync(join(directory, 'stainless.yml'), cardsConfig);
+    writeFileSync(join(directory, 'stainlex.yml'), cardsConfig);
     vi.spyOn(CheckCommandRunnerService.prototype, 'run').mockResolvedValue(true);
     outcome = await core.build({ ...createAcmeBuildRequest(directory), isTestStepSkipped: true });
     vi.restoreAllMocks();

@@ -99,3 +99,37 @@ export const surfaceReaderUvVersion = '0.10.2';
  */
 export const pinnedSurfaceReaderSetupGoActionReference =
   'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0';
+
+/**
+ * `actions/upload-artifact`, pinned by the commit of tag `v7.0.2`, read from the action's repository on 2026-12-26 (M9
+ * task 757): what hands a release asset from the job that builds it to the job that may write to the release.
+ */
+export const pinnedUploadArtifactActionReference =
+  'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2';
+
+/** `actions/download-artifact`, pinned as {@link pinnedUploadArtifactActionReference} is, tag `v8.0.2`. */
+export const pinnedDownloadArtifactActionReference =
+  'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2';
+
+/**
+ * `docker/login-action`, pinned by the commit of tag `v4.8.0`, read from the action's repository on 2026-12-26 (M9 task
+ * 758), as the two below are: what the workflow of an MCP server's Docker image uses. The versions are stainlex's own
+ * choice.
+ */
+export const pinnedDockerLoginActionReference =
+  'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0';
+
+/** `docker/setup-buildx-action`, pinned as {@link pinnedDockerLoginActionReference} is, tag `v4.4.1`. */
+export const pinnedSetupBuildxActionReference =
+  'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1';
+
+/** `docker/build-push-action`, pinned as {@link pinnedDockerLoginActionReference} is, tag `v7.4.0`. */
+export const pinnedDockerBuildPushActionReference =
+  'docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0';
+
+/**
+ * `goreleaser/goreleaser-action`, pinned by the commit of tag `v7.2.3`, read from the action's repository on 2026-12-26
+ * (M10 task 821): what a generated CLI's workflows run GoReleaser with. The version is stainlex's own choice.
+ */
+export const pinnedGoreleaserActionReference =
+  'goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3';

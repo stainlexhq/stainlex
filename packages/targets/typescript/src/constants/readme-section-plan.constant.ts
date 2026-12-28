@@ -6,6 +6,7 @@ import { ReadmeSectionKind } from '@stainlex/writer-kit';
  */
 export const readmeSectionPlan: readonly ReadmeSectionKind[] = [
   ReadmeSectionKind.introduction,
+  ReadmeSectionKind.mcpServer,
   ReadmeSectionKind.installation,
   ReadmeSectionKind.usage,
   ReadmeSectionKind.streaming,

@@ -46,10 +46,14 @@ export class ReleaseCommandService {
   ): void {
     program
       .command('release')
-      .description('Show the release state of this repository.')
-      .command('status')
+      .summary('Show the release state of this repository.')
       .description(
-        'Print the next version, the changelog preview and the maturity-ladder position.',
+        'The group for release commands. It has one subcommand, `status`, which reports the release state of the repository you run it in. Running it alone prints its help.',
+      )
+      .command('status')
+      .summary('Print the next version, the changelog preview and the maturity-ladder position.')
+      .description(
+        'Prints the next version, a changelog preview and the maturity-ladder position of the repository you run it in. It works offline. Use it before you cut a release.',
       )
       .action(async (_options, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();

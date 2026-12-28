@@ -64,7 +64,7 @@ export function renderClassDocstring(description: string | null): readonly strin
   if (description === null || description.trim() === '') {
     return [];
   }
-  const blocks = normaliseNewlines(description)
+  const blocks = normaliseText(description)
     .split(/\n[ \t]*\n/)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== '')
@@ -146,7 +146,7 @@ function toSingleLine(first: IPythonDocstringBlock, restCount: number): string |
  * @returns the blocks, each with its laid-out lines.
  */
 export function readFieldBlocks(description: string): readonly IPythonDocstringBlock[] {
-  const lines = normaliseNewlines(description).split('\n');
+  const lines = normaliseText(description).split('\n');
   const read: IPythonDocstringBlock[] = [];
   let open: IPythonDocstringBlock | null = null;
   for (let index = 0; index < lines.length; index += 1) {
@@ -264,9 +264,12 @@ function wrapWords(text: string, width: number): readonly string[] {
   return [...lines, line.join(' ')];
 }
 
-/** The description with `\r\n` and `\r` read as `\n`. */
-function normaliseNewlines(description: string): string {
-  return description.replace(/\r\n?/g, '\n');
+/**
+ * The description with `\r\n` and `\r` read as `\n`, and a NUL, which no Python source can hold, as
+ * U+FFFD, the character CommonMark reads it as (spec 0.31.2, §2.3).
+ */
+function normaliseText(description: string): string {
+  return description.replace(/\r\n?/g, '\n').replaceAll('\0', '\uFFFD');
 }
 
 /**

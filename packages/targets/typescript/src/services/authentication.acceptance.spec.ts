@@ -20,7 +20,7 @@ import {
 import { compileStrictly } from '../test-support/typescript-compile.spec-support.js';
 import { requireShape } from './unwritable-shape.spec-support.js';
 
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const { yamlSourceService } = createSourcePositionsModule();
 const configModule = createConfigModule(yamlSourceService);
 const openapiModule = createOpenapiModule(yamlSourceService, new NodeRemoteDocumentFetcher(null));
@@ -646,7 +646,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
     const lines = await sendLogged(files, { sessionToken: 's3ssion', logLevel: 'debug' });
 
     expect(contentOf(files, 'src/client.ts')).toContain(
-      "#redactedLogNames: readonly string[] = ['better-auth.session_token'];",
+      "#redactedLogNames: RedactedLogNames = { headers: ['better-auth.session_token'], queries: [] };",
     );
     expect(stubServer.receivedHeaders[0]?.['better-auth.session_token']).toBe('s3ssion');
     expect(lines.join(' ')).toContain("'better-auth.session_token': '***'");
@@ -736,7 +736,7 @@ describe('authentication in TypeScript (F11, F10)', () => {
 
     expect(stubServer.received[0]?.url).toBe('/probe?api_key=q5ecret');
     expect(contentOf(files, 'src/client.ts')).toContain(
-      "#redactedLogNames: readonly string[] = ['api_key'];",
+      "#redactedLogNames: RedactedLogNames = { headers: [], queries: ['api_key'] };",
     );
     expect(lines.join(' ')).toContain('/probe?api_key=***');
     expect(lines.join(' ')).not.toContain('q5ecret');

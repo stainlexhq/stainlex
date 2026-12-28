@@ -12,6 +12,7 @@ import { parse } from 'yaml';
 import { loadAcmeFixture } from '../../../artefacts/src/services/acme-fixture.spec-support.js';
 import { ReleaseDoctorEnvironmentConflictException } from '../exceptions/release-doctor-environment-conflict.exception.js';
 import type { IRegistryPublisher } from '../ports/registry-publisher.port.js';
+import { DockerRegistryPublisher } from './docker.registry-publisher.js';
 import { NpmRegistryPublisher } from './npm.registry-publisher.js';
 import { PypiRegistryPublisher } from './pypi.registry-publisher.js';
 import { ReleaseDoctorService } from './release-doctor.service.js';
@@ -41,8 +42,20 @@ function buildPublishingModel(
   return {
     ...acmeModel,
     targetPackages: [
-      { target: 'typescript', packageName: 'acme', registries: npm },
-      { target: 'python', packageName: 'acme', registries: pypi },
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries: npm,
+      },
+      {
+        target: 'python',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries: pypi,
+      },
     ],
   };
 }
@@ -83,6 +96,58 @@ describe('ReleaseDoctorService (F39, task 582)', () => {
   it('writes nothing when no registry is published to: publish off, a skipped target, publish_packages: false', () => {
     expect(listDoctorFiles(buildModel(null, null))).toEqual([]);
     expect(listDoctorFiles(buildModel(null, null), [])).toEqual([]);
+  });
+
+  describe('the Docker image of an MCP server (M9 task 758)', () => {
+    /** The model with a Docker image, whose login the workflow reads from a variable and a secret. */
+    const withImage = (model: ISdkModel, releaseEnvironment: string | null = null): ISdkModel => ({
+      ...model,
+      typescriptTarget: {
+        target: 'typescript',
+        packageName: 'acme',
+        mcpServer: {
+          packageName: 'acme-mcp',
+          isCodeToolEnabled: true,
+          isDocsToolEnabled: true,
+          isCloudflareWorkerGenerated: false,
+          instructions: null,
+          oauthResourceMetadata: null,
+          oauthAuthorizationFlow: null,
+          codePermissions: {
+            isHttpGetAllowed: null,
+            allowedMethodPatterns: null,
+            blockedMethodPatterns: [],
+          },
+          docker: { imageName: 'acme/mcp', registry: 'docker.io', releaseEnvironment },
+        },
+      },
+    });
+    const publishers = [npmPublisher, new DockerRegistryPublisher()];
+
+    it('checks the variable and the secret, each from where the workflow reads it', () => {
+      const model = withImage(buildModel(RegistryAuthMethod.token, null));
+      const [workflow, script] = listDoctorFiles(model, publishers);
+
+      expect(workflow?.content).toContain(`        env:
+          DOCKERHUB_TOKEN: \${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_USERNAME: \${{ vars.DOCKERHUB_USERNAME }}
+          NPM_TOKEN: \${{ secrets.NPM_TOKEN }}
+`);
+      expect(script?.content).toContain('The DOCKERHUB_TOKEN secret has not been set.');
+      expect(script?.content).toContain(
+        "The DOCKERHUB_USERNAME variable has not been set. Set it in this repository's variables or your organization's variables.",
+      );
+    });
+
+    it('has a doctor also when npm needs no token, or is off', () => {
+      for (const npm of [RegistryAuthMethod.oidc, null]) {
+        const [workflow] = listDoctorFiles(withImage(buildModel(npm, null), 'release'), publishers);
+
+        expect(workflow?.content).toContain('environment: "release"');
+        expect(workflow?.content).toContain('vars.DOCKERHUB_USERNAME');
+      }
+      expect(listDoctorFiles(buildModel(null, null), publishers)).toEqual([]);
+    });
   });
 
   it('a target whose own publishers write nothing gets no doctor, whatever another target publishes', () => {

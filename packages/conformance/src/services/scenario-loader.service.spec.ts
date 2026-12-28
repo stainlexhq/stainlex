@@ -204,7 +204,7 @@ describe('ScenarioLoaderService', () => {
     const error = await loadRefusedCase('run-with-response');
 
     expect(error.message).toBe(
-      `${loaderPath}/run-with-response/client/a.yml:11:27: /expect/outcomes/0/runs/1/response is only for a withResponse call`,
+      `${loaderPath}/run-with-response/client/a.yml:11:27: /expect/outcomes/0/runs/1/response is only for a withResponse or mcpHttpRequest call`,
     );
   });
 
@@ -263,7 +263,12 @@ describe('ScenarioLoaderService', () => {
     ['gap-out-of-bounds', 6, 68, '/expect/gaps/0/to 1 is not below the 1 expected requests'],
     ['runs-count-mismatch', 6, 36, '/expect/outcomes/0 needs 3 runs for a concurrent call'],
     ['runs-on-await', 6, 38, '/expect/outcomes/0/runs is only for a concurrent call'],
-    ['response-on-await', 6, 38, '/expect/outcomes/0/response is only for a withResponse call'],
+    [
+      'response-on-await',
+      6,
+      38,
+      '/expect/outcomes/0/response is only for a withResponse or mcpHttpRequest call',
+    ],
     ['upper-case-header', 6, 58, '/expect/requests/0/headers/X-Id must be lower case'],
     [
       'invalid-pattern',
@@ -608,7 +613,7 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
     });
   });
 
-  it('the shipped browser-only scenarios are notApplicable for python and go, and pass the audit', async () => {
+  it('the shipped browser-only scenarios are notApplicable for python, go and the cli, and pass the audit', async () => {
     const loaded = await scenarioLoaderService.loadAll(
       shippedScenariosRoot,
       shippedFixturesRoot,
@@ -636,6 +641,12 @@ describe('ScenarioLoaderService unselectable target entries (M5 task 401, fix ro
           kind: TargetExceptionKind.notApplicable,
           owner: 'F21',
           reason: 'browser-only',
+        },
+        {
+          target: 'cli',
+          kind: TargetExceptionKind.notApplicable,
+          owner: 'F21',
+          reason: expect.stringContaining('a command-line tool never runs in a browser') as string,
         },
       ]);
     }

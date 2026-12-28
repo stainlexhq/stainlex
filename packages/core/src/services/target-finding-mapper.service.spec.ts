@@ -128,7 +128,7 @@ describe('TargetFindingMapperService', () => {
           kind: UnwritableShapeKind.notYetWritten,
           specPointer: null,
           configKeyPath: null,
-          owner: 'phase 3, re-check on new evidence',
+          owner: 'phase 4, re-check on new evidence',
           description: 'method pets.retrieve: parameter petId: positional',
         },
         {
@@ -165,7 +165,7 @@ describe('TargetFindingMapperService', () => {
         message:
           'The typescript target cannot write method pets.retrieve: parameter petId: positional yet, so typescript is not built.',
         detail:
-          'Owner: phase 3, re-check on new evidence. Reason: method pets.retrieve: parameter petId: positional.',
+          'Owner: phase 4, re-check on new evidence. Reason: method pets.retrieve: parameter petId: positional.',
       },
     ]);
   });

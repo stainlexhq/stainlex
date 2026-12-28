@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import type { ISdkModel } from '@stainlex/sdk-model';
 import {
@@ -9,7 +9,7 @@ import {
   type IConformancePrepareCommand,
   type IOutputFile,
   type IToolCommand,
-  type IToolEnvironmentVariable,
+  goCacheMissPattern,
   singleConformanceRunVariants,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -19,16 +19,14 @@ import {
   goConformanceBuildVariants,
   goDriverBinaryName,
   goDriverModulePath,
-  goEnvironmentFilePath,
   goFixtureModulePathPrefix,
-  goCacheMissPattern,
-  goOfflineProxy,
+  goOfflineVariables,
   goPackageEnvironment,
   goSdkDirectoryName,
 } from '../constants/go-conformance-driver.constant.js';
 import { goTarget, runtimeModulePath } from '../constants/go-target.constant.js';
 import type { IGoConformanceDriverParts } from '../interfaces/i-go-conformance-driver-parts.js';
-import type { IGoEnvironmentFile } from '../interfaces/i-go-environment-file.js';
+import { resolveGoSeedEnvironment } from './go-seed-environment.function.js';
 
 /** This package's `conformance/` folder, which holds the driver templates, from `src/services/` or `dist/services/`. */
 const templateDirectory = fileURLToPath(new URL('../../conformance/', import.meta.url));
@@ -104,7 +102,7 @@ export class GoConformanceDriver implements IConformanceDriver {
    * {@inheritDoc IConformanceDriver.prepareCommands}
    *
    * @remarks
-   * One command, `go -C conformance build -o ../build/driver[.exe] .`, run in the fixture root: in a
+   * One command, `go -C conformance build -trimpath -o ../build/driver[.exe] .`, run in the fixture root: in a
    * source checkout (the repository root holds `.cache/`) against the seeded module proxy; outside one,
    * from the installed package, on the user's own Go environment with `goPackageEnvironment`, online on
    * first use (M18 task 1355, design 3 §9.5). Under `--offline` outside a checkout, Go may use only its
@@ -120,16 +118,25 @@ export class GoConformanceDriver implements IConformanceDriver {
     _resolveInstalledPath?: (specifier: string) => string,
     isOffline = false,
   ): readonly IConformancePrepareCommand[] {
-    const isSourceCheckout = this.isSourceCheckout();
+    const seedEnvironment = resolveGoSeedEnvironment(this.repositoryDirectory);
+    const isSourceCheckout = seedEnvironment !== null;
     const env = [
-      ...(isSourceCheckout ? this.resolveGoEnvironment() : goPackageEnvironment),
-      ...(!isSourceCheckout && isOffline ? [goOfflineProxy] : []),
+      ...(seedEnvironment ?? goPackageEnvironment),
+      ...(!isSourceCheckout && isOffline ? goOfflineVariables : []),
       { name: 'GOTOOLCHAIN', value: this.goToolchain },
     ];
     const build: IConformancePrepareCommand = {
       command: 'go',
       toolchain: ToolchainKind.go,
-      args: ['-C', 'conformance', 'build', '-o', `../build/${goDriverBinaryName}`, '.'],
+      args: [
+        '-C',
+        'conformance',
+        'build',
+        '-trimpath',
+        '-o',
+        `../build/${goDriverBinaryName}`,
+        '.',
+      ],
       env,
     };
     if (isSourceCheckout || !isOffline) {
@@ -143,48 +150,6 @@ export class GoConformanceDriver implements IConformanceDriver {
       cacheMissPattern: goCacheMissPattern,
     };
     return [probe, build];
-  }
-
-  /**
-   * Whether the driver runs in a stainlex source checkout with the module cache it builds from: the
-   * seed file and its `GOMODCACHE`. The installed package carries neither (ruling on task 1355, Q4); a
-   * checkout missing one builds the way the package does (fix round 1).
-   */
-  private isSourceCheckout(): boolean {
-    const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
-    if (!existsSync(environmentFile)) {
-      return false;
-    }
-    const { repositoryPaths } = JSON.parse(
-      readFileSync(environmentFile, 'utf8'),
-    ) as IGoEnvironmentFile;
-    return existsSync(join(this.repositoryDirectory, repositoryPaths.GOMODCACHE));
-  }
-
-  /**
-   * Reads the offline variables from the file the Go seed reads too (`tools/seeds/go-environment.json`),
-   * so the two cannot drift.
-   *
-   * @returns `GOMODCACHE`, resolved against the repository root, `GOPROXY`, the `file://` URL of the
-   *   proxy inside it (relative to `GOMODCACHE`), then the fixed values, in the file's order.
-   */
-  private resolveGoEnvironment(): IToolEnvironmentVariable[] {
-    const environmentFile = join(this.repositoryDirectory, goEnvironmentFilePath);
-    const { repositoryPaths, moduleCacheFileUrls, values } = JSON.parse(
-      readFileSync(environmentFile, 'utf8'),
-    ) as IGoEnvironmentFile;
-    const moduleCache = join(this.repositoryDirectory, repositoryPaths.GOMODCACHE);
-    return [
-      ...Object.entries(repositoryPaths).map(([name, path]) => ({
-        name,
-        value: join(this.repositoryDirectory, path),
-      })),
-      ...Object.entries(moduleCacheFileUrls).map(([name, path]) => ({
-        name,
-        value: pathToFileURL(join(moduleCache, path)).href,
-      })),
-      ...Object.entries(values).map(([name, value]) => ({ name, value })),
-    ];
   }
 
   /** {@inheritDoc IConformanceDriver.files} */

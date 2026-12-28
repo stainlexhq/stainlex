@@ -8,7 +8,7 @@ depends_on: [F1, F7, F8, F16]
 stainless_keys: [query_settings, query_settings.nested_format, query_settings.array_format, multipart_settings, multipart_settings.array_format, x-stainless-empty-object, x-stainless-useDefault]
 open_in_later_phase:
   - criterion: Path, header and cookie parameters (`pathParameterType`, `contentSerialisedParameter`, `headerParameterType`) and the `+json` request media type, still refused
-    owner: phase 3
+    owner: phase 4
     reason: re-check on new evidence (the M5c task 490 note, 2026-11-10; the M4 task 308 note on F19 names M5a and M5b as the owners of its style and explode item, so it has no entry)
 ---
 
@@ -315,3 +315,5 @@ TypeScript now vendors qs as `internal/qs` for an SDK with a non-primitive query
   `DefaultEncoder` it is, where the pin used `@ts-expect-error`. Corners that differ only on invalid input:
   `assign_single_source` returns a non-object target as it came, and a cycle check or `merge` key is read without
   throwing for a symbol or a primitive. The pin's `tests/qs/*` are not written into the SDK (they need `iconv-lite`).
+
+**Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.

@@ -166,7 +166,10 @@ export class V1StructService {
       this.goSourceRenderer.renderStruct({
         name: typeName,
         description: struct.description,
-        fields: ordered.map((field) => this.toParamsField(field, struct, context)),
+        fields: [
+          ...ordered.map((field) => this.toParamsField(field, struct, context)),
+          ...struct.embeddedTypeNames.map((embedded) => this.toField(embedded, '', null, null)),
+        ],
       }),
       ...(struct.isBesideRawBody ? [toV1MultipartMethodLines(typeName).join('\n')] : []),
       ...(encoding === GoParamsEncoding.headers ? [] : [encoder]),
@@ -363,7 +366,7 @@ export class V1StructService {
   ): IGoStructFieldDeclaration {
     const { enumOwnerName } = struct;
     const { type, wireName, description, deprecation } = field;
-    const name = this.toSnakeName(field);
+    const name = 'name' in field ? field.name : field.wireName;
     const goType = this.requireType(
       this.v1TypeService.toParamsFieldType(type, enumOwnerName, name, context),
       `params field ${enumOwnerName}.${wireName}`,
@@ -376,11 +379,6 @@ export class V1StructService {
       toGoStructTag(tag),
       joinGoDoc([description], deprecation),
     );
-  }
-
-  /** A field's snake_case name: a body field's own name, a property's wire name. */
-  private toSnakeName(field: IParameterModel | IPropertyModel): string {
-    return 'name' in field ? field.name : field.wireName;
   }
 
   /** One struct field for the renderer. */

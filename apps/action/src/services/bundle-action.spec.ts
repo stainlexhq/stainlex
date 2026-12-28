@@ -41,6 +41,7 @@ describe('bundle-action', () => {
       'tree/packages/conformance/scenarios',
       'tree/packages/conformance/fixtures',
       'tree/packages/surface/readers/read_surface.py',
+      'tree/packages/targets/docs/runtime',
       'tree/packages/targets/go/runtime',
       'tree/packages/targets/go/conformance/main.go',
       'tree/packages/targets/python/runtime',

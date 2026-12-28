@@ -1,0 +1,24 @@
+# The CLI flag fixture (M10 task 807): each kind of parameter a request flag is written for, and each the
+# CLI leaves out. No SDK is compiled from it: some of its shapes are ones the Go SDK refuses.
+organization: { name: acme }
+environments:
+  production: https://api.acme.example
+client_settings:
+  default_headers: { X-Client-Version: '1' }
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+custom_casings:
+  open_api: { snake: openapi }
+resources:
+  orders:
+    models: { label: Label, status: Status, document: Document }
+    methods:
+      create: post /stores/{store_id}/orders
+      replace: put /orders
+      import: post /orders/import
+      upload: post /orders/upload
+      update: patch /orders/{id}
+      events: { endpoint: post /orders/events, streaming: { param_discriminator: stream } }
+targets:
+  go: { package_name: acme, production_repo: acme/acme-go }
+  cli: {}

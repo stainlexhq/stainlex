@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IImportSummary } from './i-import-summary.js';
 import type { IMigrationClassification } from './i-migration-classification.js';
 import type { IManualExportItem } from './i-manual-export-item.js';
 import type { IMigrationInputs } from './i-migration-inputs.js';
@@ -22,4 +23,11 @@ export interface IMigrationReportRequest {
    * without `--check-export`.
    */
   manualExportItems?: readonly IManualExportItem[];
+  /**
+   * Whether the run could not read all it had to report on, which fails the report whatever its
+   * findings are.
+   */
+  isIncomplete: boolean;
+  /** The import planned or applied, or `null` when there is no source. */
+  importSummary: IImportSummary | null;
 }

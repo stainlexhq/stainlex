@@ -1,3 +1,5 @@
+import { mcpServerPackageDirectory } from '@stainlex/sdk-model';
+
 /**
  * The files release-please bumps for a `release-type`, with no `extra-files` entry, as the pinned
  * strategies list them (task 597-Q; `src/strategies/python.ts` and `node.ts` at `ea20bc26`, cited
@@ -12,6 +14,18 @@ export const nodeSamplesManifestPath = 'samples/package.json';
 
 /** The manifest whose `version` `Node` sets (`strategies/node.ts:67-74@ea20bc26`). */
 export const nodePackageManifestPath = 'package.json';
+
+/**
+ * The files that carry the version of the MCP server beside a TypeScript SDK: its `package.json` and its MCPB manifest.
+ * They move with the SDK's (M9 task 757), also when `extra-files` does not list them, since the server is published with
+ * the SDK and depends on exactly its version. Stainlex's own: release-please needs the entries.
+ */
+export const mcpServerVersionPaths: readonly string[] = ['package.json', 'manifest.json'].map(
+  (name) => `${mcpServerPackageDirectory}/${name}`,
+);
+
+/** The server's entry for the MCP Registry, which holds the version twice: its own and its npm package's (M9 task 774). */
+export const mcpServerRegistryPath = `${mcpServerPackageDirectory}/server.json`;
 
 /** `Python`'s `setup.cfg` and `setup.py` (`strategies/python.ts:68-82@ea20bc26`). */
 export const pythonSetupPaths: readonly string[] = ['setup.cfg', 'setup.py'];

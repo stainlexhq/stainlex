@@ -26,3 +26,4 @@ export { DiagnosticCollector } from './services/diagnostic-collector.service.js'
 export { DiagnosticJsonService } from './services/diagnostic-json.service.js';
 export { DiagnosticSuppressionService } from './services/diagnostic-suppression.service.js';
 export { FailOnPolicyService } from './services/fail-on-policy.service.js';
+export { stripUrlCredentials } from './services/strip-url-credentials.function.js';

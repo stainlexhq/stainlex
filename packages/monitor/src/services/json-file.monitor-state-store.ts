@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
@@ -21,8 +22,14 @@ import {
  * file system's error, as it threw before M16, so the CLI and the daemon behave as they did.
  */
 export class JsonFileMonitorStateStore implements IMonitorStateStore {
-  /** @param validators - gives the state's validator. */
-  constructor(private readonly validators: ISchemaValidatorSource) {}
+  /**
+   * @param validators - gives the state's validator.
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
+   */
+  constructor(
+    private readonly validators: ISchemaValidatorSource,
+    private readonly startDirectory = '.',
+  ) {}
 
   /**
    * Reads the state.
@@ -34,7 +41,7 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
   async read(path: string): Promise<IMonitorStateRead> {
     let text: string;
     try {
-      text = await readFile(path, 'utf8');
+      text = await readFile(resolve(this.startDirectory, path), 'utf8');
     } catch (error) {
       const isMissing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
       const reason = error instanceof Error ? error.message : 'it cannot be read';
@@ -56,7 +63,7 @@ export class JsonFileMonitorStateStore implements IMonitorStateStore {
     state: IMonitorState,
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    await writeFileAtomically(path, [toMonitorStateText(state)]);
+    await writeFileAtomically(resolve(this.startDirectory, path), [toMonitorStateText(state)]);
     return { isWritten: true, problem: null, isConflict: false };
   }
 }

@@ -1,3 +1,5 @@
+import type { IImportSummary } from '@stainlex/migrate';
+
 import type { IBuildOutcome } from './i-build-outcome.js';
 
 /**
@@ -13,8 +15,15 @@ export interface IInitOutcome extends IBuildOutcome {
   /** The workspace file written, relative to the start directory, or `null` when none was. */
   workspaceFilePath: string | null;
   /**
-   * The changed lines between the existing config and the one written beside it, `-` for a line only
-   * in the existing config and `+` for one only in the new; `null` when `init` wrote the first config.
+   * The config the project already had, relative and POSIX, when there was nothing to set up: `init`
+   * then changed no file (R40). `null` when `init` did something.
    */
-  diff: string | null;
+  existingConfigPath: string | null;
+  /**
+   * The configs every later command has to name with `--config`, relative and POSIX, because discovery
+   * from the start directory finds none by itself; empty when it finds the config.
+   */
+  unnamedConfigPaths: readonly string[];
+  /** What the import did, or `null` when no source was found and the config was guessed from the spec. */
+  import: IImportSummary | null;
 }

@@ -1,3 +1,11 @@
+import type { IMcpServerModel } from '@stainlex/sdk-model';
+
+/**
+ * The code tool's optional Deno. Its build script only copies the program into place, and the server finds
+ * the program without it (`deno-path.ts`).
+ */
+const denoPackageName = 'deno';
+
 /**
  * The packages among a generated SDK's dev dependencies (`sdkDevDependencies`) whose install-time
  * build scripts the SDK declines (OD-73).
@@ -22,3 +30,30 @@ export const sdkPnpmWorkspace = `# pnpm settings for this SDK. pnpm 11 reads the
 allowBuilds:
 ${sdkDeclinedBuildScriptPackages.map((name) => `  '${name}': false`).join('\n')}
 `;
+
+/**
+ * The text of a pnpm SDK's `pnpm-workspace.yaml` when it has packages beside it (the MCP server): the
+ * same settings, and the SDK and `packages/*` as the workspace's members, so one install at the root
+ * installs the server's dependencies too and its `link:../..` resolves (M9 task 753).
+ *
+ * @param declinedPackages - the packages of the server whose build scripts are declined too.
+ */
+function buildPnpmWorkspaceWithPackages(declinedPackages: readonly string[]): string {
+  return `${sdkPnpmWorkspace}${declinedPackages.map((name) => `  '${name}': false\n`).join('')}packages:
+  - '.'
+  - 'packages/*'
+`;
+}
+
+/**
+ * Chooses the text of `pnpm-workspace.yaml`.
+ *
+ * @param mcpServer - the MCP server beside the SDK, or `null` for an SDK alone.
+ * @returns the workspace with `packages/*` in it, or the settings alone, byte for byte as before.
+ */
+export function resolveSdkPnpmWorkspace(mcpServer: IMcpServerModel | null): string {
+  if (mcpServer === null) {
+    return sdkPnpmWorkspace;
+  }
+  return buildPnpmWorkspaceWithPackages(mcpServer.isCodeToolEnabled ? [denoPackageName] : []);
+}

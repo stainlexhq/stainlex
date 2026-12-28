@@ -1,9 +1,18 @@
+import { toLfText } from '@stainlex/writer-kit';
+
 import { templateSlotLinePattern } from '../constants/go-target.constant.js';
 import { UnfilledTemplateSlotException } from '../exceptions/unfilled-template-slot.exception.js';
+import type { IGoOneLineFunction } from '../interfaces/i-go-one-line-function.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 
 /** One import line's path: the quoted string, after an optional local name. */
 const importPathPattern = /"([^"]+)"/;
+
+/**
+ * The longest a function of one statement is on one line: `gofmt` splits a longer one over three. Measured with
+ * the `gofmt` of Go 1.24: 104 characters stay on one line and 105 do not.
+ */
+const oneLineFunctionWidth = 104;
 
 /** The widest a generated comment's text runs before its words wrap. */
 const commentTextWidth = 80;
@@ -66,17 +75,32 @@ export class GoSourceService {
   }
 
   /**
+   * Writes a function of one statement, on one line when `gofmt` leaves it there, else over three.
+   *
+   * @param fn - the function.
+   * @returns the text.
+   */
+  renderOneLineFunction({ signature, statement }: IGoOneLineFunction): string {
+    const line = `${signature} { ${statement} }`;
+    return line.length <= oneLineFunctionWidth ? line : `${signature} {\n\t${statement}\n}`;
+  }
+
+  /**
    * Writes a comment, its words wrapped so no line's text passes 80 characters after the `// `, as
    * the reference SDK's generated comments are (H:client.go:31-32@8dd4897; the width is inferred,
    * UNCONFIRMED). A blank line in the text is a bare `//` line; one at its end (a YAML `|` description
-   * ends in a line break) is dropped, as gofmt would, so a comment never ends in `//`.
+   * ends in a line break) is dropped, as gofmt would, so a comment never ends in `//`. A carriage
+   * return, which gofmt drops, ends a line; a NUL or a byte order mark, which no Go source can hold, is
+   * U+FFFD, the character CommonMark reads a NUL as (spec 0.31.2, §2.3).
    *
    * @param text - the comment's text.
    * @param indent - what each line starts with.
    * @returns the comment's lines.
    */
   wrapComment(text: string, indent: string): string[] {
-    return text
+    return toLfText(text)
+      .replaceAll('\0', '\uFFFD')
+      .replaceAll('\uFEFF', '\uFFFD')
       .trimEnd()
       .split('\n')
       .flatMap((paragraph) => {

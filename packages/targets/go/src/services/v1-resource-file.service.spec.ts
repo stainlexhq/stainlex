@@ -24,7 +24,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 const toolchain = new ToolchainService(new EnvService());
 
 /** The v1 type files the snapshots hold. */

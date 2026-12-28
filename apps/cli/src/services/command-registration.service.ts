@@ -1,3 +1,4 @@
+import { StainlessFileScanService } from '@stainlex/config';
 import type { IBuildOutcome, IBuildRequest } from '@stainlex/core';
 import type { Command } from 'commander';
 
@@ -14,8 +15,11 @@ import { resultSchema } from '../schemas/result.schema.js';
 import { AdoptCommandService } from './adopt-command.service.js';
 import { ConformanceCommandService } from './conformance-command.service.js';
 import { DiffCommandService } from './diff-command.service.js';
+import { DocsCommandService } from './docs-command.service.js';
+import { ExplainCommandService } from './explain-command.service.js';
 import { InitCommandService } from './init-command.service.js';
 import { BuildCommandRegistrationService } from './build-command-registration.service.js';
+import { McpCommandService } from './mcp-command.service.js';
 import { MigrateCommandService } from './migrate-command.service.js';
 import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanCommandService } from './postman-command.service.js';
@@ -34,6 +38,7 @@ import { WorkspaceCommandService } from './workspace-command.service.js';
  *   SDK's test step only; `build --integrate [--push]` commits onto the clone's `generated` branch instead); `lint --fix` applies F4's config patches first;
  *   `lint --watch` prints one outcome per run until interrupted; `spec --transformed` prints the spec after `openapi.transforms`;
  *   `schema` prints the config schema and `schema --result` the `--format json` result schema;
+ *   `explain <subject>` explains a diagnostic code or a config key; `mcp` serves the other commands as MCP tools;
  *   `workspace init` writes the workspace file and `workspace status` prints the discovered
  *   workspace; `init [--org <name>]` writes a first config from the spec, never over a file, and
  *   lints it; `conformance --target <t> [--scenario <pattern>]...` runs the conformance
@@ -71,7 +76,10 @@ export class CommandRegistrationService {
     );
     program
       .command('lint')
-      .description('Load the config and spec and print diagnostics only.')
+      .summary('Load the config and spec and print diagnostics only.')
+      .description(
+        'Loads the config and the spec, runs the diagnostic pass and prints the diagnostics. It generates nothing. Use it while you edit the config, and in CI to fail a change that adds findings.',
+      )
       .option('--watch', 'lint again after every change to the files the last run read', false)
       .option(
         '--fix',
@@ -82,10 +90,13 @@ export class CommandRegistrationService {
         this.runLint(commandRun, command, options),
       );
     this.addSchemaAndSpecCommands(program, commandRun);
-    new InitCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-      (globals) => this.toBuildRequest(globals, commandRun.startDirectory),
+    new ExplainCommandService(this.diagnosticsReporterService).register(program, commandRun);
+    new InitCommandService(
+      this.diagnosticsReporterService,
+      this.exitCodeService,
+      new StainlessFileScanService(),
+    ).register(program, commandRun, (globals) =>
+      this.toBuildRequest(globals, commandRun.startDirectory),
     );
     this.addServiceCommands(program, commandRun);
     new ConformanceCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
@@ -105,6 +116,7 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
+    new McpCommandService(this.diagnosticsReporterService).register(program, commandRun);
     this.addLaterPhaseCommands(program);
   }
 
@@ -119,7 +131,10 @@ export class CommandRegistrationService {
     const { stainlexCore } = commandRun;
     program
       .command('schema')
-      .description('Print the bundled config JSON schema.')
+      .summary('Print the bundled config JSON schema.')
+      .description(
+        'Prints the bundled JSON schema of the config file. With `--result` it prints the schema of the documents that `--format json` produces. Use it to validate a config in an editor or a script.',
+      )
       .option('--result', 'print the --format json result schema instead', false)
       .action((options: ISchemaCommandOptions) => {
         this.diagnosticsReporterService.reportSchema(
@@ -128,7 +143,10 @@ export class CommandRegistrationService {
       });
     program
       .command('spec')
-      .description('Print the spec after openapi.transforms.')
+      .summary('Print the spec after openapi.transforms.')
+      .description(
+        'Prints the OpenAPI spec after the `openapi.transforms` of the config have run. The output is YAML by default and JSON under `--format json`. Use it to see the spec the generator really reads.',
+      )
       .requiredOption(
         '--transformed',
         "print the spec after the config's openapi.transforms have run",
@@ -201,6 +219,7 @@ export class CommandRegistrationService {
       new DiffCommandService(this.diagnosticsReporterService, this.exitCodeService),
       new MigrateCommandService(this.diagnosticsReporterService, this.exitCodeService),
       new PreviewCommandService(this.diagnosticsReporterService, this.exitCodeService),
+      new DocsCommandService(this.diagnosticsReporterService, this.exitCodeService),
     ].forEach((commandService) => {
       commandService.register(program, commandRun, toBuildRequest);
     });

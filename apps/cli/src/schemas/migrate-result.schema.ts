@@ -9,6 +9,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { JSONSchemaType } from 'ajv';
 
 import type { IMigrateJsonReport } from '../interfaces/i-migrate-json-report.js';
+import { importSummarySchema } from './import-summary.schema.js';
 
 /** One count per status. */
 const statusCountsSchema = {
@@ -65,6 +66,7 @@ export const migrateResultSchema: JSONSchemaType<IMigrateJsonReport> = {
     'hostedServices',
     'nextSteps',
     'result',
+    'import',
   ],
   properties: {
     schemaVersion: { type: 'integer', const: cliResultSchemaVersion },
@@ -162,5 +164,6 @@ export const migrateResultSchema: JSONSchemaType<IMigrateJsonReport> = {
         isFailing: { type: 'boolean' },
       },
     },
+    import: { anyOf: [nullValueSchema, importSummarySchema] },
   },
 };

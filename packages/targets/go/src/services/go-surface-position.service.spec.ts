@@ -105,7 +105,11 @@ describe('GoSurfacePositionService (F41, design 3 §10.2)', () => {
     writeFileSync(join(directory, 'openapi.yml'), spec);
     writeFileSync(join(directory, 'stainless.yml'), buildConfig(goOptions));
     const model: ISdkModel = await buildFixtureModel(directory, ['go']);
-    const files = await goWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
     const sidecar = files.find(({ path }) => path === surfacePositionsFilePath);
     if (sidecar === undefined) {
       throw new Error('the Go writer wrote no surface-positions sidecar');

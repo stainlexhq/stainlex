@@ -8,6 +8,7 @@ import { PackageManager } from '@stainlex/sdk-model';
 import type { IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { defaultMcpServer } from '../test-support/mcp-server.spec-support.js';
 import { buildAcmeFixtureModel } from '../test-support/sdk-pipeline.spec-support.js';
 import { FileHeaderService } from './file-header.service.js';
 import { TypeScriptExportsMapService } from './typescript-exports-map.service.js';
@@ -78,6 +79,59 @@ describe('TypeScriptPackageFilesService repository scripts and CI workflow (F34,
     for (const other of ['pnpm', 'yarn', 'npm'].filter((name) => name !== String(packageManager))) {
       expect(bootstrap).not.toMatch(new RegExp(`\\b${other} `));
     }
+  });
+
+  describe('with an MCP server beside the SDK (F31)', () => {
+    const buildWithServer = (
+      packageManager: PackageManager,
+      isCodeToolEnabled = true,
+    ): readonly IOutputFile[] =>
+      packageFilesService.build(
+        {
+          ...model,
+          client: { ...model.client, packageManager },
+          typescriptTarget: {
+            target: 'typescript',
+            packageName: 'acme',
+            mcpServer: { ...defaultMcpServer, isCodeToolEnabled },
+          },
+        },
+        ['src/index.ts'],
+      );
+
+    it.each([
+      [PackageManager.yarn, 'yarn install'],
+      [PackageManager.npm, 'npm install'],
+    ])('bootstrap installs the packages of the server with %s too', (packageManager, install) => {
+      const bootstrap = contentOf(buildWithServer(packageManager), 'scripts/bootstrap');
+
+      expect(bootstrap).toContain(`(cd "$package" && ${install})`);
+      expect(bootstrap.startsWith(contentOf(buildWith(packageManager), 'scripts/bootstrap'))).toBe(
+        true,
+      );
+    });
+
+    it('keeps Jest out of the folder the server is built in', () => {
+      const listIgnored = (files: readonly IOutputFile[]): string | undefined =>
+        /modulePathIgnorePatterns: .*/u.exec(contentOf(files, 'jest.config.ts'))?.[0];
+
+      expect(listIgnored(buildWithServer(PackageManager.npm))).toContain(`'<rootDir>/packages/'`);
+      expect(listIgnored(buildWith(PackageManager.npm))).not.toContain('packages');
+    });
+
+    it("lets pnpm's one install cover them, and declines Deno's build script", () => {
+      const files = buildWithServer(PackageManager.pnpm);
+
+      expect(contentOf(files, 'scripts/bootstrap')).toBe(
+        contentOf(buildWith(PackageManager.pnpm), 'scripts/bootstrap'),
+      );
+      expect(contentOf(files, 'pnpm-workspace.yaml')).toContain(
+        "allowBuilds:\n  '@scarf/scarf': false\n  'deno': false\npackages:\n",
+      );
+      expect(
+        contentOf(buildWithServer(PackageManager.pnpm, false), 'pnpm-workspace.yaml'),
+      ).not.toContain('deno');
+    });
   });
 
   it('scripts/format runs prettier and scripts/lint type-checks, each through the package manager', () => {

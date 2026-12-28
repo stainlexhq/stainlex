@@ -53,6 +53,8 @@ Some commands only tell `json` apart from the rest. `schema`, `monitor schema`, 
 
 Diagnostics go to stdout for `lint`, `build`, `diff`, `preview`, `migrate` and `adopt`. For `release status` and `spec --transformed`, stdout holds the report or the document, and diagnostics go to stderr. Usage errors go to stderr.
 
+A message or a report that quotes a URL leaves out its user name and password, so a token in a git remote is never printed.
+
 ## Diagnostic detail
 
 A diagnostic's message says what is wrong in your terms and what you can do. Some diagnostics also carry a `detail`: the stainlex feature and phase that own the gap, the internal reason and the evidence behind it. It is for reporting an issue, not for acting on.
@@ -72,6 +74,7 @@ A diagnostic's message says what is wrong in your terms and what you can do. Som
 `stainlex schema --result` prints one schema for the `--format json` result of these commands:
 
 - `init`, `lint` and `build`;
+- `explain`;
 - `diff`;
 - `preview`;
 - `migrate`;

@@ -26,10 +26,11 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { listDeterminismFixtures } from '../test/support/determinism-fixtures.mts';
+import { stageFixture } from '../test/support/stage-fixture.mts';
 import {
   requireExpectedFixtures,
   requireWrittenOutputPath,
@@ -95,7 +96,7 @@ function buildFixture(fixture, scratchRoot) {
   const workingDirectory = join(scratchRoot, slug, 'fixtures', slug);
   mkdirSync(workingDirectory, { recursive: true });
   if (fixture.initSpecFileName === null) {
-    cpSync(fixture.directory, workingDirectory, { recursive: true });
+    stageFixture(fixture.directory, workingDirectory);
   } else {
     // The `init` fixture is the spec alone: `stainlex init` writes the config and the workspace file.
     copyFileSync(
@@ -112,14 +113,28 @@ ${init.stdout}${init.stderr}`);
     }
   }
 
+  if (fixture.specDirectory !== undefined) {
+    const specName = basename(fixture.specDirectory);
+    cpSync(fixture.specDirectory, join(workingDirectory, '../../openapi', specName), {
+      recursive: true,
+    });
+  }
+
   if (fixture.target === 'postman') {
     return buildTreeManifest(generatePostmanFixture(cliPath, fixture, workingDirectory));
   }
+  const targets = [...fixture.dependencyTargets, fixture.target];
   const run = runCli(
-    ['build', '--target', fixture.target, '--skip-tests', '--format', 'json'],
+    [
+      'build',
+      ...targets.flatMap((target) => ['--target', target]),
+      '--skip-tests',
+      '--format',
+      'json',
+    ],
     workingDirectory,
   );
-  const outputPath = requireWrittenOutputPath(fixture.name, {
+  const outputPath = requireWrittenOutputPath(fixture.name, targets, {
     status: run.status,
     signal: run.signal,
     errorMessage: run.error?.message ?? null,

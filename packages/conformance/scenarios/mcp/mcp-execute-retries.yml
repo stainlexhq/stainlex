@@ -1,0 +1,21 @@
+fixture: mcp
+description: A request of code that the API answers with 429 and then 503 is sent again each time, after the wait a retry-after header asks for, and the code gets the answer that succeeds.
+client: { env: { CONFORMANCE_API_KEY: test-key } }
+routes:
+  - method: GET
+    path: /accounts
+    responses:
+      - { action: respond, status: 429, headers: { retry-after: '2' } }
+      - { action: respond, status: 503 }
+      - { action: respond, status: 200, body: [{ id: acc_1, name: Jane }] }
+calls: [{ target: accounts.list, mode: await }]
+expect:
+  requests:
+    - { method: GET, path: /accounts, headers: { authorization: { equals: Bearer test-key } } }
+    - { method: GET, path: /accounts, headers: { authorization: { equals: Bearer test-key } } }
+    - { method: GET, path: /accounts, headers: { authorization: { equals: Bearer test-key } } }
+  gaps:
+    - { from: 0, to: 1, kind: directed, baseMs: 2000 }
+    - { from: 1, to: 2, kind: backoff, baseMs: 1000 }
+  outcomes: [{ result: [{ id: acc_1, name: Jane }] }]
+divergences: []

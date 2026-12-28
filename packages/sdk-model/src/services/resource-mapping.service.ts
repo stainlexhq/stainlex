@@ -33,6 +33,9 @@ import type { IWebhookUnwrapMethodModel } from '../interfaces/i-webhook-unwrap-m
  *   websocket key, and its `description` and `summary` are not honoured yet (MB-13).
  * - Each method's own `skip`, `only`, `deprecated` and `document` are read here; its excluded targets
  *   include its resource's.
+ * - The resource's MCP exposure is resolved from its own `mcp` and its ancestors' (`false` and the
+ *   tags inherit), and each `http` or `alias` method's from its own `mcp` over it, with `tool_name`
+ *   and `description` (F31, D171, M8 task 708). The keys stay `Config/NotYetHonoured` until M9.
  * - The methods operations declare with `x-stainless-method` (F8) follow the configured ones, in
  *   spec order, bound as an `http` method is; their findings are located at the annotation.
  */
@@ -48,10 +51,15 @@ export class ResourceMappingService {
    * @param scope - the resource: its key tokens, config, type prefix and excluded targets.
    * @param context - the build context.
    * @returns the methods that could be bound, in the config's source order, its websocket
-   *   method and its webhook-unwrap methods.
+   *   method, its webhook-unwrap methods and its MCP exposure.
    */
   mapMethods(scope: IResourceScope, context: ISdkModelBuildContext): IResourceMethods {
     const methods = this.listDeclarations(scope, context);
+    const { mcpExposureService } = this.parts;
+    const mcp = mcpExposureService.resolveResourceExposure(
+      scope.keyTokens,
+      context.config.resources,
+    );
     const boundMethods = new Map<string, IMethodModel>();
     for (const method of methods) {
       const boundMethod = this.mapNonAliasMethod(scope, method, context);
@@ -64,7 +72,15 @@ export class ResourceMappingService {
         const boundMethod =
           boundMethods.get(method.name) ??
           this.parts.aliasMethodMappingService.mapAliasMethod(scope, method, boundMethods, context);
-        return boundMethod === null ? [] : [this.recordConfigKeyPath(scope, method, boundMethod)];
+        if (boundMethod === null) {
+          return [];
+        }
+        return [
+          {
+            ...this.recordConfigKeyPath(scope, method, boundMethod),
+            mcp: mcpExposureService.resolveMethodExposure(method.declaration.mcp, mcp),
+          },
+        ];
       }),
       webSocketMethod: this.parts.webSocketMethodService.mapWebSocketMethod(
         scope,
@@ -72,6 +88,7 @@ export class ResourceMappingService {
         context,
       ),
       webhookUnwrapMethods: this.mapWebhookUnwrapMethods(scope, methods, context),
+      mcp,
     };
   }
 

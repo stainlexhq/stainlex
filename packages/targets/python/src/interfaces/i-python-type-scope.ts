@@ -23,6 +23,12 @@ export interface IPythonTypeScope {
    */
   nestedClassModule: string | null;
   /**
+   * The classes and aliases the module being written declares for the inline objects it holds
+   * (`PythonClassService.toModuleScope`), which a declared model of one of these names is imported
+   * beside under another name. Absent where the module declares none.
+   */
+  nestedClassNames?: readonly string[];
+  /**
    * Whether a params class and a method's keyword arguments sort each group of their fields by name
    * (`orderRequestFields`): `false` under `settings.sort_schema_properties: false`, which keeps spec
    * order (`I resources/rerankings.py:50-56@12b6674`). Read on the params and argument sides only;

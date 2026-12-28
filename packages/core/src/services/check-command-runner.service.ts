@@ -3,12 +3,12 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { DiagnosticSeverity, type DiagnosticCollector } from '@stainlex/diagnostics';
+import type { ISdkModel } from '@stainlex/sdk-model';
 import {
   type IChildProcessOutcome,
   type IToolchain,
   type ITargetCheckCommand,
   type IToolCommand,
-  TargetCheckStep,
   type TargetWriterRegistryService,
   ToolchainKind,
 } from '@stainlex/writer-kit';
@@ -20,18 +20,13 @@ import { ToolchainNotFoundException } from '../exceptions/toolchain-not-found.ex
 import type { ICheckCommandOutcome } from '../interfaces/i-check-command-outcome.js';
 import type { ICheckEnvironment } from '../interfaces/i-check-environment.js';
 import type { ICheckCommandRequest } from '../interfaces/i-check-command-request.js';
+import type { ICheckStepRequest } from '../interfaces/i-check-step-request.js';
 import type { IFullCheckCommandOutcome } from '../interfaces/i-full-check-command-outcome.js';
 import type { IToolInvocation } from '../interfaces/i-tool-invocation.js';
+import { toCheckStepDiagnostic } from './check-step-diagnostic.function.js';
 import type { ChildProcessService } from './child-process.service.js';
-
-/**
- * The diagnostic code of each step's failure: Stainless's Misc codes, which carry no prefix (F35).
- * A `Record` over the enum, so adding a step without a code does not compile.
- */
-const failureCodeByStep: Record<TargetCheckStep, string> = {
-  [TargetCheckStep.lint]: 'LinterCommandError',
-  [TargetCheckStep.test]: 'TestCommandError',
-};
+import { fillCheckPaths } from './fill-check-paths.function.js';
+import { listSdkCheckCommands } from './list-sdk-check-commands.function.js';
 
 /**
  * How much of a failing command's output is kept at each end: the diagnostic holds the first and the
@@ -93,7 +88,7 @@ export class CheckCommandRunnerService {
   /**
    * Runs one verification step of one target.
    *
-   * @param request - the target, the step, the working directory and the extra environment
+   * @param request - the target, its SDK model, the step, the working directory and the extra environment
    *   variables.
    * @param collector - receives a `LinterCommandError` or `TestCommandError` when the step fails.
    * @returns `true` when the step passed or the target declares no command for it, `false` when it
@@ -103,18 +98,18 @@ export class CheckCommandRunnerService {
    * @throws CheckCommandUnavailableException when the command's package is not installed with
    *   stainlex (exit `1`, ruling F-1).
    * @remarks
-   * A toolchain that is not installed (`ToolchainNotFoundException`) is reported as a
-   * `Toolchain/NotFound` diagnostic and the step fails, never a raw `ENOENT`.
+   * - A toolchain that is not installed (`ToolchainNotFoundException`) is reported as a
+   *   `Toolchain/NotFound` diagnostic and the step fails, never a raw `ENOENT`.
+   * - A Go step an offline run cannot do because the module cache is cold is a
+   *   `Toolchain/EnvironmentUnavailable` Error, as a cold Python environment is, never a failure of the SDK.
    */
-  async run(request: ICheckCommandRequest, collector: DiagnosticCollector): Promise<boolean> {
+  async run(request: ICheckStepRequest, collector: DiagnosticCollector): Promise<boolean> {
     const { target, step } = request;
     const writer = this.targetWriterRegistryService.find(target);
     if (writer === null) {
       throw new MissingTargetWriterException(target);
     }
-    for (const checkCommand of writer.checkCommands.filter(
-      (candidate) => candidate.step === step,
-    )) {
+    for (const checkCommand of listSdkCheckCommands(writer, request.model, step)) {
       if (!(await this.runStepCommand(request, checkCommand, collector))) {
         return false;
       }
@@ -127,6 +122,7 @@ export class CheckCommandRunnerService {
    * that is not on the machine, so its checks are not run and its SDK is still written (H-17 (a)).
    *
    * @param target - the target whose commands are looked at.
+   * @param model - the SDK model its output was written from.
    * @param collector - receives the Warning.
    * @param providedToolchains - the toolchains the target's check environment provides, which are
    *   not looked for (M18 task 1350); none for a target with no environment.
@@ -136,6 +132,7 @@ export class CheckCommandRunnerService {
    */
   reportMissingToolchain(
     target: string,
+    model: ISdkModel,
     collector: DiagnosticCollector,
     providedToolchains: readonly ToolchainKind[],
   ): string | null {
@@ -143,7 +140,8 @@ export class CheckCommandRunnerService {
     if (writer === null) {
       throw new MissingTargetWriterException(target);
     }
-    const toolchains = writer.checkCommands
+    const toolchains = writer
+      .resolveCheckCommands(model)
       .map(({ toolchain }) => toolchain)
       .filter((toolchain) => !providedToolchains.includes(toolchain));
     for (const toolchain of toolchains) {
@@ -170,14 +168,21 @@ export class CheckCommandRunnerService {
   /**
    * Runs one declared command of a step, and turns its failure into the step's diagnostic.
    *
+   * @param request - the target, the step, the working directory and what the command may name.
+   * @param declaredCommand - the command, as the target's writer declares it.
+   * @param collector - receives the failure.
    * @returns `true` when it passed.
+   * @throws CheckCommandUnavailableException when a `nodePackage` command is not installed.
    */
-  private async runStepCommand(
+  async runStepCommand(
     request: ICheckCommandRequest,
-    checkCommand: ITargetCheckCommand,
+    declaredCommand: ITargetCheckCommand,
     collector: DiagnosticCollector,
   ): Promise<boolean> {
-    const { target, step } = request;
+    const checkCommand =
+      request.checkPaths === undefined
+        ? declaredCommand
+        : fillCheckPaths(declaredCommand, request.checkPaths);
     const invocation = this.resolveInvocationOrReport(request, checkCommand, collector);
     if (invocation === null) {
       return false;
@@ -188,15 +193,9 @@ export class CheckCommandRunnerService {
     if (outcome.succeeded) {
       return true;
     }
-    collector.add({
-      code: failureCodeByStep[step],
-      severity: DiagnosticSeverity.error,
-      message: `The ${target} ${step} step failed (${outcome.summary}): ${checkCommand.command}
-${outcome.outputExcerpt}`,
-      location: { spec: null, config: null, surface: null },
-      target,
-      fix: null,
-    });
+    collector.add(
+      toCheckStepDiagnostic(request, checkCommand, outcome, this.childProcessService.isOffline),
+    );
     return false;
   }
 
@@ -333,7 +332,10 @@ ${outcome.outputExcerpt}`,
     if (checkCommand.toolchain === ToolchainKind.nodePackage) {
       return {
         command: executable,
-        args: [this.resolveInstalledPath(target, checkCommand.command), ...checkCommand.args],
+        args: [
+          this.resolveInstalledPath(target, checkCommand.command, request.commandDirectories),
+          ...checkCommand.args,
+        ],
       };
     }
     if (
@@ -380,16 +382,17 @@ ${outcome.outputExcerpt}`,
    * @param target - the target whose check needs it, for the exception message.
    * @param specifier - a package (`ts-jest`, `@types/node`) or a path inside one, such as the bin
    *   `typescript/bin/tsc`.
+   * @param directories - where to look instead, for a command that runs in a check workspace.
    * @returns its absolute path.
-   * @throws CheckCommandUnavailableException when it is in neither place.
+   * @throws CheckCommandUnavailableException when it is in none of the places.
    * @remarks
    * Not `require.resolve` on the specifier itself: a package's `exports` map may hide a bin path
    * (`jest/bin/jest.js` is exported only as `jest/bin/jest`), a bin is a file to run, not a module
    * to import, and a type package has no entry point at all.
    */
-  resolveInstalledPath(target: string, specifier: string): string {
+  resolveInstalledPath(target: string, specifier: string, directories?: readonly string[]): string {
     const modulesDirectory = this.toolchain.resolveModulesDirectory?.() ?? null;
-    const searchDirectories = [
+    const searchDirectories = directories ?? [
       ...(modulesDirectory === null ? [] : [modulesDirectory]),
       ...(this.nodeRequire.resolve.paths(specifier) ?? []),
     ];

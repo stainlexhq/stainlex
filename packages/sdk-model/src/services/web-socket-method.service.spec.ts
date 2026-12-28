@@ -181,6 +181,7 @@ describe('WebSocketMethodService (F14; MB-6, MB-7, MB-13)', () => {
       description: 'Opens the realtime socket.',
       summary: 'Realtime socket.',
       excludedTargets: ['go'],
+      cli: { isEnabled: true },
       configKeyPath: 'resources.realtime.methods.connect',
     });
     expect(listVariantNames(method.clientEvent)).toEqual(['Ping', 'Say']);

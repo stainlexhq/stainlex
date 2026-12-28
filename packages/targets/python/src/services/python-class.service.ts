@@ -13,6 +13,7 @@ import {
 } from '../constants/python-docstring.constant.js';
 import { findFormattedValue, toAliasedAnnotation } from '../constants/formatted-param.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
+import { toLibraryName } from '../constants/python-model-import.constant.js';
 import { pythonImports } from '../constants/python-imports.constant.js';
 import { pythonTarget } from '../constants/python-target.constant.js';
 import { orderRequestFields } from '../constants/request-field-order.constant.js';
@@ -116,6 +117,19 @@ export class PythonClassService {
   }
 
   /**
+   * Gives a module's scope the names of the classes and aliases it declares for the inline objects its
+   * types hold, so a declared model of such a name is imported beside them under another
+   * (`PythonAnnotationService`).
+   *
+   * @param types - the types the module's root holds.
+   * @param scope - the scope of the root.
+   * @returns the scope the root and its nested classes are written in.
+   */
+  toModuleScope(types: readonly TypeReference[], scope: IPythonTypeScope): IPythonTypeScope {
+    return { ...scope, nestedClassNames: this.listNestedNames(types) };
+  }
+
+  /**
    * Writes the classes of the inline objects a set of fields holds.
    *
    * @param fields - the fields.
@@ -161,14 +175,10 @@ export class PythonClassService {
     types: readonly TypeReference[],
     scope: IPythonTypeScope,
   ): IPythonNestedClasses {
-    const toDeclarations = (
-      isChildrenFirst: boolean,
-    ): Array<IObjectTypeReference | IUnionTypeReference> =>
-      types.flatMap((type) =>
-        this.pythonAnnotationService.listNestedDeclarations(type, isChildrenFirst),
-      );
-    const declarations = toDeclarations(true);
-    const names = toDeclarations(false).map((declaration) => this.requireNestedName(declaration));
+    const declarations = types.flatMap((type) =>
+      this.pythonAnnotationService.listNestedDeclarations(type, true),
+    );
+    const names = this.listNestedNames(types);
     const sharedName = names.find((name, index) => names.indexOf(name) !== index);
     if (sharedName !== undefined) {
       throw new UnwritableSdkModelException(
@@ -208,11 +218,18 @@ export class PythonClassService {
     };
   }
 
+  /** Names the classes and aliases a module declares for its types' inline objects, in `__all__` order. */
+  private listNestedNames(types: readonly TypeReference[]): string[] {
+    return types
+      .flatMap((type) => this.pythonAnnotationService.listNestedDeclarations(type, false))
+      .map((declaration) => this.pythonNamingService.requireNestedName(declaration));
+  }
+
   /** A union's `TypeAlias`: `<Name>: TypeAlias = <union>` (see `renderNestedTypes`). */
   private renderUnionAlias(union: IUnionTypeReference, scope: IPythonTypeScope): IPythonCodeBlock {
     const value = this.pythonAnnotationService.toUnionValueAnnotation(union, scope);
     return {
-      lines: [`${this.requireNestedName(union)}: TypeAlias = ${value.text}`],
+      lines: [`${this.pythonNamingService.requireNestedName(union)}: TypeAlias = ${value.text}`],
       imports: [pythonImports.typeAlias, ...value.imports],
     };
   }
@@ -280,11 +297,12 @@ export class PythonClassService {
   private renderModelField(field: IPythonField, scope: IPythonTypeScope): IPythonAnnotation {
     const annotation = this.pythonAnnotationService.toAnnotation(field.type, scope);
     const isOptional = !field.isRequired || field.type.isNullable;
+    const optional = toLibraryName(pythonImports.optional, scope);
     const typed =
       isOptional && !field.type.isNullable
         ? {
-            text: `Optional[${annotation.text}]`,
-            imports: [pythonImports.optional, ...annotation.imports],
+            text: `${optional.text}[${annotation.text}]`,
+            imports: [...optional.imports, ...annotation.imports],
           }
         : annotation;
     return this.renderModelMember(field, typed, isOptional, scope);
@@ -390,7 +408,7 @@ export class PythonClassService {
   ): IPythonCodeBlock[] {
     const base = this.toDefaultBase(scope);
     const fields = this.toFields(object.properties, scope.side);
-    const name = this.requireNestedName(object);
+    const name = this.pythonNamingService.requireNestedName(object);
     if (object.additionalProperties === null || !this.isTypedOrMap(object)) {
       return [this.renderClass({ name, base, description: object.description }, fields, scope)];
     }
@@ -445,27 +463,6 @@ export class PythonClassService {
 
   /** The class name of an object with properties and a map: its own name and `Typed`. */
   private toTypedName(object: IObjectTypeReference): string {
-    return `${this.requireNestedName(object)}Typed`;
-  }
-
-  /**
-   * The name of a declaration `listNestedDeclarations` returned, which always has one: an inline
-   * object's class name, or a union's alias name.
-   */
-  private requireNestedName(declaration: IObjectTypeReference | IUnionTypeReference): string {
-    const name =
-      declaration.kind === TypeReferenceKind.object
-        ? declaration.nestedName &&
-          this.pythonNamingService.toNestedTypeName(declaration.nestedName)
-        : this.pythonNamingService.toUnionAliasName(declaration);
-    if (name === null) {
-      throw new UnwritableSdkModelException(
-        pythonTarget,
-        'an inline object',
-        'no nested name',
-        typeRows.unnamedInlineObject,
-      );
-    }
-    return name;
+    return `${this.pythonNamingService.requireNestedName(object)}Typed`;
   }
 }

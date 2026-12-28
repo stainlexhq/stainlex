@@ -3,7 +3,7 @@ id: F28
 title: C# target
 status: specified
 area: target
-phase: 4
+phase: 5
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35, F39]
 stainless_keys: [targets.csharp, targets.csharp.package_name, targets.csharp.strong_name, targets.csharp.strong_name.originator_key, targets.csharp.strong_name.public_key, targets.csharp.options.language_version, targets.csharp.options.dotnetStandardTests]
 ---

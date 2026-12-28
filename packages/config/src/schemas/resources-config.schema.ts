@@ -15,6 +15,7 @@ import {
   textList,
   whole,
 } from '../constants/schema-fragments.constant.js';
+import { outputFormats } from '../constants/target-schema-fragments.constant.js';
 
 const languageItems: SchemaObject = { enum: [...languageNames] };
 const languageList: SchemaObject = { type: 'array', items: languageItems };
@@ -133,10 +134,7 @@ const methodTerraform: SchemaObject = group('How the endpoint maps onto a Terraf
 const methodCli: SchemaObject = group('How the method appears in the CLI.', {
   enabled: flag('Whether the method becomes a CLI command.'),
   filter: text('A GJSON filter applied to the response by default.'),
-  format: choice(
-    ['auto', 'explore', 'json', 'pretty', 'raw', 'yaml'],
-    'The default output format; --format overrides it.',
-  ),
+  format: choice(outputFormats, 'The default output format; --format overrides it.'),
 });
 
 /** An HTTP, webhook-unwrap, WebSocket or alias method: one object holding every variant's keys. */

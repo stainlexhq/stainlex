@@ -7,9 +7,9 @@ group: Build and release
 
 # stainlex build
 
-Runs the full pipeline for every enabled target: emit, format, lint and test. Each SDK is written to its output path. With `--integrate`, each SDK is committed onto the `generated` branch of the clone at its `output_path` instead.
-
 <!-- generated:start -->
+Runs the full pipeline for every enabled target: emit, format, lint and test. Each SDK is written to its output path. Use it to generate the SDKs after you change the spec or the config. With `--integrate`, each SDK is committed onto the `generated` branch of the clone at its `output_path` instead.
+
 **Usage**
 
 ```sh
@@ -32,7 +32,7 @@ stainlex build [flags]
 
 - `--offline`
 
-  check each SDK only with check environments already in the cache, installing nothing (Python's uv venv and pinned pyright); a target whose environment is not cached fails
+  use no network: check each SDK only with what is already in the cache, installing nothing (Python's uv venv and pinned pyright, Go's modules and toolchain); a target whose environment is not cached fails
 
 - `--integrate`
 
@@ -53,6 +53,8 @@ stainlex build [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `build` tool of [`stainlex mcp`](mcp.md), served with `--allow write`. Below `--allow remote` it always runs with `--offline`.
 <!-- generated:end -->
 
 ## Rules
@@ -66,11 +68,23 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Python SDKs are checked with pyright, mypy and pytest (against the bundled mock server) in a uv environment in
   the stainlex cache directory, reused while `pyproject.toml` and the lock are unchanged. The first build installs it
   online. Go SDKs run `go build`, `go vet` and `go test`.
+- An SDK with an [MCP server](../../targets/mcp-server.md) (`mcp_server`) has that package checked too: the server is
+  compiled, then started and asked for its tools. The packages it needs are installed with npm into the stainlex cache
+  directory, once and online. `--skip-tests` leaves out the start. What the check finds is an Error, and the SDK is still
+  written. A build of other targets runs none of it. The package of a Cloudflare Worker (`generate_cloudflare_worker`) is
+  not checked.
+- The [docs site](../../guides/docs-site/index.md) of `targets.docs` is checked too: its packages are installed in its folder,
+  then the site is built and its pages and HTTP samples are checked. The first install needs the network and about 200 MB,
+  and writes a lockfile when there is none.
+  - `--skip-tests` leaves out the install and the build. The summary then says that the site was not built.
+  - `--target` with your other targets leaves the site out.
 - When a check toolchain is missing (uv, Go), the SDK is still written with a `Toolchain/NotFound` Warning, and the
   summary says `not checked`. A failed online install is a `Toolchain/EnvironmentUnavailable` Warning, and is
   handled the same way.
-- `--offline` installs nothing. A Python environment or pinned pyright that is not cached is a
-  `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
+- `--offline` uses no network and installs nothing. A Python environment, pinned pyright, Go module or Go toolchain
+  that is not cached is a `Toolchain/EnvironmentUnavailable` Error, and that target is not written.
+  When only the packages of the MCP server's check are not cached, that is a Warning: the SDK is checked and written, and
+  the server is written unchecked.
 - `--skip-unsupported` leaves out each method or model a target cannot write yet, as `skip: [<target>]` in the config would, instead of not building that target. It is off by default.
   - Each member left out raises one `Unsupported/Skipped` warning.
   - A method that uses a skipped model, and a model that uses one, is left out too.
@@ -92,7 +106,7 @@ note Build/TestsSkipped [typescript]
   The SDK's tests were not run for the typescript target because of --skip-tests.
 note Endpoint/NotConfigured openapi.yml:46:5 /paths/~1internal~1health/get
   get /internal/health is not bound to any method in the config, so no code is generated for it.
-Wrote typescript to out/typescript (68 files); lint and tests passed.
+Wrote typescript to out/typescript (68 files); lint passed, tests not run.
 2 diagnostic(s); the run succeeded.
 ```
 

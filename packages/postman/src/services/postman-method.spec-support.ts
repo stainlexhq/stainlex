@@ -96,6 +96,7 @@ export function aWebSocketMethod(name: string): IWebSocketMethodModel {
     description: null,
     summary: null,
     excludedTargets: [],
+    cli: { isEnabled: true },
     configKeyPath: `resources.pets.websocket.${name}`,
     securityAlternatives: [],
   };

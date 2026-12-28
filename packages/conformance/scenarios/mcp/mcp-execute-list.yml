@@ -1,0 +1,17 @@
+fixture: mcp
+description: Code that calls a list method gets what the API answers, with the credential of the server's environment.
+client: { env: { CONFORMANCE_API_KEY: test-key }, captureLogs: true }
+routes:
+  - method: GET
+    path: /accounts
+    responses: [{ action: respond, status: 200, body: [{ id: acc_1, name: Jane }] }]
+calls: [{ target: accounts.list, args: { limit: 2 }, mode: await }]
+expect:
+  requests:
+    - method: GET
+      path: /accounts
+      rawQuery: limit=2
+      headers: { authorization: { equals: Bearer test-key } }
+  outcomes: [{ result: [{ id: acc_1, name: Jane }] }]
+  logs: { present: ['conformance: the server started deno'] }
+divergences: []

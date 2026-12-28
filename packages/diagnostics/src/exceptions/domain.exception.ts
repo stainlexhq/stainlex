@@ -1,3 +1,5 @@
+import { stripUrlCredentials } from '../services/strip-url-credentials.function.js';
+
 /**
  * The base class for every failure stainlex raises deliberately.
  *
@@ -24,12 +26,13 @@ export abstract class DomainException extends Error {
   readonly reportedPaths: readonly string[];
 
   /**
-   * @param message - the user-facing message. Already resolved by the thrower.
+   * @param message - the user-facing message. Already resolved by the thrower. The credentials of any URL in it are
+   *   removed here, so a thrower may quote a git remote or a command's output as it is.
    * @param reportedPaths - every absolute path the message names, exactly as written in it (POSIX or
    *   native).
    */
   protected constructor(message: string, reportedPaths: readonly string[] = []) {
-    super(message);
+    super(stripUrlCredentials(message));
     this.name = new.target.name;
     this.reportedPaths = reportedPaths;
   }

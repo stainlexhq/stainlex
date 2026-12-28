@@ -21,6 +21,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CheckCommandUnavailableException } from '../exceptions/check-command-unavailable.exception.js';
 import { MissingTargetWriterException } from '../exceptions/missing-target-writer.exception.js';
+import { buildAcmeSdkModel } from './acme-model.spec-support.js';
 import { CheckCommandRunnerService } from './check-command-runner.service.js';
 import { ChildProcessService } from './child-process.service.js';
 import { EnvService } from './env.service.js';
@@ -34,6 +35,11 @@ const commandTimeoutMs = 45_000;
 
 const childProcessService = new ChildProcessService(new EnvService(), 1_000);
 const toolchainService = new ToolchainService(new EnvService());
+
+const model = await buildAcmeSdkModel();
+
+/** What most runs here have in common: the TypeScript target, with no variables of its own. */
+const typescriptRun = { target: 'typescript', model, environment: {} };
 
 describe('CheckCommandRunnerService', () => {
   const { typeScriptWriter } = createTypescriptModule(new ModelNamingService());
@@ -97,10 +103,9 @@ describe('CheckCommandRunnerService', () => {
 
       const passed = await runner.run(
         {
-          target: 'typescript',
+          ...typescriptRun,
           step: TargetCheckStep.lint,
           workingDirectory: outputPath,
-          environment: {},
         },
         collector,
       );
@@ -118,10 +123,9 @@ describe('CheckCommandRunnerService', () => {
 
       const passed = await runner.run(
         {
-          target: 'typescript',
+          ...typescriptRun,
           step: TargetCheckStep.lint,
           workingDirectory: outputPath,
-          environment: {},
         },
         collector,
       );
@@ -146,10 +150,9 @@ describe('CheckCommandRunnerService', () => {
 
       const passed = await runner.run(
         {
-          target: 'typescript',
+          ...typescriptRun,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
-          environment: {},
         },
         collector,
       );
@@ -167,10 +170,9 @@ describe('CheckCommandRunnerService', () => {
 
       const passed = await runner.run(
         {
-          target: 'typescript',
+          ...typescriptRun,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
-          environment: {},
         },
         collector,
       );
@@ -197,6 +199,7 @@ describe('CheckCommandRunnerService', () => {
       const passed = await runner.run(
         {
           target: 'typescript',
+          model,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
           environment: { TEST_API_BASE_URL: 'http://127.0.0.1:4999' },
@@ -213,6 +216,7 @@ describe('CheckCommandRunnerService', () => {
     const passed = await runner.run(
       {
         target: 'typescript',
+        model,
         step: TargetCheckStep.lint,
         workingDirectory: join(outputPath, 'missing'),
         environment: {},
@@ -231,7 +235,7 @@ describe('CheckCommandRunnerService', () => {
       const noisyWriter: ITargetWriter = {
         ...typeScriptWriter,
         target: 'noisy',
-        checkCommands: [
+        resolveCheckCommands: () => [
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
@@ -241,7 +245,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
-        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+        isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       };
       const noisyRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([noisyWriter]),
@@ -258,6 +262,7 @@ describe('CheckCommandRunnerService', () => {
       await noisyRunner.run(
         {
           target: 'noisy',
+          model,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
           environment: {},
@@ -316,10 +321,9 @@ describe('CheckCommandRunnerService', () => {
 
     await fixedRunner.run(
       {
-        target: 'typescript',
+        ...typescriptRun,
         step: TargetCheckStep.lint,
         workingDirectory: outputPath,
-        environment: {},
       },
       collector,
     );
@@ -337,7 +341,7 @@ describe('CheckCommandRunnerService', () => {
         ...typeScriptWriter,
         target: 'watching',
         // `tsc --watch` never exits on its own: the stand-in for a hung test runner.
-        checkCommands: [
+        resolveCheckCommands: () => [
           {
             step: TargetCheckStep.test,
             command: 'typescript/bin/tsc',
@@ -347,7 +351,7 @@ describe('CheckCommandRunnerService', () => {
         ],
         write: typeScriptWriter.write.bind(typeScriptWriter),
         inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
-        buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+        isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
       };
       const impatientRunner = new CheckCommandRunnerService(
         new TargetWriterRegistryService([watchingWriter]),
@@ -360,6 +364,7 @@ describe('CheckCommandRunnerService', () => {
       const passed = await impatientRunner.run(
         {
           target: 'watching',
+          model,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
           environment: {},
@@ -388,10 +393,9 @@ describe('CheckCommandRunnerService', () => {
 
       const passed = await runner.run(
         {
-          target: 'typescript',
+          ...typescriptRun,
           step: TargetCheckStep.test,
           workingDirectory: outputPath,
-          environment: {},
         },
         collector,
       );
@@ -405,6 +409,7 @@ describe('CheckCommandRunnerService', () => {
     const outcome = runner.run(
       {
         target: 'python',
+        model,
         step: TargetCheckStep.lint,
         workingDirectory: outputPath,
         environment: {},
@@ -421,12 +426,13 @@ describe('CheckCommandRunnerService', () => {
     const lintOnlyWriter: ITargetWriter = {
       ...typeScriptWriter,
       target: 'lint-only',
-      checkCommands: typeScriptWriter.checkCommands.filter(
-        (command) => command.step === TargetCheckStep.lint,
-      ),
+      resolveCheckCommands: () =>
+        typeScriptWriter
+          .resolveCheckCommands(model)
+          .filter((command) => command.step === TargetCheckStep.lint),
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
-      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+      isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
     };
     const lintOnlyRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([lintOnlyWriter]),
@@ -438,6 +444,7 @@ describe('CheckCommandRunnerService', () => {
     const passed = await lintOnlyRunner.run(
       {
         target: 'lint-only',
+        model,
         step: TargetCheckStep.test,
         workingDirectory: outputPath,
         environment: {},
@@ -453,7 +460,7 @@ describe('CheckCommandRunnerService', () => {
     const missingTscWriter: ITargetWriter = {
       ...typeScriptWriter,
       target: 'missing-tsc',
-      checkCommands: [
+      resolveCheckCommands: () => [
         {
           step: TargetCheckStep.lint,
           command: 'no-such-typescript/bin/tsc',
@@ -463,7 +470,7 @@ describe('CheckCommandRunnerService', () => {
       ],
       write: typeScriptWriter.write.bind(typeScriptWriter),
       inspect: typeScriptWriter.inspect.bind(typeScriptWriter),
-      buildCheckConfigFiles: typeScriptWriter.buildCheckConfigFiles.bind(typeScriptWriter),
+      isSdkJsonNeeded: typeScriptWriter.isSdkJsonNeeded.bind(typeScriptWriter),
     };
     const missingTscRunner = new CheckCommandRunnerService(
       new TargetWriterRegistryService([missingTscWriter]),
@@ -475,6 +482,7 @@ describe('CheckCommandRunnerService', () => {
     const outcome = missingTscRunner.run(
       {
         target: 'missing-tsc',
+        model,
         step: TargetCheckStep.lint,
         workingDirectory: outputPath,
         environment: {},

@@ -22,7 +22,7 @@ export class IntegrateRepoInvalidException extends DomainException {
   constructor(
     readonly target: string,
     readonly outputPath: string,
-    reason: string,
+    readonly reason: string,
   ) {
     super(
       `Cannot integrate the ${target} target at ${outputPath}: ${reason}. With --integrate, the target's output_path must be a clone of its production_repo.`,

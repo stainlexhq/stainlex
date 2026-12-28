@@ -9,6 +9,7 @@ import { GitFileTooLongException } from '../exceptions/git-file-too-long.excepti
 import { RevisionNotFoundException } from '../exceptions/revision-not-found.exception.js';
 import type { ICommitWindow } from '../interfaces/i-commit-window.js';
 import type { IDatedCommit } from '../interfaces/i-dated-commit.js';
+import type { IGitRenameSource } from '../interfaces/i-git-rename-source.js';
 import type { ITreeBlob } from '../interfaces/i-tree-blob.js';
 import type { GitCommandService } from './git-command.service.js';
 
@@ -103,6 +104,67 @@ export class GitPathHistoryService {
         committedAtSeconds <= untilSeconds &&
         (afterSeconds === null || committedAtSeconds > afterSeconds),
     );
+  }
+
+  /**
+   * Finds where a file was renamed from (M19 design §4.6, `adopt` rung 2 after `init`): a staged
+   * rename against `HEAD` first (a `git mv` not yet committed), else the newest commit that renamed
+   * it (`git log --follow --diff-filter=R`), whose parent holds the old bytes.
+   *
+   * @param repositoryPath - the working tree's root.
+   * @param filePath - the file's POSIX path from the root, under its new name.
+   * @returns the revision and the old path, or `null` when no rename of the file is found (or the
+   *   repository has no commit yet).
+   * @throws GitCommandFailedException when git cannot run, or the renaming commit cannot be read.
+   */
+  async findRenameSource(
+    repositoryPath: string,
+    filePath: string,
+  ): Promise<IGitRenameSource | null> {
+    const environment = this.pinRead(repositoryPath);
+    const staged = await this.commands.runGitList(
+      repositoryPath,
+      ['diff', '--cached', '-M', '--name-status', '-z', 'HEAD'],
+      environment,
+    );
+    const stagedFrom = staged.exitCode === 0 ? this.findRenamedFrom(staged.stdout, filePath) : null;
+    if (stagedFrom !== null) {
+      return { revision: 'HEAD', path: stagedFrom };
+    }
+    const logArguments = ['log', '--follow', '--diff-filter=R', '-M', '-n', '1', '--format=%H'];
+    const log = await this.commands.runGit(
+      repositoryPath,
+      [...logArguments, '--', filePath],
+      environment,
+    );
+    const commit = log.exitCode === 0 ? log.stdout.trim() : '';
+    if (commit === '') {
+      return null;
+    }
+    const diffArguments = ['diff', '-M', '--name-status', '-z', `${commit}^`, commit];
+    const renames = await this.commands.runGitList(repositoryPath, diffArguments, environment);
+    this.commands.assertSucceeded(repositoryPath, diffArguments, renames);
+    const from = this.findRenamedFrom(renames.stdout, filePath);
+    return from === null ? null : { revision: `${commit}^`, path: from };
+  }
+
+  /**
+   * Reads the old path of one rename out of a `--name-status -z` listing.
+   *
+   * @param listing - NUL-separated fields: a status, then one path, or two for a rename or copy.
+   * @param toPath - the rename's new path.
+   * @returns the old path, or `null` when no rename lands on `toPath`.
+   */
+  private findRenamedFrom(listing: string, toPath: string): string | null {
+    const fields = listing.split('\0');
+    for (let index = 0; index < fields.length;) {
+      const status = fields[index] ?? '';
+      if (status.startsWith('R') && fields[index + 2] === toPath) {
+        return fields[index + 1] ?? null;
+      }
+      index += status.startsWith('R') || status.startsWith('C') ? 3 : 2;
+    }
+    return null;
   }
 
   /**

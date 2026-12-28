@@ -214,6 +214,10 @@ export async function buildSurface(
   if (refusals.length > 0) {
     return { refusals, files: null };
   }
-  const files = await pythonWriter.write(model, { generatorVersion });
+  const files = await pythonWriter.write(model, {
+    generatorVersion,
+    sdkJson: null,
+    dependencyReleases: new Map(),
+  });
   return { refusals, files: new Map(files.map(({ path, content }) => [path, content])) };
 }

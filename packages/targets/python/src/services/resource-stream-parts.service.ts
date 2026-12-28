@@ -42,8 +42,8 @@ import type { PythonNamingService } from './python-naming.service.js';
  *   with every header parameter (`ResourceMethodPartsService`, task 436). The wrappers list the method
  *   in the beta file (`A resources/beta/messages/batches.py:826,850,874,898@40155da`); the non-beta
  *   file leaves it out of them (`A resources/messages/batches.py:633-714@40155da`). A's method first
- *   retrieves the batch for its `results_url` and sends `Accept: application/binary`; both are A's
- *   API's own and are not written (UNCONFIRMED).
+ *   retrieves the batch for its `results_url`, which is A's API's own and is not written (UNCONFIRMED), and
+ *   sends `Accept: application/binary`; stainlex asks for the spec's media type (`resolveNamedJsonAccept`).
  *
  * @remarks
  * Refused (`Unsupported/NotYetWritten`), UNCONFIRMED because A shows none of them: a stream skipped

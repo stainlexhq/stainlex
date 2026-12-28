@@ -197,3 +197,7 @@ M6 (tasks 530 to 599) is built to task 598; the close is task 599. What it leave
 
 - [Pending work](pending-work.md) and [M2b close: pending work](pending-work-m2b-close.md).
 - [M4 design](../07-implementation/phase-2/m4-design-v1.md) and [M5 design](../07-implementation/phase-2/m5-design-v1.md).
+
+**Dated note, 2026-12-25 (D168).** The phase renumber (phase 3 is F30, F31, F36, F45, F47–F49; phase 4 is F43 and F44; phase 5 is F24–F28 and F32; phase 6 is F29 and F33) moves every row here that names `phase 3` as an owner to `phase 4`, except the Deno reconnect row of F21 (D115), which stays phase 3. The rows are not rewritten; each F-page's `open_in_later_phase` list and dated note is the current record.
+
+**Dated note, 2026-12-25 (D129, D168).** The task 490 rows owned by "phase 3, re-check on new evidence" are owned by `phase 4` (the owner text in the Go and Python writers and the conformance scenarios says so). Bun's owner, proposed at the phase 2 close with no ruling, is `phase 4`. Every F-page carries one dated note per carry-over item of D129's table.

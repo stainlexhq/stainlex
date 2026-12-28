@@ -23,6 +23,7 @@ import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoFormat } from '../interfaces/i-go-format.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
+import { GoComposedBodyService } from './go-composed-body.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 
 /** What a declared object model's params form is named with (H:ingress.go:149@8dd4897). */
@@ -53,10 +54,15 @@ const goPrimitiveTypes: ReadonlyMap<PrimitiveKind, string> = new Map([
  * `go.2026-04-15` turns on) are M5 work.
  */
 export class GoTypeService {
+  /** Embeds the models a method's body composes in its params struct (M8 task 735). */
+  readonly goComposedBodyService: GoComposedBodyService;
+
   /**
    * @param goNamingService - names enum constants and constant types.
    */
-  constructor(private readonly goNamingService: GoNamingService) {}
+  constructor(private readonly goNamingService: GoNamingService) {
+    this.goComposedBodyService = new GoComposedBodyService(this, goNamingService);
+  }
 
   /**
    * Writes the type of a response field or a response.

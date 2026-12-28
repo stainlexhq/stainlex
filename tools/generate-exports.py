@@ -57,7 +57,7 @@ build(
     "stainlex_specification.md",
     "stainlex — specification",
     "The complete specification for stainlex, an open-source SDK generator with the full functionality\n"
-    "of Stainless and native `stainless.yml` migration: orientation, ten principles, 46 features, the\n"
+    "of Stainless and native `stainless.yml` migration: orientation, ten principles, 49 features, the\n"
     "roadmap and the decisions taken.",
     [
         ("Orientation", ["00-orientation/what-we-are-building.md", "00-orientation/why-now.md",

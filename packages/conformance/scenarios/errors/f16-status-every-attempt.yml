@@ -1,0 +1,270 @@
+fixture: client-core-static
+description: 'F16 contracts 1 to 4 on the client defaults: a server that answers every attempt alike gives the error of its status, with its body, after one request for 400, 403 and 422, and after three for 409, 429 and 500.'
+client: { env: { ACME_API_KEY: k_env } }
+routes:
+  - method: GET
+    path: /cards/c400
+    responses:
+      - { action: respond, status: 400, body: { message: no 400 } }
+  - method: GET
+    path: /cards/c403
+    responses:
+      - { action: respond, status: 403, body: { message: no 403 } }
+  - method: GET
+    path: /cards/c409
+    responses:
+      - { action: respond, status: 409, body: { message: no 409 } }
+      - { action: respond, status: 409, body: { message: no 409 } }
+      - { action: respond, status: 409, body: { message: no 409 } }
+  - method: GET
+    path: /cards/c422
+    responses:
+      - { action: respond, status: 422, body: { message: no 422 } }
+  - method: GET
+    path: /cards/c429
+    responses:
+      - { action: respond, status: 429, body: { message: no 429 } }
+      - { action: respond, status: 429, body: { message: no 429 } }
+      - { action: respond, status: 429, body: { message: no 429 } }
+  - method: GET
+    path: /cards/c500
+    responses:
+      - { action: respond, status: 500, body: { message: no 500 } }
+      - { action: respond, status: 500, body: { message: no 500 } }
+      - { action: respond, status: 500, body: { message: no 500 } }
+calls:
+  - { target: cards.retrieve, args: { card_id: c400 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c403 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c409 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c422 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c429 }, mode: await }
+  - { target: cards.retrieve, args: { card_id: c500 }, mode: await }
+expect:
+  requests:
+    - { method: GET, path: /cards/c400 }
+    - { method: GET, path: /cards/c403 }
+    - { method: GET, path: /cards/c409 }
+    - { method: GET, path: /cards/c409 }
+    - { method: GET, path: /cards/c409 }
+    - { method: GET, path: /cards/c422 }
+    - { method: GET, path: /cards/c429 }
+    - { method: GET, path: /cards/c429 }
+    - { method: GET, path: /cards/c429 }
+    - { method: GET, path: /cards/c500 }
+    - { method: GET, path: /cards/c500 }
+    - { method: GET, path: /cards/c500 }
+  outcomes:
+    - error:
+        kind: status
+        status: 400
+        errorClass: bad_request
+        message: { equals: 400 no 400 }
+    - error:
+        kind: status
+        status: 403
+        errorClass: permission_denied
+        message: { equals: 403 no 403 }
+    - error:
+        kind: status
+        status: 409
+        errorClass: conflict
+        message: { equals: 409 no 409 }
+    - error:
+        kind: status
+        status: 422
+        errorClass: unprocessable_entity
+        message: { equals: 422 no 422 }
+    - error:
+        kind: status
+        status: 429
+        errorClass: rate_limit
+        message: { equals: 429 no 429 }
+    - error:
+        kind: status
+        status: 500
+        errorClass: internal_server
+        message: { equals: 500 no 500 }
+divergences:
+  - target: cli
+    editions: [cli.2025-10-08]
+    # The CLI prints the request and its status, then the body, as JSON laid out for reading, and exits with 1:
+    # its driver takes any other exit code for a fault.
+    expect:
+      requests:
+        - { method: GET, path: /cards/c400 }
+        - { method: GET, path: /cards/c403 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c422 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+      outcomes:
+        - error:
+            kind: status
+            status: 400
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c400\": 400 Bad Request\n{\n  \"message\": \"no 400\"\n}",
+              }
+        - error:
+            kind: status
+            status: 403
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c403\": 403 Forbidden\n{\n  \"message\": \"no 403\"\n}",
+              }
+        - error:
+            kind: status
+            status: 409
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c409\": 409 Conflict\n{\n  \"message\": \"no 409\"\n}",
+              }
+        - error:
+            kind: status
+            status: 422
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c422\": 422 Unprocessable Entity\n{\n  \"message\": \"no 422\"\n}",
+              }
+        - error:
+            kind: status
+            status: 429
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c429\": 429 Too Many Requests\n{\n  \"message\": \"no 429\"\n}",
+              }
+        - error:
+            kind: status
+            status: 500
+            errorClass: api
+            message:
+              {
+                equals: "GET \"https://production.conformance.invalid/cards/c500\": 500 Internal Server Error\n{\n  \"message\": \"no 500\"\n}",
+              }
+  - target: go
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    # Go has one error type for every status, whose message is `<METHOD> "<url>": <status> <status text> <raw body>`
+    # (H internal/apierror/apierror.go:17-37@8dd4897; v1 the same, O internal/apierror/apierror.go:16-40@f279718).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c400 }
+        - { method: GET, path: /cards/c403 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c422 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+      outcomes:
+        - error:
+            kind: status
+            status: 400
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c400": 400 Bad Request {"message":"no 400"}',
+              }
+        - error:
+            kind: status
+            status: 403
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c403": 403 Forbidden {"message":"no 403"}',
+              }
+        - error:
+            kind: status
+            status: 409
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c409": 409 Conflict {"message":"no 409"}',
+              }
+        - error:
+            kind: status
+            status: 422
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c422": 422 Unprocessable Entity {"message":"no 422"}',
+              }
+        - error:
+            kind: status
+            status: 429
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c429": 429 Too Many Requests {"message":"no 429"}',
+              }
+        - error:
+            kind: status
+            status: 500
+            errorClass: api
+            message:
+              {
+                equals: 'GET "https://production.conformance.invalid/cards/c500": 500 Internal Server Error {"message":"no 500"}',
+              }
+  - target: python
+    editions: [python.2025-10-08, python.2025-11-20]
+    # Python's status message is `Error code: <status> - <body>`, the parsed body as Python prints it
+    # (O _base_client.py:413-422@b90fe1f, I and L the same).
+    expect:
+      requests:
+        - { method: GET, path: /cards/c400 }
+        - { method: GET, path: /cards/c403 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c409 }
+        - { method: GET, path: /cards/c422 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c429 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+        - { method: GET, path: /cards/c500 }
+      outcomes:
+        - error:
+            kind: status
+            status: 400
+            errorClass: bad_request
+            message: { equals: "Error code: 400 - {'message': 'no 400'}" }
+        - error:
+            kind: status
+            status: 403
+            errorClass: permission_denied
+            message: { equals: "Error code: 403 - {'message': 'no 403'}" }
+        - error:
+            kind: status
+            status: 409
+            errorClass: conflict
+            message: { equals: "Error code: 409 - {'message': 'no 409'}" }
+        - error:
+            kind: status
+            status: 422
+            errorClass: unprocessable_entity
+            message: { equals: "Error code: 422 - {'message': 'no 422'}" }
+        - error:
+            kind: status
+            status: 429
+            errorClass: rate_limit
+            message: { equals: "Error code: 429 - {'message': 'no 429'}" }
+        - error:
+            kind: status
+            status: 500
+            errorClass: internal_server
+            message: { equals: "Error code: 500 - {'message': 'no 500'}" }

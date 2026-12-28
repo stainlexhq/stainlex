@@ -51,5 +51,5 @@ targetExceptions:
   - target: go
     kind: notWritten
     buildVariant: v1
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'streaming is not written for go v1: no pinned v1 Go SDK shows it (task 440, M5 task 456)'

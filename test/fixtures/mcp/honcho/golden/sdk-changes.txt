@@ -1,0 +1,377 @@
+=== .github/workflows/publish-npm.yml
+@ after:         run: |
+-           yarn install
++           bash ./scripts/bootstrap
+@ after:           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
++       - name: Keep the release assets for the next job
++         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++         with:
++           name: release-assets
++           path: |
++             packages/mcp-server/*.mcpb
++           if-no-files-found: error
++           overwrite: true
++ 
++   # The only job that may write to the repository. It installs and builds nothing.
++   upload_release_assets:
++     name: upload release assets
++     needs: publish
++     runs-on: ubuntu-latest
++     permissions:
++       contents: write
++ 
++     steps:
++       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
++         with:
++           persist-credentials: false
++ 
++       - name: Get the release assets
++         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++         with:
++           name: release-assets
++           path: release-assets
++ 
++       - name: Attach them to the GitHub release
++         run: |
++           bash ./bin/upload-release-assets release-assets
++         env:
++           GH_REPO: ${{ github.repository }}
++           GH_TOKEN: ${{ github.token }}
++           RELEASE_TAG: ${{ github.event.release.tag_name }}
++ 
+=== README.md
+@ after: The REST API documentation can be found at [https://docs.honcho.dev](https://docs.honcho.dev).
++ ## MCP Server
++ 
++ Use the Honcho API from an AI assistant with [`@honcho-ai/mcp`](https://www.npmjs.com/package/%40honcho-ai%2Fmcp), its MCP server. The package's page has the setup for each client, and one click adds it to VS Code:
++ 
++ [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522honcho_ai_core_api%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522%2540honcho-ai%252Fmcp%2522%255D%252C%2522env%2522%253A%257B%2522HONCHO_API_KEY%2522%253A%2522your-HONCHO_API_KEY%2522%257D%257D)
++ 
+=== bin/check-npm-packages
+@ at the start
++ #!/usr/bin/env bash
+@ at the start
++ # Checks that a release can publish the package in each of the given folders to npm.
++ # Usage: bash ./bin/check-npm-packages <folder>...
++ 
++ set -euo pipefail
++ 
++ FAILED=0
++ problem() {
++   echo "$1" >&2
++   FAILED=1
++ }
++ 
++ NPM_USER=""
++ if [[ -n "${NPM_TOKEN:-}" ]]; then
++   # The file holds a reference that npm expands, never the token itself.
++   NPM_CONFIG_USERCONFIG="$(mktemp)"
++   export NPM_CONFIG_USERCONFIG
++   trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
++   echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
++   if ! NPM_USER="$(npm whoami 2>/dev/null)"; then
++     problem "npm did not accept the NPM_TOKEN secret. Set one that has not expired and may publish."
++     exit 1
++   fi
++ fi
++ 
++ # Whether the token's user may publish the package $1, whose maintainers are $2.
++ may_publish() {
++   local ACCESS
++   ACCESS="$(npm access list collaborators "$1" "$NPM_USER" --json 2>/dev/null || true)"
++   if [[ "$(echo "$ACCESS" | jq -r --arg user "$NPM_USER" '.[$user] // "none"' 2>/dev/null)" == "read-write" ]]; then
++     return 0
++   fi
++   echo "$2" | jq -e --arg user "$NPM_USER" 'any(.[]?; split(" ")[0] == $user)' > /dev/null 2>&1
++ }
++ 
++ for FOLDER in "$@"; do
++   NAME="$(jq -r -e '.name' "$FOLDER/package.json")"
++   MAINTAINERS="$(npm view "$NAME" maintainers --json 2>/dev/null || true)"
++   if echo "$MAINTAINERS" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
++     if [[ -z "$NPM_USER" ]]; then
++       PUBLISH_FOLDER="$FOLDER"
++       if [[ "$FOLDER" == "packages/mcp-server" ]]; then
++         # The folder the build fills: the package beside it is private.
++         PUBLISH_FOLDER="packages/mcp-server/publish"
++       fi
++       problem "$NAME is not on npm yet, and trusted publishing is set up in the settings of a package that is. Publish it once by hand: run 'bash ./scripts/bootstrap' and 'bash ./scripts/build-all', then 'npm publish --tag latest --access=<public or restricted>' in $PUBLISH_FOLDER, the SDK first. Then add this repository and publish-npm.yml as its trusted publisher, and allow 'npm publish' there. Release within two days of that, because npm drops a trusted publisher that has not published by then."
++     fi
++   elif [[ -z "$MAINTAINERS" ]] || echo "$MAINTAINERS" | jq -e '.error' > /dev/null 2>&1; then
++     problem "npm did not say whether $NAME exists. Run this again."
++   elif [[ -n "$NPM_USER" ]] && ! may_publish "$NAME" "$MAINTAINERS"; then
++     problem "$NAME is on npm already, and $NPM_USER, whose token this is, may not publish it. Choose another package name, or a token of someone who may."
++   fi
++ done
++ 
++ exit "$FAILED"
++ 
+=== bin/check-release-environment
+@ after: fi
++ if ! bash ./bin/check-npm-packages . packages/mcp-server; then
++   errors+=("npm would refuse this release: see the lines above.")
++ fi
++ 
+=== bin/publish-npm
+@ after: yarn build
+- # The name and version this release publishes.
+- PACKAGE_NAME="$(jq -r -e '.name' ./package.json)"
+- VERSION="$(jq -r -e '.version' ./package.json)"
++ # Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
++ npm install --prefix ../oidc/ npm@11.6.2
++ PUBLISH_NPM="$(cd ../ && pwd)/oidc/node_modules/.bin/npm"
+@ after: yarn build
+- # A version already on the registry is not published again, so running this twice succeeds.
+- if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version 2>/dev/null || true)" == "$VERSION" ]]; then
+-   echo "$PACKAGE_NAME@$VERSION is already on the registry; nothing to publish."
+-   exit 0
+- fi
++ SERVER_FOLDER="./packages/mcp-server/publish"
++ SERVER_SOURCE="./packages/mcp-server/package.json"
++ SDK_NAME="$(jq -r -e '.name' ./package.json)"
++ SERVER_NAME="$(jq -r -e '.name' "$SERVER_FOLDER/package.json")"
+@ after: yarn build
+- # The last published version, by the latest tag whatever tag the npm config names. A package never published answers with
+- # an E404 error object; an empty answer is not one.
+- IS_NEW="false"
+- NPM_INFO="$(npm view "$PACKAGE_NAME" version --json --tag latest 2>/dev/null || true)"
+- if echo "$NPM_INFO" | jq -e '.error.code == "E404"' > /dev/null 2>&1; then
+-   LAST_VERSION=""
+-   IS_NEW="true"
+- elif echo "$NPM_INFO" | jq -e '.error' > /dev/null 2>&1; then
+-   echo "ERROR: npm view returned an error:"
+-   echo "$NPM_INFO"
+-   exit 1
++ # Prints the registry npm would publish a folder to. A dry run publishes nothing.
++ find_registry() {
++   { "$PUBLISH_NPM" publish "$@" --tag latest --dry-run --force --ignore-scripts --loglevel=notice --color=false 2>&1 || true; } |
++     sed -n 's/^.*Publishing to \([^ ]*\) with tag .*$/\1/p'
++ }
++ 
++ # Asks the registry, once, what it has of a package. Prints the last version, by the latest tag whatever tag the npm config
++ # names, or "new" for its E404. Any other answer, or none, stops the release: nothing is published yet.
++ ask_last_version() {
++   NAME="$1"
++   shift
++   NPM_INFO="$(npm view "$NAME" version --json --tag latest "$@" 2>/dev/null || true)"
++   ANSWER="$(echo "$NPM_INFO" | jq -r 'if type == "string" then . elif .error.code == "E404" then "new" else empty end' || true)"
++   if [[ -z "$ANSWER" ]]; then
++     REASON="$(echo "$NPM_INFO" | jq -r '.error | [.code, .summary] | map(strings) | join(": ")' 2>/dev/null | tr '\n' ' ' || true)"
++     echo "ERROR: the registry did not say whether it has $NAME. Nothing was published. Release again when it answers. npm view said: ${REASON:-${NPM_INFO:-nothing}}" >&2
++     exit 1
++   fi
++   echo "$ANSWER"
++ }
++ 
++ # The server goes to the registry of the SDK, whatever the scopes of the two names. npm joins an option given twice. The
++ # options are kept as the arguments of this script; there are none when the dry run does not name one address to use.
++ SDK_REGISTRY="$(find_registry .)"
++ set --
++ if [[ "$SDK_REGISTRY" =~ ^https?://[^[:space:]*]+$ ]]; then
++   set -- "--registry=$SDK_REGISTRY"
++   for NAME in "$SDK_NAME" "$SERVER_NAME"; do
++     if [[ "$NAME" == @*/* && " $* " != *" --${NAME%%/*}:registry="* ]]; then
++       set -- "$@" "--${NAME%%/*}:registry=$SDK_REGISTRY"
++     fi
++   done
++ fi
++ if jq -e '.publishConfig // {} | keys | any(endswith("registry"))' "$SERVER_SOURCE" > /dev/null; then
++   SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER")"
+@ after: else
+-   LAST_VERSION="$(echo "$NPM_INFO" | jq -r '.')"
++   SERVER_REGISTRY="$(find_registry "$SERVER_FOLDER" "$@")"
+@ after: fi
+- # The dist-tag: a pre-release (alpha, beta, rc) is tagged with its word once a stable version is
+- # published, so it does not become latest. Otherwise the tag is latest.
+- TAG="latest"
+- if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
+-   PRERELEASE_WORD="${BASH_REMATCH[1]}"
+-   if [[ -n "$LAST_VERSION" && ! "$LAST_VERSION" =~ -([a-zA-Z]+) ]]; then
+-     TAG="$PRERELEASE_WORD"
++ # What the registry has, and whether the server is left out: all of it is decided before the SDK is published.
++ SDK_LAST_VERSION="$(ask_last_version "$SDK_NAME" "$@")"
++ SERVER_LAST_VERSION=""
++ LEFT_OUT=""
++ SERVER_ACCESS=""
++ if [[ $# == 0 ]]; then
++   LEFT_OUT="a dry run of npm did not name one registry for $SDK_NAME, or named one with a password in its address, so the server's cannot be the same for sure. Run 'npm publish . --dry-run' in the SDK's root to see what npm says"
++ elif [[ -z "$SERVER_REGISTRY" ]]; then
++   LEFT_OUT="a dry run of npm did not name a registry for it. Run 'npm publish $SERVER_FOLDER --dry-run' in the SDK's root to see what npm says"
++ elif [[ "${SERVER_REGISTRY%/}" != "${SDK_REGISTRY%/}" ]]; then
++   LEFT_OUT="it goes where $SDK_NAME goes, and npm names '$SDK_REGISTRY' for that and '$SERVER_REGISTRY' for the server. Name one registry for both"
++ else
++   SERVER_LAST_VERSION="$(ask_last_version "$SERVER_NAME" "$@")"
++   LEVEL="$(jq -r '.publishConfig.access' "$SERVER_SOURCE")"
++   if [[ "$LEVEL" != "null" && "$LEVEL" != "public" && "$LEVEL" != "restricted" ]]; then
++     LEFT_OUT="publishConfig.access in $SERVER_SOURCE is '$LEVEL', which npm does not know. Set it to public or restricted"
++   elif [[ "$SERVER_LAST_VERSION" == "new" && "$LOGIN" == "oidc" ]]; then
++     # It may be there and private, which this login cannot see. Only the level its own package.json names is no guess.
++     SERVER_ACCESS="$LEVEL"
++     if [[ "$LEVEL" == "null" ]]; then
++       LEFT_OUT="the registry does not show it to this job, so who may see it is not known. If it is on the registry, set publishConfig.access in $SERVER_SOURCE to public or restricted, or give the .npmrc in the SDK's root a token that may read it. If it is not, publish it once with a token: trusted publishing cannot create a package"
++     fi
+@ after: fi
++ if [[ -z "$LEFT_OUT" ]]; then
++   # A new server is never more visible than the SDK. Its own package.json wins when it names a level.
++   CONFIG_LEVEL="$(npm config get access)"
++   if [[ "$LEVEL" == "null" && "$SERVER_LAST_VERSION" == "new" ]]; then
++     LEVEL="$(jq -r '.publishConfig.access' ./package.json)"
++     if [[ "$LEVEL" == "null" ]]; then
++       LEVEL="$CONFIG_LEVEL"
++     fi
++     if [[ "$LEVEL" == "null" && "$SDK_LAST_VERSION" == "new" ]]; then
++       LEVEL="restricted"
++       if [[ "$SDK_NAME" != @*/* || "$(jq -r '.publishConfig' ./package.json)" == "null" ]]; then
++         LEVEL="public"
++       fi
++     elif [[ "$LEVEL" == "null" ]]; then
++       LEVEL="$({ npm access get status "$SDK_NAME" --json "$@" 2>/dev/null || true; } | jq -r --arg name "$SDK_NAME" '.[$name]' || true)"
++     fi
++     if [[ "$LEVEL" == "private" ]]; then
++       LEVEL="restricted"
++     elif [[ "$LEVEL" != "public" && "$LEVEL" != "restricted" ]]; then
++       echo "ERROR: $SDK_REGISTRY did not say whether $SDK_NAME is public or private, so who may see the new package $SERVER_NAME is yours to say. Nothing was published. Add \"publishConfig\": { \"access\": \"restricted\" } to $SERVER_SOURCE, or \"public\" if everyone may see it, and release again. The server goes to the registry of the SDK in both cases." >&2
++       exit 1
++     fi
++     SERVER_ACCESS="$LEVEL"
++   elif [[ "$LEVEL" == "null" ]]; then
++     LEVEL="$CONFIG_LEVEL"
++     SERVER_ACCESS="keep"
++   fi
++   if [[ "$SERVER_NAME" != @*/* && ( "$LEVEL" == "restricted" || "$LEVEL" == "private" ) ]]; then
++     LEFT_OUT="it would have to be private, as $SDK_NAME is, and npm has no private packages without a scope. Give it a name with a scope: mcp_server.package_name in your stainlex.yml"
++   fi
++ fi
++ if [[ -n "$LEFT_OUT" ]]; then
++   echo "${GITHUB_ACTIONS:+::warning::}The MCP server $SERVER_NAME is not published to npm: $LEFT_OUT. $SDK_NAME is published without it."
++ fi
+@ after: fi
+- # npm publishes a new package with a scope privately unless told otherwise, so a new one is published publicly. A
+- # package.json with a publishConfig decides for itself: set its access there. No level is named for a package npm has,
+- # because that would change who may see it. Trusted publishing cannot create a package, so there an E404 is one that npm
+- # does not show.
+- ACCESS=""
+- if [[ "$IS_NEW" == "true" && "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./package.json)" == "null" &&
+-   "$(npm config get access)" == "null" ]]; then
+-   ACCESS="public"
++ # npm publishes a new package with a scope privately unless told otherwise, so a new SDK is published publicly, unless its
++ # publishConfig or the npm config decides. Trusted publishing cannot create a package.
++ SDK_ACCESS=""
++ if [[ "$LOGIN" == "token" && "$(jq -r '.publishConfig' ./package.json)" == "null" && "$(npm config get access)" == "null" ]]; then
++   SDK_ACCESS="public"
+@ after: fi
+- # Trusted publishing needs a recent npm, installed beside the SDK rather than over the runner's.
+- npm install --prefix ../oidc/ npm@11.6.2
+- "$(cd ../ && pwd)/oidc/node_modules/.bin/npm" publish --tag "$TAG" ${ACCESS:+--access "$ACCESS"}
++ # Publishes the package of a folder, in a subshell, so its `exit` stays there. The second word is its last version, or
++ # "new", the third the access level of a new package or "keep", and the others are options of npm. npm
++ # runs in the SDK's root, so the .npmrc there counts for every package.
++ publish_package() {
++   FOLDER="$1"
++   LAST_VERSION="$2"
++   ACCESS="$3"
++   shift 3
++   # The name and version this release publishes.
++   PACKAGE_NAME="$(jq -r -e '.name' "$FOLDER/package.json")"
++   VERSION="$(jq -r -e '.version' "$FOLDER/package.json")"
+@ after: fi
++   # A version already on the registry is not published again, so running this twice succeeds.
++   if [[ "$(npm view "$PACKAGE_NAME@$VERSION" version "$@" 2>/dev/null || true)" == "$VERSION" ]]; then
++     echo "$PACKAGE_NAME@$VERSION is already on the registry; nothing to publish."
++     exit 0
++   fi
++ 
++   IS_NEW="false"
++   if [[ "$LAST_VERSION" == "new" ]]; then
++     LAST_VERSION=""
++     IS_NEW="true"
++   fi
++ 
++   # The dist-tag: a pre-release (alpha, beta, rc) is tagged with its word once a stable version is
++   # published, so it does not become latest. Otherwise the tag is latest.
++   TAG="latest"
++   if [[ "$VERSION" =~ -([a-zA-Z]+) ]]; then
++     PRERELEASE_WORD="${BASH_REMATCH[1]}"
++     if [[ -n "$LAST_VERSION" && ! "$LAST_VERSION" =~ -([a-zA-Z]+) ]]; then
++       TAG="$PRERELEASE_WORD"
++     fi
++   fi
++ 
++   # No level is named for a package npm has, because that would change who may see it. "keep" also stops npm from
++   # taking one from its config.
++   if [[ "$ACCESS" == "keep" ]]; then
++     set -- --no-access "$@"
++   elif [[ "$IS_NEW" == "true" && -n "$ACCESS" ]]; then
++     set -- --access "$ACCESS" "$@"
++   fi
++ 
++   "$PUBLISH_NPM" publish "$FOLDER" --tag "$TAG" "$@"
++ }
++ 
++ (publish_package . "$SDK_LAST_VERSION" "$SDK_ACCESS" "$@")
++ if [[ -z "$LEFT_OUT" ]]; then
++   (publish_package "$SERVER_FOLDER" "$SERVER_LAST_VERSION" "$SERVER_ACCESS" "$@")
++ fi
++ 
+=== bin/upload-release-assets
+@ at the start
++ #!/usr/bin/env bash
+@ at the start
++ # Attaches every file of a folder to the GitHub release of this version.
++ # Usage: bash ./bin/upload-release-assets <folder>
++ 
++ set -euo pipefail
++ 
++ FILES=("$1"/*)
++ if [[ ! -f "${FILES[0]}" ]]; then
++   echo "ERROR: there is no file to upload in $1" >&2
++   exit 1
++ fi
++ 
++ # The release that started the workflow. A run by hand has none, so it is found by the version.
++ TAG="${RELEASE_TAG:-}"
++ if [[ -z "$TAG" ]]; then
++   VERSION="$(jq -r -e '.version' ./package.json)"
++   for CANDIDATE in "v$VERSION" "$VERSION"; do
++     if gh release view "$CANDIDATE" > /dev/null 2>&1; then
++       TAG="$CANDIDATE"
++       break
++     fi
++   done
++ fi
++ if [[ -z "$TAG" ]]; then
++   echo "ERROR: there is no GitHub release for version $VERSION" >&2
++   exit 1
++ fi
++ 
++ # A file whose upload finished is left alone, so running this twice succeeds and changes nothing.
++ UPLOADED="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name')"
++ for FILE in "${FILES[@]}"; do
++   if grep -Fxq -- "$(basename "$FILE")" <<< "$UPLOADED"; then
++     echo "$FILE is on the release already; nothing to upload."
++   elif ! gh release upload "$TAG" "$FILE" --clobber; then
++     echo "ERROR: $FILE could not be attached to the release $TAG. If this repository has immutable releases on, GitHub takes no file after a release is published: turn that off in the repository's settings before the next release." >&2
++     exit 1
++   fi
++ done
++ 
+=== jest.config.ts
+@ after:   },
+-   modulePathIgnorePatterns: ['<rootDir>/dist/'],
++   modulePathIgnorePatterns: ['<rootDir>/dist/', '<rootDir>/packages/'],
+=== scripts/bootstrap
+@ after: yarn install
++ for package in packages/*/; do
++   echo "==> Installing dependencies of $package"
++   (cd "$package" && yarn install)
++ done
++ 
+=== scripts/build-all
+@ after: bash ./scripts/build
++ for package in packages/*/; do
++   if [ -f "$package/build" ]; then
++     echo "==> Building $package"
++     (cd "$package" && bash ./build)
++   fi
++ done
++ 

@@ -36,7 +36,10 @@ import { TemplateParserService } from './services/template-parser.service.js';
  * @returns the import service.
  */
 export function createRunscopeImportService(
-  parts: Pick<IMonitorModuleParts, 'clock' | 'httpRequester' | 'generatorVersion'>,
+  parts: Pick<
+    IMonitorModuleParts,
+    'clock' | 'httpRequester' | 'generatorVersion' | 'startDirectory'
+  >,
 ): RunscopeImportService {
   const itemBuilder = new ImportItemBuilderService();
   const importSecret = new ImportSecretService(
@@ -61,7 +64,7 @@ export function createRunscopeImportService(
     new RunscopeNotificationMapperService(itemBuilder, importSecret),
   );
   const scriptMapper = new RunscopeScriptMapperService(itemBuilder);
-  const reader = new RunscopeExportReaderService();
+  const reader = new RunscopeExportReaderService(parts.startDirectory);
   const planner = new RunscopeImportPlannerService({
     bucketMapper: new RunscopeBucketMapperService(
       itemBuilder,
@@ -76,13 +79,13 @@ export function createRunscopeImportService(
       itemBuilder,
     ),
     reportService: new RunscopeImportReportService(parts.clock),
-    checkWriter: new CheckFileWriterService('.'),
+    checkWriter: new CheckFileWriterService(parts.startDirectory ?? '.'),
     markers: new RunscopeMarkerService(),
   });
   return new RunscopeImportService(
     reader,
     new RunscopeBucketPullService(parts.httpRequester, reader),
     planner,
-    parts.generatorVersion,
+    parts,
   );
 }

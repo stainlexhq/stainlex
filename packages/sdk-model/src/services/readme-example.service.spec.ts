@@ -80,7 +80,13 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
       },
     ]);
     expect(model.targetPackages).toEqual([
-      { target: 'typescript', packageName: 'acme', registries: [] },
+      {
+        target: 'typescript',
+        packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
+        registries: [],
+      },
     ]);
     expect(model.docsUrl).toBe('https://docs.acme.example');
   });

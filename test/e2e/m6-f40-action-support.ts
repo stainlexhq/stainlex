@@ -142,7 +142,7 @@ export function linkToolchain(modules: string, omitted: readonly string[] = []):
 /** Copies the readme fixture with LF line endings, so every edit below applies byte for byte. */
 function copyReadmeFixture(api: string): void {
   cpSync(join(repositoryRoot, 'test/fixtures/readme'), api, { recursive: true });
-  for (const file of ['openapi.yml', 'stainless.yml', '.stainless/workspace.json']) {
+  for (const file of ['openapi.yml', 'stainlex.yml', '.stainlex/workspace.json']) {
     const path = join(api, file);
     writeFileSync(path, readFileSync(path, 'utf8').replaceAll('\r\n', '\n'));
   }
@@ -169,7 +169,7 @@ function createApiRepository(root: string): string {
   copyReadmeFixture(api);
   editOnce(
     api,
-    'stainless.yml',
+    'stainlex.yml',
     '    package_name: acme\n',
     '    package_name: acme\n    production_repo: acme/acme-sdk#main\n',
   );
@@ -186,7 +186,7 @@ function createApiRepository(root: string): string {
     );
     editOnce(
       api,
-      'stainless.yml',
+      'stainlex.yml',
       '      replace: put /cards/{card_id}\n',
       '      replace: put /cards/{card_id}\n      delete: delete /cards/{card_id}\n',
     );

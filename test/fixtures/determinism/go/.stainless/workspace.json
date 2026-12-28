@@ -1,1 +1,0 @@
-{"openapi_spec":"../openapi.yml","stainless_config":"../stainless.yml","targets":{"go":{"output_path":"../sdks/go"}}}

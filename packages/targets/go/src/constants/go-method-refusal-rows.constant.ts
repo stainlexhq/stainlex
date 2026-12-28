@@ -72,6 +72,15 @@ export const goMethodRefusalRows = {
     'request bodies sent whole are not supported',
     ShapeEvidence.unsurveyed,
   ),
+  /**
+   * A JSON body composed of declared models is written, each model embedded
+   * (`GoComposedBodyService`, M8 task 735); this row holds the cases Go cannot send whole.
+   */
+  bodyComposition: toGoRefusalRow(
+    'a body composed with allOf that a Go params struct cannot send whole',
+    'a request body composed with allOf is not supported when two parts declare one field differently, two models share a field, a field takes the name of a composed model type, a composed model is not an object, or the body is not JSON',
+    ShapeEvidence.unseen,
+  ),
   jsonMultipartParts: toGoRefusalRow(
     'JSON-encoded multipart parts',
     'multipart parts sent as JSON are not supported',

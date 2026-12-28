@@ -2,6 +2,7 @@ import {
   DomainException,
   type DiagnosticJsonService,
   type IDiagnostic,
+  stripUrlCredentials,
 } from '@stainlex/diagnostics';
 
 /**
@@ -41,7 +42,7 @@ export class ActionReporterService {
     }
     const message = error instanceof Error ? error.message : String(error);
     const detail = error instanceof Error ? (error.stack ?? message) : message;
-    this.writeErr(`internal error: ${message}\n${detail}\n`);
+    this.writeErr(stripUrlCredentials(`internal error: ${message}\n${detail}\n`));
   }
 
   /**

@@ -138,7 +138,7 @@ describe('the toolchain step of pnpm check (D103 item 10)', () => {
       vi.stubEnv('STAINLEX_TOOLCHAIN_DENO', '');
       vi.stubEnv('STAINLEX_CACHE_DIR', emptyDirectory);
 
-      const advisories = findAdvisoryToolchains(createMachineProbes());
+      const advisories = findAdvisoryToolchains(createMachineProbes(emptyDirectory));
 
       expect(advisories).toHaveLength(1);
       expect(advisories[0]).toMatch(

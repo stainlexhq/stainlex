@@ -8,8 +8,9 @@ name: CI
 # Work that is independent runs in parallel *within* a stage; work that would be wasted runs after.
 #
 # Stage 1: `precheck`, `lint`, `typecheck`, all on ubuntu.
-# Stage 2: `build-and-unit`. Stage 3: `e2e` in four shards, and `determinism` (the Linux build
-# manifest). All on ubuntu: no Windows runners (user, 2026-11-10).
+# Stage 2: `build-and-unit`. Stage 3: `e2e` in shards, and `determinism` (the Linux build
+# manifest). All on ubuntu for a PR; `windows.yml` calls this same pipeline with `runner: windows-latest` every week,
+# on release branches and by hand (user, 2026-12-27), so the two systems never have two lists of jobs.
 
 # Branch model (D141): feature and fix branches open PRs into `develop`; `release/x.y` is cut from `develop` at code
 # freeze and opens a PR into `main`; `hotfix/*` opens a PR into `main`. This workflow runs on every one of those PRs,
@@ -23,6 +24,13 @@ on:
     branches: [main, develop]
   # Run the whole pipeline against any branch on demand.
   workflow_dispatch:
+  # `windows.yml` runs the same jobs on Windows. Without a `runner` (every other event) they run on ubuntu.
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner label for the checks, such as `windows-latest`.
+        type: string
+        required: true
 
 # A newer run on the same branch cancels the older one, whichever event started each: a PR's run
 # (`refs/pull/<n>/merge`) and a dispatched run on its head branch share the group.
@@ -33,6 +41,11 @@ concurrency:
 # Least privilege at the workflow level; no job here writes anything back to the repository.
 permissions:
   contents: read
+
+# Windows runners default to PowerShell; every script here is Bash.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -68,8 +81,8 @@ jobs:
   # `verify-wiki.py` is a plan section 8 gate step that `pnpm check` does not run, so it lives here.
   precheck:
     name: Harness, formatting and wiki
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,8 +96,8 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,8 +113,8 @@ jobs:
 
   typecheck:
     name: Typecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 40 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,17 +127,20 @@ jobs:
   # ---------------------------------------------------------------------------
 
   # `pnpm test` is the `unit` project, then the serial `unit-process` project
-  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it.
+  # (the specs that start real processes and race a clock), exactly as `pnpm check` runs it. Vitest splits the
+  # spec files over three runners: on one, the suite took 43 of the 45 minutes on 2026-12-25 and more a day later.
   build-and-unit:
-    name: Build and unit
+    name: Build and unit (${{ matrix.unitShard }}/3)
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
-    # Ubuntu only, to keep CI cost down (user, 2026-11-10): Windows minutes cost twice as much, and the
-    # local pre-push hook already runs the unit suite on Windows.
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        unitShard: [1, 2, 3]
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     # 45, not 30: a cold run installs the toolchains and downloads the Go module cache and every pinned
     # reference SDK (the caches are empty on the first run and after any pin changes) before the build.
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.runner && 150 || 45 }}
     # The Deno seed and the specs that run it read `STAINLEX_DENO_DIR`, which defaults to a folder under the
     # user cache directory. Naming the checkout's `.cache/deno-dir` keeps the cache step, its key and the specs
     # on the one folder.
@@ -180,7 +196,7 @@ jobs:
         with:
           save: 'true'
       - run: pnpm check:toolchains
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.unitShard }}/3
 
   # ---------------------------------------------------------------------------
   # Stage 3 - e2e, sharded across runners, on ubuntu only (D87).
@@ -200,11 +216,16 @@ jobs:
   #      which builds them too; they run offline from the seeded wheelhouse, Go module
   #      cache and reference cache and need uv, Python and Go on the runner (D97, D103).
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
-  #      alone because it runs ~13 minutes beside the other Go files; it has its own `timeoutMinutes`.
+  #      and the CLI of three real specs, built, tested and regenerated (M10 tasks 825 and 835). It needs Go alone
+  #      and runs over 13 minutes beside the other Go files, so it has its own shard and `timeoutMinutes`.
   #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
   #      from its install (release 0.1, R3, task 1122); `release.yml` runs no CI of its own, so this shard is the only run
   #      of the packed CLI before the tag exists, on the PRs into `main`. Its Python and Go
   #      conformance cases (M18 task 1355) need uv, Go and the seeded wheelhouse and module cache.
+  #   7. `cli-conformance`: every conformance scenario against the generated CLI on both Go surfaces (M10 task
+  #      819), alone because it runs about half an hour; it needs Go and the seeded module cache.
+  #   8. `mcp-docker`: the two Docker images of a generated MCP server, with and without Deno (M9 task 758). It builds
+  #      them with the runner's Docker and the network, and pushes nothing.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -218,16 +239,21 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
+          - name: mcp-docker
+            files: mcp-docker
           - name: python-go
-            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option
+            timeoutMinutes: 90
+            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option m20-snippets-compile
+          - name: cli-conformance
+            files: cli-conformance
           - name: go-checks
-            files: m5-go-checks
+            files: m5-go-checks m10-cli m10-f30
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball
-    runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.shard.timeoutMinutes || 60 }}
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 300 || matrix.shard.timeoutMinutes || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -237,7 +263,8 @@ jobs:
       # `f34-acceptance-5` (in the `rest` shard) runs `bash scripts/bootstrap` with pnpm offline in a fresh
       # clone of the generated SDK. Offline, pnpm reads its registry metadata cache as well as the store,
       # so `tools/seed-sdk-store.mjs` installs the readme fixture's SDK once, online, into a store and
-      # cache directory that CI caches. The same two variables point the e2e step at them. They are set
+      # cache directory that CI caches. `tools/seed-mcp-package.mjs` does the same for `mcp-package`, which also
+      # needs npm's and Yarn's caches. The same two variables point the e2e step at them. They are set
       # on these steps only: the workspace install above keeps pnpm's default store (and its cache).
       - name: Restore the SDK seed cache
         if: matrix.shard.name == 'rest'
@@ -245,11 +272,15 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/sdk-seed
-          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts') }}
+          key: sdk-seed-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/targets/typescript/src/constants/sdk-dev-dependencies.constant.ts', 'packages/targets/typescript/src/constants/mcp-server-dependencies.constant.ts', 'tools/seeds/mcp-server-pnpm-lock.yaml', 'tools/seeds/mcp-worker-pnpm-lock.yaml', 'tools/seed-sdk-store.mjs', 'tools/seed-docs-site-cache.mjs', 'tools/lib/seed-release-age.mjs', 'tools/seed-mcp-package.mjs', 'tools/seeds/mcp-server-yarn.lock', 'packages/targets/docs/src/constants/docs-site-dependencies.constant.ts', 'tools/seeds/docs-site-pnpm-lock.yaml') }}
       - name: Seed the pnpm store
         if: matrix.shard.name == 'rest' && steps.sdk-seed-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: node tools/seed-sdk-store.mjs
+        run: |
+          node tools/seed-sdk-store.mjs
+          node tools/seed-mcp-package.mjs
+          node tools/seed-docs-site-cache.mjs
+          node tools/check-seeded-metadata.mjs "$pnpm_config_cache_dir"
         env:
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
@@ -337,7 +368,7 @@ jobs:
       # Go conformance cases build their environments from the installed package on the seeded caches (M18
       # task 1355).
       - name: Set up the toolchains and seeds
-        if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks' || matrix.shard.name == 'release-tarball'
+        if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks' || matrix.shard.name == 'cli-conformance' || matrix.shard.name == 'release-tarball'
         uses: ./.github/actions/setup-toolchains
         with:
           python-wheelhouse: ${{ matrix.shard.name == 'python-go' || matrix.shard.name == 'release-tarball' }}
@@ -364,6 +395,8 @@ jobs:
         shell: bash
         run: pnpm test:e2e ${{ matrix.shard.files }}
         env:
+          # GitHub's Windows runners cannot run Linux containers, so there the suite skips itself.
+          STAINLEX_MCP_DOCKER: ${{ matrix.shard.name == 'mcp-docker' && runner.os == 'Linux' && '1' || '' }}
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
 
@@ -373,19 +406,20 @@ jobs:
 
   # Builds the fixture list with the built CLI and uploads `determinism-<os>.json` (tree hash and a
   # POSIX path -> SHA-256 map per fixture; nothing machine-specific). The list covers the TypeScript,
-  # Python and Go targets and the output of `stainlex init` (M7 task 652). Independent of `e2e`.
+  # Python, Go and CLI targets and the output of `stainlex init` (M7 task 652). Independent of `e2e`.
   # The M7 acceptance specs (`f09-acceptance-*`, `f46-acceptance-*`, criterion 7) are `unit` specs under
   # `packages/*/src` and `apps/cli/src`, so `build-and-unit` runs them with the toolchains it installs; the
   # e2e specs the milestone added (`m7-wire-header`, `m7-releases-flow`) are in the `rest` and `python-go` shards.
   determinism:
     name: Determinism manifest
     needs: build-and-unit
-    # Linux only in CI (user, 2026-11-10: no Windows runners). The Windows half of the two-OS check is
-    # a local manifest, compared with this job's artifact at M3 close:
-    #   node tools/hash-build-output.mjs --out determinism --os Windows
-    #   node tools/compare-determinism.mjs <downloaded determinism-Linux.json> determinism/determinism-Windows.json
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A PR writes the Linux manifest. A Windows run writes both, and `determinism-compare` compares them.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runner && format('["ubuntu-latest", "{0}"]', inputs.runner) || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ inputs.runner && 120 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -394,7 +428,7 @@ jobs:
       - run: pnpm build
       # The `postman/*` fixtures generate offline against the seeded converter (F49, task 1409).
       - uses: ./.github/actions/setup-postman-converter
-      # The `determinism/python` and `determinism/go` builds run their SDKs' checks (M18 tasks 1350 and 1351)
+      # The `determinism/python`, `determinism/go` and `cli-acceptance` builds run their SDKs' checks (M18 tasks 1350 and 1351)
       # on the seeded caches, as the local Windows manifest does. The runner's own Go has no seeded module
       # cache, so without these the Go check fails on its first module instead of reading the seed.
       - uses: ./.github/actions/setup-toolchains
@@ -409,6 +443,24 @@ jobs:
           path: determinism/determinism-${{ runner.os }}.json
           if-no-files-found: error
 
+  determinism-compare:
+    name: Determinism, Windows against Linux
+    needs: determinism
+    if: inputs.runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: determinism-*
+          path: determinism
+          merge-multiple: true
+      - run: node tools/compare-determinism.mjs determinism/determinism-Linux.json determinism/determinism-Windows.json
+
   # ---------------------------------------------------------------------------
   # Parity - the Stainless-generated reference SDKs against stainlex's output.
   # ---------------------------------------------------------------------------
@@ -422,8 +474,8 @@ jobs:
     name: Parity
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.runner && 120 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -463,9 +515,9 @@ jobs:
     name: Runtime matrix (non-gating)
     needs: [changes, precheck, lint, typecheck]
     if: needs.changes.outputs.release-only != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.runner && 150 || 60 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -478,12 +530,12 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - run: echo "STAINLEX_MATRIX_NODE22=$(command -v node)" >> "$GITHUB_ENV"
+      - run: echo "STAINLEX_MATRIX_NODE22=$(node -p process.execPath)" >> "$GITHUB_ENV"
       - name: Install Node 20
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
-      - run: echo "STAINLEX_MATRIX_NODE20=$(command -v node)" >> "$GITHUB_ENV"
+      - run: echo "STAINLEX_MATRIX_NODE20=$(node -p process.execPath)" >> "$GITHUB_ENV"
       - name: Restore the repo's Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -492,6 +544,8 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - name: Install Deno
         uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 'v2.9.8'
       - run: pnpm build
       - name: Run the runtime matrix
         run: pnpm test:e2e m2-typescript-target -t "the runtime matrix on the dual ESM/CJS build"
@@ -511,7 +565,18 @@ jobs:
   # events); `failure` and `cancelled` do not, so a run killed part-way cannot be mistaken for a pass.
   ci:
     name: CI
-    needs: [changes, precheck, lint, typecheck, build-and-unit, e2e, determinism, parity]
+    needs:
+      [
+        changes,
+        precheck,
+        lint,
+        typecheck,
+        build-and-unit,
+        e2e,
+        determinism,
+        determinism-compare,
+        parity,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

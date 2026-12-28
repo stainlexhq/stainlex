@@ -1,0 +1,41 @@
+name: Windows
+
+# The whole pipeline of `ci.yml` on GitHub's Windows runners, which are free for this public repository, plus the
+# comparison of the generated files with Linux's. It is not a check of a PR: Windows is the slower system and would hold
+# every PR back. It runs
+#   - every Monday on `develop`;
+#   - on each push to a `release/*` branch, so before the release;
+#   - on `ci/windows*` branches, to try a change of the pipeline itself;
+#   - by hand: `gh workflow run windows.yml --ref <branch>`.
+on:
+  schedule:
+    - cron: '23 1 * * 1'
+  push:
+    branches: ['release/**', 'ci/windows*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # GitHub runs a schedule on the default branch, `main`, which only a release changes. The week's work is on
+  # `develop`, so the schedule starts the run there.
+  weekly:
+    name: Start the weekly run on develop
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run windows.yml --repo "${GITHUB_REPOSITORY}" --ref develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # `ci.yml` holds the concurrency group; its name starts with this workflow's, so a Windows run never cancels a CI run.
+  pipeline:
+    name: Windows
+    if: github.event_name != 'schedule'
+    uses: ./.github/workflows/ci.yml
+    with:
+      runner: windows-latest

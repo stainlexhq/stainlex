@@ -183,6 +183,7 @@ function createRequest(
     generatorVersion: '0.4.0',
     candidate: {
       origin: '--spec and --config',
+      configPath: '/integration/not-on-disk/stainless.yml',
       specMd5: createHash('md5').update(specBytes).digest('hex'),
       configMd5: createHash('md5').update(configBytes).digest('hex'),
       specSha256: null,

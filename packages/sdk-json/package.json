@@ -1,0 +1,32 @@
+{
+  "name": "@stainlex/sdk-json",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project unit packages/sdk-json/"
+  },
+  "dependencies": {
+    "@stainlex/sdk-model": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/target-go": "workspace:*",
+    "@stainlex/target-python": "workspace:*",
+    "@stainlex/target-typescript": "workspace:*"
+  }
+}

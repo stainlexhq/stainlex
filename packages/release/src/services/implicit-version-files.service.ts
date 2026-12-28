@@ -2,6 +2,8 @@ import { isJsonObject } from '@stainlex/config';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
+  mcpServerRegistryPath,
+  mcpServerVersionPaths,
   nodeLockFilePaths,
   nodePackageManifestPath,
   nodeSamplesManifestPath,
@@ -31,6 +33,8 @@ import type { ReleaseJsonService } from './release-json.service.js';
  *   `updaters/node/package-json.ts:51-54`). The JSON is written back as release-please does
  *   (`ReleaseJsonService.rewriteBody`). The dependency updates of a `versionsMap` do nothing here:
  *   the map is empty for a single package (`strategies/base.ts:576-580`).
+ *   The version files of the MCP server beside the SDK move too, which release-please does only when
+ *   `extra-files` lists them (M9 task 757).
  * - **`python`** (`strategies/python.ts:52-157`): `setup.cfg`, `setup.py`, `pyproject.toml`,
  *   `<name>/__init__.py` and `src/<name>/__init__.py` for the project name and its `_` spelling, and
  *   every `version.py`. The pattern of each is the updater's (`constants`). `pyproject.toml`'s
@@ -73,7 +77,13 @@ export class ImplicitVersionFilesService {
     repositoryFiles: readonly string[],
   ): string[] {
     if (releaseType === 'node') {
-      return [...nodeLockFilePaths, nodeSamplesManifestPath, nodePackageManifestPath];
+      return [
+        ...nodeLockFilePaths,
+        nodeSamplesManifestPath,
+        nodePackageManifestPath,
+        ...mcpServerVersionPaths,
+        mcpServerRegistryPath,
+      ];
     }
     if (releaseType === 'python') {
       return [
@@ -131,15 +141,29 @@ export class ImplicitVersionFilesService {
         rewrite: (content: string): string =>
           this.rewriteSamplesManifest(content, packageName, version),
       },
-      {
-        path: nodePackageManifestPath,
+      ...[nodePackageManifestPath, ...mcpServerVersionPaths].map((path) => ({
+        path,
         rewrite: (content: string): string =>
-          this.json.rewriteBody(content, {
-            ...this.json.parseObject(content, nodePackageManifestPath),
-            version,
-          }),
+          this.json.rewriteBody(content, { ...this.json.parseObject(content, path), version }),
+      })),
+      {
+        path: mcpServerRegistryPath,
+        rewrite: (content: string): string => this.rewriteRegistryEntry(content, version),
       },
     ];
+  }
+
+  /** Rewrites the two versions of the MCP server's entry for the MCP Registry: the server's and each package's. */
+  private rewriteRegistryEntry(content: string, version: string): string {
+    const entry = this.json.parseObject(content, mcpServerRegistryPath);
+    const { packages } = entry;
+    return this.json.rewriteBody(content, {
+      ...entry,
+      version,
+      ...(Array.isArray(packages)
+        ? { packages: packages.map((entryPackage: object) => ({ ...entryPackage, version })) }
+        : {}),
+    });
   }
 
   private listPythonRewrites(files: readonly IOutputFile[], version: string): IImplicitRewrite[] {

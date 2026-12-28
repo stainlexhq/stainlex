@@ -27,7 +27,7 @@ export class WorkspaceService {
   ) {}
 
   /**
-   * Writes `.stainless/workspace.json` in the request's directory.
+   * Writes `.stainlex/workspace.json` in the request's directory.
    *
    * @param request - the directory, and the spec, config and output paths to name.
    * @returns the workspace the written file describes.

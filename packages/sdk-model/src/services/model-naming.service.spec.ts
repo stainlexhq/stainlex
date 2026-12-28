@@ -60,9 +60,11 @@ const carriedNone: Pick<
   | 'deprecation'
   | 'excludedTargets'
   | 'terraform'
+  | 'cliDataAliases'
   | 'isReadOnly'
   | 'isWriteOnly'
   | 'example'
+  | 'defaultValue'
 > = {
   specPointer: '',
   isReadOnly: false,
@@ -72,6 +74,8 @@ const carriedNone: Pick<
   excludedTargets: [],
   deprecation: null,
   terraform: null,
+  defaultValue: null,
+  cliDataAliases: [],
 };
 
 /**

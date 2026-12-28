@@ -98,7 +98,7 @@ describe('stainlex diff', () => {
     git(directory, ['init', '-b', 'main']);
     git(directory, ['add', '-A']);
     git(directory, ['commit', '-m', 'base']);
-    const configPath = join(directory, 'stainless.yml');
+    const configPath = join(directory, 'stainlex.yml');
     writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
     return directory;
   }
@@ -156,7 +156,7 @@ describe('stainlex diff', () => {
 
     expect(validate(report)).toBe(true);
     expect(validate.errors ?? []).toEqual([]);
-    expect(report).toMatchObject({ schemaVersion: 7, isFailing: false, base: 'main', head: null });
+    expect(report).toMatchObject({ schemaVersion: 8, isFailing: false, base: 'main', head: null });
     expect(report.targets[0]?.changes).toContainEqual({
       kind: 'removed',
       path: 'Acme.accounts.create',

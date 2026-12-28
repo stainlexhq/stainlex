@@ -38,7 +38,10 @@ export class MonitorDaemonCommandService {
   register(monitor: Command, commandRun: ICommandRun, inputs: IMonitorCommandInputs): void {
     monitor
       .command('daemon')
-      .description('Run every check when it is due, until interrupted.')
+      .summary('Run every check when it is due, until interrupted.')
+      .description(
+        'Run every check when it is due, in this process, until you stop it. Use it on a machine that stays on. It keeps to the schedule of each check, never overlaps two runs, and shuts down on SIGINT or SIGTERM.',
+      )
       .option('--dir <dir>', 'the directory of the check files', monitorDefaultCheckDirectory)
       .option(
         '--state <file>',

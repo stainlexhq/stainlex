@@ -18,5 +18,5 @@ targetExceptions:
     reason: 'the client: server variables, which no pinned Python SDK shows (ON-65)'
   - target: go
     kind: notWritten
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'server variable region: NOT PINNED, every WithEnvironment* in A, H, K, L and O is a fixed URL (task 463 evidence survey)'

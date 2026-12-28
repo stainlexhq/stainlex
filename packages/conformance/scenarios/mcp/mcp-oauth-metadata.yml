@@ -1,0 +1,34 @@
+fixture: mcp-oauth
+description: The server describes where its users sign in as the config says, and sends a caller without a credential there.
+client:
+  {
+    env: { CONFORMANCE_API_KEY: test-key },
+    mcpServerOptions: [--public-url=https://mcp.conformance.invalid],
+  }
+routes: []
+calls:
+  - { target: GET /.well-known/oauth-protected-resource, mode: mcpHttpRequest }
+  - target: POST /
+    mode: mcpHttpRequest
+    args: { body: { jsonrpc: '2.0', id: 1, method: tools/list } }
+expect:
+  requests: []
+  outcomes:
+    - result:
+        resource: https://mcp.conformance.invalid
+        authorization_servers: [https://auth.conformance.invalid]
+        bearer_methods_supported: [header]
+        scopes_supported: [accounts:read]
+      response: { status: 200, headers: { content-type: { equals: application/json } } }
+    - response:
+        status: 401
+        headers:
+          www-authenticate:
+            pattern: '^Bearer .*resource_metadata="https://mcp\.conformance\.invalid/\.well-known/oauth-protected-resource"'
+divergences: []
+targetExceptions:
+  - target: mcp
+    kind: notApplicable
+    owner: F31
+    reason: it sends plain HTTP requests, which a server on stdin and stdout does not take
+    runVariant: stdio

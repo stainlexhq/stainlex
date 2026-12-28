@@ -333,7 +333,7 @@ describe('PythonUnwritableShapeFinder', () => {
         const model = withPythonPackage(await buildConformanceFixtureModel(name), 'acme');
         const { shapes } = createTestPythonModule().pythonWriter.inspect(model);
         const owner = phase3Fixtures.includes(name)
-          ? 'phase 3, re-check on new evidence'
+          ? 'phase 4, re-check on new evidence'
           : 'F22 (M5)';
         expect(shapes.filter((shape) => shape.owner !== owner)).toEqual([]);
         return [name, shapes.map(({ description }) => description)];

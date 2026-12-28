@@ -40,7 +40,7 @@ describe('createTypescriptModule', () => {
     const { sdkModelBuilderService } = createSdkModelModule(openapiModule, configModule);
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const configDocument = configModule.configLoaderService.load(
-      join(fixtureDirectory, 'stainless.yml'),
+      join(fixtureDirectory, 'stainlex.yml'),
       collector,
     );
     const config = configModule.configValidationService.validate(configDocument, collector);
@@ -70,7 +70,11 @@ describe('createTypescriptModule', () => {
     );
     const { typeScriptWriter } = createTypescriptModule(new StubModelNamingService());
 
-    const files = await typeScriptWriter.write(model, { generatorVersion: '0.0.0-test' });
+    const files = await typeScriptWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
 
     expect(files.some((file) => file.content.includes(stubSuffix))).toBe(true);
   });

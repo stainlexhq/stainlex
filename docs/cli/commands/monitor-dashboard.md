@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor dashboard
 
-Write a static dashboard site from the run history: an index with one row per check, and one page per check. Every page is self-contained, with its data, styles and fonts inline and no script, so it opens from a file, from a download of a private bucket, or from any static host you choose.
-
 <!-- generated:start -->
+Write a static dashboard site from the run history: an index with one row per check, and one page per check. Use it to share the history of your checks. Every page is self-contained, with its data, styles and fonts inline and no script, so it opens from a file, from a download of a private bucket, or from any static host you choose.
+
 **Usage**
 
 ```sh
@@ -37,6 +37,8 @@ stainlex monitor dashboard [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_dashboard` tool of [`stainlex mcp`](mcp.md), served with `--allow remote --toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

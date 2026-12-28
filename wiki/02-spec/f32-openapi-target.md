@@ -1,16 +1,16 @@
 ---
 id: F32
 title: OpenAPI target (decorated spec)
-status: specified
+status: built
 area: target
-phase: 4
+phase: 3
 depends_on: [F1, F5, F36, F37, F40]
 stainless_keys: [targets.openapi, "targets.openapi.options.files.*", "targets.openapi.options.files.*.with"]
 ---
 
 # F32 — OpenAPI target (decorated spec)
 
-**Area: target · Phase 4 · Stainless parity: full**
+**Area: target · Phase 3 · Stainless parity: full**
 
 Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
 natively. This feature writes **decorated copies of the OpenAPI spec** into their own repository: the
@@ -70,6 +70,12 @@ SDKs' own docs.
 3. Two builds from the same inputs produce byte-identical files.
 
 ---
+
+**2026-12-26 (M20 tasks 1556, 1557 and 1561): built in M20, shipped by task 1568.** `packages/targets/openapi` writes the three default
+files, or exactly the entries of `options.files`. The input copy is byte for byte for UTF-8 input; the other files keep
+the comments, order and digits of everything the transforms do not touch. A spec of several files is published as one
+bundled file (`Docs/SpecBundled`). `openapi.with-code-samples.yml` has no transforms in it; ask for both with
+`options.files`.
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F5](f05-openapi-transforms.md), [F36](f36-code-samples.md),
 [F37](f37-custom-code-preservation.md), [F40](f40-preview-builds-and-ci.md)

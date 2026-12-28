@@ -92,9 +92,9 @@ describe('ConformanceFixtureService.linkInstalledPackages', () => {
     );
     expect(resolved.stderr).toBe('');
     expect(resolved.stdout).toBe('installed');
-    expect(realpathSync(join(fixtureRoot, 'node_modules', '@types', 'fake-dependency'))).toBe(
-      realpathSync(join(installed, '@types', 'fake-dependency')),
-    );
+    expect(
+      realpathSync.native(join(fixtureRoot, 'node_modules', '@types', 'fake-dependency')),
+    ).toBe(realpathSync.native(join(installed, '@types', 'fake-dependency')));
   });
 
   it('replaces a link to anything else without following it, and keeps a current one', async () => {
@@ -115,7 +115,9 @@ describe('ConformanceFixtureService.linkInstalledPackages', () => {
     const relinked = lstatSync(linkPath, { bigint: true }).ino;
     await service.linkInstalledPackages(driver, fixtureRoot);
 
-    expect(realpathSync(linkPath)).toBe(realpathSync(join(installed, 'fake-dependency')));
+    expect(realpathSync.native(linkPath)).toBe(
+      realpathSync.native(join(installed, 'fake-dependency')),
+    );
     expect(existsSync(join(movedInstallation, 'index.js'))).toBe(true);
     // The same link, not one deleted and made again.
     expect(lstatSync(linkPath, { bigint: true }).ino).toBe(relinked);

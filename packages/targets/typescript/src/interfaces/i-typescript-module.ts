@@ -1,3 +1,6 @@
+import type { CodeSnippetService } from '@stainlex/writer-kit';
+
+import type { McpConformanceDriver } from '../services/mcp.conformance-driver.js';
 import type { PrettierFormatter } from '../services/prettier.formatter.js';
 import type { TypeScriptConformanceDriver } from '../services/typescript.conformance-driver.js';
 import type { TypeScriptNamingService } from '../services/typescript-naming.service.js';
@@ -21,4 +24,8 @@ export interface ITypescriptModule {
    * one fixture SDK, with names mapped by the writer's own services.
    */
   typeScriptConformanceDriver: TypeScriptConformanceDriver;
+  /** The `mcp` conformance driver (F31, M9 task 762), which runs the generated MCP server. */
+  mcpConformanceDriver: McpConformanceDriver;
+  /** Renders each method's TypeScript snippet (F36, D173), reading values as the generated tests do. */
+  codeSnippetService: CodeSnippetService;
 }

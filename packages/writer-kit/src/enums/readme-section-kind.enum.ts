@@ -8,10 +8,22 @@ export enum ReadmeSectionKind {
   introduction = 'introduction',
   /** The link to the REST API documentation and `api.md`, for a target whose README gives it a section. */
   documentation = 'documentation',
+  /** The MCP server's install buttons and a link to its package, for an SDK that ships one (F31). */
+  mcpServer = 'mcpServer',
   /** The install command. */
   installation = 'installation',
   /** The import, the client and the headline call. */
   usage = 'usage',
+  /** Running the program from a clone of its repository, for a target that is a program. */
+  runningLocally = 'runningLocally',
+  /** The environment variables a program reads. */
+  environmentVariables = 'environmentVariables',
+  /** The flags every command of a program takes. */
+  globalFlags = 'globalFlags',
+  /** Choosing how a file's content is sent, for a program that reads files into request fields. */
+  fileEncoding = 'fileEncoding',
+  /** Building a program against another version of the SDK it wraps. */
+  sdkLinking = 'sdkLinking',
   /** Using the async client, and the faster HTTP backend it may take. */
   asyncUsage = 'asyncUsage',
   /** The types of requests and responses and the helpers the responses have. */

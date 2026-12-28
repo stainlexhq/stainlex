@@ -25,5 +25,5 @@ divergences: []
 targetExceptions:
   - target: go
     kind: notWritten
-    owner: 'phase 3, re-check on new evidence'
+    owner: 'phase 4, re-check on new evidence'
     reason: 'omit_stainless_headers: NOT PINNED, every pinned requestconfig.go sets the X-Stainless headers unconditionally (A and H :163-171, K :151-159, L and O :159-167) (task 463 evidence survey)'

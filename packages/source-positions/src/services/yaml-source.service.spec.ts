@@ -149,4 +149,14 @@ describe('YamlSourceService', () => {
       expect(raised.reason).toMatch(/^Excessive alias count/);
     }
   });
+
+  it('refuses a Git LFS pointer, naming the file and the command that downloads it', () => {
+    const pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 12\n';
+
+    const error = captureError(() => new YamlSourceService().parse(file, toBytes(pointer)));
+
+    expect(error).toBeInstanceOf(YamlSyntaxException);
+    expect(error.message).toContain('stainless.yml is a Git LFS pointer');
+    expect(error.message).toContain('git lfs pull');
+  });
 });

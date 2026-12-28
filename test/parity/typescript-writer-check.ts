@@ -300,15 +300,16 @@ export async function createTypescriptWriterCheck(
 ): Promise<IParityWriterCheck> {
   const model = await buildModel(configPath, specPath);
   return {
-    checkCommands: typeScriptWriter.checkCommands.filter(
-      ({ step }) => step === TargetCheckStep.lint,
-    ),
+    checkCommands: typeScriptWriter
+      .resolveCheckCommands(model)
+      .filter(({ step }) => step === TargetCheckStep.lint),
     buildConfigFiles: (sdkPath, configDirectory): readonly IScratchFile[] => {
       const files = typeScriptWriter
         .buildCheckConfigFiles(model, {
           sdkPath,
           configDirectory,
           resolvePackageDirectory: (name) => resolveInstalledPackage(name, baselineModules),
+          resolveDependencyOutputPath: (target) => join(sdkPath, '..', target),
         })
         .map(({ path, content }) => ({ path, bytes: Buffer.from(content, 'utf8') }));
       return baselineModules === null

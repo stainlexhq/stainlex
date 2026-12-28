@@ -1,3 +1,4 @@
+import type { IMethodCliModel } from './i-method-cli-model.js';
 import type { ISecurityRequirementModel } from './i-security-requirement-model.js';
 import type { TypeReference } from './i-type-reference.js';
 
@@ -34,6 +35,11 @@ export interface IWebSocketMethodModel {
    * in the config reference's language order.
    */
   excludedTargets: readonly string[];
+  /**
+   * How its `cli` block asks for it as a command (F30): only `enabled` matters, since no command can call
+   * it and the CLI says so unless it is off (M10 lane A review M3).
+   */
+  cli: IMethodCliModel;
   /** The config key path it is declared at, for example `resources.realtime.methods.connect`. */
   configKeyPath: string;
   /**

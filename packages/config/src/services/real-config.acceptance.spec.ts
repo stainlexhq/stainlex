@@ -77,8 +77,9 @@ function listSilentKeys(
   document: IConfigDocument,
   diagnostics: readonly IDiagnostic[],
 ): readonly string[] {
+  const unhonouredKeyCodes = ['Config/NotYetHonoured', 'Docs/OpenApiTargetMissing'];
   const notYetHonouredTokens = diagnostics
-    .filter((diagnostic) => diagnostic.code === 'Config/NotYetHonoured')
+    .filter(({ code }) => unhonouredKeyCodes.includes(code))
     .map((diagnostic) => keyPathService.parse(diagnostic.location.config?.keyPath ?? ''));
   return document.positions.keyPaths().filter((keyPath) => {
     if (configModule.keyOwnershipRegistryService.ownerOf(keyPath) === null) {

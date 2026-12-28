@@ -42,7 +42,8 @@ export class SkippedMemberCascadeService {
 
   /**
    * Writes the skips into a copy of the SDK model: each skipped method and model excludes the
-   * target, and each dropped pagination scheme is gone.
+   * target, each method hidden from the MCP server is no longer exposed there, and each dropped
+   * pagination scheme is gone.
    *
    * @param model - the SDK model before any skip.
    * @param skips - the skips.
@@ -59,7 +60,9 @@ export class SkippedMemberCascadeService {
     const toMethod = ({ name, method }: INamedMethod): IMethodModel =>
       isSkipped(ShapeMemberKind.method, name)
         ? { ...method, excludedTargets: exclude(method.excludedTargets) }
-        : method;
+        : skips.mcpHiddenMembers.some((hidden) => hidden.name === name)
+          ? { ...method, mcp: { ...method.mcp, isExposed: false } }
+          : method;
     const toResource = (
       resource: IResourceModel,
       parentNames: readonly string[],

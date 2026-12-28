@@ -17,7 +17,7 @@ export interface IWorkspaceStatus {
   rootDirectory: string;
   /**
    * Discovery's findings, in the collector's order, their paths relative to the root: for example
-   * `Config/WorkspaceFileShadowed`, `Migration/HostedServiceKey`, or `Config/UndocumentedKey` for a
+   * `Migration/LeftoverStainlessFile`, `Migration/HostedServiceKey`, or `Config/UndocumentedKey` for a
    * misplaced `generator_version`. No config is loaded, so `diagnostics.ignored` is not applied.
    */
   diagnostics: readonly IDiagnostic[];

@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info: { title: Cards, version: 1.0.0 }
+paths:
+  /cards:
+    get:
+      parameters:
+        - { name: starting_after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of cards.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, has_more]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Card' } }
+                  has_more: { type: boolean }
+  /cards/{card_id}:
+    get:
+      parameters:
+        - { name: card_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: A card.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+    put:
+      parameters:
+        - { name: card_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card]
+              properties: { card: { $ref: '#/components/schemas/Card' } }
+      responses:
+        '200':
+          description: A card.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+  /messages:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [model]
+              properties: { model: { type: string }, stream: { type: boolean } }
+      responses:
+        '200':
+          description: A message, or its events.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Card' } }
+            text/event-stream: { schema: { type: string } }
+  /files:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties: { file: { type: string, format: binary }, purpose: { type: string } }
+      responses:
+        '200':
+          description: The uploaded file.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Card' } }
+components:
+  schemas:
+    Card:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, readOnly: true }
+        label: { type: string }

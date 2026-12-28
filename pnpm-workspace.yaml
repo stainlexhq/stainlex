@@ -53,7 +53,18 @@ allowBuilds:
   tree-sitter-python: false
   tree-sitter-typescript: false
 
-# Force a patched release of a vulnerable transitive dependency. cross-spawn < 7.1.0 carries CVE-2026-137199 (command
+# Force a patched release of a vulnerable transitive dependency. cross-spawn < 7.1.1 carries GHSA-w3gc-668g-rf8f (command
 # injection on Windows); it reaches the shipped CLI through execa. Drop an entry once every parent requires the fix.
+# vite < 7.3.8 is GHSA-p4f5-76q4-ffq7 (dev-server RCE, via Vitest), fast-xml-parser <= 5.11.2 is GHSA-474x-hrwr-fgx4
+# (via Prism), lodash < 4.18.0 is GHSA-r5fr-rjxr-66jc and GHSA-xxjr-mmjv-4gpg (via postman-collection, which pins 4.17.21).
 overrides:
-  cross-spawn: 7.1.0
+  cross-spawn: 7.1.1
+  'vite@<7.3.8': 7.3.8
+  fast-xml-parser: 5.12.0
+  'lodash@<4.18.0': 4.18.1
+  # minimatch 10.x is GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, fixed only in 11.0.8 (dev tooling only: ESLint plugins).
+  'minimatch@^10': 11.0.8
+  # The docs target type-checks its runtime against the Astro and Starlight a generated site installs, so they resolve
+  # as `docsSiteDependencies` pins them there: this `@astrojs/mdx`, and no native image library.
+  '@astrojs/mdx': 8.1.6
+  'astro>sharp': '-'

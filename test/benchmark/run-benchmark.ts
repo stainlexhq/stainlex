@@ -78,14 +78,14 @@ function readCachedSpec(): Buffer {
 function writeProject(projectName: string, methods: readonly IDerivedMethod[]): string {
   const projectPath = join(scratchDirectory, projectName);
   rmSync(projectPath, { recursive: true, force: true });
-  mkdirSync(join(projectPath, '.stainless'), { recursive: true });
-  writeFileSync(join(projectPath, 'stainless.yml'), writeBenchmarkConfig(methods));
+  mkdirSync(join(projectPath, '.stainlex'), { recursive: true });
+  writeFileSync(join(projectPath, 'stainlex.yml'), writeBenchmarkConfig(methods));
   const workspaceFile = {
-    openapi_spec: relative(join(projectPath, '.stainless'), specPath).replaceAll('\\', '/'),
-    stainless_config: '../stainless.yml',
+    openapi_spec: relative(join(projectPath, '.stainlex'), specPath).replaceAll('\\', '/'),
+    stainless_config: '../stainlex.yml',
     targets: { typescript: { output_path: '../out' } },
   };
-  writeFileSync(join(projectPath, '.stainless', 'workspace.json'), JSON.stringify(workspaceFile));
+  writeFileSync(join(projectPath, '.stainlex', 'workspace.json'), JSON.stringify(workspaceFile));
   return projectPath;
 }
 

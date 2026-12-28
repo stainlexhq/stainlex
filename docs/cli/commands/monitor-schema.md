@@ -7,9 +7,9 @@ group: Monitor
 
 # stainlex monitor schema
 
+<!-- generated:start -->
 Print the JSON Schema of a check file. With `--report`, print the schema of the run report instead; with `--settings`, the schema of the optional settings file, `monitors/config.yml`. Use it to validate checks and settings in your editor, or the output of `monitor run --format json`.
 
-<!-- generated:start -->
 **Usage**
 
 ```sh
@@ -29,6 +29,8 @@ stainlex monitor schema [flags]
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** the `monitor_schema` tool of [`stainlex mcp`](mcp.md), served with `--toolsets monitor`.
 <!-- generated:end -->
 
 ## Rules

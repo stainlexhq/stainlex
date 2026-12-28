@@ -47,12 +47,12 @@ targetExceptions:
   - {
       target: python,
       kind: notWritten,
-      owner: 'phase 3, re-check on new evidence',
+      owner: 'phase 4, re-check on new evidence',
       reason: 'WebSocket methods are not written for python: no observed generic instance (task 416)',
     }
   - {
       target: go,
       kind: notWritten,
-      owner: 'phase 3, re-check on new evidence',
+      owner: 'phase 4, re-check on new evidence',
       reason: 'WebSocket methods are not written for go: no pinned Go SDK shows one (task 440, M5 task 459)',
     }

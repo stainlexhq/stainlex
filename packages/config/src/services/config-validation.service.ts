@@ -4,7 +4,7 @@ import {
   type IConfigLocation,
   type IDiagnostic,
 } from '@stainlex/diagnostics';
-import type { Ajv, ErrorObject, ValidateFunction } from 'ajv';
+import type { Ajv, ErrorObject, SchemaObject, ValidateFunction } from 'ajv';
 
 import { targetsSection } from '../constants/config-sections.constant.js';
 import { defaultSections } from '../constants/default-sections.constant.js';
@@ -18,7 +18,6 @@ import {
 import type { IConfigDocument } from '../interfaces/i-config-document.js';
 import type { IStainlessConfig } from '../interfaces/i-stainless-config.js';
 import type { ITargetsConfig } from '../interfaces/i-targets-config.js';
-import { stainlessConfigSchema } from '../schemas/stainless-config.schema.js';
 import type { ConfigDiagnosticService } from './config-diagnostic.service.js';
 import type { KeyPathService } from './key-path.service.js';
 
@@ -48,15 +47,18 @@ export class ConfigValidationService {
 
   /**
    * @param ajv - the shared Ajv instance, configured with `allErrors`.
+   * @param configSchema - the schema to validate against: `stainlex.yml`'s, the Stainless schema with the
+   *   stainlex key fragments composed in.
    * @param keyPathService - writes the key path of each violation.
    * @param configDiagnosticService - records the deprecated keys and applied defaults.
    */
   constructor(
     ajv: Ajv,
+    configSchema: SchemaObject,
     private readonly keyPathService: KeyPathService,
     private readonly configDiagnosticService: ConfigDiagnosticService,
   ) {
-    this.validateConfig = ajv.compile(stainlessConfigSchema);
+    this.validateConfig = ajv.compile(configSchema);
   }
 
   /**

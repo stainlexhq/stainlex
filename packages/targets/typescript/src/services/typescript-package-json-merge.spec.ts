@@ -24,7 +24,7 @@ type IManifestFields = Record<string, object | string>;
 const toJson = (fields: IManifestFields): string => `${JSON.stringify(fields, null, 2)}\n`;
 
 const packageLine = 'typescript: { package_name: acme }';
-const acmeConfig = readFileSync(join(acmeFixtureDirectory, 'stainless.yml'), 'utf8');
+const acmeConfig = readFileSync(join(acmeFixtureDirectory, 'stainlex.yml'), 'utf8');
 const model = await buildModel(
   scratch,
   readFileSync(join(acmeFixtureDirectory, 'openapi.yml'), 'utf8'),

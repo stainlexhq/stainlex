@@ -63,6 +63,8 @@ describe('the npm publishing of the TypeScript package (F39, task 579)', () => {
       {
         target: 'typescript',
         packageName: 'acme',
+        directory: '.',
+        releaseAssetPattern: null,
         registries: [
           {
             registry: npmRegistry,

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { isJsonObject, isJsonValue, type JsonValue } from '@stainlex/config';
 import type { ErrorObject } from 'ajv';
@@ -63,6 +64,11 @@ const escapeToken = (key: string): string => key.replace(/~/g, '~0').replace(/\/
  */
 export class RunscopeExportReaderService {
   /**
+   * @param startDirectory - what a relative path is resolved against; the process's directory by default.
+   */
+  constructor(private readonly startDirectory = '.') {}
+
+  /**
    * Reads every file, in order.
    *
    * @param paths - the export files.
@@ -103,7 +109,7 @@ export class RunscopeExportReaderService {
   private parseFile(path: string): IRunscopeExportFile {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(readFileSync(path, 'utf8'));
+      parsed = JSON.parse(readFileSync(resolve(this.startDirectory, path), 'utf8'));
     } catch (error) {
       throw new ImportFileInvalidException(
         path,

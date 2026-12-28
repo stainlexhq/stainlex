@@ -17,9 +17,11 @@
   },
   "dependencies": {
     "@stainlex/artefacts": "workspace:*",
+    "@stainlex/bootstrap": "workspace:*",
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/mock-server": "workspace:*",
+    "@stainlex/openapi": "workspace:*",
     "@stainlex/release": "workspace:*",
     "@stainlex/repo": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",

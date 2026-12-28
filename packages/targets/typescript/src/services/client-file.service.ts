@@ -144,6 +144,21 @@ export class ClientFileService implements IClientBaseSlotWriter {
   }
 
   /**
+   * Builds the client class alone, for the SDKJSON declarations of the client's own methods (M20 task
+   * 1570): the declaration `buildClientFile` writes, without the client base around it.
+   *
+   * @param model - the SDK model.
+   * @returns the class, at the client file's path.
+   */
+  buildClientClassFile(model: ISdkModel): ITypeScriptSourceFile {
+    return {
+      path: clientFilePath,
+      imports: [],
+      declarations: [this.clientClassService.buildClientClassDeclaration(model)],
+    };
+  }
+
+  /**
    * Builds the entry point, which re-exports the client and, under `enable_treeshaking`, its base
    * class, `APIPromise`, the error
    * classes, and `toFile` with the `Uploadable` type (F15, AN `src/index.ts`; the conformance driver

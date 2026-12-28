@@ -190,11 +190,14 @@ All keys are from [R]. Keys every target shares are in [config reference — tar
 
 ## Open items
 
-- The binary-download flag name (`--output`) and its config, if any (**UNCONFIRMED**).
+- The binary-download flag name: resolved, `--output`, with `-o` for short. Two published CLIs that Stainless
+  generated have it (M10 design v2, appendix A.15). No config key for it is known.
 - The method-level `cli.error_format` key, named in [R]'s prose but absent from the schema
   (**UNCONFIRMED**).
 - The default of `resources.*.methods.*.cli.enabled`: resolved, `true` [SCH].
-- What `targets.cli.publish.macos` does when it is `true` but no notarisation secrets are set
-  (**UNCONFIRMED**).
+- What `targets.cli.publish.macos` does when it is `true` but no notarisation secrets are set: resolved. The
+  `notarize` block of the `stl` CLI's `.goreleaser.yml` is enabled only when the certificate's variable is set, so
+  the programs are then built and released without a signature (M10 design v2, appendix A.29). Stainlex writes the same condition, on
+  `MACOS_SIGN_P12`.
 - Whether streaming (SSE) endpoints print incrementally. The GA note mentions streaming and paging
   together (**UNCONFIRMED** detail).

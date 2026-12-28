@@ -66,6 +66,7 @@ const interfaceKeys = {
   'x-stainless-terraform-configurability': true,
   'x-stainless-collection-type': true,
   'x-stainless-terraform-always-send': true,
+  'x-stainless-cli-data-alias': true,
 } satisfies Record<keyof IOpenApiSchema, true>;
 
 describe('the OpenAPI schema-object guard', () => {

@@ -101,7 +101,7 @@ export const resourceMemberNames: readonly string[] = [
 /**
  * The type names a nested type may not take in Python: the keywords spelled like a type, PascalCase,
  * which a class of that name would shadow or fail to declare. Nested type naming (F7) reads them
- * through `ITargetWriter.reservedTypeNames`.
+ * through `ISdkTargetWriter.reservedTypeNames`.
  */
 export const reservedTypeNames: readonly string[] = pythonKeywords.filter((keyword) =>
   /^[A-Z]/.test(keyword),

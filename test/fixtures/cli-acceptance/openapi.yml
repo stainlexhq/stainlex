@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info: { title: Acme, version: 1.0.0 }
+security:
+  - BearerAuth: []
+paths:
+  /accounts:
+    get:
+      description: Lists the accounts.
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Account' } }
+                  next_cursor: { type: string }
+    post:
+      description: Creates an account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        '200':
+          description: The account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+  /accounts/{account_id}:
+    parameters:
+      - { name: account_id, in: path, required: true, schema: { type: string } }
+    get:
+      description: Reads an account.
+      responses:
+        '200':
+          description: The account.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } }
+    delete:
+      description: Closes an account for good.
+      responses: { '204': { description: The account is closed. } }
+  /files:
+    post:
+      description: Uploads a file.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                purpose: { type: string }
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/json:
+              schema: { type: object, required: [id], properties: { id: { type: string } } }
+components:
+  securitySchemes:
+    BearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Account:
+      type: object
+      required: [id]
+      properties: { id: { type: string }, name: { type: string } }

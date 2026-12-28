@@ -23,4 +23,9 @@ export interface IScenarioClient {
    * Unconfirmed name.
    */
   browserLike?: true;
+  /**
+   * The generated MCP server's command line besides the transport, such as `--tools=all` (F31, M9 task 762). Only
+   * a scenario of the `mcp` row has one.
+   */
+  mcpServerOptions?: string[];
 }

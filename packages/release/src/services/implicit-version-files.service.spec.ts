@@ -62,6 +62,16 @@ describe('ImplicitVersionFilesService, node (strategies/node.ts@ea20bc26)', () =
     ).toEqual(['package.json']);
   });
 
+  it("bumps both versions in the server's entry for the MCP Registry, when there is one", () => {
+    const path = 'packages/mcp-server/server.json';
+    const entry = (version: string): string =>
+      `${JSON.stringify({ name: 'io.github.acme/mcp', version, packages: [{ identifier: '@acme/mcp', version }] }, null, 2)}\n`;
+    const [bumped] = service.update('node', [file(path, entry('1.2.3'))], '1.3.0');
+
+    expect(service.listCandidatePaths('node', null, [])).toContain(path);
+    expect(bumped).toEqual(file(path, entry('1.3.0')));
+  });
+
   it('skips a file the repository lacks and one already at the version', () => {
     expect(service.update('node', [], '1.3.0')).toEqual([]);
     expect(service.update('node', [file('package.json', packageJson)], '1.2.3')).toEqual([]);

@@ -67,3 +67,32 @@ cd "$(dirname "$0")/.."
 
 bash ./scripts/build
 `;
+
+/**
+ * The text of `scripts/build-all` for an SDK that has packages beside it (`packages/*`, today the MCP
+ * server): the SDK's own build, then each package's `build`, in name order (F31, D197, M9 task 753).
+ *
+ * @remarks
+ * Without this step `build-all` builds the SDK alone, and a package in `packages/` is published with no
+ * `dist`. It is written only when the SDK has such a package, so an SDK without one keeps
+ * `sdkBuildAllScript` byte for byte. A package is built by the `build` file in its directory, run with
+ * `bash` so it needs no executable bit.
+ */
+export const sdkBuildAllWithPackagesScript = `${sdkBuildAllScript}
+for package in packages/*/; do
+  if [ -f "$package/build" ]; then
+    echo "==> Building $package"
+    (cd "$package" && bash ./build)
+  fi
+done
+`;
+
+/**
+ * Chooses the text of `scripts/build-all`.
+ *
+ * @param hasPackages - whether the SDK has packages beside it (`mcp_server`).
+ * @returns the script that builds them too, or the SDK-only one, byte for byte as before.
+ */
+export function resolveSdkBuildAllScript(hasPackages: boolean): string {
+  return hasPackages ? sdkBuildAllWithPackagesScript : sdkBuildAllScript;
+}

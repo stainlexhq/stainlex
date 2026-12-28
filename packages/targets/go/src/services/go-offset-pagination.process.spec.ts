@@ -21,7 +21,7 @@ import { createGoModule } from '../go.module.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../../', import.meta.url));
 const goTestsDirectory = fileURLToPath(new URL('../../test/go-tests/', import.meta.url));
 const toolchain = new ToolchainService(new EnvService());
-const context = { generatorVersion: '0.0.0-test' };
+const context = { generatorVersion: '0.0.0-test', sdkJson: null, dependencyReleases: new Map() };
 
 /** GG's page file (gcore-go, Go v2), read from the reference cache when it is seeded. */
 const gcorePagination = join(
