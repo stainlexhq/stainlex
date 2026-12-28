@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 3, planning pack v2
-count: 3
+count: 4
 date: 2026-12-24
 ---
 
@@ -10,7 +10,7 @@ These are the maintainer's decisions of 2026-12-24 that open the second phase-3 
 open-source SDK generator with the full functionality of Stainless: the generated MCP server (F31), the generated CLI
 (F30), the generated docs site (F45 with F36), the stainlex MCP server (F47) and the move to `stainlex.yml`. They
 continue the numbering after D163 ([decision log — phase 3, F49](decision-log-phase-3-f49.md)). Each entry says what
-it costs if wrong.
+it costs if wrong. D240, from the 0.4.3 hotfix, was added later.
 
 ### D164 — Least brain work to use (P11)
 
@@ -45,3 +45,20 @@ superset keeps the Stainless move lossless.
 
 **Cost if wrong.** Medium. It changes `config`, `migrate`, `adopt`, `lint --fix`, the docs and the website; a superset
 keeps a way back.
+
+### D240 — A broken `$ref` that nothing generated reads is a Warning
+
+Hotfix 0.4.3 (2026-12-28), on the maintainer's brief; the number and wording wait for the maintainer's review. It amends
+[F1](../02-spec/f01-openapi-ingestion.md).
+
+- `lint` and `build` check every internal `$ref` of the spec, also in an endpoint or a component no method uses. One that
+  points at nothing is `OAS/ReferenceNotFound`, the code Stainless documents.
+- It is an Error when the SDK model reads the reference, as before, and a **Warning** otherwise. Stainless documents the code
+  as an Error only, so the Warning is stainlex's own, UNCONFIRMED against Stainless, as [D28](decision-log-phase-1.md) did
+  for `OAS/NotValid`.
+- Each broken reference is reported once, at its first `$ref`. No remote reference is fetched for the check.
+
+**Why.** The reference was checked only when the SDK model read it, so a broken one elsewhere was silent. An Error would
+fail the build of a spec that builds today.
+
+**Cost if wrong.** Low. One amendment row and one call; a run with `--fail-on warning` may newly fail.

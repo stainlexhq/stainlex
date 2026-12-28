@@ -83,6 +83,7 @@ var storeOrdersRetrieve = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleStoreOrdersRetrieve,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[int64]{
 			Name:      "order-id",

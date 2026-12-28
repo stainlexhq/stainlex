@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -13,10 +15,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"stainlex.invalid/cli/internal/apiquery"
 	"stainlex.invalid/cli/internal/requestflag"
@@ -745,4 +749,217 @@ func TestPipedEmptyObjectIsTheWholeBody(t *testing.T) {
 	// Data that only names the path gives no body, so the body is still missing: an empty one could delete things.
 	missing := testCall{flags: flags(), args: id[:1], kind: ApplicationJSON, piped: `{"session_id": "s1"}`}.fail(t)
 	assert.Contains(t, missing, `Required flag "body" not set`)
+}
+
+func TestAValueTheAPIDoesNotDocumentIsSentWithAWarning(t *testing.T) {
+	states := []string{"open", "paid"}
+	flags := func() []cli.Flag {
+		return requestflag.WithInnerFlags(cli.Command{Flags: []cli.Flag{
+			&requestflag.Flag[string]{Name: "kind", PathParam: "kind", AllowedValues: states},
+			&requestflag.Flag[[]string]{Name: "status", QueryPath: "status", AllowedValues: states},
+			&requestflag.Flag[*string]{Name: "mode", BodyPath: "mode", AllowedValues: states},
+			&requestflag.Flag[[]any]{Name: "stage", BodyPath: "stages", AllowedValues: states},
+			&requestflag.Flag[requestflag.NumberValue]{Name: "rate", BodyPath: "rate", AllowedValues: []string{"1", "2.5"}},
+			&requestflag.Flag[string]{Name: "type", BodyPath: "type", AllowedValues: []string{"order"}, Const: true, Default: "order"},
+			&requestflag.Flag[map[string]any]{Name: "owner", BodyPath: "owner"},
+			&requestflag.Flag[[]map[string]any]{Name: "item", BodyPath: "items"},
+		}}, map[string][]requestflag.HasOuterFlag{
+			"owner": {&requestflag.InnerFlag[string]{
+				Name: "owner.state", InnerField: "state", DataAliases: []string{"condition"}, AllowedValues: states,
+			}},
+			"item": {&requestflag.InnerFlag[[]string]{Name: "item.states", InnerField: "states", AllowedValues: states}},
+		}).Flags
+	}
+	file := writeFile(t, "mode.txt", "open")
+	const one, each = " (one of: open, paid). It is sent as it is.\n", " (each one of: open, paid). It is sent as it is.\n"
+	const warning = "Warning: %s got a value the API does not document: "
+	for name, test := range map[string]struct {
+		args  []string
+		piped string
+		flag  string // the flag the warning names; empty for no warning
+		rest  string // what follows in the warning
+	}{
+		"documented values":           {args: []string{"--kind", "open", "--status", "open", "--status", "paid", "--mode", "paid", "--owner.state", "open"}},
+		"no value":                    {args: []string{"--mode", "null"}},
+		"a null in a list":            {args: []string{"--stage", "null", "--stage", "open"}},
+		"a number written otherwise":  {args: []string{"--rate", "1.0"}},
+		"a file that holds the value": {args: []string{"--mode", "@" + file}},
+		"a path parameter":            {args: []string{"--kind", "opne"}, flag: "--kind", rest: `"opne"` + one},
+		"elements of a list":          {args: []string{"--status", "a", "--status", "open", "--status", "b\x1b", "--status", "a"}, flag: "--status", rest: `"a", "b\x1b"` + each},
+		"a nullable value":            {args: []string{"--mode", "opne"}, flag: "--mode", rest: `"opne"` + one},
+		"a number":                    {args: []string{"--rate", "3"}, flag: "--rate", rest: `"3" (one of: 1, 2.5). It is sent as it is.` + "\n"},
+		"a constant that is replaced": {args: []string{"--type", "x"}, flag: "--type", rest: `"x" (one of: order). It is sent as it is.` + "\n"},
+		"a field of an object":        {args: []string{"--owner.state", "opne"}, flag: "--owner.state", rest: `"opne"` + one},
+		"a field under its alias":     {args: []string{"--owner", "{condition: opne}"}, flag: "--owner.state", rest: `"opne"` + one},
+		"a list in a list of objects": {args: []string{"--item.states", "open", "--item", "{states: [x]}"}, flag: "--item.states", rest: `"x"` + each},
+		"a piped query parameter":     {piped: "status: [open, opne]", flag: "--status", rest: `"opne"` + each},
+	} {
+		t.Run(name, func(t *testing.T) {
+			call := testCall{flags: flags(), kind: ApplicationJSON, args: append([]string{"create"}, test.args...), piped: test.piped}
+			written := captureStderr(t, func() { call.send(t) })
+			if test.flag == "" {
+				assert.Empty(t, written)
+				return
+			}
+			assert.Equal(t, fmt.Sprintf(warning, test.flag)+test.rest, written)
+		})
+	}
+}
+
+// playPipedCommand runs a command that needs --q, with the standard input of this program, and sends its request.
+func playPipedCommand() {
+	kind, metadata := ApplicationJSON, map[string]any{}
+	if os.Getenv("CMDUTIL_TEST_READS") != "" {
+		kind, metadata = EmptyBody, map[string]any{onlyReads: true}
+	}
+	root := &cli.Command{Name: "acme", Commands: []*cli.Command{{
+		Name: "run", Metadata: metadata,
+		Flags: []cli.Flag{
+			&requestflag.Flag[string]{Name: "q", QueryPath: "q", Required: true},
+			&requestflag.Flag[string]{Name: "size", QueryPath: "size"},
+		},
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatRepeat, kind, false)
+			if err != nil {
+				return err
+			}
+			response, err := option.Send(os.Getenv("CMDUTIL_TEST_URL"), options...)
+			if err != nil {
+				return err
+			}
+			return response.Body.Close()
+		},
+	}}}
+	if err := root.Run(context.Background(), append([]string{"acme", "run"}, os.Args[1:]...)); err != nil {
+		os.Stderr.WriteString(err.Error())
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+// pipedRun is a command that runs in a process of its own.
+type pipedRun struct {
+	command *exec.Cmd
+	stderr  *bufio.Reader
+	query   url.Values // what the API received, once the command has ended
+}
+
+// startPiped starts a command that only reads, or one that changes something, on an input. It is killed when it is
+// not done after 10 seconds. onRequest, if any, runs while the command waits for the API's answer.
+func startPiped(t *testing.T, input *os.File, isReading bool, onRequest func(), args ...string) *pipedRun {
+	t.Helper()
+	run := &pipedRun{}
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		run.query = request.URL.Query()
+		if onRequest != nil {
+			onRequest()
+		}
+	}))
+	t.Cleanup(server.Close)
+	binary, err := os.Executable()
+	require.NoError(t, err)
+	run.command = exec.Command(binary, args...)
+	run.command.Env = append(os.Environ(), "CMDUTIL_TEST_ROLE=piped command", "CMDUTIL_TEST_URL="+server.URL)
+	if isReading {
+		run.command.Env = append(run.command.Env, "CMDUTIL_TEST_READS=1")
+	}
+	run.command.Stdin = input
+	stderr, err := run.command.StderrPipe()
+	require.NoError(t, err)
+	run.stderr = bufio.NewReader(stderr)
+	require.NoError(t, run.command.Start())
+	timer := time.AfterFunc(10*time.Second, func() { _ = run.command.Process.Kill() })
+	t.Cleanup(func() { timer.Stop() })
+	return run
+}
+
+// finish waits until the command has ended well, and returns what it still wrote to stderr.
+func (r *pipedRun) finish(t *testing.T) string {
+	t.Helper()
+	written, err := io.ReadAll(r.stderr)
+	require.NoError(t, err)
+	require.NoError(t, r.command.Wait(), string(written))
+	return string(written)
+}
+
+// openInputPipe returns both ends of a pipe that the test closes.
+func openInputPipe(t *testing.T) (*os.File, *os.File) {
+	t.Helper()
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() { _, _ = reader.Close(), writer.Close() })
+	return reader, writer
+}
+
+func TestAReadingCommandRunsWithoutASilentPipe(t *testing.T) {
+	reader, writer := openInputPipe(t)
+	run := startPiped(t, reader, true, func() {
+		_, err := writer.WriteString("for the next program")
+		assert.NoError(t, err)
+		time.Sleep(100 * time.Millisecond)
+	}, "--q", "flag")
+
+	assert.Equal(t, "Note: nothing came on standard input, so the command runs without piped data.\n", run.finish(t))
+	assert.Equal(t, url.Values{"q": {"flag"}}, run.query)
+
+	require.NoError(t, writer.Close())
+	unread, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	assert.Equal(t, "for the next program", string(unread))
+}
+
+func TestACommandThatMayNeedPipedDataWaitsForIt(t *testing.T) {
+	for name, test := range map[string]struct {
+		isReading bool
+		args      []string
+		want      url.Values
+	}{
+		"it changes something":          {false, []string{"--q", "flag"}, url.Values{"q": {"flag"}, "size": {"3"}}},
+		"a required parameter is unset": {true, nil, url.Values{"q": {"piped"}, "size": {"3"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reader, writer := openInputPipe(t)
+			run := startPiped(t, reader, test.isReading, nil, test.args...)
+			line, err := run.stderr.ReadString('\n')
+			require.NoError(t, err)
+			assert.Contains(t, line, "Waiting for data on standard input.")
+			assert.Contains(t, line, "< /dev/null")
+			assert.Contains(t, line, "$null |")
+
+			_, err = writer.WriteString(`{q: piped, size: "3"}`)
+			require.NoError(t, err)
+			require.NoError(t, writer.Close())
+			assert.Empty(t, run.finish(t))
+			assert.Equal(t, test.want, run.query)
+		})
+	}
+}
+
+func TestReadsSlowPipedDataToItsEnd(t *testing.T) {
+	for _, isReading := range []bool{true, false} {
+		reader, writer := openInputPipe(t)
+		_, err := writer.WriteString(`{q: piped, `)
+		require.NoError(t, err)
+		run := startPiped(t, reader, isReading, nil, "--q", "flag")
+		time.Sleep(2 * pipedDataGrace)
+		_, err = writer.WriteString(`size: "3"}`)
+		require.NoError(t, err)
+		require.NoError(t, writer.Close())
+
+		assert.Empty(t, run.finish(t))
+		assert.Equal(t, url.Values{"q": {"flag"}, "size": {"3"}}, run.query)
+	}
+}
+
+func TestAnInputThatEndsAtOnceIsNoPipedData(t *testing.T) {
+	reader, writer := openInputPipe(t)
+	require.NoError(t, writer.Close())
+	file, err := os.Open(writeFile(t, "empty", ""))
+	require.NoError(t, err)
+	defer file.Close()
+	for _, input := range []*os.File{reader, file} {
+		run := startPiped(t, input, false, nil, "--q", "flag")
+		assert.Empty(t, run.finish(t))
+		assert.Equal(t, url.Values{"q": {"flag"}}, run.query)
+	}
 }

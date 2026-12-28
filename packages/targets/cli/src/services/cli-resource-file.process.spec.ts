@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -204,6 +205,27 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(received.at(-1)?.target).toContain('least=1.10');
     });
 
+    it('does not hang on an open and silent standard input, and changes nothing by a guess', async () => {
+      const start = (...args: string[]): ChildProcessWithoutNullStreams =>
+        spawn(requireCli().binary, ['--base-url', origin, '--api-key', 'secret', ...args]);
+      const readNote = async ({ stderr }: ChildProcessWithoutNullStreams): Promise<string> =>
+        String(await once(createInterface({ input: stderr }), 'line'));
+
+      const reading = start('orders', 'retrieve', '--order-id', 'o1');
+      const hasEnded = once(reading, 'exit');
+      expect(await readNote(reading)).toContain('runs without piped data');
+      expect(await hasEnded).toEqual([0, null]);
+      expect(received.at(-1)?.target).toBe('GET /orders/o1');
+
+      const count = received.length;
+      const changing = start('orders', 'delete', 'o9');
+      expect(await readNote(changing)).toContain('Waiting for data on standard input');
+      expect(received).toHaveLength(count);
+      changing.stdin.end();
+      expect(await once(changing, 'exit')).toEqual([0, null]);
+      expect(received.at(-1)?.target).toBe('DELETE /orders/o9');
+    });
+
     it('takes a data alias inside an object typed on the command line', async () => {
       await run('orders', 'create', '--name', 'n', '--address', '{road: s, city: c}');
 
@@ -261,6 +283,16 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(await complete('list', '--status', '')).toBe('words\nopen\t\npaid\t\n');
       expect(await complete('list', '--status=p')).toBe('words\n--status=paid\t\n');
       expect(await complete('create', '--name')).toContain('--name\t(required) ');
+    });
+
+    it('sends a value the spec does not list, with a warning', async () => {
+      const { exitCode, stderr } = await run('orders', 'list', '--status', 'opne');
+
+      expect(exitCode).toBe(0);
+      expect(stderr).toBe(
+        'Warning: --status got a value the API does not document: "opne" (each one of: open, paid). It is sent as it is.\n',
+      );
+      expect(received.at(-1)?.target).toContain('status=opne');
     });
 
     it('exits 3 for an unknown command, also when a flag follows it', async () => {

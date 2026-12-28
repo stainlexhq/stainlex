@@ -40,6 +40,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--fix` applies machine-applicable patches to the config file, never to a spec, then lints again.
 - `--fix` prints one line for each patch it applied, such as ``added `readme: {}` (Config/DefaultApplied)``, before the diagnostics. With `--format json` they are listed under `applied`.
 - `--watch` and `--fix` combine.
+- A `$ref` that points at nothing in the spec is `OAS/ReferenceNotFound`. It is an error when the SDK needs it, and a warning when it sits in a part of the spec that no method uses.
 
 ## Examples
 
