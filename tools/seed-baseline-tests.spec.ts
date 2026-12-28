@@ -118,7 +118,7 @@ describe('the committed seed manifest', () => {
       libc: ['current', 'glibc'],
     });
     expect(manifest.deniedBuilds).toContain('@swc/core');
-    expect(manifest.trustPolicyExclude).toEqual(['undici-types@6.21.0']);
+    expect(manifest.trustPolicyExclude).toEqual(['semver@6.3.1', 'undici-types@6.21.0']);
   });
 
   it('allows the own test imports of the anthropic suite for anthropic alone', () => {
