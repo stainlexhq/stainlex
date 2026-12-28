@@ -1,0 +1,249 @@
+{
+  "tests": {
+    "repository": "muxinc/mux-ts",
+    "commit": "39adf9c0e710689ffc1000d04b805974c694ee17",
+    "cacheDirectory": "mux-ts-39adf9c0-source",
+    "include": [
+      "^packages/mcp-server/",
+      "^[.]stats[.]yml$",
+      "^package[.]json$",
+      "^release-please-config[.]json$",
+      "^[.]release-please-manifest[.]json$",
+      "^scripts/(build|publish-packages[.]ts)$",
+      "^Dockerfile$",
+      "^[.]dockerignore$",
+      "^bin/docker-tags$",
+      "^[.]github/workflows/[^/]+[.]yml$"
+    ],
+    "files": [
+      {
+        "path": ".dockerignore",
+        "sha256": "85eb7ad99ca711f4bfd4075f0a80dc8678b8464c6574710917afc68a6055f586"
+      },
+      {
+        "path": ".github/workflows/ci.yml",
+        "sha256": "1c7fc362c953aafba2f705e469973660f082c7ec90f29eb33cb90f5191a761b2"
+      },
+      {
+        "path": ".github/workflows/publish-npm.yml",
+        "sha256": "55c3ba4a87d31da215d1d99f9a4fcb3647d278fc6a3abdeff23640309549da54"
+      },
+      {
+        "path": ".github/workflows/release-doctor.yml",
+        "sha256": "cb2aeb68e0f2306c94762be33f569484c7a1841414593d50c9fa2fe42f28f6f2"
+      },
+      {
+        "path": ".github/workflows/release-please.yml",
+        "sha256": "959f3a1a7c169d17f90c19ffa391f0ebd61e9c88a384c00d10dec39765fa470d"
+      },
+      {
+        "path": ".github/workflows/stlc-promote.yml",
+        "sha256": "c9fd9fa08e4e43a0cd3530cb253c64d9af22032495c180dfdb49e15c5e9680b2"
+      },
+      {
+        "path": ".github/workflows/stlc-sync.yml",
+        "sha256": "ef1519bc43d6d1a1441ff329b6344ced7e0f0af7afec28252e1c24e67a2aee24"
+      },
+      {
+        "path": ".release-please-manifest.json",
+        "sha256": "6d5b8c873a9fb22482aba06ba1f1e45ad4c4153c52c7e4ec3aaf962f4fc0b360"
+      },
+      {
+        "path": ".stats.yml",
+        "sha256": "5c971efc5dbda30510e0a94a036b5df4dbd32ea5c4eb2778903d0c9d67d5f86c"
+      },
+      {
+        "path": "package.json",
+        "sha256": "3d641819a8c637e62fb97abe486525469dc2c2d82fdab4b4409b510985e4c053"
+      },
+      {
+        "path": "packages/mcp-server/Dockerfile",
+        "sha256": "8d895239fbc01804c3056e51f2382d36641ce2186269938d475bc8b24b654d5f"
+      },
+      {
+        "path": "packages/mcp-server/README.md",
+        "sha256": "42aac8d105a297989a74e236ac008ff132e8645e97c216fbd626bc3bdec21a64"
+      },
+      {
+        "path": "packages/mcp-server/build",
+        "sha256": "dc330a54592975648d9799fa58b70f2bb6db2a1833288f91cc3ac5392269b2b6"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/.gitignore",
+        "sha256": "138b4f14eb200ac6390ea3c376ea7546f8ec0a8fa10ba79ad6dd398f7de38956"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/README.md",
+        "sha256": "6a14d52183f9fb97acce5724e001815256eed12ec0ebb5f22ae25abbfa78bf4c"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/biome.json",
+        "sha256": "c08d5ffd12761f0912755567d76c1bea472e971560ee9e78354f28821e64d5d7"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/package.json",
+        "sha256": "62561cd70cd669ef28e5f5d4fe5611b9dead2620029acbe094b3e2f856a3193d"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/src/app.ts",
+        "sha256": "5312ba5f2da720e53afb7de6fc1e8d59520b9a5f7d2f27127323906b9aa4a44f"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/src/index.ts",
+        "sha256": "e7470d8fd8d7f68d04f5e7610e27be964db2b2b51b3ee2d201fa7df09c2a2af0"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/src/utils.ts",
+        "sha256": "3d673b1f5ba1708599630b37dd8409d268a9134e3135abe738d951ed48623db1"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/static/home.md",
+        "sha256": "e06fc151383ce8411232d82b4a9b9dccd707018d09c1d940dfed1ed8e1211d54"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/tsconfig.json",
+        "sha256": "67ca4abd8f9ad24f45aba1728443d023fca9490c5f7f80b340eab15fe5bd4c14"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/worker-configuration.d.ts",
+        "sha256": "12b6f96fd504b5674d7aab348d6da585145d1c552fb9e6327fd89779e97049cb"
+      },
+      {
+        "path": "packages/mcp-server/cloudflare-worker/wrangler.jsonc",
+        "sha256": "05b39327bb298e06d7a58582a794d01b9ca07d9616ce03a00071008c99aea6d5"
+      },
+      {
+        "path": "packages/mcp-server/jest.config.ts",
+        "sha256": "5865cc62e8b197a56a28adba3460f449ce3876db9c2fdeeb9de3184aa7cd6eec"
+      },
+      {
+        "path": "packages/mcp-server/manifest.json",
+        "sha256": "db463b22ad13887cd107aae8ba621c7e62852d082f858a38f4d10eec2c5f3f89"
+      },
+      {
+        "path": "packages/mcp-server/package.json",
+        "sha256": "9e0ac04eda9e64466ad6f9050b7daac54c547ffb5cbdc23e606778e25daacd08"
+      },
+      {
+        "path": "packages/mcp-server/scripts/copy-bundle-files.cjs",
+        "sha256": "e5270f97a8389c078837b3926f82c41bce65f3a064a14c5284496ad5e8e0448c"
+      },
+      {
+        "path": "packages/mcp-server/scripts/postprocess-dist-package-json.cjs",
+        "sha256": "90e7d39dfab632f30297f4240abdd6b2594edcb0a909a1e4bff91775a9610689"
+      },
+      {
+        "path": "packages/mcp-server/src/auth.ts",
+        "sha256": "ec5feeac39e2b774e65ae89bda62371644d15162d56a0f90bef85b81b78cb132"
+      },
+      {
+        "path": "packages/mcp-server/src/code-runner.ts",
+        "sha256": "d1fc2d14362b0534ab5859e8bd1b205fab080561031c38b07d3343034060ee29"
+      },
+      {
+        "path": "packages/mcp-server/src/code-tool-paths.cts",
+        "sha256": "c8919b5e5567efe9816b2b07555bd858beb67c955bb815d29d46cca6fa07b016"
+      },
+      {
+        "path": "packages/mcp-server/src/code-tool-runner.ts",
+        "sha256": "a558573ef9d6fa124bc2987b6b95b59e80cdc27da738444e50ac591a7cdd8462"
+      },
+      {
+        "path": "packages/mcp-server/src/code-tool-types.ts",
+        "sha256": "58cb9288c9f08c3dca5bb65575b9f1abfff38306d4b52c5bea83a6bb26732484"
+      },
+      {
+        "path": "packages/mcp-server/src/code-tool-worker.ts",
+        "sha256": "e5ea5b5242f0506b8cf2319fddbd43d6184ce28f2213bc3d14bf055c5577ed7a"
+      },
+      {
+        "path": "packages/mcp-server/src/code-tool.ts",
+        "sha256": "29a0bf24f4c842346c8cb9d7a9776cbd13be98b99f74d6219b4283822c6dcaca"
+      },
+      {
+        "path": "packages/mcp-server/src/docs-search-tool.ts",
+        "sha256": "001de4d46a13d4c36aa81c6b85b47d02434c0be3e290d3482794b13076cebfbb"
+      },
+      {
+        "path": "packages/mcp-server/src/http.ts",
+        "sha256": "e3439ba5ab329a82a4ba174033d8881ade7358a97fb41667c43eaf8d5311055c"
+      },
+      {
+        "path": "packages/mcp-server/src/index.ts",
+        "sha256": "42f8a9b5236ceb2043dc67c8c159d2b42d4a3eb1740e7c82a6b48570f1438273"
+      },
+      {
+        "path": "packages/mcp-server/src/instructions.ts",
+        "sha256": "17ec5883b22f53465cd4f68cfba6e9bb10ab6468ecc20e6778de842008685efd"
+      },
+      {
+        "path": "packages/mcp-server/src/local-docs-search.ts",
+        "sha256": "137fb0c1c9ac6cc1a81a53f54743eaec1fd1de97e3d2c2a7453e3f9708605c1b"
+      },
+      {
+        "path": "packages/mcp-server/src/logger.ts",
+        "sha256": "4f553e9f1738f069aaf5cb40d2f9d71839dbb3eeb226fb4e70449f831a9b61fd"
+      },
+      {
+        "path": "packages/mcp-server/src/methods.ts",
+        "sha256": "f9bea8d0e9a2842382d50245560a886eb9b97e182f6e0dc6c5b82a31caddd40f"
+      },
+      {
+        "path": "packages/mcp-server/src/options.ts",
+        "sha256": "1fc986b6bd3a6cd14c26a9526e254e32461a7a3383d86143e8a62617a3785a29"
+      },
+      {
+        "path": "packages/mcp-server/src/server.ts",
+        "sha256": "994dc6c46aeb4f0ad214832b959d11c0df2319b4ec0bedfc5d8003c3ddce0b83"
+      },
+      {
+        "path": "packages/mcp-server/src/stdio.ts",
+        "sha256": "041fd08aa424bda5c38239a6d3ec94217fc5056d23f3743fd883659a067499f3"
+      },
+      {
+        "path": "packages/mcp-server/src/types.ts",
+        "sha256": "6e214ab160c450fcccaef6af7ef9c6c9ba64aa02a30a6b27dc91de39cda1230f"
+      },
+      {
+        "path": "packages/mcp-server/src/util.ts",
+        "sha256": "4223b3b5b22c158bccfcce597c1485a0f4c5904db5fe721a4dde31e4cfb8e759"
+      },
+      {
+        "path": "packages/mcp-server/tests/options.test.ts",
+        "sha256": "cc57a06cfdd56bddc250fd8b1cb74acf078101f36fe07aa32d52cf87881a556a"
+      },
+      {
+        "path": "packages/mcp-server/tsc-multi.json",
+        "sha256": "72ff543124907e0d09abfccc1573abe03796210fab0dde50372341323088bc73"
+      },
+      {
+        "path": "packages/mcp-server/tsconfig.build.json",
+        "sha256": "2540d44ef3c0625c636f2411e0223369c4a957892023adbca3c66cddbf71c40a"
+      },
+      {
+        "path": "packages/mcp-server/tsconfig.dist-src.json",
+        "sha256": "ed0b301484af645dc48c3987a0b38137064c274f95766f032cf7603664ce607c"
+      },
+      {
+        "path": "packages/mcp-server/tsconfig.json",
+        "sha256": "a615a184553f1589c8607c6891f0469763a7462e6d868ee19a93c63390b12764"
+      },
+      {
+        "path": "packages/mcp-server/yarn.lock",
+        "sha256": "455b005a059cb7d13884e5a19c08fc54fb004c9e6acf0a003b5056653db52582"
+      },
+      {
+        "path": "release-please-config.json",
+        "sha256": "bb7ff09c47380430baa293e6dfb5e7e32e914cba6bcfea3a944bf2fbec1fef47"
+      },
+      {
+        "path": "scripts/build",
+        "sha256": "22e949270d56dd2d1b31b7febe67431938ed7c113b7fd9935323fcc6c30e1c5f"
+      },
+      {
+        "path": "scripts/publish-packages.ts",
+        "sha256": "961c6bc1e084dcb0a7567908a591ca7e6da991deb6e172c4a37b71db4b5babc5"
+      }
+    ]
+  }
+}

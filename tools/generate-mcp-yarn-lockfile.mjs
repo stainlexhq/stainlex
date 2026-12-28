@@ -59,10 +59,11 @@ function leaveOutYoungVersions(metadata, cutoff) {
  */
 async function startAgedRegistry(cutoff) {
   const server = createServer((request, response) => {
+    response.setHeader('content-type', 'application/json');
     void (async () => {
-      const answer = await fetch(`${npmRegistry}${request.url ?? '/'}`);
+      const packageName = decodeURIComponent((request.url ?? '/').slice(1));
+      const answer = await fetch(`${npmRegistry}/${encodeURIComponent(packageName)}`);
       response.statusCode = answer.status;
-      response.setHeader('content-type', 'application/json');
       const body = await answer.json();
       response.end(JSON.stringify(answer.ok ? leaveOutYoungVersions(body, cutoff) : body));
     })().catch((error) => {

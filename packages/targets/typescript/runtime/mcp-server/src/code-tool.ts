@@ -176,7 +176,7 @@ async function runThroughGate(
 function findRefusedMethods(code: string, refusedMethods: readonly McpMethod[]): string[] {
   return refusedMethods
     .filter(({ callName }) => {
-      const names = callName.split('.').map((name) => name.replace(/\$/g, '\\$&'));
+      const names = callName.split('.').map((name) => name.replace(/[$()*+./?[\\\]^{|}]/g, '\\$&'));
       return new RegExp(`(?<![\\w$.])${names.join('\\s*\\??\\.\\s*')}(?![\\w$])`).test(code);
     })
     .map(({ callName }) => callName);

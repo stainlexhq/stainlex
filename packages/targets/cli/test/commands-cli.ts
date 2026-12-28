@@ -152,6 +152,8 @@ function runBinary(binary: string, args: readonly string[], input: string): Prom
     const child = execFile(binary, args, { encoding: 'utf8' }, (error, stdout, stderr) => {
       resolve({ exitCode: Number(error?.code ?? 0), stdout, stderr });
     });
+    // A command that exits before reading its input is not a failure of this write.
+    child.stdin?.on('error', () => undefined);
     child.stdin?.end(input);
   });
 }

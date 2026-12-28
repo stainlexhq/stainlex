@@ -1,0 +1,80 @@
+{
+  "tests": {
+    "repository": "chamelaion/chamelaion-api-docs",
+    "commit": "070334e2f971eb0fc459e49e4c7fc0387d74ef4a",
+    "cacheDirectory": "chamelaion-api-docs-070334e2-source",
+    "include": [
+      "^astro[.]config[.]ts$",
+      "^package[.]json$",
+      "^stainless/",
+      "^src/",
+      "^theme[.]css$"
+    ],
+    "files": [
+      {
+        "path": "astro.config.ts",
+        "sha256": "362749f8b89b08a01e262bea6711cf7a4d0e600075b9b2f8c1ad56d57c88f41e"
+      },
+      {
+        "path": "package.json",
+        "sha256": "faf8d820704c8fc81fc244ea0370fc119fbcd724f0f5d1ce56469b98bddfb5b3"
+      },
+      {
+        "path": "src/assets/logo-dark.svg",
+        "sha256": "944c088740d4d690996b91c3e06d94c3078053583980bd7807c3c09d1385b188"
+      },
+      {
+        "path": "src/assets/logo-light.svg",
+        "sha256": "de2bc905fa5dd58d01a59b4de22fce96667d41a322af2d630852a631e2032667"
+      },
+      {
+        "path": "src/assets/steel.png",
+        "sha256": "286ae8aae110d527b42fff2efec914022eb73cb262381c8551d083defec0ac45"
+      },
+      {
+        "path": "src/content.config.ts",
+        "sha256": "1f8b206b5f7c0afb44c3715a3fe79954b448885fe9e753ba372dddf1210ecfd5"
+      },
+      {
+        "path": "src/content/docs/guides/authentication.mdx",
+        "sha256": "fbc1ccbec76e5c04351e0646ca1fbf3470c67210527b7848bc3505c2e833deef"
+      },
+      {
+        "path": "src/content/docs/guides/error-handling.mdx",
+        "sha256": "9038d695e40431083956bc325331397d739c60140d1e0cf225a38c317069488d"
+      },
+      {
+        "path": "src/content/docs/guides/generate-lipsync.mdx",
+        "sha256": "63f5d3dc6ef0956a4492f6d59164b292c67d1a4b928905dcd3fa292858443b6c"
+      },
+      {
+        "path": "src/content/docs/guides/polling-status.mdx",
+        "sha256": "1f6eeb5cb5b2b58bfbf5623dbc5ae514204fcd5c7329686e784eb32cead7ea67"
+      },
+      {
+        "path": "src/content/docs/guides/quickstart.mdx",
+        "sha256": "8be698eddd68daa03aa5ab86dff7f5a8903da901dcc9ac24c9b72fe362e31331"
+      },
+      {
+        "path": "src/content/docs/guides/video-translate.mdx",
+        "sha256": "db1be50393405828878f66df1d24e506f5d1035f2de8c0d0726231bb93c43fd1"
+      },
+      {
+        "path": "src/content/docs/index.mdx",
+        "sha256": "dad6094d9eac4fb9e41568cea2cb8748c76ee5c97e9f4348a36b8903d55198e6"
+      },
+      {
+        "path": "stainless/openapi.yaml",
+        "sha256": "b66b2e21403cef785c632ea73bb5a22e72845dc02641a8a40cd5ba8c88920215"
+      },
+      {
+        "path": "stainless/stainless.yml",
+        "sha256": "9e77679dc557a55b74d142d3f61b4883d74fe16f1c2ed34d0e53ea4e9b30e846"
+      },
+      {
+        "path": "theme.css",
+        "sha256": "6df0be53ed5541eb5283f71a4407215804adb71ed1315f81fe88723b4b33e77b"
+      }
+    ]
+  }
+}

@@ -362,7 +362,9 @@ describe('ImportPlanApplyService', () => {
   );
 
   it('refuses a clean file whose mixed line endings no checkout gives back', async () => {
-    const root = cloneStainlessRepository('true', (text) => toLf(text).replace('\n', '\r\n'));
+    const root = cloneStainlessRepository('true', (text) =>
+      toLf(text).replace(/^([^\n]*)\n/u, '$1\r\n'),
+    );
     const treeBefore = snapshotTree(root);
     const request = {
       startDirectory: root,

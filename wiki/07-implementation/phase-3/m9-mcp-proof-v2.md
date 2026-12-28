@@ -1,7 +1,7 @@
 ---
 title: The M9 MCP server proof (v2)
 version: 2
-status: draft 2026-12-27, sign-off pending; blocked by the open sandbox review
+status: complete 2026-12-27 but for the open sandbox review
 milestone: M9
 ---
 
@@ -12,13 +12,17 @@ writes beside the TypeScript SDK, and what is **not** proven. It is version 2 be
 design, which are on the planning branch `docs/p3-plans-v2`. There is no version 1.
 
 > **The code tool's sandbox and its request gate have NOT been reviewed.** Tasks 749 and 779, decision D195 on requests that
-> code sends, and the scenario `mcp-second-host` await a review by a person. The tool `execute` must not ship before it.
+> code sends, and the scenario `mcp-second-host` await a review by a person. On 2026-12-27 the maintainer decided to release
+0.4.0 with the tool `execute` before that review. The docs say so, and recommend turning the tool off until then.
 > Nothing on this page is evidence that the sandbox or the gate holds.
 
 **The runs:**
 - **Linux:** CI run 52027289501 on `11ce96dcf`, 2026-12-26, green 18 of 18. "Rest" is its job `E2E rest`, with every MCP
   end-to-end suite there was. It does not have tasks 757, 758, 760, 761 and 764.
-- **The final run,** on the integration tip with all of M9: **to be filled in** (run, commit, date, result).
+- **The final runs,** with all of M9, both on `2945bd9b0`, 2026-12-27: Linux, CI
+  [52128231028](https://github.com/stainlexhq/stainlex/actions/runs/52128231028), green in every job, and the same jobs on Windows,
+  [52128219445](https://github.com/stainlexhq/stainlex/actions/runs/52128219445), green but for a time limit that
+  stopped one test of `release-tarball` ([the M8 page](m8-common-proof-v2.md) has the details).
 - **Windows 11:** this branch, `m9/proof`, on 2026-12-27, for sections 2 to 4, with `m9/release` merged where a section says
   so. Older runs are in the lanes' reports.
 
@@ -39,19 +43,20 @@ against the compiled server. It passed on Linux (Rest: 3 of 3).
 | 3 | Both tools off fails the build with `MCP/NoToolsEnabled` | `mcp-conformance.e2e`, `mcp-no-tools`; `mcp-build-check.e2e`: it is the only Error, and the SDK is written (R93) | proven |
 | 4 | The server works over stdio and over HTTP | the scenarios above, on both but for the three named there; `mcp-http-health`, `mcp-http-callers`; `mcp-server.e2e` (21 tests), `mcp-http.e2e` (28) | proven |
 | 4 | `/.well-known/oauth-protected-resource` gives the configured metadata | `mcp-oauth-metadata`; `mcp-http-oauth.e2e` (22 tests) | proven |
-| 5 | No generated file names a hosted Stainless service | `mcp-golden.spec.ts`, "names no hosted Stainless service": the whole SDK of each fixture of section 2, by the one list of banned names; `mcp-determinism.spec.ts`: the same for four more configurations, and a planted name is found (task 761) | proven on Windows; Linux with the final run |
+| 5 | No generated file names a hosted Stainless service | `mcp-golden.spec.ts`, "names no hosted Stainless service": the whole SDK of each fixture of section 2, by the one list of banned names; `mcp-determinism.spec.ts`: the same for four more configurations, and a planted name is found (task 761) | proven |
 
 Two scenarios each for petstore-v3, Spotify and Honcho (code that calls a method, and one endpoint tool) pass in the same suite.
 There Honcho's target is renamed to `typescript`; the fixture of section 2 has it as published, `node`.
 
-**Release, Docker, refusals and guard** (`m9/release`). None of it was in the Linux run:
+**Release, Docker, refusals and guard** (`m9/release`). The older Linux run had none of it; the final runs have all of it but
+Docker on Windows:
 
 | Task | What proves it | State |
 |---|---|---|
-| 757: the server is released with the SDK | `m6-f39-publishing-mcp.e2e`: `bin/publish-npm` with the real npm and two stand-in registries, 45 of 45 with the F39 suite, by the build ledger. The golden of `honcho`: the workflow, its second job and the scripts | Windows. Nothing was published to npm |
-| 758: the Docker image | `mcp-docker-files.service.spec.ts`. `mcp-docker.e2e` builds both images and calls them over stdio and HTTP: 8 of 8, by the lane's report, before its last changes. The golden of `spotify-full`. `mcp-readme.service.spec`: "gives a Docker command over HTTP only when the server starts with it" | Windows; CI has the job `E2E mcp-docker`. No image was pushed |
-| 760: what cannot be built is refused | `mcp-shape-finder.service.spec.ts`: two methods with one tool name, a credential that no variable fills, an image without a name. Each leaves out the server or the part, and the SDK is written (R93) | Windows |
-| 761: no hosted name, the same bytes twice | `mcp-determinism.spec.ts`, four configurations | Windows |
+| 757: the server is released with the SDK | `m6-f39-publishing-mcp.e2e`: `bin/publish-npm` with the real npm and two stand-in registries, 45 of 45 with the F39 suite, by the build ledger. The golden of `honcho`: the workflow, its second job and the scripts | proven on both. Nothing was published to npm |
+| 758: the Docker image | `mcp-docker-files.service.spec.ts`. `mcp-docker.e2e` builds both images and calls them over stdio and HTTP: 8 of 8 on Linux, in the final run. The golden of `spotify-full`. `mcp-readme.service.spec`: "gives a Docker command over HTTP only when the server starts with it" | proven on Linux, by `E2E mcp-docker`. GitHub's Windows machines cannot build it, so there the job skips. No image was pushed |
+| 760: what cannot be built is refused | `mcp-shape-finder.service.spec.ts`: two methods with one tool name, a credential that no variable fills, an image without a name. Each leaves out the server or the part, and the SDK is written (R93) | proven on both |
+| 761: no hosted name, the same bytes twice | `mcp-determinism.spec.ts`, four configurations | proven on both |
 
 ## 2. The pinned output
 
@@ -89,7 +94,8 @@ Each `golden/` holds the files that are made from the API as text, the files tha
 (Windows, 2026-12-27, with `m9/release`, 8 of 8 in the file, offline on a seeded npm cache). The Worker's own package is not compiled there.
 
 **The same bytes twice.** The golden spec builds each fixture twice. `tools/hash-build-output.mjs` lists the four, so CI's job
-`Determinism manifest` hashes them on Linux. Linux has not been compared with Windows yet. The goldens compare the server's part:
+`Determinism manifest` hashes them on Linux and on Windows. **The two lists are the same,** by the Windows run's job
+`Determinism, Windows against Linux`. The goldens compare the server's part:
 they were written on Windows, and CI's `Build and unit` reads them on Linux.
 
 **`m9/release` is in the goldens.** `publish.docker` raises no error any more: `spotify-full` builds with exit 0, and the test above
@@ -151,10 +157,8 @@ The rulings R74 to R93 that touch the server. The suites are in `test/e2e/` and 
 
 | What | Why | Who closes it |
 |---|---|---|
-| **The sandbox and the request gate** (749, 779, D195, `mcp-second-host`) | No person has reviewed them | A reviewer the maintainer names. `execute` does not ship before |
-| Tasks 757, 758, 760, 761 and 764 on Linux | They came after the Linux run | The final run |
+| **The sandbox and the request gate** (749, 779, D195, `mcp-second-host`) | No person has reviewed them | A reviewer the maintainer names, after 0.4.0 |
 | A real publish to npm, a pushed Docker image, an arm64 image | Only stand-ins were used | The first release |
-| Linux compared with Windows | Nothing does it by itself | `tools/compare-determinism.mjs` on CI's list and a Windows one |
 | A deployed Worker with claude.ai, VS Code and Cursor | On 2026-12-27 a Worker of `petstore-v3` was deployed to Cloudflare and tried by hand. Claude Code 2.1.337 signed in through a real browser, and an agent used `search_docs` and a method's tool; with `?operation=read` it had no tool that writes. A client that registers itself: refused and allowed consent, `/mcp` and `/sse`, the filters, renewal and revocation. It found two faults, both fixed: the advice after an empty credential, and a build that refused the files `wrangler` leaves | The maintainer, in those apps |
 | macOS; a real OAuth provider | No test has run there | nobody yet |
 | `build` does not check the Worker's own package | Only `mcp-worker.e2e` compiles it | accepted, and said in F31 |
@@ -168,19 +172,19 @@ The rulings R74 to R93 that touch the server. The suites are in `test/e2e/` and 
 
 ## 7. The gate (task 776)
 
-Prepared, not passed. The full suites are the controller's CI run on the integration tip.
+Passed on 2026-12-27, but for the sandbox. "The final runs" are the two at the top of this page.
 
 | Line | Command or CI job | State |
 |---|---|---|
-| Harness, the support matrix check included | `pnpm harness`; CI `Harness, formatting and wiki` | green on Windows, 2026-12-27; open: the final run |
-| TypeScript target, unit and process specs | `pnpm test`; CI `Build and unit` 1 to 3 | open: the final run |
-| TypeScript end to end | CI `E2E typescript-target` | open: the final run |
-| Conformance of the SDK | CI `E2E conformance` | open: the final run |
-| Conformance of the MCP server, and every `mcp-*` suite | CI `E2E rest` | open: the final run |
-| Determinism, Linux | CI `Determinism manifest` | open: the final run |
-| Determinism, Linux against Windows | `node tools/hash-build-output.mjs --out <folder> --os Windows`, then `node tools/compare-determinism.mjs <Linux list> <Windows list>` | not run |
+| Harness, the support matrix check included | `pnpm harness`; CI `Harness, formatting and wiki` | green in the final runs |
+| TypeScript target, unit and process specs | `pnpm test`; CI `Build and unit` 1 to 3 | green in the final runs |
+| TypeScript end to end | CI `E2E typescript-target` | green in the final runs |
+| Conformance of the SDK | CI `E2E conformance` | green in the final runs |
+| Conformance of the MCP server, and every `mcp-*` suite | CI `E2E rest` | green in the final runs |
+| Determinism, Linux | CI `Determinism manifest` | green in the final runs |
+| Determinism, Linux against Windows | The Windows run, `Determinism, Windows against Linux` | green, no difference |
 | No MCP, no change | section 4 | done on Windows |
-| **The sandbox suite of the design, part 2, section 7, on Windows and Linux, and its review** | tasks 749 and 779 | **open: blocks `execute`** |
-| The Docker images | CI `E2E mcp-docker` | open: the final run |
+| **The sandbox suite of the design, part 2, section 7, on Windows and Linux, and its review** | tasks 749 and 779 | **open, after 0.4.0 by the maintainer's decision** |
+| The Docker images | CI `E2E mcp-docker` | green on Linux, in the final run |
 | `m9/release` merged, goldens written again | `vitest run --project unit packages/core/src/services/mcp-golden.spec.ts -u` | done, 2026-12-27 |
-| This page complete | | open, until the lines above are closed |
+| This page complete | | done, but for the sandbox |

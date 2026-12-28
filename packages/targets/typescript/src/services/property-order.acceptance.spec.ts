@@ -57,8 +57,11 @@ function listMembers(text: string, name: string): string[] {
   }
   const indent = /^ */.exec(lines[start] ?? '')?.[0] ?? '';
   const end = lines.indexOf(`${indent}}`, start);
-  const memberPattern = new RegExp(`^${indent} {2}'?([\\w-]+)'?\\??:`);
-  return lines.slice(start + 1, end).flatMap((line) => memberPattern.exec(line)?.[1] ?? []);
+  const memberIndent = `${indent}  `;
+  return lines
+    .slice(start + 1, end)
+    .filter((line) => line.startsWith(memberIndent))
+    .flatMap((line) => /^'?([\w-]+)'?\??:/.exec(line.slice(memberIndent.length))?.[1] ?? []);
 }
 
 /** The members of an interface the written SDK declares. */
