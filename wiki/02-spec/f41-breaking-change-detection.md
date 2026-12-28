@@ -275,6 +275,14 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): `diff --breaking` type-checks Python with the pinned pyright and checks its prerequisites first (tasks 1352, 1354), `diff --offline` works without the network (1356), one position-aware policy judges every target (1360) and the messages name the change (1361). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
+**Note, 2026-12-28 (a new resource is additive).** Adding a resource gives the client class, and adding a sub-resource gives
+its parent's class, a property with no recorded position. TypeScript and Python judged it as `both`, so as a new required
+request property: `breaking`. It is now `additive`, because the SDK creates the client and its resources and no caller
+supplies them. TypeScript: any new member of a class, since data types there are interfaces and type aliases. Python: a new
+property with methods below it (`Library#reviews` with `Library.reviews.list`), since a `TypedDict` a caller builds is a
+class too. Go was right already (ON-34). Removing a resource or a sub-resource stays `breaking` in all three. The
+`resource-` cases of `m18-breaking-parity` hold this.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

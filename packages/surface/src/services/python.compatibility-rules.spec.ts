@@ -6,7 +6,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { pythonGoldenInterpreterVersion } from '../constants/python-golden-interpreter.constant.js';
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
+import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
 import type { IBreakingClassification } from '../interfaces/i-breaking-classification.js';
+import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import { BreakingClassifierService } from './breaking-classifier.service.js';
 import { PythonCompatibilityRules } from './python.compatibility-rules.js';
 import { PythonSurfaceReader } from './python.surface-reader.js';
@@ -80,6 +82,45 @@ function verdictAt(
 ): CompatibilityVerdict | undefined {
   return classification.changes.find(({ change }) => change.path === path)?.verdict;
 }
+
+describe('PythonCompatibilityRules on an added property', () => {
+  const symbol = (path: string, kind: SurfaceSymbolKind): ISurfaceSymbol => ({
+    path,
+    kind,
+    typeText: '',
+    isOptional: false,
+    isNullable: false,
+    parameters: [],
+    returnTypeText: null,
+    isTypeOnly: false,
+    isProtected: false,
+    owner: null,
+    position: null,
+  });
+  const client = symbol('Library', SurfaceSymbolKind.class);
+  const reviews: ISurfaceSymbol = {
+    ...symbol('Library#reviews', SurfaceSymbolKind.property),
+    owner: { declaration: 'Library', path: 'Library' },
+  };
+  const listReviews = symbol('Library.reviews.list', SurfaceSymbolKind.method);
+  const classify = (base: ISurfaceSymbol[], head: ISurfaceSymbol[]): IBreakingClassification =>
+    classifier.classify({ target: 'python', symbols: base }, { target: 'python', symbols: head });
+
+  it('judges a resource added to the client additive, and its removal breaking', () => {
+    const withResource = [client, reviews, listReviews];
+
+    expect(classify([client], withResource).isBreaking).toBe(false);
+    expect(verdictAt(classify(withResource, [client]), 'Library#reviews')).toBe(
+      CompatibilityVerdict.breaking,
+    );
+  });
+
+  it('judges a required property that holds no resource breaking where no position is recorded', () => {
+    expect(verdictAt(classify([client], [client, reviews]), 'Library#reviews')).toBe(
+      CompatibilityVerdict.breaking,
+    );
+  });
+});
 
 describe('PythonCompatibilityRules on a one-function pair', () => {
   it('judges (a, b) to (a, *, b) breaking: only the `*` marker shows it', async () => {

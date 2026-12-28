@@ -3,6 +3,8 @@ import type { ModelWireUse } from '@stainlex/sdk-model';
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { IChangeSurfaces } from '../interfaces/i-change-surfaces.js';
+import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
@@ -70,6 +72,31 @@ function judgeChanged(
 }
 
 /**
+ * Judges a symbol the head added. A property that holds a resource is `additive`, since the client
+ * creates it and no caller has to supply it. A Python class can also be data a caller builds (a
+ * `TypedDict`), so the resource is known by the methods the head lists below the property:
+ * `Library#reviews` holds one when there is a `Library.reviews.list`.
+ *
+ * @param added - the added symbol.
+ * @param head - the head surface.
+ * @param position - where the symbol sits.
+ * @returns `additive` for a property that holds a resource, else the policy's verdict.
+ */
+function judgeAdded(
+  added: ISurfaceSymbol | null,
+  head: IPublicSurface,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  const resourcePrefix = `${added?.path.replace('#', '.') ?? ''}.`;
+  const isResource =
+    added?.kind === SurfaceSymbolKind.property &&
+    head.symbols.some(
+      ({ path, kind }) => kind === SurfaceSymbolKind.method && path.startsWith(resourcePrefix),
+    );
+  return isResource ? CompatibilityVerdict.additive : judgeAddedSymbol(added, position);
+}
+
+/**
  * The compatibility rules of the Python target (F41, design section 3.1.3). A Python caller passes
  * arguments by position or by keyword, so a keyword parameter's name is surface and a positional-only
  * parameter's is not.
@@ -80,8 +107,8 @@ function judgeChanged(
  * narrowed, newly required or newly nullable value costs is the shared position policy's
  * (`position-policy.ts`), at the symbol's position; a symbol with no recorded position is `both`.
  * - `added` is the policy's (a required property of an existing type breaks a request, not a
- *   response; the diff folds a new type's members into its one change); `ownerMoved` is `neutral`;
- *   `removed` and `renamed` are `breaking`.
+ *   response; the diff folds a new type's members into its one change), except that a new resource
+ *   is `additive` ({@link judgeAdded}); `ownerMoved` is `neutral`; `removed` and `renamed` are `breaking`.
  * - `changed` is `breaking` for another kind; otherwise the policy judges its `isOptional` and
  *   `isNullable` flags and its type's alternatives (a `Literal` value added widens, one removed
  *   narrows).
@@ -102,12 +129,14 @@ export class PythonCompatibilityRules implements ICompatibilityRules {
    * Judges one change.
    *
    * @param change - a change of two Python surfaces.
+   * @param surfaces - the surfaces it was found between; the head's tells whether an added property
+   *   holds a resource.
    * @returns what the change means for existing callers.
    */
-  judge(change: ISurfaceChange): CompatibilityVerdict {
+  judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict {
     const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAddedSymbol(change.head, position);
+      return judgeAdded(change.head, surfaces.head, position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;

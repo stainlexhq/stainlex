@@ -3,6 +3,9 @@ import { ModelWireUse } from '@stainlex/sdk-model';
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
+import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { IChangeSurfaces } from '../interfaces/i-change-surfaces.js';
+import type { IPublicSurface } from '../interfaces/i-public-surface.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
@@ -154,6 +157,28 @@ function judgeChanged(
 }
 
 /**
+ * Judges a symbol the head added. A new member of a class (a resource on the client or on another
+ * resource) is `additive`: the writer declares every data type as an interface or a type alias, so
+ * the SDK creates a class's instances and no caller has to supply the member.
+ *
+ * @param added - the added symbol.
+ * @param head - the head surface, which holds the declaration the symbol belongs to.
+ * @param position - where the symbol sits.
+ * @returns `additive` for a member of a class, else the policy's verdict.
+ */
+function judgeAdded(
+  added: ISurfaceSymbol | null,
+  head: IPublicSurface,
+  position: ModelWireUse,
+): CompatibilityVerdict {
+  const ownerPath = added?.owner?.path;
+  const isClassMember = head.symbols.some(
+    ({ path, kind }) => path === ownerPath && kind === SurfaceSymbolKind.class,
+  );
+  return isClassMember ? CompatibilityVerdict.additive : judgeAddedSymbol(added, position);
+}
+
+/**
  * The compatibility rules of the TypeScript target (F41, design section 3.1.3). Callers pass
  * arguments by position, and a compile check of their old code is what Stainless calls breaking.
  *
@@ -164,7 +189,8 @@ function judgeChanged(
  * (`position-policy.ts`), judged at the symbol's position, a parameter's at `request` and a return
  * type's at `response`.
  * - `added` is the policy's (a required property of an existing type breaks a request, not a
- *   response; the diff folds a new type's members into its one change); an `ownerMoved` is `neutral`,
+ *   response; the diff folds a new type's members into its one change), except that a new member of
+ *   a class, such as a resource, is `additive` ({@link judgeAdded}); an `ownerMoved` is `neutral`,
  *   since a name that only moves its member listing keeps every member reachable; `removed` and
  *   `renamed` are `breaking`.
  * - `changed` is `breaking` for another kind, a type-only or protected flag set, a parameter dropped
@@ -182,12 +208,14 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
    * Judges one change.
    *
    * @param change - a change of two TypeScript surfaces.
+   * @param surfaces - the surfaces it was found between; the head's tells whether an added member
+   *   belongs to a class.
    * @returns what the change means for existing callers.
    */
-  judge(change: ISurfaceChange): CompatibilityVerdict {
+  judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict {
     const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAddedSymbol(change.head, position);
+      return judgeAdded(change.head, surfaces.head, position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;
