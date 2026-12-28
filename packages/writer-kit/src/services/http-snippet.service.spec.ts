@@ -204,7 +204,7 @@ describe('HttpSnippetService (M8 task 716)', () => {
         `-H 'Authorization: Bearer '"${variable}"`,
       );
       expect(httpSnippetService.renderPowerShell(oauthModel, located)).toContain(
-        variable.replace('$', '$env:'),
+        `$env:${variable.slice(1)}`,
       );
     },
   );

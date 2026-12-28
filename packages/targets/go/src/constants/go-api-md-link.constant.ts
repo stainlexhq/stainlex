@@ -29,8 +29,8 @@ export const goPackagePaths: ReadonlyMap<string, string> = new Map([
   ['pagination', '/packages/pagination'],
 ]);
 
-/** One identifier of a Go type expression, with the package that qualifies it, if any. */
-export const goTypeIdentifierPattern = /(?:(?<qualifier>[A-Za-z_]\w*)\.)?(?<name>[A-Za-z_]\w*)/gu;
+/** One identifier of a Go type expression, after the package that qualifies it, if any. */
+export const goTypeIdentifierPattern = /(?<first>[A-Za-z_]\w*)(?:\.(?<second>[A-Za-z_]\w*))?/gu;
 
 /** The identifiers of Go's predeclared types a signature names, which link to the builtin page. */
 export const goBuiltinTypeNames: ReadonlySet<string> = new Set([

@@ -261,8 +261,10 @@ export class GoApiMdService {
   private linkType(typeText: string, identity: IGoModuleIdentity): string {
     return typeText
       .replace(/^\*/u, '\\*')
-      .replace(goTypeIdentifierPattern, (identifier, qualifier?: string, name?: string) =>
-        this.linkIdentifier(identifier, qualifier, name ?? identifier, identity),
+      .replace(goTypeIdentifierPattern, (identifier, first: string, second?: string) =>
+        second === undefined
+          ? this.linkIdentifier(identifier, undefined, first, identity)
+          : this.linkIdentifier(identifier, first, second, identity),
       );
   }
 

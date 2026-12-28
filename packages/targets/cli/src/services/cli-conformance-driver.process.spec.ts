@@ -123,6 +123,7 @@ describe('the CLI conformance driver, on a stand-in for the CLI (M10 task 818)',
 
   beforeAll(async () => {
     server = createServer((request, response) => {
+      response.setHeader('content-type', 'application/json');
       response.end(JSON.stringify({ path: request.url ?? '', host: request.headers.host ?? '' }));
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
