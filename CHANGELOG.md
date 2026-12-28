@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.2](https://github.com/stainlexhq/stainlex/compare/v0.4.1...v0.4.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **cli:** stainlex init --target docs turns the docs site on (F45) ([f2551ec](https://github.com/stainlexhq/stainlex/commit/f2551ece49a8df2cd3bfc60419c8da95a17338e2))
+* **target-python:** build the SDK of an API whose credential is required (F11) ([04aaab4](https://github.com/stainlexhq/stainlex/commit/04aaab490758f6f8351dff18412c6050898e2a2c))
+
 ## [0.4.1](https://github.com/stainlexhq/stainlex/compare/v0.4.0...v0.4.1) (2026-12-28)
 
 Security fixes from GitHub's code scanning. Nothing changes in how you use stainlex.
