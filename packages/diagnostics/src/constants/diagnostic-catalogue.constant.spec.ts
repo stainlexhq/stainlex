@@ -73,6 +73,13 @@ describe('diagnosticCatalogue', () => {
     ]);
   });
 
+  it('OAS/ReferenceNotFound allows error and warning (D240)', () => {
+    expect(definitionOf('OAS/ReferenceNotFound')?.allowedSeverities).toEqual([
+      DiagnosticSeverity.warning,
+      DiagnosticSeverity.error,
+    ]);
+  });
+
   it('Model/Recommended is a note owned by F7', () => {
     expect(definitionOf('Model/Recommended')).toMatchObject({
       code: 'Model/Recommended',

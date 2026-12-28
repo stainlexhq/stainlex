@@ -80,7 +80,7 @@ export const stainlessDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Name/Collision', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F7', meaning: 'A generated name in some language may be undesirable.' },
   { code: 'Name/NotSnakeCase', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7', meaning: 'A config name is not snake_case.' },
   { code: 'Name/Renamed', allowedSeverities: [DiagnosticSeverity.note], owner: 'F7', meaning: 'Names were changed to satisfy language rules.' },
-  { code: 'OAS/ReferenceNotFound', allowedSeverities: [DiagnosticSeverity.error], owner: 'F1', meaning: 'A `$ref` target is missing from the spec.' },
+  { code: 'OAS/ReferenceNotFound', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F1', meaning: 'A `$ref` target is missing from the spec.' },
   { code: 'OAS/NotValid', allowedSeverities: [DiagnosticSeverity.warning, DiagnosticSeverity.error], owner: 'F1', meaning: 'Invalid spec content at a path.' },
   { code: 'OAS/InvalidExample', allowedSeverities: [DiagnosticSeverity.note], owner: 'F1', meaning: 'An example does not match its schema.' },
   { code: 'OAS/InvalidUnionExample', allowedSeverities: [DiagnosticSeverity.note], owner: 'F1', meaning: 'An example matches no union variant.' },

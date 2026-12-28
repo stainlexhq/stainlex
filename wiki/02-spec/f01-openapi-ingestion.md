@@ -66,7 +66,8 @@ workspace file ([F2](f02-config-file.md)).
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
   `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
-  is `OAS/ReferenceNotFound` (Error), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
+  is `OAS/ReferenceNotFound` (Error; a Warning when nothing generated reads the `$ref`,
+  [D240](../06-decisions/decision-log-phase-3-v2.md)), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
   (model plan task 18), and a spec with no operations is not by itself Fatal here.
 - **Report constructs Stainless does not support** instead of guessing:
   - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).
