@@ -16,8 +16,8 @@ import { reportImportFinding, reportMissingValue } from './import-finding.js';
 
 const completionReason =
   'stainlex writes this target only with the key set (F22 and F23 package names, F10 environments)';
-/** The parts of a repository or module name that say it is a Go SDK, not what it is called. */
-const goNameAffixes = /^go-|(?:-go|-golang|-sdk)+$/g;
+/** The words after a repository or module name that say it is a Go SDK, not what it is called. */
+const goNameSuffixes: ReadonlySet<string> = new Set(['go', 'golang', 'sdk']);
 /** The version folder that ends a Go module path, such as `/v2`. */
 const goMajorVersion = /\/v\d+$/;
 /** The name of an SDK nothing names, and what a guess gets added when a target refuses it. */
@@ -230,6 +230,15 @@ export class ImportTargetCompletionService {
     );
   }
 
+  /** Drops what only says that a repository holds a Go SDK: `go-` before its name, `-go`, `-golang` and `-sdk` after it. */
+  private dropGoAffixes(repositoryName: string): string {
+    const words = repositoryName.replace(/^go-/, '').split('-');
+    while (words.length > 1 && goNameSuffixes.has(words.at(-1) ?? '')) {
+      words.pop();
+    }
+    return words.join('-');
+  }
+
   /** `targets.go.package_name`, the name Go code uses. */
   private guessGoName(
     targets: IJsonObject,
@@ -241,7 +250,7 @@ export class ImportTargetCompletionService {
       return [];
     }
     const modulePath = this.readGoModule(go)?.replace(goMajorVersion, '');
-    const lastPart = modulePath?.split('/').at(-1)?.replaceAll(goNameAffixes, '') ?? '';
+    const lastPart = this.dropGoAffixes(modulePath?.split('/').at(-1) ?? '');
     const name = this.toPackageName('go', lastPart === '' ? organization : lastPart, '');
     return this.guess(
       ['targets', 'go', 'package_name'],

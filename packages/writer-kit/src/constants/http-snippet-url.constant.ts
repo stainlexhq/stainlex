@@ -23,7 +23,11 @@ export function buildSnippetUrl(
   }
   const queryPairs = listQueryPairs(values);
   const query = queryPairs.length === 0 ? '' : `?${queryPairs.join('&')}`;
-  return `${baseUrl.replace(/[/]+$/u, '')}${filledPath}${query}`;
+  let baseLength = baseUrl.length;
+  while (baseUrl[baseLength - 1] === '/') {
+    baseLength -= 1;
+  }
+  return `${baseUrl.slice(0, baseLength)}${filledPath}${query}`;
 }
 
 /**

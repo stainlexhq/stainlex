@@ -186,7 +186,7 @@ export class GitWorkingTreeService {
     return outcome.stdout
       .split('\0')
       .filter((entry) => entry !== '')
-      .flatMap((entry) => ['-c', entry.replace('\n', '=')]);
+      .flatMap((entry) => ['-c', entry.replace(/^([^\n]*)\n/u, '$1=')]);
   }
 
   /**

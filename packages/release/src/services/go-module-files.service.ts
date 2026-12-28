@@ -11,6 +11,9 @@ const requirePattern = /^[\t ]*require(?:\s*\(([^)]*)\)|[\t ]+([^\s(].*)$)/gmu;
 /** What the second line of a version in `go.sum` ends its version in. */
 const goModSuffix = '/go.mod';
 
+/** Drops the comment that ends a line of a `go.mod`. */
+const dropComment = (line: string): string => line.split('//', 1).join('');
+
 /** Escapes a text for a regular expression. */
 const escapePattern = (text: string): string => text.replace(/[$()*+./?[\\\]^{|}]/gu, '\\$&');
 
@@ -39,7 +42,7 @@ export class GoModuleFilesService {
    * @returns each required path with its version, in the file's order.
    */
   listRequirements(goMod: string): IGoRequirement[] {
-    const text = goMod.replaceAll(/\/\/.*$/gmu, '').replaceAll(/["`]/gu, '');
+    const text = goMod.split('\n').map(dropComment).join('\n').replaceAll(/["`]/gu, '');
     return [...text.matchAll(requirePattern)]
       .flatMap(([, block, line]) => (block ?? line ?? '').split('\n'))
       .flatMap((line) => {
@@ -96,7 +99,7 @@ export class GoModuleFilesService {
    * @returns the reason, or `null` when there is none.
    */
   findInstallProblem(goMod: string, goSum: string): string | null {
-    if (goMod.split('\n').some((line) => line.replace(/\/\/.*$/u, '').includes('=>'))) {
+    if (goMod.split('\n').some((line) => dropComment(line).includes('=>'))) {
       return "its go.mod replaces a module, which 'go install' refuses";
     }
     const missing = this.listRequirements(goMod).find(
