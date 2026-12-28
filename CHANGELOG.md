@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/stainlexhq/stainlex/compare/v0.4.1...v0.4.2) (2026-12-28)
+
+### Bug Fixes
+
+* **Python SDK:** an API whose token or key is required gets its Python SDK. `stainlex init` sets credentials up this way, and the build then stopped with an error from pyright ([04aaab4](https://github.com/stainlexhq/stainlex/commit/04aaab490758f6f8351dff18412c6050898e2a2c))
+* **docs site:** `stainlex init --target docs` turns the docs site on. It left the `docs` key out of `stainlex.yml`, so `stainlex docs` then failed ([f2551ec](https://github.com/stainlexhq/stainlex/commit/f2551ece49a8df2cd3bfc60419c8da95a17338e2))
+
 ## [0.4.1](https://github.com/stainlexhq/stainlex/compare/v0.4.0...v0.4.1) (2026-12-28)
 
 Security fixes from GitHub's code scanning. Nothing changes in how you use stainlex.
