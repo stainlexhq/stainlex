@@ -25,6 +25,9 @@ export const namedNodeKeys: ReadonlySet<string> = new Set([
   'definitions',
 ]);
 
+/** The {@link namedNodeKeys} whose map may hold `x-` extensions beside the names. */
+export const extensibleNodeKeys: ReadonlySet<string> = new Set(['paths', 'responses', 'callbacks']);
+
 /** The keywords whose value is the author's data, so a `$ref` inside is a value, not a reference. */
 export const literalValueKeys: ReadonlySet<string> = new Set([
   'example',

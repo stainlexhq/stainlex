@@ -78,21 +78,17 @@ function judgeChanged(
  * `Library#reviews` holds one when there is a `Library.reviews.list`.
  *
  * @param added - the added symbol.
- * @param head - the head surface.
+ * @param resourcePaths - every path that has a method of the head below it.
  * @param position - where the symbol sits.
  * @returns `additive` for a property that holds a resource, else the policy's verdict.
  */
 function judgeAdded(
   added: ISurfaceSymbol | null,
-  head: IPublicSurface,
+  resourcePaths: ReadonlySet<string>,
   position: ModelWireUse,
 ): CompatibilityVerdict {
-  const resourcePrefix = `${added?.path.replace('#', '.') ?? ''}.`;
   const isResource =
-    added?.kind === SurfaceSymbolKind.property &&
-    head.symbols.some(
-      ({ path, kind }) => kind === SurfaceSymbolKind.method && path.startsWith(resourcePrefix),
-    );
+    added?.kind === SurfaceSymbolKind.property && resourcePaths.has(added.path.replace('#', '.'));
   return isResource ? CompatibilityVerdict.additive : judgeAddedSymbol(added, position);
 }
 
@@ -125,6 +121,9 @@ function judgeAdded(
 export class PythonCompatibilityRules implements ICompatibilityRules {
   readonly target = 'python';
 
+  /** The paths of a head surface that have a method below them, listed once for all its changes. */
+  private readonly resourcePathsByHead = new WeakMap<IPublicSurface, ReadonlySet<string>>();
+
   /**
    * Judges one change.
    *
@@ -136,7 +135,7 @@ export class PythonCompatibilityRules implements ICompatibilityRules {
   judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict {
     const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAdded(change.head, surfaces.head, position);
+      return judgeAdded(change.head, this.listResourcePaths(surfaces.head), position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;
@@ -145,5 +144,25 @@ export class PythonCompatibilityRules implements ICompatibilityRules {
       return judgeChanged(change.base, change.head, position);
     }
     return CompatibilityVerdict.breaking;
+  }
+
+  /** Lists every path of a head surface that has a method below it. */
+  private listResourcePaths(head: IPublicSurface): ReadonlySet<string> {
+    const listed = this.resourcePathsByHead.get(head);
+    if (listed !== undefined) {
+      return listed;
+    }
+    const resourcePaths = new Set<string>();
+    for (const { path, kind } of head.symbols) {
+      for (
+        let end = kind === SurfaceSymbolKind.method ? path.lastIndexOf('.') : -1;
+        end > 0;
+        end = path.lastIndexOf('.', end - 1)
+      ) {
+        resourcePaths.add(path.slice(0, end));
+      }
+    }
+    this.resourcePathsByHead.set(head, resourcePaths);
+    return resourcePaths;
   }
 }

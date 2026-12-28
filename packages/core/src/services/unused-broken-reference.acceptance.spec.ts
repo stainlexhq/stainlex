@@ -179,6 +179,46 @@ describe('a broken $ref no method uses (F1, D240)', () => {
     expect(findings).toEqual([]);
   });
 
+  it('is not read from an extension of a paths, responses or callbacks map', async () => {
+    const findings = await findBrokenReferences(
+      librarySpec(book, book).replace(
+        'paths:',
+        "paths:\n  x-note: { $ref: '#/nowhere' }\n  /shelves:\n    get: { responses: { x-note: { $ref: '#/nowhere' }, '200': { description: OK } } }",
+      ),
+    );
+
+    expect(findings).toEqual([]);
+  });
+
+  it('is read at a link, not in the data the link sends', async () => {
+    const findings = await findBrokenReferences(
+      `${librarySpec(book, book)}  responses:
+    Sample:
+      description: OK
+      links:
+        data: { operationId: listBooks, parameters: { id: { $ref: '#/nowhere' } }, requestBody: { $ref: '#/nowhere' } }
+        broken: { $ref: '#/components/links/Missing' }
+`,
+    );
+
+    expect(findings.map(({ location }) => location.spec?.jsonPointer)).toEqual([
+      '/components/responses/Sample/links/broken/$ref',
+    ]);
+  });
+
+  it('is not looked for below a schema with its own $id, whose references start at that schema', async () => {
+    const findings = await findBrokenReferences(
+      librarySpec(book, book, [
+        '    Shelf:',
+        '      $id: https://example.com/shelf',
+        '      $defs: { Row: { type: string } }',
+        "      properties: { row: { $ref: '#/$defs/Row' } }",
+      ]).replace('openapi: 3.0.3', 'openapi: 3.1.0'),
+    );
+
+    expect(findings).toEqual([]);
+  });
+
   it('leaves a resolving reference and a remote one alone', async () => {
     const { diagnostics } = await lint(
       librarySpec(book, "{ $ref: 'https://example.com/author.yaml' }"),

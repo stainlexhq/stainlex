@@ -758,6 +758,7 @@ func TestAValueTheAPIDoesNotDocumentIsSentWithAWarning(t *testing.T) {
 			&requestflag.Flag[string]{Name: "kind", PathParam: "kind", AllowedValues: states},
 			&requestflag.Flag[[]string]{Name: "status", QueryPath: "status", AllowedValues: states},
 			&requestflag.Flag[*string]{Name: "mode", BodyPath: "mode", AllowedValues: states},
+			&requestflag.Flag[[]any]{Name: "stage", BodyPath: "stages", AllowedValues: states},
 			&requestflag.Flag[requestflag.NumberValue]{Name: "rate", BodyPath: "rate", AllowedValues: []string{"1", "2.5"}},
 			&requestflag.Flag[string]{Name: "type", BodyPath: "type", AllowedValues: []string{"order"}, Const: true, Default: "order"},
 			&requestflag.Flag[map[string]any]{Name: "owner", BodyPath: "owner"},
@@ -780,6 +781,7 @@ func TestAValueTheAPIDoesNotDocumentIsSentWithAWarning(t *testing.T) {
 	}{
 		"documented values":           {args: []string{"--kind", "open", "--status", "open", "--status", "paid", "--mode", "paid", "--owner.state", "open"}},
 		"no value":                    {args: []string{"--mode", "null"}},
+		"a null in a list":            {args: []string{"--stage", "null", "--stage", "open"}},
 		"a number written otherwise":  {args: []string{"--rate", "1.0"}},
 		"a file that holds the value": {args: []string{"--mode", "@" + file}},
 		"a path parameter":            {args: []string{"--kind", "opne"}, flag: "--kind", rest: `"opne"` + one},

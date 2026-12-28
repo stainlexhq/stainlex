@@ -57,6 +57,9 @@ func DescribeUndocumentedValues(cmd *cli.Command) []string {
 		}
 		var undocumented []string
 		for _, value := range listGivenValues(flag) {
+			if value == nil {
+				continue
+			}
 			shown := strconv.Quote(fmt.Sprint(value))
 			if !isDocumented(value, limited.GetAllowedValues()) && !slices.Contains(undocumented, shown) {
 				undocumented = append(undocumented, shown)

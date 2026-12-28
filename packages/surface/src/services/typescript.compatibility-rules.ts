@@ -162,19 +162,17 @@ function judgeChanged(
  * the SDK creates a class's instances and no caller has to supply the member.
  *
  * @param added - the added symbol.
- * @param head - the head surface, which holds the declaration the symbol belongs to.
+ * @param classPaths - the paths of the head's classes.
  * @param position - where the symbol sits.
  * @returns `additive` for a member of a class, else the policy's verdict.
  */
 function judgeAdded(
   added: ISurfaceSymbol | null,
-  head: IPublicSurface,
+  classPaths: ReadonlySet<string>,
   position: ModelWireUse,
 ): CompatibilityVerdict {
   const ownerPath = added?.owner?.path;
-  const isClassMember = head.symbols.some(
-    ({ path, kind }) => path === ownerPath && kind === SurfaceSymbolKind.class,
-  );
+  const isClassMember = ownerPath !== undefined && classPaths.has(ownerPath);
   return isClassMember ? CompatibilityVerdict.additive : judgeAddedSymbol(added, position);
 }
 
@@ -204,6 +202,9 @@ function judgeAdded(
 export class TypeScriptCompatibilityRules implements ICompatibilityRules {
   readonly target = 'typescript';
 
+  /** The paths of a head surface's classes, listed once for all its changes. */
+  private readonly classPathsByHead = new WeakMap<IPublicSurface, ReadonlySet<string>>();
+
   /**
    * Judges one change.
    *
@@ -215,7 +216,7 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
   judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict {
     const position = resolveChangePosition(change);
     if (change.kind === SurfaceChangeKind.added) {
-      return judgeAdded(change.head, surfaces.head, position);
+      return judgeAdded(change.head, this.listClassPaths(surfaces.head), position);
     }
     if (change.kind === SurfaceChangeKind.ownerMoved) {
       return CompatibilityVerdict.neutral;
@@ -224,5 +225,16 @@ export class TypeScriptCompatibilityRules implements ICompatibilityRules {
       return judgeChanged(change.base, change.head, position);
     }
     return CompatibilityVerdict.breaking;
+  }
+
+  /** Lists the paths of a head surface's classes. */
+  private listClassPaths(head: IPublicSurface): ReadonlySet<string> {
+    const classPaths =
+      this.classPathsByHead.get(head) ??
+      new Set(
+        head.symbols.filter(({ kind }) => kind === SurfaceSymbolKind.class).map(({ path }) => path),
+      );
+    this.classPathsByHead.set(head, classPaths);
+    return classPaths;
   }
 }
