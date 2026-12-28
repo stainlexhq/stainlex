@@ -17,6 +17,19 @@ where competitors lead today. The README's comparison is a summary of this page;
 Competitor facts come from [build vs buy](../06-decisions/build-vs-buy.md), re-checked on 2026-11-10. Anything
 that page marks UNCONFIRMED or competitor-sourced keeps that label here.
 
+**Dated note, 2026-12-28 (0.4.1).** The page below is the record of the phase 2 close and is kept as it was. Since then:
+
+- **The config is `stainlex.yml`.** `stainlex init` renames a `stainless.yml` once and keeps its keys. Strength 1 is about the
+  format, which is unchanged.
+- **The CLI, the MCP server, the docs site and the published spec ship** (F30, F31, F45, F32), and so does the monitor (F48).
+- **Count of the [specification index](../02-spec/index.md):** 30 `built`, 8 `in-progress` and 11 `specified`, of 49. Two of the
+  11 ship with their closing review open: F31 and F48. So 30 are done, 10 are in use and not finished, and 9 are not started.
+- **The README now compares products, not migration paths.** Its cells were read on the vendors' own pages on 2026-12-28:
+  - Speakeasy: [docs](https://www.speakeasy.com/docs), [contract testing](https://www.speakeasy.com/docs/sdks/sdk-contract-testing), [generator licence](https://github.com/speakeasy-api/openapi-generation)
+  - Fern: [docs](https://buildwithfern.com/learn/home), [repository](https://github.com/fern-api/fern), whose README says that it is no longer maintained
+  - Scalar: [SDK generator](https://scalar.com/products/sdk-generator), [home page](https://scalar.com/)
+  - OpenAPI Generator: [generator list](https://openapi-generator.tech/docs/generators), 82 client generators
+
 ## How complete stainlex is (2026-12-08)
 
 | Measure | Done | Basis |
