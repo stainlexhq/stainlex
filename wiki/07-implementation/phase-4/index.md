@@ -12,8 +12,9 @@ the status page has pages here so far. It has no task list yet; that follows the
 | Page | What it covers |
 |---|---|
 | [Status page code survey v1](status-page-code-survey-v1.md) | What today's monitor gives a status page and what is missing: run history, uptime, alert channels, runners, package rules, free numbers. Facts only. |
-| [F50 design v1, part 1](f50-status-page-design-v1.md) | The design in one minute, the architecture, what breaks at 3 a.m., packages, the store, publishing, writing without the admin, the monitor link, incidents, the downtime flow. |
-| [F50 design v1, part 2](f50-status-page-design-2-v1.md) | Repeating downtime and uptime, sign-in, subscribers and the queue, the public page, CLI and API, import, later releases, security, operation, privacy, load, tests, Cloudflare, risks. |
+| [F50 design v1, part 1](f50-status-page-design-v1.md) | The design in one minute, five steps to a live page, the architecture, what breaks at 3 a.m., packages, the store, publishing, writing without the admin. |
+| [F50 design v1, part 2](f50-status-page-design-2-v1.md) | The monitor link, incidents, planned downtime and uptime, the admin and signing in, subscribers and the queue. |
+| [F50 design v1, part 3](f50-status-page-design-3-v1.md) | The public page, CLI and API, import, later releases, security, operation, privacy, load, tests, Cloudflare, risks, and a table of what the first review changed. |
 | [F50 design appendix v1](f50-status-page-design-appendix-v1.md) | The shapes: SQL tables, `status.yml`, commands, routes, public files, documents, the changes to the monitor (M22). |
 | [F50 design appendix 2 v1](f50-status-page-design-appendix-2-v1.md) | Diagnostic codes, state tables, releases and milestones, sources, what is not confirmed, names to confirm. |
 | [F50 coverage v1](f50-status-page-coverage-v1.md) | Every one of Statuspage's 174 features: which release covers it, how, and where ours does better. |

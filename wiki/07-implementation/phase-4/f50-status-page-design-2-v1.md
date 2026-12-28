@@ -1,19 +1,190 @@
 ---
-title: F50 status page design (v1), part 2 — sign-in, subscribers, public page, API, import, security, operation, load, tests
+title: F50 status page design (v1), part 2 — the monitor link, incidents, planned downtime, the admin and signing in, subscribers
 version: 1
-status: draft 2026-12-28, awaiting review
-milestone: M22 to M26 (core release)
+status: draft 2026-12-28, revised after the first review (part 3 §22)
+milestone: M22 to M26 (Preview and Core)
 ---
 
 # F50 status page design, part 2
 
 This page continues the design of the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)), the
 self-hosted replacement for Atlassian Statuspage in stainlex, an open-source SDK generator with an API monitor. Read
-[part 1](f50-status-page-design-v1.md) first (architecture, publishing, the monitor link, incidents, downtime). Shapes
-are in the [appendix](f50-status-page-design-appendix-v1.md). Keys such as (GOOG) are listed in [appendix
+[part 1](f50-status-page-design-v1.md) first (architecture, the store, publishing). [Part
+3](f50-status-page-design-3-v1.md) follows (§11 to §22). Shapes are in the
+[appendix](f50-status-page-design-appendix-v1.md). Keys such as (GOOG) are listed in [appendix
 2](f50-status-page-design-appendix-2-v1.md) §K.
 
-## 8.3 Cancelled, extended, repeated
+## 6. The monitor link
+
+### 6.1 First, changes to the monitor (milestone M22)
+
+The survey found gaps that hurt F48's own users: an outage's start is lost when it ends, a run cut off at its time limit
+stores nothing, four checks at a time are too few, and slow looks the same as dead. They are fixed first, as a release
+of their own, listed in [appendix §G](f50-status-page-design-appendix-v1.md). The monitor then writes one new small file
+per location, the **status feed**: for each check its state, since when, and the recent outages. About 15 KB for 100
+checks.
+
+### 6.2 Pull, not push
+
+The admin reads the feed from the monitor's own history store once a minute, with a read-only key. The other way, a
+signed webhook to the admin, was rejected: the monitor's webhook is not queued, so one lost message leaves an incident
+open for ever (survey §4), and it needs the admin to be reachable from the monitor. A file read again each minute heals
+by itself. Cost: up to a minute of delay.
+
+A feed that is older than three intervals (at least five minutes) is **quiet**: its checks count as unknown, the team is
+told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
+cannot write it, and goes quiet instead of reporting every service down.
+
+### 6.3 From checks to a component
+
+A component's screen has a list, "Checks that watch this", filled from the feed. That is all there is to set up.
+
+- All of its checks failing: major outage. Some: partial outage. Only slow: degraded performance. Any check can be given
+  a fixed status instead.
+- With several locations the monitor's own quorum decides whether a check is failing.
+- A skipped check (a missing secret, say) is unknown, not failing. The team is told that the check cannot run.
+- A component with no checks is moved only by people. A check on no component is only the monitor's business.
+
+### 6.4 Confirm, then one incident at a time
+
+Each check is judged by itself; a component fails when one of its checks does. The feed carries the last ten results of
+each check, so the judgement needs no memory.
+
+- **A failure is confirmed** when a check has failed **twice in a row, 2 minutes apart or more**, or in **4 of its last
+  10 runs**. The first catches an outage; the second a service that answers every other time, which would never fail
+  twice in a row. It counts as a partial outage.
+- **It is clear** when no check has failed for **5 minutes** and each has passed at least twice since.
+- Time and not only a count, because runs get slower exactly when things break. The two times can be changed per
+  component; nobody should need to.
+
+**Once a minute the rule looks at the state, not at the change:** *a component that is failing and not covered gets a
+draft* (or an incident, if it is on automatic). Covered means one of these:
+
+| Covered by | Until |
+|---|---|
+| An open draft or incident that names it | It closes. New failures go on its private timeline |
+| Maintenance on the component | 5 minutes after it ends |
+| A person who dismissed this failure, or resolved while the checks still failed (the button warns) | The checks are clear |
+
+So a failure that outlasts its maintenance does open, five minutes after the end, and a missed minute or a restart loses
+nothing.
+
+- **Failures close together are one event.** A component that is confirmed within 10 minutes of an unpublished draft
+  joins it.
+- **Coming back** within 30 minutes of clearing reopens the same draft, or, for an automatic incident, adds an update to
+  it.
+- **After silence.** When a quiet feed returns with passes while an incident is open, the 5 minutes of clear start then.
+  One good run does not close anything.
+- **Start time** is the first failure, or the end of the maintenance if that is later.
+
+With a one-minute check: first failure, confirmation 2 to 3 minutes later, plus up to 1 minute to read the feed. A draft
+and an alert in **about 4 minutes**, before PagerDuty's advice of a first post within five (raw 16 §4) has passed.
+
+### 6.5 The draft
+
+The admin writes the draft from a fixed sentence and the component's public name, with no check name and no error text.
+The alert (Slack and email) says what failed, since when, and links to the draft. The link never publishes by itself,
+because mail scanners open links. Behind sign-in the person sees the exact public text and the number of people who will
+be told, and presses **Publish**.
+
+| Then | What happens |
+|---|---|
+| Nobody acts | The alert repeats after 10, 30 and 60 minutes, then stops. The monitor's own channels do the paging |
+| It recovers first | The draft is withdrawn and the team told. Two buttons: publish it as a past incident, or leave it |
+| Someone dismisses it | Nothing more for this outage. A later one starts fresh |
+| It recovers after publishing | The incident shows "all checks pass since 03:40" to the team, with a one-click "resolved" text. A person decides |
+
+### 6.6 Automatic, per component
+
+One switch: "Publish without asking". A second one, off by default: "and email subscribers". Telling 10,000 people on a
+machine's word should be a choice of its own.
+
+- On confirmation the draft is published at once. On clear it is resolved with a plain text. The team is told of both.
+- **A person who touches it owns it.** After any human update the automation only adds private notes.
+- **A brake.** After three automatic incidents on a component in 24 hours, it goes back to drafts until midnight, and
+  the team is told why.
+
+## 7. Incidents
+
+States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points that are choices:
+
+- **Four public states,** as Statuspage: investigating, identified, monitoring, resolved. Any order is allowed, since
+  real incidents go backwards. A resolved incident can be reopened.
+- **Impact** follows Statuspage's documented rules, and can be overridden.
+- **Backfill** never notifies, and may name components, which changes uptime for those hours.
+- **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
+- **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
+  log.
+- **Reminders to the team** about an open incident: after 3, 6, 12 and 24 hours, then **every 24 hours**. Statuspage
+  stops after 24.
+- **With Core: tell subscribers** is ticked by default and shows the number of people. It works without a component too:
+  those who follow the whole page are told. Statuspage cannot do that.
+- **With Core: templates** with a name, title, text, state and components, and a **postmortem**, one Markdown text on a
+  resolved incident. Imported ones need both. Folders, ready-made texts, taking a postmortem back and telling people
+  about it are R2.
+
+## 8. Planned downtime
+
+### 8.1 The flow
+
+Home has two buttons: **Report a problem** and **Add downtime**. On a phone:
+
+```text
++---------------------------------------+    +---------------------------------------+
+| Add downtime                          |    | Database upgrade          Scheduled   |
+| What are you doing?                   |    | Sun 10 Jan, 22:00 to 23:00            |
+| [ Database upgrade                  ] |    | your time (London)                    |
+| Which parts are affected?             |    | [ Start now ]  [ Change ]             |
+| [x] Payments API    [ ] Dashboard     |    | [ Cancel this downtime ]              |
+| [ ] Webhooks        [ ] Everything    |    +---------------------------------------+
+| When?   Your time: London             |      While it runs:
+| [10 Jan] [22:00]  for [1 hour      v] |      [ Finish now ]  [ +30 min ]  [ +1 h ]
+| Ends 23:00. 22:00 UTC. 17:00 New York |
+| > Message and other options           |      New York is the page's own zone. It is
+| 412 people will be told now, 1 hour   |      shown only when it is not the viewer's.
+| before, at the start and at the end.  |
+| [        Schedule downtime          ] |
++---------------------------------------+
+```
+
+1. **Three things.** The date starts at the next full hour, the length at one hour. With one component it is ticked.
+2. **The message writes itself:** "We are doing planned work on Payments API. It may be unavailable during this time."
+   It can be changed under "Message and other options", with the switches of §8.2.
+3. **One button.** The sentence above it says exactly what will happen, so no confirm step is needed.
+4. **It checks for you.** A start in the past asks "Is it running now?". An overlap with other downtime on the same
+   component is shown, not refused. A daylight-saving change inside the window shows both offsets.
+   - **A time that does not exist** (the clock jumps from 01:00 to 02:00) moves forward by the jump, and the screen says
+     so.
+   - **A time that happens twice** takes the first one, and a choice "first or second 01:30" appears. In a command, an
+     offset such as `+01:00` decides.
+5. **It saves as you type,** in the browser, so a lost signal loses nothing.
+
+By command: `stainlex status downtime add "Database upgrade" --component payments-api --start 2027-01-10T22:00 --for
+1h`. A time without an offset is in the page's zone, and the command prints it in three zones before it answers.
+
+### 8.2 What happens by itself
+
+| Moment | Default | Can be switched off |
+|---|---|---|
+| Saved | On the page; subscribers told (Core) | the telling |
+| 3 hours before | The team told | in settings |
+| 1 hour before | Subscribers reminded | yes. R2 adds more times, such as 7 days and 1 day |
+| Start | "In progress"; components "under maintenance"; subscribers told | each of the three |
+| End | "Completed"; components released; subscribers told | each of the three |
+
+- **It does not finish over a failing service.** If the component's checks still fail at the end time, the maintenance
+  stays in progress and the team is asked: extend, or finish and report a problem. Statuspage, with no checks, would
+  turn it green.
+- **No two emails close together.** A reminder is skipped if people were told anything about this downtime in the last
+  60 minutes. So downtime added 40 minutes ahead, or moved just before, sends one message and not two. A start or an end
+  is always told.
+- **The server was down at the start time.** On return the admin first catches up (§5.4). Then each missed step is
+  recorded with its planned time. Notices more than 15 minutes late are not sent: "starts in one hour" after the start
+  is worse than nothing.
+- **Meanwhile the page is still right,** because it prints the window, and its script marks a window that has begun as
+  "planned window now".
+
+### 8.3 Cancelled, extended, repeated
 
 - **Cancel** is a real state. Subscribers who were told are told. In the `/api/v2` files, whose tools know only four
   states, it appears as `completed` with a last update that says it was cancelled.
@@ -21,9 +192,9 @@ are in the [appendix](f50-status-page-design-appendix-v1.md). Keys such as (GOOG
 - **Repeat** (weekly, every two weeks, monthly) is R2. Only the next occurrence exists at any time, made when the last
   one ends, in the page's zone, so 22:00 stays 22:00 across daylight saving. It is a rule on one row, not a calendar
   engine.
-- **Calendar file:** `maintenance.ics` lists upcoming downtime, and a cancelled one as cancelled.
+- **Calendar file** (R2): `maintenance.ics` lists upcoming downtime, and a cancelled one as cancelled.
 
-## 8.4 Uptime
+### 8.4 Uptime
 
 - **Statuspage's formula:** major outage counts in full, partial outage at 30%, degraded and maintenance not at all. The
   numbers then stay comparable after a move.
@@ -32,15 +203,19 @@ are in the [appendix](f50-status-page-design-appendix-v1.md). Keys such as (GOOG
   beside the public one, so a page that is too kind to itself is visible to its owners.
 - **Days are cut in the page's time zone.** Days before a component's start date, and days with no information, are
   grey.
-- **Corrections:** an editor can set a day's downtime. The page marks that day as corrected. Statuspage shows no mark.
+- **Imported days** are whole days only. The day of the import is worked out from the imported incidents, never stored
+  as a total, because a stored day wins over what happens later that day and would hide it.
+- **Corrections** (R2): an editor can set a day's downtime. The page marks that day as corrected. Statuspage shows no
+  mark.
 
 ## 9. The admin and signing in
 
 ### 9.1 Screens
 
-Fifteen, listed with their routes in appendix §D. Home answers three questions in this order: what is wrong now, what is
-waiting for me (drafts, untold updates, stuck email), what is planned. The two buttons are always there. Setup is a
-checklist on Home that goes away when done: store, page name, first component, one more owner, a test email, a drill.
+Twelve in Preview and Core, listed with their routes in appendix §D. Home answers three questions in this order: what is
+wrong now, what is waiting for me (drafts, untold updates, stuck email), what is planned. The two buttons are always
+there. What is left of the setup is a checklist on Home that goes away when done: one more owner, alerts, the monitor,
+backups, a drill, and with Core a test email.
 
 ### 9.2 The four methods
 
@@ -62,8 +237,13 @@ never from the request's `Host` header. Any mix can be on at once.
 - **A person who passes a method's rule but is not yet known comes in as a reader.** A whole company domain should not
   be able to post to customers. Owners add on-call people by email before they are needed, with a role. The provider's
   setting `newMembers: editor` changes this, and suits a GitHub team or an Okta app that already means "on call".
-- **An added person is matched once,** by an email the provider marks as verified. After that only the provider's own id
-  counts. Microsoft does not vouch for its email claim, so those people arrive as readers and an owner raises them.
+- **An added person is matched once,** by an email the provider marks as verified, and only while that person has no
+  sign-in method yet. After that only the provider's own id counts.
+- **A second method is added by the person, signed in,** under "Ways to sign in". Someone who arrives by GitHub with an
+  email we already know from Google is told exactly that. No second person is made, and nobody gets into an existing
+  account through a weaker provider.
+- **Microsoft does not vouch for its email claim.** So a person arriving that way is a new reader with no email stored,
+  unless they added Microsoft from inside. An owner raises them.
 - **Sessions** last 7 days, not longer. A leaver loses access at the provider, and within a week here; an owner can end
   a session at once. Seven days is a trade: people must not have to sign in again at 3 a.m. when the provider may be
   down. NIST allows 30 days at its lowest level and 24 hours at the next (OW-SES), so **dangerous actions ask for a
@@ -103,9 +283,9 @@ So a team uses the emergency door on its first day. Amazon's 2020 lesson was tha
 1. The page's form (address, whole page or components) posts to the **subscriber port**, on its own host name.
 2. The answer is always "check your mail". It never tells whether an address is known.
 3. The confirm link opens a page with a button. The press records the time, the text agreed to and the source.
-4. Every email carries `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058). The address takes a POST with no
-   cookie and no redirect. A GET shows a page with a button. Leaving **deletes the row** and keeps only a keyed hash in
-   `suppression`, so that an old import cannot bring the person back. Signing up again removes the hash.
+4. Every email to subscribers carries `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058). The address takes a
+   POST with no cookie and no redirect. A GET shows a page with a button. Leaving **deletes the row** and keeps only a
+   keyed hash in `suppression`, so that an old import cannot bring the person back. Signing up again removes the hash.
 5. "Manage" sends a link to the address instead of trusting whoever typed it. Statuspage sends a code for the same
    reason.
 
@@ -119,9 +299,14 @@ visitor's data to a third party.
 
 ### 10.2 The queue
 
-- **An update that tells subscribers writes one `notice` row** in the same batch as the update. The page is published
-  first; then one SQL statement makes one `delivery` row per matching person. With the appendix's own tables, on disk on
-  Node 24, making 10,000 rows took 27 ms (measured 2026-12-28).
+- **Anything to tell people is one `notice` row,** written in the same batch as its cause. A notice is about an
+  incident, a component or one subscriber. So the confirmation email uses the same queue today, and webhooks about a
+  component change (R2) need no rebuild.
+- **The page goes first, but email does not wait for it for long:** when the pass has finished, or **after two minutes,
+  whichever is sooner**. In a store outage the email may be the only thing that still reaches people, and it holds the
+  full text. Notices the clock or the monitor started wait for the catch-up instead (§5.4).
+- One SQL statement then makes one `delivery` row per matching person. With the appendix's own tables, on disk on Node
+  24, 10,000 rows took under 30 ms (measured 2026-12-28).
 - **The sender** takes 50 rows, marks them "sending" with a lease, sends them over 5 kept-open connections at
   `perSecond` (default 10), and marks each. One message per person, never a shared "To".
 - **One newest update wins.** If a second update is saved while the first is still going out, people not yet reached by
@@ -140,6 +325,10 @@ visitor's data to a third party.
 | A permanent failure for one address | Quarantined, kept 90 days, shown to owners, can be put back |
 | Still unsent after 4 hours | Dropped and counted. The newest text of an open incident is worth sending late; a four-hour-old one is not |
 
+- **One-click leaving only works if the provider signs both headers.** Mail programs ignore them unless the DKIM
+  signature covers `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058 §4), and only the received message shows
+  that. So the test email asks its reader to paste the message's headers back. The screen checks that DKIM passed and
+  that its `h=` list names both. **Sending to subscribers stays off until that test has passed once.**
 - **Before the first incident,** `doctor` and Settings compare the number of subscribers with `perDay`, which the team
   copies from its provider. A new Amazon SES account sends 200 a day (raw 16 §6.2). Finding that out during an outage is
   the most likely way for this feature to fail.
@@ -154,237 +343,6 @@ visitor's data to a third party.
 | Whole-page subscriber | Every update with "tell subscribers" on |
 | Component subscriber | The same, if the incident touches one of theirs |
 | Component subscriber, when an incident **spreads** to theirs | The newest update, once |
-| Nobody | Status changes without an incident, backfills, corrections |
+| Nobody, by email | Status changes without an incident, backfills. Webhook, Slack and Teams subscribers hear of the first from R2 |
 
-## 11. The public page
-
-- **Front page:** status sentence, open incidents with their full text, planned downtime of the next 7 days, components,
-  past 14 days, sign-up and feeds. During an incident the incident comes first; bars come last.
-- **Other pages:** `/history`, one per month, `/uptime`, `/incidents/<id>`, a 404. Imported incidents keep their
-  Statuspage ids, so old links to the team's own domain still open.
-- **Links without `.html`** need no server rule on S3, Cloud Storage and the R2 store: the object's key is
-  `incidents/<id>` with the type `text/html`. Only `/` needs the store or CDN to know its index file: CloudFront has a
-  setting for the root alone (CF-ROOT), and the R2 store needs one rewrite rule. `doctor` opens the public address and
-  says which piece is missing. HTML and JSON are not cached by Cloudflare unless a cache rule says so (CF-CACHE);
-  `doctor` checks that too.
-- **Uptime bars are cheap to draw.** A component's 90 days are one small SVG: one shape for the good days and one only
-  for each other kind of day. Ninety elements each for 1,100 components would be 99,000. Each bar has a text form, and
-  days link to their incidents. With more than 100 components, groups start closed; a group with trouble opens by
-  itself.
-- **JSON.** The eight documented `/api/v2` files and the two undocumented ones per incident and component, with every
-  key the live Statuspage files have ([raw 15 §9](../../99-method/raw/15-statuspage-atlassian-research.md)). Fields we
-  do not have, such as `tweet_id`, are `null`. Feeds keep their addresses. All open to other sites
-  (`Access-Control-Allow-Origin: *`), which is a setting on the store; `doctor` checks it.
-- **Embeds.** `embed.js`, one small file with no dependency, reads `summary.json` and shows a banner while something is
-  open, or planned within 24 hours. Position and four colours are attributes on the script tag. `badge.svg` is redrawn
-  on each publish.
-- **Accessible by design** (WCAG 2.2 AA): a word and a shape with every colour, one heading order, visible focus,
-  changes announced politely, no motion, targets of 44 pixels. The theme's colours are checked for contrast when saved,
-  and a failing pair is refused with the nearest one that passes.
-- **Languages.** All fixed words come from one table; dates use the reader's locale. English in the core; the page's
-  language is set on the root, and R4 adds others and a second text per incident. Text direction is not hard-coded, so
-  right-to-left works later.
-- **Look in the core:** logo, favicon, the twelve colours, light and dark, headline, description, links, "powered by"
-  off by one setting. Images are PNG, JPEG, WebP or ICO up to 1 MB. SVG is refused, because it can hold scripts.
-
-## 12. CLI and API
-
-**One API, in Statuspage's shapes (D252).** `/v1/pages/{page_id}/incidents` and the rest, with the same names, so that a
-team's scripts, and the agents that already know that API, need a new address and key and little more. It is the only
-API; a second, prettier one would be twice the work and twice the attack surface. What Statuspage does not have (drafts,
-cancel, extend, preview) is added beside it. Limits: 60 requests a minute per key, as theirs. Keys are shown once,
-stored as a hash, have a scope (`read`, `write`, `admin`) and end within a year.
-
-**The CLI** is a client of that API, `stainlex status …`, with `--format json` everywhere, stable `Status/*` codes, and
-`--dry-run` on everything that writes. An agent guide, `docs/agents/status.md`, ships with the core. Two rules for
-agents:
-
-- An agent's key is `write`, never `admin`. It can draft and publish incidents; it cannot export subscribers or make
-  keys.
-- `stainlex mcp` gets a `status` toolset in R2, under F47's existing access levels. `--without-admin`, `sign-in-link`
-  and `restore` are never served as tools.
-
-## 13. Import from Statuspage
-
-The steps for a person are on [the move](../../04-migration/from-atlassian-statuspage-v1.md). How it works:
-
-- **One job in the admin,** started from the screen or the CLI. The Statuspage key is used in memory and never stored.
-- **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000
-  subscribers take about four minutes, 50 components' daily uptime 75 minutes ([raw 15
-  §11](../../99-method/raw/15-statuspage-atlassian-research.md)).
-- **Then it shows a preview:** what will be made, what cannot be carried, what needs a choice. Nothing is live yet.
-- **Then it writes in small batches,** each row under its Statuspage id. Running it again updates and never doubles.
-- Incident text arrives as a few allowed HTML tags and is turned into Markdown. Anything else is kept as visible text.
-- The staging rows hold personal data and are deleted at the end, or after 7 days.
-
-## 14. Integrations in later releases
-
-One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says
-"this source, this thing, failing or fine". It feeds the same rules as the monitor (§6.4), so drafts, flapping and
-maintenance behave the same for every source. PagerDuty (signed with `X-PagerDuty-Signature`, PD-SIG), Opsgenie, New
-Relic and the others are each a small mapping onto it, and email automation is a mailbox in front of it. Slack and Teams
-subscribers and webhooks are three more senders on the queue of §10.2. Signed webhooks reuse the monitor's Standard
-Webhooks code, and check an address typed by a stranger: HTTPS, public IP addresses only, resolved once and used for the
-call, no redirects.
-
-**R5, private pages (D257).** Plain files cannot ask who you are. So a small stateless server, the **gate**, reads the
-page model from a *private* store and draws the page with the same renderer, after removing what this viewer may not
-see. The filter is applied to the model, before drawing, so page, feeds and JSON cannot disagree. It holds no database,
-so it can run in two places. This page type is only as available as the gate, and the setup guide says so. SAML lives
-only there and at team sign-in, in a package of its own, off by default: its Node libraries had critical holes in 2024
-and 2025 (raw 16 §5.2), and the usual bridge calls its own SAML connector unmaintained and probably open to bypass
-(DEX). It gets its own review.
-
-## 15. Security
-
-The three nearest projects have 24, 22 and 92 published advisories (raw 16). The admin is small so that it can be
-reviewed.
-
-| Threat | Answer |
-|---|---|
-| A forged request from another site | Reads never change anything. Every other request needs our own `Origin`, an acceptable `Sec-Fetch-Site`, and a token from the form tied to the session. OWASP calls the header check primary but not enough alone (OW-CSRF) |
-| A stolen session | 256-bit random, only its hash stored; cookie `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`; new at sign-in; owners can end it. `Lax` and not `Strict`, so that the alert's link opens signed in |
-| Script in incident text, component names or imported data | Escaped everywhere; Markdown drawn with no raw HTML; links only `https`, `http` and `mailto`. The admin's policy is `default-src 'none'` with scripts only from itself; the public page has one in a tag |
-| The team's own HTML and JavaScript (R4) | Drawn **only** on the public host, never in the admin; the preview is a sandboxed frame with no same-origin right. Admin and page must be different hosts, or the admin refuses to start. Owners only, and it is in the change log |
-| Guessing and flooding | Limits per address, per account and per key; bodies of 256 KB at most (1 MB for images); time limits on every request |
-| A made-up client address | `X-Forwarded-For` is believed only for the number of proxies in `trustedProxies`, 0 by default |
-| Reaching inside the network | Every address the server calls is in `status.yml`, which no screen can edit. §14 for webhooks |
-| A forgotten check | Each route's role is data. A route without one fails the build, and a test calls every route as every role |
-| A leaked store key | It can deface the page and nothing else: no subscriber, no draft. Within an hour the admin finds files it did not write, writes its own again and tells the team. The key can then be replaced |
-| Files planted in `emergency/` | The same as above: it needs the store's key. Each file is checked like an API call, never emails, and is shown to the team |
-| Someone with the disk or a backup | They have the addresses. The host's disk encryption and a private store are the defence, and the guide says so |
-| Dependencies | Three with an outside surface: `openid-client`, `nodemailer`, `micromark`. Versions are pinned and at least 7 days old |
-
-**There is no application secret to lose.** Tokens are random and stored as hashes; sign-in state is a row. So a backup
-is complete, and unsubscribe links from last year still work after a move.
-
-**The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
-results in hand, and signs. The same again for R4's custom code and R5's viewer sign-in. This is a gate in the plan, not
-advice.
-
-## 16. Operation by a small team
-
-### 16.1 Every day: nothing
-
-One tick a minute does it all: publish, read the monitor, time steps, queue, backup, clean-up. `/healthz` is true only
-if a tick finished in the last three minutes. `heartbeatUrl` is called after each good tick, so an outside service
-notices silence; the same idea as the monitor's. `status init` also writes a monitor check for the page's own address:
-**watch the page too.**
-
-**`stainlex status doctor`** checks everything on one screen and says what to do: the store's conditional writes, public
-address, index file, caching, cross-origin header, monitor feed age, mail login and daily limit, the SPF and DMARC
-records of the sending domain, sign-in addresses, backup age, last drill, shared providers, disk, clock. DKIM cannot be
-looked up without the provider's own label, so the test email tells its reader where to see "DKIM: pass".
-
-### 16.2 Backup and restore
-
-- SQLite's own online backup, `backup()` in `node:sqlite` (N-SQL24), every hour if something changed, to `backupTo`.
-  Keeps 24 hourly and 14 daily. Each is opened and checked (`PRAGMA integrity_check`) before it counts. `backupTo` empty
-  is a Warning on Home for ever.
-- `status restore <file>` needs the server stopped, and refuses otherwise.
-- **After a restore the page may be newer than the database.** The admin sees that the live revision is ahead, and first
-  takes back from `site.json` every public incident and update it does not know. So a restore never takes the page back
-  in time. What an hour's gap can lose: sign-ups, drafts, team changes. **Leaving is never lost:** each leave is also
-  written at once to `backupTo` as a keyed hash, and a restore applies those first. An incident the database has and the
-  page no longer shows was perhaps deleted since, so it waits for a person. Sending stays off until an owner has looked.
-- A nightly CI job restores a backup on an empty host.
-
-### 16.3 Upgrades
-
-`docker compose pull && docker compose up -d`. At start: back up, apply schema steps in one transaction, publish. A
-failed step rolls back, and the server says which version to go back to; the page is not touched. Schema steps only add
-within a release line. The page keeps its last look until the new version's first pass, so a bad template shows in
-`doctor`'s preview first.
-
-### 16.4 How long things are kept
-
-| What | Kept |
-|---|---|
-| Public history | For ever; the front page and `site.json` hold 90 days |
-| Per-person delivery rows | 30 days, then only counts |
-| Unconfirmed sign-ups, import staging | 7 days |
-| Quarantined | 90 days |
-| Change log | 400 days, then exported or dropped |
-| Addresses of the abuse limits (hashed) | 24 hours |
-
-## 17. Privacy
-
-The team that runs the page is responsible for the data; stainlex never receives it (P8). This is help, not legal
-advice.
-
-- **Little:** an address, chosen components, when and how the person agreed. No name, no open or click tracking, no IP
-  address.
-- **Proof:** time, wording and source of consent, or "imported from Statuspage, created on …" (GDPR-7).
-- **Rights:** find, export and delete one person, by an owner, in one screen. One link gives the person the same.
-- **Logs** hold a subscriber's id, never the address. A lint rule forbids passing an address to the logger, and
-  acceptance 15 looks for one.
-- **Backups** keep a deleted person for up to 14 days. The guide says to put that in the privacy notice.
-- **The public page** sets no cookie and calls no other company.
-
-## 18. Load, worked out
-
-Target: 100 checks a minute, 1,100 components, 25,000 subscribers, 10 incident updates in an hour, 100,000 readers in
-ten minutes.
-
-| Question | Sum | Answer |
-|---|---|---|
-| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, badge, `site`, `publish`, `live` | about 21 writes, 8 at a time: a few seconds at worst |
-| Writes when nothing happens | 1 `live.json` and 1 list a minute | 86,400 a month; the R2 store's free part is 1 million (raw 12 G9) |
-| From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; new visitors about half |
-| Readers | 100,000 in 600 s | 167 page views a second, then 1,667 `live.json` a second from open tabs. All from the CDN |
-| Reaching 10,000 by email | 10,000 / 10 a second | 16 min 40 s. At 50 a second 3 min 20 s. Statuspage's own largest plan, 25,000: 42 minutes at 10 |
-| A busy incident | 10 updates in an hour, 10,000 people, at 10 a second | 36,000 in the hour and at most 10,000 after it, instead of 100,000, because the newest wins |
-| Database size | 10,000 people and one notice to all: 4.2 MB on disk (measured) | with 40 updates a month at about 150 bytes a row, some 60 MB, cleaned after 30 days |
-| Front page size, 1,100 components | about 350 bytes each | 385 KB, under 60 KB compressed. **Budget: 500 KB** |
-| Feed | 100 checks x 150 bytes | 15 KB a minute |
-| Memory | one Node process, the database is read by query | **Budget: 256 MB** |
-| D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |
-
-Rows marked "budget" are limits that a test holds, not measurements. Row sizes are estimates until M23 measures them.
-
-**What gives way first?** Email. Not our queue but the provider's rate and daily limit. §10.2 is built around that.
-
-## 19. Tests
-
-- **Rules** (states, impact, uptime, confirm and flapping, time zones): unit tests, and random sequences checked against
-  the invariants "one open thing per component", "published never goes back", "one update, at most one notice per
-  person".
-- **Both databases** run the same contract tests: `node:sqlite` for real, and D1 in Cloudflare's local runtime.
-- **Publishing** is stopped after each write in turn; two publishers are run against each other in every order.
-- **Emergency, end to end, on every pull request:** start, publish, kill the container, publish with `--without-admin`,
-  start, check once in the admin and on the page. Against a store that supports conditions, and one that ignores them,
-  which must be refused.
-- **Email** against the loopback SMTP server the monitor's tests already have, made to refuse, stall, limit and
-  disconnect.
-- **Sign-in** against a fake issuer: wrong `hd`, wrong tenant, pending GitHub member, replayed state, changed issuer.
-- **Shapes:** `/api/v2` against the key lists in raw 15; feeds and the calendar against validators.
-- **Security:** every route as every role; hostile text everywhere text is accepted.
-- **People:** keyboard and screen reader, a phone in the hand, and the setup guide followed by someone new, with a
-  clock.
-
-## 20. Docker first, then Cloudflare
-
-The core ships as `ghcr.io/stainlexhq/stainlex-status`, one container and one volume, with a compose file that adds the
-monitor and a proxy for TLS. It is built from the same npm package as the monitor's image. Cloudflare, in release R2,
-swaps adapters; the rules, screens and files are the same code.
-
-| | Docker | Cloudflare |
-|---|---|---|
-| Database | SQLite on a volume | D1, 10 GB on the paid plan (D1-LIM) |
-| Clock | a timer in the process | a Cron Trigger each minute; 15 minutes at most per run (W-LIM) |
-| Page | any store and CDN | the R2 store with a custom domain, one rewrite rule, one cache rule. **No Worker in front of the page** |
-| Email | SMTP | Email Sending, still in beta, paid plan only, a daily quota that starts low; it allows the unsubscribe headers (CF-MAIL). 600 messages a run at 10 a second; 6 connections at once, 10,000 calls a run (W-LIM) |
-| Backup | hourly to a store | the same export, daily; D1 can also go back 30 days (D1-LIM) |
-| First owner, sign-in link | `docker compose exec` | the CLI, writing the link row through Cloudflare's own API with the user's key |
-| Without the admin | the store's key | the same command, with the R2 store's S3 key |
-| Monitor | the store it already writes | the same; a monitor that keeps history in D1 must move it to the R2 store, which the CLI and Docker can read too |
-
-Use it when the product does **not** depend on Cloudflare. Otherwise the page and the product fail together.
-
-## 21. Risks
-
-**The biggest risk is not technical: it is that the team finds out during the outage** that the mail limit is 200 a day,
-the store's key is in a vault behind the broken sign-in, or nobody knows the command. Hence `doctor`, the drill, and a
-setup that uses the emergency door on day one. Next: the admin is the first code in this repo with accounts and personal
-data (the review gate); `node:sqlite` is not yet "stable" (one adapter); Statuspage's API can change while we follow it
-(recorded shapes, and the import works from its CSV files too).
+Next: [part 3](f50-status-page-design-3-v1.md).

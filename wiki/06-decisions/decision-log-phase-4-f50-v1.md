@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 20
+count: 21
 date: 2026-12-28
 ---
 
@@ -8,11 +8,13 @@ date: 2026-12-28
 
 The decisions for F50, the **stainlex status page** ([F50](../02-spec/f50-status-page.md)): a self-hosted replacement
 for Atlassian Statuspage in stainlex, an open-source SDK generator with an API monitor. The design is [part
-1](../07-implementation/phase-4/f50-status-page-design-v1.md) and [part
-2](../07-implementation/phase-4/f50-status-page-design-2-v1.md).
+1](../07-implementation/phase-4/f50-status-page-design-v1.md) [part
+2](../07-implementation/phase-4/f50-status-page-design-2-v1.md) and [part
+3](../07-implementation/phase-4/f50-status-page-design-3-v1.md).
 
-**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** D245 to D260 are proposed by the design and wait
-for review. D240 is not part of this log: it belongs to a fix that ships in 0.4.3.
+**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** D245 to D261 are proposed. An independent review
+of 2026-12-28 found the design sound and asked for changes; they are in the entries below and listed in design §22. D240
+is not part of this log: it belongs to a fix that ships in 0.4.3.
 
 ## Ruled by the user, 2026-12-28
 
@@ -58,14 +60,16 @@ Studio. **Cost if wrong.** Low: a line in the build order.
 
 **Options.** (a) this; (b) `better-sqlite3`; (c) Postgres, as the Studio; (d) files in the bucket and no database.
 **Proposed: (a).** No extra service or native module. D1 has only all-or-nothing batches, so writing that way everywhere
-gives one code path. (c) is a second thing to run at 3 a.m. (d) cannot hold subscribers safely or send a queue.
-`node:sqlite` is a "release candidate" and not yet "stable"; it needs Node 24.15. **Cost if wrong.** Low: one adapter,
-with (b) behind the same port.
+gives one code path. Only writes a reader could see check the page's revision, so sign-ups never hold up an incident.
+(c) is a second thing to run at 3 a.m. (d) cannot hold subscribers safely or send a queue. `node:sqlite` is a "release
+candidate" and not yet "stable"; it needs Node 24.15. **Cost if wrong.** Low: one adapter, with (b) behind the same
+port.
 
 ### D247 — The public store holds only public things; publishing repairs itself
 
-One bucket, all of it safe to read. Each file is replaced whole, details before the front page, and a last conditional
-write names what is live. A pass that is stopped or meets another writer is run again.
+One bucket, all of it safe to read. Each file is replaced whole, details before the front page, and a conditional write
+names what is live, with a serial number that the pages carry too. What is no longer named is then deleted. A pass that
+is stopped or meets another writer is run again.
 
 **Options.** (a) this; (b) a new folder per publish and a pointer; (c) a private bucket beside the public one.
 **Proposed: (a).** (b) is atomic across files but needs a rule or server in the reading path. (c) adds a second thing to
@@ -74,8 +78,10 @@ the publisher without touching the pages.
 
 ### D248 — Writing without the admin is the same command with `--without-admin`
 
-The CLI writes a create-only file to the public store, then draws and publishes the page. The admin takes the file in,
-once, when it returns. It never emails by itself afterwards.
+The page is `site.json` plus every file in `emergency/` that it does not hold yet. The CLI adds a create-only file and
+draws the page from that rule, so several people can write at once. When the admin returns, whatever the clock or the
+monitor would start waits until those files are taken in; a file that does not fit becomes a visible conflict. The admin
+never emails by itself afterwards.
 
 **Options.** (a) this; (b) a separate emergency tool; (c) edit the bucket by hand; (d) a second admin. **Proposed:
 (a).** Amazon's backup tool of 2020 was slow because people did not know it. **Cost if wrong.** Low.
@@ -89,12 +95,14 @@ M22. **Cost if wrong.** Medium: (b) can join as a faster second way.
 
 ### D250 — Failures are confirmed by time, and a component has one open incident at most
 
-Two failing runs at least 2 minutes apart confirm; two passing runs at least 5 minutes apart clear; a failure within 30
-minutes reopens. After a person's update the automation keeps its hands off. Three automatic incidents a day on one
-component, then drafts. Emailing subscribers from an automatic incident is a second switch, off by default.
+Two failing runs in a row at least 2 minutes apart confirm, and so do 4 failures in the last 10 runs; 5 minutes without
+a failure clear; a failure within 30 minutes reopens. The rule looks at the state each minute, so a failure that
+outlasts its maintenance still opens. After a person's update the automation keeps its hands off. Three automatic
+incidents a day on one component, then drafts. Emailing subscribers from an automatic incident is a second switch, off
+by default.
 
-**Options.** Counts of runs; time; only what the monitor says. **Proposed: time,** since runs slow down in an outage.
-**Cost if wrong.** Low: two numbers per component.
+**Options.** Counts of runs; time; only what the monitor says. **Proposed: time, with one count** for a service that
+fails every other run, since runs slow down in an outage. **Cost if wrong.** Low: two numbers per component.
 
 ### D251 — Incidents claim a status; uptime follows the public status with Statuspage's formula
 
@@ -108,7 +116,8 @@ outage that nobody has published, against D242. **Cost if wrong.** Medium: figur
 ### D252 — One API, in the shapes of Statuspage's
 
 **Options.** (a) Statuspage's Manage API shapes, with additions; (b) our own; (c) both. **Proposed: (a).** Scripts and
-agents move by changing an address and a key. (c) doubles the work and the attack surface. The price is their snake_case
+agents move by changing an address and a key. (c) doubles the work and the attack surface. It grows with the releases:
+components, incidents and maintenances in Preview, subscribers in Core, the rest from R2. The price is their snake_case
 and some odd shapes. **Cost if wrong.** Medium: (b) could be added later, never removed.
 
 ### D253 — The first owner and the emergency sign-in are the same host command
@@ -117,14 +126,15 @@ and some odd shapes. **Cost if wrong.** Medium: (b) could be added later, never 
 
 **Options.** (a) this; (b) an owner's address in the configuration; (c) the first visitor; (d) a password form that a
 variable switches on. **Proposed: (a).** (b) still needs a provider or mail to work. (c) is a race. (d) keeps a password
-nobody uses. A new person starts as a reader. **Cost if wrong.** Low.
+nobody uses. A new person starts as a reader. A second sign-in method is added by the person while signed in, never
+matched by email alone. **Cost if wrong.** Low.
 
 ### D254 — No web framework and no UI framework
 
 Handlers take a web `Request` and return a `Response`; screens are server-drawn HTML. One new dependency:
 `openid-client`.
 
-**Options.** (a) this; (b) Hono; (c) Vue or React for the admin; (d) Better Auth for sign-in. **Proposed: (a).** Fifteen
+**Options.** (a) this; (b) Hono; (c) Vue or React for the admin; (d) Better Auth for sign-in. **Proposed: (a).** Twelve
 screens of forms. (b) is reasonable and small, and is the way out if our own routing grows. (d) has 49 published
 advisories. **Cost if wrong.** Low for (b), high for (c), which is why it is not first.
 
@@ -136,7 +146,9 @@ behind a VPN while mail programs still reach the leave link. **Cost if wrong.** 
 ### D256 — Email is a queue in the same database, sent by SMTP
 
 A person who has not yet got the first update gets only the second. After a crash up to five people may get one message
-twice, and nobody is skipped. A provider's refusal stops the whole queue and tells the team.
+twice, and nobody is skipped. A provider's refusal stops the whole queue and tells the team. A notice may be about an
+incident, a component or one subscriber, so later channels use the same queue. Email waits for the page two minutes at
+most.
 
 **Options.** (a) this; (b) a queue server; (c) the provider's own list feature. **Proposed: (a).** 10,000 people at 10 a
 second take 17 minutes. (b) is another service. (c) ties us to one vendor and gives it the list. **Cost if wrong.**
@@ -150,23 +162,37 @@ Medium.
 **Proposed: build it in R5,** as the user wants the enterprise features, with a security review of its own. **Cost if
 wrong.** High for security, which is why it is last and off by default.
 
-### D258 — The order after the core: R2 Cloudflare and channels, R3 integrations and metrics, R4 teams and look, R5 private pages
+### D258 — The order: Preview, Core, R2 Cloudflare, channels and comforts, R3 integrations and metrics, R4 teams and look, R5 private pages
 
 **Options.** This order; private pages earlier; channels before Cloudflare. **Proposed: this.** Each release stands
-alone. R2 serves the most teams that cannot yet move. R5 carries the most risk. **Cost if wrong.** Low: no release needs
-the one before it.
+alone. R2 serves the most teams that cannot yet move, and holds what was taken out of Core (D261). R5 carries the most
+risk. **Cost if wrong.** Low: no release needs the one before it, except Core, which needs Preview.
 
 ### D259 — Confirmed subscribers are imported without asking them again
 
 Unconfirmed ones are left behind; people who left are remembered as a hash. People added before 2024-02-29 may never
-have confirmed, so the team chooses.
+have confirmed, so the team chooses. A row of any other CSV needs a date and a source of consent, or is asked once. A
+second import adds what is missing and refreshes only what nobody has edited here.
 
 **Options.** Ask everyone; ask nobody; this. **Proposed: this.** The company stays the one responsible; only its
 supplier changes. Asking everyone loses most of the list. **Cost if wrong.** Medium, and legal: the guide tells teams to
 take their own advice.
 
-### D260 — A named person reviews the admin's security before the core ships
+### D260 — A named person reviews the admin's security before Preview ships, and again before Core
 
 **Options.** Agents' reviews only; a person on the team; an outside reviewer. **Proposed: a person, outside if
-possible,** with design §15 as the list. It is the first code here with accounts and personal data, and the closest
-projects have dozens of advisories. The same again before R4's custom code and R5. **Cost if wrong.** High.
+possible,** with design §15 as the list. Preview has accounts and can change a public page; Core brings personal data.
+It is the first code here with accounts and personal data, and the closest projects have dozens of advisories. The same
+again before R4's custom code and R5. **Cost if wrong.** High.
+
+### D261 — The user's core list ships as Preview and then Core, and nothing else is in either
+
+Preview: the page, incidents, downtime, sign-in, the monitor link and RSS. Core: email subscribers, the import from
+Atlassian, and what the import brings (templates, postmortems, colours). Not on the user's list and not needed to run
+the page, so moved to R2: the embed and badge, the calendar file, uptime corrections, template folders and ready-made
+texts, taking back a postmortem, bulk subscriber tools, and the API beyond components, incidents, maintenances and
+subscribers.
+
+**Options.** One Core of 109 features; Preview and Core. **Proposed: two steps,** on the controller's ruling after the
+review. A team can run a real page two milestones earlier, and the riskiest part, personal data, comes after the base
+has been used. **Cost if wrong.** Low: the pieces are the same, only the order changes.

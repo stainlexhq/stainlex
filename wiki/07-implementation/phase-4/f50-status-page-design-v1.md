@@ -1,8 +1,8 @@
 ---
-title: F50 status page design (v1), part 1 — architecture, publishing, the monitor link, incidents and downtime
+title: F50 status page design (v1), part 1 — first steps, architecture, the store, publishing, writing without the admin
 version: 1
-status: draft 2026-12-28, awaiting review
-milestone: M22 to M26 (core release)
+status: draft 2026-12-28, revised after the first review (part 3 §22)
+milestone: M22 to M26 (Preview and Core)
 ---
 
 # F50 status page design, part 1
@@ -11,15 +11,16 @@ This page designs the **stainlex status page** ([F50](../../02-spec/f50-status-p
 Atlassian Statuspage. Stainlex is an open-source SDK generator with an API monitor, `stainlex monitor`
 ([F48](../../02-spec/f48-stainlex-monitor.md)), which feeds this page.
 
-The pages: this one (§0 to §8.2); [part 2](f50-status-page-design-2-v1.md) (§8.3 to §21: uptime, sign-in, subscribers,
-the public page, CLI and API, import, security, privacy, operation, load, tests, Cloudflare); the
-[appendix](f50-status-page-design-appendix-v1.md) (the one copy of every shape: tables, keys, commands, routes, files,
-codes, states); [coverage](f50-status-page-coverage-v1.md) of Statuspage's 174 features; [decisions D241
-on](../../06-decisions/decision-log-phase-4-f50-v1.md).
+The pages: this one (§0 to §5); [part 2](f50-status-page-design-2-v1.md) (§6 to §10: the monitor link, incidents,
+planned downtime, uptime, the admin and signing in, subscribers); [part 3](f50-status-page-design-3-v1.md) (§11 to §22:
+the public page, CLI and API, import, security, operation, privacy, load, tests, Cloudflare, risks, and what the review
+changed); the [appendix](f50-status-page-design-appendix-v1.md) and [appendix
+2](f50-status-page-design-appendix-2-v1.md) (the one copy of every shape); [coverage](f50-status-page-coverage-v1.md) of
+Statuspage's 174 features; [decisions D241 on](../../06-decisions/decision-log-phase-4-f50-v1.md).
 
 Facts about today's monitor come from the [code survey](status-page-code-survey-v1.md). Outside facts carry a key such
-as (D1-BATCH), listed in [appendix 2](f50-status-page-design-appendix-2-v1.md) §K with URL and date. There is no task
-list yet. "R2" to "R5" are releases (appendix 2 §J); Cloudflare's object store is always "the R2 store".
+as (D1-BATCH), listed in appendix 2 §K with URL and date. There is no task list yet. **Releases:** Preview, then Core,
+then R2 to R5 (appendix 2 §J). Cloudflare's object store is always "the R2 store".
 
 ## 0. The design in one minute
 
@@ -31,7 +32,37 @@ list yet. "R2" to "R5" are releases (appendix 2 §J); Cloudflare's object store 
 4. If the admin is down, **the same command with `--without-admin`** writes to the public store directly. The admin
    takes the change in when it returns.
 
-**Where this departs from the direction in the brief, and why**
+### 0.1 From nothing to a live page: five steps
+
+1. **Make a store** with a provider your product does not use: a bucket that people can read at the page's address, such
+   as `status.example.com`, and a key that can write to it.
+2. **Take a small server** with Docker, away from your product too. Open ports 80 and 443, and point an admin name at
+   it, such as `status-admin.example.net`.
+3. **On the server, in an empty folder, run one command.** It asks for the store's key, tries the store and the address,
+   and says what is wrong if something is. It writes `status.yml`, `compose.yml` and `.env`.
+
+   ```sh
+   docker run --rm -it -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init \
+     --page status.example.com --admin status-admin.example.net --store s3://acme-status
+   ```
+4. **Paste the line it prints.** It starts the containers and prints a sign-in link that works once.
+
+   ```sh
+   docker compose up -d --wait && docker compose exec status stainlex status sign-in-link --email <your address>
+   ```
+5. **Open the link.** One screen asks for the page's name and its parts, one on each line. Press **Publish**. The page
+   is live. (From Core on, the same screen can import a Statuspage page instead.)
+
+The first version of this design needed eleven: the bucket, the server, `init`, editing `status.yml`, editing `.env`,
+starting, the link, `doctor`, the page's settings, the first component, publishing. `init` now does the editing and the
+checks, the certificate comes from the proxy in the compose file (CADDY), and name and components are one screen. **To
+try it on a laptop,** start at step 3 with `--store ./page`; no bucket, server or name is needed.
+
+Everything else can wait, and Home lists it: more people, alerts, the monitor, backups, a drill. **One planned downtime
+then takes five actions:** Add downtime, a title, a component, a start, Schedule (§8.1). With one component it is
+ticked, so four.
+
+### 0.2 Where this departs from the direction in the brief
 
 | Direction | Here | Reason |
 |---|---|---|
@@ -66,6 +97,8 @@ list yet. "R2" to "R5" are releases (appendix 2 §J); Cloudflare's object store 
 - **Four loops, one process.** Publish, read the monitor, take time-based steps (start a maintenance, send a reminder),
   send email. They run from one tick a minute plus "now" after a change. Each holds a lease row, so two copies running
   by mistake, or two overlapping Workers, never do the same job twice at once.
+- **What the clock or the monitor starts waits until the admin has caught up** with its own store (§5.4). What a person
+  does never waits.
 - **Every arrow is a pull or a repeatable push.** Nothing depends on a message that can be lost.
 - **Two listeners.** The admin port can sit behind a VPN or proxy. The subscriber port must be public, because mail
   clients call it, and it serves six routes and no sign-in.
@@ -85,13 +118,14 @@ failed its owner when the vendor used the same region ([raw 16
 | The identity provider | No change | `status sign-in-link` on the host. Open sessions keep working (7 days) | — |
 | The mail provider | No change | A banner and a Slack alert: "email is stuck, 9,412 waiting" | The queue pauses, retries, and drops what is over 4 hours old |
 | Slack | No change | The alert email still goes | Each alert channel is tried alone |
-| The public store refuses writes | The last good page | An alert at once. The admin shows "not published yet" on the change | The next tick writes what is missing |
+| The public store refuses writes | The last good page | An alert at once. The admin shows "not published yet". Email about a person's update goes out after two minutes all the same (§10.2). Automatic steps wait (§5.4) | The next tick writes what is missing |
 | The public store is down | The CDN's old copy for up to a day (`stale-if-error`, CF-EXP) | `status publish --to <other store>`, then change DNS | — |
 | The CDN or DNS | Nothing | The same command, another name | The runbook; not automatic, on purpose |
 | The admin's disk is lost | The page stays | `status restore`, on a new host | Public history newer than the backup comes back from `site.json` (§16.2) |
 | Two people edit one incident | — | The second sees what the first wrote, with their own text kept, and chooses | — |
 | A double click, a retried request | One update, one email | — | The change's own id (§4.2) |
-| A rush of readers | The page, from the CDN | — | §18 |
+| A rush of readers, or of sign-ups | The page, from the CDN | Post as always: sign-ups never hold up an incident (§4.2) | §18 |
+| A setting or secret of one part is missing | — | That part is off and says so. It never stops another, and never `--without-admin` | `doctor` |
 | Midnight deploy goes wrong | The page stays | The old image and the backup taken before the upgrade | §16.3 |
 
 **The worst case that remains:** the product and the page's store fail together *and* nobody has rehearsed the command.
@@ -122,12 +156,12 @@ This follows `monitor` and `monitor-runners`.
 **No web framework and no UI framework (D254).** A handler takes a web `Request` and gives a `Response`, which Node 24
 and Workers both have. A route table of plain data maps a method and path to a handler, a role and a rate limit; the
 table is also what the security test walks (§15). Screens are HTML from the server with one small script. The admin has
-fifteen screens of forms and lists; a framework would add a build step and a supply chain, and save little.
+twelve screens of forms and lists; a framework would add a build step and a supply chain, and save little.
 
 **One new runtime dependency:** `openid-client` 6.9.1 (MIT; it brings `jose` and `oauth4webapi`, both MIT; OIDC-LIB).
 `micromark` 4.0.3 with its GitHub extension (MIT) turns incident text into HTML and is already in our lockfile; it is
-safe by default (MM-SAFE). `nodemailer` is already used by the monitor; the core moves it to a release at least seven
-days old, since several of its advisories are from this month ([raw 16
+safe by default (MM-SAFE). `nodemailer` is already used by the monitor; M25 moves it to a release at least seven days
+old, since several of its advisories are from this month ([raw 16
 §6.2](../../99-method/raw/16-status-page-market-research.md)).
 
 ## 4. The store
@@ -146,13 +180,14 @@ days old, since several of its advisories are from this month ([raw 16
 - **The only store of truth is this file.** Configuration that belongs to the host (addresses, keys) is in `status.yml`
   (appendix §B). Everything about the page is in the database and edited in the admin. No setting lives in both.
 - **Several pages later.** What belongs to a page names it from the start, so R4 adds screens and does not rebuild
-  tables. This is the only thing built ahead of need.
+  tables. This and the subject of a notice (§10.2) are the only things built ahead of need.
 
 ### 4.2 One rule for every write
 
-Each write carries an id made when the form was opened (or by the API caller), and the page's revision it was based on.
-The first statement of the batch inserts a row into `change`, whose `guard` column becomes NULL if the revision has
-moved. NULL is not allowed there, so the whole batch rolls back.
+**Content writes** are everything a reader could see: incidents, downtime, components, settings, templates. Each carries
+an id made when the form was opened (or by the API caller), and the page's revision it was based on. The first statement
+of the batch inserts a row into `change`, whose `guard` column becomes NULL if the revision has moved. NULL is not
+allowed there, so the whole batch rolls back.
 
 ```sql
 INSERT INTO change (id, pageId, guard, ...)
@@ -161,16 +196,17 @@ UPDATE page SET revision = revision + 1 WHERE id = :pageId;
 -- the real work follows
 ```
 
-That one row gives four things at no extra cost:
-
 - **No lost update.** If someone else changed a *different* thing, the service reads again and retries by itself, up to
   three times. If it was the *same* incident, the person is asked.
 - **No double submit.** The same id twice breaks the primary key. The second request gets the first one's result.
-- **A complete audit log.** A write without a log row cannot happen, because the log row is what lets it through.
-- **A revision number** for publishing (§5).
+- **A complete audit log.** A content write without a log row cannot happen, because the log row lets it through.
 
-Tried on Node 24.22.2 on 2026-12-28: a repeated id and an old revision both rolled back. It makes writes to one page
-wait for each other, which is fine at a few writes a minute.
+**Nothing else reads or moves the revision:** sign-ups, leaving, sign-in, the queue, the monitor reader. So a thousand
+sign-ups a minute during an outage cannot make one incident post retry. An owner's changes to people, keys and
+subscribers get a log row too, with no guard.
+
+Tried on Node 24.22.2 on 2026-12-28 with the appendix's schema: a repeated id and an old revision both rolled back, and
+a sign-up in between did not disturb a content write.
 
 ### 4.3 What a component's status is
 
@@ -184,26 +220,39 @@ Resolving an incident gives up its claims. Every change of the shown status clos
 
 ### 5.1 One pass
 
-A pass runs right after a change and once a minute. It is always the same steps:
+A pass runs right after a change and once a minute, in the admin and in the CLI alike:
 
-1. Read `publish.json` from the store: the revision that is live, the hash of every file, and its entity tag.
-2. List `emergency/`. Take in anything new (§5.4).
-3. Render every current file from the database. Rendering is a pure function: the same data gives the same bytes (P3).
-4. Compare hashes. Write only what differs, in this order: assets, incident pages, history, feeds and `/api/v2`,
-   `site.json`, and the front page and `summary.json` last.
-5. Write `publish.json` **only if its entity tag is still the one read in step 1**.
-6. Write `live.json`, which says when this last worked.
+1. **Read** `publish.json`: its serial number, the hash of every file, and its entity tag.
+2. **Catch up** with `emergency/` (§5.4).
+3. **Render** the current files. Rendering is a pure function: the same data gives the same bytes (P3).
+4. **Write** what differs, in this order: assets, incident pages, history, feeds and `/api/v2`, `site.json`, then the
+   front page and `summary.json`.
+5. **Commit:** write `publish.json` with the next serial number, **only if its entity tag is still the one read in step
+   1**.
+6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, old assets after
+   a day, and emergency files that are taken in.
+7. **Confirm:** write `live.json`, with the serial number and the time.
 
-- **Stopped anywhere, run again.** The start of a pass is noted in the database. If it did not finish, the next pass
-  writes every file, since a half-written store can no longer be compared by hash. The CLI, and the first pass after
-  taking in its changes, always write every file.
-- **Two writers.** If step 5 is refused, someone else published. Go back to step 1 and write every file, not only the
-  changed ones, because the two passes may have mixed. After five refusals, alert and wait for the next minute.
-- **Nothing changed:** one read, one list, one write (`live.json`). Once an hour the whole store is listed, and a file
-  whose entity tag is not the one we were given is written again and reported.
+- **Current files** are the front page, open and planned events and those that ended in this pass, the latest `history`,
+  `uptime`, feeds, `/api/v2` and `site.json`. Every pass that changes anything writes the current pages, with the new
+  serial number inside. **Old pages** (past months, past incidents) are written only when they themselves change.
+- **Stopped anywhere, run again.** The start of a pass is noted. If it did not finish, the next one writes every current
+  file and every other whose hash differs, since a half-written store cannot be judged by the current files' hashes.
+- **Two writers.** If step 5 is refused, someone else committed. Start again at step 1 and write all current files,
+  because the two passes may have mixed. After step 5, list `emergency/` once more; a file that this pass did not
+  contain means one more pass. After five rounds, alert and wait for the next minute.
+- **`site.json` is never overwritten.** Each version is stored under its own hash, as `site/<hash>.json`, before the
+  commit, and `publish.json` names the live one. So a writer that lost the race, or died halfway, cannot spoil the base
+  the next one starts from. These pages go on calling it `site.json`.
+- **The CLI cannot draw old pages,** since `site.json` does not hold them. It copies their entries in `publish.json`
+  over as they are, and deletes nothing.
+- **Nothing changed:** one read, one list, one write (`live.json`). Once an hour the admin lists the whole store. A file
+  with an entity tag we were not given is written again and reported. A file that nothing lists and that is more than a
+  day old is deleted, never one in `emergency/`.
 - **The check on conditional writes.** S3 has `If-Match` and `If-None-Match` (S3-COND), the R2 store's S3 interface has
   both (R2-S3), Cloud Storage has generation conditions (GCS-COND). A store that ignores them would lose updates
-  silently, so `doctor` and the first start **test** it with a probe file and refuse the store if the test fails.
+  silently, so `init`, `doctor` and the first start **test** it with a probe file and refuse the store if the test
+  fails.
 - **A folder target** writes to a temporary name and renames. It is for a preview and for people with their own web
   server on another host.
 
@@ -211,9 +260,14 @@ A pass runs right after a change and once a minute. It is always the same steps:
 
 - Files are sent with `max-age=30, stale-if-error=86400`. A change is visible everywhere about a minute after the click.
   No cache purge is needed, so no CDN key is needed.
-- A small script reads `live.json` once a minute. A new revision: it swaps the content in place and announces it to
-  screen readers. A `checkedAt` older than ten minutes, or `live.json` unreachable three times: it shows "**This page
-  may be out of date.** Last confirmed 14:02."
+- **Each current page carries its serial number, and a small script compares it with `live.json` once a minute.** If
+  `live.json` is ahead, it fetches the page again **every ten seconds until the page has caught up**, because the CDN
+  may still hand out the old copy for half a minute. Then it swaps the content in place and announces it to screen
+  readers.
+- **It says so when it cannot know.** After three minutes behind, or a `checkedAt` older than ten minutes, or three
+  failed reads, it shows "**This page may be out of date.** Last confirmed 14:02." If the last writer was the CLI it
+  says "Updated by hand at 14:02. Automatic updates are paused."
+- A past incident's page is final and does not ask.
 - Without JavaScript the page shows when it was last changed, and says plainly what that time means.
 
 ### 5.3 What is never written
@@ -229,170 +283,54 @@ inside the public one.
 
 ### 5.4 Writing without the admin
 
-`stainlex status incident open … --without-admin` runs on any machine with `status.yml` and the store's key. No server,
-no sign-in, no email.
+`stainlex status incident open … --without-admin` runs on any machine with the store's address (`--store`, or
+`status.yml`) and the store's key. It reads no other secret and minds no other setting, so nothing unrelated can stop
+it. No server, no sign-in, no email.
 
-1. It reads `publish.json` and `site.json`. `site.json` holds everything needed to draw the current page: settings,
-   components, 90 days of history and the 50 newest events. All of that is public already.
-2. It writes the change as `emergency/<id>.json`, create-only. **This file is the record.** What follows is only
+**One rule covers every case: the page is what `site.json` holds, plus every file in `emergency/` that it does not hold
+yet.** `site.json` lists the ids of the emergency files it contains.
+
+1. The CLI writes its change as `emergency/<id>.json`, create-only. **This file is the record.** What follows is only
    display.
-3. It renders with the same renderer and publishes by the same steps as §5.1.
+2. It reads the `site.json` that `publish.json` names (settings, components, 90 days of history, the 50 newest events;
+   all public already), lists `emergency/`, and adds **every** file not in the list, its own and other people's.
+3. It draws and commits as in §5.1. If someone else committed first, it starts again at 2. So two people with two
+   laptops never undo each other.
 
-When the admin returns, step 2 of its first pass finds the file, runs it through the same validation and the same write
-path as the API, with the file's id as the change id, and then publishes. So it is taken in exactly once, and the page
-never goes back. The admin deletes the file only after a pass that contains it has finished.
+**What a file says** (appendix §F). Which files its writer had seen; the public id of its incident, chosen by the CLI,
+so the address is final from the first minute; one of nine actions; and only the fields allowed for that action. The
+API's body is not stored, since a note or metadata in it would be public. **Order:** a file comes after those it names,
+then by time, then by id. A late one is put in its place by time and the state is worked out again from the whole
+timeline.
 
-- **Subscribers are not emailed by the CLI,** which has no list. After taking the change in, the admin does not email by
-  itself either: hours may have passed. It shows "2 updates were published without the admin. Subscribers were not
-  told." with a button.
-- **If the admin is alive but unreachable for people,** it takes the file in within a minute. Both writers converge.
+**When the admin returns, nothing automatic happens until it has caught up.** At a start, and whenever the last good
+read of `emergency/` is more than five minutes old:
+
+- **Waiting:** starting and ending downtime, reminders, automatic incidents, and email that was queued before a restart.
+- **Not waiting:** whatever a person does now, and drafts and alerts to the team, which are not public. A draft for a
+  component that a caught-up incident already covers joins it.
+
+So downtime cancelled from a laptop at 21:50 does not start at 22:00 when the admin comes back at 22:05. Before a
+waiting step runs, it is checked against the incident as it now is. If the store stays away, the team is told which
+steps wait, and each has a "do it now" button.
+
+**Taking in.** Each file goes through the same checks and the same write as an API call, with its id as the change id,
+so it is taken in once. The file is deleted by the pass that contains it.
+
+| The file | What happens |
+|---|---|
+| Fits | Applied |
+| Does not fit the state (finish what is already finished) | Its text joins the incident's timeline; the state stays; Home shows a **conflict** |
+| Cannot be read, or its incident is unknown | It stays in the store, and Home and an alert show it as a conflict, until a person adds it by hand or discards it |
+
+Nothing is dropped silently, and nothing blocks the files after it.
+
+- **Subscribers are not emailed by the CLI,** which has no list, nor by the admin on its own afterwards, since hours may
+  have passed. Home shows "2 updates were published without the admin. Subscribers were not told." with a button.
 - **Version difference.** `publish.json` names the stainlex version that wrote it. If the CLI is too old to read the
   model, it stops and prints the exact `npx @stainlex/cli@<version> …` line to run.
-- **Who may do it:** whoever holds the store's key, which already lets them replace the page. The setup guide says to
-  keep that key somewhere that does not need the company's sign-in.
-- **Rehearsal.** `--drill` does all of it except the public writes. `doctor` reminds the team after 90 days without a
-  drill.
+- **Who may do it:** whoever holds the store's key, which already lets them replace the page. Keep that key somewhere
+  that does not need the company's sign-in.
+- **Rehearsal.** `--drill` does all of it except the public writes. `doctor` reminds the team after 90 days without one.
 
-## 6. The monitor link
-
-### 6.1 First, changes to the monitor (milestone M22)
-
-The survey found gaps that hurt F48's own users: an outage's start is lost when it ends, a run cut off at its time limit
-stores nothing, four checks at a time are too few, and slow looks the same as dead. They are fixed first, as a release
-of their own, listed in [appendix §G](f50-status-page-design-appendix-v1.md). The monitor then writes one new small file
-per location, the **status feed**: for each check its state, since when, and the recent outages. About 15 KB for 100
-checks.
-
-### 6.2 Pull, not push
-
-The admin reads the feed from the monitor's own history store once a minute, with a read-only key. The other way, a
-signed webhook to the admin, was rejected: the monitor's webhook is not queued, so one lost message leaves an incident
-open for ever (survey §4), and it needs the admin to be reachable from the monitor. A file read again each minute heals
-by itself. Cost: up to a minute of delay.
-
-A feed that is older than three intervals (at least five minutes) is **quiet**: its checks count as unknown, the team is
-told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
-cannot write it, and goes quiet instead of reporting every service down.
-
-### 6.3 From checks to a component
-
-A component's screen has a list, "Checks that watch this", filled from the feed. That is all there is to set up.
-
-- All of its checks failing: major outage. Some: partial outage. Only slow: degraded performance. Any check can be given
-  a fixed status instead.
-- With several locations the monitor's own quorum decides whether a check is failing.
-- A skipped check (a missing secret, say) is unknown, not failing. The team is told that the check cannot run.
-- A component with no checks is moved only by people. A check on no component is only the monitor's business.
-
-### 6.4 Confirm, then one incident at a time
-
-- **Confirmed** when the component has failed in at least two runs in a row spanning at least **2 minutes**. **Clear**
-  when it has passed in at least two runs in a row spanning at least **5 minutes**. Time and not a count of runs,
-  because runs get slower exactly when things break. Both numbers can be changed per component; nobody should need to.
-- **One open thing per component.** While a draft or incident covers a component, new failures are added to its private
-  timeline and make nothing new.
-- **Failures close together are one event.** A component confirmed within 10 minutes of an unpublished draft joins it.
-- **Coming back.** A failure within 30 minutes of clearing reopens the same draft, or, for an automatic incident, adds
-  an update to it. That is the answer to flapping.
-- **Maintenance.** While a component is under maintenance, and for 5 minutes after, its checks open nothing.
-- **Start time** is the first failure, not the confirmation.
-
-With a one-minute check: first failure, confirmation 2 to 3 minutes later, plus up to 1 minute to read the feed. A draft
-and an alert in **about 4 minutes**, before PagerDuty's advice of a first post within five (raw 16 §4) has passed.
-
-### 6.5 The draft
-
-The admin writes a draft from the component's template: public name, plain sentence, no check name and no error text.
-The alert (Slack and email) says what failed, since when, and links to the draft. The link never publishes by itself,
-because mail scanners open links. Behind sign-in the person sees the exact public text and the number of people who will
-be told, and presses **Publish**.
-
-| Then | What happens |
-|---|---|
-| Nobody acts | The alert repeats after 10, 30 and 60 minutes, then stops. The monitor's own channels do the paging |
-| It recovers first | The draft is withdrawn and the team told. Two buttons: publish it as a past incident, or leave it |
-| Someone dismisses it | Nothing more for this outage. A later one starts fresh |
-| It recovers after publishing | The incident shows "all checks pass since 03:40" to the team, with a one-click "resolved" text. A person decides |
-
-### 6.6 Automatic, per component
-
-One switch: "Publish without asking". A second one, off by default: "and email subscribers". Telling 10,000 people on a
-machine's word should be a choice of its own.
-
-- On confirmation the draft is published at once. On clear it is resolved with a plain text. The team is told of both.
-- **A person who touches it owns it.** After any human update the automation only adds private notes.
-- **A brake.** After three automatic incidents on a component in 24 hours, it goes back to drafts until midnight, and
-  the team is told why.
-
-## 7. Incidents
-
-States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points that are choices:
-
-- **Four public states,** as Statuspage: investigating, identified, monitoring, resolved. Any order is allowed, since
-  real incidents go backwards. A resolved incident can be reopened, which Statuspage users do by editing.
-- **Impact** follows Statuspage's documented rules, and can be overridden.
-- **Tell subscribers** is ticked by default and shows the number of people. It works without a component too: those who
-  follow the whole page are told. Statuspage cannot do that.
-- **Backfill** never notifies, and may name components, which changes uptime for those hours.
-- **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
-- **Deleting** asks for the incident's name, removes the files, and keeps the text in the change log.
-- **Postmortem:** one Markdown text on a resolved incident, saved as you type, published separately.
-- **Templates:** name, optional folder, title, text, state, components. Twelve good ones ship. `{components}` is filled
-  in.
-- **Reminders to the team** about an open incident: after 3, 6, 12 and 24 hours, then **every 24 hours**. Statuspage
-  stops after 24. The same for a component left in a bad state.
-
-## 8. Planned downtime
-
-### 8.1 The flow
-
-Home has two buttons: **Report a problem** and **Add downtime**. On a phone:
-
-```text
-+---------------------------------------+    +---------------------------------------+
-| Add downtime                          |    | Database upgrade          Scheduled   |
-| What are you doing?                   |    | Sun 10 Jan, 22:00 to 23:00            |
-| [ Database upgrade                  ] |    | your time (London)                    |
-| Which parts are affected?             |    | [ Start now ]  [ Change ]             |
-| [x] Payments API    [ ] Dashboard     |    | [ Cancel this downtime ]              |
-| [ ] Webhooks        [ ] Everything    |    +---------------------------------------+
-| When?   Your time: London             |      While it runs:
-| [10 Jan] [22:00]  for [1 hour      v] |      [ Finish now ]  [ +30 min ]  [ +1 h ]
-| Ends 23:00. 22:00 UTC. 17:00 New York |
-| > Message and other options           |      New York is the page's own zone. It is
-| 412 people will be told now, 1 hour   |      shown only when it is not the viewer's.
-| before, at the start and at the end.  |
-| [        Schedule downtime          ] |
-+---------------------------------------+
-```
-
-1. **Three things.** The date starts at the next full hour, the length at one hour. With one component it is ticked.
-2. **The message writes itself:** "We are doing planned work on Payments API. It may be unavailable during this time."
-   It can be changed under "Message and other options", with the switches of §8.2 and the templates.
-3. **One button.** The sentence above it says exactly what will happen, so no confirm step is needed.
-4. **It checks for you.** A start in the past asks "Is it running now?". An overlap with other downtime on the same
-   component is shown, not refused. A daylight-saving change inside the window shows both offsets.
-5. **It saves as you type,** in the browser, so a lost signal loses nothing.
-
-By command: `stainlex status downtime add "Database upgrade" --component payments-api --start 2027-01-10T22:00 --for
-1h`. A time without an offset is in the page's zone, and the command prints it in three zones before it answers.
-
-### 8.2 What happens by itself
-
-| Moment | Default | Can be switched off |
-|---|---|---|
-| Saved | On the page; subscribers told | the telling |
-| 3 hours before | The team told | in settings |
-| 1 hour before | Subscribers reminded | yes. R2 adds more times, such as 7 days and 1 day |
-| Start | "In progress"; components "under maintenance"; subscribers told | each of the three |
-| End | "Completed"; components released; subscribers told | each of the three |
-
-- **It does not finish over a failing service.** If the component's checks still fail at the end time, the maintenance
-  stays in progress and the team is asked: extend, or finish and report a problem. Statuspage, with no checks, would
-  turn it green.
-- **The server was down at the start time.** On return, each missed step is recorded with its planned time. Notices more
-  than 15 minutes late are not sent: "starts in one hour" after the start is worse than nothing.
-- **Meanwhile the page is still right,** because it prints the window, and its script marks a window that has begun as
-  "planned window now".
-
-Cancelling, extending, repeating and uptime (§8.3, §8.4) open [part 2](f50-status-page-design-2-v1.md).
+Next: [part 2](f50-status-page-design-2-v1.md).

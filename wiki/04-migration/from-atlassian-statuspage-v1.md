@@ -13,7 +13,7 @@ sources:
 This page is the planned move from Atlassian Statuspage to the **stainlex status page**
 ([F50](../02-spec/f50-status-page.md)), a self-hosted page in stainlex, an open-source SDK generator with an API
 monitor. It is written for the team that moves. How the import works inside is in the [design
-§13](../07-implementation/phase-4/f50-status-page-design-2-v1.md); which features exist in which release is in the
+§13](../07-implementation/phase-4/f50-status-page-design-3-v1.md); which features exist in which release is in the
 [coverage table](../07-implementation/phase-4/f50-status-page-coverage-v1.md).
 
 **In short:** set up the new page beside the old one, import, look, change one DNS record, close the old one two weeks
@@ -24,7 +24,8 @@ again.
 
 | You use | Move with |
 |---|---|
-| A public page, email subscribers, feeds, the JSON or the embed | The core release |
+| A public page with email subscribers, feeds and the JSON | Core. (Preview runs a page, but has no import and no email) |
+| The embed on your own site, template folders, corrected uptime days | R2; or move with Core and drop the embed until then |
 | SMS, webhook, Slack or Teams subscribers | R2 |
 | Metrics, PagerDuty or Opsgenie rules, third-party components, posts to X | R3 |
 | Several pages, finer roles, custom CSS, HTML or JavaScript, translation | R4 |
@@ -49,29 +50,32 @@ what would wait for a later release.
 
 Numbers in brackets are people's time, not waiting time.
 
-1. **Start the new page** (20 minutes). `stainlex status init`, fill in three addresses and a store key, `docker compose
-   up -d`, then `status sign-in-link` for the first owner. Then `status doctor` until it is clean.
-2. **Look at the import** (5 minutes). In the admin choose Import, give the page id and the key. The same by command:
+1. **Start the new page** (15 minutes) with the [five steps](../07-implementation/phase-4/f50-status-page-design-v1.md)
+   of the setup, at a test address. On the last screen choose "Import from Statuspage" in place of typing components.
+2. **Look at the import** (5 minutes). Give the page id and the key. The same by command, on the server:
 
    ```sh
    export STATUSPAGE_API_KEY=…
-   stainlex status import statuspage --page y2j98763l56x --dry-run
+   docker compose exec -e STATUSPAGE_API_KEY="$STATUSPAGE_API_KEY" status stainlex status import statuspage --page y2j98763l56x --dry-run
    ```
 
    The preview shows counts, what cannot be carried, and the choices in the next section. Their limit is 60 calls a
    minute: 25,000 subscribers take about four minutes, and day-by-day uptime takes one call per component per day, so 50
    components for 90 days take 75 minutes. You can close the window.
 3. **Import** (1 minute). Press Apply, or run it without `--dry-run`. Nothing is sent to anyone. Subscribers are loaded
-   but sending stays off until step 7.
+   but sending stays off until step 7. You can go on editing here: a later import refreshes only what you have not
+   touched, and names what it left alone.
 4. **Check the page** (10 minutes) at a test address of the new store. Compare components, the open incidents, the last
-   month and the uptime figures. Small differences in uptime are listed by the import itself.
-5. **Connect the rest** (15 minutes): how your team signs in, Slack, the monitor's checks on each component, and any
-   script that calls Statuspage's API (below).
+   month and the uptime figures. Uptime totals come over for whole past days; today is worked out from today's
+   incidents. Differences are listed by the import itself.
+5. **Connect the rest** (20 minutes): how your team signs in, Slack, your mail provider, the monitor's checks on each
+   component, and any script that calls Statuspage's API (below). Send yourself the test email and paste its headers
+   back: it checks that one-click unsubscribing will work, and sending cannot be turned on without it.
 6. **Rehearse** (5 minutes): schedule a test downtime for yourself, publish and cancel it with "tell subscribers" off,
    and run one command with `--without-admin --drill`.
-7. **Switch** (5 minutes). A day before, lower the DNS record's life to five minutes. Then import once more (it only
-   adds what is new), turn off notifications in Statuspage, turn sending on in the new admin, and point the record at
-   the new page.
+7. **Switch** (5 minutes). A day before, lower the DNS record's life to five minutes. Then import once more (it adds
+   what is new, and refreshes what you have not changed here), turn off notifications in Statuspage, turn sending on in
+   the new admin, and point the record at the new page.
 8. **Wait two weeks.** Post in one place only: the new one. The old page still answers old links to its `statuspage.io`
    address and old unsubscribe links. Before closing it, import the unsubscribed list again, so nobody who left through
    an old email is written to.
@@ -92,7 +96,7 @@ Numbers in brackets are people's time, not waiting time.
 | Who wrote each update | no | Not in their API |
 | Uptime | yes, as totals per day | Which days were corrected by hand is not known |
 | Status changes made without an incident | only as those totals | |
-| Templates | yes | Group names are not in their API; the ids become folders to rename |
+| Templates | yes | Group names are not in their API. Folders come in R2; until then the list is flat |
 | Email subscribers and their components | yes | Next section |
 | SMS, webhook, Slack, Teams subscribers | SMS and webhook are kept waiting until R2 | Slack must subscribe again: only a masked channel name can be read. Teams: UNCONFIRMED whether the address can be read |
 | Team members | no | Add your on-call people by email, once, or let them sign in and raise their role |
@@ -125,6 +129,10 @@ So the import does this:
 | Unsubscribed | Only a keyed hash, to keep them out | They said no |
 | **Active, created before 2024-02-29** | You choose: keep, or ask to confirm | Until that date a paid page could add people without a confirmation ([staff post](https://community.atlassian.com/forums/discussion/2624654/change-to-skip-confirmation-notification-option-in-statuspage)). Their API does not say who was. The preview shows how many there are. Recommended: keep them if they signed up on the page; ask if your staff added them |
 
+**A list from somewhere else,** as a CSV with `email`, `components`, `confirmed_at` and `consent_source`: rows with a
+date and a source come in as active; the others are asked once to confirm. For a list you can vouch for as a whole, such
+as your own staff, an owner writes one sentence saying how these people agreed, and it is kept as the proof.
+
 What you still do yourself:
 
 - Name your new mail provider in the privacy notice, and have its data agreement in place.
@@ -142,8 +150,8 @@ What you still do yourself:
 |---|---|
 | `https://<your domain>/api/v2/*.json`, `/history.rss`, `/history.atom` | The same address and shape. Nothing to do |
 | The same on `<name>.statuspage.io` | Change to your domain before step 9 |
-| `https://api.statuspage.io/v1`, with an API key | Your admin's address, `/v1`, and a new key in the same header. Core has pages, components, groups, incidents, updates, postmortems, templates and subscribers |
-| `cdn.statuspage.io` scripts: the embed, or their JavaScript library | One new script line, `embed.js` from your page |
+| `https://api.statuspage.io/v1`, with an API key | Your admin's address, `/v1`, and a new key in the same header. It has components, groups, incidents, updates, maintenances and subscribers; templates, postmortems, uptime and page settings follow in R2 |
+| `cdn.statuspage.io` scripts: the embed, or their JavaScript library | R2: one new script line, `embed.js` from your page. Until then take the old line out, or read `summary.json` yourself |
 | Outside services that watch your page | They read `/api/v2`. If they know you by your `statuspage.io` name, tell them the new address |
 | PagerDuty or Opsgenie rules | Copy by hand before you leave; there is no export. They return in R3 |
 
@@ -155,7 +163,7 @@ mail providers distrust that.
 
 ## Checklist
 
-- [ ] Mail limit approved, `status doctor` clean
+- [ ] Mail limit approved, test email passed, `status doctor` clean
 - [ ] Preview read, the choice about old subscribers made
 - [ ] Page compared, uptime looked at
 - [ ] Two owners can sign in, on-call people added
