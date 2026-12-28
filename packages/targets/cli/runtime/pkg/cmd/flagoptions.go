@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"stainlex.invalid/cli/internal/apiform"
@@ -46,6 +47,13 @@ const (
 // multipartArrayFormat is how a multipart body writes a list.
 const multipartArrayFormat = apiform.FormatRepeat
 
+// pipedDataGrace is how long a command waits for the first byte of piped data, or for its end, before it acts on the
+// silence. Data that has begun is read to its end, however slowly it comes.
+const pipedDataGrace = time.Second
+
+// onlyReads is the key in a command's Metadata that is true when its request changes nothing: a GET or a HEAD.
+const onlyReads = "onlyReads"
+
 // The keys in a command's Metadata that say what the API does with body fields the command has no flag for.
 // Without either, a piped field like that is sent, and a note on stderr names it.
 const (
@@ -74,7 +82,7 @@ func flagOptions(
 	var piped any
 	if !ignoreStdin && !takesStdinAsFile(cmd) {
 		var err error
-		if piped, err = readPipedData(cmd.Root().Reader); err != nil {
+		if piped, err = readPipedData(cmd); err != nil {
 			return nil, err
 		}
 	}
@@ -131,10 +139,29 @@ func isInputPiped(input io.Reader) bool {
 	return err == nil && info.Mode()&(os.ModeCharDevice|os.ModeDir) == 0
 }
 
-// readPipedData parses what is piped to the CLI as YAML, which JSON is a part of. It returns nil when
+// awaitPipedData waits until standard input has a byte to read or has ended, and tells whether to read it. A program
+// may be started with a pipe that nobody uses. After pipedDataGrace a command that only reads, and has its required
+// parameters, runs without piped data. Any other says that it waits and goes on waiting, because without the data it
+// could send an incomplete change.
+func awaitPipedData(cmd *cli.Command) bool {
+	file, isFile := cmd.Root().Reader.(*os.File)
+	if !isFile || hasInput(file, pipedDataGrace) {
+		return true
+	}
+	if cmd.Metadata[onlyReads] == true && len(requestflag.GetMissingRequiredFlags(cmd, nil)) == 0 {
+		fmt.Fprintln(os.Stderr, "Note: nothing came on standard input, so the command runs without piped data.")
+		return false
+	}
+	fmt.Fprintln(os.Stderr, "Waiting for data on standard input. To run without it, give an empty input: "+
+		"put < /dev/null after the command or, in PowerShell, $null | before it.")
+	return true
+}
+
+// readPipedData parses what is piped to a command as YAML, which JSON is a part of. It returns nil when
 // nothing is piped.
-func readPipedData(input io.Reader) (any, error) {
-	if !isInputPiped(input) {
+func readPipedData(cmd *cli.Command) (any, error) {
+	input := cmd.Root().Reader
+	if !isInputPiped(input) || !awaitPipedData(cmd) {
 		return nil, nil
 	}
 	content, err := io.ReadAll(input)

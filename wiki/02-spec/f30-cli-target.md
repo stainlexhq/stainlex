@@ -91,6 +91,9 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 - **Files.** `@path` reads a file only in a value typed on the command line; in piped data `@` is text (R41). A file
   parameter also takes `@path`, when no file has that literal name (R63).
 - **Values.** A number is sent as typed (R63), and piped data keeps the type it was written with (R39).
+- **An open and silent standard input** does not hang a command that only reads. After one second without a first byte,
+  a `GET` or `HEAD` command that has its required flags runs without piped data and says so on stderr. Any other says that
+  it waits, and goes on waiting: it never sends an incomplete change by a guess.
 - **Completion** also has a PowerShell script, from the hidden command `@completion pwsh`.
 - **Help (R82)** marks required flags, also a field its object requires, and lists the values of an enum. The man page
   and completion show the same, and completion offers the values. Help lists the first ten values and says how many more

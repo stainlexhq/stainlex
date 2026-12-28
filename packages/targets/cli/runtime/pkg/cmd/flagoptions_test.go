@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -13,10 +14,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"stainlex.invalid/cli/internal/apiquery"
 	"stainlex.invalid/cli/internal/requestflag"
@@ -745,4 +748,162 @@ func TestPipedEmptyObjectIsTheWholeBody(t *testing.T) {
 	// Data that only names the path gives no body, so the body is still missing: an empty one could delete things.
 	missing := testCall{flags: flags(), args: id[:1], kind: ApplicationJSON, piped: `{"session_id": "s1"}`}.fail(t)
 	assert.Contains(t, missing, `Required flag "body" not set`)
+}
+
+// playPipedCommand runs a command that needs --q, with the standard input of this program, and sends its request.
+func playPipedCommand() {
+	kind, metadata := ApplicationJSON, map[string]any{}
+	if os.Getenv("CMDUTIL_TEST_READS") != "" {
+		kind, metadata = EmptyBody, map[string]any{onlyReads: true}
+	}
+	root := &cli.Command{Name: "acme", Commands: []*cli.Command{{
+		Name: "run", Metadata: metadata,
+		Flags: []cli.Flag{
+			&requestflag.Flag[string]{Name: "q", QueryPath: "q", Required: true},
+			&requestflag.Flag[string]{Name: "size", QueryPath: "size"},
+		},
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			options, err := flagOptions(cmd, apiquery.NestedQueryFormatBrackets, apiquery.ArrayQueryFormatRepeat, kind, false)
+			if err != nil {
+				return err
+			}
+			response, err := option.Send(os.Getenv("CMDUTIL_TEST_URL"), options...)
+			if err != nil {
+				return err
+			}
+			return response.Body.Close()
+		},
+	}}}
+	if err := root.Run(context.Background(), append([]string{"acme", "run"}, os.Args[1:]...)); err != nil {
+		os.Stderr.WriteString(err.Error())
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+// pipedRun is a command that runs in a process of its own.
+type pipedRun struct {
+	command *exec.Cmd
+	stderr  *bufio.Reader
+	query   url.Values // what the API received, once the command has ended
+}
+
+// startPiped starts a command that only reads, or one that changes something, on an input. It is killed when it is
+// not done after 10 seconds. onRequest, if any, runs while the command waits for the API's answer.
+func startPiped(t *testing.T, input *os.File, isReading bool, onRequest func(), args ...string) *pipedRun {
+	t.Helper()
+	run := &pipedRun{}
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		run.query = request.URL.Query()
+		if onRequest != nil {
+			onRequest()
+		}
+	}))
+	t.Cleanup(server.Close)
+	binary, err := os.Executable()
+	require.NoError(t, err)
+	run.command = exec.Command(binary, args...)
+	run.command.Env = append(os.Environ(), "CMDUTIL_TEST_ROLE=piped command", "CMDUTIL_TEST_URL="+server.URL)
+	if isReading {
+		run.command.Env = append(run.command.Env, "CMDUTIL_TEST_READS=1")
+	}
+	run.command.Stdin = input
+	stderr, err := run.command.StderrPipe()
+	require.NoError(t, err)
+	run.stderr = bufio.NewReader(stderr)
+	require.NoError(t, run.command.Start())
+	timer := time.AfterFunc(10*time.Second, func() { _ = run.command.Process.Kill() })
+	t.Cleanup(func() { timer.Stop() })
+	return run
+}
+
+// finish waits until the command has ended well, and returns what it still wrote to stderr.
+func (r *pipedRun) finish(t *testing.T) string {
+	t.Helper()
+	written, err := io.ReadAll(r.stderr)
+	require.NoError(t, err)
+	require.NoError(t, r.command.Wait(), string(written))
+	return string(written)
+}
+
+// openInputPipe returns both ends of a pipe that the test closes.
+func openInputPipe(t *testing.T) (*os.File, *os.File) {
+	t.Helper()
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() { _, _ = reader.Close(), writer.Close() })
+	return reader, writer
+}
+
+func TestAReadingCommandRunsWithoutASilentPipe(t *testing.T) {
+	reader, writer := openInputPipe(t)
+	run := startPiped(t, reader, true, func() {
+		_, err := writer.WriteString("for the next program")
+		assert.NoError(t, err)
+		time.Sleep(100 * time.Millisecond)
+	}, "--q", "flag")
+
+	assert.Equal(t, "Note: nothing came on standard input, so the command runs without piped data.\n", run.finish(t))
+	assert.Equal(t, url.Values{"q": {"flag"}}, run.query)
+
+	require.NoError(t, writer.Close())
+	unread, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	assert.Equal(t, "for the next program", string(unread))
+}
+
+func TestACommandThatMayNeedPipedDataWaitsForIt(t *testing.T) {
+	for name, test := range map[string]struct {
+		isReading bool
+		args      []string
+		want      url.Values
+	}{
+		"it changes something":          {false, []string{"--q", "flag"}, url.Values{"q": {"flag"}, "size": {"3"}}},
+		"a required parameter is unset": {true, nil, url.Values{"q": {"piped"}, "size": {"3"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reader, writer := openInputPipe(t)
+			run := startPiped(t, reader, test.isReading, nil, test.args...)
+			line, err := run.stderr.ReadString('\n')
+			require.NoError(t, err)
+			assert.Contains(t, line, "Waiting for data on standard input.")
+			assert.Contains(t, line, "< /dev/null")
+			assert.Contains(t, line, "$null |")
+
+			_, err = writer.WriteString(`{q: piped, size: "3"}`)
+			require.NoError(t, err)
+			require.NoError(t, writer.Close())
+			assert.Empty(t, run.finish(t))
+			assert.Equal(t, test.want, run.query)
+		})
+	}
+}
+
+func TestReadsSlowPipedDataToItsEnd(t *testing.T) {
+	for _, isReading := range []bool{true, false} {
+		reader, writer := openInputPipe(t)
+		_, err := writer.WriteString(`{q: piped, `)
+		require.NoError(t, err)
+		run := startPiped(t, reader, isReading, nil, "--q", "flag")
+		time.Sleep(2 * pipedDataGrace)
+		_, err = writer.WriteString(`size: "3"}`)
+		require.NoError(t, err)
+		require.NoError(t, writer.Close())
+
+		assert.Empty(t, run.finish(t))
+		assert.Equal(t, url.Values{"q": {"flag"}, "size": {"3"}}, run.query)
+	}
+}
+
+func TestAnInputThatEndsAtOnceIsNoPipedData(t *testing.T) {
+	reader, writer := openInputPipe(t)
+	require.NoError(t, writer.Close())
+	file, err := os.Open(writeFile(t, "empty", ""))
+	require.NoError(t, err)
+	defer file.Close()
+	for _, input := range []*os.File{reader, file} {
+		run := startPiped(t, input, false, nil, "--q", "flag")
+		assert.Empty(t, run.finish(t))
+		assert.Equal(t, url.Values{"q": {"flag"}}, run.query)
+	}
 }

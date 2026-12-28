@@ -176,6 +176,16 @@ The CLI does not change your data on the way:
 - Piped data keeps its type: `"1984"` in quotes stays a text.
 - A value of the wrong type is an error that names the flag, and nothing is sent.
 
+Some programs, such as a CI runner, start a command with a standard input that is open but never used. A command waits one second for data to begin, and then reads it to its end, however slowly it comes. When nothing comes:
+
+- A command that only reads (`GET` or `HEAD`) and has its required flags runs without piped data, with a note on standard error.
+- Any other command keeps waiting, and says so on standard error, because without the data it could send an incomplete change. To run it without data, give it an empty input:
+
+| Shell | Command |
+|---|---|
+| bash, zsh | `bookshop books delete b1 < /dev/null` |
+| PowerShell | `$null \| bookshop books delete b1` |
+
 ### Files
 
 A parameter that is a file takes a path. `@` before it is allowed, and `-` is standard input:
