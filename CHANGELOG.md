@@ -1,5 +1,69 @@
 # Changelog
 
+## [0.4.0](https://github.com/stainlexhq/stainlex/compare/v0.3.1...v0.4.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project
+* **agents:** stainless.yml is no longer found by itself. Run stainlex init once, or pass --config stainless.yml.
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project
+* **agents:** stainless.yml is no longer found by itself. Run stainlex init once, or pass --config stainless.yml.
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project
+* **agents:** stainless.yml is no longer found by itself. Run stainlex init once, or pass --config stainless.yml.
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project
+* **agents:** stainless.yml is no longer found by itself. Run stainlex init once, or pass --config stainless.yml.
+
+### Features
+
+* **agents:** stainlex mcp gives a coding agent the stainlex commands, and stainlex explain explains a code or a config key ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **agents:** stainlex mcp gives a coding agent the stainlex commands, and stainlex explain explains a code or a config key ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **agents:** stainlex mcp gives a coding agent the stainlex commands, and stainlex explain explains a code or a config key ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **agents:** stainlex mcp gives a coding agent the stainlex commands, and stainlex explain explains a code or a config key ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+* **cli:** stainlex build writes a command-line tool for your API, on top of the Go SDK ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **cli:** stainlex build writes a command-line tool for your API, on top of the Go SDK ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **cli:** stainlex build writes a command-line tool for your API, on top of the Go SDK ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **cli:** stainlex build writes a command-line tool for your API, on top of the Go SDK ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **config:** stainlex.yml is the one config, and stainlex init imports a Stainless, Fern, Speakeasy or Mintlify project ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+* **docs:** stainlex docs writes and serves a docs site that you own ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **docs:** stainlex docs writes and serves a docs site that you own ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **docs:** stainlex docs writes and serves a docs site that you own ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **docs:** stainlex docs writes and serves a docs site that you own ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+* **mcp:** stainlex build writes an MCP server for your API, for Node, Docker and Cloudflare Workers ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **mcp:** stainlex build writes an MCP server for your API, for Node, Docker and Cloudflare Workers ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **mcp:** stainlex build writes an MCP server for your API, for Node, Docker and Cloudflare Workers ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **mcp:** stainlex build writes an MCP server for your API, for Node, Docker and Cloudflare Workers ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+* **openapi:** code samples in a copy of your spec, for hosted docs tools ([247178d](https://github.com/stainlexhq/stainlex/commit/247178d334aeab70de25949d6562bacf04d2c2ce))
+* **openapi:** code samples in a copy of your spec, for hosted docs tools ([c6430bb](https://github.com/stainlexhq/stainlex/commit/c6430bbf1d6c3e21ad358593f2d82c0dd8e1b1ea))
+* **openapi:** code samples in a copy of your spec, for hosted docs tools ([a4fded2](https://github.com/stainlexhq/stainlex/commit/a4fded2733487ddefa7df6a37d95c49bc9b42239))
+* **openapi:** code samples in a copy of your spec, for hosted docs tools ([87472be](https://github.com/stainlexhq/stainlex/commit/87472bed40ff25bb021e370090be576c7c5f8b11))
+
+
+### Bug Fixes
+
+* **cli:** the build's summary says when the MCP server failed its check or was not checked (R93, M-4) ([8673bd4](https://github.com/stainlexhq/stainlex/commit/8673bd47257dc3d2b26a74b4f317ee381c776c72))
+* **core:** --integrate checks the SDK by its real path, so a Windows short temp name does not fail the build (F37) ([4f7d58b](https://github.com/stainlexhq/stainlex/commit/4f7d58bc941c16dfe045a689639de25a67842f48))
+* **core:** a cache folder that cannot be written leaves the MCP server unchecked and the SDK written (R93, I-1) ([e2c594b](https://github.com/stainlexhq/stainlex/commit/e2c594bace127143d349cfce53dcb7fb89e70a50))
+* **core:** a package cache that has lost files is filled again, and never stops the SDK (R93, I-2) ([e508c24](https://github.com/stainlexhq/stainlex/commit/e508c24f9fc205368055880312ac7d6476fb0878))
+* **core:** a problem of the MCP server never stops the SDK (F31, R93) ([79ad557](https://github.com/stainlexhq/stainlex/commit/79ad557b3fbcde9c849d3668fbff7944aef13467))
+* **migrate:** adopt and the import checklist find a file when its directory is a link or a Windows short name (F46) ([662a789](https://github.com/stainlexhq/stainlex/commit/662a789aa38d741ee15131e297d318a62bb2fcca))
+* **release:** an MCP server the registry has keeps its level, whatever the npm config names (F39, R94) ([5387deb](https://github.com/stainlexhq/stainlex/commit/5387debce4731e37e2567553d9cf88218221cd58))
+* **release:** decide everything about the MCP server before the SDK is published, from one answer of the registry (F39, R94) ([f14b308](https://github.com/stainlexhq/stainlex/commit/f14b30846509e3b8d650f74d7e6a22805d42b871))
+* **release:** decide who may see an npm package at publish time (F39, R85, R89) ([670fc05](https://github.com/stainlexhq/stainlex/commit/670fc0527d85a5ebee957ec72cef022443faaab5))
+* **release:** publish the MCP server where its SDK goes, as visible as it is, or not at all (F39, R94) ([f0964b6](https://github.com/stainlexhq/stainlex/commit/f0964b638b46703c4d591fbb35bdf5fae98eea8c))
+* **release:** under trusted publishing, publish a server the registry does not show at the level it names itself (F39, R94) ([e419ccc](https://github.com/stainlexhq/stainlex/commit/e419ccc5f3cba0bc54271b90e599238d5c2f540b))
+* **target-typescript:** a build accepts what deploying the Worker leaves: its lock file and .wrangler (R90, found on a deployed Worker) ([8ede67b](https://github.com/stainlexhq/stainlex/commit/8ede67b354e3f8e4d9e7645ee2de371ba8ef6e69))
+* **target-typescript:** a published stainlex writes the Worker's .gitignore, which npm leaves out of a package's templates (F31, CI 52060927979) ([a69c452](https://github.com/stainlexhq/stainlex/commit/a69c45292bf45cbf4bd2a0d65447709208273b50))
+* **target-typescript:** a Worker's user who left a credential empty is told to sign in again, not to set an option (F31, found on a deployed Worker) ([5a7ae48](https://github.com/stainlexhq/stainlex/commit/5a7ae480a0624a7d76540fef6bb0bbd434aec5a5))
+* **target-typescript:** do not start an MCP server with both tools off (M-3) ([1613e0a](https://github.com/stainlexhq/stainlex/commit/1613e0a081d5c0a0bedfcb9dc8246e83c585fcc2))
+* **target-typescript:** leave out only Docker when its release environment differs from npm's (F31, R94) ([30e0d45](https://github.com/stainlexhq/stainlex/commit/30e0d45828b6c9bf8a1547cab2d62df1af158e74))
+* **target-typescript:** the MCP code tool runs when the server is installed under a Windows short name (F31) ([47deb29](https://github.com/stainlexhq/stainlex/commit/47deb299b8a43d4c9c41ff0ea90e0d3928a5225a))
+* **target-typescript:** the README gives a Docker command over HTTP only when the server starts with it, with --public-url where it needs one (F31) ([5ef315d](https://github.com/stainlexhq/stainlex/commit/5ef315d76658496dff1ca77da3ad14f1c095220e))
+* **writer-kit:** say what to do about a file an earlier build may have written (P5, R94) ([ee12636](https://github.com/stainlexhq/stainlex/commit/ee12636b321db92d5998c0e45a34725ccc68c0ff))
+
 ## [0.3.1](https://github.com/stainlexhq/stainlex/compare/v0.3.0...v0.3.1) (2026-12-26)
 
 
