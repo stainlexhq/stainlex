@@ -121,7 +121,8 @@ reviewed.
 | The team's own HTML and JavaScript (R4) | Drawn **only** on the public host, never in the admin; the preview is a sandboxed frame with no same-origin right. Admin and page must be different hosts, or the admin refuses to start. Owners only, and it is in the change log |
 | Guessing and flooding | Limits per address, per account and per key; bodies of 256 KB at most (1 MB for images); time limits on every request |
 | A made-up client address | `X-Forwarded-For` is believed only for the number of proxies in `trustedProxies`. `init` writes 1, for the proxy in its compose file; without the key it is 0. `doctor` warns when the header arrives and the number is 0, since then all sign-ups would share one limit |
-| Reaching inside the network | Every address the server calls is in `status.yml`, which no screen can edit. §14 for webhooks |
+| Reaching inside the network | Every address the server calls is in `status.yml`, which no screen can edit. **Two exceptions, both in the import:** Statuspage's API, at the fixed host `api.statuspage.io` and no other; and the page's images, at addresses Statuspage gives. Images follow the rules for a stranger's address: HTTPS, no private or link-local target, the resolved address used for the call, at most three redirects with each one checked again, 1 MB and 10 seconds at most. Webhooks (§14) are stricter and follow no redirect |
+| The monitor's feed is read by strangers | It names checks and hosts, so it must **never** be in the public store. `status.yml` with the history inside it is refused, and `doctor` also tries to read the feed without a key |
 | A forgotten check | Each route's role is data. A route without one fails the build, and a test calls every route as every role |
 | A second account through another provider | §9.3: a known person adds a method only while signed in |
 | A leaked store key | It can deface the page and nothing else: no subscriber, no draft. Within an hour the admin finds files it did not write, writes its own again and tells the team. The key can then be replaced |
@@ -151,14 +152,14 @@ and the database can stop the server.
 
 **`stainlex status doctor`** checks everything on one screen and says what to do: the store's conditional writes, public
 address, index file, caching, cross-origin header, monitor feed age, mail login and daily limit, the SPF and DMARC
-records of the sending domain, sign-in addresses, backup age, last drill, shared providers, disk, clock. DKIM is checked
-from the headers of the test email (§10.2).
+records of the sending domain, each store with its own key, whether the feed can be read without one, sign-in addresses,
+backup age, last drill, shared providers, disk, clock. DKIM is checked from the headers of the test email (§10.2).
 
 ### 16.2 Backup and restore
 
-- SQLite's own online backup, `backup()` in `node:sqlite` (N-SQL24), every hour if something changed, to `backupTo`.
-  Keeps 24 hourly and 14 daily. Each is opened and checked (`PRAGMA integrity_check`) before it counts. `backupTo` empty
-  is a Warning on Home for ever.
+- `IStatusDatabase.backUp`, which is SQLite's own online `backup()` in `node:sqlite` (N-SQL24), every hour if something
+  changed, to `backupTo`. Keeps 24 hourly and 14 daily. Each is opened and checked (`PRAGMA integrity_check`) before it
+  counts. `backupTo` empty is a Warning on Home for ever.
 - **Only `status restore <file>` starts a restore.** It needs the server stopped, and marks the database as restored. No
   comparison of numbers ever starts one. So an ordinary return after CLI writes, when the page is rightly ahead, is the
   catch-up of §5.4 and nothing else.

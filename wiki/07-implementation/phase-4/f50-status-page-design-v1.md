@@ -19,8 +19,9 @@ changed); the [appendix](f50-status-page-design-appendix-v1.md) and [appendix
 Statuspage's 174 features; [decisions D241 on](../../06-decisions/decision-log-phase-4-f50-v1.md).
 
 Facts about today's monitor come from the [code survey](status-page-code-survey-v1.md). Outside facts carry a key such
-as (D1-BATCH), listed in appendix 2 §K with URL and date. There is no task list yet. **Releases:** Preview, then Core,
-then R2 to R5 (appendix 2 §J). Cloudflare's object store is always "the R2 store".
+as (D1-BATCH), listed in appendix 2 §K with URL and date. The build plan is the [status page
+plan](f50-status-page-plan-v1.md), tasks from 1700. **Releases:** Preview, then Core, then R2 to R5 (appendix 2 §J).
+Cloudflare's object store is always "the R2 store".
 
 ## 0. The design in one minute
 
@@ -147,11 +148,12 @@ This follows `monitor` and `monitor-runners`.
 
 | Port | Does | Adapters |
 |---|---|---|
-| `IStatusDatabase` | `readAll`, and `writeBatch`: several statements, all or none | `node:sqlite`; D1 (R2) |
+| `IStatusDatabase` | `readAll`; `writeBatch`, several statements, all or none; `backUp`, a whole and checked copy as bytes while others write | `node:sqlite`; D1 (R2) |
 | `IPublishTarget` | read, write with a condition, list, delete | folder, S3 (and S3-compatible), Cloud Storage; the R2 store's binding (R2) |
 | `IStatusMailer` | sends one message, says accepted, try later or never | SMTP; Cloudflare Email (R2) |
 | `ISignInMethod` | starts a sign-in, returns who came back | OpenID Connect, GitHub, email link |
 | `ITeamAlerter` | tells the team | Slack webhook, email; Teams (R2) |
+| `IDnsLookup` | reads the TXT, name server and address records of a name, for `doctor` | `node:dns`; Cloudflare's own with M28 |
 
 **No web framework and no UI framework (D254).** A handler takes a web `Request` and gives a `Response`, which Node 24
 and Workers both have. A route table of plain data maps a method and path to a handler, a role and a rate limit; the
@@ -160,8 +162,8 @@ twelve screens of forms and lists; a framework would add a build step and a supp
 
 **One new runtime dependency:** `openid-client` 6.9.1 (MIT; it brings `jose` and `oauth4webapi`, both MIT; OIDC-LIB).
 `micromark` 4.0.3 with its GitHub extension (MIT) turns incident text into HTML and is already in our lockfile; it is
-safe by default (MM-SAFE). `nodemailer` is already used by the monitor; M25 moves it to a release at least seven days
-old, since several of its advisories are from this month ([raw 16
+safe by default (MM-SAFE). `nodemailer` is already used by the monitor; task 1755 moves it, before Preview sends
+anything, to a release at least seven days old, since several of its advisories are from this month ([raw 16
 §6.2](../../99-method/raw/16-status-page-market-research.md)).
 
 ## 4. The store
@@ -331,6 +333,8 @@ Nothing is dropped silently, and nothing blocks the files after it.
   model, it stops and prints the exact `npx @stainlex/cli@<version> …` line to run.
 - **Who may do it:** whoever holds the store's key, which already lets them replace the page. Keep that key somewhere
   that does not need the company's sign-in.
+- **Not with Cloud Storage from a laptop.** `gs://` opens only where Google's own credentials are present, which is on
+  Google's machines. `init` and `doctor` say so (`Status/StoreOnlyFromGoogle`) and advise S3 or the R2 store.
 - **Rehearsal.** `--drill` does all of it except the public writes. `doctor` reminds the team after 90 days without one.
 
 Next: [part 2](f50-status-page-design-2-v1.md).

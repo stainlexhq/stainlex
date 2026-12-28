@@ -8,11 +8,10 @@ milestone: M24
 # F50 status page plan, tasks 5
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M24, continued — the monitor link, public files, operation and the Preview gate (1763–1780)
 
@@ -20,16 +19,17 @@ spec sits beside its file.
 - **Goal.** Once a minute the admin knows the state of every component's checks.
 - **Files.** Create `S/enums/signal-state.enum.ts`, `S/services/signal-state.service.ts`, `check-verdict.service.ts`,
   `V/services/feed-reader.service.ts`, `V/interfaces/i-feed-read.ts`.
-- **Depends on.** 1707, 1724, 1748, 1755.
+- **Depends on.** 1707, 1724, 1732, 1748, 1755.
 - **Build.** [Part 2 §6.2 to §6.4][d2] and the signal table of [appendix 2 §I][a2]. Rules are pure; the reader only
-  fetches.
+  fetches, with the monitor's own variables and a key that may only read (X-1).
 - **Failing tests first.** `it('confirms after two failures two minutes apart')`; `it('confirms a check that fails every
   other run')`; `it('is clear only after five minutes and two passes')`; `it('treats a skipped check as unknown and
   tells the team')`, with `CheckUnknown`; `it('treats an old feed as quiet, never as down')`, with `FeedQuiet`;
   `it('starts the clear time when a quiet feed returns')`; `it('uses the quorum of the monitor over several
-  locations')`.
+  locations')`; `it('calls a component degraded when its checks are only slow')`; `it('leaves skipped and not-run
+  letters out of the count')`.
 - **Done when.** The recorded feeds of [part 3 §19][d3] are fixtures here and in 1764.
-- **Risk.** Waits on X-1 for the read-only key and X-9 for "slow".
+- **Risk.** Low.
 
 ### Task 1764: drafts (M)
 - **Goal.** A failure prepares one draft, and one click publishes it.
@@ -41,9 +41,10 @@ spec sits beside its file.
   the time of the first failure')`; `it('makes one draft from two hours of flapping')`; `it('opens a draft five minutes
   after maintenance that did not help')`; `it('opens nothing again for a failure a person dismissed')`; `it('withdraws a
   draft that recovered and offers it as a past incident')`; `it('joins failures within ten minutes')`; `it('never
-  publishes from the link alone')`; `it('names no check and no error text')`.
+  publishes from the link alone')`; `it('names no check and no error text')`; `it('repeats the alert after 10, 30 and 60
+  minutes, once each, restarts included')`.
 - **Done when.** The rule reads states only; a skipped minute changes nothing.
-- **Risk.** High: false or missing drafts decide whether people trust it. Waits on X-4 for the repeated alert.
+- **Risk.** High: false or missing drafts decide whether people trust it.
 
 ### Task 1765: automatic, per component (S)
 - **Goal.** A component may publish by itself, with a brake.
@@ -95,16 +96,15 @@ spec sits beside its file.
 ### Task 1769: backup and restore (M)
 - **Goal.** A lost disk costs an hour of drafts, never the page.
 - **Files.** Create `V/services/backup.service.ts`, `backup-keep.service.ts`, `S/services/restore-catch-up.service.ts`,
-  `N/services/node-sqlite-backup.service.ts`, `C/services/status-backup-command.service.ts`,
-  `status-restore-command.service.ts` and their pages.
+  `C/services/status-backup-command.service.ts`, `status-restore-command.service.ts` and their pages.
 - **Depends on.** 1732, 1742, 1748.
-- **Build.** [Part 3 §16.2][d3].
+- **Build.** [Part 3 §16.2][d3], over `backUp` of 1722 and the backup store's own variables.
 - **Failing tests first.** `it('brings back incidents published after the backup')`; `it('does not count a backup that
   fails its check')`, with `BackupMissing` after a day; `it('starts no restore after ordinary CLI writes')`; `it('keeps
   the clock and mail off until an owner has looked')`; `it('asks about an incident the page no longer shows')`;
   `it('refuses to restore under a running server')`.
 - **Done when.** A restore on an empty folder gives the same page.
-- **Risk.** Waits on X-1 (the private store's key) and X-8 (no port for a backup).
+- **Risk.** The backup holds personal data from Core on. Its key belongs to nothing else.
 
 ### Task 1770: clean-up and upgrades (S)
 - **Goal.** Old rows go, and a bad upgrade goes back.
@@ -126,9 +126,11 @@ spec sits beside its file.
   (`tools/lib/ship-assets.mjs`).
 - **Failing tests first.** `it('writes files that serve accepts unchanged')`; `it('says what is wrong with the store and
   its address')`, with `PublicAddressWrong`; `it('overwrites no file that is there')`; `it('writes one trusted proxy')`;
-  `it('puts the key in .env and nowhere else')`; `it('writes a monitor check for the page')`.
+  `it('puts the key in .env and nowhere else')`; `it('writes a monitor check for the page')`; `it('writes the three sets
+  of store variables, the page's own filled in')`; `it('warns that a gs store leaves the laptop out')`, with
+  `StoreOnlyFromGoogle`.
 - **Done when.** The line it prints is the whole of step 4.
-- **Risk.** Waits on X-1: which names it writes into `.env`.
+- **Risk.** Low.
 
 ### Task 1772: `status export` (S)
 - **Goal.** A team can take everything out.
@@ -156,16 +158,19 @@ spec sits beside its file.
 ### Task 1774: `status doctor` (M)
 - **Goal.** One command says what is wrong and what to do.
 - **Files.** Create `V/services/doctor.service.ts`, `doctor-store.service.ts`, `doctor-address.service.ts`,
-  `doctor-host.service.ts`, `C/services/status-doctor-command.service.ts`, `docs/cli/commands/status-doctor.md`.
-- **Depends on.** 1743, 1756, 1763, 1769.
-- **Build.** [Part 3 §16.1][d3], less the mail checks of 1793; the address checks of [part 3 §11][d3].
+  `doctor-host.service.ts`, `api-doctor.service.ts`, `N/services/node.dns-lookup.ts`,
+  `C/services/status-doctor-command.service.ts`, `docs/cli/commands/status-doctor.md`.
+- **Depends on.** 1743, 1756, 1762, 1763, 1769.
+- **Build.** [Part 3 §16.1][d3], less the mail checks of 1793; the address checks of [part 3 §11][d3]; `GET P/doctor` of
+  [appendix §D][a1]. Providers are compared by the host names in the feed (X-5), through the DNS port.
 - **Failing tests first.** `it('says which of index, type, cache and cross-origin header is missing')`, with
   `PublicAddressWrong`; `it('asks about Always Online when Cloudflare answers')`, with `AlwaysOnline`; `it('warns when a
   proxy is not trusted')`, with `ProxyNotTrusted`; `it('says how old the last backup and the last drill are')`, with
   `DrillDue`; `it('warns when the page or the admin shares a provider with a checked address')`, with `SharedProvider`;
-  `it('goes on after a check that fails')`.
+  `it('goes on after a check that fails')`; `it('tests each store with its own variables')`; `it('warns about a gs
+  store')`; `it('finds a monitor feed that can be read without a key')`, with `HostsNotSeparate`.
 - **Done when.** Every check prints one next step, and the exit code is 1 only for an Error.
-- **Risk.** Waits on X-5: the feed holds no address to compare providers with.
+- **Risk.** Low.
 
 ### Task 1775: security evidence (M)
 - **Goal.** The reviewer has tests, not promises.
@@ -176,7 +181,8 @@ spec sits beside its file.
 - **Failing tests first.** `it('calls every route as every role, with no session and from another origin')`; `it('shows
   hostile text as text on the page, in the admin and in feeds')`; `it('finds no private string in any published file or
   log line')`; `it('serves no script the policy does not allow')`.
-- **Done when.** The walk reads the route table, so a new route is tested without a new test.
+- **Done when.** The walk reads the route table, so a new route is tested without a new test. The walk also compares the
+  table with [appendix §D][a1].
 - **Risk.** It will find things. Fixes go back to the task that owns the file.
 
 ### Task 1776: everyone can use it (M)
@@ -197,7 +203,8 @@ spec sits beside its file.
   files, `docs/cli/environment.md`; regenerate the CLI reference and `skills/stainlex/SKILL.md`.
 - **Depends on.** 1762, 1771, 1772, 1773, 1774.
 - **Build.** The hosting rule of [part 1 §1][d1]; [part 3 §12][d3] for agents; restore and upgrade from [part 3
-  §16][d3].
+  §16][d3]; the store variables of [appendix §B][a1], that `gs://` leaves the laptop out, and that the monitor's feed
+  must never be public.
 - **Failing tests first.** `it('runs every command block of the quickstart')`; `it('names every Status code in the
   docs')`.
 - **Done when.** Someone who has never seen stainlex has a live page in 15 minutes, by the clock.
@@ -231,11 +238,6 @@ spec sits beside its file.
 - **Done when.** The full gate is green and the user says release.
 - **Risk.** Low.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[pl]: f50-status-page-plan-v1.md
-[r15]: ../../99-method/raw/15-statuspage-atlassian-research.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md
+[pl]: f50-status-page-plan-v1.md [r15]: ../../99-method/raw/15-statuspage-atlassian-research.md

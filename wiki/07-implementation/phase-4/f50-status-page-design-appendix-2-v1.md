@@ -1,5 +1,5 @@
 ---
-title: F50 status page design appendix 2 (v1) — codes, states, releases, sources, names to confirm
+title: F50 status page design appendix 2 (v1) — the monitor, codes, states, releases, sources, names to confirm
 version: 1
 status: draft 2026-12-28, awaiting review
 ---
@@ -8,9 +8,66 @@ status: draft 2026-12-28, awaiting review
 
 The second half of the shapes of the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)), the self-hosted
 replacement for Atlassian Statuspage in stainlex, an open-source SDK generator with an API monitor. It continues the
-[appendix](f50-status-page-design-appendix-v1.md) (§A to §G: tables, configuration, commands, routes, files). The design
+[appendix](f50-status-page-design-appendix-v1.md) (§A to §F: tables, configuration, commands, routes, files). The design
 is [part 1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.md) and [part
 3](f50-status-page-design-3-v1.md).
+
+## G. The monitor (M22)
+
+| Gap today (survey) | Change to F48 |
+|---|---|
+| The start of an outage is lost on recovery | An outage log: check, location, start, end, failed runs, whether every one of them was only slow |
+| Each channel works out "failed" for itself | One `failed` transition, computed once |
+| Nothing is stored until the last check ends; a run cut at 300 s stores nothing | Results are written every 15 s; a run has a deadline, and checks not reached are stored as "not run" |
+| 4 checks at a time | `--concurrency`, default 16: 100 hanging checks take 3.5 minutes, not 12.5 |
+| One setting keeps raw records and daily figures; the summary rewritten each minute is 4.4 MB | Daily files of their own, kept 400 days: passed, failed, skipped, missed, and the latency counts the dashboard draws. The summary loses its days |
+| `--dashboard s3://` writes a local folder; excerpts are always on for Lambda and Workers | Fixed |
+| Escaping, bars and theme are not exported | Exported |
+
+```text
+history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
+  hosts: [ "api.example.com" ],     the host names the checks called, each once, at most 50
+  checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs,
+                         recent: "pfppsppknp" (the last ten runs, newest last) } },
+  outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
+history/days/<location>/<yyyy-mm-dd>.json
+  { schemaVersion, checks: { "<name>": { passed, failed, skipped, missed, latencyBuckets[16] } } }
+```
+
+| State | Letter | The run |
+|---|---|---|
+| `passing` | `p` | Passed, on any attempt |
+| `failing` | `f` | An assertion other than response time failed, or there was no answer |
+| `slow` | `s` | **Only response-time assertions failed.** Becomes degraded performance |
+| `skipped` | `k` | The check could not run, such as an unset variable |
+| `notRun` | `n` | The deadline came first |
+
+`k` and `n` say nothing about the service: they neither confirm nor clear, and are left out of "twice in a row" and of
+the ten.
+
+**The feed is private.** It holds check names and host names, never a path, a query, a port or a value that came from a
+secret. It must never be in the public store (design §15); `doctor` checks.
+
+**Daily figures in D1,** for a monitor that keeps its history there. One row per group of checks, location and day:
+
+```sql
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (
+  location TEXT NOT NULL, day TEXT NOT NULL, groupIndex INTEGER NOT NULL, document TEXT NOT NULL,
+  PRIMARY KEY (location, day, groupIndex)
+);
+```
+
+A group is the checks in name order, closed at 200 checks or 90,000 bytes, the limit the summary's chunks already use.
+All rows of a location's day are replaced in one batch, so a check added at noon may move others without a loss.
+
+| Against D1's limit (D1-LIM) | Sum | Room |
+|---|---|---|
+| 100 KB a statement, 2 MB a row | 200 checks with 16-letter names are 25 KB (measured on made-up data) | more than three times |
+| Rows written: 100,000 a day free | One write a minute, one row and its key entry: 2,880 a day for up to 200 checks and one location; up to four times that with a write every 15 s | 11,520 at worst |
+| 500 MB a database on the free plan | 25 KB x 400 days = 10 MB for 200 checks and one location | 1,000 checks in three locations: 152 MB |
+
+A database made before M22 lacks this table. Until its owner applies the schema file again, the days stay in the summary
+and each run says so (`Monitor/HistoryUnwritable`).
 
 ## H. Diagnostic codes
 
@@ -21,12 +78,13 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/ConfigInvalid` | Error | `status.yml` fails its schema; names the line and key |
 | `Status/LiteralSecret` | Error | A secret is written out instead of `{{env.NAME}}` |
 | `Status/SecretMissing` | Error | A named environment variable is not set. Names the part that is off because of it; the rest runs |
-| `Status/HostsNotSeparate` | Error | Admin and page have the same host; or backup or monitor history is inside the public store |
-| `Status/SharedProvider` | Warning | Page or admin share a provider or name server with an address the monitor checks |
+| `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key |
+| `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed |
 | `Status/NodeTooOld` | Error | Node is older than 24.15 |
 | `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk |
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to |
 | `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write |
+| `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store |
 | `Status/PublishFailed` | Error | A file could not be written; the last good page stays |
 | `Status/PublishContended` | Warning | Five passes in a row met another writer |
 | `Status/PublicAddressWrong` | Warning | The public address does not serve the store's front page, type, cache or cross-origin header |
@@ -127,7 +185,7 @@ signed up again). `held` → `active` when its channel ships. Leaving deletes th
 | Release | Milestone | Ends with |
 |---|---|---|
 | Monitor groundwork | M22 | §G is in F48, useful without a status page |
-| **Preview** | M23 the store, the rules, the page, publishing, `--without-admin` | A page run from the CLI alone |
+| **Preview** | M23 the store, the rules, the page, publishing, `--without-admin` | A page made by a test seed and kept up from the CLI alone. The first page a person makes comes with M24 |
 | | M24 the admin, sign-in, incidents, downtime, the monitor link, RSS, the API for them; **security review by a person** | The first release: a team's page, without email |
 | **Core** | M25 email subscribers, the queue, templates | People are told |
 | | M26 import from Statuspage, postmortems, load and restore proof, **second review** | A Statuspage team can move |
@@ -184,6 +242,7 @@ All read 2026-12-28. Facts already in raw 12, 15 and 16 are cited there.
 | `status.yml` | The host's file | `status.config.yml`; `status/config.yml`, as `monitors/config.yml` |
 | `--without-admin` | Write straight to the store | `--direct`, `--offline`, `--emergency` |
 | `--drill` | Rehearse it | `--dry-run` with it |
+| `STAINLEX_STATUS_S3_*`, `STAINLEX_STATUS_BACKUP_S3_*` | The keys of the page's store and of the backup store, in the host's `.env` | `STAINLEX_STATUS_STORE_*`, `STAINLEX_STATUS_BACKUP_*` |
 | `sign-in-link` | First owner and emergency sign-in | `login-link`, `owner-link` |
 | `downtime` in the CLI and admin, `maintenance` on the page and in JSON | The user's word for the team, Statuspage's word for readers | `maintenance` everywhere |
 | Draft, withdrawn, dismissed | States before publishing | `suggested`, `expired`, `ignored` |

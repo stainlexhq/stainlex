@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, checks (v1) — every Statuspage row, shape and failure case has a task
 version: 1
-status: draft 2026-12-28
+status: draft 2026-12-28, corrected after the rulings of the plan's §8
 milestone: M22 to M31
 ---
 
@@ -9,8 +9,8 @@ milestone: M22 to M31
 
 This page checks the [plan][pl] of the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
 Statuspage in stainlex, an open-source SDK generator with an API monitor. A script read the tasks pages, the [coverage
-page][cv] and the appendices ([1][a1], [2][a2]) on 2026-12-28 and made §1; it also checked §3 and §4 against them. If a
-task changes, its rows here change with it.
+page][cv] and the appendices ([1][a1], [2][a2]) on 2026-12-28 and made §1; it also checked §3 and §4 against them. After
+the rulings X-1 to X-11 (D262) a second script checked §2 to §4 again. If a task changes, its rows here change with it.
 
 ## 1. Statuspage's features
 
@@ -30,12 +30,14 @@ several tasks is built in steps; the first task is in the row's release. The num
 ## 2. What the script found
 
 - 163 tasks, no unknown dependency and no circle.
-- 31 tables, each created by one task.
-- 34 diagnostic codes, each created by one task.
+- 32 tables, each created by one task: 31 of the status page and one of the monitor's D1 history.
+- 35 diagnostic codes, each created by one task.
 - 29 commands, each created by one task.
 - 11 top-level configuration keys, and the four sub-keys of `email` split between two tasks without overlap.
-- 63 failure cases, each with a named test that is in the brief of its task.
-- Routes and public files were compared with appendix §D and §E by eye.
+- 8 new environment variables, each created by one task. The rest are the monitor's own, the standard AWS ones, or named
+  by the user in `status.yml`.
+- 67 failure cases, each with a named test that is in the brief of its task.
+- Every route of appendix §D is created by one task. Public files were compared with appendix §E by eye.
 
 ## 3. What creates each shape
 
@@ -48,6 +50,7 @@ Each name has one task that creates it. Others may use or extend it.
 | 1722 | `schemaStep`, `lease`, `page`, `publication`, `change`, `componentGroup`, `component`, `componentCheck`, `componentStatusSpan`, `componentDay`, `incident`, `incidentComponent`, `incidentUpdate`, `signal`, `feedSource`, `emergencyEntry`, `member`, `memberIdentity`, `session`, `signInAttempt`, `apiToken`, `rateCount` |
 | 1785 | `template`, `subscriber`, `subscriberComponent`, `suppression`, `notice`, `delivery`, `mailPause` |
 | 1801 | `importItem`, `importedRow` |
+| 1708 | `_stainlex_monitor_day`, in the monitor's D1 schema |
 
 ### Keys of `status.yml`
 
@@ -56,13 +59,29 @@ Each name has one task that creates it. Others may use or extend it.
 | 1739 | `publicUrl`, `adminUrl`, `publishTo`, `backupTo`, `monitorHistory`, `heartbeatUrl`, `trustedProxies`, `signIn` and all under it, `email.smtpUrl`, `email.from`, `teamAlerts` and all under it |
 | 1785 | `subscriberUrl`, `email.replyTo`, `email.perSecond`, `email.perDay` |
 
+### Environment variables
+
+| Task | Variables |
+|---|---|
+| 1732 | `STAINLEX_STATUS_S3_ENDPOINT`, `STAINLEX_STATUS_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY`, `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY` |
+| 1762 | `STAINLEX_STATUS_TOKEN` |
+| 1808 | `STATUSPAGE_API_KEY` |
+
+`STAINLEX_MONITOR_S3_*` exist already; 1732 reads them for `monitorHistory`.
+
+### Ports
+
+| Task | Ports |
+|---|---|
+| 1720 | `IStatusDatabase`, `IPublishTarget`, `IStatusMailer`, `ISignInMethod`, `ITeamAlerter`, `IDnsLookup` |
+
 ### Diagnostic codes
 
 The first column adds the row to the catalogue; the task in brackets raises the code first.
 
 | Task | Codes |
 |---|---|
-| 1721 | `Status/ConfigInvalid` (1739), `Status/LiteralSecret` (1739), `Status/SecretMissing` (1739), `Status/HostsNotSeparate` (1739), `Status/SharedProvider` (1774), `Status/NodeTooOld` (1722), `Status/DatabaseUnusable` (1722), `Status/SchemaStepFailed` (1722), `Status/StoreWithoutConditions` (1731), `Status/PublishFailed` (1735), `Status/PublishContended` (1736), `Status/PublicAddressWrong` (1771), `Status/ForeignFile` (1736), `Status/EmergencyTakenIn` (1742), `Status/EmergencyConflict` (1742), `Status/EmergencyFieldRefused` (1738), `Status/NotCaughtUp` (1754), `Status/DatabaseBehind` (1742), `Status/OldPagesMissing` (1740), `Status/ModelTooNew` (1738), `Status/AdminUnreachable` (1762), `Status/FeedQuiet` (1763), `Status/CheckUnknown` (1763), `Status/ProxyNotTrusted` (1774), `Status/AlwaysOnline` (1774), `Status/AlertFailed` (1755), `Status/SignInMethodInvalid` (1756), `Status/BackupMissing` (1769), `Status/DrillDue` (1774) |
+| 1721 | `Status/ConfigInvalid` (1739), `Status/LiteralSecret` (1739), `Status/SecretMissing` (1739), `Status/HostsNotSeparate` (1739), `Status/SharedProvider` (1774), `Status/NodeTooOld` (1722), `Status/DatabaseUnusable` (1722), `Status/SchemaStepFailed` (1722), `Status/StoreWithoutConditions` (1731), `Status/StoreOnlyFromGoogle` (1771), `Status/PublishFailed` (1735), `Status/PublishContended` (1736), `Status/PublicAddressWrong` (1771), `Status/ForeignFile` (1736), `Status/EmergencyTakenIn` (1742), `Status/EmergencyConflict` (1742), `Status/EmergencyFieldRefused` (1738), `Status/NotCaughtUp` (1754), `Status/DatabaseBehind` (1742), `Status/OldPagesMissing` (1740), `Status/ModelTooNew` (1738), `Status/AdminUnreachable` (1762), `Status/FeedQuiet` (1763), `Status/CheckUnknown` (1763), `Status/ProxyNotTrusted` (1774), `Status/AlwaysOnline` (1774), `Status/AlertFailed` (1755), `Status/SignInMethodInvalid` (1756), `Status/BackupMissing` (1769), `Status/DrillDue` (1774) |
 | 1785 | `Status/MailPaused` (1791), `Status/MailLimitLow` (1793), `Status/SenderNotVerified` (1793), `Status/ImportIncomplete` (1802), `Status/NotYetHonoured` (1802) |
 
 ### Commands
@@ -85,17 +104,22 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 
 ### Routes
 
+Each has its role, limit and scope in [appendix §D][a1].
+
 | Task | Routes |
 |---|---|
 | 1768, 1751, 1752, 1750 | Screens 1 and 9; 2 and 3; 4 and 5; 6 |
-| 1759, 1753 | Screens 7; 8 |
+| 1759, 1753 | Screens 7; 8 with `/settings/preview/<key>` |
 | 1794, 1808, 1797 | Screens 10; 11; 12 |
+| 1749 | `/set-up` |
+| 1745 | `/assets/<hash>.<ext>` and `/favicon.ico` on the admin port |
 | 1747 | `/sign-in/link/<token>`, `/sign-out` |
 | 1756 | `/sign-in`, `/sign-in/<method>`, `/sign-in/<method>/return` |
 | 1748 | `/healthz` on the admin port |
-| 1786 | `/subscribe`, `/confirm/<token>`, `/healthz` on the subscriber port |
+| 1786 | `/subscribe`, `/confirm/<token>`, `/assets/<hash>.<ext>`, `/healthz` on the subscriber port |
 | 1787 | `/leave/<token>`, `/manage`, `/manage/<token>` |
 | 1760, 1761, 1795 | API: components and groups; incidents, maintenances, drafts and what theirs lacks; subscribers |
+| 1762, 1774 | API: `preview`; `doctor` |
 | 1824, 1825 | API: page, uptime, metadata; templates, postmortems, the other subscriber calls, the log |
 | 1860, 1867, 1899 | API: `alerts`; `metrics`; `page_access_*` |
 
@@ -136,6 +160,8 @@ from the design; the script checked that each test is in the brief it names.
 | A pass stops halfway | 1735 | `ends with the same files after a stop at every write` |
 | Two writers at once | 1736 | `ends right for two publishers in every order of their writes` |
 | A writer dies halfway | 1736 | `starts from a clean base when another writer died halfway` |
+| A store that a laptop cannot open | 1771 | `warns that a gs store leaves the laptop out` |
+| A restart while reminders are due | 1754 | `repeats no reminder after a restart` |
 | A store ignores conditions | 1731 | `refuses a store that ignores If-Match with StoreWithoutConditions` |
 | The CDN keeps the old page | 1737 | `ends on the new page behind a CDN that is 30 seconds late` |
 | An emergency file does not fit | 1742 | `joins a misfit to the timeline and shows a conflict` |
@@ -173,6 +199,8 @@ from the design; the script checked that each test is in the brief it names.
 | Threat: guessing and flooding | 1746 | `answers 429 with Retry-After over the limit` |
 | Threat: a made-up client address | 1745 | `believes X-Forwarded-For for the trusted number of proxies only` |
 | Threat: reaching inside the network | 1801 | `calls no host but the one of the Statuspage API` |
+| Threat: an image inside the network | 1803 | `fetches no image from a private address, nor after a redirect to one` |
+| Threat: the monitor's feed is public | 1774 | `finds a monitor feed that can be read without a key` |
 | Threat: a forgotten check | 1745 | `fails the build for a route with no role` |
 | Threat: a second account | 1756 | `makes no second person for a known email from a second provider` |
 | Threat: a leaked store key, planted files | 1736 | `puts a foreign change back and reports ForeignFile` |
@@ -205,9 +233,5 @@ The team's own HTML and JavaScript is a threat of R4 and gets its tests in the b
 | 31 | 1810 |
 | 32 | 1813 |
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[cv]: f50-status-page-coverage-v1.md
-[pl]: f50-status-page-plan-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [a1]: f50-status-page-design-appendix-v1.md
+[a2]: f50-status-page-design-appendix-2-v1.md [cv]: f50-status-page-coverage-v1.md [pl]: f50-status-page-plan-v1.md

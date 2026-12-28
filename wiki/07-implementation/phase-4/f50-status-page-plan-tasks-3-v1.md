@@ -8,11 +8,10 @@ milestone: M23
 # F50 status page plan, tasks 3
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M23, continued — publishing, and writing without the admin (1735–1743)
 
@@ -76,13 +75,14 @@ spec sits beside its file.
   `status-schema-command.service.ts`, `docs/cli/commands/status.md`, `status-schema.md`; change
   `C/constants/cli-command-groups.constant.ts` and its golden.
 - **Depends on.** 1720, 1721.
-- **Build.** [Appendix §B][a1], less the keys of 1785.
+- **Build.** [Appendix §B][a1], less the keys of 1785. The file holds no store key; the variables are 1732's (X-1).
 - **Failing tests first.** `it('names the line and key of an unknown setting')`, with `ConfigInvalid`; `it('refuses a
   literal secret')`, with `LiteralSecret`; `it('switches off only the part whose secret is missing')`, with
   `SecretMissing`; `it('reads publishTo alone from a file that is wrong elsewhere')`; `it('refuses a page and an admin
-  on one host with HostsNotSeparate')`; `it('refuses a backup inside the public store')`.
+  on one host with HostsNotSeparate')`; `it('refuses a backup inside the public store')`; `it('refuses a monitor history
+  inside the public store')`.
 - **Done when.** `status schema` prints the schema the loader uses.
-- **Risk.** Waits on X-1: the keys that name a store's credentials are not designed. The rest of the task does not wait.
+- **Risk.** Low.
 
 ### Task 1740: `status publish` and `status preview` (S)
 - **Goal.** Publish or draw a page from a database file.
@@ -90,7 +90,8 @@ spec sits beside its file.
   `docs/cli/commands/status-publish.md`, `status-preview.md`; change `C/constants/cli-command-groups.constant.ts` and
   its golden, `packages/core/src/status.wiring.ts`.
 - **Depends on.** 1736, 1739.
-- **Build.** Two rows of [appendix §C][a1].
+- **Build.** Two rows of [appendix §C][a1]. `--to` takes the page's variables for the new store and copies old pages
+  from the public address ([appendix §B][a1]).
 - **Failing tests first.** `it('writes the whole page to a folder and publishes nothing')`; `it('publishes to another
   store and copies the old pages')`; `it('gives the number of old pages it could not copy')`, with `OldPagesMissing`.
 - **Done when.** Both take `--format json`, and `publish` takes `--dry-run`.
@@ -134,11 +135,8 @@ spec sits beside its file.
   `it('does the same with two CLIs in every order')`; `it('serves every file from the store with nothing else
   running')`; the private-string scan over the whole store, `emergency/` included.
 - **Done when.** Green on Linux and Windows, and the row and page sizes of [part 3 §18][d3] are measured.
-- **Risk.** Waits on X-3: the page and its components come from a test seed, because no command makes them.
+- **Risk.** Low. The page and its components come from a test seed, which is enough for this proof (X-3); a person makes
+  the first page in 1749.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[pl]: f50-status-page-plan-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [pl]: f50-status-page-plan-v1.md

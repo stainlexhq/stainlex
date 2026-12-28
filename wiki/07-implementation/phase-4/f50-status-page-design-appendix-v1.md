@@ -1,5 +1,5 @@
 ---
-title: F50 status page design appendix (v1) — tables, configuration, commands, routes, files, documents, the monitor feed
+title: F50 status page design appendix (v1) — tables, configuration, commands, routes, files, documents
 version: 1
 status: draft 2026-12-28, awaiting review
 ---
@@ -9,8 +9,8 @@ status: draft 2026-12-28, awaiting review
 The canonical shapes of the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)), the self-hosted
 replacement for Atlassian Statuspage in stainlex, an open-source SDK generator with an API monitor. The design ([part
 1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.md), [part 3](f50-status-page-design-3-v1.md))
-says why; this page and [appendix 2](f50-status-page-design-appendix-2-v1.md) (§H codes, §I states, §J releases, §K
-sources, §L names) say what, once. A later task may correct a shape only here.
+says why; this page and [appendix 2](f50-status-page-design-appendix-2-v1.md) (§G the monitor, §H codes, §I states, §J
+releases, §K sources, §L names) say what, once. A later task may correct a shape only here.
 
 ## A. Tables
 
@@ -79,7 +79,9 @@ CREATE TABLE incident (                  -- incidents and planned downtime, as i
   startedAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, publishedAt INTEGER,
   monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
   stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
-  postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT, revision INTEGER NOT NULL DEFAULT 1
+  postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT,
+  teamRemindersJson TEXT,                -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
+  revision INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX incidentByState ON incident (pageId, kind, state);
 CREATE INDEX incidentByStart ON incident (pageId, startedAt);
@@ -184,7 +186,7 @@ rest of the file is wrong.
 publicUrl: https://status.example.com            # where readers go
 adminUrl: https://status-admin.example.net       # another host, better another domain
 subscriberUrl: https://status-mail.example.net   # optional; without it there is no email sign-up
-publishTo: s3://acme-status                      # s3:// | gs:// | ./folder ; region and endpoint as the monitor's
+publishTo: s3://acme-status                      # s3:// | gs:// | ./folder ; credentials below
 backupTo: s3://acme-private/status               # optional, and missed on Home while it is empty
 monitorHistory: s3://acme-monitor/history        # optional, repeatable list; the monitor's --history
 heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"     # optional
@@ -203,6 +205,25 @@ teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["…"] }
 Defaults: `email.perSecond` 10; `newMembers` `reader`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
 database is `/state/status.sqlite` (`--state`). The smallest file that runs has `publicUrl`, `adminUrl` and `publishTo`;
 `init` writes it.
+
+**Credentials of the stores.** No key in the file: each store has one fixed set of variables, since the three should
+have different owners.
+
+| Store | Variables |
+|---|---|
+| `publishTo` | `STAINLEX_STATUS_S3_ENDPOINT`, `STAINLEX_STATUS_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY` |
+| `backupTo` | `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY` |
+| `monitorHistory` | The monitor's own `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY`; here with a key that may only read |
+
+- **Unset means the standard AWS credentials.** An endpoint is needed only for a store that is not Amazon's. A key pair
+  counts with or without one; half a pair is `Status/SecretMissing`. The standard `AWS_REGION` serves all three; the
+  client follows a bucket to its own region, and a store with an endpoint gets `auto` when it is unset.
+- **`gs://` works only where Google's own credentials are present,** as on its virtual machines and Cloud Run. There is
+  no key for it, so `--without-admin` does not work from a laptop. `init` and `doctor` warn and advise S3 or the R2
+  store.
+- **`publish --to <store>`** uses the `STAINLEX_STATUS_S3_*` set for the new store, given for that one command. The old
+  pages are copied from the public address, which needs no key.
+- `init` writes the three sets into `.env`, the first one filled in. `doctor` tests each store with its own.
 
 ## C. Commands
 
@@ -225,7 +246,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
-| `status publish [--to <store>]` | H S | A full publish, to another store if asked. With `--without-admin` it copies old pages from the old store, or, if that is down, warns how many the new one will lack |
+| `status publish [--to <store>]` | H S | A full publish, to another store if asked. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
 | `status export` | H | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
@@ -233,7 +254,21 @@ for a failed operation, 2 for wrong use.
 
 ## D. Routes
 
-**Admin screens** (port 8080, HTML). Role is the least one that may open it; a form posts to its own address.
+**Admin screens** (port 8080, HTML). Role is the least one that may open it; a form posts to its own address. A screen's
+scope is the session: no API key opens it.
+
+**Limits,** the same names for every route. Over one: 429 with `Retry-After`.
+
+| Limit | Is |
+|---|---|
+| `read` | 300 requests a minute for a session |
+| `write` | 30 a minute for a session |
+| `open` | 300 a minute for an IP address |
+| `signIn` | 10 in 10 minutes for an IP address, and 5 in 15 minutes for an account |
+| `signUp` | Design §10.1 |
+| `api` | 60 a minute for a key, as Statuspage's |
+
+Screens have `read` for a GET and `write` for a POST.
 
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
@@ -242,7 +277,7 @@ for a failed operation, 2 for wrong use.
 | 3 | Incidents, one incident, a draft | `/incidents`, `/incidents/<id>` | reader; editor to post | Preview |
 | 4 | Add downtime | `/downtime/new` | editor | Preview |
 | 5 | Planned downtime, one downtime | `/downtime`, `/downtime/<id>` | reader; editor to post | Preview |
-| 6 | Components | `/components`, `/components/<id>` | reader; editor to post | Preview |
+| 6 | Components, a component, a group | `/components`, `/components/<id>`, `/components/groups/<id>` | reader; editor to post | Preview |
 | 7 | People and keys; own ways to sign in | `/people`, `/me` | owner; self | Preview |
 | 8 | Look and settings, with preview | `/settings` | owner | Preview |
 | 9 | Change log and conflicts | `/log` | reader; editor to decide | Preview |
@@ -250,19 +285,36 @@ for a failed operation, 2 for wrong use.
 | 11 | Import | `/import` | owner | Core |
 | 12 | Templates | `/templates` | reader; editor to post | Core |
 
-Also `/sign-in`, `/sign-in/<method>`, `/sign-in/<method>/return`, `/sign-in/link/<token>`, `/sign-out`, `/healthz`.
+**The other routes of the admin port**
 
-**Subscriber port** (8081): `POST /subscribe`, `GET|POST /confirm/<token>`, `GET|POST /leave/<token>`, `POST /manage`,
-`GET|POST /manage/<token>`, `GET /healthz`. A GET never changes anything.
+| Route | Does | Role | Limit | Scope |
+|---|---|---|---|---|
+| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style, scripts and icon; nothing else is served from a file | none | `open` | none |
+| `GET, POST /set-up` | The first screen; 404 once there is a page | owner | `read`, `write` | session |
+| `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
+| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
+| `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
+| `POST /sign-out` | Ends the session | reader | `write` | session |
+| `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
+
+**Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
+
+| Route | Limit |
+|---|---|
+| `POST /subscribe`, `POST /manage` | `signUp` |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>` | `open` |
+| `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
-and answers have Statuspage's names; `+` marks what it lacks.
+and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's
+scope: `read`, `write` or `admin`, each holding the one before.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
 | Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
+| + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
 | Subscribers | list, get, create, change, delete, `count` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
@@ -317,23 +369,3 @@ emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its wri
 
 An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
 is made from the file's id, so it is the same in the CLI's page and in the admin.
-
-## G. The monitor (M22)
-
-| Gap today (survey) | Change to F48 |
-|---|---|
-| The start of an outage is lost on recovery | An outage log: check, location, start, end, failed runs, whether only slow |
-| Each channel works out "failed" for itself | One `failed` transition, computed once |
-| Nothing is stored until the last check ends; a run cut at 300 s stores nothing | Results are written every 15 s; a run has a deadline, and checks not reached are stored as "not run" |
-| 4 checks at a time | `--concurrency`, default 16: 100 hanging checks take 3.5 minutes, not 12.5 |
-| One setting keeps raw records and daily figures; the summary rewritten each minute is 4.4 MB | Daily files of their own, kept 400 days: passed, failed, skipped, missing. The summary loses its days |
-| `--dashboard s3://` writes a local folder; excerpts are always on for Lambda and Workers | Fixed |
-| Escaping, bars and theme are not exported | Exported |
-
-```text
-history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
-  checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs,
-                         recent: "pfppfpfpfp" (the last ten runs, newest last) } },
-  outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
-history/days/<location>/<yyyy-mm-dd>.json   { checks: { "<name>": { passed, failed, skipped, missed } } }
-```

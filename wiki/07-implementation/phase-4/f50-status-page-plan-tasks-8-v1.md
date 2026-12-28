@@ -8,8 +8,8 @@ milestone: M27 to M31
 # F50 status page plan, tasks 8
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. In the Design column, 1, 2 and 3 are the parts of the design, A and A2 its
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. In the Design column, 1, 2 and 3 are the parts of the design, A and A2 its
 appendices.
 
 ## R2 to R5 — outlines (1820–1904)
@@ -35,7 +35,7 @@ means the row is already done in part.
 | 1831 | Follow a single incident | 1814 | [2 §10.3][d2] | SP-77 | S |
 | 1832 | Add one person by hand; send a confirmation again; put back or remove in bulk | 1814 | [2 §10.1][d2] | SP-81, SP-86, SP-92 | M |
 | 1833 | The look of mail: logo, colours, a Markdown footer | 1814 | [2 §10.2][d2] | SP-97 | S |
-| 1834 | A switch for each channel; webhook subscribers, signed, with the address checks and the failure mail | 1814 | [3 §14][d3] | SP-68, SP-74, SP-93 | M |
+| 1834 | A switch for each channel; webhook subscribers, signed, with the guarded fetch of 1803 (no redirect at all) and the failure mail | 1814 | [3 §14][d3] | SP-68, SP-74, SP-93 | M |
 | 1835 | Slack subscribers, through an app the team creates from our file | 1834 | [3 §14][d3] | SP-69 | M |
 | 1836 | Teams: subscribers, and the team's own alerts | 1834 | [3 §14][d3] | SP-70, SP-110 | S |
 | 1837 | SMS through the team's provider, Twilio first; a typed code; STOP | 1834 | [coverage][cv] | SP-67, SP-80 | M |
@@ -49,7 +49,7 @@ means the row is already done in part.
 |---|---|---|---|---|---|
 | 1845 | Spike: D1 takes the schema as written; the R2 store serves `/` through a rewrite rule | 1814 | [A2 §K][a2] | — | S |
 | 1846 | The D1 adapter passes the contract suite of 1722 in Cloudflare's local runtime | 1845 | [1 §4.1][d1] | — | M |
-| 1847 | The R2 store's binding as a publish target; the Worker entry with its Cron Trigger; a bundle with no `node:` import | 1846 | [3 §20][d3] | — | M |
+| 1847 | The R2 store's binding as a publish target; the Worker entry with its Cron Trigger; a bundle with no `node:` import; Cloudflare's own DNS lookup | 1846 | [3 §20][d3] | — | M |
 | 1848 | Cloudflare Email as a mailer, 600 messages a run | 1847 | [3 §20][d3] | — | M |
 | 1849 | `init` for Cloudflare, the first owner through Cloudflare's API, daily backup | 1847 | [3 §20][d3] | — | M |
 | 1850 | R2 gate: the Preview and Core acceptance on Cloudflare, a drill, docs | 1840, 1848, 1849 | [3 §20][d3] | — | M |
@@ -103,11 +103,6 @@ means the row is already done in part.
 | 1903 | Change a page's type, with a warning about what becomes visible | 1896 | [coverage][cv] | SP-6 | S |
 | 1904 | R5 gate: a security review of its own by a person, proof | 1899–1903 | [3 §15][d3] | — | S |
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[cv]: f50-status-page-coverage-v1.md
-[pl]: f50-status-page-plan-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md
+[cv]: f50-status-page-coverage-v1.md [pl]: f50-status-page-plan-v1.md

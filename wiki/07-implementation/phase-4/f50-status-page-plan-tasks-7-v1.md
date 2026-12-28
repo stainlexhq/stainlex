@@ -8,11 +8,10 @@ milestone: M26
 # F50 status page plan, tasks 7
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M26 — the move from Statuspage, load, and the Core gate (1800–1814)
 
@@ -38,7 +37,8 @@ spec sits beside its file.
   `it('never stores or prints the key')`; `it('calls no host but the one of the Statuspage API')`; `it('deletes the
   staging rows at the end or after seven days')`.
 - **Done when.** The recorded account reads fully offline.
-- **Risk.** Waits on X-7: this host is not in `status.yml`.
+- **Risk.** This host, `api.statuspage.io`, is fixed in the code and is the one named exception to `status.yml` beside
+  the images ([part 3 §15][d3], X-7).
 
 ### Task 1802: the preview (M)
 - **Goal.** People see what will come over before anything does.
@@ -55,14 +55,16 @@ spec sits beside its file.
 ### Task 1803: settings, components and uptime (M)
 - **Goal.** The page looks right and its figures match.
 - **Files.** Create `V/services/import-page.service.ts`, `import-component.service.ts`, `import-uptime.service.ts`,
-  `import-image.service.ts`.
+  `import-image.service.ts`, `N/services/node-guarded-fetch.service.ts`, passed in by the runner as an ordinary `fetch`.
 - **Depends on.** 1798, 1802.
-- **Build.** [Part 3 §13][d3]; "Imported days" in [part 2 §8.4][d2].
+- **Build.** [Part 3 §13][d3]; the address rules for images in [part 3 §15][d3] (X-7); "Imported days" in [part 2
+  §8.4][d2].
 - **Failing tests first.** `it('keeps ids, order, dates and switches')`; `it('stores whole past days only')`;
   `it('counts an outage on the day of the import')`; `it('adjusts a colour pair that is hard to read and says so')`;
-  `it('refuses an image that is not one')`.
+  `it('refuses an image that is not one')`; `it('fetches no image from a private address, nor after a redirect to
+  one')`; `it('gives up on an image over 1 MB or after 10 seconds')`.
 - **Done when.** The uptime of the recorded page matches Statuspage's within its rounding.
-- **Risk.** Waits on X-7: images live at addresses Statuspage gives.
+- **Risk.** Hostile addresses. The guarded fetch is part of the second review, and 1834 uses it again.
 
 ### Task 1804: postmortems (S)
 - **Goal.** A resolved incident can carry its postmortem.
@@ -185,11 +187,6 @@ spec sits beside its file.
 - **Done when.** The full gate is green and the user says release.
 - **Risk.** Low.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[pl]: f50-status-page-plan-v1.md
-[r15]: ../../99-method/raw/15-statuspage-atlassian-research.md
-[mv]: ../../04-migration/from-atlassian-statuspage-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d2]: f50-status-page-design-2-v1.md [d3]: f50-status-page-design-3-v1.md [a1]:
+f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md [pl]: f50-status-page-plan-v1.md
+[r15]: ../../99-method/raw/15-statuspage-atlassian-research.md [mv]: ../../04-migration/from-atlassian-statuspage-v1.md

@@ -8,11 +8,10 @@ milestone: M24
 # F50 status page plan, tasks 4
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M24 — the admin, its screens, sign-in and the API (1745–1762)
 
@@ -22,13 +21,14 @@ spec sits beside its file.
   `admin-shell.service.ts`, `admin-form.service.ts`, `V/constants/admin-style.constant.ts`,
   `N/services/node-http-server.service.ts`.
 - **Depends on.** 1720, 1723.
-- **Build.** [Part 1 §3][d1] on frameworks; the limits and content policy of [part 3 §15][d3]; the client address by
-  `trustedProxies`.
+- **Build.** [Part 1 §3][d1] on frameworks; the limits and the route of the admin's own assets in [appendix §D][a1]
+  (X-6); the limits and content policy of [part 3 §15][d3]; the client address by `trustedProxies`.
 - **Failing tests first.** `it('fails the build for a route with no role')`; `it('refuses a body over 256 KB before
   reading it all')`; `it('believes X-Forwarded-For for the trusted number of proxies only')`; `it('sends a policy that
-  allows no inline script')`; `it('ends a request that takes too long')`.
+  allows no inline script')`; `it('ends a request that takes too long')`; `it('fails the build for a route with no limit
+  or scope')`; `it('serves its own assets by hash and nothing else from disk')`.
 - **Done when.** A handler is a function from `Request` to `Response`; only one file knows `node:http`.
-- **Risk.** Waits on X-6: the admin's own style and script have no route in appendix §D.
+- **Risk.** Low. The table must match appendix §D; the walk of 1775 compares them.
 
 ### Task 1746: sessions, roles and forged requests (M)
 - **Goal.** Only the right person, from our own page, changes anything.
@@ -75,7 +75,7 @@ spec sits beside its file.
 - **Goal.** **Someone can run a status page.** Page name, parts, Publish.
 - **Files.** Create `V/services/set-up-screen.service.ts`, `S/services/page-settings.service.ts`.
 - **Depends on.** 1747, 1748.
-- **Build.** Step 5 of [part 1 §0.1][d1]. The time zone comes from the browser.
+- **Build.** Step 5 of [part 1 §0.1][d1], at `/set-up`. The time zone comes from the browser.
 - **Failing tests first.** `it('goes from an empty database to a live page in one post')`; `it('makes one component for
   each line and skips empty ones')`; `it('shows the screen only while there is no page')`.
 - **Done when.** `stainlex status serve` with `publishTo: ./page`, then the link, then this screen gives a page that
@@ -143,24 +143,26 @@ spec sits beside its file.
 - **Failing tests first.** `it('does not start downtime that was cancelled from a laptop')`; `it('records a missed step
   with its planned time')`; `it('stays in progress and asks when the checks still fail at the end')`; `it('marks
   downtime that never started as ended, not confirmed')`; `it('names the waiting steps and offers to do them now')`,
-  with `NotCaughtUp`; `it('reminds the team after 3, 6, 12 and 24 hours, then daily')`.
+  with `NotCaughtUp`; `it('reminds the team after 3, 6, 12 and 24 hours, then daily')`; `it('repeats no reminder after a
+  restart')`, from `teamRemindersJson`.
 - **Done when.** Every step is checked against the incident as it is at that moment.
-- **Risk.** Waits on X-4 for where a sent reminder is remembered. The rule about failing checks is tested with a written
-  signal until 1763.
+- **Risk.** The rule about failing checks is tested with a written signal until 1763.
 - **SP rows.** SP-48, SP-56, SP-57, SP-58.
 
 ### Task 1755: telling the team, and SMTP (M)
 - **Goal.** The team hears of drafts, incidents and trouble, by Slack and email.
 - **Files.** Create `V/services/slack.team-alerter.ts`, `email.team-alerter.ts`, `team-alert.service.ts`,
-  `V/interfaces/i-team-alert.ts`, `N/services/smtp.status-mailer.ts`, `S/interfaces/i-status-mail.ts`.
+  `V/interfaces/i-team-alert.ts`, `N/services/smtp.status-mailer.ts`, `S/interfaces/i-status-mail.ts`; change
+  `packages/monitor-runners/package.json` and the lockfile (`nodemailer`).
 - **Depends on.** 1748.
 - **Build.** The ports of [part 1 §3][d1]; row "Slack" of [part 1 §2][d1]. Addresses never reach a log line; the lint
-  rule of [part 3 §17][d3] comes here.
+  rule of [part 3 §17][d3] comes here. First move `nodemailer` to its newest release that is at least seven days old and
+  has no open advisory (X-11).
 - **Failing tests first.** `it('still sends the email when Slack is down')`, with `AlertFailed`; `it('tells the team
   once when a part stops and once when it is back')`; `it('sends one message per person')`; `it('refuses an address
-  given to the logger')`; `it('uses TLS or refuses')`.
+  given to the logger')`; `it('uses TLS or refuses')`; the monitor's own mail specs, unchanged.
 - **Done when.** A failing part of any later task needs one line to tell the team.
-- **Risk.** Waits on X-11: whether Preview ships today's `nodemailer` pin.
+- **Risk.** The monitor sends with the same package, so its next release carries the move too.
 - **SP rows.** SP-109, SP-116.
 
 ### Task 1756: Google, Microsoft, Okta and any OpenID Connect provider (M)
@@ -242,20 +244,18 @@ spec sits beside its file.
 
 ### Task 1762: the CLI talks to the admin (M)
 - **Goal.** Every everyday command works through the API.
-- **Files.** Create `C/services/status-admin-client.service.ts`, `status-draft-command.service.ts`; change the three
-  command services of 1741 and `docs/cli/commands/`.
+- **Files.** Create `C/services/status-admin-client.service.ts`, `status-draft-command.service.ts`,
+  `V/services/api-preview.service.ts`; change `C/services/status-preview-command.service.ts`, the three command services
+  of 1741 and `docs/cli/commands/`.
 - **Depends on.** 1741, 1761.
-- **Build.** The rows marked A in [appendix §C][a1].
+- **Build.** The rows marked A in [appendix §C][a1], less `status doctor`, which is 1774; `GET P/preview` of [appendix
+  §D][a1] (X-6).
 - **Failing tests first.** `it('prints the same command with --without-admin when the admin does not answer')`, with
   `AdminUnreachable`; `it('sends one change id however often it retries')`; `it('writes nothing with --dry-run')`;
-  `it('prints JSON for every command and error')`.
+  `it('prints JSON for every command and error')`; `it('previews through the admin the files it would publish')`.
 - **Done when.** No command asks a question on a terminal.
-- **Risk.** Waits on X-6: `doctor` and `preview` have no API route.
+- **Risk.** Low.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[pl]: f50-status-page-plan-v1.md
-[r15]: ../../99-method/raw/15-statuspage-atlassian-research.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [pl]: f50-status-page-plan-v1.md [r15]:
+../../99-method/raw/15-statuspage-atlassian-research.md

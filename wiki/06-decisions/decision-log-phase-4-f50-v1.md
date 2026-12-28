@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 21
+count: 22
 date: 2026-12-28
 ---
 
@@ -12,9 +12,9 @@ for Atlassian Statuspage in stainlex, an open-source SDK generator with an API m
 2](../07-implementation/phase-4/f50-status-page-design-2-v1.md) and [part
 3](../07-implementation/phase-4/f50-status-page-design-3-v1.md).
 
-**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** D245 to D261 are proposed. An independent review
-of 2026-12-28 found the design sound and asked for changes; they are in the entries below and listed in design §22. D240
-is not part of this log: it belongs to a fix that ships in 0.4.3.
+**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** D245 to D261 are proposed; D262 was ruled by the
+controller. An independent review of 2026-12-28 found the design sound and asked for changes; they are in the entries
+below and listed in design §22. D240 is not part of this log: it belongs to a fix that ships in 0.4.3.
 
 ## Ruled by the user, 2026-12-28
 
@@ -196,3 +196,24 @@ subscribers.
 **Options.** One Core of 109 features; Preview and Core. **Proposed: two steps,** on the controller's ruling after the
 review. A team can run a real page two milestones earlier, and the riskiest part, personal data, comes after the base
 has been used. **Cost if wrong.** Low: the pieces are the same, only the order changes.
+
+### D262 — Eleven rulings on what the build plan found open
+
+Ruled by the controller on 2026-12-28. The build plan listed the points in its
+[§8](../07-implementation/phase-4/f50-status-page-plan-v1.md); the design and the tasks are corrected.
+
+| Point | Ruling | Why |
+|---|---|---|
+| X-1 | One fixed set of variables per store: `STAINLEX_STATUS_S3_*`, `STAINLEX_STATUS_BACKUP_S3_*`, the monitor's own `STAINLEX_MONITOR_S3_*`; unset means the standard AWS credentials | Three stores, three owners, and no new key to learn |
+| X-2 | `gs://` only where Google's own credentials are present, said plainly | A key file is one more secret to lose; S3 and the R2 store do the job |
+| X-3 | A test seed for M23's proof | A command only a test needs is not a feature |
+| X-4 | One nullable column on the incident for the reminders sent | A restart must repeat nothing |
+| X-5 | Host names in the monitor's feed, never paths or queries; the feed is never public | `doctor` can then see a shared provider |
+| X-6 | The missing routes are in appendix §D with role, limit and scope | The security test walks that table |
+| X-7 | Two named exceptions for the import: a fixed host, and address rules for images | A rule with silent exceptions is not a rule |
+| X-8 | `backUp` on `IStatusDatabase`, and one small DNS port | The neutral packages stay free of `node:` |
+| X-9 | Slow means that only response-time assertions failed; it shows as degraded performance | It is what the check itself says |
+| X-10 | A D1 table for daily figures, one row per group of checks, location and day | It stays far under D1's limits |
+| X-11 | `nodemailer` moves before Preview sends anything | This month's advisories |
+
+**Cost if wrong.** Low for all but X-1, whose names users will have in their `.env`.

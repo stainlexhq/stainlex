@@ -8,11 +8,10 @@ milestone: M23
 # F50 status page plan, tasks 2
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M23 — the store, the rules and the page (1720–1734)
 
@@ -20,18 +19,19 @@ spec sits beside its file.
 - **Goal.** The places exist and the rules about them are checked.
 - **Files.** Create `packages/status/`, `packages/status-server/`, `packages/status-runners/` (each `package.json`, two
   `tsconfig` files, `src/index.ts`, `src/*.module.ts`), `S/ports/status-database.port.ts`, `publish-target.port.ts`,
-  `status-mailer.port.ts`, `V/ports/sign-in-method.port.ts`, `team-alerter.port.ts`,
+  `status-mailer.port.ts`, `V/ports/dns-lookup.port.ts`, `sign-in-method.port.ts`, `team-alerter.port.ts`,
   `packages/core/src/status.wiring.ts`; change `tools/check-file-placement.mjs` and its spec, `eslint.config.mjs`, the
   root `package.json` and `tsconfig.json`, `wiki/07-implementation/architecture-v2.md` (dated note).
 - **Depends on.** 1700.
 - **Build.** The package and port tables of [part 1 §3][d1]. Placement rows for `.status-database.ts`,
-  `.publish-target.ts`, `.status-mailer.ts`, `.sign-in-method.ts` and `.team-alerter.ts`. A lint rule refuses a `node:`
-  import in `S/` and `V/`, and an import of `status-server` in `S/`.
+  `.publish-target.ts`, `.status-mailer.ts`, `.sign-in-method.ts`, `.team-alerter.ts` and `.dns-lookup.ts`. `backUp` is
+  a call of `IStatusDatabase` (X-8). A lint rule refuses a `node:` import in `S/` and `V/`, and an import of
+  `status-server` in `S/`.
 - **Failing tests first.** `it('refuses a node import in the status package')`; `it('refuses a status-server import in
   the status package')`; `it('places each new role noun in services')`.
 - **Done when.** `pnpm harness`, `lint`, `typecheck` and `build` pass with three near-empty packages.
-- **Risk.** Waits on X-8 for two needs without a port. `@stainlex/monitor` has one root export; check here that bundling
-  it for a runtime without `node:` still works, as the Workers runner does.
+- **Risk.** `@stainlex/monitor` has one root export; check here that bundling it for a runtime without `node:` still
+  works, as the Workers runner does.
 
 ### Task 1721: Preview's diagnostic codes (S)
 - **Goal.** Every code Preview raises is in the catalogue.
@@ -49,12 +49,13 @@ spec sits beside its file.
   `S/exceptions/database-unusable.exception.ts`, `S/test-support/status-database-contract.spec-support.ts`,
   `N/services/node-sqlite.status-database.ts`.
 - **Depends on.** 1720, 1721.
-- **Build.** [Part 1 §4.1][d1] and the SQL of [appendix §A][a1], less the tables of 1785 and 1801. `node:sqlite` is
-  loaded only when a command needs it, so the rest of the CLI still runs on Node 24.0.
+- **Build.** [Part 1 §4.1][d1] and the SQL of [appendix §A][a1], less the tables of 1785 and 1801. `incident` has
+  `teamRemindersJson` from the start (X-4). `backUp` uses the online backup of `node:sqlite`. `node:sqlite` is loaded
+  only when a command needs it, so the rest of the CLI still runs on Node 24.0.
 - **Failing tests first.** `it('rolls back every statement of a batch when one fails')`; `it('rolls back a failed schema
   step and names the version to return to')`, with `SchemaStepFailed`; `it('refuses Node 24.14 with NodeTooOld')`;
   `it('refuses a file another server has locked')`; `it('refuses a damaged file with DatabaseUnusable')`; `it('keeps a
-  committed row after the process is killed')`.
+  committed row after the process is killed')`; `it('gives a whole copy while a write is going on')`.
 - **Done when.** The contract suite takes a factory, so the D1 adapter (1846) runs it unchanged.
 - **Risk.** `node:sqlite` is a release candidate. Only this one file touches it.
 
@@ -174,13 +175,19 @@ spec sits beside its file.
 
 ### Task 1732: S3 and Cloud Storage targets (M)
 - **Goal.** Publish to any S3-compatible store and to Cloud Storage.
-- **Files.** Create `N/services/s3.publish-target.ts`, `gcs.publish-target.ts`, `routing.publish-target.ts`.
+- **Files.** Create `N/services/s3.publish-target.ts`, `gcs.publish-target.ts`, `routing.publish-target.ts`,
+  `store-credentials.service.ts`, `N/constants/store-environment.constant.ts`, `N/enums/store-role.enum.ts`; change
+  `packages/core/src/services/env.service.ts`.
 - **Depends on.** 1730, 1731.
-- **Build.** The port over the clients of 1730. Types and cache headers from [appendix §E][a1].
+- **Build.** The port over the clients of 1730. One fixed set of variables per store, by its role: page, backup, monitor
+  history ([appendix §B][a1], X-1). Types and cache headers from [appendix §E][a1].
 - **Failing tests first.** The contract suite on both; `it('stores incidents without an ending as text/html')`;
-  `it('names the refusal and never the key')`.
+  `it('names the refusal and never the key')`; `it('opens each store with its own variables')`; `it('uses the standard
+  AWS credentials when a store has none of its own')`; `it('refuses half a key pair by the name of the missing
+  variable')`; `it('says that Cloud Storage opens only on a Google machine')`.
 - **Done when.** Both pass against the fakes, and once by hand against a real bucket the user gives.
-- **Risk.** Waits on X-1 (which key opens which store) and X-2 (Cloud Storage from outside Google).
+- **Risk.** The monitor's own reader ignores a key pair without an endpoint; the status page does not, and the monitor
+  stays as it is. `gs://` works on Google's machines only (X-2).
 - **SP rows.** SP-148.
 
 ### Task 1733: the front page (M)
@@ -211,12 +218,7 @@ spec sits beside its file.
 - **Risk.** Low.
 - **SP rows.** SP-22, SP-35, SP-50, SP-51.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[pl]: f50-status-page-plan-v1.md
-[ck]: f50-status-page-plan-checks-v1.md
-[r15]: ../../99-method/raw/15-statuspage-atlassian-research.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md
+[pl]: f50-status-page-plan-v1.md [ck]: f50-status-page-plan-checks-v1.md [r15]:
+../../99-method/raw/15-statuspage-atlassian-research.md

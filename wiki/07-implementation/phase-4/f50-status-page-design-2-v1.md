@@ -20,9 +20,9 @@ self-hosted replacement for Atlassian Statuspage in stainlex, an open-source SDK
 
 The survey found gaps that hurt F48's own users: an outage's start is lost when it ends, a run cut off at its time limit
 stores nothing, four checks at a time are too few, and slow looks the same as dead. They are fixed first, as a release
-of their own, listed in [appendix §G](f50-status-page-design-appendix-v1.md). The monitor then writes one new small file
-per location, the **status feed**: for each check its state, since when, and the recent outages. About 15 KB for 100
-checks.
+of their own, listed in [appendix 2 §G](f50-status-page-design-appendix-2-v1.md). The monitor then writes one new small
+file per location, the **status feed**: for each check its state, since when, and the recent outages. About 15 KB for
+100 checks.
 
 ### 6.2 Pull, not push
 
@@ -39,10 +39,12 @@ cannot write it, and goes quiet instead of reporting every service down.
 
 A component's screen has a list, "Checks that watch this", filled from the feed. That is all there is to set up.
 
-- All of its checks failing: major outage. Some: partial outage. Only slow: degraded performance. Any check can be given
-  a fixed status instead.
+- All of its checks failing: major outage. Some: partial outage. Only slow: degraded performance. A run is **slow** when
+  the only assertions that failed are about response time; it is confirmed by the same rule as a failure (§6.4), and one
+  real failure among the confirming runs makes it an outage. Any check can be given a fixed status instead.
 - With several locations the monitor's own quorum decides whether a check is failing.
-- A skipped check (a missing secret, say) is unknown, not failing. The team is told that the check cannot run.
+- A skipped check (a missing secret, say) is unknown, not failing. The team is told that the check cannot run. Skipped
+  runs, and runs the deadline cut off, are left out when runs are counted.
 - A component with no checks is moved only by people. A check on no component is only the monitor's business.
 
 ### 6.4 Confirm, then one incident at a time
@@ -115,6 +117,8 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 - **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
 - **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
   log.
+- **What the team was told is kept on the incident,** in `teamRemindersJson`: the repeats of a draft's alert, the
+  reminders below, the one suggestion to resolve. So a restart repeats nothing.
 - **Reminders to the team** about an open incident: after 3, 6, 12 and 24 hours, then **every 24 hours**. Statuspage
   stops after 24.
 - **With Core: tell subscribers** is ticked by default and shows the number of people. It works without a component too:

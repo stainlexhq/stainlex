@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan (v1) — releases, milestones M22 to M31, tasks from 1700, gates, risks
 version: 1
-status: draft 2026-12-28, awaiting the user; tasks marked "Waits on X-n" also wait for that point (§8)
+status: draft 2026-12-28, awaiting the user; the points of §8 are ruled and applied
 milestone: M22 to M31
 ---
 
@@ -13,12 +13,12 @@ milestone: M22 to M31
 
 This page plans the build of the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
 Statuspage in stainlex, an open-source SDK generator with an API monitor. The design is reviewed: [part 1][d1], [part
-2][d2], [part 3][d3], [appendix][a1], [appendix 2][a2]. This plan changes nothing in it. Where the design cannot be
-built as written, §8 says so and leaves the choice to the user.
+2][d2], [part 3][d3], [appendix][a1], [appendix 2][a2]. Where it could not be built as written, §8 says what was ruled;
+the design is corrected to match.
 
 | Page | Holds |
 |---|---|
-| This one | Goals, milestones, order, rules, gates, open points, risks, size |
+| This one | Goals, milestones, order, rules, gates, rulings, risks, size |
 | [Tasks 1](f50-status-page-plan-tasks-1-v1.md) | M22, the monitor (1700–1711) |
 | [Tasks 2](f50-status-page-plan-tasks-2-v1.md) | M23, the store, the rules, the page (1720–1734) |
 | [Tasks 3](f50-status-page-plan-tasks-3-v1.md) | M23, publishing and writing without the admin (1735–1743) |
@@ -147,7 +147,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1760 | The API, its frame and components | M | 1724, 1746, 1759 |
 | 1761 | The API for incidents, downtime and drafts | M | 1725, 1726, 1760 |
 | 1762 | The CLI talks to the admin | M | 1741, 1761 |
-| 1763 | Reading the feed | M | 1707, 1724, 1748, 1755 |
+| 1763 | Reading the feed | M | 1707, 1724, 1732, 1748, 1755 |
 | 1764 | Drafts | M | 1751, 1754, 1763 |
 | 1765 | Automatic, per component | S | 1750, 1764 |
 | 1766 | The `/api/v2` files | M | 1726, 1735 |
@@ -158,7 +158,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1771 | `status init` | M | 1732, 1739 |
 | 1772 | `status export` | S | 1740 |
 | 1773 | The image | M | 1748, 1771 |
-| 1774 | `status doctor` | M | 1743, 1756, 1763, 1769 |
+| 1774 | `status doctor` | M | 1743, 1756, 1762, 1763, 1769 |
 | 1775 | Security evidence | M | 1743, 1750, 1752, 1753, 1757, 1758, 1762, 1765, 1766, 1767, 1768 |
 | 1776 | Everyone can use it | M | 1734, 1737, 1750, 1752, 1753, 1768 |
 | 1777 | Preview's documents | M | 1762, 1771, 1772, 1773, 1774 |
@@ -217,14 +217,14 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 9. **A new dependency** has its licence (one that AGPL-3.0-or-later may include), age (seven days), provenance and
    install scripts checked in the task that adds it, and a line on a new version of the stack decisions page.
 10. **Words people read** come from the word tables, in plain English, and each screen works at 390 pixels and without
-   JavaScript.
+    JavaScript.
 11. **A new command** changes the groups file, the golden, the generated reference and the agent skill, and has
-   `--format json`. None is served by `stainlex mcp` before R2.
+    `--format json`. None is served by `stainlex mcp` before R2.
 12. **Names** in [appendix 2 §L][a2] wait for the user before 1721, 1739 and 1741 merge.
 13. **One agent, one task, one review.** The reviewer checks that each named test fails without the change. Tasks marked
-   High get a second reviewer who has not seen the first review.
+    High get a second reviewer who has not seen the first review.
 14. **Stay out of the way:** no commit, push or release without the user's word; run the tests a change can touch, and
-   the full suite only at a gate.
+    the full suite only at a gate.
 
 ## 6. Gates
 
@@ -275,28 +275,28 @@ the queue pause and go on; leave by one click from two mail programs.
 S is a change in one place with a few tests. M is one service family with its tests, about as much as one agent holds in
 its head at once. No L is left; every one was split. R2 to R5 are rough until their briefs are written.
 
-**What people must do:** settle §8 and the names, approve the page and downtime mockups (1733, 1752), open a trial
-Statuspage page (1800), give a real store, server and mail provider (1732, 1778, 1793), ask the mail provider for a
-daily limit weeks before 1812, find two reviewers (1779, 1813), and use the page by keyboard and screen reader (1776).
+**What people must do:** settle the names, approve the page and downtime mockups (1733, 1752), open a trial Statuspage
+page (1800), give a real store, server and mail provider (1732, 1778, 1793), ask the mail provider for a daily limit
+weeks before 1812, find two reviewers (1779, 1813), and use the page by keyboard and screen reader (1776).
 
-## 8. Points the design leaves open or contradicts
+## 8. Points ruled on 2026-12-28
 
-Each was found while cutting tasks. None is decided here. The part of a task that does not touch the point does not
-wait.
+Cutting the tasks found eleven places where the design was open or contradicted itself. The controller ruled on all of
+them on 2026-12-28 ([D262][dl]). The design and the tasks are corrected, and **no task waits**.
 
-| # | What does not fit | Ways out, for the user or the designer | Waits |
+| # | What did not fit | Ruled 2026-12-28 | Tasks |
 |---|---|---|---|
-| X-1 | `status.yml` names three stores (`publishTo`, `backupTo`, `monitorHistory`) that should be with different owners, with keys "as the monitor's" (appendix §B). The monitor has **one** endpoint and one key pair for everything (`R/constants/runner-environment.constant.ts`) | Keys per store in `status.yml`; or variable names per store | 1732, 1739, 1763, 1769, 1771 |
-| X-2 | `--without-admin` works "from any machine with the store's key", and `gs://` is a store. The only Cloud Storage client gets its token from Google's own machines | A service account key; Google's S3-style interface, if it honours conditions (UNCONFIRMED); or `gs://` only on Google Cloud, said plainly | 1732 |
-| X-3 | M23 ends with "a page run from the CLI alone" (appendix 2 §J). No command makes a page or a component before the admin's screen of 1749 | Accept a test seed for M23's proof, as 1743 does now; or a command | 1743 |
-| X-4 | The draft alert repeats after 10, 30 and 60 minutes, open incidents remind for days, and "suggest resolving" comes once. No column remembers what was sent; `stepsJson` is for maintenance only | A use of `stepsJson` for incidents; or a column | 1754, 1764 |
-| X-5 | `Status/SharedProvider` compares with "an address the monitor checks". The feed holds check names, no addresses | Host names in the feed; a list in `status.yml`; or drop that half | 1774 |
-| X-6 | `status doctor` and `status preview` are marked A, but the API has no route for them. The admin's own style and script have no route either, and the route table is what the security test walks | Add the routes to appendix §D; or make the two commands H only | 1745, 1762 |
-| X-7 | "Every address the server calls is in `status.yml`" (part 3 §15). The import calls Statuspage and fetches images from addresses it is given | Name the exception and its limits: fixed host for the API, the webhook address rules for images | 1801, 1803 |
-| X-8 | `S/` and `V/` may not import `node:`, but the online backup and the SPF and DMARC lookups need it, and the five ports have no place for them | Two small ports; or a backup call on `IStatusDatabase` | 1720, 1769, 1793 |
-| X-9 | The feed has the state `slow` and `isSlowOnly`, but no rule says when a failure is only slow. The letters of `recent` for slow, skipped and not run are missing too | "Only response-time assertions failed" is the obvious rule; it needs a word in appendix §G | 1703, 1706, 1763 |
-| X-10 | Daily files are described as files. A monitor that keeps history in D1 has no shape for them, and its summary would lose its days | A D1 table; or D1 keeps days in the summary | 1708 |
-| X-11 | `nodemailer` moves to a newer release in M25, because of this month's advisories. Preview already sends sign-in links and alerts with it | Move it in 1755 | 1755, 1793 |
+| X-1 | Three stores with different owners, one set of keys | One fixed set of variables per store: `STAINLEX_STATUS_S3_*`, `STAINLEX_STATUS_BACKUP_S3_*`, and the monitor's own `STAINLEX_MONITOR_S3_*`. No new key in `status.yml`. `init` writes them, `doctor` tests each | 1732, 1739, 1763, 1769, 1771, 1774 |
+| X-2 | `gs://` cannot be opened from a laptop | It works only where Google's own credentials are present. The docs, `init` and `doctor` say so and advise S3 or the R2 store | 1732, 1771, 1774, 1777 |
+| X-3 | No command makes a page in M23 | A test seed is enough for M23's proof | 1743 |
+| X-4 | Nothing remembers which team reminders were sent | One nullable column on the incident, `teamRemindersJson` | 1722, 1754, 1764 |
+| X-5 | No address to compare providers with | Host names, never paths or queries, in the feed. The feed is never in the public store, and `doctor` checks | 1706, 1739, 1774 |
+| X-6 | Routes missing from appendix §D | Added, assets included, each with role, limit and scope | 1745, 1749, 1753, 1762, 1774, 1786 |
+| X-7 | The import calls addresses that are not in `status.yml` | A named exception: one fixed host for the API, and address rules for images | 1801, 1803 |
+| X-8 | No port for the backup and for DNS | `backUp` on `IStatusDatabase`, and `IDnsLookup` | 1720, 1722, 1769, 1774, 1793 |
+| X-9 | No rule for "only slow", and letters missing | Only response-time assertions failed; degraded performance. Letters `s`, `k`, `n` | 1703, 1706, 1763 |
+| X-10 | No daily figures in D1 | A table, one row per group of checks, location and day | 1708, 1709 |
+| X-11 | `nodemailer` moved too late | It moves in 1755 | 1755 |
 
 ## 9. Risks
 
@@ -313,10 +313,6 @@ wait.
 | Statuspage changes while we follow it | Recorded shapes; the CSV import works without its API |
 | The plan is long, and v1.0 needs the same people | Each release stands alone; stopping after Preview or Core leaves a finished product (D245) |
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[ck]: f50-status-page-plan-checks-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md
+[ck]: f50-status-page-plan-checks-v1.md [dl]: ../../06-decisions/decision-log-phase-4-f50-v1.md

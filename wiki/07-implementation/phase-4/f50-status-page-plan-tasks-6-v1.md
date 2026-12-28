@@ -8,11 +8,10 @@ milestone: M25
 # F50 status page plan, tasks 6
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
-Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and open
-points X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`**
-`packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`**
-`packages/monitor-runners/src/`, **`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A
-spec sits beside its file.
+Statuspage in stainlex, an open-source SDK generator with an API monitor. The plan's rules (§5), gates (§6) and rulings
+X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`, **`V/`** `packages/status-server/src/`,
+**`N/`** `packages/status-runners/src/`, **`M/`** `packages/monitor/src/`, **`R/`** `packages/monitor-runners/src/`,
+**`C/`** `apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
 
 ## M25 — email subscribers, the queue, templates (1785–1799)
 
@@ -35,7 +34,8 @@ spec sits beside its file.
   `S/services/sign-up-form.service.ts`; change `V/services/tick-loop.service.ts` and
   `C/services/status-serve-command.service.ts` (the second port).
 - **Depends on.** 1785.
-- **Build.** [Part 2 §10.1][d2], points 1 to 3; the subscriber port of [appendix §D][a1].
+- **Build.** [Part 2 §10.1][d2], points 1 to 3; the subscriber port of [appendix §D][a1], with the style and script it
+  serves to itself.
 - **Failing tests first.** `it('says check your mail for a known and an unknown address')`; `it('confirms by the button,
   never by a GET')`; `it('records when, what and where the person agreed')`; `it('serves no sign-in and no admin route
   on this port')`; `it('offers the feeds when the port is down')`; `it('posts an incident at the first try during 1,000
@@ -122,8 +122,7 @@ spec sits beside its file.
 
 ### Task 1793: the test email and the send switch (M)
 - **Goal.** Sending stays off until a real mail has proved the headers.
-- **Files.** Create `V/services/test-email.service.ts`, `mail-header-check.service.ts`, `doctor-mail.service.ts`,
-  `N/services/node-dns-lookup.service.ts`; change `packages/monitor-runners/package.json` (the `nodemailer` release).
+- **Files.** Create `V/services/test-email.service.ts`, `mail-header-check.service.ts`, `doctor-mail.service.ts`.
 - **Depends on.** 1774, 1792.
 - **Build.** The DKIM and "Before the first incident" points of [part 2 §10.2][d2]; the mail checks of [part 3
   §16.1][d3].
@@ -131,7 +130,7 @@ spec sits beside its file.
   `it('reads the h= list of a folded header')`; `it('warns when one update would pass the daily limit')`, with
   `MailLimitLow`; `it('finds a missing SPF or DMARC record')`.
 - **Done when.** Proved once with a real provider the user has.
-- **Risk.** Waits on X-8 (no port for DNS) and X-11 (`nodemailer`).
+- **Risk.** SPF and DMARC are read through the DNS port of 1774.
 - **SP rows.** SP-96, SP-98.
 
 ### Task 1794: the subscribers screen and commands (M)
@@ -206,11 +205,6 @@ spec sits beside its file.
 - **Done when.** Each acceptance line has its run on the proof page.
 - **Risk.** Low.
 
-[f50]: ../../02-spec/f50-status-page.md
-[d1]: f50-status-page-design-v1.md
-[d2]: f50-status-page-design-2-v1.md
-[d3]: f50-status-page-design-3-v1.md
-[a1]: f50-status-page-design-appendix-v1.md
-[a2]: f50-status-page-design-appendix-2-v1.md
-[pl]: f50-status-page-plan-v1.md
-[ck]: f50-status-page-plan-checks-v1.md
+[f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [d2]: f50-status-page-design-2-v1.md [d3]:
+f50-status-page-design-3-v1.md [a1]: f50-status-page-design-appendix-v1.md [a2]: f50-status-page-design-appendix-2-v1.md
+[pl]: f50-status-page-plan-v1.md [ck]: f50-status-page-plan-checks-v1.md
