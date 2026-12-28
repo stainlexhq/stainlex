@@ -17,10 +17,12 @@ agents (the maintainer's preferences, process, decisions, pitfalls). Start with 
 | 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 49 features. The index doubles as the build tracker |
 | 5 | [`wiki/07-implementation/conventions/code-conventions-v1.md`](wiki/07-implementation/conventions/code-conventions-v1.md) | **Where a file goes, how big it may get, what fails if you get it wrong.** Adopted from Amethyst |
 | 6 | [`wiki/07-implementation/conventions/naming-conventions-v1.md`](wiki/07-implementation/conventions/naming-conventions-v1.md) | Plain words (SDK model, target writer), verbs, exempt abbreviations |
-| 7 | [`wiki/07-implementation/phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md) | The current plan; §7 of [phase 1's](wiki/07-implementation/phase-1-plan-v1.md) engineering standards still applies |
+| 7 | [`wiki/07-implementation/phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md) | Phase 2's plan; §7 of [phase 1's](wiki/07-implementation/phase-1-plan-v1.md) engineering standards still applies |
 | 8 | [`wiki/07-implementation/architecture-v2.md`](wiki/07-implementation/architecture-v2.md) | Packages, ports, the composition root |
 
-**Status: phase 2 is closed (D127, signed by the user 2026-12-09); phase 3 is next.**
+**Status: phase 3 shipped in 0.4.0 (2026-12-28): the CLI target, the MCP server, the docs site, code samples,
+`stainlex mcp`, the imports, Postman and the monitor.** Still open: the security review of the MCP server's `execute` tool
+(F31). Phase 4, the Studio (F43) and the language server (F44), is next. Phase 2 closed with D127 (2026-12-09).
 Phase 1 closed with D96 (2026-11-10). Decisions D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md),
 its [phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
 [phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). Phase 2's are in the

@@ -141,7 +141,7 @@ header("6. FRONT-MATTER")
 nofm = [rel(p) for p in md
         if "/raw/" not in rel(p) and "_exports" not in rel(p)
         and not read(p).startswith("---")
-        and rel(p) not in ("README.md", "CLAUDE.md", "SECURITY.md")]
+        and rel(p) not in ("README.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md")]
 print("  pages without front-matter: %s" % (nofm or "none"))
 failures += len(nofm)
 for f in spec:
