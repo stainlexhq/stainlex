@@ -95,6 +95,18 @@ describe('the written authentication (M5a task 414)', () => {
       expect(readFile(files, 'src/acme/resources/records.py')).not.toContain('security=');
     });
 
+    it('asks only whether an optional credential is set, since a required one always is', async () => {
+      const options = auth.client.options.map((option) =>
+        option.name === 'api_key' ? { ...option, isRequired: true } : option,
+      );
+      const model = { ...auth, client: { ...auth.client, options } };
+      const client = readFile(await writeSdk(model), 'src/acme/_client.py');
+
+      expect(client).not.toContain('self.api_key is not None');
+      expect(client).toContain('            return True');
+      expect(client).toContain('            return self.bearer_token is not None');
+    });
+
     it('writes no client-wide _validate_headers, which would refuse a call that needs none', async () => {
       const client = readFile(await writeSdk(auth), 'src/acme/_client.py');
 

@@ -152,14 +152,23 @@ export class InitYamlEmitterService {
     return { client_settings: { opts: auth.clientOptions } };
   }
 
-  /** One target per shipped writer with its newest verified edition; only TypeScript needs a package name. */
+  /** Each enabled target with its newest verified edition, if it has one; only TypeScript needs a package name. */
   private buildTargets(input: IInitEmitInput): IInitConfig['targets'] {
     const packageName = toPropertySnakeName(input.organizationName).replaceAll('_', '-');
+    const editions = new Map(
+      input.auth.editions.byTarget.map(({ target, edition }) => [target, edition]),
+    );
     return Object.fromEntries(
-      input.auth.editions.byTarget.map(({ target, edition }) => [
-        target,
-        target === typescriptTarget ? { package_name: packageName, edition } : { edition },
-      ]),
+      input.auth.targets.map((target) => {
+        const edition = editions.get(target);
+        return [
+          target,
+          {
+            ...(target === typescriptTarget ? { package_name: packageName } : {}),
+            ...(edition === undefined ? {} : { edition }),
+          },
+        ];
+      }),
     );
   }
 

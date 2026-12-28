@@ -11,7 +11,9 @@ name: Back-merge
 # A PR opened with the built-in GITHUB_TOKEN starts no workflow, so the PR would never get the required `CI` check.
 # `workflow_dispatch` is the one trigger that token may fire (D141), so this workflow dispatches `ci.yml` on `main`
 # itself, the same pattern as `release-please.yml`: the PR's head commit is the tip of `main`, so it then carries the
-# check run. The dispatch also runs when a PR is already open, because the push has moved its head to a new commit.
+# check run. A PR that is already open gets no
+# dispatch: the push that moved its head was a person's merge, which starts `CI` on the PR by itself. A dispatch beside it
+# would cancel that run, and a cancelled check blocks the merge.
 on:
   push:
     branches: [main]
@@ -48,5 +50,5 @@ jobs:
             gh pr create --repo "${GITHUB_REPOSITORY}" --head main --base develop \
               --title "chore: merge main back into develop" \
               --body "main has ${ahead_by} commit(s) develop lacks, usually the release version bump and CHANGELOG.md. Merge this PR with a merge commit so develop gets them. If it shows a conflict, resolve it on a branch off develop; main must never take develop's commits."
+            gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref main
           fi
-          gh workflow run ci.yml --repo "${GITHUB_REPOSITORY}" --ref main

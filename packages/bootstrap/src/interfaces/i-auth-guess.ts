@@ -15,4 +15,6 @@ export interface IAuthGuess {
   relativeEnvironments: ReadonlySet<string>;
   /** The newest top-level edition and the newest edition of each enabled target. */
   editions: IResolvedEditions;
+  /** Every enabled target, those without an edition included, in the order they print. */
+  targets: readonly string[];
 }
