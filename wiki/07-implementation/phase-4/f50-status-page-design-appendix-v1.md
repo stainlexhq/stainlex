@@ -1,0 +1,307 @@
+---
+title: F50 status page design appendix (v1) — tables, configuration, commands, routes, files, documents, the monitor feed
+version: 1
+status: draft 2026-12-28, awaiting review
+---
+
+# F50 status page design appendix
+
+The canonical shapes of the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)), the self-hosted
+replacement for Atlassian Statuspage in stainlex, an open-source SDK generator with an API monitor. The design ([part
+1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.md)) says why; this page and [appendix
+2](f50-status-page-design-appendix-2-v1.md) (§H codes, §I states, §J releases, §K sources, §L names) say what, once. A
+later task may correct a shape only here.
+
+## A. Tables
+
+One schema for SQLite and D1. Times are whole milliseconds since 1970, UTC. Ids are 12 characters, lower-case letters
+and digits, as Statuspage's, so imported ids fit. Columns ending in `Json` hold JSON. The statements below were run on
+`node:sqlite` (SQLite 3.53.4) on 2026-12-28; on D1 they are UNCONFIRMED until the spike before release R2.
+
+```sql
+CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL);
+CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL);  -- publish, feed, time, mail
+
+CREATE TABLE page (
+  id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
+);
+CREATE TABLE publication (
+  pageId TEXT PRIMARY KEY REFERENCES page(id), publisherId TEXT NOT NULL, publishedRevision INTEGER NOT NULL,
+  publishedAt INTEGER, passStartedAt INTEGER, failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER
+);
+
+-- Every write starts with one row here (design §4.2). It is the audit log.
+CREATE TABLE change (
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, guard INTEGER NOT NULL, at INTEGER NOT NULL,
+  actorKind TEXT NOT NULL CHECK (actorKind IN ('member','token','monitor','clock','emergency','import','host','subscriber')),
+  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL
+);
+CREATE INDEX changeByTime ON change (pageId, at);
+
+CREATE TABLE componentGroup (
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL
+);
+CREATE TABLE component (
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, groupId TEXT REFERENCES componentGroup(id), name TEXT NOT NULL,
+  description TEXT, position INTEGER NOT NULL, startDate TEXT, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL,
+  ownStatus TEXT NOT NULL DEFAULT 'operational',      -- set by hand; the shown status is the open span below
+  isUptimeShown INTEGER NOT NULL DEFAULT 1, isShownOnlyWhenDegraded INTEGER NOT NULL DEFAULT 0,
+  isAutomatic INTEGER NOT NULL DEFAULT 0, isAutomaticTold INTEGER NOT NULL DEFAULT 0,
+  confirmMs INTEGER NOT NULL DEFAULT 120000, clearMs INTEGER NOT NULL DEFAULT 300000, archivedAt INTEGER
+);
+CREATE TABLE componentCheck (
+  componentId TEXT NOT NULL REFERENCES component(id), checkName TEXT NOT NULL, fixedStatus TEXT,
+  PRIMARY KEY (componentId, checkName)
+);
+CREATE TABLE componentStatusSpan (
+  id TEXT PRIMARY KEY, componentId TEXT NOT NULL REFERENCES component(id), status TEXT NOT NULL,
+  startedAt INTEGER NOT NULL, endedAt INTEGER, changeId TEXT NOT NULL REFERENCES change(id)
+);
+CREATE UNIQUE INDEX openSpan ON componentStatusSpan (componentId) WHERE endedAt IS NULL;
+CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
+CREATE TABLE componentDay (              -- an imported or corrected day; it wins over the spans of that day
+  componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
+  partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL, PRIMARY KEY (componentId, day)
+);
+
+CREATE TABLE incident (                  -- incidents and planned downtime, as in Statuspage
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('incident','maintenance')),
+  state TEXT NOT NULL, name TEXT NOT NULL, impact TEXT NOT NULL, impactOverride TEXT,
+  origin TEXT NOT NULL CHECK (origin IN ('person','monitor','alert','emergency','import')),
+  isAutomatic INTEGER NOT NULL DEFAULT 0, isBackfilled INTEGER NOT NULL DEFAULT 0,
+  startedAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, publishedAt INTEGER,
+  monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
+  stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
+  postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT, revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX incidentByState ON incident (pageId, kind, state);
+CREATE INDEX incidentByStart ON incident (pageId, startedAt);
+CREATE TABLE incidentComponent (         -- the status an open incident claims for a component (design §4.3)
+  incidentId TEXT NOT NULL REFERENCES incident(id), componentId TEXT NOT NULL REFERENCES component(id),
+  status TEXT NOT NULL, PRIMARY KEY (incidentId, componentId)
+);
+CREATE TABLE incidentUpdate (
+  id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id), state TEXT NOT NULL, body TEXT NOT NULL,
+  displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
+  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus }]
+);
+CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
+CREATE TABLE template (
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, folder TEXT, name TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+  body TEXT NOT NULL, state TEXT NOT NULL, componentIdsJson TEXT NOT NULL, isTold INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
+  componentId TEXT PRIMARY KEY REFERENCES component(id), state TEXT NOT NULL, failingSince INTEGER, passingSince INTEGER,
+  lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id), automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE feedSource (location TEXT PRIMARY KEY, writtenAt INTEGER, readAt INTEGER, isQuietTold INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE emergencyEntry (id TEXT PRIMARY KEY, takenInAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0);
+
+CREATE TABLE member (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','reader')),
+  createdAt INTEGER NOT NULL, lastSignInAt INTEGER, disabledAt INTEGER
+);
+CREATE UNIQUE INDEX memberByEmail ON member (email) WHERE email IS NOT NULL;
+CREATE TABLE memberIdentity (            -- issuer and subject; never an email address
+  issuer TEXT NOT NULL, subject TEXT NOT NULL, memberId TEXT NOT NULL REFERENCES member(id), PRIMARY KEY (issuer, subject)
+);
+CREATE TABLE session (
+  tokenHash TEXT PRIMARY KEY, memberId TEXT NOT NULL REFERENCES member(id), method TEXT NOT NULL, createdAt INTEGER NOT NULL,
+  freshAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, formToken TEXT NOT NULL
+);
+CREATE TABLE signInAttempt (             -- one row per started sign-in: provider state, or an email or host link
+  tokenHash TEXT PRIMARY KEY, method TEXT NOT NULL, memberId TEXT, browserHash TEXT, codeVerifier TEXT, nonce TEXT,
+  returnTo TEXT, expiresAt INTEGER NOT NULL, usedAt INTEGER
+);
+CREATE TABLE apiToken (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, tokenHash TEXT NOT NULL UNIQUE, scope TEXT NOT NULL CHECK (scope IN ('read','write','admin')),
+  createdBy TEXT NOT NULL, createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, lastUsedAt INTEGER, revokedAt INTEGER
+);
+
+CREATE TABLE subscriber (
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, channel TEXT NOT NULL, address TEXT NOT NULL, addressHash TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('unconfirmed','active','quarantined','held')), isWholePage INTEGER NOT NULL,
+  linkToken TEXT NOT NULL UNIQUE,        -- the random part of the leave and manage links
+  createdAt INTEGER NOT NULL, confirmedAt INTEGER, consentJson TEXT NOT NULL, quarantinedAt INTEGER
+);
+CREATE UNIQUE INDEX subscriberByAddress ON subscriber (pageId, channel, addressHash);
+CREATE TABLE subscriberComponent (
+  subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE, componentId TEXT NOT NULL REFERENCES component(id),
+  PRIMARY KEY (subscriberId, componentId)
+);
+CREATE TABLE suppression (addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE notice (                    -- one event to tell people about; updateId is the step's name for a reminder
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, incidentId TEXT NOT NULL REFERENCES incident(id), kind TEXT NOT NULL,
+  updateId TEXT NOT NULL, createdAt INTEGER NOT NULL, fannedOutAt INTEGER, finishedAt INTEGER, countsJson TEXT,
+  UNIQUE (incidentId, kind, updateId)
+);
+CREATE TABLE delivery (                  -- one person, one notice
+  noticeId TEXT NOT NULL REFERENCES notice(id), subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE,
+  state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, dueAt INTEGER NOT NULL, leaseUntil INTEGER, reason TEXT,
+  PRIMARY KEY (noticeId, subscriberId)
+);
+CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending');
+CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL);
+
+CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
+  importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,
+  readAt INTEGER NOT NULL, PRIMARY KEY (importId, kind, externalId)
+);
+CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL);
+```
+
+`held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
+Statuspage's: an incident's name has 255 characters, an update 25,000.
+
+## B. `status.yml`
+
+Only what belongs to the host. A JSON schema validates it (`stainlex status schema`). Unknown keys are errors (P1). A
+secret is only ever `{{env.NAME}}`; a literal one is `Status/LiteralSecret`. The CLI's `--without-admin` reads the same
+file.
+
+```yaml
+publicUrl: https://status.example.com            # where readers go
+adminUrl: https://status-admin.example.net       # another host, better another domain
+subscriberUrl: https://status-mail.example.net   # optional; without it there is no email sign-up
+publishTo: s3://acme-status                      # s3:// | gs:// | ./folder ; region and endpoint as the monitor's
+backupTo: s3://acme-private/status               # optional, and missed on Home while it is empty
+monitorHistory: s3://acme-monitor/history        # optional, repeatable list; the monitor's --history
+heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"     # optional
+trustedProxies: 1                                # default 0
+signIn:                                          # any mix; at least the host command always works
+  google: { domain: example.com, clientId: "…", clientSecret: "{{env.GOOGLE_CLIENT_SECRET}}" }
+  github: { organisation: acme, team: on-call, clientId: "…", clientSecret: "{{env.GITHUB_CLIENT_SECRET}}", newMembers: editor }
+  microsoft: { tenantId: "…", clientId: "…", clientSecret: "{{env.MICROSOFT_CLIENT_SECRET}}" }
+  oidc: { name: Okta, issuer: https://acme.okta.com, clientId: "…", clientSecret: "{{env.OKTA_CLIENT_SECRET}}" }
+  emailLink: true
+email: { smtpUrl: "{{env.SMTP_URL}}", from: "Acme status <…>", replyTo: "…",
+         perSecond: 10, perDay: 50000 }
+teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["…"] }
+```
+
+Defaults: `email.perSecond` 10; `newMembers` `reader`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
+database is `/state/status.sqlite` (`--state`). The smallest file that runs has `publicUrl`, `adminUrl` and `publishTo`.
+
+## C. Commands
+
+All take `--format pretty|json` and `--config <status.yml>`. Those marked **A** talk to the admin (`--admin <url>` or
+`adminUrl`, key in `STAINLEX_STATUS_TOKEN`). **S** also work with `--without-admin`, and then take `--drill`. **H** run
+on the host, on the database file. Exit codes are the CLI's own: 0, 1 for a failed operation, 2 for wrong use.
+
+| Command | | Does |
+|---|---|---|
+| `status init` | | Writes `status.yml`, a compose file, `.env.example` and a monitor check for the page. Asks nothing; flags fill it |
+| `status serve` | H | The admin: both ports and the four loops |
+| `status doctor` | H, A | Checks everything of design §16.1 and says what to do. Exit 1 on an Error |
+| `status sign-in-link --email <address> [--role]` | H | Prints a one-time link (design §9.5) |
+| `status downtime add <title> --component … --start … --for …` | A S | Schedules downtime. `--message`, `--template`, `--tell none`, `--start now` |
+| `status downtime change\|finish\|cancel <id>` | A S | `change` takes `--start`, `--for`, `--extend 30m` |
+| `status incident open <title> --component name=status --message …` | A S | `--state`, `--template`, `--tell none`, `--started-at`, `--backfill` |
+| `status incident update\|resolve <id> --message …` | A S | An update, or the last one |
+| `status incident list\|show`, `status draft list\|publish\|dismiss` | A | Reads, and acts on drafts |
+| `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
+| `status subscribers export\|delete` | A | Needs an `admin` key |
+| `status import statuspage --page <id> [--dry-run]` | A | Key in `STATUSPAGE_API_KEY`. `--csv <file>` for subscribers from a file |
+| `status publish [--to <store>]` | H S | A full publish, to another store if asked |
+| `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
+| `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
+| `status export` | H, A | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
+| `status schema` | | Prints the JSON schema of `status.yml` |
+
+## D. Routes
+
+**Admin screens** (port 8080, HTML). Role is the least one that may open it; a form posts to its own address.
+
+| # | Screen | Address | Role |
+|---|---|---|---|
+| 1 | Home | `/` | reader |
+| 2 | Report a problem | `/incidents/new` | editor |
+| 3 | Incidents, one incident | `/incidents`, `/incidents/<id>` | reader; editor to post |
+| 4 | A draft | `/drafts/<id>` | reader; editor to publish |
+| 5 | Add downtime | `/downtime/new` | editor |
+| 6 | Planned downtime, one downtime | `/downtime`, `/downtime/<id>` | reader; editor to post |
+| 7 | Components | `/components`, `/components/<id>` | reader; editor to post |
+| 8 | Uptime corrections | `/components/<id>/uptime` | editor |
+| 9 | Templates | `/templates` | reader; editor to post |
+| 10 | Subscribers and the queue | `/subscribers` | owner |
+| 11 | People | `/people` | owner |
+| 12 | Keys | `/keys` | owner |
+| 13 | Look and settings, with preview | `/settings` | owner |
+| 14 | Import | `/import` | owner |
+| 15 | Change log | `/log` | reader |
+
+Also `/sign-in`, `/sign-in/<method>`, `/sign-in/<method>/return`, `/sign-in/link/<token>`, `/sign-out`, `/healthz`.
+
+**Subscriber port** (8081): `POST /subscribe`, `GET|POST /confirm/<token>`, `GET|POST /leave/<token>`, `POST /manage`,
+`GET|POST /manage/<token>`, `GET /healthz`. A GET never changes anything.
+
+**API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
+and answers have Statuspage's names; `+` marks what it lacks.
+
+| Resource | Core | Scope |
+|---|---|---|
+| Page | `GET, PATCH P` | read; admin |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`, `GET …/{id}/uptime`; the same under `P/component-groups` | read, write |
+| Incidents, maintenance | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write |
+| Past updates | `PATCH P/incidents/{id}/incident_updates/{id}` | write |
+| Postmortem | `GET, PUT, DELETE P/incidents/{id}/postmortem`, `PUT …/publish`, `PUT …/revert` | read, write |
+| + Drafts | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST …/dismiss` | read, write |
+| + Downtime | `POST P/incidents/{id}/cancel`, `POST …/extend`, `POST P/incidents/preview` | write |
+| Templates | `GET, POST P/incident_templates`, + `PATCH, DELETE …/{id}` | read, write |
+| Subscribers | list, get, create, change, `unsubscribe`, `reactivate`, `resend_confirmation`, `count`, `histogram_by_state` | admin |
+| + Imports, export, log | `POST P/imports`, `GET P/imports/{id}`, `POST …/{id}/apply`, `GET P/export`, `GET P/changes` | admin; log: read |
+
+Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
+many calls answers 429 with `Retry-After`. Later: `metrics`, `alerts` (R3), `page_access_*` (R5).
+
+## E. Public files
+
+`Cache-Control: public, max-age=30, stale-if-error=86400`, but `assets/` for a year. HTML files have no ending on object
+stores; a folder target writes `<name>/index.html`.
+
+| Key | Holds |
+|---|---|
+| `index.html`, `404.html` | The front page; not found |
+| `incidents/<id>` | One incident or downtime, with its postmortem |
+| `history`, `history/<yyyy-mm>`, `uptime` | Latest three months; one month; uptime by month |
+| `history.rss`, `history.atom`, `maintenance.ics` | 25 newest events; upcoming and last 90 days of downtime |
+| `api/v2/summary.json`, `status.json`, `components.json` | As Statuspage |
+| `api/v2/incidents.json`, `incidents/unresolved.json`, `incidents/<id>.json` | As Statuspage |
+| `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
+| `embed.js`, `badge.svg` | For the team's own site |
+| `assets/<hash>.<ext>` | Style, script, logo, favicon |
+| `live.json`, `publish.json`, `site.json`, `emergency/<id>.json` | §F |
+
+## F. Documents
+
+```text
+live.json       { revision, checkedAt }
+publish.json    { schemaVersion, publisherId, revision, writtenAt, generator: "<stainlex version>",
+                  files: { "<key>": { sha256, entityTag } } }                     written only if its entity tag has not changed
+site.json       { schemaVersion, revision, page, groups[], components[] (with 90 days of spans and days),
+                  events[] (open, planned, last 90 days, and at least the 50 newest, each with its updates) }
+emergency/<id>  { schemaVersion, id, at, generator, action: openIncident | addUpdate | resolve | addDowntime |
+                  changeDowntime | cancelDowntime | setComponent, body: <the API's own body for that action> }
+```
+
+## G. The monitor (M22)
+
+| Gap today (survey) | Change to F48 |
+|---|---|
+| The start of an outage is lost on recovery | An outage log: check, location, start, end, failed runs, whether only slow |
+| Each channel works out "failed" for itself | One `failed` transition, computed once |
+| Nothing is stored until the last check ends; a run cut at 300 s stores nothing | Results are written every 15 s; a run has a deadline, and checks not reached are stored as "not run" |
+| 4 checks at a time | `--concurrency`, default 16: 100 hanging checks take 3.5 minutes, not 12.5 |
+| One setting keeps raw records and daily figures; the summary rewritten each minute is 4.4 MB | Daily files of their own, kept 400 days: passed, failed, skipped, missing. The summary loses its days |
+| `--dashboard s3://` writes a local folder; excerpts are always on for Lambda and Workers | Fixed |
+| Escaping, bars and theme are not exported | Exported |
+
+```text
+history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
+  checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs } },
+  outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
+history/days/<location>/<yyyy-mm-dd>.json   { checks: { "<name>": { passed, failed, skipped, missed } } }
+```

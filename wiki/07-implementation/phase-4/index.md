@@ -1,0 +1,22 @@
+---
+title: Phase 4 pages
+---
+
+# Phase 4 pages
+
+This folder holds the designs for phase 4 of **stainlex**, the open-source SDK generator with the full functionality of
+Stainless and native `stainless.yml` migration. Phase 4 is the Studio ([F43](../../02-spec/f43-studio.md)), the language
+server ([F44](../../02-spec/f44-language-server.md)) and the status page ([F50](../../02-spec/f50-status-page.md)). Only
+the status page has pages here so far. It has no task list yet; that follows the review of the design.
+
+| Page | What it covers |
+|---|---|
+| [Status page code survey v1](status-page-code-survey-v1.md) | What today's monitor gives a status page and what is missing: run history, uptime, alert channels, runners, package rules, free numbers. Facts only. |
+| [F50 design v1, part 1](f50-status-page-design-v1.md) | The design in one minute, the architecture, what breaks at 3 a.m., packages, the store, publishing, writing without the admin, the monitor link, incidents, the downtime flow. |
+| [F50 design v1, part 2](f50-status-page-design-2-v1.md) | Repeating downtime and uptime, sign-in, subscribers and the queue, the public page, CLI and API, import, later releases, security, operation, privacy, load, tests, Cloudflare, risks. |
+| [F50 design appendix v1](f50-status-page-design-appendix-v1.md) | The shapes: SQL tables, `status.yml`, commands, routes, public files, documents, the changes to the monitor (M22). |
+| [F50 design appendix 2 v1](f50-status-page-design-appendix-2-v1.md) | Diagnostic codes, state tables, releases and milestones, sources, what is not confirmed, names to confirm. |
+| [F50 coverage v1](f50-status-page-coverage-v1.md) | Every one of Statuspage's 174 features: which release covers it, how, and where ours does better. |
+
+The decisions are in [decision log, phase 4, F50](../../06-decisions/decision-log-phase-4-f50-v1.md), and the move from
+Atlassian in [from Atlassian Statuspage](../../04-migration/from-atlassian-statuspage-v1.md).
