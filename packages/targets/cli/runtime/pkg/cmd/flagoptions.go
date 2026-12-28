@@ -104,6 +104,9 @@ func flagOptions(
 		values.close()
 		return nil, err
 	}
+	for _, sentence := range requestflag.DescribeUndocumentedValues(cmd) {
+		fmt.Fprintln(os.Stderr, "Warning: "+sentence)
+	}
 	if cmd.Root().Bool("debug") {
 		logger := debugmiddleware.NewRequestLogger(credentials)
 		options = append(options, option.WithMiddleware(logger.Middleware()))

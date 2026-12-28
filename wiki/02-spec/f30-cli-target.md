@@ -98,6 +98,10 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 - **Help (R82)** marks required flags, also a field its object requires, and lists the values of an enum. The man page
   and completion show the same, and completion offers the values. Help lists the first ten values and says how many more
   there are; completion offers all.
+- **A value outside an enum** is sent, because enums are open (F7), and one warning on stderr names the flag and the
+  values help lists. It looks at the values flags hold, lists and object fields included, and at piped path, query and
+  header parameters. A piped body does not pass through the flags, so its fields go without the check, but for the fields
+  of an object that has flags of its own.
 - **Deprecation (P1).** `(deprecated)`, or `(deprecated: <message>)` when the spec gives one, comes before the text of a
   flag, an object's field, a command and a resource's group, in help, the man page and completion. The message is the one
   for `cli`, else the default one.

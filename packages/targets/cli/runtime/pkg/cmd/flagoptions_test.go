@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -748,6 +749,59 @@ func TestPipedEmptyObjectIsTheWholeBody(t *testing.T) {
 	// Data that only names the path gives no body, so the body is still missing: an empty one could delete things.
 	missing := testCall{flags: flags(), args: id[:1], kind: ApplicationJSON, piped: `{"session_id": "s1"}`}.fail(t)
 	assert.Contains(t, missing, `Required flag "body" not set`)
+}
+
+func TestAValueTheAPIDoesNotDocumentIsSentWithAWarning(t *testing.T) {
+	states := []string{"open", "paid"}
+	flags := func() []cli.Flag {
+		return requestflag.WithInnerFlags(cli.Command{Flags: []cli.Flag{
+			&requestflag.Flag[string]{Name: "kind", PathParam: "kind", AllowedValues: states},
+			&requestflag.Flag[[]string]{Name: "status", QueryPath: "status", AllowedValues: states},
+			&requestflag.Flag[*string]{Name: "mode", BodyPath: "mode", AllowedValues: states},
+			&requestflag.Flag[requestflag.NumberValue]{Name: "rate", BodyPath: "rate", AllowedValues: []string{"1", "2.5"}},
+			&requestflag.Flag[string]{Name: "type", BodyPath: "type", AllowedValues: []string{"order"}, Const: true, Default: "order"},
+			&requestflag.Flag[map[string]any]{Name: "owner", BodyPath: "owner"},
+			&requestflag.Flag[[]map[string]any]{Name: "item", BodyPath: "items"},
+		}}, map[string][]requestflag.HasOuterFlag{
+			"owner": {&requestflag.InnerFlag[string]{
+				Name: "owner.state", InnerField: "state", DataAliases: []string{"condition"}, AllowedValues: states,
+			}},
+			"item": {&requestflag.InnerFlag[[]string]{Name: "item.states", InnerField: "states", AllowedValues: states}},
+		}).Flags
+	}
+	file := writeFile(t, "mode.txt", "open")
+	const one, each = " (one of: open, paid). It is sent as it is.\n", " (each one of: open, paid). It is sent as it is.\n"
+	const warning = "Warning: %s got a value the API does not document: "
+	for name, test := range map[string]struct {
+		args  []string
+		piped string
+		flag  string // the flag the warning names; empty for no warning
+		rest  string // what follows in the warning
+	}{
+		"documented values":           {args: []string{"--kind", "open", "--status", "open", "--status", "paid", "--mode", "paid", "--owner.state", "open"}},
+		"no value":                    {args: []string{"--mode", "null"}},
+		"a number written otherwise":  {args: []string{"--rate", "1.0"}},
+		"a file that holds the value": {args: []string{"--mode", "@" + file}},
+		"a path parameter":            {args: []string{"--kind", "opne"}, flag: "--kind", rest: `"opne"` + one},
+		"elements of a list":          {args: []string{"--status", "a", "--status", "open", "--status", "b\x1b", "--status", "a"}, flag: "--status", rest: `"a", "b\x1b"` + each},
+		"a nullable value":            {args: []string{"--mode", "opne"}, flag: "--mode", rest: `"opne"` + one},
+		"a number":                    {args: []string{"--rate", "3"}, flag: "--rate", rest: `"3" (one of: 1, 2.5). It is sent as it is.` + "\n"},
+		"a constant that is replaced": {args: []string{"--type", "x"}, flag: "--type", rest: `"x" (one of: order). It is sent as it is.` + "\n"},
+		"a field of an object":        {args: []string{"--owner.state", "opne"}, flag: "--owner.state", rest: `"opne"` + one},
+		"a field under its alias":     {args: []string{"--owner", "{condition: opne}"}, flag: "--owner.state", rest: `"opne"` + one},
+		"a list in a list of objects": {args: []string{"--item.states", "open", "--item", "{states: [x]}"}, flag: "--item.states", rest: `"x"` + each},
+		"a piped query parameter":     {piped: "status: [open, opne]", flag: "--status", rest: `"opne"` + each},
+	} {
+		t.Run(name, func(t *testing.T) {
+			call := testCall{flags: flags(), kind: ApplicationJSON, args: append([]string{"create"}, test.args...), piped: test.piped}
+			written := captureStderr(t, func() { call.send(t) })
+			if test.flag == "" {
+				assert.Empty(t, written)
+				return
+			}
+			assert.Equal(t, fmt.Sprintf(warning, test.flag)+test.rest, written)
+		})
+	}
 }
 
 // playPipedCommand runs a command that needs --q, with the standard input of this program, and sends its request.

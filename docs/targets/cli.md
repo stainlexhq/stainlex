@@ -150,6 +150,7 @@ The examples from here on are for a bigger Bookshop API, whose books have tags, 
 - A resource inside another one is joined to it with a colon: `bookshop books:covers create`.
 - The first parameter in the path can be written without its flag: `bookshop books retrieve b1` is `bookshop books retrieve --book-id b1`.
 - `--help` works after the program, a resource and a command. It marks the flags a command requires, and what the spec calls deprecated. It lists the values of a flag that takes only some, as `(one of: open, paid)`: the first ten, and how many more there are. Completion offers them all.
+- A value that is not in that list is sent all the same, because the API may have added it after you built the CLI. A warning on standard error names the flag and the values the spec lists. The fields of a piped body may go without this check.
 
 ### Lists and objects
 

@@ -285,6 +285,16 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(await complete('create', '--name')).toContain('--name\t(required) ');
     });
 
+    it('sends a value the spec does not list, with a warning', async () => {
+      const { exitCode, stderr } = await run('orders', 'list', '--status', 'opne');
+
+      expect(exitCode).toBe(0);
+      expect(stderr).toBe(
+        'Warning: --status got a value the API does not document: "opne" (each one of: open, paid). It is sent as it is.\n',
+      );
+      expect(received.at(-1)?.target).toContain('status=opne');
+    });
+
     it('exits 3 for an unknown command, also when a flag follows it', async () => {
       const cli = requireCli();
       for (const args of [
