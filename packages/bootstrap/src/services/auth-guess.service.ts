@@ -66,6 +66,7 @@ export class AuthGuessService {
       environments,
       relativeEnvironments: this.noteRelativeServers(servers, environments, input),
       editions: this.guessEditions(input.targets),
+      targets: input.targets,
     };
   }
 

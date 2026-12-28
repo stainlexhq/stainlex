@@ -61,6 +61,7 @@ function sharedResponse(): IOpenApiOperation {
 function emitFor(
   paths: Record<string, IOpenApiPathItem>,
   assistProviders: IAssistProvider[] = [],
+  targets: readonly string[] = ['typescript'],
 ): string {
   const document: IOpenApiDocument = { openapi: '3.1.0', info: { title: 'Acme Inc' }, paths };
   const resourceGuess = resourceGuessService.guess(document);
@@ -77,7 +78,7 @@ function emitFor(
       org: 'Acme Inc',
       collector: new DiagnosticCollector(diagnosticCatalogue),
       positions: noPositions,
-      targets: ['typescript'],
+      targets,
       isClientOptionNameFree: () => true,
     }),
     unspecifiedOperations: resourceGuess.unspecifiedOperations,
@@ -171,6 +172,15 @@ describe('InitYamlEmitterService', () => {
     ]);
     expect(text).toContain('    package_name: acme-inc\n');
     expect(text).toContain('# init: resource-from-path\n  cards:\n');
+  });
+
+  it('writes every target asked for, and the docs site, which has no edition, as an empty mapping', () => {
+    const text = emitFor({ '/cards': { get: listOperation() } }, [], ['typescript', 'docs']);
+
+    expect(parse(text).targets).toEqual({
+      typescript: { package_name: 'acme-inc', edition: 'typescript.2025-10-10' },
+      docs: {},
+    });
   });
 
   it('asks no assist provider unless one is registered, and takes comment lines only from one', () => {
