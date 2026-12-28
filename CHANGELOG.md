@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.4.0](https://github.com/stainlexhq/stainlex/compare/v0.3.1...v0.4.0) (2026-12-28)
+
+From one OpenAPI spec, stainlex now writes an MCP server, a command-line tool and a docs site, beside your SDKs.
+
+### ⚠️ Coming from 0.3: one command
+
+Only `stainlex.yml` is found by itself now. In the folder of your `stainless.yml`, on a clean git checkout:
+
+```sh
+npx @stainlex/cli@0.4.0 init
+```
+
+It renames the files and prints how to undo it. Your SDKs stay the same, apart from `config_hash` in `.stats.yml`. Everything
+else that changes, CI included: [Upgrade to stainlex 0.4](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/upgrade-to-0.4.md).
+
+### ✨ New
+
+- 🤖 **An MCP server for your API,** so an AI assistant can look it up and call it. It runs with Node, as a Cloudflare Worker,
+  or from a Docker image. Set `mcp_server: true`, then `stainlex build`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/mcp-server.md)
+  - ⚠️ **Its `execute` tool, which runs code that the assistant writes, has not had its security review yet. We recommend that you turn it
+    off for now:** set `enable_code_tool: false`, or start the server with `--no-tools=code`.
+    [How](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/mcp-server.md#turn-off-the-code-tool)
+- ⌨️ **A CLI for your API:** `stainlex init --org Bookshop --target go --target cli`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/cli.md)
+- 📚 **A docs site** with your SDKs and HTTP on every page, which you own: `stainlex docs`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/guides/docs-site/index.md)
+- 🧩 **Code samples in your spec,** for Mintlify, ReadMe, Redocly, Bump.sh and GitBook: set `openapi.code_samples`.
+- 🛠️ **stainlex as tools for a coding agent:** `stainlex mcp`. Read-only and offline unless you allow more. [Reference](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/commands/mcp.md)
+- 📦 **Imports from Stainless, Fern, Speakeasy and Mintlify:** `stainlex migrate` shows what would change, `stainlex init` does it.
+- 🔎 **`stainlex explain`** explains a diagnostic code or a config key.
+
+### 🚧 Known limits
+
+- SDKs are written in TypeScript, Python and Go only.
+- The MCP server needs the TypeScript SDK, and the CLI needs the Go SDK.
+- The MCP Worker was tried, deployed, with Claude Code and not yet with other assistants. It does not speak the older SSE transport.
+- The CLI's release steps were tested on local repositories, not on GitHub.
+- The docs site does not show the commands of the CLI yet.
+- A build replaces its output folder, `node_modules` in it too. Lock files stay.
+
+More examples and all limits: [What's new in stainlex 0.4](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/whats-new-0.4.md).
+
+### Bug Fixes
+
+* **build:** `--integrate` works when the Windows temp folder has a short name such as `RUNNER~1` ([4f7d58b](https://github.com/stainlexhq/stainlex/commit/4f7d58bc941c16dfe045a689639de25a67842f48))
+* **adopt:** finds a file when its folder is a link or a Windows short name ([662a789](https://github.com/stainlexhq/stainlex/commit/662a789aa38d741ee15131e297d318a62bb2fcca))
+
 ## [0.3.1](https://github.com/stainlexhq/stainlex/compare/v0.3.0...v0.3.1) (2026-12-26)
 
 
