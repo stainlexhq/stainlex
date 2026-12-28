@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/stainlexhq/stainlex/compare/v0.4.0...v0.4.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **security:** settle the CodeQL alerts of 0.4.0 in the code ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+
 ## [0.4.0](https://github.com/stainlexhq/stainlex/compare/v0.3.1...v0.4.0) (2026-12-28)
 
 From one OpenAPI spec, stainlex now writes an MCP server, a command-line tool and a docs site, beside your SDKs.
