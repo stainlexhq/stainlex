@@ -90,6 +90,30 @@ const accountsSpec = [
   '',
 ].join('\n');
 
+/** A spec where `Order`, which two resources use, has an `Item`, which a third resource retrieves. */
+const sharedOrderSpec = [
+  'openapi: 3.0.3',
+  'info: { title: Shop, version: 1.0.0 }',
+  'servers: [{ url: https://shop.example.com }]',
+  'paths:',
+  ...[
+    ['items', 'Item'],
+    ['orders', 'Order'],
+    ['drafts', 'Order'],
+  ].flatMap(([path, model]) => [
+    `  /${path}/{id}:`,
+    '    get:',
+    '      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]',
+    '      responses:',
+    `        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/${model}' } } } }`,
+  ]),
+  'components:',
+  '  schemas:',
+  '    Item: { type: object, properties: { id: { type: string } } }',
+  "    Order: { type: object, properties: { item: { $ref: '#/components/schemas/Item' } } }",
+  '',
+].join('\n');
+
 /** An empty directory under the temporary root. */
 function createDirectory(name: string): string {
   const directory = join(temporaryRoot, name);
@@ -346,6 +370,13 @@ describe('F9 acceptance', () => {
     const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(text).not.toMatch(/(Pet|User|Order)2/);
     expect(text).toContain('      pet: "#/components/schemas/Pet"\n');
+  });
+
+  it('writes a config without errors when a shared model uses a model of a resource', async () => {
+    const outcome = await runInit(createInlineDirectory('shared-order', sharedOrderSpec));
+
+    expect(countErrors(outcome)).toBe(0);
+    expect(outcome.isFailing).toBe(false);
   });
 });
 
