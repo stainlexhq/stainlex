@@ -1,6 +1,15 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -8,11 +17,17 @@ import { fileURLToPath } from 'node:url';
 
 import { EnvService } from '@stainlex/core';
 
+import type { IMcpStdioSession } from '../../../../test/support/interfaces/i-mcp-stdio-session.js';
+import { createMcpStdioSession } from '../../../../test/support/mcp-stdio-session.mjs';
+
 /** Names the file the preloaded recorder appends to. */
 const logVariable = 'STAINLEX_SPEC_LOAD_LOG';
 
 /** How long a monitor may take from its start to its first history write. */
 const historyTimeoutMs = 60_000;
+
+/** How long one MCP request may take: a build on a machine other lanes load. */
+const mcpRequestTimeoutMs = 80_000;
 
 /** What the recorder writes when stainlex first reads a check file: a monitor's first work. */
 const firstWork = 'first work';
@@ -44,6 +59,13 @@ export interface ILoadedModules {
   readonly afterFirstWork: readonly string[];
 }
 
+/** A command that ran to its end. */
+export interface IFinishedRun extends ILoadedModules {
+  readonly exitCode: number | null;
+  /** What it wrote to stderr, so a wrong exit code explains itself. */
+  readonly stderr: string;
+}
+
 /**
  * A project to run a CLI bundle in: a config, a spec, and a check that needs the SDK model, against a local server that
  * also answers as the S3 store of the run history.
@@ -69,6 +91,15 @@ export class BundleProject {
   async open(): Promise<void> {
     await once(this.server.listen(0, '127.0.0.1'), 'listening');
     cpSync(cardsDirectory, this.directory, { recursive: true });
+    mkdirSync(join(this.directory, '.stainlex'));
+    writeFileSync(
+      join(this.directory, '.stainlex', 'workspace.json'),
+      JSON.stringify({
+        openapi_spec: '../openapi.yml',
+        stainless_config: '../stainlex.yml',
+        targets: { typescript: { output_path: '../sdk' } },
+      }),
+    );
     mkdirSync(join(this.directory, 'monitors'));
     writeFileSync(
       join(this.directory, 'monitors', 'cards.monitor.yml'),
@@ -95,11 +126,50 @@ export class BundleProject {
    * Runs a command to its end.
    *
    * @param args - the CLI's arguments.
-   * @returns what it loaded.
+   * @returns its exit code and what it loaded.
    */
-  async run(...args: string[]): Promise<ILoadedModules> {
-    await once(this.start(args), 'exit');
-    return this.readLoads();
+  async run(...args: string[]): Promise<IFinishedRun> {
+    const child = this.start(args);
+    let stderr = '';
+    child.stderr?.on('data', (chunk) => (stderr += String(chunk)));
+    await once(child, 'close');
+    return { ...this.readLoads(), exitCode: child.exitCode, stderr };
+  }
+
+  /**
+   * Starts `stainlex mcp`, that may write files, with a client connected over its stdin and stdout.
+   *
+   * @returns the session; the caller closes it.
+   */
+  startMcp(): Promise<IMcpStdioSession> {
+    return createMcpStdioSession({
+      command: process.execPath,
+      args: [this.bundle, 'mcp', '--allow', 'write', '--toolsets', 'all'],
+      cwd: this.directory,
+      env: {},
+      requestTimeoutMs: mcpRequestTimeoutMs,
+    });
+  }
+
+  /**
+   * Takes one chunk out of the bundle while an action runs, as an upgrade does, and puts it back.
+   *
+   * @param pattern - matches the chunk's name.
+   * @param action - what runs without it.
+   * @returns what the action returned.
+   */
+  async withoutChunk<TResult>(pattern: RegExp, action: () => Promise<TResult>): Promise<TResult> {
+    const directory = dirname(this.bundle);
+    const name = readdirSync(directory).find((file) => pattern.test(file));
+    if (name === undefined) {
+      throw new Error(`The bundle has no chunk ${String(pattern)}.`);
+    }
+    renameSync(join(directory, name), join(directory, `${name}.gone`));
+    try {
+      return await action();
+    } finally {
+      renameSync(join(directory, `${name}.gone`), join(directory, name));
+    }
   }
 
   /**
@@ -115,7 +185,7 @@ export class BundleProject {
     afterStart: () => Promise<unknown> = () => Promise.resolve(),
   ): Promise<ILoadedModules> {
     this.requests.length = 0;
-    rmSync(join(this.directory, '.stainlex'), { recursive: true, force: true });
+    rmSync(join(this.directory, '.stainlex', 'monitor-state.json'), { force: true });
     const child = this.start([...args, '--history', 's3://bucket/history']);
     const exited = once(child, 'exit');
     try {
@@ -145,7 +215,7 @@ export class BundleProject {
     writeFileSync(this.logPath, '');
     return spawn(process.execPath, ['--import', recorder, this.bundle, ...args], {
       cwd: this.directory,
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'pipe'],
       env: {
         ...new EnvService().resolveProcessEnvironment(),
         [logVariable]: this.logPath,

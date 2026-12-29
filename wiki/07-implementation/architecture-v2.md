@@ -144,7 +144,9 @@ There is no DI framework.
 - A command makes and loads only what it uses. `createStainlexCore` makes the config, spec, monitor and Postman modules
   on first use, and imports `generator.wiring.ts`, with every target writer, on the first call that builds. The monitor
   reads the SDK model through `model-inspector.wiring.ts`, which loads no writer. A process that stays up calls
-  `loadForLongRun` before its first work, so replacing the installed files under it breaks nothing.
+  `loadForLongRun` before its first work, so an upgrade under it breaks no later import. That holds for modules only:
+  the data files under `dist/tree/`, such as the monitor's script sandbox, are still read when they are needed. A
+  process that does import late, such as `mcp`, says that stainlex was replaced and must be restarted.
 - Tests call the same functions with fakes. This plays the role of Amethyst's Nest DI: one place decides
   what is wired to what.
 

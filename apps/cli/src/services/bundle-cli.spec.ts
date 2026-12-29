@@ -21,6 +21,9 @@ const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
  */
 const releaseDirectory = fileURLToPath(new URL('../../release/', import.meta.url));
 
+/** A Runscope export, whose scripts the import parses with the TypeScript compiler. */
+const runscopeTests = join(repositoryRoot, 'test/fixtures/runscope/checkout-bucket/tests.json');
+
 /**
  * Runs the bundle with Node.
  *
@@ -195,12 +198,59 @@ describe('bundle-cli', () => {
       { args: ['workspace', 'status'], loaded: [] },
       // The check reads the SDK model, and still no generator is loaded.
       { args: ['monitor', 'run'], loaded: [] },
+      {
+        args: ['monitor', 'import', 'runscope', runscopeTests, '--out', 'imported'],
+        loaded: ['typescript'],
+      },
       { args: ['lint'], loaded: ['generators', 'ruff', 'prettier', 'typescript'] },
     ])('$args loads $loaded', async ({ args, loaded }) => {
       const loads = await project.run(...args);
 
+      expect(loads.exitCode, loads.stderr).toBe(0);
       expect(loads.sources).toContain('src/main.ts');
       expect(listPartsLoaded(loads)).toEqual(loaded);
+    });
+
+    it('serves mcp from the bundle: lists the tools and lints', async () => {
+      const session = await project.startMcp();
+      try {
+        const tools = await session.listTools();
+        const lint = await session.callTool('lint', {});
+
+        expect(tools.map(({ name }) => name)).toEqual(expect.arrayContaining(['lint', 'build']));
+        expect(lint.isError, JSON.stringify(lint.content)).toBe(false);
+        expect(lint._meta).toMatchObject({ 'stainlex/exitCode': 0 });
+      } finally {
+        expect(await session.close()).toBe(0);
+      }
+    });
+
+    it('builds an SDK from the bundle, with a Prettier parser of its own chunk', async () => {
+      const build = await project.run('build', '--skip-tests');
+
+      expect(build.exitCode, build.stderr).toBe(0);
+      expect(build.sources.some((source) => source.includes('prettier/plugins/typescript'))).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      { chunk: /^generator\.wiring-/, tool: 'lint' },
+      { chunk: /^typescript-/, tool: 'build' },
+    ])('says that stainlex was replaced when $chunk is gone from under mcp', async (row) => {
+      const session = await project.startMcp();
+      try {
+        const result = await project.withoutChunk(row.chunk, () => session.callTool(row.tool, {}));
+
+        expect(result.isError).toBe(true);
+        expect(result.content).toContainEqual({
+          type: 'text',
+          text: 'error: stainlex was replaced while it was running. Restart it.\n',
+        });
+        expect(result._meta).toMatchObject({ 'stainlex/exitCode': 3 });
+      } finally {
+        await session.close();
+      }
     });
 
     it('loads nothing after monitor daemon has read its first check', async () => {
