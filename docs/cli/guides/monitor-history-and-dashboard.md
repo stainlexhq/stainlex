@@ -17,9 +17,11 @@ With a history set, each run writes three kinds of object, all redacted the way 
 
 | Object | Written | Holds |
 |---|---|---|
-| Run record | every run, create-only | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
+| Run record | every run; no other run can rewrite it | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
 | Failure detail | for each failed check, create-only | the check's full redacted result: every step, assertion and response excerpt, as `--format json` prints it. |
 | Summary | every run, replaced | one per location: per check the newest 50 results, per UTC day the run, failure and missed-run counts and a latency histogram, the last failure, and the newest 10 alert deliveries. |
+
+A run longer than 15 seconds writes all three every 15 seconds, as far as its checks have got, and each write replaces the one before it. So a run that dies keeps the checks it had finished, its record says `"isRunFinished": false`, and no check is counted twice. A run shorter than that writes once, at its end.
 
 The dashboard reads the summaries and, for each failed check, its newest failure details. It never lists every record, so a dashboard stays quick as the history grows.
 

@@ -1,8 +1,7 @@
 import { monitorThemeFonts } from '@stainlex/monitor';
-import { statusBaseStyle } from '@stainlex/status';
+import { brandIcon, statusBaseStyle } from '@stainlex/status';
 
 import { adminStyle } from '../constants/admin-style.constant.js';
-import { brandIcon } from '../constants/brand-mark.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';

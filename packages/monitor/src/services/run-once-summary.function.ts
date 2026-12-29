@@ -4,6 +4,7 @@ import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotificationStatus } from '../enums/monitor-notification-status.enum.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
+import { countNotRun } from './run-verdict.function.js';
 
 /**
  * Folds a run report into the totals a runner entry returns (F48, M16 appendix §A.4), shared by the AWS and
@@ -16,7 +17,7 @@ import type { IRunOnceSummary } from '../interfaces/i-run-once-summary.js';
  *   the report has one.
  */
 export function summariseRunOnce(report: IMonitorRunReport): IRunOnceSummary {
-  const notRun = report.checks.filter(({ status }) => status === MonitorCheckStatus.notRun).length;
+  const notRun = countNotRun(report);
   return {
     checks: report.checks.length,
     failed: report.checks.filter(({ status }) => status === MonitorCheckStatus.failed).length,

@@ -2,16 +2,20 @@ import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
 import { reportFileUnwritableCode } from '../constants/monitor-defaults.constant.js';
+import { sameObjectWriteGapMs } from '../constants/partial-run-write.constant.js';
 import {
   defaultFailureDetailKept,
   defaultHistoryKeepDays,
+  historyConflictCode,
   historyUnwritableCode,
 } from '../constants/run-history.constant.js';
+import { PartialWriteOutcome } from '../enums/partial-write-outcome.enum.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
+import type { IPartialRunScope } from '../interfaces/i-partial-run-scope.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
@@ -21,6 +25,8 @@ import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { MonitorDashboardService } from './monitor-dashboard.service.js';
+import { toMonitorStateText } from './monitor-state-text.function.js';
+import { replaceOwnedDocument } from './owned-document-write.function.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunReportService } from './run-report.service.js';
@@ -55,12 +61,13 @@ export class RunPersistenceService {
   private readonly dashboards: MonitorDashboardService;
 
   /**
-   * @param parts - the state store, the report store and the factory of the run history store.
+   * @param parts - the state store, the report store, the factory of the run history store, and the clock and timer that
+   *   keep two writes of one object apart.
    */
   constructor(
     private readonly parts: Pick<
       IMonitorModuleParts,
-      'stateStore' | 'reportStore' | 'createRunHistoryStore' | 'clock'
+      'stateStore' | 'reportStore' | 'createRunHistoryStore' | 'clock' | 'timer'
     >,
   ) {
     this.dashboards = new MonitorDashboardService(parts.createRunHistoryStore, parts.reportStore);
@@ -86,10 +93,11 @@ export class RunPersistenceService {
     scope: IRunCompletionScope,
   ): Promise<IMonitorRunReport> {
     const { statePath, reportPath } = scope.request;
+    await this.waitOutWriteLimit(scope.progress?.lastWriteEndedAt ?? null);
     const stateFailure = scope.isStateUnreadable
       ? null
       : this.toStateDiagnostic(
-          await this.parts.stateStore.write(statePath, nextState, scope.previousRevision),
+          await this.writeState(nextState, scope),
           statePath,
           scope.links.redactionSet,
         );
@@ -121,12 +129,84 @@ export class RunPersistenceService {
   }
 
   /**
+   * Writes the state and the history of a run whose checks still go (F50, appendix 2 §G): no HTML report, no dashboard
+   * and no prune, which wait for the run's end, and no diagnostic, as the write at the end raises what still fails.
+   *
+   * @param input - the redacted input over the checks that have ended.
+   * @param nextState - the state to keep, each change in it marked as not told.
+   * @param scope - the run's request, the state it read and its `progress`.
+   * @param signal - aborts when this write is given up: no further store call is made.
+   * @returns whether all is stored; `stopped` when another run wrote the state or the summary. A store that rejects
+   *   rejects here too.
+   */
+  async persistPartial(
+    input: IRunReportInput,
+    nextState: IMonitorState,
+    scope: IPartialRunScope,
+    signal: AbortSignal,
+  ): Promise<PartialWriteOutcome> {
+    const { stored, stopped } = PartialWriteOutcome;
+    try {
+      const state = scope.isStateUnreadable ? null : await this.writeState(nextState, scope);
+      if (state?.isConflict === true || signal.aborted) {
+        return stopped;
+      }
+      const report = this.reports.buildReport(input);
+      const warnings = await this.recordHistory(report, nextState, scope, signal);
+      const isStored = state?.isWritten !== false && warnings.length === 0;
+      return isStored ? stored : this.toUnstoredOutcome(warnings);
+    } finally {
+      scope.progress.lastWriteEndedAt = this.parts.clock.now();
+    }
+  }
+
+  /** Whether a run whose finished checks are not all stored may try again: not when another run wrote the summary. */
+  private toUnstoredOutcome(warnings: readonly IDiagnostic[]): PartialWriteOutcome {
+    return warnings.some(({ code }) => code === historyConflictCode)
+      ? PartialWriteOutcome.stopped
+      : PartialWriteOutcome.failed;
+  }
+
+  /** Replaces the state, over the revision the run read or wrote last. */
+  private writeState(
+    nextState: IMonitorState,
+    { request, previousRevision, progress }: IRunCompletionScope,
+  ): Promise<IMonitorStateWriteOutcome> {
+    const { stateStore } = this.parts;
+    return replaceOwnedDocument(
+      {
+        toText: toMonitorStateText,
+        write: (state: IMonitorState, revision) =>
+          stateStore.write(request.statePath, state, revision),
+        read: async () => {
+          const { state, revision } = await stateStore.read(request.statePath);
+          return { text: toMonitorStateText(state), revision };
+        },
+      },
+      nextState,
+      progress?.state ?? { revision: previousRevision, lastText: null },
+    );
+  }
+
+  /** Waits until {@link sameObjectWriteGapMs} have passed since the run's last partial write; not at all after none. */
+  private async waitOutWriteLimit(lastWriteEndedAt: Date | null): Promise<void> {
+    const sinceMs =
+      lastWriteEndedAt === null
+        ? sameObjectWriteGapMs
+        : this.parts.clock.now().getTime() - lastWriteEndedAt.getTime();
+    if (sinceMs < sameObjectWriteGapMs) {
+      await this.parts.timer.wait(sameObjectWriteGapMs - sinceMs, new AbortController().signal);
+    }
+  }
+
+  /**
    * Writes the run's history when the request names where it is kept (M17 design §4.5): the record, the failure details
    * and the location's summary, through the store `createRunHistoryStore` builds for it.
    *
    * @param report - the run's report, its state diagnostic included.
    * @param nextState - the state kept, whose `lastClaimSeq` the summary keeps for the other locations.
    * @param scope - the request's history value and location, the settings' `history.keepDays` and the run's secrets.
+   * @param partialSignal - set while the run's checks still go; aborts when that write is given up.
    * @returns the history's Warnings; none when the request names no history (no store is built) or the report has no
    *   run id, which `MonitorRunService` stamps on every run. A store that cannot be built is one
    *   `Monitor/HistoryUnwritable`: history never fails the run.
@@ -135,6 +215,7 @@ export class RunPersistenceService {
     report: IMonitorRunReport,
     nextState: IMonitorState,
     scope: IRunCompletionScope,
+    partialSignal?: AbortSignal,
   ): Promise<IDiagnostic[]> {
     const { history, location } = scope.request;
     const { runId } = report;
@@ -158,10 +239,10 @@ export class RunPersistenceService {
         ),
       ];
     }
-    return this.history.record(
-      this.mapToHistorySource(report, runId, location, nextState),
-      this.mapToHistoryScope(store, history, scope),
-    );
+    return this.history.record(this.mapToHistorySource(report, runId, location, nextState), {
+      ...this.mapToHistoryScope(store, history, scope),
+      partialSignal,
+    });
   }
 
   /** Where and how the run's history is written: the store, the settings' retention and the run's secrets. */
@@ -177,6 +258,7 @@ export class RunPersistenceService {
       failureDetailKept: scope.settings.history?.failureDetailKept ?? defaultFailureDetailKept,
       clock: this.parts.clock,
       redactionSet: scope.links.redactionSet,
+      ...(scope.progress === undefined ? {} : { progress: scope.progress.history }),
     };
   }
 

@@ -2,6 +2,7 @@ import type { IStatusModule } from './interfaces/i-status-module.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import { createStatusContentServices } from './status-content.module.js';
 import { createPublishPass } from './status-publish.module.js';
+import { createStatusPageServices } from './status-page.module.js';
 import { createStatusStore } from './status-store.module.js';
 
 /**
@@ -15,5 +16,6 @@ export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
     createStore: (database) => createStatusStore(database, parts),
     createContentServices: (store) => createStatusContentServices(store, parts),
     createPublishPass: (pass) => createPublishPass(pass, parts),
+    createPageServices: createStatusPageServices,
   };
 }

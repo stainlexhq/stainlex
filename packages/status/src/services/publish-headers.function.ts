@@ -23,6 +23,7 @@ const contentTypesByEnding = new Map([
   ['jpeg', 'image/jpeg'],
   ['webp', 'image/webp'],
   ['ico', 'image/x-icon'],
+  ['woff2', 'font/woff2'],
 ]);
 
 /**

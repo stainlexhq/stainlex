@@ -1,18 +1,19 @@
 /**
- * How bad an incident is (F50, SP-36), with Statuspage's own names as values: the database and `/api/v2` hold them.
+ * How bad an incident is, with Statuspage's own names as values (F50, SP-36): the database and `/api/v2` hold them.
  *
  * @remarks
- * Source: the live files of Statuspage's own page, in raw 15 §9.2, retrieved 2026-12-28.
+ * Source: https://support.atlassian.com/statuspage/docs/top-level-status-and-incident-impact-calculations/, in raw 15 §3.2,
+ * retrieved 2026-12-28. `IncidentImpactService` works it out.
  */
 export enum IncidentImpact {
-  /** Nothing is affected. */
+  /** No component is affected. */
   none = 'none',
-  /** A little is. */
+  /** Something is slow, or fails for some. */
   minor = 'minor',
-  /** Much is. */
+  /** Something fails. */
   major = 'major',
-  /** Everything is. */
+  /** Everything it affects fails. */
   critical = 'critical',
-  /** It is planned downtime. */
+  /** Planned work only. */
   maintenance = 'maintenance',
 }

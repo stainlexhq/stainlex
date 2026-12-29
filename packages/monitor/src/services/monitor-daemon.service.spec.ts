@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SpecPointerService } from '@stainlex/openapi';
 
+import { partialWriteIntervalMs } from '../constants/partial-run-write.constant.js';
 import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
 import type { IHeartbeatResult } from '../interfaces/i-heartbeat-result.js';
 import type { IMonitorDaemonRequest } from '../interfaces/i-monitor-daemon-request.js';
@@ -141,8 +142,10 @@ class HealthReadingTimer implements ITimer {
   ) {}
 
   async wait(durationMs: number, signal: AbortSignal): Promise<void> {
-    this.healthText = readFileSync(this.healthPath, 'utf8');
-    this.controller.abort();
+    if (durationMs !== partialWriteIntervalMs) {
+      this.healthText = readFileSync(this.healthPath, 'utf8');
+      this.controller.abort();
+    }
     await this.inner.wait(durationMs, signal);
   }
 }

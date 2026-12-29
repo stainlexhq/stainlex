@@ -12,4 +12,9 @@ export interface IMonitorStateWriteOutcome {
   problem: string | null;
   /** Whether the stored state changed since the run read it, so this run's state was not written over it. */
   isConflict: boolean;
+  /**
+   * The revision the write gave what is stored, which the run's next write goes over; absent when nothing was written
+   * and for a store without revisions.
+   */
+  revision?: string | null;
 }

@@ -1,0 +1,149 @@
+import type { IRandom } from '@stainlex/writer-kit';
+
+import { statusBadnessSql } from '../constants/component-statuses.constant.js';
+import type { IComponentClaim } from '../interfaces/i-component-claim.js';
+import type { IRecordStart } from '../interfaces/i-record-start.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusReader } from '../ports/status-reader.port.js';
+import { createStatusId } from './status-id.function.js';
+
+/** The components and moments of a JSON list `?1` of `IRecordStart`. */
+const partSql = `part (componentId, startMs) AS (
+  SELECT json_extract(value, '$.componentId'), json_extract(value, '$.startMs') FROM json_each(?1)
+)`;
+
+/**
+ * What each component of the list showed from its moment on, worked out from the claims: at each moment a claim starts or
+ * ends, the worst of those that hold. Where none does, there is no span: nobody knows what the component showed.
+ */
+const rebuiltSpansSql = `WITH ${partSql}, moment (componentId, at) AS (
+  SELECT componentId, startMs FROM part
+  UNION SELECT part.componentId, startedAt FROM part JOIN componentClaim USING (componentId) WHERE startedAt > startMs
+  UNION SELECT part.componentId, endedAt FROM part JOIN componentClaim USING (componentId) WHERE endedAt > startMs
+), shown (componentId, at, status) AS (
+  SELECT componentId, at, (
+    SELECT status FROM componentClaim
+    WHERE componentClaim.componentId = moment.componentId AND startedAt <= at AND (endedAt IS NULL OR endedAt > at)
+    ORDER BY ${statusBadnessSql} LIMIT 1
+  ) FROM moment
+), step (componentId, at, status, earlierStatus) AS (
+  SELECT componentId, at, status, LAG(status) OVER (PARTITION BY componentId ORDER BY at) FROM shown
+), span (componentId, status, startedAt, endedAt) AS (
+  SELECT componentId, status, at, LEAD(at) OVER (PARTITION BY componentId ORDER BY at)
+  FROM step WHERE status IS NOT earlierStatus
+)
+INSERT INTO componentStatusSpan (id, componentId, status, startedAt, endedAt)
+SELECT ?2 || '-' || componentId || '-' || startedAt, componentId, status, startedAt, endedAt
+FROM span WHERE status IS NOT NULL`;
+
+/**
+ * Changes what an incident claimed in the past, and with it what its components showed (F50, design part 2 §7 and §8.4).
+ *
+ * @remarks
+ * A past incident, a draft that is published with the time of its first failure, and a start or end that is corrected all
+ * count in uptime, as in Statuspage, whose uptime follows the components' states (raw 15 §2.3). The spans of the
+ * components are therefore worked out again from the claims, from the first moment that changes. They cannot be patched:
+ * a span holds only the worst status, and not what was claimed under it.
+ *
+ * A claim from before a component's record gives spans for its own time only. Between them and the record there is a gap,
+ * without information, which uptime draws grey.
+ */
+export class ComponentHistoryService {
+  /** @param random - for the spans' ids. */
+  constructor(private readonly random: IRandom) {}
+
+  /**
+   * Makes the statements that replace all an incident ever claimed; they come before those of `ComponentStatusService`.
+   *
+   * @param reader - the content write's reader.
+   * @param incidentId - the incident.
+   * @param componentIds - every component the incident was ever about.
+   * @param claims - what it claimed and claims, each component's in the order of time.
+   * @returns the statements; none when the claims are as they were.
+   */
+  async planClaims(
+    reader: IStatusReader,
+    incidentId: string,
+    componentIds: readonly string[],
+    claims: readonly IComponentClaim[],
+  ): Promise<IStatusStatement[]> {
+    const presentClaims = await reader.readAll<IComponentClaim>({
+      sql: `SELECT componentId, status, startedAt, endedAt FROM componentClaim
+  WHERE claimedBy = ?1 AND componentId IN (SELECT value FROM json_each(?2)) ORDER BY componentId, startedAt, rowid`,
+      values: [incidentId, JSON.stringify(componentIds)],
+    });
+    const changes = componentIds.flatMap((componentId) =>
+      findChange(componentId, presentClaims, claims),
+    );
+    if (changes.length === 0) return [];
+    const changedIds = new Set(changes.map(({ componentId }) => componentId));
+    const newClaims = claims.filter(({ componentId }) => changedIds.has(componentId));
+    return [
+      {
+        sql: `DELETE FROM componentClaim WHERE claimedBy = ?1 AND componentId IN (SELECT value FROM json_each(?2))`,
+        values: [incidentId, JSON.stringify([...changedIds])],
+      },
+      {
+        sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
+SELECT json_extract(value, '$.componentId'), ?1, json_extract(value, '$.status'), json_extract(value, '$.startedAt'),
+  json_extract(value, '$.endedAt') FROM json_each(?2)`,
+        values: [incidentId, JSON.stringify(newClaims)],
+      },
+      ...(await this.planSpans(reader, changes)),
+    ];
+  }
+
+  /**
+   * Makes the statements that work the spans out again from the claims, after those that changed the claims.
+   *
+   * @param reader - the content write's reader.
+   * @param changes - the components, each with the first moment at which its claims changed.
+   * @returns the statements.
+   */
+  async planSpans(
+    reader: IStatusReader,
+    changes: readonly IRecordStart[],
+  ): Promise<IStatusStatement[]> {
+    const startsJson = JSON.stringify(await readRecordStarts(reader, changes));
+    return [
+      {
+        sql: `WITH ${partSql}
+DELETE FROM componentStatusSpan WHERE EXISTS (
+  SELECT 1 FROM part WHERE part.componentId = componentStatusSpan.componentId AND startedAt >= startMs)`,
+        values: [startsJson],
+      },
+      { sql: rebuiltSpansSql, values: [startsJson, createStatusId(this.random)] },
+    ];
+  }
+}
+
+/** @returns the first moment at which the claims for a component may differ; nothing when they are the same. */
+function findChange(
+  componentId: string,
+  presentClaims: readonly IComponentClaim[],
+  newClaims: readonly IComponentClaim[],
+): IRecordStart[] {
+  const [present, next] = [presentClaims, newClaims].map((claims) =>
+    claims
+      .filter((claim) => claim.componentId === componentId)
+      .map(({ status, startedAt, endedAt }) => ({ status, startedAt, endedAt })),
+  );
+  if (present === undefined || next === undefined) return [];
+  if (JSON.stringify(present) === JSON.stringify(next)) return [];
+  const startMs = Math.min(...[...present, ...next].map(({ startedAt }) => startedAt));
+  return [{ componentId, startMs }];
+}
+
+/** @returns the changes, each moved back to the start of the last span before it, so that no span is cut in two. */
+function readRecordStarts(
+  reader: IStatusReader,
+  changes: readonly IRecordStart[],
+): Promise<IRecordStart[]> {
+  return reader.readAll<IRecordStart>({
+    sql: `WITH ${partSql}
+SELECT componentId, COALESCE((
+  SELECT MAX(startedAt) FROM componentStatusSpan
+  WHERE componentStatusSpan.componentId = part.componentId AND startedAt <= startMs), startMs) AS startMs FROM part`,
+    values: [JSON.stringify(changes)],
+  });
+}

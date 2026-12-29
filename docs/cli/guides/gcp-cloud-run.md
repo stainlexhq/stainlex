@@ -352,9 +352,9 @@ Content-Type: application/json
 
 ## Limits and cost of Cloud Run API monitoring
 
-- **One run a minute at most,** and one run must finish within 300 seconds. It stops its checks after 185 seconds and its alerts after 245. The checks it did not reach are `notRun`: no failure, no alert, and due again on the next run. The answer counts them as `notRun`. Keep `timeoutSeconds` at 300, because the run counts on it.
+- **One run a minute at most,** and one run must finish within 300 seconds. It stops its checks after 185 seconds and its alerts after 245. The checks it did not reach are `notRun`: no failure, no alert, and due again on the next run, which starts with the checks that have waited longest. The answer counts them as `notRun`. Keep `timeoutSeconds` at 300, because the run counts on it.
 - **Secrets are read when an instance starts.** After you add a secret version, deploy a new revision: run the script again.
-- **Cost, from the live deploy's list prices (approximate, 2026-12-15).** Cloud Scheduler's first 3 jobs per billing account are free; about 43,000 Cloud Run calls a month, most under a second, fit Cloud Run's free tier; Secret Manager, Cloud Storage (one state write and one report a minute) and Artifact Registry came to under about $1 a month together. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) lists the allowances with sources. Read Google Cloud's pricing pages before you rely on a figure.
+- **Cost, from the live deploy's list prices (approximate, 2026-12-15).** Cloud Scheduler's first 3 jobs per billing account are free; about 43,000 Cloud Run calls a month, most under a second, fit Cloud Run's free tier; Secret Manager, Cloud Storage (one state write and one report a minute, and one more state write for every 15 seconds a run lasts, or three with a history) and Artifact Registry came to under about $1 a month together. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) lists the allowances with sources. Read Google Cloud's pricing pages before you rely on a figure.
 - **Silence alerts nobody.** If the Scheduler job, the service or the billing account stops, nothing runs and nothing is sent. Add a daily heartbeat check, or an uptime check on the job from outside Google Cloud.
 
 ## Tear down

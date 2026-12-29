@@ -53,6 +53,7 @@ export {
   parseRunHistorySummaryText,
   toRunHistoryText,
 } from './services/run-history-text.function.js';
+export { createRunHistoryProgress } from './services/run-write-progress.function.js';
 export { RunHistoryService } from './services/run-history.service.js';
 export { RunHistorySummaryService } from './services/run-history-summary.service.js';
 export { FileRunHistoryStore } from './services/file.run-history-store.js';
