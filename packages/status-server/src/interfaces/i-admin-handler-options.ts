@@ -1,4 +1,9 @@
-import type { IPublishTarget, IStatusSignInConfig, IStatusStore } from '@stainlex/status';
+import type {
+  IPublishTarget,
+  IStatusSignInConfig,
+  IStatusStore,
+  StatusConfigPart,
+} from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
@@ -18,6 +23,10 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   signIn?: IStatusSignInConfig | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
+  /** The parts of `status.yml` that a fault switches off, for Home to say so; none when left out. */
+  offParts?: readonly StatusConfigPart[];
+  /** Whether the team is told on any channel when something stops, for the checklist on Home; not, when left out. */
+  hasTeamAlerts?: boolean;
   /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
   fetchFromProvider?: CustomFetch;
 }

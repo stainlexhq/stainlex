@@ -1,5 +1,5 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
-import type { LogLine } from '@stainlex/status';
+import type { LogLine, StatusConfigPart } from '@stainlex/status';
 
 import type { IRunnableStatusConfig } from './i-runnable-status-config.js';
 
@@ -7,6 +7,8 @@ import type { IRunnableStatusConfig } from './i-runnable-status-config.js';
 export interface IStatusServeRequest {
   /** The parts of `status.yml` that are on. */
   config: IRunnableStatusConfig;
+  /** The parts that a fault in `status.yml` switches off, for the admin to say so. */
+  offParts: readonly StatusConfigPart[];
   /** The absolute folder of `status.yml`, which a store such as `./page` is in. */
   configDirectory: string;
   /** The absolute path of the database, which is made when it is not there; its folder must exist. */

@@ -13,15 +13,10 @@ import type { IIncidentScreenTools } from '../interfaces/i-incident-screen-tools
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
-import { renderIncidentState, renderPanel, toIncidentPath } from './incident-facts.function.js';
+import { renderIncidentRow, renderOpenTime, renderPanel } from './incident-facts.function.js';
 import { renderDone } from './incident-form-state.function.js';
 import { renderMark } from './incident-preview.function.js';
-import {
-  formatClockBeside,
-  formatDayAndClock,
-  formatPlace,
-  renderElapsed,
-} from './incident-time.function.js';
+import { formatClockBeside, formatDayAndClock, formatPlace } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { list: words } = incidentWords;
@@ -79,13 +74,11 @@ ${this.renderPast(view, past)}
     const open = await incidents.list(page.id, { states: openIncidentStates, limit });
     const drafts = await incidents.list(page.id, { states: [IncidentState.draft], limit });
     const toClock = (atMs: number): string => formatClockBeside(atMs, nowMs, page.timeZone);
-    const openRows = open.map((entry) => {
-      const { startedAt, lastUpdateAt } = entry;
-      const text = safeHtml`${words.openFor} ${renderElapsed(startedAt, nowMs)}. ${words.lastUpdate(toClock(lastUpdateAt ?? startedAt))}`;
-      return renderRow(entry, text);
-    });
+    const openRows = open.map((entry) =>
+      renderIncidentRow(entry, renderOpenTime(entry, nowMs, page.timeZone)),
+    );
     const draftRows = drafts.map((entry) =>
-      renderRow(entry, words.failingSince(toClock(entry.startedAt))),
+      renderIncidentRow(entry, words.failingSince(toClock(entry.startedAt))),
     );
     // Only when nothing waits either is there good news to mark.
     const nothingWrong =
@@ -100,7 +93,7 @@ ${renderRows(words.wrongNow, openRows, nothingWrong)}`;
   private renderPast(view: IIncidentScreenView, entries: readonly IIncidentListEntry[]): SafeHtml {
     const shown = entries.slice(0, incidentsInList);
     const last = shown.at(-1);
-    const rows = shown.map((entry) => renderRow(entry, this.describePast(view, entry)));
+    const rows = shown.map((entry) => renderIncidentRow(entry, this.describePast(view, entry)));
     const older =
       last === undefined || entries.length === shown.length
         ? ''
@@ -123,12 +116,6 @@ ${renderRows(words.wrongNow, openRows, nothingWrong)}`;
       .map(({ name }) => name);
     return names.length === 0 ? `${time}.` : `${time}. ${names.join(', ')}.`;
   }
-}
-
-/** @returns one incident in a list, with a link to its screen. */
-function renderRow(entry: IIncidentListEntry, text: SafeHtml | string): SafeHtml {
-  return safeHtml`<li><div><a class="row-title" href="${toIncidentPath(entry)}">${entry.name}</a><p>${text}</p></div>${renderIncidentState(entry)}</li>
-`;
 }
 
 /** @returns a panel of rows, or what it says without any. */

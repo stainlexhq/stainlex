@@ -1,0 +1,97 @@
+import type { IChangeDeed } from '../interfaces/i-change-deed.js';
+import { MemberRole } from '../enums/member-role.enum.js';
+
+/** A role with its article, in a sentence. */
+const rolesInSentence: Readonly<Record<MemberRole, string>> = {
+  [MemberRole.reader]: 'a reader',
+  [MemberRole.editor]: 'an editor',
+  [MemberRole.owner]: 'an owner',
+};
+
+const deleted: IChangeDeed = { before: 'deleted' };
+const posted: IChangeDeed = { before: 'posted an update to' };
+const corrected: IChangeDeed = { before: 'corrected an update of' };
+
+/** What was done to an incident. */
+const incidentDeeds = {
+  reported: { before: 'reported' },
+  addedPast: { before: 'added the past incident' },
+  drafted: { before: 'prepared the draft' },
+  published: { before: 'published the draft' },
+  publishedPast: { before: 'published', after: 'as a past incident' },
+  withdrawn: { before: 'withdrew the draft', after: ', because the checks pass' },
+  dismissed: { before: 'dismissed the draft' },
+  resolved: { before: 'resolved' },
+  ...{ posted, corrected, deleted },
+} satisfies Record<string, IChangeDeed>;
+
+/** What was done to planned downtime, in the words of its buttons. */
+const downtimeDeeds = {
+  planned: { before: 'planned' },
+  started: { before: 'started' },
+  finished: { before: 'finished' },
+  cancelled: { before: 'cancelled' },
+  ...{ posted, corrected, deleted },
+} satisfies Record<string, IChangeDeed>;
+
+/** Every fixed word of the change log (F50, design appendix §D, screen 9; look guide §9). */
+export const changeLogWords = {
+  title: 'Change log',
+  about: 'Changes to',
+  show: 'Show',
+  today: 'Today',
+  nothing: 'Nothing of this kind was changed yet.',
+  nothingOlder: 'There is nothing older.',
+  older: 'Older changes',
+  newest: 'Newest changes',
+  before: 'What stood there before',
+  whatWasDeleted: 'What was deleted',
+  none: 'None',
+  yes: 'Yes',
+  no: 'No',
+  anImage: 'Another image',
+  gone: 'something that is gone',
+  apiKey: (name: string): string => `The API key ${name}`,
+  /** For a person who does something to their own account. */
+  themselves: 'themselves',
+  incidentDeeds,
+  downtimeDeeds,
+  toState: (state: string): string => `(${state})`,
+  changed: (what: string): IChangeDeed => ({ before: `changed ${what} of` }),
+  changedGroup: (what: string): IChangeDeed => ({ before: `changed ${what} of the group` }),
+  changedPage: (what: string): IChangeDeed => ({
+    before: `changed ${what} of the page`,
+    isAlone: true,
+  }),
+  savedAsItWas: { before: 'saved', after: 'as it was' },
+  savedPageAsItWas: { before: 'saved the settings as they were', isAlone: true },
+  added: { before: 'added' },
+  archived: { before: 'archived' },
+  setStatus: (from: string, to: string): IChangeDeed => ({
+    before: 'set',
+    after: `from ${from} to ${to}`,
+  }),
+  addedGroup: { before: 'added the group' },
+  deletedGroup: { before: 'deleted the group' },
+  setUp: { before: 'set up the page', isAlone: true },
+  ordered: { before: 'changed the order of the components', isAlone: true },
+  members: {
+    join: { before: 'signed in for the first time, and is a new member', isAlone: true },
+    addSignInMethod: { before: 'got one more way to sign in', isAlone: true },
+    useSignInLink: { before: 'signed in with a link from the server', isAlone: true },
+    makeSignInLink: { before: 'made a sign-in link for' },
+    addMember: (role: MemberRole): IChangeDeed => ({
+      before: 'added',
+      after: `as ${rolesInSentence[role]}`,
+    }),
+    changeRole: (role: MemberRole): IChangeDeed => ({
+      before: 'made',
+      after: rolesInSentence[role],
+    }),
+    switchOffMember: { before: 'switched off' },
+    letMemberBackIn: { before: 'let', after: 'back in' },
+    endSessions: { before: 'signed', after: 'out on every device' },
+    makeKey: { before: 'made the API key' },
+    endKey: { before: 'ended the API key' },
+  },
+} as const;

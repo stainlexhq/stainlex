@@ -24,4 +24,12 @@ export interface IPublishManifest {
   site: string;
   /** Every published file by its key, in the order of the keys; this file and `live.json` are not among them. */
   files: Record<string, IPublishManifestFile>;
+  /** The keys `listImageKeys` gives: the team's own images. The admin stores these files itself, so they are not in `files`. */
+  images: string[];
+  /**
+   * The files that left `files` or `images` and are still in the store, with the time they left, in milliseconds since 1970.
+   * A stopped delete is finished from it, and an asset or a `site/<hash>.json` stays for a day longer.
+   * The time is 0 for a model that held a deleted incident, which goes at once.
+   */
+  dropped: Record<string, number>;
 }

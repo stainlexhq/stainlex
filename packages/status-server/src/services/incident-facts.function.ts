@@ -22,7 +22,7 @@ import {
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { renderUpdateText } from './update-text.function.js';
 
-const { head: headWords, update: updateWords } = incidentWords;
+const { head: headWords, list: listWords, update: updateWords } = incidentWords;
 
 /** @returns the address of an incident's own screen. */
 export function toIncidentPath({ id }: Pick<IIncident, 'id'>): string {
@@ -78,6 +78,29 @@ export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): 
 /** @returns how long ago something was, such as `12 minutes ago`. */
 function renderAgo(atMs: number, { nowMs }: IIncidentScreenView): SafeHtml {
   return safeHtml`${renderElapsed(atMs, nowMs)} ${headWords.ago}`;
+}
+
+/**
+ * Says how long an open incident has been open, and when readers heard of it last.
+ *
+ * @param entry - the incident.
+ * @param nowMs - now.
+ * @param timeZone - the zone of the times.
+ * @returns the text, such as `Open for 12 minutes. Last update 14:26.`
+ */
+export function renderOpenTime(
+  { startedAt, lastUpdateAt }: IIncidentListEntry,
+  nowMs: number,
+  timeZone: string,
+): SafeHtml {
+  const lastUpdate = formatClockBeside(lastUpdateAt ?? startedAt, nowMs, timeZone);
+  return safeHtml`${listWords.openFor} ${renderElapsed(startedAt, nowMs)}. ${listWords.lastUpdate(lastUpdate)}`;
+}
+
+/** @returns one incident in a list, with a link to its screen. */
+export function renderIncidentRow(entry: IIncidentListEntry, text: SafeHtml | string): SafeHtml {
+  return safeHtml`<li><div><a class="row-title" href="${toIncidentPath(entry)}">${entry.name}</a><p>${text}</p></div>${renderIncidentState(entry)}</li>
+`;
 }
 
 /** @returns a panel with a heading. */

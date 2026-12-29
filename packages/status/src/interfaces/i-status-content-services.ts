@@ -19,8 +19,8 @@ export interface IStatusContentServices {
   readonly componentOrder: ComponentOrderService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
-  /** What was done to each of them. */
-  readonly changeLog: Pick<ChangeLogService, 'readChangesSince'>;
+  /** What was done to each of them, and to everything else. */
+  readonly changeLog: Pick<ChangeLogService, 'readChangesSince' | 'list'>;
   /** The planned downtime. */
   readonly downtimes: DowntimeService;
   /** What a planned downtime would overlap with. */
