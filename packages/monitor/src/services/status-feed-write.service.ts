@@ -1,7 +1,11 @@
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { historyUnreadableCode, historyUnwritableCode } from '../constants/run-history.constant.js';
+import {
+  historyUnreadableCode,
+  historyUnwritableCode,
+  utcDayLength,
+} from '../constants/run-history.constant.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
@@ -36,8 +40,8 @@ export class StatusFeedWriteService {
    * @param nextState - the state the run leaves, whose outages the feed repeats.
    * @param run - the run's settings, loaded checks and secrets.
    * @param scope - the history store and what the run has written, which keeps the feed read.
-   * @returns the Warnings raised, redacted; none for a store that keeps no feed, or once a write of a run whose checks
-   *   still go was given up.
+   * @returns the Warnings raised, redacted; a store that keeps no feed says so once a day, and a write of a run whose
+   *   checks still go says nothing once it was given up.
    */
   async writeFeed(
     source: IRunHistorySource,
@@ -53,8 +57,9 @@ export class StatusFeedWriteService {
       if (this.isGivenUp(scope)) {
         return [];
       }
-      if (read.isAccessFailure) {
-        return [this.warnUnread(read.problem, 'was not updated', scope)];
+      const refusal = this.findWriteRefusal(read, scope);
+      if (refusal !== null) {
+        return refusal;
       }
       const feed = this.feeds.buildFeed(
         read.feed,
@@ -71,6 +76,31 @@ export class StatusFeedWriteService {
   /** Whether this write was given up while the run's checks still go, so it must make no further store call. */
   private isGivenUp({ partialSignal }: IRunHistoryWriteScope): boolean {
     return partialSignal?.aborted === true;
+  }
+
+  /**
+   * The Warnings of a feed that must not be written: the store keeps none, or the stored one could not be reached and
+   * would be lost; `null` when it can be written.
+   */
+  private findWriteRefusal(
+    read: IStatusFeedRead,
+    scope: IRunHistoryWriteScope,
+  ): IDiagnostic[] | null {
+    if (read.isUnsupported === true) {
+      return this.isFirstRunOfDay(scope) ? [this.warnUnwritten(read.problem, scope)] : [];
+    }
+    return read.isAccessFailure ? [this.warnUnread(read.problem, 'was not updated', scope)] : null;
+  }
+
+  /**
+   * Whether this is the last write of the location's first run of the UTC day, the one that prunes: a store that keeps no
+   * feed says so then, and not on every run of the day.
+   */
+  private isFirstRunOfDay({ partialSignal, progress, clock }: IRunHistoryWriteScope): boolean {
+    const lastDay = progress.summaryBefore?.summary?.updatedAt.slice(0, utcDayLength);
+    return (
+      partialSignal === undefined && lastDay !== clock.now().toISOString().slice(0, utcDayLength)
+    );
   }
 
   /** What the feed is built from; a write with a partial signal is one of a run whose checks still go. */
@@ -101,8 +131,8 @@ export class StatusFeedWriteService {
     feed: IStatusFeed,
     scope: IRunHistoryWriteScope,
   ): Promise<IDiagnostic[]> {
-    const outcome = await scope.store.writeFeed?.(feed);
-    return outcome?.isWritten === false ? [this.warnUnwritten(outcome.problem, scope)] : [];
+    const outcome = await scope.store.writeFeed(feed);
+    return outcome.isWritten ? [] : [this.warnUnwritten(outcome.problem, scope)];
   }
 
   /** The feed as it was before the run, from the store only once: a later read would hold the run already. */
@@ -113,11 +143,7 @@ export class StatusFeedWriteService {
     if (progress.feedBefore !== null) {
       return progress.feedBefore;
     }
-    const read = (await store.readFeed?.(location)) ?? {
-      feed: null,
-      problem: null,
-      isAccessFailure: false,
-    };
+    const read = await store.readFeed(location);
     if (!read.isAccessFailure) {
       progress.feedBefore = read;
     }

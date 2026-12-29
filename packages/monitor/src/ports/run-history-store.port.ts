@@ -72,22 +72,23 @@ export interface IRunHistoryStore {
   ): Promise<IMonitorStateWriteOutcome>;
 
   /**
-   * Reads one location's status feed (F50, appendix 2 §G). A store without it keeps no feed.
+   * Reads one location's status feed (F50, appendix 2 §G).
    *
    * @param location - the location.
    * @returns the feed; `null` with no problem when it is missing; `null` with the problem when it cannot be read or
-   *   parsed, `isAccessFailure` telling the two apart.
+   *   parsed, `isAccessFailure` telling the two apart. A store that keeps no feed answers `isUnsupported`, with what
+   *   its user can do as the problem.
    */
-  readFeed?(location: string): Promise<IStatusFeedRead>;
+  readFeed(location: string): Promise<IStatusFeedRead>;
 
   /**
    * Replaces one location's status feed, whole (F50, appendix 2 §G). A location's runs do not overlap, so it needs no
    * precondition.
    *
    * @param feed - the feed to keep.
-   * @returns written, or the problem.
+   * @returns written, or the problem; never written by a store that keeps no feed.
    */
-  writeFeed?(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome>;
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome>;
 
   /**
    * Reads a check's newest failure details at one location.

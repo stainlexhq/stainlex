@@ -4,6 +4,7 @@ import {
   parseAlertClaimText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
+  parseStatusFeedText,
   toClaimKey,
   toClaimPrefix,
   toClaimsPrefix,
@@ -15,6 +16,8 @@ import {
   toSummaryKey,
   toSummaryPrefix,
   toRunHistoryText,
+  toStatusFeedKey,
+  toStatusFeedText,
   type IAlertClaim,
   type IAlertClaimStore,
   type IMonitorStateWriteOutcome,
@@ -23,6 +26,8 @@ import {
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeed,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
@@ -116,16 +121,8 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   }
 
   /** {@inheritDoc IRunHistoryStore.replaceRecord} */
-  async replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
-    try {
-      await this.overwriteObject(
-        this.toObjectKey(toRunRecordKey(record)),
-        toRunHistoryText(record),
-      );
-      return { isWritten: true, problem: null, isConflict: false };
-    } catch (error) {
-      return { isWritten: false, problem: describeFailure(error), isConflict: false };
-    }
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    return this.overwrite(toRunRecordKey(record), toRunHistoryText(record));
   }
 
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
@@ -185,6 +182,23 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
     } catch (error) {
       return { isWritten: false, problem: describeFailure(error), isConflict: false };
     }
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readFeed} */
+  async readFeed(location: string): Promise<IStatusFeedRead> {
+    try {
+      const read = await this.readObjectText(this.toObjectKey(toStatusFeedKey(location)));
+      return read === null
+        ? { feed: null, problem: null, isAccessFailure: false }
+        : parseStatusFeedText(read.text, location);
+    } catch (error) {
+      return { feed: null, problem: describeFailure(error), isAccessFailure: true };
+    }
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeFeed} */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.overwrite(toStatusFeedKey(feed.location), toStatusFeedText(feed));
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
@@ -269,6 +283,16 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
       .filter((key) => key.endsWith(jsonSuffix))
       .sort()
       .reverse();
+  }
+
+  /** Writes an object whatever is there, answering the outcome. */
+  private async overwrite(key: string, text: string): Promise<IMonitorStateWriteOutcome> {
+    try {
+      await this.overwriteObject(this.toObjectKey(key), text);
+      return { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeFailure(error), isConflict: false };
+    }
   }
 
   /** Writes a create-only object, answering the outcome. */

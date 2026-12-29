@@ -10,4 +10,6 @@ export interface IStatusFeedRead {
   problem: string | null;
   /** Whether the store could not be reached or read; `false` when the content is what is wrong. */
   isAccessFailure: boolean;
+  /** `true` for a store that keeps no feed at all, whose `problem` says what to do; absent for every other. */
+  isUnsupported?: true;
 }
