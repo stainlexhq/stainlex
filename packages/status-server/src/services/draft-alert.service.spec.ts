@@ -321,7 +321,9 @@ describe('drafts from the monitor (F50, task 1764)', () => {
     const { id } = await readOnly();
     await decide(id, investigating);
     const html = await world.screens.openScreen(`/incidents/${id}`);
-    expect(html).toMatch(/when-resolved">The checks of Payments API still fail\./);
+    expect(html).toMatch(
+      /message-ask when-resolved" role="status"><svg.*?<b>The checks of Payments API still fail\.<\/b>/,
+    );
     const values = { state: 'resolved', message: 'Over.' };
     await world.screens.submit(html, updateForm, values);
 

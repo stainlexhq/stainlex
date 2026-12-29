@@ -71,7 +71,9 @@ export class MonitorViewService {
   ): ICheckStanding {
     const nowMs = this.clock.now().getTime();
     const having = feeds.filter(({ checks }) => Object.hasOwn(checks, checkName));
-    if (having.length === 0) return { mark: 'unknown', text: checkWords.missing };
+    if (having.length === 0) {
+      return { mark: 'unknown', text: checkWords.missing, isFailing: false };
+    }
     const located = having
       .filter((feed) => !isFeedQuiet(feed, nowMs))
       .flatMap(({ location, checks }): ILocatedCheck[] => {
@@ -83,13 +85,16 @@ export class MonitorViewService {
           statesFromWorst.indexOf(left.check.state) - statesFromWorst.indexOf(right.check.state),
       );
     const [worst] = located;
-    if (worst === undefined) return { mark: 'unknown', text: checkWords.silent };
+    if (worst === undefined) {
+      return { mark: 'unknown', text: checkWords.silent, isFailing: false };
+    }
     const { location, check } = worst;
     const { state, since } = check;
     const word = checkWords.standings[state];
     const standing = located.length > 1 && state !== passing ? checkWords.at(word, location) : word;
     return {
       mark: markByState[state],
+      isFailing: state === failing || state === slow,
       text:
         state === passing
           ? standing

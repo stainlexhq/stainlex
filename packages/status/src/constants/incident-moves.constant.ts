@@ -30,6 +30,8 @@ export const incidentMoves: readonly IIncidentMove[] = [
   // Another component that fails within ten minutes joins the draft (design part 2 §6.4).
   { from: [draft], to: [draft], makers: [member, token, monitor] },
   { from: [draft], to: publicIncidentStates, makers: [member, token] },
+  // One that has only waited for the catch-up, of a component on automatic (design part 2 §6.6).
+  { from: [draft], to: [investigating], makers: [monitor], isOnlyWhileAutomatic: true },
   { from: [draft], to: [dismissed], makers: [member, token] },
   // A person who waved a draft away may still change their mind. The monitor may not.
   { from: [dismissed], to: publicIncidentStates, makers: [member, token] },

@@ -4,7 +4,8 @@ import type { ITimePartParts } from '../interfaces/i-time-part-parts.js';
 import { tellNotice } from './tell-notice.function.js';
 
 /**
- * Tells the team of drafts that wait or were withdrawn, and of incidents whose checks pass again (F50, design part 2 §6.5).
+ * Tells the team of drafts that wait or were withdrawn, of what was published or resolved by itself, and of incidents whose
+ * checks pass again (F50, design part 2 §6.5 and §6.6).
  *
  * @remarks
  * The message names the checks, which readers never see, and leads to the screen of the draft. That screen only shows it:

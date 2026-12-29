@@ -14,6 +14,8 @@ export enum TeamNoticeKind {
   draftWaiting = 'draftWaiting',
   /** A draft was withdrawn, because the failure was over before anybody published it. */
   draftWithdrawn = 'draftWithdrawn',
+  /** An incident was published, opened again or resolved without a person. */
+  automaticIncident = 'automaticIncident',
   /** All checks of an open incident pass again. */
   checksPassing = 'checksPassing',
 }

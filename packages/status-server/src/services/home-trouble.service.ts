@@ -8,6 +8,8 @@ import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
 import type { IPublicationRow } from '../interfaces/i-publication-row.js';
 import { toComponentPath } from './component-facts.function.js';
+import type { HomeCheckTroubleService } from './home-check-trouble.service.js';
+import { renderTroubleRow } from './home-trouble-row.function.js';
 import { renderIncidentRow, renderOpenTime } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
 import { formatClockBeside } from './incident-time.function.js';
@@ -25,8 +27,14 @@ const { publishing: publishingWords, parts: partWords, wrong: wrongWords } = hom
  * it fails, it is a row of `stoppedPart`.
  */
 export class HomeTroubleService {
-  /** @param parts - what Home is built from. */
-  constructor(private readonly parts: Pick<IHomeScreenParts, 'content' | 'reader' | 'offParts'>) {}
+  /**
+   * @param parts - what Home is built from.
+   * @param checks - finds the components whose checks fail while the page does not say so.
+   */
+  constructor(
+    private readonly parts: Pick<IHomeScreenParts, 'content' | 'reader' | 'offParts'>,
+    private readonly checks: HomeCheckTroubleService,
+  ) {}
 
   /**
    * Lists what is wrong, the worst first: what keeps readers from hearing anything, then what they read, then what only the
@@ -37,13 +45,15 @@ export class HomeTroubleService {
    * @returns the rows; none when nothing is wrong.
    */
   async listTroubles(view: IHomeView, publication: IPublicationRow): Promise<SafeHtml[]> {
-    const [incidents, failedParts] = await Promise.all([
+    const [incidents, failingChecks, failedParts] = await Promise.all([
       this.listIncidents(view),
+      this.checks.listTroubles(view),
       this.listFailedParts(view),
     ]);
     return [
       ...describePublishing(view, publication),
       ...incidents,
+      ...failingChecks,
       ...listSetByHand(view),
       ...failedParts,
       ...this.listOffParts(view),
@@ -68,14 +78,14 @@ export class HomeTroubleService {
       .map(({ part, stoppedAt }) => {
         const since = formatClockBeside(stoppedAt, view.nowMs, view.zone.zoneId);
         const text = `${partWords.stoppedSince(since)} ${describeHelp(view, partWords.stoppedWhy)}`;
-        return renderTrouble(renderPart(part), text, renderMark('degraded', partWords.stopped));
+        return renderTroubleRow(renderPart(part), text, renderMark('degraded', partWords.stopped));
       });
   }
 
   private listOffParts(view: IHomeView): SafeHtml[] {
     const text = `${partWords.offText} ${describeHelp(view, partWords.offWhy)}`;
     return this.parts.offParts.map((part) =>
-      renderTrouble(renderPart(part), text, renderMark('unknown', partWords.off)),
+      renderTroubleRow(renderPart(part), text, renderMark('unknown', partWords.off)),
     );
   }
 }
@@ -113,7 +123,7 @@ function listSetByHand({ components, claims }: IHomeView): SafeHtml[] {
       const { name, ownStatus } = component;
       const title = safeHtml`<a class="row-title" href="${toComponentPath(component)}">${name}</a>`;
       const mark = renderMark(stateByStatus[ownStatus], pageWords.statuses[ownStatus].label);
-      return renderTrouble(title, wrongWords.byHand, mark);
+      return renderTroubleRow(title, wrongWords.byHand, mark);
     });
 }
 
@@ -126,9 +136,4 @@ function describeHelp({ member }: IHomeView, ownerText: string): string {
 function renderPart(part: string): SafeHtml {
   const label = describeServerPart(part);
   return safeHtml`<span class="row-title">${label.charAt(0).toUpperCase()}${label.slice(1)}</span>`;
-}
-
-function renderTrouble(title: SafeHtml, text: string, state: SafeHtml): SafeHtml {
-  return safeHtml`<li class="row-long"><div>${title}<p>${text}</p></div>${state}</li>
-`;
 }

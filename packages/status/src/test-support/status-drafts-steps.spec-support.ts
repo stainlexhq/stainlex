@@ -25,7 +25,7 @@ const minuteMs = 60_000;
 const { draft, dismissed, withdrawn } = IncidentState;
 
 /** @returns what the checks say of a component that fails since the clocks' start, with parts of it replaced. */
-function describeSignal(
+export function describeSignal(
   componentId: string,
   parts: Partial<IComponentSignal> = {},
 ): IComponentSignal {
@@ -37,7 +37,7 @@ function describeSignal(
 }
 
 /** @returns the statement that keeps what the checks say. */
-function keepSignal(signal: IComponentSignal): IStatusStatement {
+export function keepSignal(signal: IComponentSignal): IStatusStatement {
   const { componentId, state, failingSince, passingSince } = signal;
   return {
     sql: `INSERT INTO signal (componentId, state, failingSince, passingSince) VALUES (?1, ?2, ?3, ?4)
@@ -48,7 +48,7 @@ function keepSignal(signal: IComponentSignal): IStatusStatement {
 }
 
 /** Keeps what the checks say, and lets the first server follow it at a time. */
-async function follow(
+export async function follow(
   { first, firstClock, firstClockwork }: IClockServers,
   signals: readonly IComponentSignal[],
   minute = 3,

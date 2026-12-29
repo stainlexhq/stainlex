@@ -1,5 +1,6 @@
 import type { IComponent } from '@stainlex/status';
 
+import { automaticWords } from '../constants/automatic-words.constant.js';
 import { checkWords } from '../constants/check-words.constant.js';
 import { componentWords } from '../constants/component-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
@@ -70,6 +71,8 @@ export class ComponentScreenService {
         return this.save(form, view, component);
       case 'checks':
         return this.saveChecks(form, view, component);
+      case 'automatic':
+        return this.saveAutomatic(form, view, component);
       case 'archive':
         return this.archive(form, view, component);
       default:
@@ -142,6 +145,29 @@ export class ComponentScreenService {
     return pages.toRedirect(toComponentPath(component), { done: 'checks' });
   }
 
+  /** Saves whether it publishes without asking; or shows the switch as it was set, ready to be sent again. */
+  private async saveAutomatic(
+    form: FormData,
+    view: IComponentScreenView,
+    component: IComponent,
+  ): Promise<Response> {
+    const { changeForms, content, pages, setbacks, views } = this.tools;
+    const { member } = view;
+    const isAutomatic = this.forms.automaticForms.readSwitch(form);
+    const request = changeForms.readRequest(form, view.page, member);
+    try {
+      await content.components.change(request, component.id, { isAutomatic });
+    } catch (error) {
+      const { title } = await setbacks.describe(error, component.name, member);
+      const viewNow = await views.readView(member);
+      const componentNow = views.requireListed(viewNow.components, component.id);
+      const message = renderMessage({ tone: 'ask', title, text: automaticWords.notSaved });
+      const panel = this.forms.automaticForms.renderPanel(viewNow, componentNow, isAutomatic);
+      return this.toResponse(viewNow, componentNow, { content: panel, message, status: 409 });
+    }
+    return pages.toRedirect(toComponentPath(component), { done: 'automatic' });
+  }
+
   /**
    * Takes the component off the page. An incident can have opened since the person read the question, so the form says which
    * ones it named, and the person is asked again about any other.
@@ -196,6 +222,9 @@ export class ComponentScreenService {
     }
     if (done === 'checks') {
       return renderMessage({ tone: 'done', title: checkWords.saved, text: checkWords.savedText });
+    }
+    if (done === 'automatic') {
+      return this.forms.automaticForms.renderSaved(component);
     }
     return done === 'status' ? renderStatusSet(component) : '';
   }

@@ -2,6 +2,8 @@ import type { IStatusClockServices } from './interfaces/i-status-clock-services.
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
 import type { ICatchUpGate } from './ports/catch-up-gate.port.js';
+import { AutomaticIncidentService } from './services/automatic-incident.service.js';
+import { AutomaticNoticeService } from './services/automatic-notice.service.js';
 import { DowntimeNoticeService } from './services/downtime-notice.service.js';
 import { DowntimeStepPlanService } from './services/downtime-step-plan.service.js';
 import { DraftCoverService } from './services/draft-cover.service.js';
@@ -19,7 +21,8 @@ import { createStatusContentServices } from './status-content.module.js';
  * Builds what the page does by itself, as time goes by and as the checks say (F50, design part 2 §6.4, §7 and §8.2).
  *
  * @param store - the open store.
- * @param gate - says whether the clock may change the page now. Drafts do not wait for it: readers do not see them.
+ * @param gate - says whether the clock may change the page now. Drafts do not wait for it, because readers do not
+ *   see them; what is published by itself does.
  * @param parts - the clock and the randomness.
  * @returns the services.
  */
@@ -32,7 +35,8 @@ export function createStatusClockServices(
   const { reader } = store;
   const { downtimes, incidentChecks, incidents } = createStatusContentServices(store, parts);
   const covers = new DraftCoverService();
-  const rules = new DraftRuleService(covers, new DraftTextService());
+  const texts = new DraftTextService();
+  const rules = new DraftRuleService(covers, texts, new AutomaticIncidentService(texts));
   const plans = new DowntimeStepPlanService();
   const reminders = new TeamReminderService(store);
   return {
@@ -40,8 +44,13 @@ export function createStatusClockServices(
     waitingSteps: new WaitingStepsService(reader, plans, gate, clock),
     downtimeNotices: new DowntimeNoticeService(reader, plans, clock),
     incidentReminders: new IncidentReminderService(reader, clock),
-    drafts: new DraftWriteService(store, { ...parts, incidents, covers, rules }),
-    draftNotices: new DraftNoticeService(reader, incidentChecks, clock),
+    drafts: new DraftWriteService(store, { ...parts, incidents, covers, rules, gate }),
+    draftNotices: new DraftNoticeService(
+      reader,
+      incidentChecks,
+      new AutomaticNoticeService(reader, clock),
+      clock,
+    ),
     teamReminders: reminders,
   };
 }
