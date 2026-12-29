@@ -15,6 +15,10 @@ replacement for Atlassian Statuspage in stainlex, an open-source SDK generator w
 
 ## 11. The public page
 
+The approved look (2026-12-29) is in [F50 look v1](f50-status-page-look-v1.md), with its
+[mockups](f50-status-page-mockups-v1/index.html). Where that page and this section differ, the look is newer; its §12
+lists the differences.
+
 - **Front page:** status sentence, open incidents with their full text, planned downtime of the next 7 days, components,
   past 14 days, feeds, and sign-up from Core on. During an incident the incident comes first; bars come last.
 - **Other pages:** `/history`, one per month, `/uptime`, `/incidents/<id>`, a 404. Imported incidents keep their
