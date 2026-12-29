@@ -33,7 +33,7 @@ export interface IPublishTarget {
    * Lists every file under a prefix.
    *
    * @param prefix - the key prefix, such as `emergency/`; empty for the whole store.
-   * @returns the full keys and their entity tags, across every page of the listing.
+   * @returns the full keys, their entity tags and when each was written, across every page of the listing.
    */
   list(prefix: string): Promise<IListedFile[]>;
 

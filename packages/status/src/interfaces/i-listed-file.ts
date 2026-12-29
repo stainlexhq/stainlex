@@ -4,4 +4,6 @@ export interface IListedFile {
   key: string;
   /** The store's tag of this version, as a read or a write of the file gives it. */
   entityTag: string;
+  /** When the file was last written; publishing deletes a file no page needs once it is over a day old. */
+  modifiedAt: Date;
 }
