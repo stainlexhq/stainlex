@@ -87,6 +87,7 @@ export function createImportPipelineParts(parts: IImportPipelineWiringParts): II
       bootstrapModule,
       isClientOptionNameFree: (optionName, schemeNames) =>
         parts.isClientOptionNameFree(optionName, schemeNames),
+      isModelNameFree: (target, className) => parts.sdkNameRules.isModelNameFree(target, className),
       guessOrganizationName: (title, collector) =>
         importTargetCompletionService.guessOrganizationName(title, collector),
     }),

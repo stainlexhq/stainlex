@@ -475,6 +475,8 @@ describe('M19 init imports (task 1522)', () => {
     expect(existsSync(join(directory, '.speakeasy', 'gen.yaml'))).toBe(true);
     const text = readFileSync(join(directory, 'stainlex.yml'), 'utf8');
     expect(text).toContain('go_module_path_override: github.com/acme/acme-go');
+    // Nobody uses the Go SDK in this shape yet, so it starts on version 2.
+    expect(text).toContain('enable_v2: true');
     // The spec names no server, and Go cannot write its untyped list yet (import-verdict spec).
     expect(countErrors(outcome)).toBe(3);
     expect(text).toContain('resources:');

@@ -92,7 +92,10 @@ export class ImportTargetCompletionService {
   public complete(configText: string, collector: DiagnosticCollector): string {
     const config = this.readConfig(configText);
     const targets = this.readObject(config, 'targets');
-    const guesses = this.guessNames(config, collector);
+    const guesses = [
+      ...this.guessNames(config, collector),
+      ...this.guessGoSurface(config, collector),
+    ];
     this.checkGoModule(targets, collector);
     this.checkEnvironment(config, targets, collector);
     return this.writeGuesses(configText, guesses);
@@ -193,9 +196,10 @@ export class ImportTargetCompletionService {
   }
 
   /**
-   * The Go generator of a new project: `enable_v2: true`. A Go target with no key gets V1 (the config
-   * reference's default, P9), but the two are not compatible, so an SDK that began on V1 could leave
-   * it only by breaking its users. An import keeps what its project has.
+   * The version of a new Go SDK: `enable_v2: true`. A Go target with no key gets version 1 (the config
+   * reference's default, P9), but the two are not compatible, so an SDK that began on version 1 could
+   * leave it only by breaking its users. An SDK imported from another generator is new too: nobody uses
+   * it in this shape yet. A Stainless import never gets here, so its config keeps its version.
    */
   private guessGoSurface(
     config: IJsonObject,
@@ -207,7 +211,7 @@ export class ImportTargetCompletionService {
       : this.guess(
           ['targets', 'go', 'options', 'enable_v2'],
           true,
-          'the current form of a Go SDK, and a later change breaks the code that uses it',
+          'version 2 of the Go SDK, the current one, and a later change breaks the code that uses the SDK',
           collector,
         );
   }
