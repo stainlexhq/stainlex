@@ -124,7 +124,7 @@ An empty history writes an index that says no runs are recorded; that is not an 
 stainlex monitor run --history ./history --dashboard ./site
 ```
 
-`--dashboard <prefix>` (or `STAINLEX_MONITOR_DASHBOARD`; the flag wins) is a folder or a store prefix; on AWS Lambda, Cloudflare Workers and Cloud Run the variable is how the runner is told. Add `--no-excerpts` to leave response excerpts out. A dashboard is built from the history, so `--dashboard` without a history (`--history` or `STAINLEX_MONITOR_HISTORY`) is a usage error that exits 2 before anything runs: `A dashboard is built from the run history: give --history (or STAINLEX_MONITOR_HISTORY) with --dashboard (or STAINLEX_MONITOR_DASHBOARD).`
+`--dashboard <prefix>` (or `STAINLEX_MONITOR_DASHBOARD`; the flag wins) is a folder or a store prefix; on AWS Lambda, Cloudflare Workers and Cloud Run the variable is how the runner is told. Add `--no-excerpts` to leave response excerpts out; on AWS Lambda and Cloudflare Workers set `STAINLEX_MONITOR_NO_EXCERPTS=true` instead (unset, empty or `false` keeps them; any other value stops the run before it starts). A dashboard is built from the history, so `--dashboard` without a history (`--history` or `STAINLEX_MONITOR_HISTORY`) is a usage error that exits 2 before anything runs: `A dashboard is built from the run history: give --history (or STAINLEX_MONITOR_HISTORY) with --dashboard (or STAINLEX_MONITOR_DASHBOARD).`
 
 The rewrite happens after the history is written and never changes the run: a page that cannot be written is the Warning `Monitor/DashboardUnwritable`, not a failure. It reads the summaries again on every run and writes every page, so at a scale of 100 checks on one-minute schedules and several locations it is a lot of reads and writes per run. Use it from one location, or on a less frequent schedule, and run `monitor dashboard` on a timer for the rest (M17 design 2 §9.3).
 
@@ -132,7 +132,7 @@ The rewrite happens after the history is written and never changes the run: a pa
 
 Each page is self-contained: its data, styles and fonts are inline, it has no script and it requests nothing, so it opens from a file, from a download of a private bucket, or from any static host you choose. stainlex does not host it and has no default host.
 
-The pages hold what the history holds. Secrets were removed when each run was recorded, but publishing the site still publishes your endpoints, failure text and response excerpts. Use `--no-excerpts` for a site you publish, and keep a site with excerpts where only your team can open it.
+The pages hold what the history holds. Secrets were removed when each run was recorded, but publishing the site still publishes your endpoints, failure text and response excerpts. Use `--no-excerpts` (or `STAINLEX_MONITOR_NO_EXCERPTS=true` on Lambda and Workers) for a site you publish, and keep a site with excerpts where only your team can open it.
 
 ## See also
 
