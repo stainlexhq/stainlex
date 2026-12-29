@@ -9,7 +9,7 @@ import type { IGithubMembership } from '../interfaces/i-github-membership.js';
 import type { IGithubUser } from '../interfaces/i-github-user.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
-import type { ISignInMethod } from '../ports/sign-in-method.port.js';
+import type { IProviderSignInMethod } from '../ports/provider-sign-in-method.port.js';
 import { readDisplayName, readVerifiedEmail } from './id-token-claims.function.js';
 import { limitAnswerSize } from './limit-answer-size.function.js';
 import { toSignInRefusal } from './sign-in-refusal.function.js';
@@ -114,8 +114,10 @@ async function isRateLimited(answer: Response): Promise<boolean> {
  * https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps,
  * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api.
  */
-export class GithubSignInMethod implements ISignInMethod {
+export class GithubSignInMethod implements IProviderSignInMethod {
   readonly name = 'github';
+
+  readonly issuer = signInServer.issuer;
 
   private readonly github: openid.Configuration;
 
@@ -186,7 +188,7 @@ export class GithubSignInMethod implements ISignInMethod {
       );
     }
     return {
-      issuer: signInServer.issuer,
+      issuer: this.issuer,
       subject: String(id),
       name: readDisplayName({ name: name ?? login }),
       email,
@@ -254,12 +256,12 @@ export class GithubSignInMethod implements ISignInMethod {
   private async assertActiveMember(accessToken: string, path: string): Promise<void> {
     const answer = await this.callApi(accessToken, path);
     if (answer.status === 404) {
-      throw new SignInRefusedException(SignInRefusal.notAllowed, 'not_a_member');
+      throw new SignInRefusedException(SignInRefusal.notAllowed);
     }
     if (answer.status === 403 && !(await isRateLimited(answer))) {
       throw new SignInMethodInvalidException(
         'signIn.github.organisation',
-        'does not let this app see its members. The organisation itself must own the app: make it in the settings of the organisation, not of a person, and write its id and secret here.',
+        'does not let this app see its members. The organisation itself must own the app: make it in the settings of the organisation, not of a person, and write its id and secret in status.yml.',
       );
     }
     if (answer.status !== 200) {
@@ -267,7 +269,7 @@ export class GithubSignInMethod implements ISignInMethod {
     }
     const { state, role } = await readFields<IGithubMembership>(answer);
     if (state !== 'active' || role === 'billing_manager') {
-      throw new SignInRefusedException(SignInRefusal.notAllowed, 'not_an_active_member');
+      throw new SignInRefusedException(SignInRefusal.notAllowed);
     }
   }
 
