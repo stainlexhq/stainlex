@@ -32,7 +32,7 @@ export function createStatusContentServices(
   const startDates = new ComponentStartDateService(new LocalTimeService(clock), history);
   const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
   return {
-    pageSettings: new PageSettingsService(store),
+    pageSettings: new PageSettingsService(store, statuses, random),
     components: new ComponentService(store, statuses, startDates, random),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),

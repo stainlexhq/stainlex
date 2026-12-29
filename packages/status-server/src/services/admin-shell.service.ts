@@ -75,13 +75,13 @@ ${screen.content}
    *
    * @param title - the heading.
    * @param content - everything under it.
-   * @param options - where to go on to.
+   * @param options - where to go on to, and whether it needs the script.
    * @returns the whole page.
    */
   async renderDoor(
     title: string,
     content: SafeHtml,
-    { nextAddress }: IDoorOptions = {},
+    { nextAddress, hasScript = false }: IDoorOptions = {},
   ): Promise<SafeHtml> {
     const brand = await this.brands.readBrand();
     return this.renderDocument(
@@ -92,7 +92,10 @@ ${screen.content}
 <h1>${title}</h1>
 ${content}
 </div></main>`,
-      nextAddress === undefined ? {} : { nextAddress },
+      {
+        ...(nextAddress === undefined ? {} : { nextAddress }),
+        ...(hasScript ? { scriptPath: this.assets.scriptPath } : {}),
+      },
     );
   }
 

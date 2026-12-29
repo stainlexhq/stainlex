@@ -9,7 +9,7 @@ import type { PageSettingsService } from '../services/page-settings.service.js';
 
 /** The services that read and change what the page shows (F50, design part 1 §3). Later tasks add theirs. */
 export interface IStatusContentServices {
-  /** The page's own name, look and links. */
+  /** The page itself: making it, and its name, look and links. */
   readonly pageSettings: PageSettingsService;
   /** The components. */
   readonly components: ComponentService;

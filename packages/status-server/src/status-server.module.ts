@@ -8,6 +8,8 @@ import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
+import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -32,6 +34,7 @@ import { RequestForgeryGuardService } from './services/request-forgery-guard.ser
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
+import { SetUpScreenService } from './services/set-up-screen.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
@@ -82,19 +85,24 @@ function createComponentTools(
   };
 }
 
-/** @returns the screens that change what is on the page: its components, its incidents, and its look and settings. */
+/** @returns the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
-  { statusModule }: IStatusServerModuleParts,
-  { store, publishTarget, reportFailure }: IAdminHandlerOptions,
-  tools: IComponentScreenTools,
-  members: MemberService,
+  { statusModule, random, secretSource }: IStatusServerModuleParts,
+  { store, publicUrl, publishTarget, reportFailure }: IAdminHandlerOptions,
+  tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
 ): readonly Route[] {
+  const { pageSettings } = tools.content;
+  const setUpScreen = new SetUpScreenService({
+    ...tools,
+    ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
+  });
   return [
+    ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
-    ...createIncidentRoutes({ ...tools, members }),
+    ...createIncidentRoutes(tools),
     ...createSettingsRoutes({
       ...tools,
-      settings: tools.content.pageSettings,
+      settings: pageSettings,
       previews: statusModule.createPagePreview(store),
       images: new TeamImageService(publishTarget),
       reportFailure,
@@ -152,7 +160,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createContentRoutes(parts, options, tools, members),
+        ...createContentRoutes(parts, options, { ...tools, members, shell }),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },

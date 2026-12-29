@@ -1,5 +1,6 @@
 import { type IStatusReader, readPageFields } from '@stainlex/status';
 
+import { notSetUpWords } from '../constants/refusal-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IAdminPage } from '../interfaces/i-admin-page.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
@@ -33,7 +34,7 @@ export class AdminPageService {
       values: [],
     });
     if (page === undefined) {
-      throw new RequestRefusedException(404);
+      throw new RequestRefusedException(404, new Map(), notSetUpWords);
     }
     const { id, revision, timeZone } = page;
     return { id, revision, timeZone, brand: readPageFields(page) };

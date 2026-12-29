@@ -212,7 +212,10 @@ async function toRequest(request: ITestRequest): Promise<Request> {
     return new Request(address, { method, headers });
   }
   const sent = new Response(form instanceof FormData ? form : new URLSearchParams(form));
-  headers.set('Content-Type', sent.headers.get('Content-Type') ?? '');
+  // A spec that names a type of its own sends the bytes under that one.
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', sent.headers.get('Content-Type') ?? '');
+  }
   return new Request(address, { method, headers, body: await sent.arrayBuffer() });
 }
 

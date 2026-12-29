@@ -12,6 +12,8 @@ export enum ChangeRefusal {
   nameTooLong = 'nameTooLong',
   /** The time zone is not one this server knows. */
   timeZoneUnknown = 'timeZoneUnknown',
+  /** There is a page already, and a database holds one. */
+  pageExists = 'pageExists',
   /** An update readers will see has no text. */
   messageMissing = 'messageMissing',
   /** An update is longer than Statuspage's limit. */

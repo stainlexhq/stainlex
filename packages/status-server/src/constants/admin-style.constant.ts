@@ -287,5 +287,10 @@ figure { min-width: 0; margin: 0; }
 .door details { margin-top: var(--status-space-6); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door details p { margin-top: var(--status-space-3); }
 .door pre { margin: var(--status-space-3) 0 0; padding: var(--status-space-3) var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-panel); color: var(--status-text); font: var(--status-size-figure) / 1.6 var(--status-font-mono); white-space: pre-wrap; }
+.door .set-up-form { gap: var(--status-space-5); }
+.set-up-form textarea.input { min-height: 10rem; }
+.set-up-form details { margin: 0; }
+.set-up-form details > div { margin-top: var(--status-space-2); color: var(--status-text); }
+.set-up-form > .button + .hint { margin-top: calc(-1 * var(--status-space-3)); }
 .door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
 `;

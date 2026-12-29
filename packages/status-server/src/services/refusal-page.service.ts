@@ -79,7 +79,7 @@ export class RefusalPageService {
     member: ISignedInMember | null,
     returnPath: string | null,
   ): IRefusalPage {
-    const { title, text, command } = words;
+    const { title, text, command, next } = words;
     const { shell, publicUrl } = this.parts;
     const detail = command === undefined ? '' : safeHtml`<pre tabindex="0">${command}</pre>`;
     const isSignInOffered =
@@ -91,7 +91,14 @@ export class RefusalPageService {
         : [
             safeHtml`<a class="button button-secondary" href="${publicUrl}">Open the public page</a>`,
           ];
-    return { title, text, detail, actions: [...(isSignInOffered ? [signIn] : []), ...publicPage] };
+    const nextButton =
+      next === undefined ? [] : [safeHtml`<a class="button" href="${next.path}">${next.label}</a>`];
+    return {
+      title,
+      text,
+      detail,
+      actions: [...nextButton, ...(isSignInOffered ? [signIn] : []), ...publicPage],
+    };
   }
 
   /** @returns the page that keeps a form: with the way to a sign-in, or with the button that sends it. */
