@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { CheckFileWriterService, MonitorRunnerTarget } from '@stainlex/monitor';
-import { s3StoreVariables } from '@stainlex/monitor-runners';
+import { awsRegionVariable, s3StoreVariables } from '@stainlex/monitor-runners';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { type IHostUser, InitPlanService } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
@@ -75,7 +75,7 @@ function createService(
       composeTemplate,
       stainlexVersion: '0.5.1',
       storeKeyVariables: s3StoreVariables,
-      regionVariable: s3StoreVariables.page.region,
+      regionVariable: awsRegionVariable,
       hostUser,
       checkRenderer: fileWriterService,
     }),
@@ -206,12 +206,13 @@ describe('StatusInitService (F50, task 1771)', () => {
       set.endpoint,
       set.accessKeyId,
       set.secretAccessKey,
+      set.region,
     ]);
     expect(Object.keys(environment)).toEqual(names);
     expect(names.map((name) => environment[name] !== '')).toEqual([
-      ...[true, true, true],
-      ...[false, false, false],
-      ...[false, false, false],
+      ...[true, true, true, false],
+      ...[false, false, false, false],
+      ...[false, false, false, false],
     ]);
   });
 
@@ -226,16 +227,13 @@ describe('StatusInitService (F50, task 1771)', () => {
     expect(askStoreKey).not.toHaveBeenCalled();
   });
 
-  it('gives a store of Amazon a region, which its client needs', async () => {
-    const openStore = vi.fn(() => new InMemoryPublishTarget());
-    const askStoreKey = (): Promise<IStoreKey> => Promise.resolve({ ...storeKey, endpoint: '' });
-    await createService({ openStore }).init({ ...request, askStoreKey });
-
-    expect(readEnvironment().AWS_REGION).toBe('us-east-1');
-    expect(openStore).toHaveBeenCalledWith(
-      's3://acme-status',
-      expect.objectContaining({ AWS_REGION: 'us-east-1' }),
+  it("keeps the region that is set for the page's store", async () => {
+    await createService({ storeVariables: { STAINLEX_STATUS_S3_REGION: 'eu-west-1' } }).init(
+      request,
     );
+
+    expect(readEnvironment()).toMatchObject({ STAINLEX_STATUS_S3_REGION: 'eu-west-1' });
+    expect(readEnvironment()).not.toHaveProperty('AWS_REGION');
   });
 
   it('does not ask for a key that is set', async () => {
@@ -302,6 +300,15 @@ describe('StatusInitService (F50, task 1771)', () => {
     const compose = parse('compose.yml') as { services: { status: { user?: string } } };
     expect(compose.services.status.user).toBe(user);
     expect(read('compose.yml')).not.toContain('__STAINLEX');
+  });
+
+  it('lets nobody keep an answer that is not the page', async () => {
+    await createService().init(localTry);
+
+    const { configs } = parse('compose.yml') as { configs: { caddyfile: { content: string } } };
+    const [, pageSite = ''] = configs.caddyfile.content.split('root * /page');
+    expect(pageSite).toContain('header Cache-Control "public, max-age=30');
+    expect(pageSite).toContain('  handle_errors {\n    header Cache-Control no-store\n  }\n');
   });
 
   it('publishes nothing but the admin when the page is in a store', async () => {

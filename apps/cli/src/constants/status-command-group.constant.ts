@@ -51,7 +51,7 @@ export const statusCommandGroup: ICliCommandGroup = {
       path: 'status publish',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
-      optionEffects: readOptions('--to', '--dry-run', '--state'),
+      optionEffects: readOptions('--to', '--dry-run', '--plain', '--state'),
     },
     {
       path: 'status preview',

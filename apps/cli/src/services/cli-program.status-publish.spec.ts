@@ -248,6 +248,37 @@ describe('stainlex status publish (F50, task 1740)', () => {
     expect(await readFolder('page')).toEqual(before);
   });
 
+  it("leaves the team's own CSS, header and footer out with --plain, until the server publishes", async () => {
+    const custom = {
+      customCss: 'body { display: none; }',
+      customHeaderHtml: '<p>Own header</p>',
+      customFooterHtml: '<p>Own footer</p>',
+    };
+    await writeDatabase({
+      sql: 'UPDATE page SET settingsJson = ?1',
+      values: [JSON.stringify(custom)],
+    });
+    const readFront = async (): Promise<string> => String(await readPublished('page', ''));
+    const countStyles = (page: string): number => page.split('rel="stylesheet"').length - 1;
+    await run('publish');
+    const styled = await readFront();
+    expect(styled).toContain('Own header');
+    expect(countStyles(styled)).toBe(2);
+
+    const [exitCode, { stdout }] = await run('publish', '--plain');
+
+    expect(exitCode).toBe(ExitCode.success);
+    const plain = await readFront();
+    expect(plain).not.toMatch(/Own (?:header|footer)/);
+    expect(plain).toContain('class="status-header"');
+    expect(countStyles(plain)).toBe(1);
+    expect(stdout).toContain('without your own CSS, header and footer');
+    expect(stdout).toContain('Clear those fields under Look and settings in the admin too');
+    // The database keeps the texts, so the next pass of the server has them again.
+    await run('publish');
+    expect(await readFront()).toContain('Own header');
+  });
+
   it('writes nothing while somebody else publishes, and says who', async () => {
     const lease = await withStore(({ leases }) => leases.take(LeaseName.publish));
     const [exitCode, { stdout, stderr }] = await run('publish');

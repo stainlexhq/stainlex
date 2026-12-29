@@ -12,7 +12,7 @@ import { readOpenPass } from './publish-number.service.js';
 const batchSize = 8;
 
 /** The stages in the order they are written. */
-const stagesInOrder = [
+export const stagesInOrder = [
   PublishStage.assets,
   PublishStage.pages,
   PublishStage.site,

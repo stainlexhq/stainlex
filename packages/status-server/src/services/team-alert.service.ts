@@ -1,6 +1,6 @@
-import { logLine, statusConfigPartRules, toSafeText } from '@stainlex/status';
+import { logLine, toSafeText } from '@stainlex/status';
 
-import { serverJobLabels, teamAlertWords } from '../constants/team-alert-words.constant.js';
+import { teamAlertWords } from '../constants/team-alert-words.constant.js';
 import type { ServerPart } from '../interfaces/i-server-part.js';
 import type { IPartTrouble } from '../interfaces/i-part-trouble.js';
 import type { IStoppedPartClaim } from '../interfaces/i-stopped-part-claim.js';
@@ -8,7 +8,9 @@ import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertDelivery } from '../interfaces/i-team-alert-delivery.js';
 import type { ITeamAlertOptions } from '../interfaces/i-team-alert-options.js';
 import type { ITeamAlerter } from '../ports/team-alerter.port.js';
+import { describeError } from './describe-failure.function.js';
 import { formatMoment } from './format-moment.function.js';
+import { describeServerPart, partSubjectSeparator } from './server-part-name.function.js';
 import type { StoppedPartService } from './stopped-part.service.js';
 
 /** The most lines of one message, so that it stays one that is read. */
@@ -16,7 +18,7 @@ const mostLines = 10;
 
 /** @returns the name under which one thing about a part is remembered. */
 function toTroubleName(part: ServerPart, subject: string): string {
-  return `${part}: ${subject}`;
+  return `${part}${partSubjectSeparator}${subject}`;
 }
 
 /**
@@ -112,7 +114,7 @@ export class TeamAlertService {
       const claim = await this.stoppedParts.claimStop(toTroubleName(part, trouble.subject));
       if (claim === null) continue;
       news.push(trouble);
-      if (claim.stoppedAtMs === claim.claimedAtMs) {
+      if (claim.isFirst) {
         this.reportFailure(logLine`${trouble.code}: ${trouble.subject}. ${trouble.reason}`);
       }
     }
@@ -232,7 +234,7 @@ export class TeamAlertService {
     try {
       return { alerter, outcome: await alerter.tell(alert) };
     } catch (error) {
-      const reason = `failed inside: ${this.describeError(error)}`;
+      const reason = `failed inside: ${describeError(error)}`;
       return { alerter, outcome: { isDelivered: false, reason } };
     }
   }
@@ -246,7 +248,7 @@ export class TeamAlertService {
       return await announce();
     } catch (error) {
       this.reportFailure(
-        logLine`Status/AlertFailed: what the team knows of ${part} could not be read or kept: ${this.describeError(error)}`,
+        logLine`Status/AlertFailed: what the team knows of ${part} could not be read or kept: ${describeError(error)}`,
       );
       return [];
     }
@@ -259,17 +261,11 @@ export class TeamAlertService {
 
   /** @returns the message about a part, with the way to the admin. */
   private buildPartAlert(state: string, part: ServerPart, text: string): ITeamAlert {
-    const label = [...statusConfigPartRules, ...serverJobLabels].find((rule) => rule.part === part);
-    return { title: `${state}: ${label?.label ?? part}`, text, link: this.adminUrl };
+    return { title: `${state}: ${describeServerPart(part)}`, text, link: this.adminUrl };
   }
 
   /** @returns from when to when a part did not work. */
   private describeOutage({ stoppedAtMs, claimedAtMs }: IStoppedPartClaim): string {
     return `It did not work from ${formatMoment(stoppedAtMs)} to ${formatMoment(claimedAtMs)}.`;
-  }
-
-  /** @returns the name of an error, and never its text, which can hold a secret. */
-  private describeError(error: unknown): string {
-    return error instanceof Error ? error.name : typeof error;
   }
 }

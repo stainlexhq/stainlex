@@ -54,12 +54,34 @@ describe('AdminAssetService (F50, task 1745)', () => {
     }
   });
 
+  it('keeps the look for an office behind one address, and counts what costs a read', async () => {
+    const assets = await AdminAssetService.create();
+    const send = await access.openAdmin();
+    const { database } = access.server;
+    const readCounts = (): Promise<object[]> =>
+      database.readAll({ sql: 'SELECT * FROM rateCount', values: [] });
+
+    await send({ path: assets.stylePath });
+    await send({ path: assets.scriptPath });
+    expect(await readCounts()).toEqual([]);
+
+    for (let sent = 0; sent < 300; sent += 1) await send({ path: '/healthz' });
+    expect((await send({ path: '/healthz' })).status).toBe(429);
+    for (const path of [assets.stylePath, assets.scriptPath]) {
+      expect((await send({ path })).status).toBe(200);
+    }
+    // An image of the team is read from the public store.
+    expect((await send({ path: `/assets/${'0'.repeat(32)}.png` })).status).toBe(429);
+  });
+
   it('writes no address of another host into the style', async () => {
     const assets = await AdminAssetService.create();
-    const [route] = assets.buildRoutes(
-      new TeamImageService(access.publishTarget),
-      new PageBrandService(access.server.store.reader),
-    );
+    const route = assets
+      .buildRoutes(
+        new TeamImageService(access.publishTarget),
+        new PageBrandService(access.server.store.reader),
+      )
+      .find(({ path }) => path === assets.stylePath);
     const response = await route?.handle(new Request(`${origin}${assets.stylePath}`), {
       clientAddress: '10.0.0.2',
       parameters: new Map(),

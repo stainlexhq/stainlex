@@ -11,7 +11,7 @@ export interface IInitPlanSources {
   stainlexVersion: string;
   /** The variables of the three stores. */
   storeKeyVariables: IStatusStoreKeyVariables;
-  /** The standard AWS variable of the region. */
+  /** The standard AWS variable of the region, for the stores without one of their own. */
   regionVariable: string;
   /** Who runs `init`, and so owns a folder it makes; `null` where a container may write to the folders of any user. */
   hostUser: IHostUser | null;

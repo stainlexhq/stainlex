@@ -16,6 +16,7 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
 import { toApiError } from './api-refusal.function.js';
 import { resolveClientAddress } from './client-address.function.js';
+import { describeError } from './describe-failure.function.js';
 import type { RefusalPageService } from './refusal-page.service.js';
 import { readRequestBody } from './request-body.function.js';
 import { resolveReturnPath } from './return-path.function.js';
@@ -263,11 +264,8 @@ export class RequestHandlerService {
       : null;
   }
 
-  /** @returns the code or the name of an error, and never its text, which can hold a secret. */
+  /** @returns the code of an error, or its name and place, and never its text, which can hold a secret. */
   private describeFailure(error: unknown): string {
-    if (error instanceof DomainException) {
-      return error.code;
-    }
-    return error instanceof Error ? error.name : typeof error;
+    return error instanceof DomainException ? error.code : describeError(error);
   }
 }

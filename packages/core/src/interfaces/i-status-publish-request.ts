@@ -12,4 +12,6 @@ export interface IStatusPublishRequest {
   isOtherStore: boolean;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
+  /** Whether to leave out the team's own CSS, header and footer (D263). */
+  isPlain: boolean;
 }

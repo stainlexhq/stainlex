@@ -1,6 +1,8 @@
 import {
+  buildUsualMessage,
   ChangeTargetKind,
   type IChangeRecord,
+  type IDowntimeOpening,
   type IEventQuery,
   type IIncidentOpening,
   type LocalTimeService,
@@ -24,6 +26,7 @@ import {
 import { toApiStatus } from './api-event-mapper.service.js';
 import { readBackfillDate } from './api-moment.function.js';
 import { createApiRefusal } from './api-refusal.function.js';
+import { listChosenNames } from './downtime-values.function.js';
 import { describeDraft, renderPreview } from './incident-preview.function.js';
 
 /**
@@ -31,8 +34,8 @@ import { describeDraft, renderPreview } from './incident-preview.function.js';
  * shapes of the [REST API reference](https://developer.statuspage.io/) (version 1.0.0, retrieved 2026-12-29).
  *
  * @remarks
- * What may follow what is for `IncidentService` and `DowntimeService` to say. Three things differ from Statuspage: a state of
- * an incident that is sent without a text gets a fixed sentence, because readers never see an empty update; a past incident may name components, which then count in uptime; and **no mail is sent yet**,
+ * What may follow what is for `IncidentService` and `DowntimeService` to say. Three things differ from Statuspage: a state
+ * that is sent without a text gets a fixed sentence, and new downtime the usual message of the screen, because readers never see an empty update; a past incident may name components, which then count in uptime; and **no mail is sent yet**,
  * so `deliver_notifications` is only stored with the update, for the release that sends some. The keys that are taken and
  * not kept, such as those for tweets, are in `IApiIncident`.
  */
@@ -99,7 +102,7 @@ export class ApiIncidentService {
     const { content, reader } = this.tools;
     const part = readApiObject(body, 'incident');
     const { target } = isApiDowntime(part)
-      ? await content.downtimes.open(request, readDowntimeOpening(part))
+      ? await content.downtimes.open(request, await this.readPlan(pageId, part))
       : await content.incidents.open(request, await this.readOpening(part));
     return Response.json(await reader.readWritten(pageId, target.id), { status: 201 });
   }
@@ -154,6 +157,17 @@ export class ApiIncidentService {
       })),
     };
     return Response.json(preview);
+  }
+
+  /** Reads a new downtime. Without a text it gets the usual message, as on the screen. */
+  private async readPlan(pageId: string, part: IJsonObject): Promise<IDowntimeOpening> {
+    const opening = readDowntimeOpening(part);
+    if ((opening.message ?? '').trim() !== '') {
+      return opening;
+    }
+    const components = await this.tools.content.components.listWithArchived(pageId);
+    const parts = (opening.componentIds ?? []).join(' ');
+    return { ...opening, message: buildUsualMessage(listChosenNames(components, { parts })) };
   }
 
   private async readOpening(part: IJsonObject): Promise<IIncidentOpening> {

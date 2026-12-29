@@ -113,7 +113,7 @@ export class DoctorHostService implements IDoctorPart {
       })),
       ...parts.flatMap(({ part, stoppedAt }) => {
         // A trouble with one check or one feed has a longer name, and the check of the feed tells of it.
-        const label = statusConfigPartRules.find((rule) => rule.part === part)?.label;
+        const label = statusConfigPartRules.find((rule) => String(rule.part) === part)?.label;
         return label === undefined
           ? []
           : [{ code: null, severity: warning, ...work.part(label, formatMoment(stoppedAt)) }];
