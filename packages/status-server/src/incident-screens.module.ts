@@ -6,6 +6,7 @@ import type { Route } from './interfaces/i-route.js';
 import { IncidentContentService } from './services/incident-content.service.js';
 import { IncidentCorrectionService } from './services/incident-correction.service.js';
 import { IncidentCorrectionFormService } from './services/incident-correction-form.service.js';
+import { IncidentDeletionService } from './services/incident-deletion.service.js';
 import { IncidentDraftService } from './services/incident-draft.service.js';
 import { IncidentFormService } from './services/incident-form.service.js';
 import { IncidentListScreenService } from './services/incident-list-screen.service.js';
@@ -30,10 +31,11 @@ function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
   const reports = new IncidentReportFormService(fields, times);
   const panels = new IncidentPanelService(fields);
   const log = new IncidentLogService(content, members);
+  const deletions = new IncidentDeletionService(forms, changeForms);
   return {
     ...{ content, changeForms, fields, times, reports, panels },
     pages: new IncidentPageService(pages, content, clock),
-    contents: new IncidentContentService(panels, reports, fields, log),
+    contents: new IncidentContentService(panels, reports, log, deletions),
     setbacks: new IncidentSetbackService(members, setbacks),
   };
 }

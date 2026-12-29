@@ -85,6 +85,11 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .part-choices input:focus-visible { outline: none; }
 /* An incident that is over has an end, and an open one a state. A browser without :has() asks for both. */
 form:has([name='isOver']:checked) .when-open { display: none; }
+/* What the form shows depends on the state that is chosen, without a script. A browser without :has() shows both. */
+form:has([name='state'][value='resolved']:checked) .when-unresolved { display: none; }
+form:has([name='state']:not([value='resolved']):checked) .when-resolved { display: none; }
+.when-none { display: none; }
+form:has(select[data-part]):not(:has(select[data-part] option:checked:not([value='']))) .when-none { display: inline; }
 .when-open + * { margin-top: var(--status-space-4); }
 form:has([name='isOver']:checked) .when-open + * { margin-top: 0; }
 .form-more-body:has([name='isOver']:not(:checked)) > .when-over { display: none; }
@@ -112,6 +117,8 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
+/* Three words stand in one row on a phone too. */
+.segments-three { grid-template-columns: repeat(3, 1fr); }
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -126,7 +133,6 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .preview { padding: var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); font-size: var(--status-size-small); line-height: 1.375rem; }
 .preview > * + * { margin-top: var(--status-space-2); }
 .preview-button { margin-top: var(--status-space-3); }
-form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status-space-5); }
 .preview-title { font-size: 1.125rem; line-height: 1.5rem; letter-spacing: -0.01em; }
 .preview-parts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--status-space-1) var(--status-space-4); margin-top: var(--status-space-3); padding-top: var(--status-space-3); border-top: 1px solid var(--status-line); }
 
@@ -146,6 +152,7 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
 .admin .timeline-item:last-child { padding-bottom: 0; }
 .timeline-meta { display: flex; align-items: baseline; gap: var(--status-space-4); }
 .timeline-edit { display: inline-flex; align-items: center; min-height: max(1.5rem, var(--status-target)); margin-block: calc((1.5rem - max(1.5rem, var(--status-target))) / 2); color: var(--status-text-muted); font-size: var(--status-size-label); }
+.timeline-ago { color: var(--status-text-muted); font-size: var(--status-size-label); }
 .quiet-end-block { margin-top: var(--status-space-6); }
 .confirm { max-width: 36rem; margin-top: var(--status-space-6); }
 .confirm > summary { width: fit-content; color: var(--status-major); font-size: var(--status-size-small); font-weight: 500; }
@@ -169,7 +176,6 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
-  form > noscript > .preview-button { margin-inline: var(--status-space-4); }
   .form-section, .form-send, .rows > li, .details > div { padding-inline: var(--status-space-4); }
 }
 @media (min-width: 40rem) {
@@ -197,9 +203,23 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
   .admin .panel-header { min-height: 2.75rem; }
   .admin .panel-title { font-size: 0.9375rem; }
   .admin .input { font-size: 0.9375rem; }
+  /* The fields and the button are one panel, with the preview beside them. In the page the preview stands between the two. */
+  .admin .report { grid-template-rows: auto 1fr; row-gap: 0; }
+  .report-fields { border-bottom: 0; border-radius: var(--status-radius-panel) var(--status-radius-panel) 0 0; }
+  .report-preview { grid-row: span 2; }
+  .report-send { grid-column: 1; border-radius: 0 0 var(--status-radius-panel) var(--status-radius-panel); }
   .form-send { grid-template-columns: 1fr auto; align-items: center; gap: var(--status-space-6); }
   .form-send > .message { grid-column: 1 / -1; }
 }
+
+/* A wide screen has room for the components that a phone folds away. */
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .form-more-narrow::details-content { content-visibility: visible; }
+    .form-more-narrow > summary { display: none; }
+  }
+}
+.report-send > .form-send { border-top: 0; }
 
 /* Sign in */
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }

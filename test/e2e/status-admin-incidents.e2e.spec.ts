@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { ComponentStatus } from '../../packages/status/src/enums/component-status.enum.js';
+import { IncidentState } from '../../packages/status/src/enums/incident-state.enum.js';
 import { renderUpdateText } from '../../packages/status-server/src/services/update-text.function.js';
 import { isCi } from './docs-site-e2e-support.ts';
 import { findBrowser, HeadlessBrowser } from './headless-browser.ts';
@@ -62,6 +64,37 @@ describe("the incidents' screens in a browser (F50, task 1751)", options, () => 
       expect(shown).toBe(expected);
     }
     expect(await browser.evaluate('document.title')).toContain('Report a problem');
+  });
+
+  it('asks for no component once Resolved is chosen, and says what the button does', async () => {
+    const { content } = stage.screens;
+    const [component] = await content.components.list('page');
+    const { target } = await content.incidents.open(stage.screens.asMember('owner'), {
+      ...{ state: IncidentState.investigating, name: 'Payments fail', message: 'We are looking.' },
+      components: [{ id: component?.id ?? '', status: ComponentStatus.partialOutage }],
+    });
+    await browser.goTo(`${stage.address}/incidents/${target.id}`);
+    const readForm = (state: string): Promise<[boolean, boolean, string]> =>
+      browser.evaluate(`(() => {
+        document.querySelector('[name="state"][value="${state}"]').checked = true;
+        const isShown = (selector) => document.querySelector(selector).checkVisibility();
+        const button = document.querySelector('form[data-incident] .form-send .button');
+        return [isShown('select[data-part]'), isShown('p.when-resolved'), button.innerText];
+      })()`);
+
+    expect(await readForm('monitoring')).toEqual([true, false, 'Post update']);
+    expect(await readForm('resolved')).toEqual([false, true, 'Resolve incident']);
+  });
+
+  it('says that nothing is affected until a component is', async () => {
+    await browser.goTo(`${stage.address}/incidents/new`);
+
+    const shown = await browser.evaluate<boolean[]>(`['', 'major_outage', ''].map((status) => {
+      document.querySelector('select[data-part]').value = status;
+      return document.querySelector('.when-none').checkVisibility();
+    })`);
+
+    expect(shown).toEqual([true, false, true]);
   });
 
   it('gives the preview the mark of the worst component', async () => {

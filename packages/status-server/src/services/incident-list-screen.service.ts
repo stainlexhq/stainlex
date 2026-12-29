@@ -19,8 +19,8 @@ import { renderMark } from './incident-preview.function.js';
 import {
   formatClockBeside,
   formatDayAndClock,
-  formatLength,
   formatPlace,
+  renderElapsed,
 } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -29,7 +29,7 @@ const { list: words } = incidentWords;
 /** The incidents that are over for readers, or that readers never saw. */
 const pastStates = [IncidentState.resolved, ...unpublishedEndStates];
 
-/** The list of incidents (F50, design appendix §D, screen 3): what is wrong now, what waits, and what is past. */
+/** The list of incidents (F50, design appendix §D, screen 3): what waits, what is wrong now, and what is past. */
 export class IncidentListScreenService {
   /** @param tools - what the screens of the incidents work with. */
   constructor(private readonly tools: IIncidentScreenTools) {}
@@ -58,11 +58,11 @@ export class IncidentListScreenService {
       view.page.id,
       after === undefined ? query : { ...query, after },
     );
-    const reportLink = safeHtml`<a class="button button-secondary" href="/incidents/new">${incidentWords.report.title}</a>`;
+    const reportLink = safeHtml`<a class="button" href="/incidents/new">${incidentWords.report.title}</a>`;
     return pages.toResponse(view, {
       title: words.title,
       message: renderDone(request),
-      note: safeHtml`<p class="muted">${words.zone(formatPlace(view.page.timeZone))}</p>`,
+      note: safeHtml`<p class="muted">${incidentWords.describeZone(formatPlace(view.page.timeZone))}</p>`,
       actions: view.isEditor ? reportLink : null,
       content: safeHtml`<div class="stack">
 ${after === undefined ? await this.renderNow(view) : ''}
@@ -71,7 +71,7 @@ ${this.renderPast(view, past)}
     });
   }
 
-  /** @returns what is wrong now, and the drafts somebody has to decide about. */
+  /** @returns the drafts somebody has to decide about, and what is wrong now. */
   private async renderNow(view: IIncidentScreenView): Promise<SafeHtml> {
     const { nowMs, page } = view;
     const { incidents } = this.tools.content;
@@ -81,15 +81,19 @@ ${this.renderPast(view, past)}
     const toClock = (atMs: number): string => formatClockBeside(atMs, nowMs, page.timeZone);
     const openRows = open.map((entry) => {
       const { startedAt, lastUpdateAt } = entry;
-      const openFor = words.openFor(formatLength(nowMs - startedAt));
-      return renderRow(entry, `${openFor} ${words.lastUpdate(toClock(lastUpdateAt ?? startedAt))}`);
+      const text = safeHtml`${words.openFor} ${renderElapsed(startedAt, nowMs)}. ${words.lastUpdate(toClock(lastUpdateAt ?? startedAt))}`;
+      return renderRow(entry, text);
     });
     const draftRows = drafts.map((entry) =>
       renderRow(entry, words.failingSince(toClock(entry.startedAt))),
     );
-    const nothingWrong = safeHtml`<li>${renderMark('ok', words.nothingWrong)}</li>`;
-    return safeHtml`${renderRows(words.wrongNow, openRows, nothingWrong)}
-${renderRows(words.waiting, draftRows, safeHtml`<li><p>${words.nothingWaiting}</p></li>`)}`;
+    // Only when nothing waits either is there good news to mark.
+    const nothingWrong =
+      drafts.length === 0
+        ? safeHtml`<li>${renderMark('ok', words.nothingWrong)}</li>`
+        : safeHtml`<li><p>${words.nothingWrong}</p></li>`;
+    return safeHtml`${renderRows(words.waiting, draftRows, safeHtml`<li><p>${words.nothingWaiting}</p></li>`)}
+${renderRows(words.wrongNow, openRows, nothingWrong)}`;
   }
 
   /** @returns what is past, and the way to what is older. */
@@ -122,7 +126,7 @@ ${renderRows(words.waiting, draftRows, safeHtml`<li><p>${words.nothingWaiting}</
 }
 
 /** @returns one incident in a list, with a link to its screen. */
-function renderRow(entry: IIncidentListEntry, text: string): SafeHtml {
+function renderRow(entry: IIncidentListEntry, text: SafeHtml | string): SafeHtml {
   return safeHtml`<li><div><a class="row-title" href="${toIncidentPath(entry)}">${entry.name}</a><p>${text}</p></div>${renderIncidentState(entry)}</li>
 `;
 }

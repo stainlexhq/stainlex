@@ -1,5 +1,6 @@
 import { describe } from 'vitest';
 
+import { defineIncidentDraftTests } from './status-incidents-drafts.spec-support.js';
 import { defineIncidentGuardTests } from './status-incidents-guards.spec-support.js';
 import { defineIncidentListTests } from './status-incidents-lists.spec-support.js';
 import { defineIncidentMoveTests } from './status-incidents-moves.spec-support.js';
@@ -22,6 +23,7 @@ export function describeStatusIncidentsContract(
 ): void {
   describe(`incidents move by the table and count from their start on ${adapterName} (F50, task 1725)`, () => {
     defineIncidentMoveTests(databases);
+    defineIncidentDraftTests(databases);
     defineIncidentRecordTests(databases);
     defineIncidentPastTests(databases);
     defineIncidentUptimeTests(databases);

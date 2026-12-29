@@ -34,7 +34,7 @@ export class IncidentPanelService {
     const path = toIncidentPath(incident);
     const end = {
       consequence: incidentWords.soon,
-      buttonLabel: state.isConflict ? updateWords.postAnyway : updateWords.post,
+      buttonLabel: state.isConflict ? updateWords.postAnyway : renderPostLabel(incident),
       confirmLabel: updateWords.post,
       ...(state.isConflict
         ? {
@@ -49,7 +49,8 @@ ${this.fields.renderHidden(view, state, { action: 'update' })}
 ${this.fields.renderState(state, updateStates)}
 ${this.fields.renderMessage(state)}
 ${this.fields.renderTextPreview(state)}
-${this.fields.renderParts(view, state)}
+<div class="when-unresolved">${this.fields.renderParts(view, state)}</div>
+${this.fields.renderReleasedParts(view, state)}
 </div>
 ${this.fields.renderEnd(state.notes, end)}
 </form>
@@ -60,60 +61,76 @@ ${this.fields.renderEnd(state.notes, end)}
    * Draws a draft exactly as readers will see it, with the buttons that decide about it.
    *
    * @param view - who looks, and the page. A reader gets no buttons.
-   * @param incident - the draft, or one that recovered before anyone published it.
+   * @param incident - the draft, also one that recovered or was dismissed.
    * @returns the panel.
    */
   renderDraft(view: IIncidentScreenView, incident: IIncident): SafeHtml {
-    const isWithdrawn = incident.state === IncidentState.withdrawn;
-    const state = isWithdrawn ? IncidentState.resolved : IncidentState.investigating;
-    const madeBy =
-      incident.origin === IncidentOrigin.person ? draftWords.byPerson : draftWords.byMonitor;
-    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${isWithdrawn ? draftWords.recovered : madeBy}</h2><span class="small muted">${draftWords.waiting}</span></div>
+    const isPast = incident.state === IncidentState.withdrawn;
+    const state = isPast ? IncidentState.resolved : IncidentState.investigating;
+    const note =
+      incident.state === IncidentState.dismissed
+        ? ''
+        : safeHtml`<span class="small muted">${draftWords.waiting}</span>`;
+    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${describeDraftOrigin(incident)}</h2>${note}</div>
 <div class="panel-body"><p class="sub-label">${draftWords.preview}</p>
 <div class="preview">${renderPreview(describeDraft(view, incident, state))}</div>
 </div>
-${view.isEditor ? this.renderDraftButtons(view, incident, isWithdrawn) : ''}</section>`;
+${view.isEditor ? this.renderDraftButtons(view, incident) : ''}</section>`;
   }
 
   /** @returns the buttons under a draft. Publishing takes one press, because the text stands right above it. */
-  private renderDraftButtons(
-    view: IIncidentScreenView,
-    incident: IIncident,
-    isWithdrawn: boolean,
-  ): SafeHtml {
+  private renderDraftButtons(view: IIncidentScreenView, incident: IIncident): SafeHtml {
     const path = toIncidentPath(incident);
     const form = startForm(view, toIncidentValues(incident, view.page.timeZone));
-    const leave = isWithdrawn
+    const isWaiting = incident.state === IncidentState.draft;
+    const isPast = incident.state === IncidentState.withdrawn;
+    const dismiss = isWaiting
+      ? safeHtml`<button class="button button-quiet" name="action" value="dismiss">${draftWords.dismiss}</button>`
+      : '';
+    const leave = isPast
       ? safeHtml`<a class="button button-quiet" href="/incidents">${draftWords.leaveIt}</a>`
-      : safeHtml`<button class="button button-quiet" name="action" value="dismiss">${draftWords.dismiss}</button>`;
-    const publishLabel = isWithdrawn ? draftWords.publishPast : draftWords.publish;
-    const footer = isWithdrawn
-      ? ''
-      : safeHtml`
-<p class="panel-footer">${draftWords.dismissWill}</p>`;
+      : '';
+    const footer = isWaiting
+      ? safeHtml`
+<p class="panel-footer">${draftWords.dismissWill}</p>`
+      : '';
     return safeHtml`<form class="form-send" method="post" action="${path}" autocomplete="off">
 ${this.fields.renderHidden(view, form, {})}
-<p>${isWithdrawn ? incidentWords.report.nobodyTold : draftWords.publishWill}</p>
-<div class="actions">${leave}<a class="button button-secondary" href="${path}?edit=draft">${draftWords.changeText}</a><button class="button" name="action" value="publish">${publishLabel}</button></div>
+<p>${isPast ? incidentWords.report.nobodyTold : draftWords.publishWill}</p>
+<div class="actions">${dismiss}${leave}<a class="button button-secondary" href="${path}?edit=draft">${draftWords.changeText}</a><button class="button" name="action" value="publish">${describePublishing(incident)}</button></div>
 </form>${footer}`;
   }
+}
 
-  /**
-   * Draws a text that has nowhere to go any more, so that the person can still copy it.
-   *
-   * @param message - the text.
-   * @returns the panel.
-   */
-  renderKeptText(message: string): SafeHtml {
-    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${incidentWords.conflict.yourText}</h2></div>
-<div class="form-section"><textarea class="input" rows="4" readonly aria-label="${incidentWords.conflict.yourText}">
-${message}</textarea></div></section>`;
-  }
+/**
+ * Draws what the button of an update says, which depends on the state that is chosen. The style shows the one that is right.
+ *
+ * @param incident - the incident as it is.
+ * @returns both labels.
+ */
+function renderPostLabel({ state }: IIncident): SafeHtml {
+  const isOver = state === IncidentState.resolved;
+  const [open, resolved] = isOver
+    ? [updateWords.reopen, updateWords.post]
+    : [updateWords.post, updateWords.resolve];
+  return safeHtml`<span class="when-unresolved">${open}</span><span class="when-resolved">${resolved}</span>`;
+}
 
-  /** @returns a draft a person waved away, as readers would have seen it. */
-  renderDismissed(view: IIncidentScreenView, incident: IIncident): SafeHtml {
-    const preview = describeDraft(view, incident, IncidentState.investigating);
-    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${draftWords.neverOnPage}</h2></div>
-<div class="panel-body"><div class="preview">${renderPreview(preview)}</div></div></section>`;
+/** @returns where a draft comes from, or what became of it. */
+function describeDraftOrigin({ state, origin }: IIncident): string {
+  if (state === IncidentState.withdrawn) {
+    return draftWords.recovered;
   }
+  if (state === IncidentState.dismissed) {
+    return draftWords.dismissed;
+  }
+  return origin === IncidentOrigin.person ? draftWords.byPerson : draftWords.byMonitor;
+}
+
+/** @returns what the button that publishes a draft says. */
+function describePublishing({ state }: IIncident): string {
+  if (state === IncidentState.withdrawn) {
+    return draftWords.publishPast;
+  }
+  return state === IncidentState.dismissed ? draftWords.publishAfterAll : draftWords.publish;
 }

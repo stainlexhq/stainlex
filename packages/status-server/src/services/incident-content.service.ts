@@ -1,39 +1,38 @@
-import { type IIncident, IncidentState } from '@stainlex/status';
+import type { IIncident } from '@stainlex/status';
 
 import { incidentWords } from '../constants/incident-words.constant.js';
 import type { IIncidentDeletion } from '../interfaces/i-incident-deletion.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
-import { renderIcon } from './admin-icon.function.js';
 import {
   isOpenIncident,
   isPublicIncident,
   renderOnPage,
   toIncidentPath,
 } from './incident-facts.function.js';
-import type { IncidentFormService } from './incident-form.service.js';
 import { rebaseForm, startForm } from './incident-form-state.function.js';
+import type { IncidentDeletionService } from './incident-deletion.service.js';
 import type { IncidentLogService } from './incident-log.service.js';
 import type { IncidentPanelService } from './incident-panel.service.js';
 import type { IncidentReportFormService } from './incident-report-form.service.js';
 import { toIncidentValues } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
-const { delete: deleteWords, update: updateWords } = incidentWords;
+const { update: updateWords } = incidentWords;
 
 /** Puts the panels of the screen of an incident together (F50, design appendix §D, screen 3). */
 export class IncidentContentService {
   /**
    * @param panels - draws what the person came to do.
    * @param reports - draws the form of a draft.
-   * @param fields - draws the fields.
    * @param log - tells what the team did.
+   * @param deletions - draws the question before an incident is deleted.
    */
   constructor(
     private readonly panels: IncidentPanelService,
     private readonly reports: IncidentReportFormService,
-    private readonly fields: IncidentFormService,
     private readonly log: IncidentLogService,
+    private readonly deletions: IncidentDeletionService,
   ) {}
 
   /**
@@ -57,11 +56,7 @@ export class IncidentContentService {
     if (isPublicIncident(incident)) {
       return this.renderFacts(view, incident, deletion);
     }
-    const panel =
-      incident.state === IncidentState.dismissed
-        ? this.panels.renderDismissed(view, incident)
-        : this.panels.renderDraft(view, incident);
-    return this.renderBeside(view, incident, panel);
+    return this.renderBeside(view, incident, this.panels.renderDraft(view, incident));
   }
 
   /**
@@ -87,7 +82,7 @@ ${onPage}
 ${await this.log.renderLog(view, incident)}
 </div>
 </div>
-${this.renderDeletion(view, incident, deletion)}`;
+${this.deletions.renderDeletion(view, incident, deletion)}`;
   }
 
   /**
@@ -104,9 +99,6 @@ ${this.renderDeletion(view, incident, deletion)}`;
     sent: ISentIncidentForm,
   ): Promise<SafeHtml> | SafeHtml {
     const state = rebaseForm(view, incident, sent);
-    if (incident.state === IncidentState.dismissed) {
-      return this.renderBeside(view, incident, this.panels.renderKeptText(sent.values.message));
-    }
     const path = toIncidentPath(incident);
     if (!isPublicIncident(incident)) {
       const wayOut = safeHtml`<a class="button button-quiet" href="${path}">${updateWords.leaveMineOut}</a>`;
@@ -128,40 +120,6 @@ ${renderOnPage(view, incident)}
 ${renderOnPage(view, incident)}
 ${await this.log.renderLog(view, incident)}
 </div>
-${this.renderDeletion(view, incident, deletion)}`;
-  }
-
-  /**
-   * Draws the way to delete an incident: folded away, and it asks for the name. A draft is dismissed instead.
-   *
-   * @returns the question; nothing for somebody who may not delete it.
-   */
-  private renderDeletion(
-    view: IIncidentScreenView,
-    incident: IIncident,
-    deletion?: IIncidentDeletion,
-  ): SafeHtml | string {
-    if (!view.isEditor || !isPublicIncident(incident)) {
-      return '';
-    }
-    const uptime = incident.isBackfilled ? deleteWords.uptimeChanges : deleteWords.uptimeStays;
-    const question = view.member.hasRecentSignIn
-      ? this.renderDeletionFields(view, incident, deletion)
-      : safeHtml`<p class="muted">${deleteWords.signInFirst}</p>`;
-    return safeHtml`<details class="form-more quiet-end-block"${deletion === undefined ? '' : safeHtml` open`}><summary class="muted">${renderIcon('chevron')}${deleteWords.summary}</summary>
-<form class="delete" method="post" action="${toIncidentPath(incident)}" autocomplete="off"><p class="muted">${deleteWords.will} ${uptime}</p>${question}</form></details>`;
-  }
-
-  private renderDeletionFields(
-    view: IIncidentScreenView,
-    incident: IIncident,
-    { typedName, error }: IIncidentDeletion = { typedName: '' },
-  ): SafeHtml {
-    const state = startForm(view, toIncidentValues(incident, view.page.timeZone));
-    const invalid =
-      error === undefined
-        ? ''
-        : safeHtml` aria-describedby="typedName-error" aria-invalid="true" autofocus`;
-    return safeHtml`${this.fields.renderHidden(view, state, { action: 'delete' })}<div><label class="label" for="typedName">${deleteWords.typeName}</label><input class="input" id="typedName" name="typedName" type="text" required value="${typedName}"${invalid}>${this.fields.renderError('typedName', error)}</div><button class="button button-quiet button-danger">${deleteWords.button}</button>`;
+${this.deletions.renderDeletion(view, incident, deletion)}`;
   }
 }

@@ -46,7 +46,7 @@ export class IncidentDraftService {
    */
   showText(request: Omit<IIncidentRequest, 'form'>): Response {
     const { view, incident } = request;
-    if (isPublicIncident(incident) || incident.state === IncidentState.dismissed) {
+    if (isPublicIncident(incident)) {
       throw new RequestRefusedException(404);
     }
     const seen = toIncidentValues(incident, view.page.timeZone);

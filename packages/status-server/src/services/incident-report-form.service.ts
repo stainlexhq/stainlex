@@ -32,18 +32,19 @@ export class IncidentReportFormService {
    *
    * @param view - who looks, and the page.
    * @param report - the form.
-   * @returns both, side by side where there is room.
+   * @returns both, side by side where there is room. On a phone the preview stands above the button, so that nobody
+   *   publishes what they have not passed.
    */
   renderReport(view: IIncidentScreenView, report: IIncidentReport): SafeHtml {
     const { path, state, action = 'report', wayOut } = report;
     const end = {
-      consequence: incidentWords.soon,
+      consequence: safeHtml`${incidentWords.soon}<span class="when-none"> ${words.nothingAffected}</span>`,
       buttonLabel: words.publish,
       confirmLabel: incidentWords.confirm.publish,
       ...(wayOut === undefined ? {} : { wayOut }),
     };
-    return safeHtml`<div class="columns">
-<form class="panel" method="post" action="${path}" autocomplete="off" data-incident>
+    return safeHtml`<form class="columns report" method="post" action="${path}" autocomplete="off" data-incident>
+<div class="panel report-fields">
 ${this.fields.renderHidden(view, state, { action })}
 <div class="form-section">
 ${this.fields.renderName(state)}
@@ -54,13 +55,14 @@ ${this.fields.renderParts(view, state)}
 ${this.fields.renderMessage(state)}
 </div>
 ${this.renderWhen(view, state)}
-${this.fields.renderEnd(state.notes, end)}
-${this.fields.renderPreviewButton()}
-</form>
-<section class="panel"><div class="panel-header"><h2 class="panel-title">${incidentWords.readersSee}</h2></div>
-<div class="panel-body"><div class="preview" data-preview>${renderPreview(describeValues(view, state.values))}</div>${renderMarkTemplates()}</div>
+</div>
+<section class="panel report-preview"><div class="panel-header"><h2 class="panel-title">${incidentWords.readersSee}</h2></div>
+<div class="panel-body"><div class="preview" data-preview>${renderPreview(describeValues(view, state.values))}</div>${renderMarkTemplates()}${this.fields.renderPreviewButton()}</div>
 </section>
-</div>`;
+<div class="panel report-send">
+${this.fields.renderEnd(state.notes, end)}
+</div>
+</form>`;
   }
 
   /**

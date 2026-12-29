@@ -139,7 +139,10 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
       ({ value, label }) =>
         safeHtml`<label><input type="radio" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}><span>${label}</span></label>`,
     );
-    return this.renderGroup(field, safeHtml`<div class="segments">${choices}</div>`);
+    return this.renderGroup(
+      field,
+      safeHtml`<div class="segments${choices.length === 3 ? ' segments-three' : ''}">${choices}</div>`,
+    );
   }
 
   private renderGroup(field: IFormField, choices: SafeHtml): SafeHtml {

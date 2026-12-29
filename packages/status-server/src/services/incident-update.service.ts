@@ -16,7 +16,6 @@ import {
 } from './incident-form-state.function.js';
 import {
   checkMessage,
-  checkResolvedParts,
   listChangedParts,
   readIncidentForm,
   requireStateOf,
@@ -57,7 +56,7 @@ export class IncidentUpdateService {
     if (form.has('isPreview')) {
       return this.showForm(request, repeatForm(form, sent));
     }
-    const errors = new Map([...checkMessage(sent.values), ...checkResolvedParts(sent)]);
+    const errors = checkMessage(sent.values);
     if (errors.size > 0) {
       return this.showFaults(request, sent, errors);
     }
@@ -69,12 +68,14 @@ export class IncidentUpdateService {
     const { form, view, incident } = request;
     const { message } = sent.values;
     const state = requireStateOf(updateStates, sent.values.state);
+    // What an incident says of its components ends with it, and the form hides them then.
+    const components = state === IncidentState.resolved ? [] : listChangedParts(sent);
     const { changeForms, content, pages } = this.tools;
     try {
       await content.incidents.update(
         changeForms.readRequest(form, view.page, view.member),
         incident.id,
-        { state, message, components: listChangedParts(sent) },
+        { state, message, components },
       );
     } catch (error) {
       return this.showUnsaved(error, request, sent);

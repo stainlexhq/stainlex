@@ -60,7 +60,7 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     expect(words).toContain('Published. It is on the page in about a minute.');
     expect(words).toContain('Card payments fail Identified');
     expect(words).toContain(
-      "Started 29 Dec, 14:12, the page's time (London). Major impact, worked out from the parts.",
+      'Major impact, based on the affected components. Times are in London time.',
     );
     expect(words).toContain('The editor reported this incident.');
   });
@@ -87,7 +87,7 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     expect(answer.status).toBe(422);
     const words = readWords(shown);
     expect(words).toContain('Nothing is saved yet.');
-    expect(words).toContain('Give it a name.');
+    expect(words).toContain('Give it a title.');
     expect(words).toContain('"next week" is not a date we can read.');
     expect(words).toContain('Write it like 22:00.');
     const { form } = fillForm(shown, marker, {});
@@ -161,8 +161,32 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     const shown = await answer.text();
 
     expect(answer.status).toBe(422);
-    expect(readWords(shown)).toContain('A part was archived in the meantime.');
+    expect(readWords(shown)).toContain('A component was archived in the meantime.');
     expect(fillForm(shown, marker, {}).form.get('message')).toBe(report.message);
+  });
+
+  it('says beside Publish that no component is affected, and publishes without a question', async () => {
+    const html = await screens.open('/incidents/new');
+    const end = html.slice(html.indexOf('<div class="form-send">'));
+    expect(end).toMatch(/<span class="when-none"> You have marked no component as affected/);
+
+    const answer = await screens.submit(html, marker, report);
+
+    expect(answer.headers.get('Location')).toContain('?done=published');
+  });
+
+  it('shows the preview above Publish, and folds the components away after four', async () => {
+    for (const name of ['Refunds', 'Reports', 'Sandbox']) {
+      await screens.content.components.create(screens.asMember('owner'), { name });
+    }
+
+    const html = await screens.open('/incidents/new');
+
+    const places = ['data-part="Refunds"', 'Show 2 more components', 'data-part="Reports"'];
+    const order = [...places, 'name="message"', 'data-preview', '>Publish<'];
+    const found = order.map((text) => html.indexOf(text));
+    expect(found).toEqual(found.toSorted((one, other) => one - other));
+    expect(found[0]).toBeGreaterThan(0);
   });
 
   it('opens for an editor only', async () => {
