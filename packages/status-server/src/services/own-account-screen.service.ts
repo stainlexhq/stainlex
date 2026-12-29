@@ -1,3 +1,4 @@
+import { emailLinkRules } from '../constants/email-link-rules.constant.js';
 import { peopleWords } from '../constants/people-words.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -12,7 +13,7 @@ import type { ISignInProvider } from '../interfaces/i-sign-in-provider.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderIcon } from './admin-icon.function.js';
 import { renderMessage } from './admin-message.function.js';
-import { findProviderByIssuer } from './find-provider.function.js';
+import { findProviderByIssuer, nameIssuer } from './find-provider.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
@@ -74,27 +75,35 @@ export class OwnAccountScreenService {
       member,
       message: safeHtml`${message}${member.hasRecentSignIn ? '' : renderSignInAgain('/me')}`,
       actions: null,
-      content: safeHtml`<div class="columns columns-even">${this.renderWays(member, issuers)}${this.renderPerson(person)}</div>`,
+      content: safeHtml`<div class="columns columns-even">${this.renderWays(member, person, issuers)}${this.renderPerson(person)}</div>`,
     });
   }
 
-  /** @returns every provider that is on, added or to add, and the ones the person has that are on no more. */
-  private renderWays(member: ISignedInMember, issuers: readonly string[]): SafeHtml {
-    const { providers } = this.parts;
+  /** @returns every way that is on, and the ones the person has that are on no more. */
+  private renderWays(
+    member: ISignedInMember,
+    person: IListedMember,
+    issuers: readonly string[],
+  ): SafeHtml {
+    const { providers, hasEmailLink } = this.parts.signInScreen;
     const added = issuers.map((issuer) => findProviderByIssuer(providers, issuer));
-    const offIssuers = issuers.filter((_, place) => added[place] === undefined);
+    const offIssuers = issuers.filter(
+      (issuer, place) =>
+        added[place] === undefined && !(hasEmailLink && issuer === emailLinkRules.method),
+    );
     const rows = [
       ...providers.map((provider) =>
         this.renderProvider(member, provider, added.includes(provider)),
       ),
+      ...(hasEmailLink ? [this.renderEmailLink(person, issuers)] : []),
       ...offIssuers.map(
         (issuer) =>
-          safeHtml`<li><div><span class="row-title">${new URL(issuer).host}</span><p>${words.off}</p></div></li>
+          safeHtml`<li><div><span class="row-title">${nameIssuer(providers, issuer)}</span><p>${words.off}</p></div></li>
 `,
       ),
     ];
     const list = rows.length === 0 ? '' : safeHtml`<ul class="rows">${rows}</ul>`;
-    const note = providers.length === 0 ? words.none : words.link;
+    const note = rows.length === 0 ? words.none : words.link;
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${words.ways}</h2></div>
 ${list}<p class="panel-footer">${note}</p></section>`;
   }
@@ -111,6 +120,17 @@ ${list}<p class="panel-footer">${note}</p></section>`;
       ? safeHtml`<span class="state state-ok">${renderIcon('ok')}${words.added}</span>`
       : add;
     return safeHtml`<li><span class="row-title way">${logo ?? ''}${label}</span>${state}</li>
+`;
+  }
+
+  /** @returns the link by email: nobody adds it, it works for whoever has an address here and no other way to sign in. */
+  private renderEmailLink({ email }: IListedMember, issuers: readonly string[]): SafeHtml {
+    const isAllowed = issuers.length === 0 || issuers.includes(emailLinkRules.method);
+    const why = email === null ? words.emailLinkNoEmail : words.emailLinkNotForYou;
+    return email !== null && isAllowed
+      ? safeHtml`<li><span class="row-title way">${renderIcon('subscribers')}${words.emailLink}</span><span class="state state-ok">${renderIcon('ok')}${words.emailLinkWorks}</span></li>
+`
+      : safeHtml`<li><div><span class="row-title way">${renderIcon('subscribers')}${words.emailLink}</span><p>${why}</p></div></li>
 `;
   }
 

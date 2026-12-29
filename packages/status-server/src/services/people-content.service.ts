@@ -9,7 +9,7 @@ import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
-import { findProviderByIssuer } from './find-provider.function.js';
+import { nameIssuer } from './find-provider.function.js';
 import { formatDay, toZonePlace } from './format-day.function.js';
 import { isOnlyOwner } from './only-owner.function.js';
 import { toPersonPath } from './person-path.function.js';
@@ -211,9 +211,7 @@ ${this.renderZone(view)}</section>`;
   ): SafeHtml {
     const { email, role, createdAt, lastSignInAt } = person;
     const day = (atMs: number): string => formatDay(atMs, view.page.timeZone);
-    const labels = issuers.map(
-      (issuer) => findProviderByIssuer(this.providers, issuer)?.label ?? new URL(issuer).host,
-    );
+    const labels = issuers.map((issuer) => nameIssuer(this.providers, issuer));
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${words.account}</h2></div>
 <dl class="details account-details"><div><dt>${words.email}</dt><dd>${email ?? words.noEmail}</dd></div>
 <div><dt>${peopleWords.own.role}</dt><dd>${roleLabels[role]}</dd></div>

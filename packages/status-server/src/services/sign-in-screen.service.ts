@@ -50,6 +50,16 @@ export class SignInScreenService {
   /** @param parts - the providers, and what the screen works with. */
   constructor(private readonly parts: ISignInScreenParts) {}
 
+  /** The providers that are on, in the order of their buttons. */
+  get providers(): readonly ISignInProvider[] {
+    return this.parts.providers;
+  }
+
+  /** Whether a link by email signs people in here. */
+  get hasEmailLink(): boolean {
+    return this.parts.emailLink !== null;
+  }
+
   /** @returns the screen, what its buttons post to, and the return address of each provider. */
   buildRoutes(): readonly Route[] {
     const path = '/sign-in/<method>';
@@ -83,6 +93,7 @@ export class SignInScreenService {
                 this.comeBack(provider, request),
               ),
       },
+      ...(this.parts.emailLink?.buildRoutes() ?? []),
     ];
   }
 
@@ -99,14 +110,15 @@ export class SignInScreenService {
   }
 
   /**
-   * The buttons of the providers, and the way in without them.
+   * The buttons of the providers, the form for a link by email, and the way in without them.
    *
    * @remarks
-   * The wanted page goes with the buttons, and into a cookie for the link of the host: that one is opened from a terminal,
-   * and knows nothing of this screen but what the browser remembers.
+   * The wanted page goes with the buttons, and into a cookie for the links: one is opened from a mail or a terminal, and
+   * knows nothing of this screen but what the browser remembers.
    */
   private async showProviders(request: Request): Promise<Response> {
-    const { providers } = this.parts;
+    const { providers, emailLink } = this.parts;
+    const isHostLinkOnlyWay = providers.length === 0 && emailLink === null;
     const sentPath = new URL(request.url).searchParams.get(returnPathRules.fieldName);
     const returnPath = resolveReturnPath(sentPath) ?? readReturnPath(request);
     const buttons = providers.map(
@@ -123,7 +135,8 @@ export class SignInScreenService {
       'Sign in',
       safeHtml`<p class="lead">For the team that writes the status page.</p>
 ${form}
-<details${providers.length === 0 ? ' open' : ''}><summary>${renderIcon('chevron')}None of these works</summary><p>${noOwnerWords.text}</p><pre tabindex="0">${noOwnerWords.command ?? ''}</pre></details>`,
+${emailLink?.renderForm() ?? ''}
+<details${isHostLinkOnlyWay ? ' open' : ''}><summary>${renderIcon('chevron')}None of these works</summary><p>${noOwnerWords.text}</p><pre tabindex="0">${noOwnerWords.command ?? ''}</pre></details>`,
     );
     if (returnPath !== null) {
       answer.headers.set('Set-Cookie', buildReturnCookie(returnPath));

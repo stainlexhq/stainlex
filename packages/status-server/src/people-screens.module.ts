@@ -20,7 +20,7 @@ export function createPeopleRoutes(
   sources: IPeopleScreensSources,
   parts: IStatusServerModuleParts,
 ): readonly Route[] {
-  const { store, adminUrl, sessions, pages, members, forms, providers } = sources;
+  const { store, adminUrl, sessions, pages, members, forms, signInScreen } = sources;
   const changeForms = new ChangeFormService(parts.random);
   const people = new PeopleScreenService({
     pages,
@@ -28,7 +28,7 @@ export function createPeopleRoutes(
     memberChanges: new MemberChangeService(store, members, sessions, parts),
     keys: new ApiKeyService(store, parts),
     changeForms,
-    peopleContent: new PeopleContentService(forms, changeForms, providers, adminUrl),
+    peopleContent: new PeopleContentService(forms, changeForms, signInScreen.providers, adminUrl),
     keyContent: new ApiKeyContentService(forms, changeForms),
     clock: parts.clock,
   });
