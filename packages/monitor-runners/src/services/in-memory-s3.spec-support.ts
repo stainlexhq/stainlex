@@ -3,6 +3,9 @@ import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
 
+/** The instant writes are counted from: each is one second after the one before. */
+const firstWriteAt = new Date('2026-12-28T10:00:00.000Z');
+
 /** What a `writeObject` left in the fake: the bytes, and the headers the object would be served with. */
 export interface IInMemoryS3Upload {
   bytes: Uint8Array;
@@ -27,6 +30,9 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
 
   /** The bytes and headers of each `writeObject`, by `<bucket>/<key>`; `objects` holds the same bytes as text. */
   readonly uploads = new Map<string, IInMemoryS3Upload>();
+
+  /** When each object was last written, by `<bucket>/<key>`; a spec may set it. */
+  readonly modifiedAt = new Map<string, Date>();
 
   private writes = 0;
 
@@ -106,7 +112,11 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
   /** @inheritdoc */
   async listObjects(bucket: string, prefix: string): Promise<IS3ListedObject[]> {
     const keys = await this.listKeys(bucket, prefix);
-    return keys.sort().map((key) => ({ key, etag: this.etags.get(`${bucket}/${key}`) ?? '' }));
+    return keys.sort().map((key) => ({
+      key,
+      etag: this.etags.get(`${bucket}/${key}`) ?? '',
+      modifiedAt: this.modifiedAt.get(`${bucket}/${key}`) ?? firstWriteAt,
+    }));
   }
 
   /** @inheritdoc */
@@ -122,6 +132,7 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
     const etag = `"etag-${this.writes}"`;
     this.objects.set(stored, body);
     this.etags.set(stored, etag);
+    this.modifiedAt.set(stored, new Date(firstWriteAt.getTime() + this.writes * 1000));
     return etag;
   }
 

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { s3StoreVariables } from '../constants/s3-store-variables.constant.js';
 import { LazyAwsSdkS3ObjectClient } from './lazy.aws-sdk.s3-object-client.js';
 
 /** What the loopback store saw of a request. */
@@ -11,13 +12,23 @@ interface IReceivedRequest {
   readonly path: string | undefined;
 }
 
+/** A running loopback store. */
+interface ILoopbackStore {
+  readonly url: string;
+  readonly received: IReceivedRequest[];
+  /** The access key id each request was signed with. */
+  readonly signingKeyIds: Array<string | undefined>;
+}
+
 let server: Server | null = null;
 
 /** Starts a loopback store that records each request and answers 200, returning its URL and the record. */
-async function startLoopbackStore(): Promise<{ url: string; received: IReceivedRequest[] }> {
+async function startLoopbackStore(): Promise<ILoopbackStore> {
+  const signingKeyIds: Array<string | undefined> = [];
   const received: IReceivedRequest[] = [];
   server = createServer((request: IncomingMessage, response) => {
     received.push({ method: request.method, host: request.headers.host, path: request.url });
+    signingKeyIds.push(/Credential=([^/]+)/u.exec(request.headers.authorization ?? '')?.[1]);
     request.resume();
     response.writeHead(200, { ETag: '"e"' }).end();
   });
@@ -25,7 +36,7 @@ async function startLoopbackStore(): Promise<{ url: string; received: IReceivedR
   await new Promise<void>((done) => listening.listen(0, '127.0.0.1', done));
   const address = listening.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
-  return { url: `http://127.0.0.1:${port}`, received };
+  return { url: `http://127.0.0.1:${port}`, received, signingKeyIds };
 }
 
 describe('LazyAwsSdkS3ObjectClient endpoint (F48 M17, task 1250)', () => {
@@ -93,5 +104,45 @@ describe('LazyAwsSdkS3ObjectClient endpoint (F48 M17, task 1250)', () => {
     await expect(refusal).rejects.not.toThrow('spec-key-value');
     await expect(client.listKeys('shared-history', '')).rejects.toThrow('is not set');
     expect(store.received).toEqual([]);
+  });
+
+  it('opens each store with its own variables', async () => {
+    const store = await startLoopbackStore();
+    const environment = {
+      read: (): Record<string, string> => ({
+        STAINLEX_STATUS_S3_ENDPOINT: store.url,
+        STAINLEX_STATUS_S3_ACCESS_KEY_ID: 'page-key',
+        STAINLEX_STATUS_S3_SECRET_ACCESS_KEY: 'page-secret',
+        STAINLEX_STATUS_BACKUP_S3_ENDPOINT: store.url,
+        STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID: 'backup-key',
+        STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY: 'backup-secret',
+        STAINLEX_MONITOR_S3_ENDPOINT: store.url,
+        STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'monitor-key',
+        STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'monitor-secret',
+      }),
+    };
+    vi.stubEnv('AWS_REGION', 'auto');
+
+    for (const role of ['page', 'backup', 'monitorHistory'] as const) {
+      await new LazyAwsSdkS3ObjectClient(environment, s3StoreVariables[role]).listKeys('b', '');
+    }
+    await new LazyAwsSdkS3ObjectClient(environment).listKeys('b', '');
+
+    expect(store.signingKeyIds).toEqual(['page-key', 'backup-key', 'monitor-key', 'monitor-key']);
+  });
+
+  it('uses the standard AWS credentials when a store has none of its own', async () => {
+    const store = await startLoopbackStore();
+    vi.stubEnv('AWS_PROFILE', undefined);
+    vi.stubEnv('AWS_ACCESS_KEY_ID', 'standard-key');
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'standard-secret');
+    const client = new LazyAwsSdkS3ObjectClient(
+      { read: (): Record<string, string> => ({ STAINLEX_STATUS_S3_ENDPOINT: store.url }) },
+      s3StoreVariables.page,
+    );
+
+    await client.listKeys('site', '');
+
+    expect(store.signingKeyIds).toEqual(['standard-key']);
   });
 });

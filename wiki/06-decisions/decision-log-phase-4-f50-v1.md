@@ -218,3 +218,18 @@ Ruled by the controller on 2026-12-28. The build plan listed the points in its
 | X-11 | `nodemailer` moves before Preview sends anything | This month's advisories |
 
 **Cost if wrong.** Low for all but X-1, whose names users will have in their `.env`.
+
+### D263 — The approved look, and custom CSS and HTML in Preview
+
+Ruled by the user on 2026-12-29. After a first round that looked amateur, the user chose direction A of two: the status
+page and its admin follow stainlex.dev's own design system, dark first, with an equal light theme. The user also asked
+that custom CSS and HTML can override anything.
+
+- **Custom CSS and a custom HTML header and footer move from R4 to Preview** (tasks 1781 and 1782). Custom JavaScript
+  stays in R4 with its own review.
+- **The HTML takes no scripts,** event attributes, frames or forms. It is refused with the reason, not cleaned quietly. It
+  is only ever part of the public page, whose host is never the admin's.
+- **The names a style may rely on are a promise,** listed in the look guide, and change only with a major version.
+
+**Options.** Settings only; CSS; CSS and HTML; everything at once. **Cost if wrong.** Medium: published names are hard to
+take back, and HTML from an owner is one more thing for the review of D260.

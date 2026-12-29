@@ -20,6 +20,10 @@ const accessDenied = new S3ServiceException({
 /** Bytes that are not UTF-8 text, as a logo's are. */
 const logoBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
 
+/** When the listed objects were last written. */
+const earlier = new Date('2026-12-27T10:00:00.000Z');
+const later = new Date('2026-12-28T10:00:00.000Z');
+
 /** @returns the SDK's error for a request S3 answered with this code and status. */
 function s3Refusal(name: string, httpStatusCode: number): S3ServiceException {
   return new S3ServiceException({
@@ -180,16 +184,19 @@ describe('AwsSdkS3ObjectClient', () => {
       .spyOn(sdk, 'send')
       .mockResolvedValueOnce({
         $metadata: {},
-        Contents: [{ Key: 'a', ETag: '"1"' }],
+        Contents: [{ Key: 'a', ETag: '"1"', LastModified: earlier }],
         NextContinuationToken: 'next',
       } as never)
-      .mockResolvedValueOnce({ $metadata: {}, Contents: [{ Key: 'b', ETag: '"2"' }] } as never);
+      .mockResolvedValueOnce({
+        $metadata: {},
+        Contents: [{ Key: 'b', ETag: '"2"', LastModified: later }],
+      } as never);
 
     const objects = await new AwsSdkS3ObjectClient(sdk).listObjects('site', '');
 
     expect(objects).toEqual([
-      { key: 'a', etag: '"1"' },
-      { key: 'b', etag: '"2"' },
+      { key: 'a', etag: '"1"', modifiedAt: earlier },
+      { key: 'b', etag: '"2"', modifiedAt: later },
     ]);
     expect((send.mock.calls[1]?.[0] as ListObjectsV2Command).input.ContinuationToken).toBe('next');
   });
@@ -206,5 +213,17 @@ describe('AwsSdkS3ObjectClient', () => {
 
     send.mockResolvedValueOnce({ $metadata: {}, Contents: [{ Key: 'a' }] } as never);
     await expect(client.listObjects('site', '')).rejects.toThrow('a without an entity tag');
+  });
+
+  it('refuses a listing without a modification time', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    vi.spyOn(sdk, 'send').mockResolvedValueOnce({
+      $metadata: {},
+      Contents: [{ Key: 'a', ETag: '"1"' }],
+    } as never);
+
+    await expect(new AwsSdkS3ObjectClient(sdk).listObjects('site', '')).rejects.toThrow(
+      'The store listed a without a modification time',
+    );
   });
 });

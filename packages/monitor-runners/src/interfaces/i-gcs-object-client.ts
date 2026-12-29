@@ -38,11 +38,12 @@ export interface IGcsObjectClient {
   list(bucket: string, prefix: string): Promise<string[]>;
 
   /**
-   * Lists the objects under a prefix with their generations (F50, task 1730).
+   * Lists the objects under a prefix with their generations and modification times (F50, tasks 1730 and 1732).
    *
    * @param bucket - the bucket.
    * @param prefix - the names' common start; empty for the whole bucket.
-   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation.
+   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation or
+   *   a modification time.
    */
   listObjects(bucket: string, prefix: string): Promise<IGcsListedObject[]>;
 

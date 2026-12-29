@@ -9,6 +9,6 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 export interface IStatusModuleParts {
   /** The only source of the current time. */
   clock: IClock;
-  /** The only source of randomness; ids are made from it. */
+  /** For ids and for spreading times only. It never makes a secret, which needs a cryptographic source. */
   random: IRandom;
 }

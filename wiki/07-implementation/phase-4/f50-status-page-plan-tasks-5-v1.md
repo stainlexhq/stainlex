@@ -219,6 +219,36 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Done when.** Every step has a time and a result, and each surprise has a task or a line in the runbook.
 - **Risk.** Needs accounts and an hour of the user.
 
+### Task 1781: custom CSS (S)
+- **Goal.** A team changes any colour, font, space or shape of its page.
+- **Files.** Create `S/services/custom-style.service.ts`; change `V/services/settings-screen.service.ts`,
+  `S/services/page-shell.service.ts`, `S/constants/schema-step-1.constant.ts` (`customCss` on the page).
+- **Depends on.** 1753.
+- **Build.** D263. The CSS is a published file of its own, loaded after ours, up to 100 KB. It cannot end the page or load
+  a script. The class names and `--status-*` names it may rely on are in the look guide.
+- **Failing tests first.** `it('loads the own style after ours, as a file')`; `it('shows the page as another brand with
+  CSS alone')`; `it('keeps the admin unchanged by the page style')`; `it('lets only an owner change it')`.
+- **Done when.** The other brand of the approved mockup is drawn from its stylesheet.
+- **Risk.** A broken style hides news. The settings preview comes before Save, and `status publish --plain` leaves it out.
+- **SP rows.** SP-153.
+
+### Task 1782: custom HTML header and footer (M)
+- **Goal.** The page carries the team's own header and footer.
+- **Files.** Create `S/services/custom-html.service.ts`; change `V/services/settings-screen.service.ts`,
+  `settings-preview.service.ts`, `S/services/page-shell.service.ts`, `S/constants/schema-step-1.constant.ts`
+  (`customHeaderHtml`, `customFooterHtml`).
+- **Depends on.** 1781.
+- **Build.** D263. No scripts, event attributes, frames, forms or `javascript:` addresses: the text is refused with the
+  place and the reason, never changed quietly. The page's Content-Security-Policy holds even if a check fails. The
+  admin shows it only in the frame that cannot reach the admin.
+- **Failing tests first.** `it('refuses a script, an event attribute and a javascript address, and names the place')`;
+  `it('refuses a frame and a form')`; `it('runs no script even when a refused text is written to the database')`;
+  `it('never draws the own HTML inside the admin')`; `it('keeps the page whole when a tag is left open')`; `it('lets only
+  an owner change it')`.
+- **Done when.** The page passes its accessibility checks with a custom header and footer.
+- **Risk.** High: hostile or careless HTML. It is part of the review of 1779.
+- **SP rows.** SP-154.
+
 ### Task 1779: security review by a person (S, a person)
 - **Goal.** Gate G3: a named person signs, or Preview does not ship.
 - **Files.** Change `wiki/07-implementation/phase-4/preview-security-evidence-v1.md` (findings and signature).
