@@ -9,3 +9,7 @@
 export { createStatusModule } from './status.module.js';
 export type { IStatusModule } from './interfaces/i-status-module.js';
 export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+export { LocalTimeService } from './services/local-time.service.js';
+export { LocalTimeProblem } from './enums/local-time-problem.enum.js';
+export type { ILocalTimeReading } from './interfaces/i-local-time-reading.js';
+export type { ILocalWindowReading } from './interfaces/i-local-window-reading.js';
