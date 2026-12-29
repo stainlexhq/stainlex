@@ -148,6 +148,9 @@ describe('pages of what has left the public model (F50, task 1736)', () => {
     rig.clock.nowMs += dayMs;
     await publishLater(rig);
     expect(await listKeys()).toEqual(expect.arrayContaining([firstStyle, secondStyle]));
+    // No page loads a model: the live one is left, and the one before it, which was dropped just now.
+    await publishLater(rig);
+    expect((await listKeys()).filter((key) => key.startsWith('site/'))).toHaveLength(2);
 
     // Drawn again, it loads the present one.
     await changeIncident(rig, oldId, 'What it was');

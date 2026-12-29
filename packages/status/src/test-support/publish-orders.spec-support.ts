@@ -119,6 +119,14 @@ class ReaderView {
     this.liveSerial = liveSerial;
   }
 
+  /** Expects that no file holds the past incident once it is deleted, the older models included. */
+  expectNothingDeleted(): void {
+    if (this.store.files.has(`incidents/${pastIncidentId}`)) return;
+    for (const { bytes } of this.store.files.values()) {
+      expect(new TextDecoder().decode(bytes)).not.toContain(pastIncidentId);
+    }
+  }
+
   /** Expects that every file is of one pass, that this shows one of some truths, and that no tab stays behind. */
   expectWhole(truths: readonly IPageTruth[]): void {
     const { files, serial, site } = readStoredManifest(this.store);
@@ -259,6 +267,7 @@ class OrderWorld {
       const belief = { note, truth };
       await runPass(view, belief, clock);
       view.expectWhole([truth]);
+      view.expectNothingDeleted();
       clock.nowMs += minuteMs;
       expect(await runPass(view, belief, clock)).toBe(PublishResult.unchanged);
     }

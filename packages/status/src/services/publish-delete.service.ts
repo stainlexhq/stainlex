@@ -14,6 +14,9 @@ import type { StoreSweepService } from './store-sweep.service.js';
 /** What `publish.json` says is published. */
 type PublishedKeys = Pick<IPublishManifest, 'files' | 'images'>;
 
+/** The time in `dropped` of a file that does not stay for its day. */
+const goesAtOnce = 0;
+
 /** Deletes what is not published any more (F50, design part 1 §5.1, step 6). */
 export class PublishDeleteService {
   /**
@@ -34,7 +37,8 @@ export class PublishDeleteService {
    * @param replaced - what is published until the commit; `null` when nothing is.
    * @param next - what is published after it.
    * @param listing - what the store holds. What is gone from it needs no note any more.
-   * @returns the times the dropped files left, by their keys, in the order of the keys.
+   * @returns the times the dropped files left, by their keys, in the order of the keys; {@link goesAtOnce} for the older
+   *   models when an incident was deleted, as it may have been for something private in it.
    */
   noteDropped(
     replaced: IPublishManifest | null,
@@ -44,6 +48,11 @@ export class PublishDeleteService {
     if (replaced === null) return {};
     const nowMs = this.clock.now().getTime();
     const isPublished = createPublishedCheck(next);
+    const isIncidentDeleted = Object.keys(replaced.files).some(
+      (key) => key.startsWith('incidents/') && !isPublished(key),
+    );
+    const readDropTime = (key: string): number =>
+      isIncidentDeleted && isModel(key) ? goesAtOnce : (replaced.dropped[key] ?? nowMs);
     const droppedKeys = new Set([
       ...Object.keys(replaced.dropped),
       ...Object.keys(replaced.files),
@@ -53,7 +62,7 @@ export class PublishDeleteService {
       [...droppedKeys]
         .filter((key) => !isPublished(key) && listing.files.has(key) && readRecordId(key) === null)
         .sort()
-        .map((key) => [key, replaced.dropped[key] ?? nowMs]),
+        .map((key) => [key, readDropTime(key)]),
     );
   }
 
@@ -85,7 +94,11 @@ export class PublishDeleteService {
    * read, so an incident with a page in the listing and none in the plan was deleted.
    */
   private isDeletedAtOnce(key: string, { dropped }: IPublishManifest): boolean {
-    return readRecordId(key) !== null || (key in dropped && !isHashedKey(key));
+    return (
+      readRecordId(key) !== null ||
+      dropped[key] === goesAtOnce ||
+      (key in dropped && !isHashedKey(key))
+    );
   }
 
   /** Tells whether nobody can need a file any more: not a copy of the page, and not an old page that is never drawn again. */
@@ -95,11 +108,15 @@ export class PublishDeleteService {
     listing: IStoreListing,
   ): boolean {
     const droppedAtMs = dropped[file.key];
-    if (droppedAtMs === undefined) return this.sweep.isLeftBehind(file);
+    // A model no publish.json names was never committed. Nobody looks for it, and it may hold what was deleted since.
+    if (droppedAtMs === undefined) return isModel(file.key) || this.sweep.isLeftBehind(file);
     if (this.clock.now().getTime() - droppedAtMs <= publishTimes.droppedFileMs) return false;
-    // A page written before the file was dropped may load it still.
-    return !Object.keys(files).some(
-      (key) => isPage(key) && (listing.files.get(key)?.modifiedAt.getTime() ?? 0) < droppedAtMs,
+    // No page loads a model. A page written before the file was dropped may load it still.
+    return (
+      isModel(file.key) ||
+      !Object.keys(files).some(
+        (key) => isPage(key) && (listing.files.get(key)?.modifiedAt.getTime() ?? 0) < droppedAtMs,
+      )
     );
   }
 }
@@ -108,6 +125,11 @@ export class PublishDeleteService {
 function createPublishedCheck({ files, images }: PublishedKeys): (key: string) => boolean {
   const imageKeys = new Set(images);
   return (key) => key in files || imageKeys.has(key);
+}
+
+/** @returns whether a file is a `site/<hash>.json`, which holds every incident of its time. */
+function isModel(key: string): boolean {
+  return key.startsWith('site/');
 }
 
 /** @returns whether a file is HTML, which loads others. */

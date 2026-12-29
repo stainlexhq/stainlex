@@ -69,14 +69,9 @@ async function expectAsListed(target: IPublishTarget): Promise<void> {
   expect((await readLive(target)).serial).toBe(serial);
 }
 
-/** Lists the files that name the deleted incident; an older `site/<hash>.json` may, for a day. */
+/** Lists the files that name the deleted incident, the older models among them. */
 async function listFilesWithDeleted(target: IPublishTarget): Promise<string[]> {
-  const { site } = await readManifest(target);
-  const files = await readFiles(
-    target,
-    (key) => !key.startsWith('site/') || key === `site/${site}.json`,
-  );
-  return [...files]
+  return [...(await readFiles(target))]
     .filter(([key, text]) => `${key} ${text}`.includes(deletedId))
     .map(([key]) => key);
 }
@@ -108,8 +103,11 @@ function defineDeleteTests(openNew: OpenRig): void {
   const openDeleted = async (): Promise<IPublishRig> => {
     const rig = { ...(await openNew()), documentSource: recordDocumentSource };
     await buildPass(rig).publish();
-    // Six files name it: its own two, both history pages, the front page and the model; publish.json lists the two.
-    expect(await listFilesWithDeleted(rig.target)).toHaveLength(7);
+    // An older model stays for its day after any other change.
+    await changePage(rig, 'other', renameIncident('outage000001', 'It is worse'));
+    await buildPass(rig).publish();
+    // Seven files name it: its own two, both history pages, the front page and two models; publish.json lists the two.
+    expect(await listFilesWithDeleted(rig.target)).toHaveLength(8);
     await deleteIncident(rig, deletedId);
     return rig;
   };

@@ -17,6 +17,12 @@ import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
 
+/** The rows of the 90 days by the component they are of, each list in the order of the rows. */
+interface IComponentHistory {
+  spans: ReadonlyMap<string, ISiteRows['spans']>;
+  importedDays: ReadonlyMap<string, ISiteRows['importedDays']>;
+}
+
 /** What the team wrote about its page. */
 type PageWords = Pick<ISitePage, 'headline' | 'description' | 'links' | 'isHiddenFromSearch'>;
 
@@ -43,6 +49,11 @@ export class SiteModelMapperService {
    */
   mapSiteModel({ rows, days, figures, edition }: ISiteModelSource): ISiteModel {
     const storedFileIds = new Set(edition.emergencyFileIds);
+    // Looked up once for each component, of which there can be 1,100.
+    const history: IComponentHistory = {
+      spans: Map.groupBy(rows.spans, ({ componentId }) => componentId),
+      importedDays: Map.groupBy(rows.importedDays, ({ componentId }) => componentId),
+    };
     return {
       schemaVersion: siteModelVersion,
       serial: edition.serial,
@@ -60,7 +71,7 @@ export class SiteModelMapperService {
       })),
       components: rows.components
         .filter(({ archivedAtMs }) => archivedAtMs === null)
-        .map((component) => this.mapComponent(component, rows, figures.components)),
+        .map((component) => this.mapComponent(component, history, figures.components)),
       events: this.mapEvents(rows),
       emergencyIds: rows.heldEmergencyIds.filter((id) => storedFileIds.has(id)),
     };
@@ -102,7 +113,7 @@ export class SiteModelMapperService {
   /** Makes one component on the page. */
   private mapComponent(
     row: ISiteComponentRow,
-    rows: ISiteRows,
+    history: IComponentHistory,
     figuresById: ISiteFigures['components'],
   ): ISiteComponent {
     const figures = figuresById.get(row.id);
@@ -119,25 +130,27 @@ export class SiteModelMapperService {
       shownStatus: figures.shownStatus,
       ownStatus: row.ownStatus,
       isShownOnlyWhenDegraded: row.isShownOnlyWhenDegraded === 1,
-      uptime: row.isUptimeShown === 1 ? this.mapUptime(row.id, rows, figures) : null,
+      uptime: row.isUptimeShown === 1 ? this.mapUptime(row.id, history, figures) : null,
     };
   }
 
   /** Makes a component's 90 days. */
   private mapUptime(
     componentId: string,
-    { spans, importedDays }: ISiteRows,
+    { spans, importedDays }: IComponentHistory,
     { uptimePercent, runs }: ISiteComponentFigures,
   ): ISiteUptime {
     return {
       uptimePercent,
       runs: runs.map(({ firstDay, dayCount, status }) => ({ firstDay, dayCount, status })),
-      spans: spans
-        .filter((span) => span.componentId === componentId)
-        .map(({ status, startedAtMs, endedAtMs }) => ({ status, startedAtMs, endedAtMs })),
-      importedDays: importedDays
-        .filter((imported) => imported.componentId === componentId)
-        .map(({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds })),
+      spans: (spans.get(componentId) ?? []).map(({ status, startedAtMs, endedAtMs }) => ({
+        status,
+        startedAtMs,
+        endedAtMs,
+      })),
+      importedDays: (importedDays.get(componentId) ?? []).map(
+        ({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds }),
+      ),
     };
   }
 
