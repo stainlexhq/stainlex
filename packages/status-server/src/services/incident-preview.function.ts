@@ -7,7 +7,6 @@ import {
   IncidentState,
   type PageState,
   pageWords,
-  renderUpdateText,
   resolveIncidentState,
   stateByStatus,
 } from '@stainlex/status';
@@ -21,6 +20,7 @@ import { renderIcon } from './admin-icon.function.js';
 import { formatDayAndClock } from './incident-time.function.js';
 import { isComponentStatus } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderUpdateText } from './update-text.function.js';
 
 const { preview: words } = incidentWords;
 
@@ -110,7 +110,7 @@ export function renderTextSlot(message: string): SafeHtml {
     message.trim() === ''
       ? safeHtml`<p class="placeholder">${words.textPlaceholder}</p>`
       : renderUpdateText(message);
-  return safeHtml`<div class="preview-text" data-slot="message" data-empty="${words.textPlaceholder}">${text}</div>`;
+  return safeHtml`<div class="written" data-slot="message" data-empty="${words.textPlaceholder}">${text}</div>`;
 }
 
 /** @returns one component of a preview. */

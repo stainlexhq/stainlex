@@ -25,8 +25,7 @@ function readInputs(markup: string): Array<[string, string]> {
 /** @returns the chosen value of each list, which is the first one when none is marked. */
 function readLists(markup: string): Array<[string, string]> {
   return [...markup.matchAll(/(<select[^>]*>).*?<\/select>/gs)].map(([list, tag = '']) => {
-    const chosen =
-      / value="([^"]*)" selected/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
+    const chosen = / value="([^"]*)" selected/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
     return [readAttribute(tag, 'name') ?? '', chosen?.[1] ?? ''];
   });
 }

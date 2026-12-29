@@ -5,7 +5,6 @@ import {
   IncidentState,
   type PageState,
   pageWords,
-  renderUpdateText,
   resolveIncidentState,
 } from '@stainlex/status';
 
@@ -20,6 +19,7 @@ import {
   formatPlace,
 } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderUpdateText } from './update-text.function.js';
 
 const { head: headWords, update: updateWords } = incidentWords;
 
@@ -111,6 +111,6 @@ function renderUpdate(
   const edit = isEditor
     ? safeHtml`<a class="timeline-edit" href="${`${toIncidentPath(incident)}?edit=${id}`}">${updateWords.edit}<span class="hidden-text">${updateWords.editOf(time)}</span></a>`
     : '';
-  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text">${renderUpdateText(body)}</div></li>
+  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div></li>
 `;
 }

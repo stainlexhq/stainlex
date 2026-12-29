@@ -1,14 +1,9 @@
-import {
-  ChangeActorKind,
-  ComponentStatus,
-  IncidentImpact,
-  IncidentState,
-  renderUpdateText,
-} from '@stainlex/status';
+import { ChangeActorKind, ComponentStatus, IncidentImpact, IncidentState } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { fillForm, IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
+import { renderUpdateText } from './update-text.function.js';
 
 /** What stands in one form of a screen alone. */
 const forms = {

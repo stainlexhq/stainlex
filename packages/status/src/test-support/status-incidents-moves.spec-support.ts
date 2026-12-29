@@ -16,7 +16,11 @@ import {
   requireRead,
   say,
 } from './status-incidents-fixture.spec-support.js';
+import { createStatusContentServices } from '../status-content.module.js';
+import { createStatusStore } from '../status-store.module.js';
 import {
+  CountingRandom,
+  interruptBeforeBatch,
   type IStatusStoreDatabases,
   readEverything,
   startMs,
@@ -76,19 +80,29 @@ const waysTo: Readonly<Record<string, readonly [State, ...State[]]>> = {
   resolved: ['investigating', 'resolved'],
 };
 
+/** The same for incidents that a person published from a draft, which are no longer the monitor's. */
+const waysFromDraft: Readonly<Record<string, readonly [State, ...State[]]>> = {
+  investigating: ['draft', 'investigating'],
+  identified: ['draft', 'identified'],
+  monitoring: ['draft', 'monitoring'],
+  resolved: ['draft', 'investigating', 'resolved'],
+};
+
 /** Brings a new incident into a state and gives its id. */
 async function bringTo(
   { incidents }: IStatusContentServices,
   state: string,
   key: string,
+  ways = waysTo,
 ): Promise<string> {
-  const [first, ...others] = waysTo[state] ?? ['draft'];
+  const [first, ...others] = ways[state] ?? ['draft'];
   const { target } = await incidents.open(
     requestAs('monitor', `${key} open`),
     describeOpening(first),
   );
   for (const next of others) {
-    const maker = next === 'dismissed' ? 'member' : 'monitor';
+    const isByPerson = next === 'dismissed' || ways === waysFromDraft;
+    const maker = isByPerson ? 'member' : 'monitor';
     const update = { state: next as IncidentState, message: 'More.' };
     await incidents.update(requestAs(maker, `${key} ${next}`), target.id, update);
   }
@@ -100,10 +114,11 @@ async function tryMove(
   content: IStatusContentServices,
   [from, to]: readonly [string, State],
   maker: ChangeActorKind,
+  ways = waysTo,
 ): Promise<boolean> {
-  const key = `${from} ${to} ${maker}`;
+  const key = `${from} ${to} ${maker} ${ways === waysTo ? '' : 'draft'}`;
   const request = requestAs(maker, key);
-  const id = from === 'new' ? '' : await bringTo(content, from, key);
+  const id = from === 'new' ? '' : await bringTo(content, from, key, ways);
   const opening = describeOpening(to, { startedAt: 0, displayAt: startMs });
   const update = { state: to as IncidentState, message: 'Now.' };
   const [result] = await Promise.allSettled([
@@ -147,6 +162,52 @@ function defineTableTests(databases: IStatusStoreDatabases): void {
     );
 
     expect(await readEverything(first)).toEqual(before);
+  });
+}
+
+/** The tests of incidents that were drafts. */
+function defineFormerDraftTests(databases: IStatusStoreDatabases): void {
+  it('refuses the same moves of an incident that was a draft', async () => {
+    const { firstContent } = await openComponentServers(databases);
+
+    for (const from of Object.keys(waysFromDraft)) {
+      for (const to of everyState) {
+        const makers = (allowedMoves[`${from} > ${to}`] ?? '').split(' ');
+        for (const maker of Object.values(ChangeActorKind)) {
+          const isAllowed = makers.includes(maker) && maker !== ChangeActorKind.monitor;
+          const isMade = await tryMove(firstContent, [from, to], maker, waysFromDraft);
+          expect(isMade, `${from} > ${to} by ${maker}`).toBe(isAllowed);
+        }
+      }
+    }
+  });
+
+  it('refuses a withdrawal when the draft is published just before it is written', async () => {
+    const { database, firstClock, firstContent, secondContent } =
+      await openComponentServers(databases);
+    const id = await bringTo(firstContent, 'draft', 'd');
+    const publishing = { state: 'investigating' as IncidentState };
+    const requests = [describeRequest('p')];
+    const store = createStatusStore(
+      interruptBeforeBatch(database, async () => {
+        for (const request of requests.splice(0)) {
+          await secondContent.incidents.update(request, id, publishing);
+        }
+      }),
+      { clock: firstClock, random: new CountingRandom(3) },
+    );
+    const slow = createStatusContentServices(store, {
+      ...{ clock: firstClock, random: new CountingRandom(4) },
+    });
+
+    const withdrawal = { state: 'withdrawn' as IncidentState };
+    await expect(
+      slow.incidents.update(requestAs('monitor', 'w'), id, withdrawal),
+    ).rejects.toMatchObject({ refusal: 'moveNotAllowed' });
+
+    const incident = await requireRead(firstContent, id);
+    expect(incident.state).toBe('investigating');
+    expect(incident.updates).toHaveLength(2);
   });
 }
 
@@ -276,6 +337,7 @@ function defineDraftTests(databases: IStatusStoreDatabases): void {
  */
 export function defineIncidentMoveTests(databases: IStatusStoreDatabases): void {
   defineTableTests(databases);
+  defineFormerDraftTests(databases);
   defineMonitorTests(databases);
   defineReopenTests(databases);
   defineDraftTests(databases);

@@ -1,4 +1,9 @@
-import { chooseWorstMark, splitParagraphs } from './preview-words.js';
+import {
+  type ComponentStatus,
+  drawMarkdown,
+  IncidentImpact,
+  resolveIncidentState,
+} from '@stainlex/status/preview';
 
 /** A component of the incident, as the form has it now. */
 interface IChosenPart {
@@ -6,6 +11,8 @@ interface IChosenPart {
   name: string;
   /** Its place on the page. */
   place: number;
+  /** Its status. */
+  status: ComponentStatus;
   /** The mark of its status. */
   mark: string;
   /** The word for its status. */
@@ -28,6 +35,7 @@ function listParts(form: HTMLFormElement): IChosenPart[] {
           {
             name: dataset.part ?? '',
             place: Number(dataset.place),
+            status: option.value as ComponentStatus,
             mark: option.dataset.state ?? '',
             label: option.text,
           },
@@ -56,7 +64,8 @@ function createElement(tag: string, text: string, className = ''): HTMLElement {
 function fillState(slot: HTMLElement, form: HTMLFormElement, parts: readonly IChosenPart[]): void {
   const isOver = form.querySelector('[name="isOver"]:checked') !== null;
   const chosen = form.querySelector('[name="state"]:checked')?.nextElementSibling?.textContent;
-  const mark = isOver ? 'ok' : chooseWorstMark(parts.map((part) => part.mark));
+  const openMark = resolveIncidentState({ components: parts, impact: IncidentImpact.none });
+  const mark = isOver ? 'ok' : openMark;
   slot.replaceChildren(...copyMark(mark, (isOver ? slot.dataset.over : chosen) ?? ''));
 }
 
@@ -73,14 +82,14 @@ function fillStart(slot: HTMLElement, typed: readonly string[]): void {
   slot.textContent = (slot.dataset.pattern ?? '').replace('*', () => words);
 }
 
-/** Shows the paragraphs of the message, or what stands there while there is none. */
+/** Shows the message as the page draws it, or what stands there while there is none. */
 function fillMessage(slot: HTMLElement, message: string): void {
-  const paragraphs = splitParagraphs(message);
-  slot.replaceChildren(
-    ...(paragraphs.length === 0
-      ? [createElement('p', slot.dataset.empty ?? '', 'placeholder')]
-      : paragraphs.map((paragraph) => createElement('p', paragraph))),
-  );
+  if (message === '') {
+    slot.replaceChildren(createElement('p', slot.dataset.empty ?? '', 'placeholder'));
+  } else {
+    // The page's own renderer: whatever the text holds, nothing in its markup can run.
+    slot.innerHTML = drawMarkdown(message, 3);
+  }
 }
 
 /** Shows the components with their statuses. */

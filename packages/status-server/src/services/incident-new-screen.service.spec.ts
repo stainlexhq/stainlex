@@ -1,14 +1,6 @@
-import {
-  ComponentStatus,
-  IncidentImpact,
-  IncidentState,
-  renderUpdateText,
-  resolveIncidentState,
-  stateByStatus,
-} from '@stainlex/status';
+import { IncidentState } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { chooseWorstMark, splitParagraphs } from '../browser/preview-words.js';
 import { fillForm, IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readPublicPage } from '../test-support/public-page.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
@@ -179,29 +171,3 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
 
 /** Every incident that readers see. */
 const publicOnes = { states: [IncidentState.investigating, IncidentState.resolved], limit: 9 };
-
-describe('the preview the script draws (F50, task 1751)', () => {
-  it.each([
-    'One line',
-    'One\nstill one\n\nTwo',
-    ' \r\n\r\n Spaces \r\n \t \r\n\r\nbetween',
-    '# Head\n\n- a and b',
-    '\n\n',
-  ])('splits %j into the paragraphs of the page', (text) => {
-    const drawn = splitParagraphs(text).map((paragraph) => `<p>${paragraph}</p>`);
-
-    expect(drawn.join('')).toBe(renderUpdateText(text).toString());
-  });
-
-  it('gives an open incident the mark the page gives it', () => {
-    const statuses = [undefined, ...Object.values(ComponentStatus)];
-    for (const one of statuses) {
-      for (const other of statuses) {
-        const chosen = [one, other].filter((status) => status !== undefined);
-        const components = chosen.map((status) => ({ status }));
-        const mark = resolveIncidentState({ components, impact: IncidentImpact.none });
-        expect(chooseWorstMark(chosen.map((status) => stateByStatus[status]))).toBe(mark);
-      }
-    }
-  });
-});

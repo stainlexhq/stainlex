@@ -125,7 +125,6 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 /* What readers will see */
 .preview { padding: var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); font-size: var(--status-size-small); line-height: 1.375rem; }
 .preview > * + * { margin-top: var(--status-space-2); }
-.preview-text { display: grid; gap: var(--status-space-2); }
 .preview-button { margin-top: var(--status-space-3); }
 form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status-space-5); }
 .preview-title { font-size: 1.125rem; line-height: 1.5rem; letter-spacing: -0.01em; }
