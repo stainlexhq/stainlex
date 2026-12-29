@@ -8,10 +8,10 @@ export interface IApiV2Component {
   name: string;
   /** What the page shows for it. */
   status: ComponentStatus;
-  /** When it was made; `null` for a group, of which we do not have it. */
-  created_at: string | null;
-  /** When its own fields were last changed; `null` for a group. */
-  updated_at: string | null;
+  /** When it was made. */
+  created_at: string;
+  /** When its own fields were last changed. */
+  updated_at: string;
   /** Its place in its group or on the page. */
   position: number;
   /** What it is, if somebody wrote it. */

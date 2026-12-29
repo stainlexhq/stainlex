@@ -30,7 +30,9 @@ export class ApiV2ComponentService {
       const group = component.groupId === null ? undefined : groupsById.get(component.groupId);
       const siblings = componentsByGroup.get(component.groupId) ?? [];
       const isFirstOfGroup = group !== undefined && siblings[0] === component;
-      return isFirstOfGroup ? [this.mapGroup(group, siblings, page.id), mapped] : [mapped];
+      return isFirstOfGroup
+        ? [this.mapGroup(group, siblings, page.id, writeTime), mapped]
+        : [mapped];
     });
   }
 
@@ -59,21 +61,22 @@ export class ApiV2ComponentService {
 
   /** @returns a group. UNCONFIRMED: that its status is the worst of its components'. */
   private mapGroup(
-    { id, name, position, description }: ISiteGroup,
+    group: ISiteGroup,
     components: readonly ISiteComponent[],
     pageId: string,
+    writeTime: TimeWriter,
   ): IApiV2Component {
     const worstStatus = componentStatusesFromWorst.find((status) =>
       components.some(({ shownStatus }) => shownStatus === status),
     );
     return {
-      id,
-      name,
+      id: group.id,
+      name: group.name,
       status: worstStatus ?? ComponentStatus.operational,
-      created_at: null,
-      updated_at: null,
-      position,
-      description,
+      created_at: writeTime(group.createdAtMs),
+      updated_at: writeTime(group.updatedAtMs),
+      position: group.position,
+      description: group.description,
       showcase: false,
       start_date: null,
       group_id: null,

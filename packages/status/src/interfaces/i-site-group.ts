@@ -8,4 +8,8 @@ export interface ISiteGroup {
   description: string | null;
   /** Its place among the groups and the components without one. */
   position: number;
+  /** When it was made. */
+  createdAtMs: number;
+  /** When its own fields were last changed. */
+  updatedAtMs: number;
 }

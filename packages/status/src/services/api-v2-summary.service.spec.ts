@@ -58,17 +58,14 @@ const maintenanceShape = { ...eventShape, scheduled_for: 'string', scheduled_unt
 const affectedShape = {
   ...{ code: 'string', name: 'string', old_status: 'string', new_status: 'string' },
 };
-// The two exceptions: Statuspage has a value for `deliver_notifications` and for the times of a group, and we have none.
+// The one exception: Statuspage has a value for `deliver_notifications`, and we have none.
 const updateShape = {
   ...{ id: 'string', status: 'string', body: 'string', incident_id: 'string' },
   ...{ created_at: 'string', updated_at: 'string', display_at: 'string' },
   ...{ affected_components: 'array or null', deliver_notifications: 'null' },
   ...{ custom_tweet: 'null', tweet_id: 'null' },
 };
-const groupShape = {
-  ...{ ...componentShape, created_at: 'null', updated_at: 'null' },
-  components: 'array',
-};
+const groupShape = { ...componentShape, components: 'array' };
 
 /** Expects exactly the keys of a shape, in its order, each with one of its types. */
 function expectShape(value: object, shape: Readonly<Record<string, string>>): void {
@@ -187,9 +184,6 @@ describe('ApiV2SummaryService (F50, task 1766)', () => {
     expect(files.get('components/status-api')?.component).toMatchObject({
       ...{ description: null, start_date: null, group_id: null },
     });
-    expect(files.get('components/payments')?.component).toMatchObject({
-      ...{ created_at: null, updated_at: null },
-    });
   });
 
   it('gives an incident with its updates and components', () => {
@@ -228,6 +222,27 @@ describe('ApiV2SummaryService (F50, task 1766)', () => {
       components: ['payments-api', 'checkout', 'refunds'],
     });
     expect(listed?.[1]).toMatchObject({ group: false, group_id: 'payments', showcase: true });
+  });
+
+  it('says when a group was made and changed, and dates its file by its newest change', () => {
+    const model = createFullModel();
+    const [first, ...others] = model.groups;
+    if (first === undefined) throw new Error('The model has no group.');
+    const madeAt = { createdAtMs: 0, updatedAtMs: 60_000 };
+    const readGroupFile = (componentUpdatedAtMs: number): IApiV2Content | undefined =>
+      readApiV2Files({
+        ...{ ...model, groups: [{ ...first, ...madeAt }, ...others] },
+        components: model.components.map((one) => ({ ...one, updatedAtMs: componentUpdatedAtMs })),
+      }).get('components/payments');
+
+    expect(readGroupFile(0)).toMatchObject({
+      page: { updated_at: '1969-12-31T19:01:00.000-05:00' },
+      component: {
+        created_at: '1969-12-31T19:00:00.000-05:00',
+        updated_at: '1969-12-31T19:01:00.000-05:00',
+      },
+    });
+    expect(readGroupFile(120_000)?.page.updated_at).toBe('1969-12-31T19:02:00.000-05:00');
   });
 
   it('sorts the events into the documented lists', () => {

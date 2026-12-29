@@ -112,13 +112,13 @@ function createIncidentFiles(page: ISitePage, incidents: readonly IApiV2Incident
   );
 }
 
-/** @returns a file for each component and each group. A group changed when the last of its components did. */
+/** @returns a file for each component and each group. A group's file changes with the group and with its components. */
 function createComponentFiles(
-  { page, components: siteComponents }: ISiteModel,
+  { page, groups, components: siteComponents }: ISiteModel,
   components: readonly IApiV2Component[],
   writeTime: TimeWriter,
 ): IPageFile[] {
-  const changedAtById = new Map<string, number>();
+  const changedAtById = new Map(groups.map(({ id, updatedAtMs }) => [id, updatedAtMs]));
   for (const { id, groupId, updatedAtMs } of siteComponents) {
     changedAtById.set(id, updatedAtMs);
     if (groupId !== null) {

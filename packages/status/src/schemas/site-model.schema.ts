@@ -149,6 +149,8 @@ export const siteModelSchema: SchemaObject = buildObjectSchema({
     name: textSchema,
     description: optionalTextSchema,
     position: { type: 'integer' },
+    createdAtMs: timeSchema,
+    updatedAtMs: timeSchema,
   }),
   components: componentsSchema,
   events: eventsSchema,

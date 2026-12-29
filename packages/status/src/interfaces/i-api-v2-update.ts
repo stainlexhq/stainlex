@@ -19,7 +19,10 @@ export interface IApiV2Update {
   display_at: string;
   /** What it changed about components; `null` when nothing. */
   affected_components: IApiV2AffectedComponent[] | null;
-  /** Whether people were told of it: the public model does not have it. */
+  /**
+   * Whether people were told of it: the public model does not have it. UNCONFIRMED: that a reader takes `null` here, where
+   * Statuspage has a value.
+   */
   deliver_notifications: null;
   /** A text for Twitter, which we do not have. */
   custom_tweet: null;
