@@ -1,7 +1,7 @@
-import type { UptimeSpanStatus } from './i-uptime-span.js';
+import type { ComponentStatus } from '../enums/component-status.enum.js';
 
 /** The state a day's bar shows. Maintenance is not among them: alone it is no trouble. */
-export type UptimeDayState = Exclude<UptimeSpanStatus, 'underMaintenance'>;
+export type UptimeDayState = Exclude<ComponentStatus, ComponentStatus.underMaintenance>;
 
 /**
  * One component's day: what its bar shows and what it adds to the uptime (F50, design part 2 §8.4).

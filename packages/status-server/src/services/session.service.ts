@@ -1,0 +1,145 @@
+import type { IStatusDatabase } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
+
+import { sessionRules } from '../constants/session-rules.constant.js';
+import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
+import type { ISession } from '../interfaces/i-session.js';
+import type { ISessionRow } from '../interfaces/i-session-row.js';
+import type { ISecretSource } from '../ports/secret-source.port.js';
+import { hashText } from './hash-text.function.js';
+
+/** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
+const cookiePattern = new RegExp(
+  String.raw`(?:^|;\s*)${sessionRules.cookieName}=([\w-]{43})(?:;|$)`,
+);
+
+/** `Lax` and not `Strict`, so that the link in an alert opens signed in. */
+const cookieRules = 'Path=/; Secure; HttpOnly; SameSite=Lax';
+
+/**
+ * Makes, reads and ends the sessions of the admin (F50, design part 2 §9.3 and part 3 §15).
+ *
+ * @remarks
+ * Only the browser has the secret of a session; the database has its hash. Every request reads the session and its person
+ * again, so an ended session, a new role and a disabled person count from the next request on, on every server.
+ *
+ * Sessions are not content of the page: nothing here touches its revision or the change log.
+ */
+export class SessionService {
+  /**
+   * @param database - where the sessions are.
+   * @param secrets - makes the secrets.
+   * @param clock - the only source of now.
+   */
+  constructor(
+    private readonly database: IStatusDatabase,
+    private readonly secrets: ISecretSource,
+    private readonly clock: IClock,
+  ) {}
+
+  /**
+   * Starts a session. Every way to sign in ends here, and nothing else makes a session: call it once the method has proved
+   * who the person is, also when they were signed in already.
+   *
+   * @param request - the request that ends the sign-in. The session its browser had is over, whoever's it was.
+   * @param memberId - the person, `member.id`.
+   * @param method - how they signed in, such as `google`: the name of the `ISignInMethod`.
+   * @returns the value of the header `Set-Cookie` for the answer. It holds the secret: it goes nowhere else.
+   * @throws {RequestRefusedException} 403 when there is no such person, or they are disabled.
+   */
+  async startSession(request: Request, memberId: string, method: string): Promise<string> {
+    const token = this.secrets.createSecret();
+    const nowMs = this.clock.now().getTime();
+    const [startedSessions] = await this.database.writeBatch([
+      {
+        sql: `INSERT INTO session (tokenHash, memberId, method, createdAt, freshAt, expiresAt, formToken)
+          SELECT ?1, id, ?2, ?3, ?3, ?4, ?5 FROM member WHERE id = ?6 AND disabledAt IS NULL`,
+        values: [
+          await hashText(token),
+          method,
+          nowMs,
+          nowMs + sessionRules.lifetimeMs,
+          this.secrets.createSecret(),
+          memberId,
+        ],
+      },
+      {
+        sql: 'UPDATE member SET lastSignInAt = ?1 WHERE id = ?2 AND disabledAt IS NULL',
+        values: [nowMs, memberId],
+      },
+      {
+        sql: 'DELETE FROM session WHERE tokenHash = ?1',
+        values: [await this.readTokenHash(request)],
+      },
+    ]);
+    if (startedSessions !== 1) {
+      throw new RequestRefusedException(403);
+    }
+    return this.buildCookie(token, sessionRules.lifetimeMs / 1000);
+  }
+
+  /**
+   * Finds the session a request came with.
+   *
+   * @param request - the request.
+   * @returns the session; `null` when there is none, it is over, or its person is disabled.
+   */
+  async readSession(request: Request): Promise<ISession | null> {
+    const tokenHash = await this.readTokenHash(request);
+    if (tokenHash === null) {
+      return null;
+    }
+    const nowMs = this.clock.now().getTime();
+    const [row] = await this.database.readAll<ISessionRow>({
+      sql: `SELECT member.id, member.name, member.role, session.formToken, session.freshAt
+        FROM session JOIN member ON member.id = session.memberId
+        WHERE session.tokenHash = ?1 AND session.expiresAt > ?2 AND member.disabledAt IS NULL`,
+      values: [tokenHash, nowMs],
+    });
+    if (row === undefined) {
+      return null;
+    }
+    const { freshAt, ...member } = row;
+    const hasRecentSignIn = nowMs - freshAt < sessionRules.recentSignInMs;
+    return { tokenHash, member: { ...member, hasRecentSignIn } };
+  }
+
+  /**
+   * Ends the session a request came with, for signing out.
+   *
+   * @param request - the request.
+   * @returns the value of the header `Set-Cookie` that takes the cookie away.
+   */
+  async endSession(request: Request): Promise<string> {
+    await this.database.writeBatch([
+      {
+        sql: 'DELETE FROM session WHERE tokenHash = ?1',
+        values: [await this.readTokenHash(request)],
+      },
+    ]);
+    return this.buildCookie('', 0);
+  }
+
+  /**
+   * Ends every session of one person at once, on all their devices, for an owner who says so.
+   *
+   * @param memberId - the person, `member.id`.
+   * @remarks
+   * It does not ask who calls: its route has the role owner and needs a recent sign-in.
+   */
+  async endMemberSessions(memberId: string): Promise<void> {
+    await this.database.writeBatch([
+      { sql: 'DELETE FROM session WHERE memberId = ?1', values: [memberId] },
+    ]);
+  }
+
+  /** @returns the hash of the secret in the request's cookie; `null` without one, which equals no row. */
+  private async readTokenHash(request: Request): Promise<string | null> {
+    const token = cookiePattern.exec(request.headers.get('Cookie') ?? '')?.[1];
+    return token === undefined ? null : hashText(token);
+  }
+
+  private buildCookie(token: string, maxAgeSeconds: number): string {
+    return `${sessionRules.cookieName}=${token}; ${cookieRules}; Max-Age=${String(maxAgeSeconds)}`;
+  }
+}

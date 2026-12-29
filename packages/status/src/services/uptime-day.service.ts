@@ -1,7 +1,8 @@
+import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
 import type { IUptimeHistory } from '../interfaces/i-uptime-history.js';
-import type { IUptimeSpan, UptimeSpanStatus } from '../interfaces/i-uptime-span.js';
+import type { IUptimeSpan } from '../interfaces/i-uptime-span.js';
 import type { IUptimeStoredDay } from '../interfaces/i-uptime-stored-day.js';
 
 const MS_PER_SECOND = 1_000;
@@ -41,8 +42,8 @@ export class UptimeDayService {
     const countedMs = day.endsAt - day.startsAt;
     const majorMs = Math.min(stored.majorSeconds * MS_PER_SECOND, countedMs);
     const partialMs = Math.min(stored.partialSeconds * MS_PER_SECOND, countedMs - majorMs);
-    const outage = partialMs > 0 ? 'partialOutage' : 'operational';
-    const state = majorMs > 0 ? 'majorOutage' : outage;
+    const outage = partialMs > 0 ? ComponentStatus.partialOutage : ComponentStatus.operational;
+    const state = majorMs > 0 ? ComponentStatus.majorOutage : outage;
     return { date: day.date, state, countedMs, majorMs, partialMs };
   }
 
@@ -50,15 +51,19 @@ export class UptimeDayService {
   private toSpanDay(day: ILocalDay, spans: readonly IUptimeSpan[]): IUptimeDay {
     const shownMs = this.sumShownMs(day, spans);
     if (shownMs.size === 0) return this.toUnknownDay(day);
-    const worst = (['majorOutage', 'partialOutage', 'degradedPerformance'] as const).find(
-      (status) => shownMs.has(status),
-    );
+    const worst = (
+      [
+        ComponentStatus.majorOutage,
+        ComponentStatus.partialOutage,
+        ComponentStatus.degradedPerformance,
+      ] as const
+    ).find((status) => shownMs.has(status));
     return {
       date: day.date,
-      state: worst ?? 'operational',
+      state: worst ?? ComponentStatus.operational,
       countedMs: day.endsAt - day.startsAt,
-      majorMs: shownMs.get('majorOutage') ?? 0,
-      partialMs: shownMs.get('partialOutage') ?? 0,
+      majorMs: shownMs.get(ComponentStatus.majorOutage) ?? 0,
+      partialMs: shownMs.get(ComponentStatus.partialOutage) ?? 0,
     };
   }
 
@@ -66,8 +71,8 @@ export class UptimeDayService {
   private sumShownMs(
     day: ILocalDay,
     spans: readonly IUptimeSpan[],
-  ): ReadonlyMap<UptimeSpanStatus, number> {
-    const shownMs = new Map<UptimeSpanStatus, number>();
+  ): ReadonlyMap<ComponentStatus, number> {
+    const shownMs = new Map<ComponentStatus, number>();
     for (const span of spans) {
       const endedAt = Math.min(span.endedAt ?? day.endsAt, day.endsAt);
       const overlapMs = endedAt - Math.max(span.startedAt, day.startsAt);

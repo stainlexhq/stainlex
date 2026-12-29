@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { outsideContentTables } from '../constants/outside-content-tables.constant.js';
+import {
+  outsideContentColumns,
+  outsideContentTables,
+} from '../constants/outside-content-tables.constant.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import { createStatusStore } from '../status-store.module.js';
@@ -16,6 +19,11 @@ import {
   seededRevision,
   startMs,
 } from './status-store-fixture.spec-support.js';
+
+/** A column's name. */
+interface IColumnNameRow {
+  name: string;
+}
 
 /** The insert of a row outside the page content. */
 const countSignUp: IStatusStatement = {
@@ -75,6 +83,56 @@ function defineAllowedTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The tests of the bookkeeping columns in the page's own tables. */
+function defineBookkeepingTests(databases: IStatusStoreDatabases): void {
+  it('writes the bookkeeping columns of page content without moving the revision', async () => {
+    const { first } = await openTwoServers(databases);
+
+    const changedRows = await first.outsideWrites.write([
+      {
+        sql: 'UPDATE incident SET teamRemindersJson = ?2 WHERE id = ?1',
+        values: ['outage', '{"open":[3]}'],
+      },
+      { sql: 'UPDATE component SET isAutomaticTold = 1 WHERE id = ?1', values: ['absent'] },
+      { sql: 'UPDATE incidentUpdate SET isTold = 1 WHERE incidentId = ?1', values: ['outage'] },
+    ]);
+
+    expect(changedRows).toEqual([1, 0, 0]);
+    expect(await readRevision(first)).toBe(seededRevision);
+  });
+
+  it('refuses every other column of those tables', async () => {
+    const { first } = await openTwoServers(databases);
+    const before = await readEverything(first);
+
+    // Another entry here is one somebody opened to writes that are neither guarded nor logged.
+    expect([...outsideContentColumns].map(([table, columns]) => [table, ...columns])).toEqual([
+      ['incident', 'teamRemindersJson'],
+      ['component', 'isAutomaticTold'],
+      ['incidentUpdate', 'isTold'],
+    ]);
+    for (const [table, columns] of outsideContentColumns) {
+      const allowed = [...columns].join('');
+      const rows = await first.reader.readAll<IColumnNameRow>({
+        sql: 'SELECT name FROM pragma_table_info(?1)',
+        values: [table],
+      });
+      const others = rows.map(({ name }) => name).filter((name) => name !== allowed);
+      expect(others).toHaveLength(rows.length - 1);
+      for (const sql of [
+        ...others.map((name) => `UPDATE ${table} SET ${allowed} = 1, ${name} = ${name}`),
+        `DELETE FROM ${table}`,
+        `INSERT INTO ${table} (id, ${allowed}) VALUES ('x', 1)`,
+      ]) {
+        await expect(first.outsideWrites.write([{ sql, values: [] }]), sql).rejects.toThrow(
+          'ContentWriteService',
+        );
+      }
+    }
+    expect(await readEverything(first)).toEqual(before);
+  });
+}
+
 /** The tests of what is refused there. */
 function defineRefusedTests(databases: IStatusStoreDatabases): void {
   it('refuses every table of the page content outside a content write', async () => {
@@ -116,5 +174,6 @@ function defineRefusedTests(databases: IStatusStoreDatabases): void {
  */
 export function defineOutsideWriteTests(databases: IStatusStoreDatabases): void {
   defineAllowedTests(databases);
+  defineBookkeepingTests(databases);
   defineRefusedTests(databases);
 }

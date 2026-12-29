@@ -1,6 +1,5 @@
 import { DomainException } from '@stainlex/diagnostics';
 
-import { refusalWords } from '../constants/refusal-words.constant.js';
 import { requestLimits } from '../constants/request-limits.constant.js';
 import { securityHeaders } from '../constants/security-headers.constant.js';
 import { AnswerTimedOutException } from '../exceptions/answer-timed-out.exception.js';
@@ -15,7 +14,7 @@ import type { IRouteGuard } from '../ports/route-guard.port.js';
 import type { AdminShellService } from './admin-shell.service.js';
 import { resolveClientAddress } from './client-address.function.js';
 import { readRequestBody } from './request-body.function.js';
-import { isKeyScopeEnough, isRoleEnough } from './route-permission.function.js';
+import { assertRecentSignIn, isKeyScopeEnough, isRoleEnough } from './route-permission.function.js';
 import type { RouteTableService } from './route-table.service.js';
 import { withinTime } from './within-time.function.js';
 
@@ -28,8 +27,8 @@ const apiPathPrefix = '/v1/';
  *
  * @remarks
  * Every request takes the same way, and no route can leave a step out: the route table, the body within its limits, the
- * guard, the comparison of the caller with the route's role and scope, the route, and the security headers on whatever
- * comes out. It never rejects.
+ * guard, the comparison of the caller with what the route needs (role, scope, recent sign-in), the route, and the security
+ * headers on whatever comes out. It never rejects.
  */
 export class RequestHandlerService {
   /**
@@ -129,7 +128,7 @@ export class RequestHandlerService {
     return apiKey;
   }
 
-  /** @returns the person, when there is one and their role is enough for the route. */
+  /** @returns the person, when there is one, their role is enough for the route and so is the age of their sign-in. */
   private requireMember(
     member: ISignedInMember | null,
     route: IScreenRoute | IScreenPostRoute,
@@ -139,6 +138,9 @@ export class RequestHandlerService {
     }
     if (!isRoleEnough(member.role, route.role)) {
       throw new RequestRefusedException(403);
+    }
+    if (route.method === 'POST' && route.isRecentSignInNeeded) {
+      assertRecentSignIn(member);
     }
     return member;
   }
@@ -157,7 +159,7 @@ export class RequestHandlerService {
       const routeName = route === undefined ? 'A request' : `${route.method} ${route.path}`;
       this.options.reportFailure(`${routeName} failed: ${this.describeFailure(error)}`);
     }
-    const words = refusalWords[refusal.status];
+    const { words } = refusal;
     const headers = new Headers([...refusal.headers]);
     const isApi = pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');

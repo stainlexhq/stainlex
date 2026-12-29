@@ -59,8 +59,9 @@ export class SettableClock implements IClock {
 }
 
 /** Gives the same numbers in every run, and two holders different ones. */
-class CountingRandom implements IRandom {
-  private state = 1;
+export class CountingRandom implements IRandom {
+  /** @param state - the seed, 1 or more. */
+  constructor(private state = 1) {}
 
   nextFloat(): number {
     this.state = (this.state * 48_271) % 2_147_483_647;

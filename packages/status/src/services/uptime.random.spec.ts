@@ -1,19 +1,20 @@
+import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { IClock } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
-import type { IUptimeSpan, UptimeSpanStatus } from '../interfaces/i-uptime-span.js';
+import type { IUptimeSpan } from '../interfaces/i-uptime-span.js';
 import { LocalTimeService } from './local-time.service.js';
 import { UptimeDayService } from './uptime-day.service.js';
 import { UptimeService } from './uptime.service.js';
 
 const MINUTE = 60_000;
 const DAY_MINUTES = 1_440;
-const STATUSES: readonly UptimeSpanStatus[] = [
-  'operational',
-  'underMaintenance',
-  'degradedPerformance',
-  'partialOutage',
-  'majorOutage',
+const STATUSES: readonly ComponentStatus[] = [
+  ComponentStatus.operational,
+  ComponentStatus.underMaintenance,
+  ComponentStatus.degradedPerformance,
+  ComponentStatus.partialOutage,
+  ComponentStatus.majorOutage,
 ];
 /** Each zone with a moment a few days after its clocks changed. */
 const WINDOWS: ReadonlyArray<readonly [string, string]> = [
@@ -40,7 +41,7 @@ function buildRandomSpans(roll: (bound: number) => number, now: number): IUptime
   let startedAt = now - (4 * DAY_MINUTES + roll(3 * DAY_MINUTES)) * MINUTE;
   while (startedAt < now) {
     const endedAt = startedAt + (1 + roll(roll(2) === 0 ? 90 : 2_000)) * MINUTE;
-    const status = STATUSES[roll(STATUSES.length)] ?? 'operational';
+    const status = STATUSES[roll(STATUSES.length)] ?? ComponentStatus.operational;
     spans.push({ status, startedAt, endedAt: endedAt >= now ? null : endedAt });
     startedAt = endedAt;
   }
@@ -50,25 +51,29 @@ function buildRandomSpans(roll: (bound: number) => number, now: number): IUptime
 /** The slow second calculation: asks of every single minute which day it is in and what was shown. */
 function countMinutes(spans: readonly IUptimeSpan[], zoneId: string, now: number): IUptimeDay[] {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone: zoneId, dateStyle: 'short' });
-  const minutesByDate = new Map<string, Array<UptimeSpanStatus | null>>();
+  const minutesByDate = new Map<string, Array<ComponentStatus | null>>();
   for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now; at += MINUTE) {
     const date = format.format(at);
     const span = spans.find((one) => one.startedAt <= at && at < (one.endedAt ?? now));
     minutesByDate.set(date, [...(minutesByDate.get(date) ?? []), span?.status ?? null]);
   }
   return [...minutesByDate].slice(-7).map(([date, minutes]) => {
-    const count = (status: UptimeSpanStatus): number =>
+    const count = (status: ComponentStatus): number =>
       minutes.filter((shown) => shown === status).length * MINUTE;
     const isKnown = minutes.some((shown) => shown !== null);
-    const worst = (['majorOutage', 'partialOutage', 'degradedPerformance'] as const).find(
-      (status) => count(status) > 0,
-    );
+    const worst = (
+      [
+        ComponentStatus.majorOutage,
+        ComponentStatus.partialOutage,
+        ComponentStatus.degradedPerformance,
+      ] as const
+    ).find((status) => count(status) > 0);
     return {
       date,
-      state: isKnown ? (worst ?? 'operational') : null,
+      state: isKnown ? (worst ?? ComponentStatus.operational) : null,
       countedMs: isKnown ? minutes.length * MINUTE : 0,
-      majorMs: count('majorOutage'),
-      partialMs: count('partialOutage'),
+      majorMs: count(ComponentStatus.majorOutage),
+      partialMs: count(ComponentStatus.partialOutage),
     };
   });
 }

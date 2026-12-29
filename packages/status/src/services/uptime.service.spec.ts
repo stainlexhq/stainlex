@@ -1,8 +1,9 @@
+import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { IClock } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
 import type { IUptimeHistory } from '../interfaces/i-uptime-history.js';
-import type { IUptimeSpan, UptimeSpanStatus } from '../interfaces/i-uptime-span.js';
+import type { IUptimeSpan } from '../interfaces/i-uptime-span.js';
 import { LocalTimeService } from './local-time.service.js';
 import { UptimeDayService } from './uptime-day.service.js';
 import { UptimeService } from './uptime.service.js';
@@ -17,7 +18,7 @@ const uptimeDays = new UptimeDayService();
 const uptime = new UptimeService();
 
 /** Builds a span from two UTC times; no end means it lasts. */
-function buildSpan(status: UptimeSpanStatus, start: string, end?: string): IUptimeSpan {
+function buildSpan(status: ComponentStatus, start: string, end?: string): IUptimeSpan {
   return {
     status,
     startedAt: Date.parse(start),
@@ -26,14 +27,14 @@ function buildSpan(status: UptimeSpanStatus, start: string, end?: string): IUpti
 }
 
 /** Builds a component that was up since 2020 but for one stretch. */
-function buildHistory(status: UptimeSpanStatus, start: string, end: string): IUptimeHistory {
+function buildHistory(status: ComponentStatus, start: string, end: string): IUptimeHistory {
   return {
     startDate: null,
     storedDays: [],
     spans: [
-      buildSpan('operational', '2020-01-01T00:00Z', start),
+      buildSpan(ComponentStatus.operational, '2020-01-01T00:00Z', start),
       buildSpan(status, start, end),
-      buildSpan('operational', end),
+      buildSpan(ComponentStatus.operational, end),
     ],
   };
 }
@@ -53,14 +54,22 @@ function workOutDate(history: IUptimeHistory, date: string, zoneId: string): IUp
 describe('UptimeService', () => {
   describe('the formula', () => {
     it('counts a partial outage at 30 per cent', () => {
-      const partial = buildHistory('partialOutage', '2025-06-09T00:00Z', '2025-06-09T10:00Z');
-      const major = buildHistory('majorOutage', '2025-06-09T00:00Z', '2025-06-09T03:00Z');
+      const partial = buildHistory(
+        ComponentStatus.partialOutage,
+        '2025-06-09T00:00Z',
+        '2025-06-09T10:00Z',
+      );
+      const major = buildHistory(
+        ComponentStatus.majorOutage,
+        '2025-06-09T00:00Z',
+        '2025-06-09T03:00Z',
+      );
 
       expect(uptime.workOutPercent(workOutDate(partial, '2025-06-09', 'UTC'))).toBe(87.5);
       expect(uptime.workOutPercent(workOutDate(major, '2025-06-09', 'UTC'))).toBe(87.5);
     });
 
-    it.each(['underMaintenance', 'degradedPerformance'] as const)(
+    it.each([ComponentStatus.underMaintenance, ComponentStatus.degradedPerformance] as const)(
       'takes nothing off for %s',
       (status) => {
         const history = buildHistory(status, '2025-06-01T00:00Z', '2025-06-09T00:00Z');
@@ -70,11 +79,21 @@ describe('UptimeService', () => {
     );
 
     it('counts nothing for maintenance', () => {
-      const history = buildHistory('underMaintenance', '2025-06-09T00:00Z', '2025-06-10T00:00Z');
+      const history = buildHistory(
+        ComponentStatus.underMaintenance,
+        '2025-06-09T00:00Z',
+        '2025-06-10T00:00Z',
+      );
       const days = workOutDate(history, '2025-06-09', 'UTC');
 
       expect(days).toEqual([
-        { date: '2025-06-09', state: 'operational', countedMs: DAY, majorMs: 0, partialMs: 0 },
+        {
+          date: '2025-06-09',
+          state: ComponentStatus.operational,
+          countedMs: DAY,
+          majorMs: 0,
+          partialMs: 0,
+        },
       ]);
       expect(uptime.workOutPercent(days)).toBe(100);
     });
@@ -82,7 +101,7 @@ describe('UptimeService', () => {
     it('never says 100 when there was an outage, however short', () => {
       const start = Date.parse('2025-06-01T00:00Z');
       const end = new Date(start + 1).toISOString();
-      const history = buildHistory('partialOutage', '2025-06-01T00:00Z', end);
+      const history = buildHistory(ComponentStatus.partialOutage, '2025-06-01T00:00Z', end);
       const percent = uptime.workOutPercent(workOutLatest(history, 90));
 
       expect(percent).toBe(99.99);
@@ -90,7 +109,11 @@ describe('UptimeService', () => {
     });
 
     it('gives 0 for an outage that fills every day', () => {
-      const history = buildHistory('majorOutage', '2020-02-01T00:00Z', '2025-06-10T12:00Z');
+      const history = buildHistory(
+        ComponentStatus.majorOutage,
+        '2020-02-01T00:00Z',
+        '2025-06-10T12:00Z',
+      );
 
       expect(uptime.workOutPercent(workOutLatest(history, 90))).toBe(0);
     });
@@ -99,7 +122,11 @@ describe('UptimeService', () => {
   describe('the days', () => {
     it('cuts days in the page zone on a 23-hour day', () => {
       // London 2025-03-30 runs from 00:00 UTC to 23:00 UTC; the last hour of the outage is the next day's.
-      const history = buildHistory('majorOutage', '2025-03-30T11:30Z', '2025-03-31T00:00Z');
+      const history = buildHistory(
+        ComponentStatus.majorOutage,
+        '2025-03-30T11:30Z',
+        '2025-03-31T00:00Z',
+      );
       const [changeDay] = workOutDate(history, '2025-03-30', 'Europe/London');
       const [nextDay] = workOutDate(history, '2025-03-31', 'Europe/London');
 
@@ -110,7 +137,7 @@ describe('UptimeService', () => {
 
     it('leaves days before the start date grey', () => {
       const history: IUptimeHistory = {
-        ...buildHistory('majorOutage', '2025-06-07T00:00Z', '2025-06-08T00:00Z'),
+        ...buildHistory(ComponentStatus.majorOutage, '2025-06-07T00:00Z', '2025-06-08T00:00Z'),
         startDate: '2025-06-08',
         storedDays: [{ day: '2025-06-06', majorSeconds: 60, partialSeconds: 0 }],
       };
@@ -119,9 +146,9 @@ describe('UptimeService', () => {
       expect(days.map((day) => day.state)).toEqual([
         null,
         null,
-        'operational',
-        'operational',
-        'operational',
+        ComponentStatus.operational,
+        ComponentStatus.operational,
+        ComponentStatus.operational,
       ]);
       expect(uptime.workOutPercent(days)).toBe(100);
     });
@@ -130,11 +157,11 @@ describe('UptimeService', () => {
       const history: IUptimeHistory = {
         startDate: null,
         storedDays: [],
-        spans: [buildSpan('operational', '2025-06-10T08:00Z')],
+        spans: [buildSpan(ComponentStatus.operational, '2025-06-10T08:00Z')],
       };
       const days = workOutLatest(history, 2);
 
-      expect(days.map((day) => day.state)).toEqual([null, 'operational']);
+      expect(days.map((day) => day.state)).toEqual([null, ComponentStatus.operational]);
       expect(uptime.workOutPercent(days.slice(0, 1))).toBeNull();
     });
 
@@ -143,15 +170,15 @@ describe('UptimeService', () => {
         startDate: null,
         storedDays: [],
         spans: [
-          buildSpan('operational', '2025-06-01T00:00Z', '2025-06-10T06:00Z'),
-          buildSpan('majorOutage', '2025-06-10T06:00Z'),
+          buildSpan(ComponentStatus.operational, '2025-06-01T00:00Z', '2025-06-10T06:00Z'),
+          buildSpan(ComponentStatus.majorOutage, '2025-06-10T06:00Z'),
         ],
       };
 
       expect(workOutLatest(history, 1)).toEqual([
         {
           date: '2025-06-10',
-          state: 'majorOutage',
+          state: ComponentStatus.majorOutage,
           countedMs: 12 * HOUR,
           majorMs: 6 * HOUR,
           partialMs: 0,
@@ -164,17 +191,17 @@ describe('UptimeService', () => {
       const history: IUptimeHistory = {
         startDate: null,
         storedDays: [],
-        spans: [buildSpan('majorOutage', '2025-06-09T12:00Z')],
+        spans: [buildSpan(ComponentStatus.majorOutage, '2025-06-09T12:00Z')],
       };
       const days = uptimeDays.workOutDays(history, localTimes.cutLatestDays(2, midnight, 'UTC'));
 
-      expect(days.map((day) => day.state)).toEqual(['majorOutage', null]);
+      expect(days.map((day) => day.state)).toEqual([ComponentStatus.majorOutage, null]);
       expect(uptime.workOutPercent(days)).toBe(50);
     });
 
     it('lets a stored day win over the spans of that day', () => {
       const history: IUptimeHistory = {
-        ...buildHistory('majorOutage', '2025-06-08T00:00Z', '2025-06-10T00:00Z'),
+        ...buildHistory(ComponentStatus.majorOutage, '2025-06-08T00:00Z', '2025-06-10T00:00Z'),
         storedDays: [
           { day: '2025-06-08', majorSeconds: 0, partialSeconds: 0 },
           { day: '2025-06-09', majorSeconds: 0, partialSeconds: 3_600 },
@@ -182,9 +209,9 @@ describe('UptimeService', () => {
       };
 
       expect(workOutLatest(history, 3)).toMatchObject([
-        { state: 'operational', majorMs: 0, partialMs: 0 },
-        { state: 'partialOutage', majorMs: 0, partialMs: HOUR },
-        { state: 'operational' },
+        { state: ComponentStatus.operational, majorMs: 0, partialMs: 0 },
+        { state: ComponentStatus.partialOutage, majorMs: 0, partialMs: HOUR },
+        { state: ComponentStatus.operational },
       ]);
     });
 
@@ -205,15 +232,15 @@ describe('UptimeService', () => {
         startDate: null,
         storedDays: [],
         spans: [
-          buildSpan('partialOutage', '2025-06-09T00:00Z', '2025-06-09T01:00Z'),
-          buildSpan('degradedPerformance', '2025-06-09T01:00Z', '2025-06-10T01:00Z'),
-          buildSpan('underMaintenance', '2025-06-10T01:00Z'),
+          buildSpan(ComponentStatus.partialOutage, '2025-06-09T00:00Z', '2025-06-09T01:00Z'),
+          buildSpan(ComponentStatus.degradedPerformance, '2025-06-09T01:00Z', '2025-06-10T01:00Z'),
+          buildSpan(ComponentStatus.underMaintenance, '2025-06-10T01:00Z'),
         ],
       };
 
       expect(workOutLatest(history, 2).map((day) => day.state)).toEqual([
-        'partialOutage',
-        'degradedPerformance',
+        ComponentStatus.partialOutage,
+        ComponentStatus.degradedPerformance,
       ]);
     });
   });
@@ -222,7 +249,7 @@ describe('UptimeService', () => {
     it('gives each month its own figure', () => {
       // April has 30 days: three days of major outage are a tenth of it.
       const history: IUptimeHistory = {
-        ...buildHistory('majorOutage', '2025-04-10T00:00Z', '2025-04-13T00:00Z'),
+        ...buildHistory(ComponentStatus.majorOutage, '2025-04-10T00:00Z', '2025-04-13T00:00Z'),
         startDate: '2025-04-01',
       };
       const days = uptimeDays.workOutDays(
