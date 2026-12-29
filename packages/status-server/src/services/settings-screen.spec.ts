@@ -317,7 +317,8 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     const { parts, publishTarget: target, server } = screens.access;
     const { store } = server;
     const settings = { pageId: 'page', publicUrl: 'https://status.example.com', generator: '1' };
-    await createStatusModule(parts).createPublishPass({ store, target, settings }).publish();
+    const pass = { store, target, settings, isEmergencyFile: null };
+    await createStatusModule(parts).createPublishPass(pass).publish();
     expect((await target.read('index.html'))?.text).toContain(
       '<meta name="robots" content="noindex">',
     );

@@ -5,6 +5,7 @@ import { emergencyFileVersion } from '../constants/emergency-file-version.consta
 import type { EmergencyAction } from '../enums/emergency-action.enum.js';
 import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-refused.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IEmergencyDocument } from '../interfaces/i-emergency-document.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IEmergencyView } from '../interfaces/i-emergency-view.js';
@@ -12,6 +13,7 @@ import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { isOpeningAction, readFileTime } from './emergency-fields.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
+import { toEmergencyKey } from './publish-key.function.js';
 import { createStatusId } from './status-id.function.js';
 
 /** How many files are read at a time. */
@@ -81,7 +83,7 @@ export class EmergencyFileService {
    * @throws {PublishFailedException} when the store fails twice. The file may be there all the same.
    */
   async recordFile(file: EmergencyFile): Promise<void> {
-    const key = toFileKey(file.id);
+    const key = toEmergencyKey(file.id);
     const text = `${JSON.stringify(file)}\n`;
     const write = (): Promise<string | null> =>
       this.target.write(key, new TextEncoder().encode(text), {
@@ -118,14 +120,27 @@ export class EmergencyFileService {
     }
   }
 
-  /** Reads one file. */
-  private async readFile(id: string): Promise<EmergencyFile | null> {
-    const key = toFileKey(id);
+  /**
+   * Reads one file with its text.
+   *
+   * @param id - its id.
+   * @returns the file; `null` when it is gone, which is not the same as one that cannot be read.
+   * @throws {PublishFailedException} when the store fails.
+   */
+  async readDocument(id: string): Promise<IEmergencyDocument | null> {
+    const key = toEmergencyKey(id);
     const stored = await callPublishStore(`read "${key}"`, () => this.target.read(key));
-    const document = parseJson(stored?.text ?? '');
+    if (stored === null) return null;
+    const { text } = stored;
+    const document = parseJson(text);
     const isReadable =
       this.isEmergencyFile(document) && document.id === id && listTimes(document).every(isTime);
-    return isReadable ? document : null;
+    return { id, text, file: isReadable ? document : null };
+  }
+
+  /** Reads one file; `null` for one that is gone or cannot be read. */
+  private async readFile(id: string): Promise<EmergencyFile | null> {
+    return (await this.readDocument(id))?.file ?? null;
   }
 
   /** Refuses what is not a file, and names the field that has no place in it. */
@@ -142,11 +157,6 @@ export class EmergencyFileService {
     const reasons = faults.map(({ instancePath, message }) => `"${instancePath}" ${message ?? ''}`);
     throw new Error(`The change has the wrong form: ${reasons.join(', ')}.`);
   }
-}
-
-/** @returns the key of a file. */
-function toFileKey(id: string): string {
-  return `emergency/${id}.json`;
 }
 
 /**

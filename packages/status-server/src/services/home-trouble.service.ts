@@ -64,7 +64,9 @@ export class HomeTroubleService {
   /** @returns the parts of the server that failed, but for publishing, which has its own line. */
   private async listFailedParts(view: IHomeView): Promise<SafeHtml[]> {
     const rows = await this.parts.reader.readAll<IFailedPartRow>({
-      sql: 'SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 ORDER BY stoppedAt, part',
+      // `publishing: …` is a change that did not fit, which waits for a person and is in that list.
+      sql: `SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 AND part NOT LIKE ?1 || ': %'
+  ORDER BY stoppedAt, part`,
       values: [StatusConfigPart.publishing],
     });
     return rows

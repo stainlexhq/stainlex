@@ -10,6 +10,7 @@ const kindWords: Record<ChangeTargetKind, string> = {
   [ChangeTargetKind.incident]: 'incident',
   [ChangeTargetKind.member]: 'person',
   [ChangeTargetKind.apiToken]: 'API key',
+  [ChangeTargetKind.emergencyFile]: 'change made without the admin',
 };
 
 /**
@@ -24,10 +25,13 @@ export class TargetMissingException extends DomainException {
 
   readonly exitCode = 1;
 
+  /** Why it is refused, as the end of a sentence. */
+  readonly reasonText: string;
+
   /** @param targetKind - what kind of thing is missing. */
   constructor(readonly targetKind: ChangeTargetKind) {
-    super(
-      `Nothing was saved, because the ${kindWords[targetKind]} does not exist, or it was deleted or archived. Look at the page as it is now.`,
-    );
+    const reasonText = `the ${kindWords[targetKind]} does not exist, or it was deleted or archived. Look at the page as it is now.`;
+    super(`Nothing was saved, because ${reasonText}`);
+    this.reasonText = reasonText;
   }
 }

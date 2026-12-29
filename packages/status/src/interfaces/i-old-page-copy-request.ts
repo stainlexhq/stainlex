@@ -12,4 +12,6 @@ export interface IOldPageCopyRequest {
   source: IPageFileSource;
   /** The store that is to have the files too. */
   target: IPublishTarget;
+  /** Whether the pass that follows takes in the changes made without the admin, so that those of the public page are copied. */
+  isTakingIn: boolean;
 }

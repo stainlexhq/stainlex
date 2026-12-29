@@ -5,8 +5,8 @@ import {
   type IStatusStatement,
   type IStatusStore,
   StatusMailVerdict,
-  NothingToTakeInService,
 } from '@stainlex/status';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
@@ -32,7 +32,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     adminUrl: adminOrigin,
     publicUrl: null,
     trustedProxies: 0,
-    catchUpGate: new NothingToTakeInService(),
+    catchUpGate: new SettableGate(),
     signIn: { emailLink: true },
     mail: {
       mailer: {

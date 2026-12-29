@@ -5,6 +5,7 @@ import type { ComponentGroupService } from '../services/component-group.service.
 import type { ComponentOrderService } from '../services/component-order.service.js';
 import type { DowntimeService } from '../services/downtime.service.js';
 import type { DowntimeOverlapService } from '../services/downtime-overlap.service.js';
+import type { EmergencyConflictService } from '../services/emergency-conflict.service.js';
 import type { EventReadService } from '../services/event-read.service.js';
 import type { IncidentService } from '../services/incident.service.js';
 import type { PageSettingsService } from '../services/page-settings.service.js';
@@ -31,4 +32,6 @@ export interface IStatusContentServices {
   readonly downtimes: DowntimeService;
   /** What a planned downtime would overlap with. */
   readonly downtimeOverlaps: DowntimeOverlapService;
+  /** The changes made without the admin that did not fit, and wait for a person. */
+  readonly emergencyConflicts: EmergencyConflictService;
 }

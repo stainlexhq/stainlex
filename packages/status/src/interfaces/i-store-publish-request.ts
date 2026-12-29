@@ -1,5 +1,6 @@
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import type { IPageFileSource } from './i-page-file-source.js';
+import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IPublishSettings } from './i-publish-settings.js';
 import type { IStatusStore } from './i-status-store.js';
 
@@ -18,4 +19,9 @@ export interface IStorePublishRequest {
   source: IPageFileSource | null;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
+  /**
+   * The compiled `emergencyFileSchema`, with which changes made without the admin are taken into the database; `null` for a
+   * preview, which must leave the database alone. A dry run does so in any case.
+   */
+  isEmergencyFile: IPublishPassParts['isEmergencyFile'];
 }

@@ -16,6 +16,8 @@ export enum ChangeTextFormat {
   answer = 'answer',
   /** Components and groups, by their names. */
   things = 'things',
+  /** What is said of some components, by their names. */
+  claims = 'claims',
   /** Whether there was an image; the log keeps no images. */
   image = 'image',
   /** Dark, light or the reader's device. */

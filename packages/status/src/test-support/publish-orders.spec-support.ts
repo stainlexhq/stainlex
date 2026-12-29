@@ -163,10 +163,16 @@ export class ReaderView {
     this.liveSerial = liveSerial;
   }
 
-  /** Expects that no file holds the past incident once it is deleted, the older models included. */
+  /**
+   * Expects that no file holds the past incident once it is deleted, the older models included. A model that was never
+   * committed may, for a day: it can be that of a writer who is only slow.
+   */
   expectNothingDeleted(): void {
     if (this.store.files.has(`incidents/${pastIncidentId}`)) return;
-    for (const { bytes } of this.store.files.values()) {
+    const { dropped, files } = readStoredManifest(this.store);
+    const isNamed = (key: string): boolean => key in files || key in dropped;
+    for (const [key, { bytes }] of this.store.files) {
+      if (key.startsWith('site/') && !isNamed(key)) continue;
       expect(new TextDecoder().decode(bytes)).not.toContain(pastIncidentId);
     }
   }

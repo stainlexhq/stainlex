@@ -1,5 +1,6 @@
-import type { IHttpRequester } from '@stainlex/monitor';
+import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
 import type {
+  EmergencyFile,
   ICatchUpGate,
   IPublishSettings,
   IPublishTarget,
@@ -18,6 +19,8 @@ export interface ITickLoopOptions
   store: IStatusStore;
   /** The public store: `publishTo` of `status.yml`. */
   target: IPublishTarget;
+  /** The compiled `emergencyFileSchema`, for the changes made without the admin. */
+  isEmergencyFile: IDocumentValidator<EmergencyFile>;
   /** Says whether the clock may change the page now. */
   catchUpGate: ICatchUpGate;
   /** The stores of the monitor's history: `monitorHistory` of `status.yml`; none when it is off. */

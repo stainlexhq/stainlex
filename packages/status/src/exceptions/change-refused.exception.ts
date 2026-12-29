@@ -58,7 +58,7 @@ export class ChangeRefusedException extends DomainException {
    */
   constructor(
     readonly refusal: ChangeRefusal,
-    reasonText = reasonTexts[refusal],
+    readonly reasonText = reasonTexts[refusal],
   ) {
     super(`Nothing was saved, because ${reasonText}`);
   }

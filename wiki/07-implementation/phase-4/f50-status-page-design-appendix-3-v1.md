@@ -99,3 +99,18 @@ is the file's id, so it is the same in the CLI's page and in the admin.
 - A file put in its place late sends the files after it through the rules once more: a text without a state, written half
   a second after somebody else's `resolve`, does not reopen the incident.
 - An impact that does not follow from the components was set by hand, and stays. Any other follows them.
+
+**Settled in task 1742,** for the admin that takes these files in.
+- An incident or a downtime gets its files from the code that draws the page without the admin, so it is the same page, with
+  the same ids, addresses and times. Every time counts from `at`, also when `at` is ahead of the server's clock, and a
+  component set by hand counts from `at` too. Only the change log has the time of the intake.
+- A file in conflict that is not on the page is tried again by every pass, since a late file can make it fit. A late file can
+  also push out one that was taken in; that one is a conflict then.
+- An emergency id counts as held when its file was taken in or decided about, or when an update with that id is in a timeline.
+- The admin deletes these files last of all, after `live.json` and its own file in `passes/`. If they went earlier, a command line
+  that misses its own file could take the older page for the live one.
+- The admin that deletes a file does not publish again for that alone: the id leaves the model with the next change. A new
+  process does not know what the last one deleted, and publishes once more.
+- `publish --to` takes in the files of the new store, and copies those the public page holds and the database does not know.
+  A preview and a dry run take nothing in, since they write nothing.
+- An update taken in never asks for people to be told (`isTellingWanted` is 0).

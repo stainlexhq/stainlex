@@ -1,9 +1,17 @@
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
+import { DatabaseBehindException } from '../exceptions/database-behind.exception.js';
+import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishNote } from '../interfaces/i-publish-note.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { OutsideWriteService } from './outside-write.service.js';
 import { createStatusId } from './status-id.function.js';
+
+/** How far the database is, and whether it was restored. */
+interface IRestoreRow {
+  revision: number;
+  restoredAt: number | null;
+}
 
 /**
  * Notes in the database that a publishing pass began and ended (F50, design part 1 §5.1, appendix §A, table
@@ -37,6 +45,42 @@ export class PublicationNoteService {
       values: [pageId],
     });
     return note ?? { serial: 0, publishedRevision: 0, passStartedAt: null };
+  }
+
+  /**
+   * Refuses to publish a database that is older than the page (F50, design part 3 §16.2), unless `status restore` has marked it.
+   *
+   * @param pageId - the page.
+   * @param manifest - what is published; `null` when nothing is.
+   * @throws {DatabaseBehindException} when an admin has published a later revision than the database has.
+   */
+  async assertNotBehind(pageId: string, manifest: IPublishManifest | null): Promise<void> {
+    if (manifest === null) return;
+    const [row] = await this.reader.readAll<IRestoreRow>({
+      sql: `SELECT revision, restoredAt FROM page LEFT JOIN publication ON publication.pageId = page.id
+  WHERE page.id = ?1`,
+      values: [pageId],
+    });
+    const { adminRevision } = manifest;
+    if (row?.restoredAt === null && row.revision < adminRevision) {
+      throw new DatabaseBehindException(row.revision, adminRevision);
+    }
+  }
+
+  /**
+   * Notes that `emergency/` was read to the end and taken in, which lets the clock change the page for a while.
+   *
+   * @param pageId - the page.
+   * @param readAtMs - when reading it began: what was written later is not in the database.
+   */
+  async noteTakenIn(pageId: string, readAtMs: number): Promise<void> {
+    await this.outsideWrites.write([
+      {
+        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, takenInAt) VALUES (?1, ?2, 0, ?3)
+  ON CONFLICT (pageId) DO UPDATE SET takenInAt = excluded.takenInAt`,
+        values: [pageId, createStatusId(this.random), readAtMs],
+      },
+    ]);
   }
 
   /**

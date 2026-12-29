@@ -13,28 +13,34 @@ export class PublishStartService {
   constructor(
     private readonly services: Pick<
       IPublishPassServices,
-      'contents' | 'manifests' | 'notes' | 'writes'
+      'contents' | 'intakes' | 'manifests' | 'notes' | 'writes'
     >,
     private readonly clock: IClock,
   ) {}
 
   /**
-   * Reads `publish.json`, then the store, then the page.
+   * Reads `publish.json`, then the store, takes in what was written without the admin, and then reads the page.
    *
    * @remarks
    * The order matters. A commit after the first read makes this pass's own fail, so what follows is never older than what is
-   * published. And an incident's page can be in the listing only if the incident was in the database before.
+   * published. And an incident's page can be in the listing only if the incident was in the database before, or if its file
+   * in `emergency/` is in the listing too.
    *
    * @param pageId - the page.
    * @param ownSerials - the serial numbers of this pass's earlier rounds.
    * @returns what there is.
    * @throws {PublishFailedException} when the store cannot be read.
    * @throws {ModelTooNewException} when a newer stainlex published the page.
+   * @throws {DatabaseBehindException} when the page is newer than the database. Nothing was taken in.
    */
   async readStart(pageId: string, ownSerials: ReadonlySet<number>): Promise<IPublishStart> {
-    const { contents, manifests, notes, writes } = this.services;
+    const { contents, intakes, manifests, notes, writes } = this.services;
     const state = await manifests.readState();
+    await notes.assertNotBehind(pageId, state.manifest);
+    const listedAtMs = this.clock.now().getTime();
     const listing = await writes.listStore();
+    await intakes.takeIn(pageId, listing.emergencyFileIds);
+    await notes.noteTakenIn(pageId, listedAtMs);
     const nowMs = this.clock.now().getTime();
     const content = await contents.readContent(pageId, nowMs);
     const note = await notes.readNote(pageId);

@@ -30,11 +30,11 @@ import {
 } from './emergency-record.function.js';
 import { assertMoveAllowed } from './incident-move.function.js';
 import { describeNextUpdate } from './incident-update.function.js';
-import { type EventRecord, isDowntimeRecord, toEventRecord } from './site-event-record.function.js';
+import { type EventRecord, isDowntimeRecord } from './site-event-record.function.js';
 
 const maker = ChangeActorKind.emergency;
 
-/** A file whose update is to be put into a timeline, with that update when the page has it already. */
+/** A file whose update is to be put into a timeline, with that update when it is there already. */
 interface IFollower {
   file: EmergencyFile;
   recorded: IIncidentUpdate | null;
@@ -44,6 +44,7 @@ interface IFollower {
 interface IProgress {
   record: EventRecord;
   heldIds: Set<string>;
+  judgedIds: Set<string>;
   refusals: Map<string, DomainException>;
 }
 
@@ -73,9 +74,11 @@ export class EmergencyEventService {
       const missing = new TargetMissingException(ChangeTargetKind.incident);
       const waiting = files.filter(({ id }) => !source.heldIds.has(id) && !refusals.has(id));
       waiting.forEach(({ id }) => refusals.set(id, missing));
-      return { record, heldIds: new Set(), refusals };
+      return { record, heldIds: new Set(), judgedIds: new Set(refusals.keys()), refusals };
     }
-    const progress = { record, heldIds, refusals };
+    const openedIds = files.filter(({ id }) => heldIds.has(id) && !source.heldIds.has(id));
+    const judgedIds = new Set([...openedIds.map(({ id }) => id), ...refusals.keys()]);
+    const progress = { record, heldIds, judgedIds, refusals };
     this.placeFollowers(progress, source);
     return progress;
   }
@@ -86,11 +89,11 @@ export class EmergencyEventService {
    * @returns the event; `null` when nothing opens it.
    */
   private openEvent(
-    { componentIds, event, files, heldIds }: IEmergencyEventSource,
+    { componentIds, files, heldIds, record: present }: IEmergencyEventSource,
     heldNow: Set<string>,
     refusals: Map<string, DomainException>,
   ): EventRecord | null {
-    let record = event === null ? null : toEventRecord(event);
+    let record = present;
     const openings = files.filter(({ action, id }) => !heldIds.has(id) && isOpeningAction(action));
     for (const file of openings) {
       const opened = attempt(file, refusals, () => {
@@ -111,6 +114,7 @@ export class EmergencyEventService {
     progress.record = { ...progress.record, updates };
     for (const follower of followers) {
       const { file } = follower;
+      progress.judgedIds.add(file.id);
       const placed =
         attempt(file, progress.refusals, () => this.addFile(progress.record, follower, source)) ??
         attempt(file, progress.refusals, () => joinText(progress.record, toUpdate(follower)));
@@ -224,12 +228,13 @@ function toUpdate(follower: IFollower): EmergencyUpdateFields {
   return { ...toEmergencyUpdate(follower.file), displayAt: toPlace(follower)[0] };
 }
 
-/** @returns the record with the text and the times an update had on the page, which somebody may have corrected. */
+/** @returns the record with the text and the times an update had, which somebody may have corrected. */
 function keepRecorded(record: EventRecord, { recorded }: IFollower): EventRecord {
   if (recorded === null) return record;
-  const { body, createdAt, editedAt } = recorded;
+  const { body, createdAt, editedAt, isTellingWanted } = recorded;
+  const kept = { body, createdAt, editedAt, isTellingWanted };
   const updates = record.updates.map((update) =>
-    update.id === recorded.id ? { ...update, body, createdAt, editedAt } : update,
+    update.id === recorded.id ? { ...update, ...kept } : update,
   );
   return { ...record, updates };
 }

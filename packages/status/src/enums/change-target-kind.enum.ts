@@ -12,4 +12,6 @@ export enum ChangeTargetKind {
   member = 'member',
   /** An API key. */
   apiToken = 'apiToken',
+  /** A change made without the admin that did not fit (F50, design part 1 §5.4), by the id of its file. */
+  emergencyFile = 'emergencyFile',
 }

@@ -1,0 +1,178 @@
+import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import type { IClock } from '@stainlex/writer-kit';
+
+import { EmergencyEntryState } from '../enums/emergency-entry-state.enum.js';
+import type { IEmergencyDocument } from '../interfaces/i-emergency-document.js';
+import type { IKnownEntryRow } from '../interfaces/i-emergency-entry.js';
+import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
+import type { IStatusStore } from '../interfaces/i-status-store.js';
+import type { EmergencyChangeService } from './emergency-change.service.js';
+import { orderEmergencyFiles } from './emergency-fields.function.js';
+import type { EmergencyFileService } from './emergency-file.service.js';
+import { describeMisfit, isPassingFault } from './emergency-refusal.function.js';
+
+/** How many files are read at a time. */
+const batchSize = 8;
+
+/** The most the database keeps of a file that cannot be read: enough for a person to see what it is. */
+const keptTextLength = 20_000;
+
+/** Why a file that is no change waits. */
+const unreadableReason = 'it cannot be read. It is damaged, or a newer stainlex wrote it.';
+
+/**
+ * Takes the changes that were made without the admin into the database, before the page is drawn (F50, design part 1 §5.4).
+ *
+ * @remarks
+ * **Nothing is dropped, and nothing holds up the files after it.** What does not fit waits as a conflict, and is tried again by
+ * every pass, since a file that comes late can make it fit. It is reported once.
+ *
+ * It may be stopped anywhere: each file is one write. Run it under the lease of publishing.
+ */
+export class EmergencyIntakeService {
+  /** The files that waited after the last pass. A stored file never changes. */
+  private waiting: ReadonlyMap<string, IEmergencyDocument> = new Map();
+
+  /** What nobody was told yet, because no pass has got to its end since. */
+  private readonly reports: IDiagnostic[] = [];
+
+  /**
+   * @param store - holds what was taken in.
+   * @param files - reads the files.
+   * @param changes - writes one file into the database.
+   * @param clock - the only source of now.
+   */
+  constructor(
+    private readonly store: IStatusStore,
+    private readonly files: Pick<EmergencyFileService, 'readDocument'>,
+    private readonly changes: EmergencyChangeService,
+    private readonly clock: IClock,
+  ) {}
+
+  /**
+   * Takes in every file that is new, and tries those again that wait.
+   *
+   * @param pageId - the page.
+   * @param fileIds - the ids of the files in the store.
+   * @throws {PublishFailedException} when the store cannot be read.
+   * @throws {DatabaseUnusableException} when the database fails.
+   * @throws {EditedMeanwhileException} when the page kept changing. The next pass goes on where this one stopped.
+   */
+  async takeIn(pageId: string, fileIds: readonly string[]): Promise<void> {
+    const known = await this.readKnownEntries(fileIds);
+    const documents = await this.readDocuments(fileIds.filter((id) => isOpen(known.get(id))));
+    this.waiting = new Map(documents.map((document) => [document.id, document]));
+
+    for (const { file, id, text } of documents) {
+      const keptText = JSON.stringify(text.slice(0, keptTextLength));
+      if (file === null) await this.noteConflict(known.get(id), id, keptText, unreadableReason);
+    }
+    const files = documents.flatMap(({ file }) => (file === null ? [] : [file]));
+    const takenIds: string[] = [];
+    for (const file of orderEmergencyFiles(files)) {
+      if (await this.takeInFile(pageId, file, known.get(file.id))) takenIds.push(file.id);
+    }
+    if (takenIds.length > 0) this.reports.unshift(buildTakenIn(takenIds.length));
+  }
+
+  /** @returns what the team should hear of since this was last asked. */
+  drainReports(): IDiagnostic[] {
+    return this.reports.splice(0);
+  }
+
+  /** @returns whether something of a file is on the page now that was not before. */
+  private async takeInFile(
+    pageId: string,
+    file: EmergencyFile,
+    row: IKnownEntryRow | undefined,
+  ): Promise<boolean> {
+    try {
+      const reason = await this.changes.write(pageId, file);
+      if (reason !== null) this.reports.push(buildConflict(file.id, reason, true));
+      return true;
+    } catch (error) {
+      if (isPassingFault(error)) throw error;
+      await this.noteConflict(row, file.id, JSON.stringify(file), describeMisfit(error));
+      return false;
+    }
+  }
+
+  /** Notes that a file waits, and why, unless that is known. */
+  private async noteConflict(
+    row: IKnownEntryRow | undefined,
+    id: string,
+    documentJson: string,
+    reason: string,
+  ): Promise<void> {
+    if (row?.reason === reason) return;
+    await this.store.outsideWrites.write([
+      {
+        sql: `INSERT INTO emergencyEntry (id, state, reason, documentJson, seenAt) VALUES (?1, 'conflict', ?2, ?3, ?4)
+  ON CONFLICT (id) DO UPDATE SET reason = excluded.reason, documentJson = excluded.documentJson
+  WHERE emergencyEntry.state = 'conflict'`,
+        values: [id, reason, documentJson, this.clock.now().getTime()],
+      },
+    ]);
+    this.reports.push(buildConflict(id, reason, false));
+  }
+
+  /** Reads what the database knows of the files. */
+  private async readKnownEntries(
+    fileIds: readonly string[],
+  ): Promise<ReadonlyMap<string, IKnownEntryRow>> {
+    if (fileIds.length === 0) return new Map();
+    const rows = await this.store.reader.readAll<IKnownEntryRow>({
+      sql: `SELECT id, state, reason, EXISTS (SELECT 1 FROM change WHERE change.id = emergencyEntry.id) AS isWritten
+  FROM emergencyEntry WHERE id IN (SELECT value FROM json_each(?1))`,
+      values: [JSON.stringify(fileIds)],
+    });
+    return new Map(rows.map((row) => [row.id, row]));
+  }
+
+  /** Reads files, those that waited from memory. One that is gone was taken in by another process, or deleted by hand. */
+  private async readDocuments(ids: readonly string[]): Promise<IEmergencyDocument[]> {
+    const documents: Array<IEmergencyDocument | null> = [];
+    for (let start = 0; start < ids.length; start += batchSize) {
+      const batch = ids.slice(start, start + batchSize);
+      const read = batch.map(
+        async (id) => this.waiting.get(id) ?? (await this.files.readDocument(id)),
+      );
+      documents.push(...(await Promise.all(read)));
+    }
+    return documents.filter((document) => document !== null);
+  }
+}
+
+/** @returns whether a file is still to be tried: it is new, or waits and was never written. */
+function isOpen(row: IKnownEntryRow | undefined): boolean {
+  return row === undefined || (row.state === EmergencyEntryState.conflict && row.isWritten === 0);
+}
+
+/** @returns the note that changes were added. */
+function buildTakenIn(count: number): IDiagnostic {
+  const changes = count === 1 ? '1 change' : `${String(count)} changes`;
+  return buildReport(
+    'Status/EmergencyTakenIn',
+    DiagnosticSeverity.note,
+    `${changes} made without the admin ${count === 1 ? 'is' : 'are'} in the database now. Subscribers were not told.`,
+  );
+}
+
+/** @returns the report of a file that waits for a person. */
+function buildConflict(id: string, reason: string, isOnPage: boolean): IDiagnostic {
+  const place = isOnPage ? 'Its text is on the page.' : 'It is not on the page.';
+  return buildReport(
+    'Status/EmergencyConflict',
+    DiagnosticSeverity.error,
+    `The change ${id}, made without the admin, could not be added as it is, because ${reason} ${place} Open the change log in the admin and decide about it.`,
+  );
+}
+
+function buildReport(
+  code: IDiagnostic['code'],
+  severity: DiagnosticSeverity,
+  message: string,
+): IDiagnostic {
+  const location = { spec: null, config: null, surface: null };
+  return { code, severity, message, location, target: null, fix: null };
+}

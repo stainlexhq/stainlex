@@ -107,7 +107,7 @@ describe('new downtime on the public page (F50, task 1752)', () => {
     const { server, parts, clock } = screens.access;
     const target = new InMemoryPublishTarget();
     const publisher = createStatusModule(parts).createPublishPass({
-      ...{ store: server.store, target },
+      ...{ store: server.store, target, isEmergencyFile: null },
       settings: { pageId: 'page', publicUrl: 'https://status.example.com/', generator: 'test' },
     });
     await publisher.publish();

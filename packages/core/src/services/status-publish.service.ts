@@ -44,7 +44,7 @@ export class StatusPublishService {
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
     const { directory, isDryRun, isOtherStore, publicUrl, storeAddress } = request;
-    const { generator, httpRequester, pageStoreService } = this.parts;
+    const { generator, httpRequester, isEmergencyFile, pageStoreService } = this.parts;
     const notes: IDiagnostic[] = [];
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
     const source = isOtherStore ? new PublicPageSourceService(publicUrl, httpRequester) : null;
@@ -53,9 +53,10 @@ export class StatusPublishService {
       if (!isDryRun && !isOtherStore) {
         await pageStoreService.assertFirstStoreFits(store, target, storeAddress);
       }
-      return this.parts.statusModule
-        .createStorePublish()
-        .publish({ store, target, settings: { publicUrl, generator }, source, isDryRun });
+      return this.parts.statusModule.createStorePublish().publish({
+        ...{ store, target, source, isDryRun, isEmergencyFile },
+        settings: { publicUrl, generator },
+      });
     };
     const outcome = await this.withStore(request.databasePath, (store) =>
       isDryRun ? run(store) : this.runUnderLease(store, () => run(store)),
@@ -81,6 +82,7 @@ export class StatusPublishService {
         settings: { publicUrl, generator: this.parts.generator },
         source: this.openOwnStore(request),
         isDryRun: false,
+        isEmergencyFile: null,
       }),
     );
   }

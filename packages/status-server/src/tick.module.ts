@@ -26,8 +26,8 @@ export function createTickLoop(
   health: AdminHealthService,
   { clock, random, statusModule }: IStatusServerModuleParts,
 ): TickLoopService {
-  const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure, store, target } =
-    options;
+  const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure } = options;
+  const { isEmergencyFile, store, target } = options;
   const time = new TimePartService({
     ...{ reader: store.reader, alerts, reportFailure },
     clockServices: statusModule.createClockServices(store, options.catchUpGate),
@@ -36,9 +36,12 @@ export function createTickLoop(
   const publishing = new PublishingPartService(
     store,
     (pageId) =>
-      statusModule.createPublishPass({ store, target, settings: { pageId, publicUrl, generator } }),
-    clock,
-    random,
+      statusModule.createPublishPass({
+        ...{ store, target, isEmergencyFile },
+        settings: { pageId, publicUrl, generator },
+      }),
+    { clock, random },
+    { alerts, conflicts: statusModule.createContentServices(store).emergencyConflicts },
   );
   const feeds = new FeedPartService({
     reader: store.reader,

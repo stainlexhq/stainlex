@@ -4,11 +4,11 @@ import {
   createStatusModule,
   type IStatusTeamAlertsConfig,
   type IWatchingCheck,
-  NothingToTakeInService,
   type SignalState,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { type IRecordedFeed, recordingStartMs } from '@stainlex/status/test-support/recorded-feeds';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 
 import { FeedPartService } from '../services/feed-part.service.js';
 import { FeedReaderService } from '../services/feed-reader.service.js';
@@ -101,7 +101,7 @@ export class FeedWorld {
       troubles: new FeedTroubleService(clock),
       alerts,
     });
-    const gate = new NothingToTakeInService();
+    const gate = new SettableGate();
     const clockPart = new TimePartService({
       ...{ reader: store.reader, alerts, adminUrl: null, reportFailure },
       clockServices: createStatusModule(this.screens.access.parts).createClockServices(store, gate),

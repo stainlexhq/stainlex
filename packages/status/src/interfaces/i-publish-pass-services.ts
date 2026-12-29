@@ -1,3 +1,4 @@
+import type { EmergencyIntakeService } from '../services/emergency-intake.service.js';
 import type { OldFileService } from '../services/old-file.service.js';
 import type { PublicationNoteService } from '../services/publication-note.service.js';
 import type { PublishContentionService } from '../services/publish-contention.service.js';
@@ -26,8 +27,13 @@ export interface IPublishPassServices {
   readonly writes: PublishWriteService;
   /** Reads `publish.json`. */
   readonly manifests: PublishManifestService;
-  /** Notes in the database that a pass began and ended. */
-  readonly notes: Pick<PublicationNoteService, 'readNote' | 'noteStart' | 'noteEnd'>;
+  /** Notes in the database that a pass began and ended, and how the database stands to the page. */
+  readonly notes: Pick<
+    PublicationNoteService,
+    'assertNotBehind' | 'readNote' | 'noteTakenIn' | 'noteStart' | 'noteEnd'
+  >;
+  /** Takes in what was written without the admin. */
+  readonly intakes: Pick<EmergencyIntakeService, 'takeIn' | 'drainReports'>;
   /** Starts again when somebody else was first. */
   readonly contention: PublishContentionService;
   /** Looks after the files of what has left the model. */

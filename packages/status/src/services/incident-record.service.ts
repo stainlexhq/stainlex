@@ -167,7 +167,7 @@ export class IncidentRecordService {
     return [
       toIncidentUpsert(pageId, kind, changed),
       ...toComponentStatements(changed),
-      ...toUpdateUpserts(changed, present),
+      ...toUpdateStatements(changed, present),
       ...(await this.history.planClaims(reader, changed.id, componentIds, claims)),
       ...this.statuses.toSpanStatements(pageId, atMs),
     ];
@@ -203,12 +203,41 @@ function toComponentStatements({ id, components }: IIncident): IStatusStatement[
   ];
 }
 
-/** @returns a statement for each update that is new or not as it was. */
-function toUpdateUpserts(incident: IIncident, present: IIncident | null): IStatusStatement[] {
-  const presentTexts = new Set(present?.updates.map((update) => JSON.stringify(update)));
-  return incident.updates
-    .filter((update) => !presentTexts.has(JSON.stringify(update)))
-    .map((update) => toUpdateUpsert(incident.id, update));
+/**
+ * Writes each update that is new or not as it was, and deletes one that is not in the timeline any more: a change made
+ * without the admin that a late one has made impossible.
+ *
+ * @remarks
+ * Updates of one moment are read in the order in which they were written. So one that now comes after a new one of the same
+ * moment is written anew.
+ */
+function toUpdateStatements(incident: IIncident, present: IIncident | null): IStatusStatement[] {
+  const { id, updates } = incident;
+  const presentTexts = new Map(
+    present?.updates.map((update) => [update.id, JSON.stringify(update)]),
+  );
+  const isOvertaken = (update: IIncidentUpdate, place: number): boolean =>
+    presentTexts.has(update.id) &&
+    updates
+      .slice(0, place)
+      .some((other) => other.displayAt === update.displayAt && !presentTexts.has(other.id));
+  const overtakenIds = updates.filter(isOvertaken).map((update) => update.id);
+  const keptIds = new Set(updates.map((update) => update.id));
+  const goneIds = [...presentTexts.keys()].filter((presentId) => !keptIds.has(presentId));
+  const deletedIds = [...goneIds, ...overtakenIds];
+  const deletion = {
+    sql: 'DELETE FROM incidentUpdate WHERE id IN (SELECT value FROM json_each(?1))',
+    values: [JSON.stringify(deletedIds)],
+  };
+  return [
+    ...(deletedIds.length === 0 ? [] : [deletion]),
+    ...updates
+      .filter((update) => {
+        const isAsItWas = presentTexts.get(update.id) === JSON.stringify(update);
+        return !isAsItWas || overtakenIds.includes(update.id);
+      })
+      .map((update) => toUpdateUpsert(id, update)),
+  ];
 }
 
 /** @returns the statement that writes one update. Whether people were told of it stays. */
@@ -217,7 +246,7 @@ function toUpdateUpsert(incidentId: string, update: IIncidentUpdate): IStatusSta
     sql: `INSERT INTO incidentUpdate (id, incidentId, state, body, displayAt, createdAt, editedAt, isPublic, componentsJson,
     isTellingWanted)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-  ON CONFLICT (id) DO UPDATE SET body = excluded.body, displayAt = excluded.displayAt, editedAt = excluded.editedAt,
+  ON CONFLICT (id) DO UPDATE SET state = excluded.state, body = excluded.body, displayAt = excluded.displayAt, editedAt = excluded.editedAt,
     componentsJson = excluded.componentsJson, isTellingWanted = excluded.isTellingWanted`,
     values: [
       ...[update.id, incidentId, update.state, update.body, update.displayAt, update.createdAt],

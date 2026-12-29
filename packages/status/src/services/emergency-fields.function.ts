@@ -28,6 +28,12 @@ const downtimeActions: readonly EmergencyAction[] = [
   EmergencyAction.changeDowntime,
 ];
 
+/**
+ * What every file says of telling people: nothing. Hours may have passed when the admin takes it in, so nobody is ever told
+ * by itself (F50, design part 1 §5.4).
+ */
+const tellsNobody = { isTellingWanted: false };
+
 /** An opening with both of its ids. */
 type WithIds<TOpening extends IIncidentOpening | IDowntimeOpening> = TOpening &
   Required<Pick<TOpening, 'id' | 'updateId'>>;
@@ -67,6 +73,7 @@ export function toIncidentOpening(
     ...{ id: head.incidentId ?? '', updateId: head.id, name, state, message, components },
     displayAt: readFileTime(head),
     startedAt: startedAt === undefined ? undefined : Date.parse(startedAt),
+    ...tellsNobody,
   };
 }
 
@@ -87,6 +94,7 @@ export function toDowntimeOpening(
     ...{ id: head.incidentId ?? '', updateId: head.id, name, message, componentIds },
     ...{ scheduledFor: startMs, scheduledUntil: Date.parse(scheduledUntil), displayAt: atMs },
     state: startMs <= atMs ? IncidentState.inProgress : IncidentState.scheduled,
+    ...tellsNobody,
   };
 }
 
@@ -104,6 +112,7 @@ export function toEmergencyUpdate(file: EmergencyFile): EmergencyUpdateFields {
     state: action === EmergencyAction.addUpdate ? fields.state : statesByAction.get(action),
     message: 'message' in fields ? fields.message : undefined,
     components: isUpdate ? fields.components : undefined,
+    ...tellsNobody,
   };
 }
 

@@ -1,5 +1,5 @@
-import type { IHttpRequester } from '@stainlex/monitor';
-import type { IPublishTarget, IStatusModule } from '@stainlex/status';
+import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
+import type { EmergencyFile, IPublishTarget, IStatusModule } from '@stainlex/status';
 import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
@@ -27,6 +27,8 @@ export interface IStatusServeParts {
   openHistoryStore: (address: string, directory: string) => Pick<IPublishTarget, 'list' | 'read'>;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
+  /** The compiled `emergencyFileSchema`, for the changes made without the admin. */
+  isEmergencyFile: IDocumentValidator<EmergencyFile>;
   /** The only source of now. */
   clock: IClock;
   /** The version of stainlex, for `publish.json`. */

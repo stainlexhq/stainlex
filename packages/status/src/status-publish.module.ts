@@ -7,6 +7,7 @@ import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusPageServices } from './interfaces/i-status-page-services.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
 import type { IStatusReader } from './ports/status-reader.port.js';
+import { createEmergencyIntake } from './status-intake.module.js';
 import { CarriedFileService } from './services/carried-file.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OldFileService } from './services/old-file.service.js';
@@ -58,10 +59,11 @@ export function createPublishPass(
  * @returns the services.
  */
 export function createPublishPassServices(
-  { carriedFiles = {}, isNoted = true, settings, store, target }: IPublishPassParts,
+  pass: IPublishPassParts,
   documentSource: ISiteDocumentSource,
   { clock, random }: IStatusModuleParts,
 ): IPublishPassServices {
+  const { carriedFiles = {}, isNoted = true, settings, store, target } = pass;
   const { outsideWrites, reader } = store;
   const rows = new SiteRowsService(reader);
   const mapper = new SiteModelMapperService();
@@ -71,6 +73,7 @@ export function createPublishPassServices(
     writes: new PublishWriteService(target),
     manifests: new PublishManifestService(target, clock),
     notes: isNoted ? notes : withoutWriting(notes),
+    intakes: createEmergencyIntake(pass, { clock, random }),
   };
   const plans = new PublishPlanService(documentSource, settings.generator);
   const numbers = new PublishNumberService(target, clock);
@@ -128,7 +131,9 @@ export function createPagePreview(
 /** @returns notes that are read and never written. */
 function withoutWriting(notes: PublicationNoteService): IPublishPassServices['notes'] {
   return {
+    assertNotBehind: (pageId, manifest) => notes.assertNotBehind(pageId, manifest),
     readNote: (pageId) => notes.readNote(pageId),
+    noteTakenIn: () => Promise.resolve(),
     noteStart: () => Promise.resolve(),
     noteEnd: () => Promise.resolve(),
   };

@@ -8,6 +8,8 @@ export const clockTimes = {
   missedAfterMs: 15 * 60_000,
   /** For how long the team can still hear of a step that was missed, when no channel took the message at first. */
   missedToldWithinMs: 24 * hourMs,
+  /** For how long the clock may go by the last good read of `emergency/`. After that, somebody may have changed the page. */
+  caughtUpForMs: 5 * 60_000,
   /** After how many hours the team is reminded of an open incident. After the last one, every so many hours again. */
   reminderHours: [3, 6, 12, 24],
 } as const;

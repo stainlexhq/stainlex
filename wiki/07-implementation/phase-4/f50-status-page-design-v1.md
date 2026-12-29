@@ -238,7 +238,8 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
    1**.
 6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, with every older
    `site/<hash>.json`, since those still hold it; after any other change old models and old assets after a day; and
-   emergency files that are taken in. A model that was never committed goes too, once no other writer is at work.
+   emergency files that are taken in. A model that was never committed goes too, but only when it is more than a day old,
+   so that a slow laptop never loses its own.
 7. **Confirm:** write `live.json`, with the serial number and the time.
 
 - **Current files** are the front page, open and planned events and those that ended in this pass, the latest `history`,

@@ -1,6 +1,7 @@
 import {
   ChangeTargetKind,
   type ComponentStatus,
+  ConflictDecision,
   type IChangeRecord,
   IncidentState,
   pageWords,
@@ -202,6 +203,10 @@ function describeAccount(change: IChangeRecord): IChangeDeed {
     : (accountDeeds.get(change.action) ?? words.savedAsItWas);
 }
 
+function describeSettledConflict({ action }: IChangeRecord): IChangeDeed {
+  return action === String(ConflictDecision.discard) ? words.discarded : words.settledByHand;
+}
+
 /** What puts the changes of each kind of thing into words. */
 const describers: Record<
   ChangeTargetKind,
@@ -213,6 +218,7 @@ const describers: Record<
   [ChangeTargetKind.page]: describePage,
   [ChangeTargetKind.member]: describeAccount,
   [ChangeTargetKind.apiToken]: describeAccount,
+  [ChangeTargetKind.emergencyFile]: describeSettledConflict,
 };
 
 /**

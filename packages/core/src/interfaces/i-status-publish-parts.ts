@@ -1,5 +1,5 @@
-import type { IHttpRequester } from '@stainlex/monitor';
-import type { IStatusModule } from '@stainlex/status';
+import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
+import type { EmergencyFile, IStatusModule } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -19,6 +19,8 @@ export interface IStatusPublishParts {
   pageStoreService: PageStoreService;
   /** Reads the page from where readers open it. */
   httpRequester: IHttpRequester;
+  /** The compiled `emergencyFileSchema`, for the changes made without the admin. */
+  isEmergencyFile: IDocumentValidator<EmergencyFile>;
   /** The only source of now. */
   clock: IClock;
   /** The version of stainlex, for `publish.json`. */

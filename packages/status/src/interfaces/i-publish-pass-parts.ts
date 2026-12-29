@@ -1,4 +1,7 @@
+import type { IDocumentValidator } from '@stainlex/monitor';
+
 import type { IPublishTarget } from '../ports/publish-target.port.js';
+import type { EmergencyFile } from './i-emergency-file.js';
 import type { IPublishManifest } from './i-publish-manifest.js';
 import type { IPublishSettings } from './i-publish-settings.js';
 import type { IStatusStore } from './i-status-store.js';
@@ -11,6 +14,11 @@ export interface IPublishPassParts {
   target: IPublishTarget;
   /** Which page, and where it is read. */
   settings: IPublishSettings;
+  /**
+   * The compiled `emergencyFileSchema`, with which changes made without the admin are taken into the database; `null` for a
+   * pass that must not write there, a preview or a dry run.
+   */
+  isEmergencyFile: IDocumentValidator<EmergencyFile> | null;
   /**
    * Whether the database notes what the pass publishes; it does when left out. Not for another store than the page's own: the
    * notes say what is public there.

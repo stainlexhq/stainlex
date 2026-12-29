@@ -4,6 +4,7 @@ import type { IHomeScreenParts } from './interfaces/i-home-screen-parts.js';
 import type { Route } from './interfaces/i-route.js';
 import { ChangeLogScreenService } from './services/change-log-screen.service.js';
 import { ChangeThingsService } from './services/change-things.service.js';
+import { ConflictScreenService } from './services/conflict-screen.service.js';
 import { HomeChecklistService } from './services/home-checklist.service.js';
 import { HomeContextService } from './services/home-context.service.js';
 import { HomeScreenService } from './services/home-screen.service.js';
@@ -29,6 +30,8 @@ export function createHomeRoutes(parts: IHomeScreenParts): readonly Route[] {
     waiting: new HomeWaitingService(content, drafts),
     context: new HomeContextService(reader, new HomeChecklistService(parts), pageTime),
   });
-  const log = new ChangeLogScreenService(parts, new ChangeThingsService(parts), pageTime);
-  return [...home.buildRoutes(), ...log.buildRoutes()];
+  const conflicts = new ConflictScreenService(parts);
+  const things = new ChangeThingsService(parts);
+  const log = new ChangeLogScreenService(parts, things, pageTime, conflicts);
+  return [...home.buildRoutes(), ...log.buildRoutes(), ...conflicts.buildRoutes()];
 }

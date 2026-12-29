@@ -1,4 +1,5 @@
 import {
+  type ChangeTargetKind,
   type ComponentStatus,
   type IChangeRecord,
   type IChangeText,
@@ -34,6 +35,15 @@ const formatters: Record<ChangeTextFormat, (text: string, view: IChangeLogView) 
       .split(' ')
       .map((id) => things.get(id)?.name ?? words.gone)
       .join(', '),
+  [ChangeTextFormat.claims]: (text, { things }) =>
+    text
+      .split(' ')
+      .map((claim) => {
+        const [id = '', status] = claim.split('=');
+        const { label } = pageWords.statuses[status as ComponentStatus];
+        return `${things.get(id)?.name ?? words.gone}: ${label}`;
+      })
+      .join(', '),
   [ChangeTextFormat.image]: () => words.anImage,
   [ChangeTextFormat.theme]: (text) => settingsWords.fields.themes[text as PageTheme],
 };
@@ -59,8 +69,27 @@ function listOldTexts(change: IChangeRecord): readonly IChangeText[] {
  * @returns the block; nothing for a change that replaced nothing. Only the fields of `changeLogFields` are in it.
  */
 export function renderOldText(change: IChangeRecord, view: IChangeLogView): SafeHtml | string {
-  const fields = changeLogFields[change.target.kind];
-  const lines = listOldTexts(change).flatMap(({ name, text }) => {
+  const title = change.action === 'delete' ? words.whatWasDeleted : words.before;
+  return renderTexts(title, change.target.kind, listOldTexts(change), view);
+}
+
+/**
+ * Draws some texts of a change, folded away.
+ *
+ * @param title - what they are.
+ * @param kind - what the change is about.
+ * @param texts - the texts.
+ * @param view - who looks, and what the ids are called.
+ * @returns the block; nothing when there is none that people may read.
+ */
+export function renderTexts(
+  title: string,
+  kind: ChangeTargetKind,
+  texts: readonly IChangeText[],
+  view: IChangeLogView,
+): SafeHtml | string {
+  const fields = changeLogFields[kind];
+  const lines = texts.flatMap(({ name, text }) => {
     const field = fields.get(name);
     if (field === undefined) {
       return [];
@@ -69,7 +98,6 @@ export function renderOldText(change: IChangeRecord, view: IChangeLogView): Safe
     return safeHtml`<div><dt>${field.label}</dt><dd>${value}</dd></div>
 `;
   });
-  const title = change.action === 'delete' ? words.whatWasDeleted : words.before;
   return lines.length === 0
     ? ''
     : safeHtml`<details class="old-text"><summary>${renderIcon('chevron')}${title}</summary><dl class="preview">

@@ -3,10 +3,8 @@ import { EmergencyAction } from '../enums/emergency-action.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
 import type { PublicEventState } from '../enums/public-event-state.enum.js';
-import { PublishResult } from '../enums/publish-result.enum.js';
 import { PublishStage } from '../enums/publish-stage.enum.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
-import type { IListedFile } from '../interfaces/i-listed-file.js';
 import type { IPublishDocument } from '../interfaces/i-publish-document.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishNote } from '../interfaces/i-publish-note.js';
@@ -110,9 +108,6 @@ function readKnownRows<TRow>(
  * Besides the calls to the public store, one write of a note and the beginning of the read of the page are steps.
  */
 export class SteppedPublisher extends SteppedWriter {
-  /** The files in `emergency/` when it last listed the store. */
-  private storedFileIds: string[] = [];
-
   /**
    * @param store - the public store.
    * @param belief - what it reads its page from.
@@ -126,7 +121,7 @@ export class SteppedPublisher extends SteppedWriter {
     super(store);
   }
 
-  /** Runs a pass, and deletes the files whose changes it has published. */
+  /** Runs a pass. */
   protected async run(): Promise<IPublishOutcome> {
     const parts = { clock: this.clock, random: new CountingRandom() };
     const settings = {
@@ -137,43 +132,42 @@ export class SteppedPublisher extends SteppedWriter {
     const store = createStatusStore(this.createDatabase(), parts);
     const target = this.createTarget();
     const services = createPublishPassServices(
-      { store, target, settings },
+      { store, target, settings, isEmergencyFile: null },
       smallDocumentSource,
       parts,
     );
     const stepped = {
       ...services,
-      contents: this.createContents(services.contents, target),
+      contents: this.createContents(services.contents),
+      intakes: this.createIntake(target),
       notes: this.createNotes(),
     };
     const starts = new PublishStartService(stepped, this.clock);
     const pass = new PublishPassService({ ...stepped, starts }, this.clock, settings);
-    const outcome = await pass.publish();
-    if (outcome.result !== PublishResult.overtaken) {
-      for (const id of this.storedFileIds) await target.delete(`emergency/${id}.json`);
-    }
-    return outcome;
+    return pass.publish();
   }
 
-  protected override noteListing(files: readonly IListedFile[]): void {
-    this.storedFileIds = files.flatMap(({ key }) => /^emergency\/(.*)\.json$/.exec(key)?.[1] ?? []);
+  /** Takes in the changes made without the admin one by one, without a database: the contract of the intake has real ones. */
+  private createIntake(target: IPublishTarget): IPublishPassServices['intakes'] {
+    const { taken } = this.belief;
+    return {
+      takeIn: async (_, fileIds): Promise<void> => {
+        for (const id of fileIds.filter((storedId) => !taken.has(storedId))) {
+          const file = await target.read(`emergency/${id}.json`);
+          if (file !== null) taken.set(id, JSON.parse(file.text) as EmergencyFile);
+        }
+      },
+      drainReports: () => [],
+    };
   }
 
-  /**
-   * Lets the page be read in one step, as its rows are all of one revision. Before that it takes in the changes made without
-   * the admin, one by one, which step 2 of the pass will do (F50, task 1742).
-   */
+  /** Lets the page be read in one step, as its rows are all of one revision. */
   private createContents(
     contents: IPublishPassServices['contents'],
-    target: IPublishTarget,
   ): IPublishPassServices['contents'] {
     const { taken } = this.belief;
     return {
       readContent: async (pageId, nowMs): Promise<ISiteContent> => {
-        for (const id of this.storedFileIds.filter((storedId) => !taken.has(storedId))) {
-          const file = await target.read(`emergency/${id}.json`);
-          if (file !== null) taken.set(id, JSON.parse(file.text) as EmergencyFile);
-        }
         const content = await this.take(
           'read the page',
           () => {
@@ -201,6 +195,8 @@ export class SteppedPublisher extends SteppedWriter {
         () => '',
       );
     return {
+      assertNotBehind: () => Promise.resolve(),
+      noteTakenIn: () => Promise.resolve(),
       readNote: (): Promise<IPublishNote> => {
         this.historyKey = toTextKey(`${this.historyKey} ${JSON.stringify(belief.note)}`);
         return Promise.resolve(belief.note);

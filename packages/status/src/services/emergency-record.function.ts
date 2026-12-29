@@ -112,8 +112,9 @@ export function assertClaimsKnown(
  * @throws {ChangeRefusedException} when there is no text, or it would come before the first update.
  */
 export function joinText(record: EventRecord, fields: EmergencyUpdateFields): EventRecord {
-  const { displayAt, message, updateId } = fields;
-  const { update } = describeNextUpdate(record, { displayAt, message, updateId }, displayAt);
+  const { displayAt, isTellingWanted, message, updateId } = fields;
+  const said = { displayAt, isTellingWanted, message, updateId };
+  const { update } = describeNextUpdate(record, said, displayAt);
   return insertUpdate(record, update);
 }
 

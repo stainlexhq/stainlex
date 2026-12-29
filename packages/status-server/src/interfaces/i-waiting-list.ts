@@ -4,6 +4,6 @@ import type { SafeHtml } from '../services/safe-html.function.js';
 export interface IWaitingList {
   /** The panels, ready to show. */
   panels: SafeHtml;
-  /** Whether a draft waits: then something may be wrong, although no incident is open. */
-  hasDraft: boolean;
+  /** Whether something may be wrong although no incident is open: a draft waits, or a change that did not fit. */
+  isDoubtful: boolean;
 }

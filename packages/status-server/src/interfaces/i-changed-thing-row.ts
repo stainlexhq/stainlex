@@ -5,7 +5,7 @@ export interface IChangedThingRow {
   /** What it is called. */
   readonly name: string;
   /** Which table it is from. */
-  readonly kind: 'incident' | 'maintenance' | 'componentGroup' | 'apiToken';
+  readonly kind: 'incident' | 'maintenance' | 'componentGroup' | 'apiToken' | 'emergencyFile';
   /** When its draft was published; `null` for what readers saw from the start, or never. */
   readonly draftPublishedAt: number | null;
 }

@@ -13,6 +13,7 @@ import {
 } from '../constants/change-log-filters.constant.js';
 import { changeLogWords as words } from '../constants/change-log-words.constant.js';
 import { changeWords } from '../constants/change-words.constant.js';
+import { conflictWords } from '../constants/conflict-words.constant.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -22,9 +23,11 @@ import type { IChangeLogView } from '../interfaces/i-change-log-view.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
+import { renderMessage } from './admin-message.function.js';
 import { describeDeed } from './change-deed.function.js';
 import { renderOldText } from './change-old-text.function.js';
 import type { ChangeThingsService } from './change-things.service.js';
+import type { ConflictScreenService } from './conflict-screen.service.js';
 import { renderPanel } from './incident-facts.function.js';
 import {
   describeZoneInSentence,
@@ -35,17 +38,26 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const path = '/log';
 
+/** Said once a person has decided about a change that did not fit. */
+const settledMessage = {
+  tone: 'done',
+  title: conflictWords.settledTitle,
+  text: conflictWords.settledText,
+} as const;
+
 /** The change log (F50, design appendix §D, screen 9): who did what, when and to what, the newest first. */
 export class ChangeLogScreenService {
   /**
    * @param parts - what the screen reads.
    * @param things - knows what the ids in the log are called.
    * @param pageTime - writes days and times.
+   * @param conflicts - draws the changes that wait for a person.
    */
   constructor(
     private readonly parts: Pick<IHomeScreenParts, 'pages' | 'content' | 'forms' | 'clock'>,
     private readonly things: ChangeThingsService,
     private readonly pageTime: PageTimeService,
+    private readonly conflicts: Pick<ConflictScreenService, 'renderConflicts'>,
   ) {}
 
   /** @returns the line for the route table. */
@@ -82,6 +94,8 @@ export class ChangeLogScreenService {
       nowMs: clock.now().getTime(),
       things: await this.things.readThings(page.id, changes, member),
     };
+    const isOlder = after !== undefined;
+    const isSettled = searchParams.get('done') === 'settled';
     const older = found.length > changes.length ? changes.at(-1) : undefined;
     return pages.toResponse(page, {
       title: words.title,
@@ -89,10 +103,11 @@ export class ChangeLogScreenService {
       member,
       note: safeHtml`<p class="muted">${downtimeWords.list.zone(describeZoneInSentence(view.zone))}</p>`,
       actions: null,
-      content: safeHtml`${renderZoneMarker()}<div class="stack">
+      content: safeHtml`${renderZoneMarker()}${isSettled ? renderMessage(settledMessage) : ''}<div class="stack">
+${isOlder ? '' : await this.conflicts.renderConflicts(view, page)}
 ${this.renderFilter(filter)}
-${changes.length === 0 ? renderEmpty(after !== undefined) : this.renderDays(view, changes)}
-${renderPaging(filter, older, after !== undefined)}
+${changes.length === 0 ? renderEmpty(isOlder) : this.renderDays(view, changes)}
+${renderPaging(filter, older, isOlder)}
 </div>`,
     });
   }

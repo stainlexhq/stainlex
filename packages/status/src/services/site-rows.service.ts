@@ -212,12 +212,13 @@ export class SiteRowsService {
 
   /**
    * Reads which emergency files are in the page's content. A file in conflict is only when its text joined an event: that
-   * change has the file's id. Any other waits for a person, and no reader sees it.
+   * update has the file's id. Any other waits for a person, and no reader sees it.
    */
   private async readHeldEmergencyIds(): Promise<string[]> {
     const rows = await this.reader.readAll<IEmergencyIdRow>({
       sql: `SELECT id FROM emergencyEntry
-  WHERE state IN ('takenIn', 'decided') OR EXISTS (SELECT 1 FROM change WHERE change.id = emergencyEntry.id)
+  WHERE state IN ('takenIn', 'decided') OR EXISTS (
+    SELECT 1 FROM incidentUpdate WHERE incidentUpdate.id = emergencyEntry.id)
   ORDER BY id`,
       values: [],
     });

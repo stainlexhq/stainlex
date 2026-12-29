@@ -152,6 +152,8 @@ function defineUnlistedTest(openNew: OpenRig): void {
     expect(await rig.target.read(`incidents/${deletedId}`)).not.toBeNull();
 
     await deleteIncident(rig, deletedId);
+    // Its model could be that of a laptop that is only slow, so it goes after a day.
+    await waitSinceNewestFile(rig, dayMs + minuteMs);
     await buildPass(rig).publish();
     expect(await listFilesWithDeleted(rig.target)).toEqual([]);
   });

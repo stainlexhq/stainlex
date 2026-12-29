@@ -31,6 +31,9 @@ interface IPageIdRow {
  * @remarks
  * It is the pass of the server with another store, so a page looks the same whoever publishes it. Only a pass to the page's
  * own store is noted in the database: the notes say what is public there, and the server trusts them.
+ *
+ * **Changes made without the admin are taken in wherever the page goes** (F50, design part 1 §5.4), or it would lose them: those
+ * in the store it goes to, and those the public page holds. A preview and a dry run write nothing, so they leave them out.
  */
 export class StorePublishService {
   /**
@@ -70,16 +73,19 @@ export class StorePublishService {
 
   /** Copies what the database cannot draw, when the page moves, and runs the pass. */
   private async publishTo(
-    { isDryRun, settings, source, store }: IStorePublishRequest,
+    { settings, source, store, ...request }: IStorePublishRequest,
     pageId: string,
     target: IPublishTarget,
   ): Promise<Omit<IStorePublishOutcome, 'plannedChanges'>> {
-    const parts = { store, target, settings: { ...settings, pageId } };
+    const isEmergencyFile = request.isDryRun ? null : request.isEmergencyFile;
+    const parts = { store, target, isEmergencyFile, settings: { ...settings, pageId } };
     if (source === null) {
-      const outcome = await this.createPass({ ...parts, isNoted: !isDryRun }).publish();
+      const outcome = await this.createPass({ ...parts, isNoted: !request.isDryRun }).publish();
       return { ...outcome, copiedCount: 0, missingKeys: [] };
     }
-    const copy = await this.copies.copyMissing({ pageId, reader: store.reader, source, target });
+    const isTakingIn = isEmergencyFile !== null;
+    const { reader } = store;
+    const copy = await this.copies.copyMissing({ pageId, reader, source, target, isTakingIn });
     const { carriedFiles, copiedCount, isListRead } = copy;
     const outcome = await this.createPass({ ...parts, isNoted: false, carriedFiles }).publish();
     const missingKeys = await this.listMissingKeys(copy, target);

@@ -1,6 +1,7 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import type { IStatusModule } from '@stainlex/status';
+import { type EmergencyFile, emergencyFileSchema, type IStatusModule } from '@stainlex/status';
 import { createStatusRunnersModule } from '@stainlex/status-runners';
+import { Ajv } from 'ajv';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
@@ -28,5 +29,6 @@ export function createStatusPublishService(
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,
+    isEmergencyFile: new Ajv().compile<EmergencyFile>(emergencyFileSchema),
   });
 }

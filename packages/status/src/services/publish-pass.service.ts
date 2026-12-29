@@ -12,6 +12,12 @@ import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
 
+/** What a published model says of the changes made without the admin. */
+interface ILiveModel extends Pick<ISiteModel, 'emergencyIds'> {
+  /** The hash that names it. */
+  site: string;
+}
+
 /**
  * Publishes the page once (F50, design part 1 §5.1): right after a change, and once a minute.
  *
@@ -31,6 +37,12 @@ import { findForeignFiles, isStoreRight } from './store-standing.function.js';
  */
 export class PublishPassService {
   /**
+   * The model this process saw live last, with the changes made without the admin that it holds. Their files are deleted, and
+   * that alone makes no other page: their ids leave the model with the next change.
+   */
+  private live: ILiveModel | null = null;
+
+  /**
    * @param services - do the steps.
    * @param clock - the only source of now.
    * @param settings - which page, and where it is read.
@@ -47,9 +59,12 @@ export class PublishPassService {
    * @returns how it ended, and what the team should hear of.
    * @throws {PublishFailedException} when the store failed. Readers keep the last good page.
    * @throws {ModelTooNewException} when a newer stainlex published the page. Nothing was written.
+   * @throws {DatabaseBehindException} when the database is older than the page. Nothing was written.
    */
-  publish(): Promise<IPublishOutcome> {
-    return this.services.contention.runRounds((ownSerials) => this.publishRound(ownSerials));
+  async publish(): Promise<IPublishOutcome> {
+    const { contention, intakes } = this.services;
+    const outcome = await contention.runRounds((ownSerials) => this.publishRound(ownSerials));
+    return { ...outcome, diagnostics: [...intakes.drainReports(), ...outcome.diagnostics] };
   }
 
   /** Publishes the page if it has changed, or if the store is not as it should be. */
@@ -57,27 +72,36 @@ export class PublishPassService {
     const { oldFiles, plans, starts } = this.services;
     const start = await starts.readStart(this.settings.pageId, ownSerials);
     const { manifest } = start.state;
-    const model = this.mapModel(start, manifest ?? { serial: 0, changedAtMs: 0 });
+    const model = this.mapModel(
+      start,
+      manifest ?? { serial: 0, changedAtMs: 0 },
+      this.listPublishedFileIds(start),
+    );
     const old = await oldFiles.resolveOldFiles(start, model);
     const isLeft =
       manifest !== null &&
+      // After a restore the page says once more which revision it is from.
+      manifest.adminRevision <= start.content.rows.page.revision &&
       isStoreRight(start, manifest, ownSerials) &&
       !old.isChanged &&
       (await plans.isPublished(model, manifest));
-    return isLeft ? this.confirm(start, manifest, ownSerials) : this.write(start, old, ownSerials);
+    return isLeft
+      ? this.confirm(start, manifest, model, ownSerials)
+      : this.write(start, old, ownSerials);
   }
 
   /** Tells the open pages that what they show is still so. */
   private async confirm(
     start: IPublishStart,
     manifest: IPublishManifest,
+    model: ISiteModel,
     ownSerials: ReadonlySet<number>,
   ): Promise<IPublishRoundOutcome> {
     const { revision } = start.content.rows.page;
     if (revision !== start.note.publishedRevision) {
       await this.services.notes.noteEnd(this.settings.pageId, revision);
     }
-    await this.finish(start, manifest, ownSerials);
+    await this.finish(start, manifest, model, ownSerials);
     const { serial } = manifest;
     return { result: PublishResult.unchanged, serial, isSettled: true, diagnostics: [] };
   }
@@ -90,11 +114,16 @@ export class PublishPassService {
   ): Promise<IPublishRoundOutcome> {
     const { editions, writes } = this.services;
     const { isCurrent, serial } = await editions.claimNumber(start, ownSerials);
-    const manifest = isCurrent ? await this.commit(start, old, serial) : null;
+    const model = this.mapModel(
+      start,
+      { serial, changedAtMs: this.resolveChangedAt(start) },
+      start.listing.emergencyFileIds,
+    );
+    const manifest = isCurrent ? await this.commit(start, old, model) : null;
     if (manifest === null) {
       return { result: PublishResult.overtaken, serial, isSettled: false, diagnostics: [] };
     }
-    await this.finish(start, manifest, ownSerials);
+    await this.finish(start, manifest, model, ownSerials);
     const heldIds = new Set(start.listing.emergencyFileIds);
     const isSettled = (await writes.listEmergencyFileIds()).every((id) => heldIds.has(id));
     const diagnostics = findForeignFiles(start);
@@ -105,14 +134,13 @@ export class PublishPassService {
   private async commit(
     start: IPublishStart,
     old: IOldFiles,
-    serial: number,
+    model: ISiteModel,
   ): Promise<IPublishManifest | null> {
     const { editions, notes, plans } = this.services;
     const { generator, pageId } = this.settings;
     const { revision } = start.content.rows.page;
-    const model = this.mapModel(start, { serial, changedAtMs: this.resolveChangedAt(start) });
     const plan = await plans.drawPlan(model, old);
-    await notes.noteStart(pageId, serial);
+    await notes.noteStart(pageId, model.serial);
     const maker = { writer: 'admin', generator, adminRevision: revision } as const;
     const manifest = await editions.writeEdition(start, plan, { ...maker, model });
     if (manifest !== null) await notes.noteEnd(pageId, revision);
@@ -123,20 +151,30 @@ export class PublishPassService {
   private async finish(
     start: IPublishStart,
     manifest: IPublishManifest,
+    { emergencyIds }: ISiteModel,
     ownSerials: ReadonlySet<number>,
   ): Promise<void> {
+    this.live = { site: manifest.site, emergencyIds };
     await this.services.deletes.deleteUnpublished(manifest, start);
     await this.services.editions.announceEdition(manifest.serial, 'admin', start, ownSerials);
+    await this.services.deletes.deleteHeldFiles(emergencyIds, start.listing);
+  }
+
+  /** @returns the ids of the files that are in the store, or were until this process deleted them. */
+  private listPublishedFileIds({ listing, state }: IPublishStart): readonly string[] {
+    const isKnownModel = this.live?.site === state.manifest?.site;
+    const heldIds = isKnownModel ? (this.live?.emergencyIds ?? []) : [];
+    return [...listing.emergencyFileIds, ...heldIds];
   }
 
   /** Makes the public model of the page as it is now for one edition of it. */
   private mapModel(
-    { content, listing }: IPublishStart,
+    { content }: IPublishStart,
     { changedAtMs, serial }: Pick<ISiteEdition, 'changedAtMs' | 'serial'>,
+    emergencyFileIds: readonly string[],
   ): ISiteModel {
     const { days, figures, rows } = content;
     const { publicUrl } = this.settings;
-    const { emergencyFileIds } = listing;
     const edition = { serial, changedAtMs, publicUrl, emergencyFileIds };
     return this.services.mapper.mapSiteModel({ rows, days, figures, edition });
   }

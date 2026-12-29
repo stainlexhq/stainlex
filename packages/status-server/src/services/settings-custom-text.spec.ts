@@ -49,6 +49,7 @@ function publish(): Promise<IPublishOutcome> {
     .createPublishPass({
       store: server.store,
       target,
+      isEmergencyFile: null,
       settings: { pageId: 'page', publicUrl: 'https://status.example.com', generator: '1' },
     })
     .publish();

@@ -84,8 +84,8 @@ function defineChangeTests(openPublished: OpenRig): void {
     const rig = await openPublished();
     const filesBefore = await readFiles(rig.target, (key) => key !== 'live.json');
     rig.clock.nowMs += minuteMs;
-    // A second write of any kind, a note in the database included, would end this process.
-    const processSwitch = new ProcessSwitch({ atWrite: 2, isWritten: false });
+    // The first write is the note that `emergency/` was read. A third one of any kind would end this process.
+    const processSwitch = new ProcessSwitch({ atWrite: 3, isWritten: false });
 
     const outcome = await buildPass(rig, processSwitch).publish();
 

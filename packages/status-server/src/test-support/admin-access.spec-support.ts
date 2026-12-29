@@ -6,9 +6,9 @@ import {
   createStatusModule,
   type IStatusModuleParts,
   type IStatusStore,
-  NothingToTakeInService,
   SchemaStepService,
 } from '@stainlex/status';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
@@ -331,7 +331,7 @@ export class AdminAccess {
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       trustedProxies: 0,
-      catchUpGate: new NothingToTakeInService(),
+      catchUpGate: new SettableGate(),
       reportFailure: () => undefined,
       ...options,
     });

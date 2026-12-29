@@ -3,15 +3,14 @@ import type { DomainException } from '@stainlex/diagnostics';
 import type { IDowntime } from './i-downtime.js';
 import type { EmergencyFile } from './i-emergency-file.js';
 import type { IIncident } from './i-incident.js';
-import type { ISiteEvent } from './i-site-event.js';
 
 /** What the files about one incident or downtime are put into (F50, design part 1 §5.4). */
 export interface IEmergencyEventSource {
-  /** The event as the page has it; `null` when it has none with that id. */
-  event: ISiteEvent | null;
+  /** The event as the page or the database has it; `null` when there is none with that id. */
+  record: IIncident | IDowntime | null;
   /** Every readable file about it, in the order in which they count. */
   files: readonly EmergencyFile[];
-  /** The ids of the files the page holds already. */
+  /** The ids of the files the event holds already. */
   heldIds: ReadonlySet<string>;
   /** The ids of the components on the page. */
   componentIds: ReadonlySet<string>;
@@ -23,6 +22,8 @@ export interface IEmergencyEvent {
   record: IIncident | IDowntime | null;
   /** The ids of its files that are in it now. */
   heldIds: ReadonlySet<string>;
+  /** The ids of the files that went through the rules now: the new ones, and those a new one may change. */
+  judgedIds: ReadonlySet<string>;
   /** Why files did not fit as they are, by their ids. */
   refusals: ReadonlyMap<string, DomainException>;
 }

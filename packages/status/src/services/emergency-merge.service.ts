@@ -15,6 +15,7 @@ import type { EmergencyStandingService, IResolvedSiteEvent } from './emergency-s
 import type { LocalTimeService } from './local-time.service.js';
 import { isEnded, readPlannedStart } from './page-events.service.js';
 import { toSiteWindow, uptimeDayCount } from './site-content.service.js';
+import { toEventRecord } from './site-event-record.function.js';
 import type { SiteFiguresService } from './site-figures.service.js';
 
 /** The files of one merge. */
@@ -108,8 +109,9 @@ export class EmergencyMergeService {
     for (const [id, eventFiles] of Map.groupBy(files.ordered, ({ incidentId }) => incidentId)) {
       if (id === null || eventFiles.every((file) => files.heldBefore.has(file.id))) continue;
       const event = resolved.get(id)?.event ?? null;
-      const source = { event, files: eventFiles, componentIds, heldIds: files.heldBefore };
-      const changed = this.mergeEvent(source, model.components, files);
+      const record = event === null ? null : toEventRecord(event);
+      const source = { record, files: eventFiles, componentIds, heldIds: files.heldBefore };
+      const changed = this.mergeEvent(source, event, model.components, files);
       if (changed !== null) resolved.set(id, changed);
     }
     const events = [...resolved.values()].map(({ event }) => event);
@@ -119,6 +121,7 @@ export class EmergencyMergeService {
   /** Puts files into one event, and notes which it holds. @returns the event; `null` when nothing that is new fits. */
   private mergeEvent(
     source: IEmergencyEventSource,
+    replaced: ISiteEvent | null,
     components: ISiteModel['components'],
     { heldBefore, heldNow, refusals }: IMergeFiles,
   ): IResolvedSiteEvent | null {
@@ -130,7 +133,7 @@ export class EmergencyMergeService {
     source.files.forEach(({ id }) => heldNow.delete(id));
     heldIds.forEach((id) => heldNow.add(id));
     const updatedAt = Math.max(record.updatedAt, ...added.map(readFileTime));
-    return this.standings.resolveEvent({ ...record, updatedAt }, components, source.event);
+    return this.standings.resolveEvent({ ...record, updatedAt }, components, replaced);
   }
 
   /** Works out what the components show, with the files about themselves. */

@@ -18,7 +18,7 @@ export const changeLogFilters: readonly IChangeLogFilter[] = [
   {
     about: 'incidents',
     label: 'Incidents and downtime',
-    targetKinds: [ChangeTargetKind.incident],
+    targetKinds: [ChangeTargetKind.incident, ChangeTargetKind.emergencyFile],
   },
   {
     about: 'components',

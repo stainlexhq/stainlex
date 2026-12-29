@@ -1,0 +1,164 @@
+import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
+import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
+import type { IPublishOutcome } from '../interfaces/i-publish-outcome.js';
+import type { IStorePublishOutcome } from '../interfaces/i-store-publish-outcome.js';
+import type { ISiteDocumentSource } from '../interfaces/i-site-document-source.js';
+import type { ISiteModel } from '../interfaces/i-site-model.js';
+import { PublishStage } from '../enums/publish-stage.enum.js';
+import type { IPublishTarget } from '../ports/publish-target.port.js';
+import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
+import { resolvePublishHeaders } from '../services/publish-headers.function.js';
+import type { PublishPassService } from '../services/publish-pass.service.js';
+import { createEmergencyPublisher } from '../status-emergency.module.js';
+import { createPublishPass, createStorePublish } from '../status-publish.module.js';
+import { createStatusStore } from '../status-store.module.js';
+import {
+  emergencyValidators,
+  type IAdminPage,
+  openAdminPage,
+} from './emergency-page.spec-support.js';
+import { InMemoryPublishTarget } from './in-memory-publish-target.spec-support.js';
+import { ProcessSwitch } from './process-switch.spec-support.js';
+import { readManifest, requireText, toBody } from './publish-pass-fixture.spec-support.js';
+import { CountingRandom } from './status-store-fixture.spec-support.js';
+
+/** What the database notes of one file. */
+export interface IEntryNote {
+  id: string;
+  state: string;
+  reason: string | null;
+}
+
+/** Draws a front page and a page for each incident, with all the model says of them. */
+const plainDocumentSource: ISiteDocumentSource = {
+  createDocuments: (model) =>
+    Promise.resolve([
+      ...model.events.map((event) => ({
+        ...{ key: `incidents/${event.id}`, stage: PublishStage.pages },
+        body: toBody(JSON.stringify(event)),
+      })),
+      { key: 'index.html', stage: PublishStage.front, body: toBody(JSON.stringify(model)) },
+    ]),
+  createOldDocuments: () => Promise.resolve([]),
+};
+
+/** A page with its admin, its public store, and people with laptops who have the store's key. */
+export class IntakeWorld {
+  readonly target: InMemoryPublishTarget;
+
+  /** Gives each process ids of its own. */
+  private processCount = 0;
+
+  private constructor(readonly page: IAdminPage) {
+    this.target = new InMemoryPublishTarget(page.clock);
+  }
+
+  /** Opens a page with three components, and publishes it. */
+  static async open(database: IStatusDatabase): Promise<IntakeWorld> {
+    const world = new IntakeWorld(await openAdminPage(database));
+    await world.publish();
+    world.wait(60_000);
+    return world;
+  }
+
+  /** Lets time pass. */
+  wait(durationMs: number): void {
+    this.page.clock.nowMs += durationMs;
+  }
+
+  /** Makes a process of the admin that can run a pass, and dies where the switch says. */
+  buildPass(processSwitch = new ProcessSwitch()): PublishPassService {
+    const parts = { clock: this.page.clock, random: this.createRandom() };
+    const store = createStatusStore(processSwitch.wrapDatabase(this.page.database), parts);
+    const settings = {
+      pageId: 'page',
+      publicUrl: 'https://status.example.com',
+      generator: '9.9.9',
+    };
+    return createPublishPass(
+      {
+        ...{ store, settings, target: processSwitch.wrapTarget(this.target) },
+        isEmergencyFile: emergencyValidators.emergencyFile,
+      },
+      plainDocumentSource,
+      parts,
+    );
+  }
+
+  /** Runs a pass of the admin, in a new process. */
+  publish(): Promise<IPublishOutcome> {
+    return this.buildPass().publish();
+  }
+
+  /** Publishes to another store from the database, as `publish --to` does. */
+  moveTo(target: IPublishTarget, isDryRun: boolean): Promise<IStorePublishOutcome> {
+    const parts = { clock: this.page.clock, random: this.createRandom() };
+    return createStorePublish(plainDocumentSource, parts).publish({
+      ...{ store: this.page.store, target, isDryRun },
+      settings: { publicUrl: 'https://status.example.com', generator: '9.9.9' },
+      source: {
+        address: 'https://status.example.com',
+        readBytes: (key) => this.target.readBytes(key),
+      },
+      isEmergencyFile: emergencyValidators.emergencyFile,
+    });
+  }
+
+  /** Makes one command on a laptop. */
+  createLaptop(target: IPublishTarget = this.target): EmergencyPublishService {
+    return createEmergencyPublisher(
+      {
+        ...{ target, validators: emergencyValidators },
+        settings: { generator: '9.9.9', commandArguments: [], publishArguments: [] },
+      },
+      plainDocumentSource,
+      { clock: this.page.clock, random: this.createRandom() },
+    );
+  }
+
+  /** Changes the page from a laptop, whose clock may be wrong. */
+  async write(request: IEmergencyRequest, clockErrorMs = 0): Promise<EmergencyFile> {
+    this.wait(clockErrorMs);
+    const { failure, file } = await this.createLaptop().write(request);
+    this.wait(-clockErrorMs);
+    if (failure !== null) throw failure;
+    return file;
+  }
+
+  /** Puts a file into the store, as a command that died right after it. */
+  async putFile(
+    file: EmergencyFile | string,
+    id: string,
+    target: IPublishTarget = this.target,
+  ): Promise<void> {
+    const text = typeof file === 'string' ? file : JSON.stringify(file);
+    const key = `emergency/${id}.json`;
+    await target.write(key, toBody(text), resolvePublishHeaders(key));
+  }
+
+  /** Reads the model that is live. */
+  async readModel(target: IPublishTarget = this.target): Promise<ISiteModel> {
+    const { site } = await readManifest(target);
+    return JSON.parse(await requireText(target, `site/${site}.json`)) as ISiteModel;
+  }
+
+  /** Lists the ids of the files in `emergency/`. */
+  async listFileIds(): Promise<string[]> {
+    const files = await this.target.list('emergency/');
+    return files.map(({ key }) => key.slice('emergency/'.length, -'.json'.length));
+  }
+
+  /** Reads what the database notes of the files, by their ids. */
+  readEntries(): Promise<IEntryNote[]> {
+    return this.page.store.reader.readAll<IEntryNote>({
+      sql: 'SELECT id, state, reason FROM emergencyEntry ORDER BY id',
+      values: [],
+    });
+  }
+
+  private createRandom(): CountingRandom {
+    this.processCount += 1;
+    return new CountingRandom(10_007 * this.processCount);
+  }
+}

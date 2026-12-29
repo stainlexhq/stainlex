@@ -44,6 +44,14 @@ export function isHashedKey(key: string): boolean {
 }
 
 /**
+ * @param id - the id of a change made without the admin.
+ * @returns the key of its file.
+ */
+export function toEmergencyKey(id: string): string {
+  return `emergency/${id}.json`;
+}
+
+/**
  * @param key - the key of any file in the store.
  * @returns whether nobody but stainlex can have written it. Never for a file in `emergency/`.
  */

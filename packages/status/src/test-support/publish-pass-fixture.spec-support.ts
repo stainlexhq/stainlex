@@ -16,6 +16,7 @@ import { SiteDocumentService } from '../services/site-document.service.js';
 import { createStatusPageServices } from '../status-page.module.js';
 import { createPublishPass } from '../status-publish.module.js';
 import { createStatusStore } from '../status-store.module.js';
+import { emergencyValidators } from './emergency-page.spec-support.js';
 import {
   fillFullDatabase,
   fullDatabasePageId,
@@ -122,6 +123,7 @@ export function buildPass(
     {
       store: createStatusStore(processSwitch.wrapDatabase(database), parts),
       target: processSwitch.wrapTarget(target),
+      isEmergencyFile: emergencyValidators.emergencyFile,
       settings: {
         pageId: fullDatabasePageId,
         publicUrl: 'https://status.example.com',

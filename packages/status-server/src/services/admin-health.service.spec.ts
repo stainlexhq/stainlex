@@ -1,5 +1,5 @@
-import { NothingToTakeInService } from '@stainlex/status';
 import { PublishTargetFault } from '@stainlex/status/test-support/in-memory-publish-target';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { type IWorkingServer, TickWorld, until } from '../test-support/tick-world.spec-support.js';
@@ -24,7 +24,7 @@ async function openHealth({
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
     trustedProxies: 0,
-    catchUpGate: new NothingToTakeInService(),
+    catchUpGate: new SettableGate(),
     reportFailure: () => undefined,
   });
   return async () =>

@@ -73,6 +73,10 @@ export const changeLogWords = {
   }),
   addedGroup: { before: 'added the group' },
   deletedGroup: { before: 'deleted the group' },
+  settledByHand: { before: 'did by hand a change to', after: 'that was made without the admin' },
+  discarded: { before: 'discarded a change to', after: 'that was made without the admin' },
+  /** For a change of which nobody can tell what it was about. */
+  thePage: 'the page',
   setUp: { before: 'set up the page', isAlone: true },
   ordered: { before: 'changed the order of the components', isAlone: true },
   members: {

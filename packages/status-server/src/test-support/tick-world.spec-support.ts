@@ -2,6 +2,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { IHttpRequester, IMonitorHttpExchange, IMonitorHttpRequest } from '@stainlex/monitor';
 import { ChangeActorKind, createStatusModule, type IStatusConfig } from '@stainlex/status';
+import { emergencyValidators } from '@stainlex/status/test-support/emergency-page';
 import {
   fillFullDatabase,
   fullDatabasePageId,
@@ -102,7 +103,7 @@ export class TickWorld {
     await fillFullDatabase(database);
     // The full database has a row in every table, also in those that say what servers did before.
     await database.writeBatch(
-      ['publication', 'lease', 'stoppedPart'].map((table) => ({
+      ['publication', 'lease', 'stoppedPart', 'emergencyEntry'].map((table) => ({
         sql: `DELETE FROM ${table}`,
         values: [],
       })),
@@ -136,6 +137,7 @@ export class TickWorld {
       publicUrl,
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),
+      isEmergencyFile: emergencyValidators.emergencyFile,
       catchUpGate: { isCaughtUp: () => Promise.resolve(this.isCaughtUp) },
       alerts: serverModule.createTeamAlertService({ ...shared, config, mailer: null }),
     });

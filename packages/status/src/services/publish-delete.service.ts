@@ -8,7 +8,7 @@ import type { IStoreListing } from '../interfaces/i-store-listing.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
-import { isHashedKey, readRecordId } from './publish-key.function.js';
+import { isHashedKey, readRecordId, toEmergencyKey } from './publish-key.function.js';
 import type { StoreSweepService } from './store-sweep.service.js';
 
 /** What `publish.json` says is published. */
@@ -90,6 +90,26 @@ export class PublishDeleteService {
   }
 
   /**
+   * Deletes the files of `emergency/` whose changes the published page holds, as the very last thing a pass does.
+   *
+   * @remarks
+   * A command line that began before the commit and misses its own file must find that somebody has published. While the pass
+   * still has its file in `passes/`, it would take the older page for the live one, and tell the open pages so.
+   *
+   * @param fileIds - their ids.
+   * @param listing - what the store held.
+   * @throws {PublishFailedException} when the store fails. The next pass deletes the rest.
+   */
+  async deleteHeldFiles(
+    fileIds: readonly string[],
+    { files }: Pick<IStoreListing, 'files'>,
+  ): Promise<void> {
+    for (const key of fileIds.map(toEmergencyKey).filter((heldKey) => files.has(heldKey))) {
+      await callPublishStore(`delete "${key}"`, () => this.target.delete(key));
+    }
+  }
+
+  /**
    * Tells whether a file must go now. An incident's page does, whoever wrote it: the store was listed before the database was
    * read, so an incident with a page in the listing and none in the plan was deleted.
    */
@@ -108,8 +128,7 @@ export class PublishDeleteService {
     listing: IStoreListing,
   ): boolean {
     const droppedAtMs = dropped[file.key];
-    // A model no publish.json names was never committed. Nobody looks for it, and it may hold what was deleted since.
-    if (droppedAtMs === undefined) return isModel(file.key) || this.sweep.isLeftBehind(file);
+    if (droppedAtMs === undefined) return this.sweep.isLeftBehind(file);
     if (this.clock.now().getTime() - droppedAtMs <= publishTimes.droppedFileMs) return false;
     // No page loads a model. A page written before the file was dropped may load it still.
     return (

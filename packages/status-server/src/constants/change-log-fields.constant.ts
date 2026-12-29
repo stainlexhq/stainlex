@@ -8,7 +8,7 @@ function toField(what: string, label: string, format = ChangeTextFormat.text): I
   return { what, label, format };
 }
 
-const { answer, day, image, impact, state, status, theme, things, time } = ChangeTextFormat;
+const { answer, claims, day, image, impact, state, status, theme, things, time } = ChangeTextFormat;
 
 const name = toField('the name', 'Name');
 const description = toField('the description', 'Description');
@@ -21,6 +21,7 @@ const incidentFields: Record<string, IChangeField> = {
   scheduledFor: toField('the start', 'Start', time),
   scheduledUntil: toField('the end', 'End', time),
   componentIds: toField('the components', 'Components', things),
+  components: toField('the components', 'Components', claims),
   isStartAutomatic: toField('whether it starts by itself', 'Starts by itself', answer),
   isClaimingComponents: toField(
     'what its components show',
@@ -92,4 +93,5 @@ export const changeLogFields: Record<ChangeTargetKind, ReadonlyMap<string, IChan
   [ChangeTargetKind.page]: new Map(Object.entries(pageFields)),
   [ChangeTargetKind.member]: new Map(),
   [ChangeTargetKind.apiToken]: new Map(),
+  [ChangeTargetKind.emergencyFile]: new Map(),
 };

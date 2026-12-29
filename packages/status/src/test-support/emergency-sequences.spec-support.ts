@@ -52,7 +52,7 @@ interface ISequenceEnd {
 }
 
 /** Makes random choices that are the same in every run. */
-class Dice {
+export class Dice {
   private readonly random: CountingRandom;
 
   constructor(seed: number) {
@@ -252,7 +252,7 @@ function ignoreRefusal(error: unknown): void {
  * present one only, so a file that takes a claim away from before that moment cannot know what was under it. And leaves out
  * when an event was last changed: a change that a late file has undone was one, too.
  */
-function forgetOverwritten(
+export function forgetOverwritten(
   model: ISiteModel,
   { files, model: published }: Pick<IEmergencyMergeSource, 'files' | 'model'>,
 ): ISiteModel {
@@ -270,7 +270,7 @@ function forgetOverwritten(
 }
 
 /** Leaves out the spans that took no time, which the database has when two changes fall into one millisecond. */
-function dropMoments(model: ISiteModel): ISiteModel {
+export function dropMoments(model: ISiteModel): ISiteModel {
   const components = model.components.map((component) => {
     if (component.uptime === null) return component;
     const spans = component.uptime.spans.filter((span) => span.startedAtMs !== span.endedAtMs);
@@ -307,7 +307,7 @@ export async function comparePages(database: IStatusDatabase, seed: number): Pro
 }
 
 /** Publishes a page with a history, and lets the laptops write. @returns what there is ten minutes later. */
-async function writeSequence(
+export async function writeSequence(
   page: IAdminPage,
   dice: Dice,
   seed: number,

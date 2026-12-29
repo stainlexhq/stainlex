@@ -1,11 +1,22 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { componentStatusesFromWorst } from '../constants/component-statuses.constant.js';
+import {
+  claimedByHand,
+  componentStatusesFromWorst,
+} from '../constants/component-statuses.constant.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IRecordStart } from '../interfaces/i-record-start.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { createStatusId } from './status-id.function.js';
+
+/** A status set by hand from an earlier moment on. */
+interface IHandStatusPlan {
+  /** The statements that put it on record. */
+  statements: readonly IStatusStatement[];
+  /** Whether it is the last one set by hand. */
+  isLastWord: boolean;
+}
 
 /** The components and moments of a JSON list `?1` of `IRecordStart`. */
 const partSql = `part (componentId, startMs) AS (
@@ -100,6 +111,48 @@ SELECT json_extract(value, '$.componentId'), ?1, json_extract(value, '$.status')
       },
       ...(await this.planSpans(reader, changes)),
     ];
+  }
+
+  /**
+   * Makes the statements that set a component's status by hand from an earlier moment on, up to when somebody set it next.
+   * They come before those of `ComponentStatusService`.
+   *
+   * @param reader - the content write's reader.
+   * @param change - the component, the status and the moment.
+   * @returns the statements, and whether nobody has set it since, so that the status is the component's own now.
+   */
+  async planHandStatus(
+    reader: IStatusReader,
+    { componentId, startedAt: atMs, status }: Omit<IComponentClaim, 'endedAt'>,
+  ): Promise<IHandStatusPlan> {
+    const ofHand = `componentId = ?1 AND claimedBy = '${claimedByHand}'`;
+    const claims = await reader.readAll<Pick<IComponentClaim, 'startedAt'>>({
+      sql: `SELECT startedAt FROM componentClaim WHERE ${ofHand} ORDER BY startedAt`,
+      values: [componentId],
+    });
+    // Before its record begins there is nothing to change.
+    const startMs = Math.max(atMs, claims[0]?.startedAt ?? atMs);
+    const nextMs = claims.find(({ startedAt }) => startedAt > startMs)?.startedAt ?? null;
+    return {
+      isLastWord: nextMs === null,
+      statements: [
+        {
+          sql: `DELETE FROM componentClaim WHERE ${ofHand} AND startedAt = ?2`,
+          values: [componentId, startMs],
+        },
+        {
+          sql: `UPDATE componentClaim SET endedAt = ?2
+  WHERE ${ofHand} AND startedAt < ?2 AND (endedAt IS NULL OR endedAt > ?2)`,
+          values: [componentId, startMs],
+        },
+        {
+          sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
+  VALUES (?1, '${claimedByHand}', ?2, ?3, ?4)`,
+          values: [componentId, status, startMs, nextMs],
+        },
+        ...(await this.planSpans(reader, [{ componentId, startMs }])),
+      ],
+    };
   }
 
   /**

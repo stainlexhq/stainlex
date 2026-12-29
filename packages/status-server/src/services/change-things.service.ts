@@ -5,6 +5,7 @@ import {
   type IStatusReader,
 } from '@stainlex/status';
 
+import { changeLogWords } from '../constants/change-log-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IChangedThing } from '../interfaces/i-changed-thing.js';
 import type { IChangedThingRow } from '../interfaces/i-changed-thing-row.js';
@@ -25,6 +26,7 @@ const paths: Record<IChangedThingRow['kind'], (thing: IChangedThingRow) => strin
   maintenance: toDowntimePath,
   componentGroup: ({ id }) => `/components/groups/${id}`,
   apiToken: () => null,
+  emergencyFile: () => null,
 };
 
 /** Finds what the ids in the change log are called (F50, design appendix §D, screen 9), also of what is deleted by now. */
@@ -73,7 +75,8 @@ export class ChangeThingsService {
     for (const row of rows) {
       const { id, name, kind, draftPublishedAt } = row;
       const isDowntime = kind === 'maintenance';
-      things.set(id, { name, path: paths[kind](row), isDowntime, draftPublishedAt });
+      const shownName = name === '' ? changeLogWords.thePage : name;
+      things.set(id, { name: shownName, path: paths[kind](row), isDowntime, draftPublishedAt });
     }
     const deletedThings = await this.readDeleted(pageId, changes, things);
     return new Map([...deletedThings, ...things]);
@@ -85,7 +88,12 @@ export class ChangeThingsService {
       sql: `SELECT id, name, kind, CASE WHEN publishedAt > createdAt THEN publishedAt END AS draftPublishedAt
     FROM incident WHERE id IN (SELECT value FROM json_each(?2))
   UNION ALL SELECT id, name, 'apiToken', NULL FROM apiToken WHERE id IN (SELECT value FROM json_each(?2))
-  UNION ALL SELECT id, name, 'componentGroup', NULL FROM componentGroup WHERE pageId = ?1`,
+  UNION ALL SELECT id, name, 'componentGroup', NULL FROM componentGroup WHERE pageId = ?1
+  UNION ALL SELECT entry.id, COALESCE(json_extract(documentJson, '$.fields.name'), incident.name, component.name, ''),
+    'emergencyFile', NULL FROM emergencyEntry AS entry
+    LEFT JOIN incident ON incident.id = json_extract(documentJson, '$.incidentId')
+    LEFT JOIN component ON component.id = json_extract(documentJson, '$.fields.componentId')
+    WHERE entry.id IN (SELECT value FROM json_each(?2)) AND entry.state = 'decided'`,
       values: [pageId, JSON.stringify(ids)],
     });
   }

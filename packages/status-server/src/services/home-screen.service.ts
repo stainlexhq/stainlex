@@ -79,7 +79,7 @@ export class HomeScreenService {
     const isForPerson = ({ due }: IDueDowntime): boolean => due !== null && due.by !== 'clock';
     const waitingDowntimes = downtimes.filter(isForPerson);
     const others = downtimes.filter((one) => !isForPerson(one));
-    const [troubleRows, { panels, hasDraft }, contextPanels] = await Promise.all([
+    const [troubleRows, { panels, isDoubtful }, contextPanels] = await Promise.all([
       troubles.listTroubles(view, publication),
       waiting.renderWaiting(view, waitingDowntimes),
       context.renderContext(view, {
@@ -90,7 +90,7 @@ export class HomeScreenService {
     ]);
     return safeHtml`${renderZoneMarker()}<div class="columns">
 <div class="stack">
-${renderWrong(troubleRows, hasDraft)}
+${renderWrong(troubleRows, isDoubtful)}
 ${panels}
 </div>
 <div class="stack">
@@ -147,9 +147,9 @@ function leadToSetUp({ role }: ISignedInMember): Response {
   return new Response(null, { status: 303, headers: { Location: '/set-up' } });
 }
 
-/** @returns what is wrong. Only when no draft waits either is there good news to mark. */
-function renderWrong(troubleRows: readonly SafeHtml[], hasDraft: boolean): SafeHtml {
-  const nothing = hasDraft
+/** @returns what is wrong. Only when nothing that waits says otherwise is there good news to mark. */
+function renderWrong(troubleRows: readonly SafeHtml[], isDoubtful: boolean): SafeHtml {
+  const nothing = isDoubtful
     ? safeHtml`<li><p>${words.wrong.noIncidents}</p></li>`
     : safeHtml`<li>${renderMark('ok', words.wrong.nothing)}</li>`;
   return renderPanel(

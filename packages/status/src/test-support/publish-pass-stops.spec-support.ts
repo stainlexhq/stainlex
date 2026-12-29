@@ -22,7 +22,7 @@ import {
  * The writes of a pass on the test's page: 2 notes in the database, 6 files, `publish.json`, `live.json`, and its file in
  * `passes/`, which is created and deleted.
  */
-const writesOfOnePass = 12;
+const writesOfOnePass = 13;
 
 /** What a stop test does. */
 interface IStopTest {

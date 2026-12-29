@@ -85,6 +85,7 @@ describe('SetUpScreenService (F50, task 1749)', () => {
       .createPublishPass({
         store: access.server.store,
         target,
+        isEmergencyFile: null,
         settings: {
           pageId: page?.id ?? '',
           publicUrl: 'https://status.example.com',

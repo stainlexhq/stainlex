@@ -246,7 +246,7 @@ const eventRows: readonly ITestRow[] = [
 const adminRows: readonly ITestRow[] = [
   { table: 'publication', values: { pageId } },
   { table: 'change', values: { pageId, actorKind: 'member' } },
-  { table: 'change', values: { id: 'joined000001', pageId, actorKind: 'emergency' } },
+  publicUpdate('joined000001', 'slowreports1', { displayAt: pastEndAt }),
   { table: 'emergencyEntry', values: { id: 'taken0000001', state: 'takenIn' } },
   { table: 'emergencyEntry', values: { id: 'joined000001', state: 'conflict' } },
   { table: 'emergencyEntry', values: { id: 'waiting00001', state: 'conflict' } },
