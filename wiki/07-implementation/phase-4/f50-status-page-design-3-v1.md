@@ -121,7 +121,7 @@ reviewed.
 | A forged request from another site | Reads never change anything. Every other request needs our own `Origin`, an acceptable `Sec-Fetch-Site`, and a token from the form tied to the session. OWASP calls the header check primary but not enough alone (OW-CSRF) |
 | A stolen session | 256-bit random, only its hash stored; cookie `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`; new at sign-in; owners can end it. `Lax` and not `Strict`, so that the alert's link opens signed in |
 | Private text in an emergency file | Only the allowed fields of nine actions can be written there (§5.4); the CLI refuses the rest by name |
-| Script in incident text, component names or imported data | Escaped everywhere; Markdown drawn with no raw HTML; links only `https`, `http` and `mailto`. The admin's policy is `default-src 'none'` with scripts only from itself; the public page has one in a tag |
+| Script in incident text, component names or imported data | Escaped everywhere; Markdown drawn with no raw HTML; links only `https`, `http` and `mailto`. The admin's policy is `default-src 'none'` with scripts only from itself, and `/api` alone may call its own host (D264); the public page has one in a tag |
 | The team's own HTML and JavaScript (R4) | Drawn **only** on the public host, never in the admin; the preview is a sandboxed frame with no same-origin right. Admin and page must be different hosts, or the admin refuses to start. Owners only, and it is in the change log |
 | Guessing and flooding | Limits per address, per account and per key; bodies of 256 KB at most (1 MB for images); time limits on every request |
 | A made-up client address | `X-Forwarded-For` is believed only for the number of proxies in `trustedProxies`. `init` writes 1, for the proxy in its compose file; without the key it is 0. `doctor` warns when the header arrives and the number is 0, since then all sign-ups would share one limit |
@@ -158,6 +158,13 @@ and the database can stop the server.
 address, index file, caching, cross-origin header, monitor feed age, mail login and daily limit, the SPF and DMARC
 records of the sending domain, each store with its own key, whether the feed can be read without one, sign-in addresses,
 backup age, last drill, shared providers, disk, clock. DKIM is checked from the headers of the test email (§10.2).
+
+**As built (task 1774, 2026-12-29).** All checks run at once, each for 18 seconds at most. The page and the admin are
+compared with the hosts in the feed by their name servers and by the network of their addresses (/24 or /48), since the
+DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-Forwarded-For` shows to the running
+server. Always Online is asked about each time: there is no place yet to keep the answer. A full disk, a wrong clock and
+a check that could not be made have no code, and `code` is `null`. Backup age (1769), last drill, mail (1793) and the
+check names of components are not in it yet.
 
 ### 16.2 Backup and restore
 

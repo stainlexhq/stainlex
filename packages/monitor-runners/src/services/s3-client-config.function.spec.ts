@@ -60,7 +60,10 @@ describe.each([
   const endpoint = 'https://store.example.test';
 
   it('takes a key pair without an endpoint', () => {
-    expect(readS3ClientConfig(keys, store)).toEqual({ followRegionRedirects: true, credentials });
+    expect(readS3ClientConfig(keys, store)).toEqual({
+      ...{ followRegionRedirects: true, region: 'us-east-1' },
+      credentials,
+    });
   });
 
   it('uses the standard AWS credentials when a store has none of its own', () => {
@@ -69,7 +72,10 @@ describe.each([
       STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'monitor-key',
       STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'monitor-secret',
     };
-    expect(readS3ClientConfig(otherStores, store)).toEqual({ followRegionRedirects: true });
+    expect(readS3ClientConfig(otherStores, store)).toEqual({
+      followRegionRedirects: true,
+      region: 'us-east-1',
+    });
   });
 
   it('signs for the region auto at an endpoint unless AWS_REGION is set', () => {
@@ -102,4 +108,41 @@ describe.each([
       );
     },
   );
+});
+
+describe('the region of a store (F50)', () => {
+  const endpoint = 'https://store.example.test';
+
+  it.each([
+    [s3StoreVariables.page, 'STAINLEX_STATUS_S3'],
+    [s3StoreVariables.backup, 'STAINLEX_STATUS_BACKUP_S3'],
+    [s3StoreVariables.monitorHistory, 'STAINLEX_MONITOR_S3'],
+  ])('is its own, else AWS_REGION, else one that works', (store, prefix) => {
+    const readRegion = (variables: Record<string, string>): unknown =>
+      readS3ClientConfig(variables, store).region;
+    const own = { [`${prefix}_REGION`]: 'eu-west-1' };
+    const shared = { AWS_REGION: 'eu-west-2' };
+
+    for (const place of [{}, { [`${prefix}_ENDPOINT`]: endpoint }]) {
+      expect(readRegion({ ...place, ...shared, ...own })).toBe('eu-west-1');
+      expect(readRegion({ ...place, ...shared, [`${prefix}_REGION`]: '' })).toBe('eu-west-2');
+    }
+    expect(readRegion({ [`${prefix}_ENDPOINT`]: endpoint })).toBe('auto');
+    expect(readRegion({})).toBe('us-east-1');
+  });
+
+  it("stays the SDK's to find for the monitor itself, unless the monitor's own is set", () => {
+    const shared = { AWS_REGION: 'eu-west-2' };
+    const own = { STAINLEX_MONITOR_S3_REGION: 'eu-west-1' };
+
+    expect(readS3ClientConfig(shared)).toEqual({});
+    expect(readS3ClientConfig({ ...shared, STAINLEX_MONITOR_S3_ENDPOINT: endpoint })).toEqual({
+      endpoint,
+      forcePathStyle: true,
+    });
+    expect(readS3ClientConfig(own)).toEqual({ region: 'eu-west-1' });
+    expect(readS3ClientConfig({ ...own, STAINLEX_MONITOR_S3_ENDPOINT: endpoint }).region).toBe(
+      'eu-west-1',
+    );
+  });
 });

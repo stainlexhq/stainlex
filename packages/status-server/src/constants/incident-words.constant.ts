@@ -42,6 +42,7 @@ export const incidentWords = {
     messageMissing: 'Write what readers should know.',
     messageTooLong: 'The text is longer than 25,000 characters. Shorten it.',
     partGone: 'A component was archived in the meantime. Look at the components again.',
+    yearOutOfRange: 'Write a year from 2000 to 2100.',
     timeToCome: 'This is still to come. Write a time that has passed.',
     startTooLate: 'It started before its first update. Write an earlier time.',
     outOfOrder: 'An update keeps its place between the ones before and after it.',

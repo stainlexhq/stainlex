@@ -9,7 +9,7 @@ import type { SiteFiguresService } from './site-figures.service.js';
 import type { SiteRowsService } from './site-rows.service.js';
 
 /** How many days the page's uptime covers, today included. */
-const uptimeDayCount = 90;
+export const uptimeDayCount = 90;
 
 /** Reads a page out of the database with the figures its public model needs (F50, design part 1 §5.3). */
 export class SiteContentService {
@@ -37,7 +37,7 @@ export class SiteContentService {
   async readContent(pageId: string, nowMs: number): Promise<ISiteContent> {
     const timeZone = await this.readTimeZone(pageId);
     const localDays = this.localTimes.cutLatestDays(uptimeDayCount, nowMs, timeZone);
-    const window = toWindow(localDays);
+    const window = toSiteWindow(localDays);
     const rows = await this.rows.readRows(pageId, window);
     if (rows?.page.timeZone !== timeZone) {
       throw new Error('The page got another time zone while it was read.');
@@ -72,8 +72,11 @@ export class SiteContentService {
   }
 }
 
-/** @returns the days from the first to the last, and the moment the first one begins. */
-function toWindow(days: readonly ILocalDay[]): ISiteWindow {
+/**
+ * @param days - days next to each other, the oldest first.
+ * @returns the days from the first to the last, and the moment the first one begins.
+ */
+export function toSiteWindow(days: readonly ILocalDay[]): ISiteWindow {
   const [firstDay, lastDay] = [days.at(0), days.at(-1)];
   if (firstDay === undefined || lastDay === undefined) throw new Error('No day was cut.');
   return { firstDay: firstDay.date, lastDay: lastDay.date, startMs: firstDay.startsAt };

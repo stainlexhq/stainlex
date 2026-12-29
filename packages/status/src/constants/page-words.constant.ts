@@ -114,6 +114,7 @@ export const pageWords = {
     window: (start: string, end: string): string => `${start} to ${end}`,
     plannedMaintenance: 'Planned maintenance',
     maintenanceBegun: 'The maintenance has begun.',
+    maintenanceChecked: 'The work is done, and we are checking it.',
     maintenanceFinished: 'The maintenance is finished.',
     /** Said when nobody saw whether the work kept to its plan. */
     maintenanceStartPassed: 'The planned start of this maintenance has passed.',

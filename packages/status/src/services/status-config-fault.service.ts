@@ -4,6 +4,7 @@ import type { IParsedYaml } from '@stainlex/source-positions';
 import type { ErrorObject } from 'ajv';
 
 import { statusConfigPartRules } from '../constants/status-config-parts.constant.js';
+import { thisMachineHosts } from '../constants/this-machine-hosts.constant.js';
 import type { IStatusConfigFault } from '../interfaces/i-status-config-fault.js';
 import type { IStatusConfigSource } from '../interfaces/i-status-config-source.js';
 import type { IStatusConfigValidators } from '../interfaces/i-status-config-validators.js';
@@ -14,9 +15,6 @@ import { isStoreInside } from './store-address.function.js';
 
 const configInvalid = 'Status/ConfigInvalid';
 const hostsNotSeparate = 'Status/HostsNotSeparate';
-
-/** The hosts that only this machine can open. */
-const thisMachineHosts: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The setting without which Google lets in anyone with an account (design part 2 §9.2). */
 const googleDomainKey = 'signIn.google.domain';

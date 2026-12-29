@@ -29,7 +29,13 @@ describe('createStatusMethods (F50, task 1720)', () => {
     await expect(
       status.publish({
         ...page,
-        ...{ storeAddress: './page', directory: tmpdir(), isOtherStore: false, isDryRun: false },
+        ...{
+          storeAddress: './page',
+          directory: tmpdir(),
+          isOtherStore: false,
+          isDryRun: false,
+          isPlain: false,
+        },
       }),
     ).rejects.toThrow(databasePath);
     await expect(

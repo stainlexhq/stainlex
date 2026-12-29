@@ -120,6 +120,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       createPublishPass: failUncalled,
       createStorePublish: failUncalled,
       createPagePreview: failUncalled,
+      createEmergencyPublisher: failUncalled,
     },
     statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
     openDatabase: failUncalled,
@@ -127,6 +128,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     preview: failUncalled,
     loadServerModule: failUncalled,
     serve: failUncalled,
+    doctor: failUncalled,
     init: failUncalled,
   },
 };

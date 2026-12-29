@@ -7,7 +7,7 @@
  */
 export type { IRunnerEnvironment } from './ports/runner-environment.port.js';
 export { runnerEnvironmentVariables } from './constants/runner-environment.constant.js';
-export { s3StoreVariables } from './constants/s3-store-variables.constant.js';
+export { awsRegionVariable, s3StoreVariables } from './constants/s3-store-variables.constant.js';
 export { ajvRuntimeHelpers } from './constants/ajv-runtime-helpers.constant.js';
 export { monitorRuntimeDirectory } from './constants/monitor-runtime-directory.constant.js';
 export { GcpMetadataTokenProvider } from './services/gcp-metadata-token-provider.service.js';
@@ -32,5 +32,6 @@ export type { IObjectRead } from './interfaces/i-object-read.js';
 export type { IS3ListedObject } from './interfaces/i-s3-listed-object.js';
 export type { IS3ObjectClient } from './interfaces/i-s3-object-client.js';
 export type { IS3PutOptions } from './interfaces/i-s3-put-options.js';
+export type { IS3CallLimits } from './interfaces/i-s3-call-limits.js';
 export type { IS3StoreVariables } from './interfaces/i-s3-store-variables.js';
 export type { IRunHistoryStoreSources } from './interfaces/i-run-history-store-sources.js';

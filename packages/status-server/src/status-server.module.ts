@@ -3,7 +3,9 @@ import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
+import { createApiScreenRoutes } from './api-screen.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDoctor, createDoctorRoutes } from './doctor.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createHomeRoutes } from './home-screens.module.js';
@@ -149,6 +151,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
+    createDoctor: (options) => createDoctor(options, parts),
     createExportService: ({ reader }) => new ExportService(reader),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
@@ -185,6 +188,8 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell }),
         ...createApiRoutes(store, tools, publicUrl, random),
+        ...createApiScreenRoutes(tools.pages, adminUrl),
+        ...createDoctorRoutes(store, options.doctor, parts),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },

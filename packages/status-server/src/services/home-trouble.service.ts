@@ -1,10 +1,4 @@
-import {
-  ComponentStatus,
-  pageWords,
-  stateByStatus,
-  StatusConfigPart,
-  statusConfigPartRules,
-} from '@stainlex/status';
+import { ComponentStatus, pageWords, stateByStatus, StatusConfigPart } from '@stainlex/status';
 
 import { homeWords } from '../constants/home-words.constant.js';
 import { incidentsInList, openIncidentStates } from '../constants/incident-choices.constant.js';
@@ -20,6 +14,7 @@ import { renderIncidentRow, renderOpenTime } from './incident-facts.function.js'
 import { renderMark } from './incident-preview.function.js';
 import { formatClockBeside } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { describeServerPart } from './server-part-name.function.js';
 
 const { publishing: publishingWords, parts: partWords, wrong: wrongWords } = homeWords;
 
@@ -77,8 +72,9 @@ export class HomeTroubleService {
       sql: 'SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 ORDER BY stoppedAt, part',
       values: [StatusConfigPart.publishing],
     });
+    const offParts: readonly string[] = this.parts.offParts;
     return rows
-      .filter(({ part }) => !this.parts.offParts.includes(part))
+      .filter(({ part }) => !offParts.includes(part))
       .map(({ part, stoppedAt }) => {
         const since = formatClockBeside(stoppedAt, view.nowMs, view.zone.zoneId);
         const text = `${partWords.stoppedSince(since)} ${describeHelp(view, partWords.stoppedWhy)}`;
@@ -136,8 +132,8 @@ function describeHelp({ member }: IHomeView, ownerText: string): string {
   return member.role === MemberRole.owner ? ownerText : partWords.tellOwner;
 }
 
-/** @returns what a part of `status.yml` is called at the start of a line, such as `Team alerts by Slack`. */
-function renderPart(part: StatusConfigPart): SafeHtml {
-  const label = statusConfigPartRules.find((rule) => rule.part === part)?.label ?? part;
+/** @returns what a part, or one thing about it, is called at the start of a line, such as `Team alerts by Slack`. */
+function renderPart(part: string): SafeHtml {
+  const label = describeServerPart(part);
   return safeHtml`<span class="row-title">${label.charAt(0).toUpperCase()}${label.slice(1)}</span>`;
 }
