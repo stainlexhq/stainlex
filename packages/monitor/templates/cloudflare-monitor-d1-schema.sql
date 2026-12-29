@@ -79,3 +79,16 @@ CREATE TABLE IF NOT EXISTS _stainlex_monitor_claim (
   document TEXT NOT NULL,
   PRIMARY KEY (checkName, seq)
 );
+
+-- The figures of each check by UTC day (F50), which outlive the run records: kept 400 days. A database made before this
+-- table was added needs it once, and until then the days stay in the summary. Applying this file again adds it. One row
+-- holds a group of at most 200 checks or 90,000 bytes, in name order. A run replaces the rows of the day it started in
+-- one batch each time it writes: 1 row for up to 200 checks.
+
+CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (
+  location TEXT NOT NULL,
+  day TEXT NOT NULL,
+  groupIndex INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  PRIMARY KEY (location, day, groupIndex)
+);

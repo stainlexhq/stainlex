@@ -26,13 +26,13 @@ export const historyFailureSummaryMaxLength = 300;
 /** The folder or key prefix every history object sits under, below the user's `--history` (appendix §C.1). */
 export const historyKeyRoot = 'history';
 
-/** Raised (Warning) when a run record or failure detail cannot be written (appendix §E). */
+/** Raised (Warning) when a run record, failure detail or daily file cannot be written (appendix §E). */
 export const historyUnwritableCode = 'Monitor/HistoryUnwritable';
 
 /** Raised (Warning) when the summary changed since this run read it, so it was not written (appendix §E). */
 export const historyConflictCode = 'Monitor/HistoryConflict';
 
-/** Raised (Warning) when a summary cannot be read (appendix §E). */
+/** Raised (Warning) when a summary or daily file cannot be read (appendix §E). */
 export const historyUnreadableCode = 'Monitor/HistoryUnreadable';
 
 /** The length of a UTC day, `yyyy-mm-dd`, at the start of an ISO 8601 UTC string. */

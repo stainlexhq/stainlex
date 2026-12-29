@@ -12,6 +12,7 @@ import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.j
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 
+import { CheckDayService } from './check-day.service.js';
 import { toOpenClaim } from './open-claim.function.js';
 /** One UTC day in milliseconds. */
 const dayMs = 86_400_000;
@@ -25,6 +26,8 @@ const dayMs = 86_400_000;
  * the record's own UTC day, so the same records always fold to the same bytes.
  */
 export class RunHistorySummaryService {
+  private readonly dayFigures = new CheckDayService();
+
   /**
    * Folds a run record into its location's summary.
    *
@@ -163,34 +166,13 @@ export class RunHistorySummaryService {
     const oldestKept = new Date(Date.parse(date) - (keepDays - 1) * dayMs)
       .toISOString()
       .slice(0, 10);
-    const day = days.find((candidate) => candidate.date === date) ?? {
-      date,
-      runs: 0,
-      failures: 0,
-      missedRuns: 0,
-      latencyBuckets: Array.from({ length: historyLatencyBucketBoundsMs.length + 1 }, () => 0),
-    };
-    const isFailed = check.status === MonitorCheckStatus.failed;
-    const folded: IRunHistoryDay = {
-      date,
-      runs: day.runs + 1,
-      failures: day.failures + (isFailed ? 1 : 0),
-      missedRuns: day.missedRuns + check.missedRuns,
-      latencyBuckets: this.countLatency(day.latencyBuckets, check),
-    };
+    const figures = this.dayFigures.addFigures(
+      this.dayFigures.mapToFigures(days.find((candidate) => candidate.date === date)),
+      this.dayFigures.readFigures(check),
+    );
     return [
       ...days.filter((candidate) => candidate.date !== date && candidate.date >= oldestKept),
-      folded,
+      this.dayFigures.mapToHistoryDay(date, figures),
     ].sort((left, right) => (left.date < right.date ? -1 : 1));
-  }
-
-  /** The buckets with the check's duration counted; a skipped check ran nothing and is not counted. */
-  private countLatency(latencyBuckets: readonly number[], check: IRunHistoryCheck): number[] {
-    if (check.status === MonitorCheckStatus.skipped) {
-      return [...latencyBuckets];
-    }
-    const boundIndex = historyLatencyBucketBoundsMs.findIndex((bound) => check.durationMs <= bound);
-    const index = boundIndex === -1 ? historyLatencyBucketBoundsMs.length : boundIndex;
-    return latencyBuckets.map((count, bucket) => (bucket === index ? count + 1 : count));
   }
 }

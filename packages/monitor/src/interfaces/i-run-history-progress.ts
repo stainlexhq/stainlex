@@ -1,4 +1,5 @@
 import type { IDocumentProgress } from './i-document-progress.js';
+import type { IRunDayProgress } from './i-run-day-progress.js';
 import type { IRunHistorySummaryRead } from './i-run-history-summary-read.js';
 import type { IStatusFeedRead } from './i-status-feed-read.js';
 
@@ -15,6 +16,8 @@ export interface IRunHistoryProgress {
   summaryBefore: IRunHistorySummaryRead | null;
   /** Where the run stands with the summary. */
   summary: IDocumentProgress;
+  /** What it has counted in its daily file. */
+  day: IRunDayProgress;
   /** The location's status feed as it was before this run, which every write folds the run into; `null` until read. */
   feedBefore: IStatusFeedRead | null;
 }

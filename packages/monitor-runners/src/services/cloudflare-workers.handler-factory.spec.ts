@@ -375,10 +375,11 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: historyBucket });
 
     const keys = [...historyBucket.objects.keys()].sort();
-    expect(keys).toHaveLength(3);
-    expect(keys[0]).toBe('history/feed/default.json');
-    expect(keys[1]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
-    expect(keys[2]).toBe('history/summary/default.json');
+    expect(keys).toHaveLength(4);
+    expect(keys[0]).toMatch(/^history\/days\/default\/\d{4}-\d{2}-\d{2}\.json$/u);
+    expect(keys[1]).toBe('history/feed/default.json');
+    expect(keys[2]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
+    expect(keys[3]).toBe('history/summary/default.json');
   });
 
   it('says once that history in D1 has no status feed', async () => {
