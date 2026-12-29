@@ -1,10 +1,13 @@
 import type { IStatusRunnersModule } from './interfaces/i-status-runners-module.js';
+import { NodeSqliteStatusDatabase } from './services/node-sqlite.status-database.js';
 
 /**
  * Builds the adapters of the status page's ports (F50, design part 1 §3).
  *
- * @returns the module; its adapters are empty until later tasks add them.
+ * @returns the module; later tasks add the other adapters.
  */
 export function createStatusRunnersModule(): IStatusRunnersModule {
-  return { adapters: [] };
+  return {
+    openStatusDatabase: (filePath) => NodeSqliteStatusDatabase.open(filePath),
+  };
 }

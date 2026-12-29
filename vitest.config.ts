@@ -65,6 +65,7 @@ const processSpecs = [
   'apps/cli/src/services/aws-lambda.deno.acceptance.spec.ts',
   'apps/cli/src/services/mcp.acceptance.spec.ts',
   'packages/postman/src/services/openapi-to-postman.collection-converter.process.spec.ts',
+  'packages/status-runners/src/services/node-sqlite.status-database.process.spec.ts',
 ];
 
 /**

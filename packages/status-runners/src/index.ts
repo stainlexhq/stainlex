@@ -6,4 +6,5 @@
  * built-ins stay in this package.
  */
 export { createStatusRunnersModule } from './status-runners.module.js';
+export type { IClosableStatusDatabase } from './interfaces/i-closable-status-database.js';
 export type { IStatusRunnersModule } from './interfaces/i-status-runners-module.js';
