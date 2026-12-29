@@ -130,7 +130,9 @@ nothing planned at all it says "Nothing is planned."
   "for 32 minutes".
 
 **Admin.** `.admin` is a 15rem side menu (`.admin-side`) and `.admin-main`, at most 70rem wide. Under 1024 px the menu is
-a native popover behind a "Menu" button, with no script. A screen is a `.page-head` (the `h1`, a state, buttons on the
+a native popover behind a "Menu" button, with no script. "Report a problem" stands above the menu on every screen for whoever
+may report, and beside the "Menu" button on a phone. The menu goes by how often a screen is used; what only owners open is a
+group of its own. A form that is seldom used is folded away under its heading. A screen is a `.page-head` (the `h1`, a state, buttons on the
 right) and panels. With a second column, the left one is what the person came to do, and the right one (21rem, or
 `.columns-even`) is context: a preview, what happens next, what is planned.
 
