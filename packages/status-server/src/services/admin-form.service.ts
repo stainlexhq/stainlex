@@ -1,0 +1,137 @@
+import type { IAdminForm } from '../interfaces/i-admin-form.js';
+import type { IChoiceField, IFormField, ITextField } from '../interfaces/i-form-field.js';
+import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
+import { renderIcon } from './admin-icon.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+
+/** The name of the hidden field that holds the token of the session. */
+export const formTokenField = 'formToken';
+
+/**
+ * Draws the forms of the admin and their fields (F50, look guide §6). Each works without a script, and each is given the
+ * person who fills it in, so that no form goes out without the token of their session.
+ */
+export class AdminFormService {
+  /**
+   * Draws a form in a panel: its parts, then what will happen, and the button.
+   *
+   * @param form - the form.
+   * @returns the form.
+   */
+  renderForm(form: IAdminForm): SafeHtml {
+    const sections = form.sections.map(
+      (section) => safeHtml`<div class="form-section">${section}</div>
+`,
+    );
+    return safeHtml`<form class="panel" method="post" action="${form.path}">
+${this.renderToken(form.member)}
+${sections}<div class="form-send"><p>${form.consequence}</p><button class="button">${form.buttonLabel}</button></div>
+</form>`;
+  }
+
+  /**
+   * Draws the hidden field with the token, for a form that is not drawn by {@link renderForm}.
+   *
+   * @param member - who sends the form.
+   * @returns the field.
+   */
+  renderToken(member: ISignedInMember): SafeHtml {
+    return safeHtml`<input type="hidden" name="${formTokenField}" value="${member.formToken}">`;
+  }
+
+  /**
+   * Draws a field for one line of text.
+   *
+   * @param field - the field.
+   * @returns the label, the field, its help and its error.
+   */
+  renderTextField(field: ITextField): SafeHtml {
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><input class="input" type="text" id="${field.name}" name="${field.name}" value="${field.value}" ${this.renderTextRules(field)}>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
+   * Draws a field for several lines of text.
+   *
+   * @param field - the field.
+   * @returns the label, the field, its help and its error.
+   */
+  renderTextArea(field: ITextField): SafeHtml {
+    // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="3" ${this.renderTextRules(field)}>
+${field.value}</textarea>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
+   * Draws a list to pick one value from.
+   *
+   * @param field - the field.
+   * @returns the label, the list, its help and its error.
+   */
+  renderSelect(field: IChoiceField): SafeHtml {
+    const options = field.options.map(
+      ({ value, label }) =>
+        safeHtml`<option value="${value}"${field.chosen.includes(value) ? ' selected' : ''}>${label}</option>`,
+    );
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}>${options}</select>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
+   * Draws boxes to tick, any number of them, such as the parts an incident affects.
+   *
+   * @param field - the field; every ticked value is sent under its one name.
+   * @returns the group of boxes, its help and its error.
+   */
+  renderCheckboxes(field: IChoiceField): SafeHtml {
+    const choices = field.options.map(
+      ({ value, label }) =>
+        safeHtml`<label class="choice"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
+    );
+    return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
+  }
+
+  /**
+   * Draws two to four words of which one is chosen, such as the state of an incident.
+   *
+   * @param field - the field.
+   * @returns the group of words, its help and its error.
+   */
+  renderSegments(field: IChoiceField): SafeHtml {
+    const choices = field.options.map(
+      ({ value, label }) =>
+        safeHtml`<label><input type="radio" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}><span>${label}</span></label>`,
+    );
+    return this.renderGroup(field, safeHtml`<div class="segments">${choices}</div>`);
+  }
+
+  private renderGroup(field: IFormField, choices: SafeHtml): SafeHtml {
+    return safeHtml`<fieldset${this.renderDescription(field)}><legend class="label">${field.label}</legend>${choices}${this.renderNotes(field)}</fieldset>`;
+  }
+
+  /** @returns the attributes that hold for one line and for several. */
+  private renderTextRules(field: ITextField): SafeHtml {
+    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}`;
+  }
+
+  /** @returns the attributes that tie a field to its help and its error; nothing when it has neither. */
+  private renderDescription(field: IFormField): SafeHtml {
+    const ids = [
+      ...(field.hint === undefined ? [] : [`${field.name}-hint`]),
+      ...(field.error === undefined ? [] : [`${field.name}-error`]),
+    ];
+    const description = ids.length === 0 ? '' : safeHtml` aria-describedby="${ids.join(' ')}"`;
+    return safeHtml`${description}${field.error === undefined ? '' : safeHtml` aria-invalid="true"`}`;
+  }
+
+  /** @returns the error and the help under a field. */
+  private renderNotes(field: IFormField): SafeHtml {
+    const error =
+      field.error === undefined
+        ? ''
+        : safeHtml`<p class="field-error" id="${field.name}-error">${renderIcon('major')}<span>${field.error}</span></p>`;
+    const hint =
+      field.hint === undefined
+        ? ''
+        : safeHtml`<p class="hint" id="${field.name}-hint">${field.hint}</p>`;
+    return safeHtml`${error}${hint}`;
+  }
+}

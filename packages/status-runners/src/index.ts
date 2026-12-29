@@ -6,5 +6,7 @@
  * built-ins stay in this package.
  */
 export { FolderPublishTarget } from './services/folder.publish-target.js';
+export { NodeHttpServerService } from './services/node-http-server.service.js';
+export type { IRunningHttpServer } from './interfaces/i-running-http-server.js';
 export { createStatusRunnersModule } from './status-runners.module.js';
 export type { IStatusRunnersModule } from './interfaces/i-status-runners-module.js';

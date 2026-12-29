@@ -5,10 +5,12 @@
  */
 export { HtmlMarkupService } from './services/html-markup.service.js';
 export { HtmlDashboardChartService } from './services/html-dashboard-chart.service.js';
+export { monitorThemeFonts } from './constants/monitor-theme-fonts.constant.js';
 export { monitorThemeStyle } from './constants/monitor-theme.constant.js';
 export {
   monitorThemeDarkTokens,
   monitorThemeLightTokens,
 } from './constants/monitor-theme-tokens.constant.js';
 export type { IChartBar } from './interfaces/i-chart-bar.js';
+export type { IMonitorThemeFont } from './interfaces/i-monitor-theme-font.js';
 export type { IRedactionSet } from './interfaces/i-redaction-set.js';

@@ -25,3 +25,4 @@ export { LocalTimeService } from './services/local-time.service.js';
 export { LocalTimeProblem } from './enums/local-time-problem.enum.js';
 export type { ILocalTimeReading } from './interfaces/i-local-time-reading.js';
 export type { ILocalWindowReading } from './interfaces/i-local-window-reading.js';
+export { statusBaseStyle } from './constants/base-style.constant.js';

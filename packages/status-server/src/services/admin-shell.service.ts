@@ -1,0 +1,118 @@
+import { type AdminIconName, adminIcons } from '../constants/admin-icons.constant.js';
+import { adminMenu } from '../constants/admin-menu.constant.js';
+import { brandMark } from '../constants/brand-mark.constant.js';
+import { roleLabels } from '../constants/role-labels.constant.js';
+import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
+import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
+import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
+import type { AdminAssetService } from './admin-asset.service.js';
+import type { AdminFormService } from './admin-form.service.js';
+import { renderIcon } from './admin-icon.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { isRoleEnough } from './route-permission.function.js';
+
+/** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page that says no. */
+export class AdminShellService {
+  /**
+   * @param assets - where the style and the icon are served.
+   * @param forms - draws the token in the form that signs out.
+   */
+  constructor(
+    private readonly assets: AdminAssetService,
+    private readonly forms: AdminFormService,
+  ) {}
+
+  /**
+   * Draws a screen with the menu, for somebody who is signed in.
+   *
+   * @param screen - the screen.
+   * @returns the whole page.
+   */
+  renderScreen(screen: IAdminScreen): SafeHtml {
+    return this.renderDocument(
+      `${screen.title} | ${screen.pageName} admin`,
+      safeHtml`<a class="skip-link" href="#main">Skip to content</a>
+<div class="admin">
+<header class="admin-side">
+<div class="admin-bar"><a class="status-brand" href="/">${brandMark}${screen.pageName}</a><button class="button button-secondary button-small admin-menu-button" type="button" popovertarget="menu">Menu</button></div>
+${this.renderMenu(screen)}
+</header>
+<main class="admin-main" id="main"><div class="admin-content">
+<div class="page-head"><h1>${screen.title}</h1>${screen.actions === null ? '' : safeHtml`<div class="actions">${screen.actions}</div>`}</div>
+${screen.content}
+</div></main>
+</div>`,
+    );
+  }
+
+  /**
+   * Draws the page that says no. It has no menu, because it is also for people who are not signed in.
+   *
+   * @param words - what to say.
+   * @returns the whole page.
+   */
+  renderRefusal(words: IRefusalWords): SafeHtml {
+    return this.renderDocument(
+      `${words.title} | Status page admin`,
+      safeHtml`<main class="door"><div>
+<p class="status-brand">${brandMark}Status page</p>
+<h1>${words.title}</h1>
+<p class="lead">${words.text}</p>
+</div></main>`,
+    );
+  }
+
+  private renderDocument(title: string, body: SafeHtml): SafeHtml {
+    return safeHtml`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<link rel="icon" href="${this.assets.iconPath}" type="image/svg+xml">
+<link rel="stylesheet" href="${this.assets.stylePath}">
+</head>
+<body>
+${this.renderIconSprite(body)}
+${body}
+</body>
+</html>
+`;
+  }
+
+  /** @returns the drawings of the icons the page uses, and no others. */
+  private renderIconSprite(body: SafeHtml): SafeHtml {
+    const markup = body.toString();
+    const names = (Object.keys(adminIcons) as AdminIconName[]).filter((name) =>
+      markup.includes(`"#icon-${name}"`),
+    );
+    return safeHtml`<svg width="0" height="0" class="icon-sprite" aria-hidden="true">${names.map(
+      (name) =>
+        safeHtml`<symbol id="icon-${name}" viewBox="0 0 16 16">${adminIcons[name]}</symbol>`,
+    )}</svg>`;
+  }
+
+  /** @returns the menu with the screens the person's role opens, the way out to the public page, and the person. */
+  private renderMenu({ member, menuPath, publicUrl }: IAdminScreen): SafeHtml {
+    const groups = adminMenu.map((group) => {
+      const entries = group.filter((entry) => isRoleEnough(member.role, entry.role));
+      return safeHtml`<ul>${entries.map((entry) => this.renderEntry(entry, menuPath))}</ul>
+`;
+    });
+    const publicPage =
+      publicUrl === null
+        ? ''
+        : safeHtml`<li><a href="${publicUrl}">${renderIcon('external')}Open the public page</a></li>
+`;
+    return safeHtml`<nav class="admin-nav" id="menu" popover aria-label="Admin">
+${groups}<ul>${publicPage}<li><a href="/me">${renderIcon('people')}${member.name}<span class="admin-role">${roleLabels[member.role]}</span></a></li>
+<li><form method="post" action="/sign-out">${this.forms.renderToken(member)}<button type="submit">${renderIcon('signOut')}Sign out</button></form></li></ul>
+</nav>`;
+  }
+
+  private renderEntry({ path, icon, label }: IAdminMenuEntry, menuPath: string): SafeHtml {
+    const current = path === menuPath ? safeHtml` aria-current="page"` : '';
+    return safeHtml`<li><a href="${path}"${current}>${renderIcon(icon)}${label}</a></li>
+`;
+  }
+}
