@@ -22,6 +22,10 @@ Ask your user for these. Do not look for a way around them.
 - **Whether to publish.** Unless you were told that you may publish by yourself, show your user the preview of section 4
   first.
 
+- **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it.
+
+Nobody outside the project has reviewed the security of the admin yet. If your user asks, say so, and never call it secure.
+
 Keep the key in an environment variable. Never write it into a file, a log, a report or a commit.
 
 ## 2. Set up a page
@@ -89,7 +93,8 @@ Each component has an `id`, a `name` and a `status`. The examples below use the 
 place of `OAuth`.
 
 The API has the calls and names of Statuspage's own, so a script for that needs a new address and key. Send JSON with
-`Content-Type: application/json`.
+`Content-Type: application/json`. This page shows the calls you need most. [The status page API](../cli/guides/status-page-api.md)
+has every call and field, and somebody who is signed in to the admin can download it as `openapi.json` under **API**.
 
 ### Look before you publish
 
@@ -155,22 +160,24 @@ curl -sS -X POST "$STATUS_API/incidents" \
 - To give it another end: `POST …/incidents/<id>/extend` with `{"incident": {"scheduled_until": "…"}}`.
 - To cancel it: `POST …/incidents/<id>/cancel`. A `body` that you send becomes the last update.
 
-### Every call
+### Drafts from the monitor
 
-All are under `/v1/pages/<page id>`. A key with **Read** can make the `GET` calls and `preview`.
+When a check keeps failing, the admin prepares a draft of an incident. Readers do not see it. Look for one before you open an
+incident of your own, and publish that one:
 
-| Call | Does |
-|---|---|
-| `GET /components`, `GET /components/<id>` | reads components; a group is in the list too, with `"group": true` |
-| `POST /components`, `PATCH /components/<id>` | adds or changes one: `{"component": {"name": …, "status": …}}` |
-| `DELETE /components/<id>` | takes one off the page for good; past incidents still name it |
-| `GET`, `POST /component-groups`, `PATCH`, `DELETE /component-groups/<id>` | the groups: `{"component_group": {"name": …, "components": [ids]}}` |
-| `GET /incidents` | incidents and downtime, the newest first; `?q=` searches |
-| `GET /incidents/unresolved`, `/scheduled`, `/upcoming`, `/active_maintenance` | lists by state |
-| `POST /incidents`, `GET`, `PATCH`, `DELETE /incidents/<id>` | an incident or downtime |
-| `POST /incidents/preview` | what a new incident would look like |
-| `POST /incidents/<id>/cancel`, `POST /incidents/<id>/extend` | planned downtime |
-| `PATCH /incidents/<id>/incident_updates/<update id>` | corrects an update: `{"incident_update": {"body": …}}` |
+```sh
+curl -sS "$STATUS_API/drafts" -H "Authorization: OAuth $STATUS_KEY"
+curl -sS -X POST "$STATUS_API/drafts/q7n4c1x8r2vd/publish"   -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json'   -H 'Idempotency-Key: draft-q7n4c1x8r2vd'   -d '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
+```
+
+Without a body it is published with its own text. `POST …/drafts/<id>/dismiss` keeps it off the page. That is a decision
+for your user: no new draft comes while the same failure goes on. A draft does not say
+which check fails; the alert to the team does. Never put a check's name or an error into a text for readers.
+
+A component can also publish its incidents by itself. Once you change such an incident, it is no longer resolved by itself,
+so resolve it when it is over. [From a failing check to an incident](../cli/guides/status-page-monitor.md) has the rules.
+
+### What holds for all calls
 
 - The status of a component is `operational`, `degraded_performance`, `partial_outage`, `major_outage` or
   `under_maintenance`. Setting it on the component changes the page without an incident, and it stays until somebody sets it
@@ -211,23 +218,32 @@ change the page until the admin is back.
 
 ## 6. The commands on the host
 
-They read the database, so they run on the server, in the folder of `compose.yml`. Put `docker compose exec status` in
-front.
+They run on the server, in the folder of `compose.yml`. Put `docker compose exec status` in front. When something is wrong,
+begin with `doctor`: it checks everything, and each finding has one next step.
+
+```sh
+docker compose exec status stainlex status doctor --format json
+```
+
+It prints `{schemaVersion, checks, isFailing}`. Each check has `findings` of `{code, severity, problem, nextStep}`. While the
+admin is down, use `docker compose run --rm status doctor --format json`.
 
 | Command | Does |
 |---|---|
+| `stainlex status doctor` | says what is wrong and what to do; changes nothing but a test file in the stores |
 | `stainlex status schema` | prints the JSON schema of `status.yml`; needs no server |
 | `stainlex status publish --dry-run` | lists what a publish would change |
 | `stainlex status preview --out <folder>` | writes the whole page to a folder, and publishes nothing |
+| `stainlex status backup` | makes a backup now; do it before you change something on the server |
 | `stainlex status export` | prints everything as JSON, with the names and addresses of the team |
-| `stainlex status sign-in-link` | for your user, not for you |
+| `stainlex status restore`, `stainlex status sign-in-link` | for your user, not for you |
 
 The server publishes every change by itself, so you need no command for that. Never delete the volume `status-state`: the
-database is in it. Every flag is in the [CLI reference](../cli/commands/status.md).
+database is in it. Backups, upgrades and going back are in [Look after your status page](../cli/guides/status-page-care.md). Every flag is in the [CLI reference](../cli/commands/status.md).
 
 ## 7. The Status diagnostics
 
-`docker compose logs status` shows them, and Home in the admin shows what is not working. A setting that is wrong
+`doctor` and `docker compose logs status` show them, and Home in the admin shows what is not working. A setting that is wrong
 switches off its own part and nothing else.
 
 | Code | Fix |
@@ -252,11 +268,16 @@ switches off its own part and nothing else.
 | `Status/CheckUnknown` | A component names a check that the monitor does not have or cannot run. |
 | `Status/AlertFailed` | The team could not be told on one channel. Check `teamAlerts` and `email`. |
 | `Status/NotCaughtUp` | Downtime does not start or end by itself just now. The message names what waits. An editor can do it in the admin. |
+| `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. |
+| `Status/BackupMissing` | There is no good backup of the last day, or no `backupTo`. Set it, or read why the last one failed. |
+| `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
+| `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
+| `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
 | `Status/ChangeRefused`, `Status/ChangeIdReused`, `Status/EditedMeanwhile`, `Status/TargetMissing` | A change was not saved. Over the API you get their message as a 404, 422 or 429, without the code. |
 
 ## 8. The whole loop, in order
 
-1. Read `summary.json`: is there an open incident about this already? Then update that one.
+1. Read `summary.json` and `drafts`: is there an incident or a draft about this already? Then use that one.
 2. Read `components`, and pick the ones that readers would notice.
 3. `preview`, and show your user.
 4. `POST /incidents` with an `Idempotency-Key`. Give your user the `shortlink`.

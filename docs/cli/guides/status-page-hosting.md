@@ -1,8 +1,8 @@
 ---
 title: Host your status page
-description: "Where to put a self-hosted stainlex status page: the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys, your monitor and your alerts."
+description: "Where to put a self-hosted stainlex status page: the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys and your alerts."
 order: 14
-group: Status page guides
+group: Guides
 ---
 
 # Host your status page
@@ -18,6 +18,8 @@ This guide covers where to put both, how to make the store, and what to connect.
 **Keep the page and its store away from your product.** Use another provider than the one your product runs on, and better another DNS zone too. If they share one, the outage that you want to tell people about can take the page down with it.
 
 The same goes for the admin, so that you can write during an outage.
+
+**Before you rely on it:** nobody outside the project has reviewed the security of the admin yet. That review is still to come. Until then, think about who can reach the admin's address, for example only people in your own network or VPN.
 
 | If your product runs on | Put the page on | Put the admin on |
 |---|---|---|
@@ -35,7 +37,7 @@ The same goes for the admin, so that you can write during an outage.
 | Google Cloud Storage | `gs://acme-status` | Opens only on Google's machines, so the admin must run there too |
 | A folder | `./page` | The page is on the same server as the admin, and goes down with it. Good for a try |
 
-Use a bucket for the page alone. **Everything in it is public.** Never put your monitor's history or anything else in it.
+Use a bucket for the page alone. **Everything in it is public.** Never put your backups, your monitor's history or anything else in it.
 
 The store must do four things. `status init` opens the page's address and says which of them is missing.
 
@@ -120,16 +122,22 @@ Any small Linux server with Docker Compose 2.23.1 or newer will do. The admin ne
 
 The keys are never in `status.yml`. They are in `.env` beside `compose.yml`, and each store has variables of its own:
 
-| Store | Variables |
-|---|---|
-| The page's: `publishTo` | `STAINLEX_STATUS_S3_ENDPOINT`, `STAINLEX_STATUS_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY` |
-| The monitor's: `monitorHistory` | `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY` |
+| Store | Setting | Its variables begin with |
+|---|---|---|
+| The page's | `publishTo` | `STAINLEX_STATUS_S3_` |
+| The backups' | `backupTo` | `STAINLEX_STATUS_BACKUP_S3_` |
+| The monitor's history | `monitorHistory` | `STAINLEX_MONITOR_S3_` |
 
-- The endpoint of the page's store is empty for Amazon S3. Set the ID and the secret of a key both, or neither. With neither, the standard AWS credentials are used.
-- The monitor's key counts only together with an endpoint. For Amazon S3, that is the address of the bucket's region, such as `https://s3.eu-west-1.amazonaws.com`.
-- `AWS_REGION` serves both stores. A monitor's history in an `s3://` store cannot be read without it. Write the region of the bucket if it is Amazon's, else `us-east-1`.
+Each set has an `ENDPOINT`, an `ACCESS_KEY_ID`, a `SECRET_ACCESS_KEY` and a `REGION`.
 
-Keep a copy of the page's key where you can reach it when your company's sign-in is down.
+- The endpoint is empty for Amazon S3.
+- Set the ID and the secret of a key both, or neither. With neither, the standard AWS credentials are used.
+- The key of the monitor's history counts only together with an endpoint. For Amazon S3, that is the address of the bucket's region, such as `https://s3.eu-west-1.amazonaws.com`.
+- You seldom need the region. [Environment](../environment.md#status-page) says when.
+
+Give each store a key of its own, and let each key do only its own work.
+
+Keep a copy of the page's key where you can reach it when this server and your company's sign-in are down.
 
 ## Change a setting
 
@@ -152,54 +160,6 @@ The admin listens on port 8080. Open it at https://status-admin.example.net
 
 **When you change `publicUrl`,** feed readers show the old entries as new once. The address of an incident is also its name in the feeds, and it begins with `publicUrl`.
 
-## Connect your monitor
-
-[`stainlex monitor`](../quickstarts/monitor.md) can tell the admin which checks fail. The admin reads the monitor's [history](monitor-history-and-dashboard.md) once a minute, and shows how each check is doing beside the component that it watches. It changes nothing on the page by itself.
-
-**The monitor's history is never public.** It holds a file, the status feed, that names your checks and your hosts. Keep it in a private folder or bucket of its own, and never in the page's. The admin refuses a history that is inside the page's store.
-
-### The monitor in your compose file
-
-`compose.yml` runs a monitor already. Let it keep a history, and let the admin read it. Add this to `status.yml`:
-
-```yaml
-monitorHistory: /monitor
-```
-
-Add the marked lines to `compose.yml`:
-
-```yaml
-services:
-  status:
-    volumes:
-      - ./status.yml:/work/status.yml:ro
-      - status-state:/state
-      - monitor-state:/monitor:ro # add this
-  monitor:
-    environment: # add this
-      STAINLEX_MONITOR_HISTORY: /state # and this
-```
-
-Then start both again:
-
-```sh
-$ docker compose up -d
-```
-
-### A monitor that runs somewhere else
-
-Name the store that its `--history` names, and give the admin a key that may only read it:
-
-```yaml
-monitorHistory: s3://acme-monitor
-```
-
-Several monitors make a list. The history can be in an S3 store, a store like it, Cloud Storage or a folder. **A history in Cloudflare D1 has no feed to read.** On Cloudflare Workers, [keep it in an R2 bucket](monitor-history-and-dashboard.md#choose-a-store) instead.
-
-### Say which check watches what
-
-In the admin, open a component. Under **Checks that watch this**, tick its checks and press **Save the checks**. If no checks are listed, wait a minute: the feed is written by the next run of the monitor and read once a minute. A monitor before stainlex 0.4.3 writes no feed.
-
 ## Hear of trouble yourself
 
 Tell your team when a part of the status page stops working, by Slack, by email or both:
@@ -220,33 +180,19 @@ heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 
 Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.
 
-## When something fails
+## When something is wrong
 
-| What fails | What readers see | What you do |
-|---|---|---|
-| Your product | The page | Write an incident in the admin |
-| The admin's server | The last page. After ten minutes it says that it may be out of date | Start the server again. The admin publishes when it starts |
-| Your sign-in provider or your mail | No change | [Print a sign-in link on the server](status-page-sign-in.md#when-nothing-else-works) |
-| The store takes no changes | The last page | Read the reason on Home. The admin tries again every minute |
-| The store is down | The last copy of your CDN, if it has one, for up to a day | Wait, or move the page to another store, as below |
-| The monitor | No change | Home says that its feed is missing or silent |
+Run [`status doctor`](../commands/status-doctor.md) on the server. It checks the settings, the stores, the page's address, the admin and the monitor, and gives you one next step for each thing that is wrong:
 
-### Look at the page, or take everything out
+```sh
+$ docker compose exec status stainlex status doctor
+```
 
-Two of the [status commands](../commands/status.md) help here. Run them on the server:
-
-- `status preview` writes the whole page to a folder and publishes nothing.
-- `status export` prints everything that the database holds as JSON, without secrets.
-
-### Move the page to another store
-
-1. Make the new store, as above.
-2. On the server, run `status publish` with the address and the key of the new store. Its page among the [status commands](../commands/status.md) has the line to type. It writes the whole page there. Old pages and images that the database cannot draw are copied from the page's present address. If that does not answer, the page is published all the same, and you can run the command again later.
-3. Point the page's name at the new store.
-4. Write the new store into `publishTo` and its key into `.env`, and [start the admin again](#change-a-setting).
+[Look after your status page](status-page-care.md) has the rest: what each failure means for readers, backups, upgrades, and moving the page to another store.
 
 ## See also
 
+- [From a failing check to an incident](status-page-monitor.md): connect your monitor
 - [Sign in to the status page admin](status-page-sign-in.md)
 - [`status serve`](../commands/status-serve.md): what the server does by itself
-- [stainlex status, a guide for AI agents](../../agents/status.md): the API
+- [The status page API](status-page-api.md), and [stainlex status, a guide for AI agents](../../agents/status.md)

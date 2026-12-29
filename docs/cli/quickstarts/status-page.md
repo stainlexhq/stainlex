@@ -115,8 +115,14 @@ Open the link, name the page and its components, and press **Publish**. In about
 - [Let your team sign in](../guides/status-page-sign-in.md) with Google, GitHub, Microsoft, Okta or a link by email.
 - Add a second owner under **People and keys**, so that you are not the only one who can let people in.
 - Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size.
-- [Connect your monitor, and get alerts for the team](../guides/status-page-hosting.md#connect-your-monitor).
-- [Write incidents from a script or an agent](../../agents/status.md).
+- [Connect your monitor](../guides/status-page-monitor.md), so that a failing check prepares an incident.
+- [Get alerts for the team](../guides/status-page-hosting.md#hear-of-trouble-yourself).
+- [Set up backups](../guides/status-page-care.md#set-up-backups). There are none until you do.
+- Write incidents from a script with [the API](../guides/status-page-api.md), or let [an agent](../../agents/status.md) do it.
+- When something is wrong, run [`status doctor`](../commands/status-doctor.md) first.
 - [`status init`](../commands/status-init.md) and [`status serve`](../commands/status-serve.md): every option and rule.
 
-No email goes to readers yet. They can follow the page by RSS or Atom, under **Get updates**.
+Two things to know before you rely on it:
+
+- No email goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
+- Nobody outside the project has reviewed the security of the admin yet. That review is still to come.

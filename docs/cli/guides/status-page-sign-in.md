@@ -1,13 +1,15 @@
 ---
 title: Sign in to the status page admin
 description: "Let your team sign in to the admin of your stainlex status page with Google, GitHub, Microsoft, Okta or any OpenID Connect provider, with a link by email, or with a link from the server when nothing else works."
-order: 15
-group: Status page guides
+order: 16
+group: Guides
 ---
 
 # Sign in to the status page admin
 
 A [link from the server](#when-nothing-else-works) always lets you in. Beside it, your team can sign in with Google, GitHub, Microsoft, Okta or any other OpenID Connect provider, or with a link by email. Turn on as many as you like.
+
+**Nobody outside the project has reviewed the sign-in yet.** That review is still to come. If you can, let only your own network or VPN reach the admin's address until then.
 
 What this page says about the providers comes from their documentation, read on 2026-12-29. No app was made at any of them for it.
 
