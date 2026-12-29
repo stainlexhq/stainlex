@@ -190,6 +190,16 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
+/* The change log: what to show, and what stood there before */
+.log-filter { display: flex; align-items: flex-end; gap: var(--status-space-2); }
+.log-filter > div { flex: 0 1 17rem; min-width: 0; }
+.log > li > div { min-width: 0; overflow-wrap: anywhere; }
+.log p { color: var(--status-text-muted); }
+.old-text { margin-top: var(--status-space-1); }
+.old-text .preview { margin: var(--status-space-1) 0 var(--status-space-2); }
+.old-text dt { color: var(--status-text-muted); font-size: var(--status-size-label); }
+.old-text dd { margin: 0; white-space: pre-wrap; }
+
 /* Look and settings: files, the accent colour and links */
 .input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }
 .input[type='file']::file-selector-button { min-height: calc(var(--status-control) - 0.625rem); margin: 0 var(--status-space-3) 0 0; padding: 0 var(--status-space-3); border: 1px solid var(--status-line-strong); border-radius: 4px; background: transparent; color: var(--status-text); font: 500 var(--status-size-small) / 1 var(--status-font); cursor: pointer; }
@@ -218,6 +228,11 @@ figure { min-width: 0; margin: 0; }
 /* The script shows this line, and only a mouse can do what it says. */
 @media (pointer: coarse) {
   .drag-hint { display: none; }
+}
+/* On a phone a sentence needs the whole width, so its state stands under it. */
+@media (max-width: 39.99rem) {
+  .rows > .row-long { flex-wrap: wrap; }
+  .rows > .row-long > div { flex: 1 0 100%; }
 }
 @media (max-width: 63.99rem) {
   .page-head > .actions { flex: 1 0 100%; }
