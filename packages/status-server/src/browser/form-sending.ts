@@ -1,4 +1,8 @@
-import { keyHintWords } from '../constants/key-hint-words.constant.js';
+/** What stands beside the button of a form that the keyboard can send, by the keys of the computer. */
+const keyHintWords = {
+  apple: 'You can also press ⌘ and Enter.',
+  others: 'You can also press Ctrl and Enter.',
+};
 
 /** What sends a form in earnest: neither the way out nor a button that only shows something. */
 const sendingButtons = '.form-send button:not(.button-quiet, [type="button"], [formnovalidate])';
