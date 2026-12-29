@@ -8,6 +8,7 @@ import type { IPublishPlan } from '../interfaces/i-publish-plan.js';
 import type { IPublishSettings } from '../interfaces/i-publish-settings.js';
 import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
+import { resolveNextSerial } from './resolve-next-serial.function.js';
 
 /**
  * Publishes the page once (F50, design part 1 §5.1): right after a change, and once a minute.
@@ -20,8 +21,7 @@ import type { ISiteEdition } from '../interfaces/i-site-edition.js';
  *
  * **A serial number is used for one drawing of the page only.** An open page takes two pages with the same number for the
  * same page. A reader may have opened a page of a pass that was stopped, so the next pass takes a new number, even when
- * nothing was committed. The database keeps the highest one given, so the numbers also go on rising when the store is
- * replaced by an empty or an older one.
+ * nothing was committed. {@link resolveNextSerial} says how it stays above numbers this writer cannot see.
  *
  * Run it under the lease `LeaseName.publish`: one at a time for a database.
  */
@@ -84,7 +84,7 @@ export class PublishPassService {
     const { manifests, notes, writes } = this.services;
     const { pageId } = this.settings;
     const { revision } = start.content.rows.page;
-    const serial = start.lastSerial + 1;
+    const serial = resolveNextSerial(start.lastSerial, this.clock.now().getTime());
     const edition = { serial, changedAtMs: this.resolveChangedAt(start) };
     const plan = await this.drawPlan(start, edition);
 

@@ -9,4 +9,5 @@ export type { IPublishManifestFile } from './interfaces/i-publish-manifest-file.
 export type { IPublishOutcome } from './interfaces/i-publish-outcome.js';
 export type { IPublishPassParts } from './interfaces/i-publish-pass-parts.js';
 export type { IPublishSettings } from './interfaces/i-publish-settings.js';
+export { resolveNextSerial } from './services/resolve-next-serial.function.js';
 export type { PublishPassService } from './services/publish-pass.service.js';

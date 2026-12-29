@@ -243,6 +243,10 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
 - **Current files** are the front page, open and planned events and those that ended in this pass, the latest `history`,
   `uptime`, feeds, `/api/v2` and `site.json`. Every pass that changes anything writes the current pages, with the new
   serial number inside. **Old pages** (past months, past incidents) are written only when they themselves change.
+- **The next serial number** is the highest known plus one, or the present time in whole seconds since 1970, whichever is
+  larger. So it is also above the numbers a writer cannot see: those of another writer's stopped pass, or those an
+  emptied store or a restored database has forgotten. This needs clocks that are roughly right; with a wrong one the
+  numbers a writer knows still only rise.
 - **Stopped anywhere, run again.** The start of a pass is noted. If it did not finish, the next one writes every current
   file and every other whose hash differs, since a half-written store cannot be judged by the current files' hashes.
 - **Two writers.** If step 5 is refused, someone else committed. Start again at step 1 and write all current files,

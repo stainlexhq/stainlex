@@ -23,6 +23,7 @@ import {
   readManifest,
   renameIncident,
   serialBefore,
+  setLastSerial,
   toBody,
 } from './publish-pass-fixture.spec-support.js';
 import { defineStopTests } from './publish-pass-stops.spec-support.js';
@@ -175,18 +176,6 @@ function defineStoreTests(openNew: OpenRig, openPublished: OpenRig): void {
     for (const refusedKey of wholePass.writtenKeys) await expectRefusal(openChanged, refusedKey);
   });
 
-  it('goes on counting when the store is replaced by an empty one', async () => {
-    const rig = await openPublished();
-    const { target } = await openNew();
-
-    expect(await buildPass({ ...rig, target }).publish()).toEqual({
-      result: PublishResult.published,
-      serial: serialBefore + 2,
-    });
-    // Five files of the page, its model, publish.json and live.json.
-    expect(await target.list('')).toHaveLength(8);
-  });
-
   it('tells no open page of a pass that somebody else overtook, and mends the store after it', async () => {
     const rig = await openPublished();
     await changeEverything(rig);
@@ -221,6 +210,56 @@ function defineStoreTests(openNew: OpenRig, openPublished: OpenRig): void {
     expect((await readFrontModel(rig.target))?.emergencyIds).toEqual(['taken0000001']);
     const files = await readFiles(rig.target);
     expect(findPrivateStrings(JSON.stringify([...files]))).toEqual([]);
+  });
+}
+
+/** Defines the tests of the serial number where a writer cannot see how far the numbers went. */
+function defineSerialTests(openNew: OpenRig, openPublished: OpenRig): void {
+  it('goes on counting when the store is replaced by an empty one', async () => {
+    const rig = await openPublished();
+    const { target } = await openNew();
+
+    expect(await buildPass({ ...rig, target }).publish()).toEqual({
+      result: PublishResult.published,
+      serial: serialBefore + 2,
+    });
+    // Five files of the page, its model, publish.json and live.json.
+    expect(await target.list('')).toHaveLength(8);
+  });
+
+  it('gives a higher number after the store was emptied and the database restored', async () => {
+    const rig = await openPublished();
+    const { serial: seenSerial } = await buildPass(rig).publish();
+    const { target } = await openNew();
+    // The backup is from long before, and no file is left that says how far the numbers went.
+    await setLastSerial(rig.store, 3);
+    rig.clock.nowMs += minuteMs;
+
+    const { serial } = await buildPass({ ...rig, target }).publish();
+    expect(serial).toBeGreaterThan(seenSerial);
+    expect((await readLive(target)).serial).toBe(serial);
+  });
+
+  it('gives a higher number than a pass of another writer that died before its commit', async () => {
+    const rig = await openPublished();
+    await changeEverything(rig);
+    // The eighth write is that of publish.json: every page is in the store by then.
+    const processSwitch = new ProcessSwitch({ atWrite: 8, isWritten: false });
+    await expect(buildPass(rig, processSwitch).publish()).rejects.toThrow('killed');
+    expect((await readManifest(rig.target)).serial).toBe(serialBefore + 1);
+    const seenSerial = (await readFrontModel(rig.target))?.serial ?? 0;
+    expect(seenSerial).toBe(serialBefore + 2);
+
+    // The other writer has a database of its own, which knows nothing of that pass.
+    const other = { ...(await openNew()), target: rig.target };
+    other.clock.nowMs += minuteMs;
+    await changePage(other, 'other', renameIncident('outage000001', 'Told by another writer'));
+    const { result, serial } = await buildPass(other).publish();
+
+    expect(result).toBe(PublishResult.published);
+    expect(serial).toBeGreaterThan(seenSerial);
+    expect((await readFrontModel(rig.target))?.serial).toBe(serial);
+    expect((await readLive(rig.target)).serial).toBe(serial);
   });
 }
 
@@ -282,6 +321,7 @@ export function describePublishPassContract(targetName: string, sources: IPublis
     defineOrderTests(openPublished);
     defineChangeTests(openPublished);
     defineStoreTests(openNew, openPublished);
+    defineSerialTests(openNew, openPublished);
     defineRealPageTests(openNew);
   });
 }

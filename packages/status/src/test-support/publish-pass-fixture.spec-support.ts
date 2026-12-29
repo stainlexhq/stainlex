@@ -26,8 +26,11 @@ import {
   SettableClock,
 } from './status-store-fixture.spec-support.js';
 
-/** The highest serial number of the page before a test publishes it. */
-export const serialBefore = 11;
+/** When the clock of a test starts: three minutes after the newest update of the full database. */
+const openedAtMs = fullDatabaseTimes.updateAt + 180_000;
+
+/** The highest serial number of the page before a test publishes it: that of a pass one second earlier. */
+export const serialBefore = openedAtMs / 1000 - 1;
 
 /** One page with its database and its store, on which a test runs passes. */
 export interface IPublishRig {
@@ -82,7 +85,7 @@ export async function openPublishRig(
   target: IPublishTarget,
 ): Promise<IPublishRig> {
   const clock = new SettableClock();
-  clock.nowMs = fullDatabaseTimes.updateAt + 180_000;
+  clock.nowMs = openedAtMs;
   await new SchemaStepService(database, clock).applyPendingSteps();
   await fillFullDatabase(database);
   const store = createStatusStore(database, { clock, random: new CountingRandom() });

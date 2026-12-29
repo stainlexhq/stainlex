@@ -9,7 +9,7 @@ export interface IPublishStart {
   emergencyFileIds: string[];
   /** The page as the database has it. */
   content: ISiteContent;
-  /** The highest serial number ever given, in the store or in the database; 0 before the first. */
+  /** The highest serial number known, from the store or from the database; 0 before the first. */
   lastSerial: number;
   /**
    * Whether the store holds the files `publish.json` lists: the last pass got to its end, and the store is not an older or
