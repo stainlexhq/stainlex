@@ -24,3 +24,6 @@ export const requestRates: Readonly<Record<RouteLimit, IRequestRate>> = {
 
 /** Tries to sign in to one account (F50, design appendix §D). */
 export const accountSignInRate: IRequestRate = { maxRequests: 5, windowMs: 15 * minuteMs };
+
+/** Sign-in links by email to one mailbox, wherever they are asked for, so that nobody can flood it (F50, design part 2 §9.4). */
+export const signInMailRate: IRequestRate = { maxRequests: 5, windowMs: 60 * minuteMs };

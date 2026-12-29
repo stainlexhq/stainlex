@@ -110,6 +110,9 @@ export const pageWords = {
     windowNow: 'Planned window now',
     window: (start: string, end: string): string => `${start} to ${end}`,
     plannedMaintenance: 'Planned maintenance',
+    maintenanceBegun: 'The maintenance has begun.',
+    maintenanceFinished: 'The maintenance is finished.',
+    maintenanceCancelled: 'This maintenance was cancelled.',
     nothingPlanned: 'Nothing is planned.',
     nothingSoon: 'Nothing in the next 7 days. Later:',
     later: 'Later:',
@@ -119,6 +122,50 @@ export const pageWords = {
     nothingHappened: 'Nothing happened in these 14 days.',
     /** What `/api/v2` says of a cancelled maintenance, for which Statuspage has no state. */
     wasCancelled: 'This maintenance was cancelled.',
+  },
+
+  /** One event's own page. */
+  event: {
+    ended: 'Ended',
+    affectedParts: 'Affected parts',
+    updates: 'Updates',
+    noUpdates: 'There is no update yet.',
+    postmortem: 'Postmortem',
+    published: (day: string): string => `Published ${day}`,
+  },
+
+  history: {
+    title: 'History',
+    whatHappened: 'Incidents and maintenance',
+    months: (first: string, last: string): string =>
+      first === last
+        ? `Incidents and maintenance in ${last}.`
+        : `Incidents and maintenance from ${first} to ${last}.`,
+    onlyMonth: (month: string): string => `Only ${month}`,
+    nothingIn: (month: string): string => `Nothing happened in ${month}.`,
+    nothingYetIn: (month: string): string => `Nothing has happened in ${month} so far.`,
+    otherMonths: 'Other months',
+    older: (month: string): string => `Older: ${month}`,
+    newer: (month: string): string => `Newer: ${month}`,
+  },
+
+  uptimeByMonth: {
+    title: 'Uptime by month',
+    wholeDays: (first: string, last: string): string =>
+      `Whole days from ${first} to ${last}. Today counts once it is over.`,
+    noInformation: 'no information',
+    howItCounts:
+      'A major outage counts in full, a partial outage at 30%. Degraded performance and maintenance do not count. A dash means no information.',
+    notShown: 'This page does not show uptime.',
+  },
+
+  notFound: {
+    title: 'There is no page at this address',
+    lede: 'The address may be mistyped, or what was here is gone.',
+    pages: 'Look here instead',
+    now: 'What works now',
+    history: 'What happened before',
+    uptime: 'Uptime by month',
   },
 
   parts: {

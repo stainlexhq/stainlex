@@ -1,6 +1,7 @@
 import { monitorThemeFonts } from '@stainlex/monitor';
 import { brandIcon, statusBaseStyle } from '@stainlex/status';
 
+import { adminScriptText } from '../constants/admin-script-text.constant.js';
 import { adminStyle } from '../constants/admin-style.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
@@ -27,12 +28,13 @@ async function createAsset(
 }
 
 /**
- * The admin's own style, typefaces and icon (F50, design appendix §D): made from constants when the server starts and
+ * The admin's own style, script, typefaces and icon (F50, design appendix §D): made from constants when the server starts and
  * served from memory. No address of a request ever becomes a path on the disk.
  */
 export class AdminAssetService {
   private constructor(
     private readonly style: IAdminAsset,
+    private readonly script: IAdminAsset,
     private readonly icon: IAdminAsset,
     private readonly fonts: readonly IAdminAsset[],
   ) {}
@@ -40,6 +42,11 @@ export class AdminAssetService {
   /** The address of the stylesheet. */
   get stylePath(): string {
     return this.style.path;
+  }
+
+  /** The address of the script. */
+  get scriptPath(): string {
+    return this.script.path;
   }
 
   /** The address of the icon. */
@@ -75,6 +82,7 @@ export class AdminAssetService {
         'css',
         'text/css; charset=utf-8',
       ),
+      await createAsset(encoder.encode(adminScriptText), 'js', 'text/javascript; charset=utf-8'),
       await createAsset(encoder.encode(brandIcon.toString()), 'svg', 'image/svg+xml'),
       fonts,
     );
@@ -105,7 +113,9 @@ export class AdminAssetService {
 
   /** @returns the file at the address, which must be one of ours to the letter. */
   private serveAsset(path: string): Response {
-    const asset = [this.style, this.icon, ...this.fonts].find((file) => file.path === path);
+    const asset = [this.style, this.script, this.icon, ...this.fonts].find(
+      (file) => file.path === path,
+    );
     if (asset === undefined) {
       throw new RequestRefusedException(404);
     }

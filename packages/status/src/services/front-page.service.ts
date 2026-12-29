@@ -2,7 +2,6 @@ import { pageWords } from '../constants/page-words.constant.js';
 import type { IFrontPageDrawings } from '../interfaces/i-front-page-drawings.js';
 import type { IPageAssetKeys } from '../interfaces/i-page-asset-keys.js';
 import type { IPageEvents } from '../interfaces/i-page-events.js';
-import type { IPageFact } from '../interfaces/i-page-fact.js';
 import type { IPageHeadline } from '../interfaces/i-page-headline.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
@@ -10,6 +9,7 @@ import type { EventBlockService } from './event-block.service.js';
 import { toPageAddress } from './page-address.function.js';
 import type { PageEventsService } from './page-events.service.js';
 import type { PageHeadlineService } from './page-headline.service.js';
+import { renderPageHero } from './page-hero.function.js';
 import type { PageShellService } from './page-shell.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -50,6 +50,7 @@ export class FrontPageService {
       title: `${headline.before}${headline.highlighted}${headline.after}`,
       navigationPath: '',
       isFinal: false,
+      changedAtMs: model.changedAtMs,
       content: safeHtml`${renderHeadline(headline, page)}
 <div class="container status-main" data-status-key="page">
 ${events.openIncidents.map((incident) => blocks.renderEvent(incident, page, true))}${renderDowntime(blocks, events, page)}${components.renderComponents(model)}${lists.renderPlanned(events, page)}<div class="columns columns-even" data-status-key="past-and-updates">
@@ -76,22 +77,18 @@ ${drawn}</div>
 `;
 }
 
-/** @returns the headline with one highlighted phrase, the line under it and the facts. */
+/** @returns the headline with one highlighted phrase, under the team's own line. */
 function renderHeadline(headline: IPageHeadline, page: ISitePage): SafeHtml {
   const { after, before, facts, highlighted, lede, state } = headline;
-  // An incident without an impact has no colour of its own, and the light behind the headline steps back all the same.
-  const tone = state === 'unknown' ? 'degraded' : state;
   const phrase = highlighted === '' ? '' : safeHtml`<span class="highlight">${highlighted}</span>`;
-  const ownLine =
-    page.headline === null ? '' : safeHtml`<p class="small muted">${page.headline}</p>\n`;
-  return safeHtml`<section class="status-hero is-${tone}" data-status-key="headline"><div class="container">
-${ownLine}<h1>${before}${phrase}${after}</h1>
-${lede === null ? '' : safeHtml`<p class="status-lede">${lede}</p>\n`}${facts.length === 0 ? '' : safeHtml`<dl class="status-facts">${facts.map(renderFact)}</dl>\n`}</div></section>`;
-}
-
-/** @returns one fact under the headline. */
-function renderFact({ isFigure, label, value }: IPageFact): SafeHtml {
-  return safeHtml`<div><dt>${label}</dt><dd${isFigure ? safeHtml` class="figure"` : ''}>${value}</dd></div>`;
+  return renderPageHero({
+    tone: state,
+    attributes: '',
+    above: page.headline === null ? null : safeHtml`<p class="small muted">${page.headline}</p>`,
+    title: safeHtml`${before}${phrase}${after}`,
+    lede,
+    facts,
+  });
 }
 
 /** @returns the ways to hear of a change. Sign-up by email joins them with the emails themselves. */

@@ -10,19 +10,13 @@ const badness: Record<`${ComponentStatus}`, number> = {
   major_outage: 4,
 };
 
-/** A status by hand or a downtime's: it holds from when it was set until it is changed. */
+/** A status by hand: it holds from when it was set until it is changed. */
 interface IModelHold {
   maker: string;
   componentId: string;
   status: ComponentStatus;
   fromMs: number;
   toMs: number;
-}
-
-/** A downtime of the model. */
-interface IModelEvent {
-  isOpen: boolean;
-  claims: Map<string, ComponentStatus>;
 }
 
 /** One update of the model's incidents: what it says, and from when on. */
@@ -52,28 +46,47 @@ export class ComponentModel {
   /** The components that are archived. */
   readonly archivedIds = new Set<string>();
 
-  /** The planned downtime. */
-  readonly events = new Map<string, IModelEvent>();
-
-  /** The incidents, deleted ones included. */
+  /** The incidents, deleted ones included, and the downtime that has begun. */
   readonly incidents = new Map<string, IModelIncident>();
+
+  private readonly startDates = new Map<string, string>();
 
   private readonly holds: IModelHold[] = [];
 
   /** Adds a component; {@link settle} then adds what is claimed for it now. */
-  addComponent(id: string, ownStatus: ComponentStatus, workedSinceMs: number | null): void {
+  addComponent(id: string, ownStatus: ComponentStatus, startDate: string | null): void {
     this.ownStatuses.set(id, ownStatus);
-    if (workedSinceMs === null) return;
-    this.holds.push({
-      ...{ maker: 'hand', componentId: id, status: ComponentStatus.operational },
-      ...{ fromMs: workedSinceMs, toMs: Infinity },
-    });
+    if (startDate === null) return;
+    // With a start date in the past it worked from that day until now.
+    this.startDates.set(id, startDate);
+    this.holdOperational(id, Date.parse(startDate), Infinity);
   }
 
-  /** Marks an incident as deleted. */
+  /** Lets a component count from another day; says whether that hides no outage and so is allowed. */
+  moveStartDate(id: string, startDate: string): boolean {
+    if (this.startDates.get(id) === startDate) return true;
+    const startMs = Date.parse(startDate);
+    const outages = this.listSpans()
+      .get(id)
+      ?.filter(({ status }) => badness[status] >= badness.partial_outage);
+    if (outages?.some(({ startedAt }) => startedAt < startMs) === true) return false;
+    this.startDates.set(id, startDate);
+    const byHand = this.holds.filter(({ maker, componentId }) => {
+      return maker === 'hand' && componentId === id;
+    });
+    const firstMs = Math.min(...byHand.map(({ fromMs }) => fromMs));
+    if (startMs < firstMs) this.holdOperational(id, startMs, firstMs);
+    return true;
+  }
+
+  /** Marks an incident as deleted, or forgets one that was over before it was on the page. */
   deleteIncident(id: string, atMs: number): void {
     const incident = this.incidents.get(id);
     if (incident === undefined) return;
+    if (!incident.updates.some(({ isOpen }) => isOpen)) {
+      this.incidents.delete(id);
+      return;
+    }
     const deletedAt = new Map<string, number>();
     for (const componentId of this.ownStatuses.keys()) {
       const settledMs = this.findSettledTime(componentId, atMs);
@@ -86,15 +99,10 @@ export class ComponentModel {
     incident.deletedAt = deletedAt;
   }
 
-  /** Records what is claimed by hand and by downtime from a moment on. */
+  /** Records what is claimed by hand from a moment on. */
   settle(atMs: number): void {
     for (const [componentId, ownStatus] of this.ownStatuses) {
-      const wanted = new Map([['hand', ownStatus]]);
-      for (const [eventId, { isOpen, claims }] of this.events) {
-        const status = claims.get(componentId);
-        if (isOpen && status !== undefined) wanted.set(eventId, status);
-      }
-      this.settleComponent(componentId, wanted, atMs);
+      this.settleComponent(componentId, new Map([['hand', ownStatus]]), atMs);
     }
   }
 
@@ -113,6 +121,12 @@ export class ComponentModel {
         return [id, joinSpans(spans)];
       }),
     );
+  }
+
+  /** Notes that a component worked for a time before anybody set a status. */
+  private holdOperational(componentId: string, fromMs: number, toMs: number): void {
+    const status = ComponentStatus.operational;
+    this.holds.push({ maker: 'hand', componentId, status, fromMs, toMs });
   }
 
   /** Ends what is no longer claimed for a component, and starts what is new. */

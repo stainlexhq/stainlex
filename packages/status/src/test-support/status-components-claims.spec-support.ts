@@ -66,6 +66,32 @@ function defineSeveralClaimsTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The test of the list that says why a component shows another status than its own. */
+function defineClaimListTests(databases: IStatusStoreDatabases): void {
+  it('lists what open incidents and running downtime claim, and nothing else', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
+    await writeIncident(first, 'c1', [
+      claim('outage', api, ComponentStatus.majorOutage),
+      claim('slowness', web, ComponentStatus.partialOutage),
+      moveTo('slowness', 'resolved'),
+      openEvent('upgrade', 'maintenance', 'in_progress'),
+      claim('upgrade', api, ComponentStatus.underMaintenance),
+      openEvent('later', 'maintenance', 'scheduled'),
+      claim('later', web, ComponentStatus.underMaintenance),
+    ]);
+
+    const claims = await firstContent.components.listIncidentClaims('page');
+
+    expect(
+      claims.map(({ componentId, incidentId, kind }) => [componentId, incidentId, kind]),
+    ).toEqual([
+      [api, 'outage', 'incident'],
+      [api, 'upgrade', 'maintenance'],
+    ]);
+  });
+}
+
 /** The test of what claims nothing. */
 function defineNoClaimTests(databases: IStatusStoreDatabases): void {
   it('claims nothing for a draft, a cancelled downtime or a deleted incident', async () => {
@@ -169,6 +195,7 @@ function defineArchiveTests(databases: IStatusStoreDatabases): void {
  */
 export function defineComponentClaimTests(databases: IStatusStoreDatabases): void {
   defineSeveralClaimsTests(databases);
+  defineClaimListTests(databases);
   defineNoClaimTests(databases);
   defineOwnStatusTests(databases);
   defineArchiveTests(databases);

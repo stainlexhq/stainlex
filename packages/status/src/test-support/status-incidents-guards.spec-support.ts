@@ -1,0 +1,177 @@
+import { expect, it } from 'vitest';
+
+import type { IncidentState } from '../enums/incident-state.enum.js';
+import { SiteRowsService } from '../services/site-rows.service.js';
+import {
+  createComponents,
+  describeRequest,
+  openComponentServers,
+} from './status-components-fixture.spec-support.js';
+import {
+  countRows,
+  describeOpening,
+  expectRefused,
+  requestAs,
+  requireRead,
+  say,
+} from './status-incidents-fixture.spec-support.js';
+import {
+  type IStatusStoreDatabases,
+  readEverything,
+  startMs,
+} from './status-store-fixture.spec-support.js';
+
+/** The tests of ids that belong to something else. */
+function defineOwnershipTests(databases: IStatusStoreDatabases): void {
+  it('refuses the id of another update, and of a deleted incident whose downtime counts', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const chosen = { id: 'deletedone01', components: [say(api, 'major_outage')] };
+    await incidents.open(describeRequest('i1'), describeOpening('investigating', chosen));
+    firstClock.nowMs = startMs + 1000;
+    await incidents.delete(describeRequest('d'), 'deletedone01');
+    const kept = describeOpening('investigating', { updateId: 'takenupdate1' });
+    await incidents.open(describeRequest('i2'), kept);
+    const { id } = (await incidents.open(describeRequest('i3'), describeOpening('investigating')))
+      .target;
+    const before = await readEverything(first);
+
+    const update = { message: 'Mine.', updateId: 'takenupdate1' };
+    await expectRefused([
+      ['idTaken', incidents.update(describeRequest('u'), id, update)],
+      ['idTaken', incidents.open(describeRequest('i4'), describeOpening('investigating', chosen))],
+    ]);
+
+    expect(await readEverything(first)).toEqual(before);
+  });
+
+  it('knows an incident on its own page only', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const { target } = await incidents.open(describeRequest('i'), describeOpening('investigating'));
+
+    expect(await incidents.read('other', target.id)).toBeNull();
+  });
+}
+
+/** The tests of what an edit may change, and what it leaves. */
+function defineEditGuardTests(databases: IStatusStoreDatabases): void {
+  it('keeps when an incident was published and who was told, whatever is edited', async () => {
+    const { first, database, firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const opening = describeOpening('investigating', { updateId: 'firstupdate1' });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    await database.writeBatch([{ sql: 'UPDATE incidentUpdate SET isTold = 1', values: [] }]);
+    firstClock.nowMs = startMs + 5000;
+
+    const edit = { displayAt: startMs + 1000 };
+    await incidents.editUpdate(describeRequest('e'), id, 'firstupdate1', edit);
+
+    const incident = await requireRead(firstContent, id);
+    expect(incident.publishedAt).toBe(startMs);
+    // The page says "edited" when only the time was changed, too.
+    expect(incident.updates).toMatchObject([
+      { displayAt: startMs + 1000, editedAt: startMs + 5000, body: 'We are looking.' },
+    ]);
+    expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(1);
+  });
+
+  it('refuses a text that does not fit in an edit, and a start that is still to come', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const opening = describeOpening('investigating', { updateId: 'firstupdate1' });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    const before = await readEverything(first);
+    const request = describeRequest('x');
+    const later = { startedAt: startMs + 1 };
+
+    await expectRefused([
+      ['messageMissing', incidents.editUpdate(request, id, 'firstupdate1', { message: ' ' })],
+      [
+        'messageTooLong',
+        incidents.editUpdate(request, id, 'firstupdate1', { message: 'm'.repeat(25_001) }),
+      ],
+      ['timeInFuture', incidents.open(request, describeOpening('investigating', later))],
+      ['timeInFuture', incidents.open(requestAs('monitor', 'y'), describeOpening('draft', later))],
+    ]);
+
+    expect(await readEverything(first)).toEqual(before);
+  });
+
+  it('moves a public update past what only the team sees', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const draft = describeOpening('draft', { startedAt: startMs - 9000 });
+    const { id } = (await incidents.open(requestAs('monitor', 'd'), draft)).target;
+    firstClock.nowMs = startMs + 1000;
+    const publishing = { state: 'investigating' as IncidentState, updateId: 'publicone001' };
+    await incidents.update(describeRequest('p'), id, publishing);
+
+    const edit = { displayAt: startMs - 5000 };
+    await incidents.editUpdate(describeRequest('e'), id, 'publicone001', edit);
+
+    const { updates } = await requireRead(firstContent, id);
+    expect(updates.map(({ isPublic, displayAt }) => [isPublic, displayAt])).toEqual([
+      [true, startMs - 5000],
+      [false, startMs],
+    ]);
+  });
+}
+
+/** The tests of what follows from the timeline. */
+function defineTimelineTests(databases: IStatusStoreDatabases): void {
+  it('says since when an incident is under watch, not when that was last said', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const { id } = (await incidents.open(describeRequest('i'), describeOpening('monitoring')))
+      .target;
+    firstClock.nowMs = startMs + 1000;
+    await incidents.update(describeRequest('u'), id, { message: 'Still fine.' });
+
+    expect((await requireRead(firstContent, id)).monitoringAt).toBe(startMs);
+  });
+
+  it('shows readers two updates of one moment in the order they were written', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const opening = describeOpening('investigating', { updateId: 'aaaaaaaaaaaa' });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    const end = { state: 'resolved' as IncidentState, message: 'Over.', updateId: 'zzzzzzzzzzzz' };
+    await incidents.update(describeRequest('u'), id, end);
+
+    const window = { startMs, firstDay: '2026-12-29', lastDay: '2026-12-29' };
+    const rows = await new SiteRowsService(first.reader).readRows('page', window);
+
+    const shown = rows?.updates.filter(({ eventId }) => eventId === id).map(({ state }) => state);
+    expect(shown).toEqual(['resolved', 'investigating']);
+    const { updates } = await requireRead(firstContent, id);
+    expect(updates.map(({ state }) => state)).toEqual(['investigating', 'resolved']);
+  });
+
+  it('publishes the text of the draft, never one that was for the team', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const { id } = (await incidents.open(requestAs('monitor', 'd'), describeOpening('draft')))
+      .target;
+    const withdrawal = { state: 'withdrawn' as IncidentState, message: 'Check eu-1 passes again.' };
+    await incidents.update(requestAs('monitor', 'w'), id, withdrawal);
+
+    const state = 'resolved' as IncidentState;
+    await incidents.update(describeRequest('p'), id, { state });
+
+    const { updates } = await requireRead(firstContent, id);
+    expect(updates.find(({ isPublic }) => isPublic)?.body).toBe('We are looking.');
+  });
+}
+
+/**
+ * The tests of what an incident protects: ids, times and texts that a mistake would overwrite or show (F50, task 1725).
+ *
+ * @param databases - opens the adapter's databases.
+ */
+export function defineIncidentGuardTests(databases: IStatusStoreDatabases): void {
+  defineOwnershipTests(databases);
+  defineEditGuardTests(databases);
+  defineTimelineTests(databases);
+}

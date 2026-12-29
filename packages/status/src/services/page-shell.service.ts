@@ -3,7 +3,6 @@ import { type PageIconName, pageIcons } from '../constants/page-icons.constant.j
 import { pageWords } from '../constants/page-words.constant.js';
 import { PageTheme } from '../enums/page-theme.enum.js';
 import type { IPageFrame } from '../interfaces/i-page-frame.js';
-import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import { isSafeLink, toPageAddress } from './page-address.function.js';
 import { renderPageIcon } from './page-icon.function.js';
@@ -53,7 +52,7 @@ ${renderHeader(frame)}
 ${renderNotices()}
 <main id="main">
 ${content}</main>
-${this.renderFooter(model)}`;
+${this.renderFooter(frame)}`;
     return safeHtml`<!doctype html>
 <html ${this.renderRootAttributes(frame)}>
 <head>
@@ -73,25 +72,32 @@ ${body}
   }
 
   /** @returns the language, the theme and what the page says about itself to its script. */
-  private renderRootAttributes({ isFinal, model }: IPageFrame): SafeHtml {
-    const { changedAtMs, page, serial } = model;
+  private renderRootAttributes({ changedAtMs, isFinal, model }: IPageFrame): SafeHtml {
+    const { page, serial } = model;
+    const changed =
+      changedAtMs === null
+        ? ''
+        : safeHtml` data-status-changed="${new Date(changedAtMs).toISOString()}"`;
     const theme = page.theme === PageTheme.dark ? '' : safeHtml` data-theme="${page.theme}"`;
-    return safeHtml`lang="${pageWords.language}"${theme} data-status-serial="${isFinal ? 'final' : serial}" data-status-changed="${new Date(changedAtMs).toISOString()}" data-status-live="${toPageAddress(page, 'live.json')}" data-status-zone="${page.timeZone}"`;
+    return safeHtml`lang="${pageWords.language}"${theme} data-status-serial="${isFinal ? 'final' : serial}"${changed} data-status-live="${toPageAddress(page, 'live.json')}" data-status-zone="${page.timeZone}"`;
   }
 
-  /** @returns when the page last changed, whose time it shows, and the team's links. */
-  private renderFooter({ changedAtMs, page }: ISiteModel): SafeHtml {
-    const { links, timeZone } = page;
-    const zone = this.time.formatZone(changedAtMs, timeZone);
-    const day = this.time.formatDayWithYear(this.time.toDay(changedAtMs, timeZone));
-    const changed = `${day}, ${this.time.formatClock(changedAtMs, timeZone)} ${zone}`;
+  /** @returns when the page last changed, and the team's links. */
+  private renderFooter({ changedAtMs, model }: IPageFrame): SafeHtml {
+    const { links } = model.page;
     const drawnLinks = links
       .filter(({ url }) => isSafeLink(url))
       .map(({ label, url }) => safeHtml`<a href="${url}">${label}</a> `);
     return safeHtml`<footer class="status-footer"><div class="container">
-<p>${words.lastChanged(changed)} ${words.timeZone(toPlace(timeZone), zone)}</p>
-<div class="status-links">${drawnLinks}<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a></div>
+${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div class="status-links">${drawnLinks}<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a></div>
 </div></footer>`;
+  }
+
+  /** @returns when the page last changed, and whose time it shows. */
+  private renderChanged(changedAtMs: number, { timeZone }: ISitePage): SafeHtml {
+    const zone = this.time.formatZone(changedAtMs, timeZone);
+    const changed = this.time.formatFullMoment(changedAtMs, timeZone);
+    return safeHtml`<p>${words.lastChanged(changed)} ${words.timeZone(toPlace(timeZone), zone)}</p>\n`;
   }
 }
 

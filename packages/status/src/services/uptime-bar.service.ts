@@ -3,12 +3,11 @@ import { pageWords } from '../constants/page-words.constant.js';
 import type { ISiteDays } from '../interfaces/i-site-days.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { ISiteUptimeRun } from '../interfaces/i-site-uptime-run.js';
+import { formatPercent } from './format-percent.function.js';
 import type { PageTimeService } from './page-time.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const words = pageWords.parts;
-
-const HUNDREDTHS_PER_PERCENT = 100;
 
 /**
  * Draws a part's last 90 days (F50 look §7).
@@ -74,13 +73,4 @@ export class UptimeBarService {
 /** @returns how many days the runs cover. */
 function sumDays(runs: readonly ISiteUptimeRun[]): number {
   return runs.reduce((sum, { dayCount }) => sum + dayCount, 0);
-}
-
-/** @returns `99.98%`, rounded down, so that 100% always means that no outage was counted. */
-function formatPercent(percent: number): string {
-  // The figure may be a hair under its last decimal, as 99.99 * 100 is.
-  const hundredths = Math.floor(percent * HUNDREDTHS_PER_PERCENT + 1e-6);
-  return hundredths % HUNDREDTHS_PER_PERCENT === 0
-    ? `${hundredths / HUNDREDTHS_PER_PERCENT}%`
-    : `${(hundredths / HUNDREDTHS_PER_PERCENT).toFixed(2)}%`;
 }

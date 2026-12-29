@@ -279,7 +279,7 @@ describe('ProviderSignInService, one more way to sign in (F50, task 1756)', () =
 
   it('adds the method for the person whose session began it', async () => {
     await expect(addGoogle(await access.signIn('editor'))).resolves.toEqual({
-      path: '/me',
+      path: '/me?done=added',
       cookie: null,
     });
     expect(await countRows('memberIdentity')).toEqual([

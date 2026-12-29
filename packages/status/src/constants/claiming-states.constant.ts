@@ -9,3 +9,10 @@ export const claimingStates: readonly IncidentState[] = [
   ...[IncidentState.investigating, IncidentState.identified, IncidentState.monitoring],
   ...[IncidentState.inProgress, IncidentState.verifying],
 ];
+
+/**
+ * SQL that keeps the incidents and the downtime of page `?1` that claim something. Both kinds are named so that the index
+ * `incidentByState` finds the few open ones among years of incidents.
+ */
+export const claimingIncidentsSql = `incident.pageId = ?1 AND incident.kind IN ('incident', 'maintenance')
+    AND incident.state IN (${claimingStates.map((state) => `'${state}'`).join(', ')})`;
