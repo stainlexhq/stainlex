@@ -6,7 +6,7 @@ import {
   SchemaStepService,
 } from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
-import type { IBackupOptions, IFeedStore } from '@stainlex/status-server';
+import { type IBackupOptions, type IFeedStore, UpgradeService } from '@stainlex/status-server';
 
 import type { IStatusServeParts } from '../interfaces/i-status-serve-parts.js';
 import type { IStatusServeRequest } from '../interfaces/i-status-serve-request.js';
@@ -47,9 +47,9 @@ export class StatusServeService {
     this.checkPrivateStores(request);
     const database = await runnersModule.openStatusDatabase(databasePath, 'create');
     try {
-      const schemaSteps = new SchemaStepService(database, clock);
-      if (await schemaSteps.isUpgradePending()) await database.keepCopyOfSchema();
-      await schemaSteps.applyPendingSteps();
+      await new UpgradeService(new SchemaStepService(database, clock), () =>
+        database.keepCopyOfSchema(),
+      ).upgrade();
       const store = statusModule.createStore(database);
       await pageStoreService.assertFirstStoreFits(store, target, config.publishTo);
       await this.run(request, { store, target, useCopy: (use) => database.useCopy(use) }, signal);

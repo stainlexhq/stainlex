@@ -10,4 +10,6 @@ export enum LeaseName {
   mail = 'mail',
   /** Copying the database to the private store. */
   backup = 'backup',
+  /** Deleting old rows. */
+  retention = 'retention',
 }
