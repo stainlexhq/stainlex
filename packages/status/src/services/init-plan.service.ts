@@ -173,6 +173,10 @@ trustedProxies: 1
       '  file_server {',
       '    hide .stainlex-publish',
       '  }',
+      // Who opens the page before it is there must find it a moment later.
+      '  handle_errors {',
+      '    header Cache-Control no-store',
+      '  }',
       '}',
     ];
   }

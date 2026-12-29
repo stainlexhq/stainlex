@@ -302,6 +302,15 @@ describe('StatusInitService (F50, task 1771)', () => {
     expect(read('compose.yml')).not.toContain('__STAINLEX');
   });
 
+  it('lets nobody keep an answer that is not the page', async () => {
+    await createService().init(localTry);
+
+    const { configs } = parse('compose.yml') as { configs: { caddyfile: { content: string } } };
+    const [, pageSite = ''] = configs.caddyfile.content.split('root * /page');
+    expect(pageSite).toContain('header Cache-Control "public, max-age=30');
+    expect(pageSite).toContain('  handle_errors {\n    header Cache-Control no-store\n  }\n');
+  });
+
   it('publishes nothing but the admin when the page is in a store', async () => {
     await createService().init(request);
 
