@@ -98,12 +98,12 @@ or `gs://<bucket>[/<prefix>]` (on Workers an R2 binding or D1). Any other value 
 `--location <id>` (or `STAINLEX_MONITOR_LOCATION`, default `default`; 1 to 32 lower-case letters, digits or hyphens)
 names where the run ran, and each location keeps its own summary. A run writes a redacted record, a detail for each
 failed check, the location's summary, its daily file `history/days/<location>/<yyyy-mm-dd>.json` (each check's passed,
-failed, skipped and missed runs and latency counts, kept 400 days whatever `keepDays` says; the first runs after 0.4 move the
-summary's days there, 10 a run; a D1 database without the table `_stainlex_monitor_day` keeps them in the summary, and the
-Note `Monitor/UpgradeStepNeeded` gives the command to run, once a UTC day; going back to 0.4.x shows no uptime in the
-dashboard until you update again) and its status feed `history/feed/<location>.json` (each check's state, since when, its
-newest ten runs, and the newest 500 outages; private, as it names checks and hosts; D1 keeps none and says so once a UTC day); a run longer than 15 seconds
-replaces its own every 15 seconds. History fails open: `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict`
+failed, skipped and missed runs and latency counts, kept 400 days whatever `keepDays` says) and its status feed
+`history/feed/<location>.json` (each check's state, since when, its newest ten runs, and the newest 500 outages; private, as
+it names checks and hosts); a run longer than 15 seconds replaces its own every 15 seconds. Upgrading from 0.4.3 needs no
+step, except on D1: create the table `_stainlex_monitor_day` (D1 keeps no feed). The upgrade alarms nobody, and going back to
+0.4.x shows no uptime until you upgrade again; the guide's section "What changes when you upgrade" has the command and the
+costs. History fails open: `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict`
 and `Monitor/HistoryUnreadable` are Warnings and never fail a run or hold back an alert. `monitors/config.yml` may set
 `history: { keepDays: 1..400, failureDetailKept: 0..1000 }`. The first run of each UTC day at a location prunes that
 location's run records older than `keepDays - 1` days before today and failure details beyond the newest
