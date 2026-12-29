@@ -3,14 +3,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 
 import type { ILiveDocument } from '../../packages/status/src/interfaces/i-live-document.js';
+import type { IPageAssets } from '../../packages/status/src/interfaces/i-page-assets.js';
 import type { IPageScript } from '../../packages/status/src/interfaces/i-page-script.js';
 import { resolvePublishHeaders } from '../../packages/status/src/services/publish-headers.function.js';
-import {
-  createStatusPage,
-  createStatusStyle,
-  readMockupFile,
-  type StatusMockup,
-} from './status-page-html.ts';
+import { createStatusPage, type StatusPageName } from './status-page-html.ts';
 
 /** How long the CDN hands out a copy before it asks the store again: the `max-age` of the page's files. */
 const copyKeptForMs = 30_000;
@@ -47,14 +43,18 @@ export class StatusPageStage {
   /**
    * @param startsAt - the server's time, in UTC.
    * @param script - the page's script.
+   * @param assets - its style, typefaces and icon.
    */
   constructor(
     startsAt: string,
     private readonly script: IPageScript,
+    private readonly assets: IPageAssets,
   ) {
     this.now = Date.parse(startsAt);
     this.live = { serial: 0, checkedAt: startsAt, writer: 'admin' };
-    this.store.set('/status.css', createStatusStyle());
+    for (const { key, body } of assets.files) {
+      this.store.set(`/${key}`, Buffer.from(body));
+    }
     this.store.set(`/${script.key}`, script.text);
     this.server = createServer((request, response) => {
       this.answer(request, response);
@@ -74,19 +74,19 @@ export class StatusPageStage {
   /**
    * Publishes a page and confirms it.
    *
-   * @param mockup - which of the approved pages.
+   * @param name - which page.
    * @param serial - its serial number, or `final`, which is published under the number after the last one.
    * @param change - changes its HTML first.
    */
   publish(
-    mockup: StatusMockup,
+    name: StatusPageName,
     serial: number | 'final',
     change: (html: string) => string = (html) => html,
   ): void {
-    const html = createStatusPage(mockup, {
+    const html = createStatusPage(name, {
       serial,
-      changedAt: new Date(this.now).toISOString(),
-      scriptAddress: `/${this.script.key}`,
+      changedAtMs: this.now,
+      assets: { ...this.assets, scriptKey: this.script.key },
     });
     this.store.set('/', change(html));
     const liveSerial = serial === 'final' ? this.live.serial + 1 : serial;
@@ -138,7 +138,7 @@ export class StatusPageStage {
       }
       return JSON.stringify(this.live);
     }
-    return path.startsWith('/fonts/') ? readMockupFile(path.slice(1)) : this.store.get(path);
+    return this.store.get(path);
   }
 
   private answer(request: IncomingMessage, response: ServerResponse): void {
@@ -166,11 +166,13 @@ export class StatusPageStage {
     }
     const takenAt = isKept ? kept.takenAt : this.now;
     this.copies.set(path, { body, takenAt });
-    const { contentType, cacheControl } = resolvePublishHeaders(path === '/' ? 'index.html' : path);
+    const { contentType, cacheControl } = resolvePublishHeaders(
+      path === '/' ? 'index.html' : path.slice(1),
+    );
     const entityTag = `"${createHash('sha256').update(body).digest('hex')}"`;
     response.sendDate = false;
     response.writeHead(request.headers['if-none-match'] === entityTag ? 304 : 200, {
-      'Content-Type': path.endsWith('.woff2') ? 'font/woff2' : contentType,
+      'Content-Type': contentType,
       'Cache-Control': cacheControl,
       ETag: entityTag,
       Date: new Date(takenAt).toUTCString(),

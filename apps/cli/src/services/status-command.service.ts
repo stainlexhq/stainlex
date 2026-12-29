@@ -1,7 +1,13 @@
 import type { Command } from 'commander';
 
+import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { ExitCodeService } from './exit-code.service.js';
+import { MonitorReporterService } from './monitor-reporter.service.js';
+import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
+import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
+import { TerminalPromptService } from './terminal-prompt.service.js';
 
 /**
  * Adds the `stainlex status` command group to the program (F50, design appendix §C); each subcommand is its own
@@ -10,21 +16,36 @@ import { StatusSchemaCommandService } from './status-schema-command.service.js';
 export class StatusCommandService {
   /**
    * @param diagnosticsReporterService - the only writer to stdout and stderr.
+   * @param exitCodeService - maps each command's outcome to an exit code.
    */
-  constructor(private readonly diagnosticsReporterService: DiagnosticsReporterService) {}
+  constructor(
+    private readonly diagnosticsReporterService: DiagnosticsReporterService,
+    private readonly exitCodeService: ExitCodeService,
+  ) {}
 
   /**
    * Adds `status` and its subcommands to the program.
    *
    * @param program - the program with its global flags.
+   * @param commandRun - the run the commands call the pipeline for and record their exit code on.
    */
-  register(program: Command): void {
+  register(program: Command, commandRun: ICommandRun): void {
     const status = program
       .command('status')
       .summary('Run a status page on your own host.')
       .description(
         'Run a status page on your own host. The page is plain files in a store that readers open directly, so it stays up when your product is down.',
       );
+    new StatusInitCommandService(
+      new TerminalPromptService(process.stdin, this.diagnosticsReporterService),
+      new MonitorReporterService(this.diagnosticsReporterService),
+      this.diagnosticsReporterService,
+      this.exitCodeService,
+    ).register(status, commandRun);
     new StatusSchemaCommandService(this.diagnosticsReporterService).register(status);
+    new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
+      status,
+      commandRun,
+    );
   }
 }

@@ -1,7 +1,7 @@
 ---
 title: stainlex status schema
 description: "Print the JSON schema of status.yml."
-order: 2
+order: 3
 group: Status
 ---
 

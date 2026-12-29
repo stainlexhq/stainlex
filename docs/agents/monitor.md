@@ -228,9 +228,7 @@ stainlex --format json monitor run --no-notify > report.json
 Read it top down:
 
 - `isFailing`: `true` when any check failed or was skipped, or a message was not delivered.
-- `checks[]`, sorted by name: `name`, `file`, `status` (`passed`, `failed`, `skipped` or `notRun`), `attempts`, `durationMs`,
-  `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`. `notRun`: a serverless run's time limit came first; it alerts nobody, the check is due next run, and
-  the summary line, the HTML report and the messages are headed `Run incomplete` with how many (`Run failed` once a check failed).
+- `checks[]`, sorted by name: `name`, `file`, `status` (`passed`, `failed`, `skipped` or `notRun`), `attempts`, `durationMs`, `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`. `notRun`: a serverless run's time limit came first; it alerts nobody, the check is due next run, and the summary line, the HTML report and the messages are headed `Run incomplete` with how many (`Run failed` once a check failed).
 - `steps[]`: `index`, `label`, `status` (`passed`, `failed`, `skipped` or `notRun`), `failure`, `request`, `response`,
   `assertions[]`, `extracted`.
 - `failure` is `{ kind, reason }`. `kind` is `assertion`, `timeout`, `network`, `unresolvedVariable`, `script`,
@@ -326,11 +324,8 @@ One long-running process runs each check at its fire time, until the first SIGIN
   "skipped N scheduled runs" (`overlapSkipped` in the report, and in the Slack text and HTML report), not as missed
   runs.
 - **Reports.** Each run's HTML report goes in `<state dir>/reports/`; the newest 20 are kept.
-- **Long runs.** A run longer than 15 seconds stores its finished checks every 15 seconds and sends their alerts at its
-  end. If it dies first, `lastTold` in the state marks each change nobody was told: that check is due at once, and the
-  next run sends the alert.
-- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted
-  a message, the run still writes its state and report, so a restart does not alert again.
+- **Long runs.** A run longer than 15 seconds stores its finished checks every 15 seconds and sends their alerts at its end. If it dies first, `lastTold` in the state marks each change nobody was told: that check is due at once, and the next run sends the alert.
+- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again.
 
 ### The missed-run blind spot
 

@@ -1,4 +1,7 @@
+import type { IStatusStore } from '@stainlex/status';
+
 import type { RequestHandlerService } from '../services/request-handler.service.js';
+import type { SignInLinkService } from '../services/sign-in-link.service.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
@@ -20,4 +23,12 @@ export interface IStatusServerModule {
    * @returns the service every other part tells the team through; one is enough for a server.
    */
   createTeamAlertService(options: ITeamAlertOptions): TeamAlertService;
+
+  /**
+   * Builds the maker of sign-in links, for the command on the host.
+   *
+   * @param store - the store of the open status database.
+   * @returns the service. It needs no running admin.
+   */
+  createSignInLinkService(store: IStatusStore): SignInLinkService;
 }

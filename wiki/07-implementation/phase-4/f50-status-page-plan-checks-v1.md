@@ -48,6 +48,7 @@ Each name has one task that creates it. Others may use or extend it.
 | Task | Tables |
 |---|---|
 | 1722 | `schemaStep`, `lease`, `page`, `publication`, `change`, `componentGroup`, `component`, `componentCheck`, `componentStatusSpan`, `componentDay`, `incident`, `incidentComponent`, `incidentUpdate`, `signal`, `feedSource`, `emergencyEntry`, `member`, `memberIdentity`, `session`, `signInAttempt`, `apiToken`, `rateCount` |
+| 1725 | `componentClaim` |
 | 1785 | `template`, `subscriber`, `subscriberComponent`, `suppression`, `notice`, `delivery`, `mailPause` |
 | 1755 | `stoppedPart` |
 | 1801 | `importItem`, `importedRow` |

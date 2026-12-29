@@ -36,7 +36,8 @@ export const schemaStep1: ISchemaStep = {
 )`,
     `CREATE INDEX changeByTime ON change (pageId, at)`,
     `CREATE TABLE componentGroup (
-  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL
 )`,
     `CREATE TABLE component (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, groupId TEXT REFERENCES componentGroup(id), name TEXT NOT NULL,
@@ -56,6 +57,13 @@ export const schemaStep1: ISchemaStep = {
 )`,
     `CREATE UNIQUE INDEX openSpan ON componentStatusSpan (componentId) WHERE endedAt IS NULL`,
     `CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt)`,
+    `CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
+  componentId TEXT NOT NULL REFERENCES component(id),
+  claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+)`,
+    `CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL`,
+    `CREATE INDEX claimByTime ON componentClaim (componentId, startedAt)`,
     `CREATE TABLE componentDay (              -- an imported whole day; it wins over the spans of that day
   componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
   partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (componentId, day)
@@ -69,8 +77,7 @@ export const schemaStep1: ISchemaStep = {
   monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
   stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
   postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT,
-  teamRemindersJson TEXT,                -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
-  revision INTEGER NOT NULL DEFAULT 1
+  teamRemindersJson TEXT                 -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
 )`,
     `CREATE INDEX incidentByState ON incident (pageId, kind, state)`,
     `CREATE INDEX incidentByStart ON incident (pageId, startedAt)`,
@@ -81,7 +88,7 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
-  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus }]
+  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 )`,
     `CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt)`,
     `CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
