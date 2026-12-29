@@ -293,7 +293,8 @@ export class PythonAnnotationService {
   }
 
   /**
-   * An object: its nested class, or `Dict[str, T]` for a map. A map holding a date is refused on
+   * An object: its nested class, or `Dict[str, T]` for a map. One that says nothing of what it holds is
+   * an unknown value, `object`: `x-stainless-empty-object` alone marks an object as empty (openapi-extensions.md). A map holding a date is refused on
    * every side: no pinned SDK shows one. A date among its properties is its class's own field
    * (UNCONFIRMED, composed from a top-level one: no pinned SDK shows a date in a nested class).
    */
@@ -311,7 +312,7 @@ export class PythonAnnotationService {
       return this.wrap(pythonImports.dict, [{ text: 'str', imports: [] }, value], scope);
     }
     if (!hasProperties) {
-      return this.refuse(scope, typeRows.emptyObject);
+      return { text: 'object', imports: [] };
     }
     if (type.additionalProperties !== null && scope.side !== PythonTypeSide.params) {
       return this.refuse(scope, typeRows.mapBesideProperties);
@@ -326,8 +327,8 @@ export class PythonAnnotationService {
   }
 
   /**
-   * Says why an object is refused before its shape is read: an inline composition, or a date its map
-   * values hold (see `toObjectAnnotation`).
+   * Says why an object is refused before its shape is read: an inline composition, an object marked
+   * as empty, or a date its map values hold (see `toObjectAnnotation`).
    *
    * @param type - the object.
    * @returns the reason, or `null` when neither applies.
@@ -337,6 +338,9 @@ export class PythonAnnotationService {
       return typeRows.inlineComposition;
     }
     const { additionalProperties } = type;
+    if (type.isEmptyObject && type.properties.length === 0 && additionalProperties === null) {
+      return typeRows.emptyObject;
+    }
     return additionalProperties !== null && holdsDate(additionalProperties)
       ? typeRows.dateFormat
       : null;

@@ -95,6 +95,7 @@ describe('an API whose every path begins with a page, written with Python and ru
     expect(component).toContain('    created_at: datetime.datetime\n');
     expect(component).toContain('    start_date: Optional[datetime.date] = None\n');
     expect(component).toContain('    date: Optional[datetime.date] = None\n');
+    expect(component).toContain('    extra: Optional[object] = None\n');
   });
 
   it('sends the header only when given, sends and reads the dates, under Pydantic v2', async () => {

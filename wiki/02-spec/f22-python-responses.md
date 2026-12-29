@@ -114,3 +114,5 @@ UNCONFIRMED compositions; the specs are `python-scoped-records.process.spec.ts` 
 - **A nullable date or date-time param** holds its `None` inside the annotation: `Annotated[Union[str, datetime.date, None],
   PropertyInfo(format="iso8601")]`. The former `Optional[Annotated[...]]` hid the format from the runtime, so a `date`
   value raised `TypeError`.
+- **An object that says nothing of what it holds** (`type: object` alone) is `object`, as a value with no schema is. Only
+  `x-stainless-empty-object` marks an object as empty ([extensions](../03-stainless-reference/openapi-extensions.md)).

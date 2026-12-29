@@ -63,6 +63,7 @@ components:
         id: { type: string }
         created_at: { type: string, format: date-time }
         start_date: { type: [string, 'null'], format: date }
+        extra: { type: object }
         holiday:
           type: object
           required: [name]
