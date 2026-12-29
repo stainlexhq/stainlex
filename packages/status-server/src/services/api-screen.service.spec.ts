@@ -61,7 +61,7 @@ describe('the screen "API" (F50, task 1783)', () => {
   it('allows calls to our own host on this page alone', async () => {
     const readPolicy = async (path: string): Promise<string | null> =>
       (await api.screens.request(path, 'owner')).headers.get('Content-Security-Policy');
-    const { routes } = await api.screens.access.buildAdminHandler();
+    const { routes } = api.handler;
     const paths = routes
       .filter(({ method, path }) => method === 'GET' && !path.startsWith('/settings/preview'))
       .map(({ path }) => path.replace(/<\w+>/g, 'x'));
@@ -146,6 +146,7 @@ describe('the screen "API" (F50, task 1783)', () => {
       ] as const),
     ]);
     const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
+    const adminKey = await api.makeKey({ id: 'admin', scope: 'admin' });
     for (const trial of trials) {
       const built = buildTrialRequest(trial, values, readKey);
       if (typeof built === 'string') throw new Error(built);
@@ -156,7 +157,11 @@ describe('the screen "API" (F50, task 1783)', () => {
       });
       expect(built.address).toMatch(/^\/v1\/pages\/page\/[\w/-]+(?:\?[\w=&%]+)?$/);
       expect(built.address).not.toContain(readKey);
-      expect((await api.send(built.address, built.request)).status, trial.id).toBe(200);
+      const isForOwners = trial.id === 'runDoctor';
+      const status = isForOwners ? 403 : 200;
+      expect((await api.send(built.address, built.request)).status, trial.id).toBe(status);
+      const headers = { Authorization: `Bearer ${adminKey}` };
+      expect((await api.send(built.address, { headers })).status, trial.id).toBe(200);
     }
   });
 

@@ -4,6 +4,7 @@ import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/st
 import type { IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
 
+import type { CreateDoctorSources } from './i-status-doctor-parts.js';
 import type { PageStoreService } from '../services/page-store.service.js';
 
 /** What the server of the status page is built from. */
@@ -25,6 +26,8 @@ export interface IStatusServeParts {
    * @param directory - the folder that a relative one is in.
    */
   openHistoryStore: (address: string, directory: string) => Pick<IPublishTarget, 'list' | 'read'>;
+  /** Makes what `GET P/doctor` looks at. */
+  createDoctorSources: CreateDoctorSources;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */

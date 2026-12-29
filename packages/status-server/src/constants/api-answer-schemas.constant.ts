@@ -1,3 +1,4 @@
+import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { ComponentStatus, IncidentImpact, IncidentState } from '@stainlex/status';
 
 import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
@@ -243,6 +244,39 @@ const incidentPreview = describeWhole('An incident as it would be. Nothing was w
   html: text('What readers would see, as HTML.', '<p>We are looking into it.</p>'),
 });
 
+const doctorFinding = describeWhole('One thing that is wrong.', {
+  code: optionalText(
+    'Its code, which the docs explain; `null` when it has none.',
+    'Status/BackupMissing',
+  ),
+  severity: {
+    type: 'string',
+    enum: Object.values(DiagnosticSeverity),
+    description: 'How bad it is.',
+    examples: [DiagnosticSeverity.warning],
+  },
+  problem: text('What is wrong.', 'There is no backup.'),
+  next_step: text('What to do about it.', 'Set backupTo in status.yml.'),
+});
+
+const doctorCheck = describeWhole('How one check ended.', {
+  name: text('What was checked.', 'The store of the backups'),
+  findings: {
+    type: 'array',
+    description: 'What is wrong; empty when all is well.',
+    items: { $ref: '#/components/schemas/DoctorFinding' },
+  },
+});
+
+const doctorReport = describeWhole('What the server found out about itself.', {
+  is_failing: yesOrNo('Whether something is broken: a finding of severity `error`.', false),
+  checks: {
+    type: 'array',
+    description: 'Every check, always in the same order.',
+    items: { $ref: '#/components/schemas/DoctorCheck' },
+  },
+});
+
 /** The shapes of what the API answers, by name (F50, D264): those of `IApiComponent`, `IApiIncident` and their neighbours. */
 export const apiAnswerSchemas = {
   Component: component,
@@ -263,6 +297,9 @@ export const apiAnswerSchemas = {
     required: ['id', 'page_id', 'name', 'status'],
   },
   IncidentPreview: incidentPreview,
+  DoctorReport: doctorReport,
+  DoctorCheck: doctorCheck,
+  DoctorFinding: doctorFinding,
   Error: describeWhole('Why a call was not done.', {
     message: text('What is wrong, and what helps.', 'The request could not be read.'),
   }),

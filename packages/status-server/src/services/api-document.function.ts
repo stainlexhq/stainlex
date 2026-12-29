@@ -1,5 +1,6 @@
 import { apiAnswerSchemas, referToAnswer } from '../constants/api-answer-schemas.constant.js';
 import { apiComponentDocs, apiGroupDocs } from '../constants/api-component-docs.constant.js';
+import { apiDoctorDocs } from '../constants/api-doctor-docs.constant.js';
 import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { requestRates } from '../constants/request-rates.constant.js';
@@ -19,7 +20,7 @@ import type {
 } from '../interfaces/i-open-api-document.js';
 
 const resources: readonly IApiResourceDoc[] = [
-  ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs],
+  ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs, apiDoctorDocs],
 ];
 
 /** What the document begins with. It holds no address and no name of anybody's page. */
@@ -139,7 +140,7 @@ function toOperation(call: IApiCallDoc, tag: string): IOpenApiOperation {
     parameters: [
       pageParameter,
       ...(call.parameters ?? []),
-      ...(scope === RouteScope.read ? [] : [repeatParameter]),
+      ...(scope === RouteScope.read || call.method === 'get' ? [] : [repeatParameter]),
     ],
     ...toRequestBody(call),
     responses: { [String(answer.status)]: answered, ...listRefusals(call) },

@@ -49,11 +49,13 @@ export class ApiDocumentCalls {
   private constructor(
     /** The API. */
     readonly api: ApiCalls,
+    private readonly key: string,
   ) {}
 
   /** Opens the API; close it after the test. */
   static async open(): Promise<ApiDocumentCalls> {
-    return new ApiDocumentCalls(await ApiCalls.open());
+    const api = await ApiCalls.open();
+    return new ApiDocumentCalls(api, await api.makeKey({ id: 'everything', scope: 'admin' }));
   }
 
   /** Closes the database and deletes it. */
@@ -76,7 +78,7 @@ export class ApiDocumentCalls {
     return this.api.send<JsonValue>(path, {
       method: call.method,
       headers: {
-        Authorization: `Bearer ${this.api.key}`,
+        Authorization: `Bearer ${this.key}`,
         ...(body === null ? {} : { 'Content-Type': type }),
       },
       body: form?.toString() ?? body,

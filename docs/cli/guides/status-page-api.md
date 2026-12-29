@@ -11,7 +11,7 @@ group: Guides
 
 Report problems, set a status and plan downtime from your own scripts. Paths and names are those of the Statuspage API, so a script written for it needs a new address and a new key.
 
-Everybody who is signed in to the admin finds the same reference there, under **API**, with the address and the id of their own page in every command. There they can also try the calls that read, and download it as `openapi.json`: it describes every call in the OpenAPI 3.1 format. Import it into Postman, or make an SDK of it with stainlex, which finds nothing wrong in it. The config that stainlex init guesses for it needs a few corrections first.
+Everybody who is signed in to the admin finds the same reference there, under **API**, with the address and the id of their own page in every command. There they can also try the calls that read, and download it as `openapi.json`: it describes every call in the OpenAPI 3.1 format. Import it into Postman, or make an SDK of it with stainlex.
 
 ## Start
 
@@ -988,6 +988,23 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
 
 **Answers** `200`: The dismissed draft. It is one [Incident](#incident).
 
+## The server itself
+
+Whether everything around the page is in order: its settings, stores, addresses, proxies and clock.
+
+### Check the server
+
+`GET /v1/pages/{page_id}/doctor` · Needs an admin key
+
+Does what `stainlex status doctor` does, and changes nothing on your page. To test the stores it writes a small file to each and deletes it. The answer names your hosts and stores, and can take up to 20 seconds. Statuspage has no such call.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/doctor' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Answers** `200`: What every check found. It is one [DoctorReport](#doctorreport).
+
 ## Shapes
 
 What the calls answer. Every field is always there, unless it says otherwise.
@@ -1191,6 +1208,29 @@ An incident as it would be. Nothing was written.
 - `id` (string or null): Always `null`: it is nowhere yet.
 - `shortlink` (string or null): Always `null`: it is nowhere yet.
 - `html` (string): What readers would see, as HTML.
+
+### DoctorReport
+
+What the server found out about itself.
+
+- `is_failing` (boolean): Whether something is broken: a finding of severity `error`.
+- `checks` (list of [DoctorCheck](#doctorcheck)): Every check, always in the same order.
+
+### DoctorCheck
+
+How one check ended.
+
+- `name` (string): What was checked.
+- `findings` (list of [DoctorFinding](#doctorfinding)): What is wrong; empty when all is well.
+
+### DoctorFinding
+
+One thing that is wrong.
+
+- `code` (string or null): Its code, which the docs explain; `null` when it has none.
+- `severity` (string): How bad it is. One of `note`, `warning`, `error`, `fatal`.
+- `problem` (string): What is wrong.
+- `next_step` (string): What to do about it.
 
 ### Error
 

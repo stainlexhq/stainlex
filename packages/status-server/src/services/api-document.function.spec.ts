@@ -102,8 +102,8 @@ afterAll(async () => {
 });
 
 describe('the OpenAPI document of the API (F50, task 1783)', () => {
-  it('has every call of the route table, with its scope, and no other', async () => {
-    const { routes } = await world.api.screens.access.buildAdminHandler();
+  it('has every call of the route table, with its scope, and no other', () => {
+    const { routes } = world.api.handler;
     const real = routes
       .filter(({ role }) => role === 'apiKey')
       .map(({ method, path, scope }) => `${method} ${path.replace(/<\w+>/g, '{}')} ${scope}`);

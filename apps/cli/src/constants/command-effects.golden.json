@@ -795,6 +795,17 @@
     ]
   },
   {
+    "path": "status doctor",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status publish",
     "effect": "unservable",
     "optionEffects": [

@@ -47,7 +47,7 @@ export const apiScreenWords = {
   },
   file: {
     title: 'For Postman and SDKs',
-    text: 'openapi.json describes every call in the OpenAPI 3.1 format. Import it into Postman, or make an SDK of it with stainlex, which finds nothing wrong in it. The config that stainlex init guesses for it needs a few corrections first.',
+    text: 'openapi.json describes every call in the OpenAPI 3.1 format. Import it into Postman, or make an SDK of it with stainlex.',
   },
   call: {
     scope: {
@@ -73,7 +73,7 @@ export const apiScreenWords = {
   },
   trial: {
     title: 'Try it',
-    text: 'Only calls that read can be sent from here. You see what your key may see.',
+    text: 'Only calls that change nothing on your page can be sent from here. You see what your key may see.',
     noScript: 'Trying a call needs JavaScript. The command above does the same.',
     call: 'Call',
     key: 'Your key',
