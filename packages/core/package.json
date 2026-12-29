@@ -32,6 +32,7 @@
     "@stainlex/sdk-json": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
+    "@stainlex/status": "workspace:*",
     "@stainlex/surface": "workspace:*",
     "@stainlex/target-cli": "workspace:*",
     "@stainlex/target-docs": "workspace:*",

@@ -27,6 +27,7 @@
     { "path": "../sdk-json/tsconfig.build.json" },
     { "path": "../sdk-model/tsconfig.build.json" },
     { "path": "../source-positions/tsconfig.build.json" },
+    { "path": "../status/tsconfig.build.json" },
     { "path": "../surface/tsconfig.build.json" },
     { "path": "../targets/cli/tsconfig.build.json" },
     { "path": "../targets/docs/tsconfig.build.json" },

@@ -71,6 +71,13 @@ order: 1
 | [`stainlex postman generate`](postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
 
+### Status
+
+| Command | What it does |
+|---|---|
+| [`stainlex status`](status.md) | Run a status page on your own host. |
+| [`stainlex status schema`](status-schema.md) | Print the JSON schema of status.yml. |
+
 ### Agents
 
 | Command | What it does |

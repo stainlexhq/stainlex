@@ -733,6 +733,16 @@
     ]
   },
   {
+    "path": "status",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status schema",
+    "effect": "unservable",
+    "optionEffects": []
+  },
+  {
     "path": "mcp",
     "effect": "unservable",
     "optionEffects": [

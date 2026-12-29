@@ -9,3 +9,4 @@
 export { createStatusModule } from './status.module.js';
 export type { IStatusModule } from './interfaces/i-status-module.js';
 export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+export * from './status-config.exports.js';

@@ -203,6 +203,9 @@ importers:
       '@stainlex/postman':
         specifier: workspace:*
         version: link:../../packages/postman
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:../../packages/status
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -349,6 +352,9 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:../status
       '@stainlex/surface':
         specifier: workspace:*
         version: link:../surface
@@ -676,15 +682,24 @@ importers:
 
   packages/status:
     dependencies:
+      '@stainlex/config':
+        specifier: workspace:*
+        version: link:../config
       '@stainlex/diagnostics':
         specifier: workspace:*
         version: link:../diagnostics
       '@stainlex/monitor':
         specifier: workspace:*
         version: link:../monitor
+      '@stainlex/source-positions':
+        specifier: workspace:*
+        version: link:../source-positions
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
 
   packages/status-runners:
     dependencies:

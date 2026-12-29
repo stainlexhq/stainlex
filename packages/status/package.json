@@ -20,8 +20,11 @@
     "test": "vitest run --root ../.. --project unit --project unit-process packages/status/"
   },
   "dependencies": {
+    "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/monitor": "workspace:*",
-    "@stainlex/writer-kit": "workspace:*"
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "ajv": "^8.20.0"
   }
 }
