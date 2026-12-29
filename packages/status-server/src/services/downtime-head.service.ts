@@ -6,11 +6,12 @@ import {
   type PageTimeService,
 } from '@stainlex/status';
 
+import { formatLength } from '../browser/format-length.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import { isEnded, isRunning, toDowntimePath, toShownWindow } from './downtime-facts.function.js';
 import type { DowntimeTapService } from './downtime-tap.service.js';
-import { formatClockBeside, formatLength } from './incident-time.function.js';
+import { formatClockBeside } from './incident-time.function.js';
 import { describeZoneInSentence } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 

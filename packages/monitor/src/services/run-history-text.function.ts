@@ -104,6 +104,16 @@ function isStoredCheckSummary(check: unknown): boolean {
   );
 }
 
+/** Whether a stored summary's optional facts about its days (F50) are absent or of the right type. */
+function hasValidDayFacts(document: object): boolean {
+  const keepDays: unknown = Reflect.get(document, 'keepDays');
+  const daysUpdatedAt: unknown = Reflect.get(document, 'daysUpdatedAt');
+  return (
+    (keepDays === undefined || (Number.isInteger(keepDays) && Number(keepDays) >= 1)) &&
+    (daysUpdatedAt === undefined || isText(daysUpdatedAt))
+  );
+}
+
 /** Whether a parsed document is a version-1 summary whose lists the fold can read. */
 function isRunHistorySummary(document: unknown): document is IRunHistorySummary {
   return (
@@ -113,7 +123,8 @@ function isRunHistorySummary(document: unknown): document is IRunHistorySummary 
     document.schemaVersion === 1 &&
     'checks' in document &&
     Array.isArray(document.checks) &&
-    document.checks.every(isStoredCheckSummary)
+    document.checks.every(isStoredCheckSummary) &&
+    hasValidDayFacts(document)
   );
 }
 

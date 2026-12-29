@@ -1,4 +1,5 @@
 import { enableDowntimeForm } from './downtime-form.js';
+import { keepElapsedTimes } from './elapsed-time.js';
 import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
 import { enableIncidentPreview } from './incident-preview.js';
 import { tellZone } from './person-zone.js';
@@ -62,3 +63,4 @@ document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enable
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
+keepElapsedTimes();

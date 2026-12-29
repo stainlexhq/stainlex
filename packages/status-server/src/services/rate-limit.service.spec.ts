@@ -124,7 +124,7 @@ describe('RateLimitService (F50, task 1746)', () => {
 
     await expect(tryAccount('203.0.113.66')).rejects.toMatchObject({
       status: 429,
-      headers: new Map([['Retry-After', '900']]),
+      headers: new Map([['Retry-After', '3600']]),
     });
     await expect(tryAccount('192.0.2.10')).resolves.toBeUndefined();
     await expect(

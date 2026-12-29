@@ -10,6 +10,12 @@ export enum SignInRefusal {
   answerNotGenuine = 'answerNotGenuine',
   /** The person is who they say, and the method's rule does not let them in. */
   notAllowed = 'notAllowed',
+  /** The person did not let the provider tell whether they are a member. */
+  membershipHidden = 'membershipHidden',
+  /** The person did not let the provider tell their email address. */
+  emailHidden = 'emailHidden',
+  /** The provider does not show the person as a member, or does not show this app its members. It says the same for both. */
+  membershipNotShown = 'membershipNotShown',
   /** The person has an account here with another way to sign in. */
   knownByAnotherMethod = 'knownByAnotherMethod',
   /** The sign-in that a person wants to add belongs to somebody else here. */

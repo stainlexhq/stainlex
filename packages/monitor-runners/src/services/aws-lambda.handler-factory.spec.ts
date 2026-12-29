@@ -230,7 +230,8 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
 
     expect(summary.checks).toBe(1);
     const historyKeys = [...s3Client.objects.keys()].filter((key) => key.includes('history/'));
-    expect(historyKeys).toHaveLength(3);
+    expect(historyKeys).toHaveLength(4);
+    expect(historyKeys.filter((key) => key.includes('/history/days/default/'))).toHaveLength(1);
     expect(
       historyKeys.filter((key) => key.startsWith(`${bucket}/team/history/runs/default/`)),
     ).toHaveLength(1);

@@ -1,4 +1,5 @@
 import {
+  ComponentStatus,
   type IComponent,
   type IncidentState,
   type IPossibleDay,
@@ -11,6 +12,7 @@ import {
   choosableImpacts,
   claimableStatuses,
   componentsInSight,
+  componentsInWideSight,
   openIncidentStates,
 } from '../constants/incident-choices.constant.js';
 import { incidentTextLimits } from '../constants/incident-text-limits.constant.js';
@@ -30,6 +32,12 @@ import { isComponentStatus, toPartField, toSeenFields } from './incident-values.
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = incidentWords;
+const operational = String(ComponentStatus.operational);
+
+/** @returns names in a sentence, such as `Payments API, Webhooks and Dashboard`. */
+function formatNames(names: readonly string[]): string {
+  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names);
+}
 
 /** Draws the fields of the forms about an incident (F50, look guide §6). None needs a script. */
 export class IncidentFormService {
@@ -128,15 +136,49 @@ export class IncidentFormService {
     const renderPairs = (some: readonly IComponent[]): SafeHtml =>
       safeHtml`${some.map((one) => this.renderPart(one, state, components.indexOf(one)))}`;
     const error = notes.errors.get('parts');
-    const isAnyNamed = named.length > 0;
-    const isUnfolded = !isAnyNamed && others.length <= componentsInSight;
-    const more =
-      others.length === 0
-        ? ''
-        : safeHtml`<details class="form-more"><summary class="hint">${renderIcon('chevron')}${labels.addPart}</summary>
-${renderPairs(others)}</details>`;
+    // While nothing is chosen a few are in sight, so that the message stays near on a phone too.
+    const inSight = named.length > 0 ? named : others.slice(0, componentsInSight);
+    const folded = named.length > 0 ? others : others.slice(componentsInSight);
+    const summary = named.length > 0 ? labels.addPart : labels.moreParts(folded.length);
+    const isAllShownWide = named.length === 0 && others.length <= componentsInWideSight;
+    const more = this.renderFolded(
+      summary,
+      isAllShownWide,
+      folded.length === 0 ? null : renderPairs(folded),
+    );
     return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`}><legend class="label">${labels.parts}</legend>
-${renderPairs(named)}${isUnfolded ? renderPairs(others) : more}${this.renderError('parts', error)}</fieldset>`;
+${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
+  }
+
+  /** @returns components that are folded away; on a wide screen they can be shown all the same. */
+  private renderFolded(
+    summary: string,
+    isShownWide: boolean,
+    pairs: SafeHtml | null,
+  ): SafeHtml | string {
+    return pairs === null
+      ? ''
+      : safeHtml`<details class="form-more${isShownWide ? ' form-more-narrow' : ''}"><summary class="hint">${renderIcon('chevron')}${summary}</summary>
+${pairs}</details>`;
+  }
+
+  /**
+   * Says what happens to the components when the incident is resolved. The style shows it instead of the lists then.
+   *
+   * @param view - the components.
+   * @param state - the form.
+   * @returns the sentence; nothing when none is in trouble.
+   */
+  renderReleasedParts(
+    { components }: IIncidentScreenView,
+    { seen }: IIncidentFormState,
+  ): SafeHtml | string {
+    const names = components
+      .filter(({ id }) => (seen.statuses.get(id) ?? operational) !== operational)
+      .map(({ name }) => name);
+    return names.length === 0
+      ? ''
+      : safeHtml`<p class="hint when-resolved">${incidentWords.update.resolvedParts(formatNames(names))}</p>`;
   }
 
   /** @returns one component with the list of its statuses, and its place on the page for the preview. */
@@ -219,7 +261,7 @@ ${renderPairs(named)}${isUnfolded ? renderPairs(others) : more}${this.renderErro
 
   /** @returns whose time the fields take. */
   renderZone({ page }: IIncidentScreenView): SafeHtml {
-    return safeHtml`<p class="hint">${labels.zone(formatPlace(page.timeZone))}</p>`;
+    return safeHtml`<p class="hint">${incidentWords.describeZone(formatPlace(page.timeZone))}</p>`;
   }
 
   /** @returns the text of the message as readers will see it, inside the form. */

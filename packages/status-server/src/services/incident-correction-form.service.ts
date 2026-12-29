@@ -28,7 +28,7 @@ export class IncidentCorrectionFormService {
       consequence: isDetails ? words.detailsWill : words.editWill,
       buttonLabel: state.isConflict ? words.saveAnyway : words.save,
       confirmLabel: incidentWords.confirm.save,
-      wayOut: safeHtml`<a class="button button-quiet" href="${path}">${state.isConflict ? words.leaveMineOut : words.keepAsItIs}</a>`,
+      wayOut: safeHtml`<a class="button button-quiet" href="${path}">${state.isConflict ? words.leaveChangeOut : words.keepAsItIs}</a>`,
     };
     const hidden = { action: 'correct', updateId: update?.id ?? '' };
     return renderPanel(

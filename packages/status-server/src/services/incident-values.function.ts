@@ -232,11 +232,3 @@ export function checkMessage({ message }: IIncidentValues): ReadonlyMap<string, 
   const isTooLong = message.length > incidentTextLimits.message;
   return new Map(isTooLong ? [['message', errorWords.messageTooLong]] : []);
 }
-
-/** @returns what is wrong with the components of an update that resolves its incident, by the name of their field. */
-export function checkResolvedParts(sent: ISentIncidentForm): ReadonlyMap<string, string> {
-  const isStillClaimed =
-    sent.values.state === String(IncidentState.resolved) &&
-    listChangedParts(sent).some(({ status }) => status !== ComponentStatus.operational);
-  return new Map(isStillClaimed ? [['parts', errorWords.claimAfterResolving]] : []);
-}

@@ -116,17 +116,21 @@ describe('the screen of an incident (F50, task 1751)', () => {
     ]);
   });
 
-  it('refuses to resolve and say that a part still fails, and keeps the text', async () => {
+  it('says what resolving does to the components, and asks for no status of them then', async () => {
     const api = await screens.findPart('Payments API');
-    const path = await screens.openIncident();
+    const components = [{ id: api.slice(5), status: ComponentStatus.partialOutage }];
+    const path = await screens.openIncident({ components });
+    const html = await screens.open(path);
+    expect(html).toMatch(/<p class="[^"]*when-resolved">The page then shows Payments API as/);
+    expect(html).toContain('<span class="when-resolved">Resolve incident</span>');
+    // The list is hidden once Resolved is chosen, and a browser sends it all the same.
     const values = { state: 'resolved', message: 'Done.', [api]: 'major_outage' };
 
-    const answer = await screens.submit(await screens.open(path), forms.update, values);
-    const shown = await answer.text();
+    await screens.submit(html, forms.update, values);
 
-    expect(answer.status).toBe(422);
-    expect(readWords(shown)).toContain('A resolved incident says nothing about its parts');
-    expect(fillForm(shown, forms.update, {}).form.get('message')).toBe('Done.');
+    expect(await screens.read(path)).toMatchObject({ state: 'resolved', impact: 'major' });
+    const [component] = await screens.content.components.list('page');
+    expect(component?.shownStatus).toBe('operational');
   });
 
   it('opens a resolved incident again with a text', async () => {
@@ -202,7 +206,7 @@ describe('the screen of an incident (F50, task 1751)', () => {
     const wrong = await screens.submit(html, forms.delete, { typedName: 'Something' });
     const asked = await wrong.text();
     expect(wrong.status).toBe(422);
-    expect(readWords(asked)).toContain('This is not its name.');
+    expect(readWords(asked)).toContain('This is not its title.');
     expect(asked).toContain('value="Something"');
     await screens.read(path);
 
@@ -233,7 +237,7 @@ describe('the screen of an incident (F50, task 1751)', () => {
 
     expect((await screens.send(path, form)).status).toBe(401);
     const html = await screens.open(path);
-    expect(html).not.toContain(forms.delete);
+    expect(html).not.toContain('name="typedName"');
     expect(readWords(html)).toContain('This needs a sign-in from the last hour.');
     await screens.read(path);
   });
@@ -283,7 +287,7 @@ describe('the screen of a draft (F50, task 1751)', () => {
     expect(components).toEqual([{ id: api.slice(5), status: 'partial_outage' }]);
   });
 
-  it('dismisses a draft, and it never was on the page', async () => {
+  it('dismisses a draft, and publishes it after all', async () => {
     const path = await screens.openDraft();
     const html = await screens.open(path);
 
@@ -291,7 +295,16 @@ describe('the screen of a draft (F50, task 1751)', () => {
 
     expect(answer.headers.get('Location')).toBe('/incidents?done=dismissed');
     expect((await screens.read(path)).state).toBe('dismissed');
-    expect(readWords(await screens.open(path))).toContain('This was never on the page');
+    screens.wait(5);
+    const dismissed = await screens.open(path);
+    expect(readWords(dismissed)).toContain('This draft was dismissed');
+    expect(readWords(dismissed)).toContain('Publish after all');
+
+    await screens.submit(dismissed, forms.draft, { action: 'publish' });
+
+    const { state, startedAt, updates } = await screens.read(path);
+    expect([state, startedAt]).toEqual(['investigating', Date.parse('2026-12-29T14:12:30Z')]);
+    expect(updates.at(-1)?.body).toBe('We are looking into a problem with Payments API.');
   });
 
   it('offers a draft that recovered as a past incident', async () => {
@@ -334,16 +347,17 @@ describe('the screen of a draft (F50, task 1751)', () => {
 
     const answer = await screens.submit(mine, forms.text, { message: 'Mine is kept.' });
 
+    const { form } = fillForm(await answer.text(), forms.text, {});
+
     expect(answer.status).toBe(409);
-    expect(await answer.text()).toContain('Mine is kept.</textarea>');
+    expect(form.get('message')).toBe('Mine is kept.');
   });
 });
 
 describe('the list of incidents (F50, task 1751)', () => {
-  it('says what is wrong now, what waits and what is past', async () => {
+  it('says what waits, what is wrong now and what is past', async () => {
     const empty = readWords(await screens.open('/incidents'));
-    expect(empty).toContain('Wrong now Nothing is wrong');
-    expect(empty).toContain('Nothing is waiting.');
+    expect(empty).toContain('Waiting for you Nothing is waiting. Wrong now No open incidents Past');
     expect(empty).toContain('There are no past incidents.');
     await screens.openIncident();
     await screens.openDraft();
@@ -359,10 +373,35 @@ describe('the list of incidents (F50, task 1751)', () => {
     const words = readWords(await screens.open('/incidents'));
 
     expect(words).toContain(
-      'Some card payments are failing Open for 4 minutes. Last update 14:12. Investigating',
+      'Some card payments are failing Open for 4 minutes . Last update 14:12. Investigating',
     );
     expect(words).toContain('Problem with Payments API Failing since 14:12. Draft');
     expect(words).toContain('Checkout was slow 17 Dec, 11:00 to 11:20. Payments API. Resolved');
+  });
+
+  it('puts what waits first, and marks nothing as well while something waits', async () => {
+    expect(await screens.open('/incidents')).toContain('state-ok');
+    await screens.openDraft();
+
+    const html = await screens.open('/incidents');
+
+    expect(readWords(html)).toMatch(/Waiting for you Problem with .* Wrong now No open incidents /);
+    expect(html).not.toContain('state-ok');
+  });
+
+  it('says how long ago an open incident began and was last updated, and not of one that is over', async () => {
+    const path = await screens.openIncident();
+    screens.wait(12);
+
+    const html = await screens.open(path);
+    expect(readWords(html)).toContain('Started 29 Dec, 14:12, 12 minutes ago.');
+    expect(html).toContain('data-elapsed="720000"');
+    expect(readWords(html)).toMatch(/of 14:12 12 minutes ago 14:12/);
+    const { id } = await screens.read(path);
+    const end = { state: IncidentState.resolved, message: 'Over.' };
+    await screens.content.incidents.update(screens.asMember('owner'), id, end);
+
+    expect(readWords(await screens.open(path))).not.toContain(' ago');
   });
 
   it('leads to the older incidents', async () => {

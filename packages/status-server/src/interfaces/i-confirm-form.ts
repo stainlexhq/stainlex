@@ -15,6 +15,8 @@ export interface IConfirmForm {
   question: string;
   /** What will happen. */
   text: SafeHtml | string;
+  /** What the person fills in first, such as a name to type; left out when a press is enough. */
+  field?: SafeHtml;
   /** What the button does. */
   buttonLabel: string;
   /** Whether it needs a sign-in of the last hour, as deleting does (F50, design part 2 §9.3); left out, it does. */

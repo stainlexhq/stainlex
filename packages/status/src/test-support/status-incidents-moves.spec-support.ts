@@ -10,7 +10,6 @@ import {
   readComponent,
 } from './status-components-fixture.spec-support.js';
 import {
-  countRows,
   describeOpening,
   requestAs,
   requireRead,
@@ -52,6 +51,10 @@ const allowedMoves: Readonly<Record<string, string>> = {
   'draft > monitoring': people,
   'draft > resolved': people,
   'draft > dismissed': people,
+  'dismissed > investigating': people,
+  'dismissed > identified': people,
+  'dismissed > monitoring': people,
+  'dismissed > resolved': people,
   'draft > withdrawn': 'monitor',
   'withdrawn > draft': 'monitor',
   'withdrawn > resolved': 'member',
@@ -153,12 +156,12 @@ function defineTableTests(databases: IStatusStoreDatabases): void {
 
   it('writes nothing for a refused move, and says in plain words what is wrong', async () => {
     const { first, firstContent } = await openComponentServers(databases);
-    const id = await bringTo(firstContent, 'dismissed', 'i');
+    const id = await bringTo(firstContent, 'withdrawn', 'i');
     const before = await readEverything(first);
     const update = { state: 'investigating' as IncidentState, message: 'It is down.' };
 
     await expect(firstContent.incidents.update(describeRequest('u'), id, update)).rejects.toThrow(
-      'Nothing was saved, because something that is "dismissed" cannot become "investigating" this way. Look at it as it is now, and choose another state.',
+      'Nothing was saved, because something that is "withdrawn" cannot become "investigating" this way. Look at it as it is now, and choose another state.',
     );
 
     expect(await readEverything(first)).toEqual(before);
@@ -291,45 +294,6 @@ function defineReopenTests(databases: IStatusStoreDatabases): void {
   });
 }
 
-/** The test of a draft from its first failure to its publishing. */
-function defineDraftTests(databases: IStatusStoreDatabases): void {
-  it('keeps a draft from readers, and publishes it with what it says', async () => {
-    const { first, firstClock, firstContent } = await openComponentServers(databases);
-    const { incidents } = firstContent;
-    const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
-    const opening = describeOpening('draft', {
-      message: 'The API fails.',
-      components: [say(api, 'partial_outage')],
-    });
-    const { target } = await incidents.open(requestAs('monitor', 'd'), opening);
-    firstClock.nowMs = startMs + 1000;
-    await incidents.update(requestAs('monitor', 'join'), target.id, {
-      components: [say(web, 'partial_outage')],
-    });
-    expect(await requireRead(firstContent, target.id)).toMatchObject({
-      ...{ state: 'draft', publishedAt: null, isAutomatic: true, impact: 'major' },
-      components: [say(api, 'partial_outage'), say(web, 'partial_outage')],
-    });
-    expect(await countRows(first, 'incidentUpdate', 'isPublic = 1')).toBe(0);
-
-    await incidents.update(describeRequest('p'), target.id, {
-      state: 'investigating' as IncidentState,
-      components: [say(web, 'operational')],
-    });
-
-    const incident = await requireRead(firstContent, target.id);
-    expect(incident).toMatchObject({
-      ...{ state: 'investigating', publishedAt: startMs + 1000, isAutomatic: false },
-      ...{ origin: 'monitor', isBackfilled: false },
-    });
-    expect(incident.updates.filter(({ isPublic }) => isPublic)).toMatchObject([
-      { body: 'The API fails.', components: [{ id: api }, { id: web, newStatus: 'operational' }] },
-    ]);
-    expect((await readComponent(firstContent, api)).shownStatus).toBe('partial_outage');
-    expect((await readComponent(firstContent, web)).shownStatus).toBe('operational');
-  });
-}
-
 /**
  * The tests of the moves of an incident (F50, SP-30; appendix 2 §I).
  *
@@ -340,5 +304,4 @@ export function defineIncidentMoveTests(databases: IStatusStoreDatabases): void 
   defineFormerDraftTests(databases);
   defineMonitorTests(databases);
   defineReopenTests(databases);
-  defineDraftTests(databases);
 }

@@ -8,6 +8,7 @@ import {
   resolveIncidentState,
 } from '@stainlex/status';
 
+import { formatLength } from '../browser/format-length.js';
 import { openIncidentStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
@@ -15,8 +16,8 @@ import { renderMark } from './incident-preview.function.js';
 import {
   formatClockBeside,
   formatDayAndClock,
-  formatLength,
   formatPlace,
+  renderElapsed,
 } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { renderUpdateText } from './update-text.function.js';
@@ -57,10 +58,8 @@ export function renderIncidentState(incident: Omit<IIncidentListEntry, 'lastUpda
 export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): SafeHtml {
   const { impact, impactOverride, startedAt, resolvedAt, state } = incident;
   const { timeZone } = view.page;
-  const started = headWords.started(
-    formatDayAndClock(startedAt, view.nowMs, timeZone),
-    formatPlace(timeZone),
-  );
+  const started = headWords.started(formatDayAndClock(startedAt, view.nowMs, timeZone));
+  const ago = isOpenIncident(incident) ? safeHtml`, ${renderAgo(startedAt, view)}` : '';
   const impactText =
     impactOverride === null
       ? headWords.impactWorkedOut(pageWords.impacts[impact])
@@ -73,7 +72,12 @@ export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): 
     state === IncidentState.resolved && resolvedAt !== null
       ? safeHtml`<p class="big">${headWords.lasted(formatLength(resolvedAt - startedAt))}</p>`
       : '';
-  return safeHtml`<p class="muted">${started} ${impactText}${change}</p>${lasted}`;
+  return safeHtml`<p class="muted">${started}${ago}. ${impactText} ${incidentWords.describeZone(formatPlace(timeZone))}${change}</p>${lasted}`;
+}
+
+/** @returns how long ago something was, such as `12 minutes ago`. */
+function renderAgo(atMs: number, { nowMs }: IIncidentScreenView): SafeHtml {
+  return safeHtml`${renderElapsed(atMs, nowMs)} ${headWords.ago}`;
 }
 
 /** @returns a panel with a heading. */
@@ -95,22 +99,28 @@ export function renderOnPage(view: IIncidentScreenView, incident: IIncident): Sa
   return renderPanel(
     incidentWords.onPage,
     safeHtml`<ol class="timeline">
-${updates.map((update) => renderUpdate(view, incident, update))}</ol>`,
+${updates.map((update, place) => renderUpdate(view, incident, update, place === 0))}</ol>`,
   );
 }
 
-/** @returns one update, with a link that corrects it for somebody who may. */
+/** @returns one update, the last one of an open incident with how long ago it was, and with a link that corrects it for somebody who may. */
 function renderUpdate(
-  { isEditor, page }: IIncidentScreenView,
+  view: IIncidentScreenView,
   incident: IIncident,
   { id, state, body, displayAt, editedAt }: IIncidentUpdate,
+  isLast: boolean,
 ): SafeHtml {
+  const { isEditor, page } = view;
+  const ago =
+    isLast && isOpenIncident(incident)
+      ? safeHtml`<span class="timeline-ago">${renderAgo(displayAt, view)}</span>`
+      : '';
   const time = formatClockBeside(displayAt, incident.startedAt, page.timeZone);
   const edited =
     editedAt === null ? '' : safeHtml` <span class="muted">${pageWords.events.edited}</span>`;
   const edit = isEditor
     ? safeHtml`<a class="timeline-edit" href="${`${toIncidentPath(incident)}?edit=${id}`}">${updateWords.edit}<span class="hidden-text">${updateWords.editOf(time)}</span></a>`
     : '';
-  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div></li>
+  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}${ago}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div></li>
 `;
 }

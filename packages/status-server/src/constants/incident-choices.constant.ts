@@ -36,7 +36,10 @@ export const choosableImpacts: readonly IncidentImpact[] = [
 ];
 
 /** How many components a new report lists at once. More are folded away, so that the message stays near. */
-export const componentsInSight = 12;
+export const componentsInSight = 4;
+
+/** Up to how many components a new report lists them all at once on a wide screen. */
+export const componentsInWideSight = 12;
 
 /** How many incidents one list shows. */
 export const incidentsInList = 50;
