@@ -1,7 +1,7 @@
 ---
 title: F50 coverage (v1) — every Atlassian Statuspage feature, SP-1 to SP-174, and where it lands
 version: 1
-status: draft 2026-12-28, revised after the first review
+status: approved by the user 2026-12-29
 ---
 
 # F50 coverage of Atlassian Statuspage

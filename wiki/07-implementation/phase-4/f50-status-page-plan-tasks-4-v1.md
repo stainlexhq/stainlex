@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 4 (v1) — the admin, sign-in and the API (M24, 1745–1762)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M24
 ---
 

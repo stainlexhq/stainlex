@@ -1,7 +1,7 @@
 ---
 title: F50 status page design appendix 2 (v1) — the monitor, codes, states, releases, sources, names to confirm
 version: 1
-status: draft 2026-12-28, awaiting review
+status: approved by the user 2026-12-29
 ---
 
 # F50 status page design appendix 2
@@ -234,7 +234,9 @@ All read 2026-12-28. Facts already in raw 12, 15 and 16 are cited there.
 | Whether incident notices count as marketing under UK rules. The regulator's page refused our tool | The user's own adviser; the guide says so |
 | Row and page sizes marked as estimates in design §18 | M23's load test |
 
-## L. Names to confirm
+## L. Names, confirmed 2026-12-29
+
+The user kept the names of the first column.
 
 | Name | What it is | Other choices |
 |---|---|---|

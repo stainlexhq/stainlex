@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 8 (v1) — R2 to R5 in outline (M27–M31, 1820–1904)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M27 to M31
 ---
 

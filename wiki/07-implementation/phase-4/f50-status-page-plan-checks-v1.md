@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, checks (v1) — every Statuspage row, shape and failure case has a task
 version: 1
-status: draft 2026-12-28, corrected after the rulings of the plan's §8
+status: approved by the user 2026-12-29
 milestone: M22 to M31
 ---
 

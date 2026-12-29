@@ -167,7 +167,7 @@ front-matter, the table above and the groups below change together in M8, with t
 
 **Note, 2026-12-27 (M10, M20).** F30, F32, F36 and F45 are `built`: their targets ship. F32 joins phase 3, where M20 built it with F36.
 
-**D245 note (2026-12-28, proposed).** [F50](f50-status-page.md), the self-hosted status page fed by the monitor, joins phase 4 and does not hold back v1.0 ([decision log — phase 4, F50](../06-decisions/decision-log-phase-4-f50-v1.md)). The feature count is 50.
+**D245 note (2026-12-28, approved 2026-12-29).** [F50](f50-status-page.md), the self-hosted status page fed by the monitor, joins phase 4 and does not hold back v1.0 ([decision log — phase 4, F50](../06-decisions/decision-log-phase-4-f50-v1.md)). The feature count is 50.
 
 **Phase 1 — Foundation and TypeScript** (23 features)
 [F1](f01-openapi-ingestion.md) [F2](f02-config-file.md) [F3](f03-editions.md) [F4](f04-diagnostics.md)
@@ -190,7 +190,7 @@ Status-note companion pages (dated notes split from the feature page, no status 
 [F30](f30-cli-target.md) [F31](f31-mcp-server.md) [F32](f32-openapi-target.md) [F36](f36-code-samples.md) [F45](f45-docs-site.md)
 [F47](f47-stainlex-mcp.md) [F48](f48-stainlex-monitor.md) [F49](f49-postman-collection.md)
 
-**Phase 4 — Studio, language server and status page** (3 features). **Phases 1–4 make up v1.0,** without F50 (D245, proposed).
+**Phase 4 — Studio, language server and status page** (3 features). **Phases 1–4 make up v1.0,** without F50 (D245).
 [F43](f43-studio.md) [F44](f44-language-server.md) [F50](f50-status-page.md)
 
 **Phase 5 — Remaining SDK languages** (5 features)

@@ -7,7 +7,7 @@ title: Phase 4 pages
 This folder holds the designs for phase 4 of **stainlex**, the open-source SDK generator with the full functionality of
 Stainless and native `stainless.yml` migration. Phase 4 is the Studio ([F43](../../02-spec/f43-studio.md)), the language
 server ([F44](../../02-spec/f44-language-server.md)) and the status page ([F50](../../02-spec/f50-status-page.md)). Only
-the status page has pages here so far: a design, reviewed, and a build plan that waits for the user.
+the status page has pages here so far: a design, reviewed, and a build plan, approved 2026-12-29.
 
 | Page | What it covers |
 |---|---|

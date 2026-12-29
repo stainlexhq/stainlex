@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan (v1) — releases, milestones M22 to M31, tasks from 1700, gates, risks
 version: 1
-status: draft 2026-12-28, awaiting the user; the points of §8 are ruled and applied
+status: approved by the user 2026-12-29
 milestone: M22 to M31
 ---
 
@@ -220,7 +220,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
     JavaScript.
 11. **A new command** changes the groups file, the golden, the generated reference and the agent skill, and has
     `--format json`. None is served by `stainlex mcp` before R2.
-12. **Names** in [appendix 2 §L][a2] wait for the user before 1721, 1739 and 1741 merge.
+12. **Names** in [appendix 2 §L][a2] are confirmed (2026-12-29).
 13. **One agent, one task, one review.** The reviewer checks that each named test fails without the change. Tasks marked
     High get a second reviewer who has not seen the first review.
 14. **Stay out of the way:** no commit, push or release without the user's word; run the tests a change can touch, and

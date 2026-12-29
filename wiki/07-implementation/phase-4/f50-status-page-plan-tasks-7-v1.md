@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 7 (v1) — the move from Statuspage, load, the Core gate (M26, 1800–1814)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M26
 ---
 

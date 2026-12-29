@@ -12,8 +12,9 @@ for Atlassian Statuspage in stainlex, an open-source SDK generator with an API m
 2](../07-implementation/phase-4/f50-status-page-design-2-v1.md) and [part
 3](../07-implementation/phase-4/f50-status-page-design-3-v1.md).
 
-**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** D245 to D261 are proposed; D262 was ruled by the
-controller. An independent review of 2026-12-28 found the design sound and asked for changes; they are in the entries
+**D241 to D244 were ruled by the user on 2026-12-28 and are not open.** **D245 to D261 were
+approved by the user on 2026-12-29** with the build plan, the order R2 to R5, SAML as a later option and the names of
+design appendix 2 §L; the security reviews (D260) go to an outside reviewer. D262 was ruled by the controller. An independent review of 2026-12-28 found the design sound and asked for changes; they are in the entries
 below and listed in design §22. D240 is not part of this log: it belongs to a fix that ships in 0.4.3.
 
 ## Ruled by the user, 2026-12-28

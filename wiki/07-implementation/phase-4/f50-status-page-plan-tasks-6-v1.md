@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 6 (v1) — email subscribers (M25, 1785–1799)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M25
 ---
 

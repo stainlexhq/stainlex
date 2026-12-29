@@ -1,7 +1,7 @@
 ---
 title: F50 status page design appendix (v1) — tables, configuration, commands, routes, files, documents
 version: 1
-status: draft 2026-12-28, awaiting review
+status: approved by the user 2026-12-29
 ---
 
 # F50 status page design appendix

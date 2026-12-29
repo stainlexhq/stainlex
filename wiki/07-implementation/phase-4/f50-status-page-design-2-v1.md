@@ -1,7 +1,7 @@
 ---
 title: F50 status page design (v1), part 2 — the monitor link, incidents, planned downtime, the admin and signing in, subscribers
 version: 1
-status: draft 2026-12-28, revised after the first review (part 3 §22)
+status: approved by the user 2026-12-29
 milestone: M22 to M26 (Preview and Core)
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 1 (v1) — the monitor (M22, 1700–1711)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M22
 ---
 

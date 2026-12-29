@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 2 (v1) — the store, the rules and the page (M23, 1720–1734)
 version: 1
-status: draft 2026-12-28, awaiting the user
+status: approved by the user 2026-12-29
 milestone: M23
 ---
 
@@ -41,7 +41,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Build.** The codes that the [checks page §3][ck] gives to 1721, from [appendix 2 §H][a2], owner F50.
 - **Failing tests first.** `it('catalogues Status/EmergencyConflict at Error, owner F50')`; the generator's `--check`.
 - **Done when.** `pnpm harness` passes.
-- **Risk.** Low. The names wait for the user ([appendix 2 §L][a2]).
+- **Risk.** Low. The names are confirmed ([appendix 2 §L][a2]).
 
 ### Task 1722: Preview's tables on `node:sqlite` (M)
 - **Goal.** A database file that upgrades itself and refuses what it cannot use.

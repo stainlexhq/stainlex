@@ -10,7 +10,7 @@ stainless_keys: []
 
 # F50 — stainlex status page
 
-**Area: platform · Phase 4 (D245, proposed) · Stainless parity: none (Stainless had no status page; replaces Atlassian
+**Area: platform · Phase 4 (D245) · Stainless parity: none (Stainless had no status page; replaces Atlassian
 Statuspage)**
 
 Stainlex is an open-source SDK generator with an API monitor ([F48](f48-stainlex-monitor.md)). This feature is a
@@ -23,7 +23,7 @@ the incident; you press Publish. Every feature Atlassian sells up to its Enterpr
 
 **Four things are decided** by the user, 2026-12-28 ([D241 to D244](../06-decisions/decision-log-phase-4-f50-v1.md)):
 Docker first and Cloudflare second; the monitor drafts and a person publishes, with an automatic switch per component;
-four ways to sign in; release by release, core first. The rest is proposed there. Design: [part
+four ways to sign in; release by release, core first. The user approved the rest on 2026-12-29. Design: [part
 1](../07-implementation/phase-4/f50-status-page-design-v1.md), [part
 2](../07-implementation/phase-4/f50-status-page-design-2-v1.md), [part
 3](../07-implementation/phase-4/f50-status-page-design-3-v1.md),
