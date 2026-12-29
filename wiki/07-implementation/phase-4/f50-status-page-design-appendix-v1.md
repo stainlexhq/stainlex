@@ -281,7 +281,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
-| `status publish [--to <store>]` | H S | A full publish, to another store if asked. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
+| `status publish [--to <store>] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
 | `status export` | H | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
@@ -298,7 +298,7 @@ scope is the session: no API key opens it.
 |---|---|
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
-| `open` | 300 a minute for an IP address |
+| `open` | 300 a minute for an IP address. The admin's own style, script and typefaces are not counted: they come from memory, and an office shares one address |
 | `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 an hour for an account from one address. A mailbox gets 20 sign-in links an hour at most |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
