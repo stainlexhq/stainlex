@@ -25,6 +25,7 @@ import { selectOldFiles } from './old-file.service.js';
 import { stagesInOrder } from './publish-write.service.js';
 import { resolveNextSerial } from './resolve-next-serial.function.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
+import { toPlainModel } from './to-plain-model.function.js';
 
 /** A change that fits the page, not yet written. */
 interface IPreparedChange {
@@ -144,12 +145,16 @@ export class EmergencyPublishService {
   /**
    * Publishes the page with every change in `emergency/` it lacks: after a connection broke, or when somebody else's stopped.
    *
+   * @param isPlain - whether to leave out the team's own CSS, header and footer. They stay out until the admin publishes,
+   *   which has them in its database.
    * @returns how it ended. A page that lacks nothing is only confirmed.
    * @throws {ModelTooNewException} when a newer stainlex published the page.
    * @throws {PublishFailedException} when the store failed. Readers keep the last good page.
    */
-  publish(): Promise<IEmergencyPublication> {
-    return this.nameNewerVersion(this.settings.commandArguments, () => this.runRounds(createRun()));
+  publish(isPlain = false): Promise<IEmergencyPublication> {
+    return this.nameNewerVersion(this.settings.commandArguments, () =>
+      this.runRounds(createRun(), isPlain),
+    );
   }
 
   /** Reads the page, makes the file, and finds out whether it fits. Nothing is written. */
@@ -177,7 +182,10 @@ export class EmergencyPublishService {
   }
 
   /** Publishes, and starts again while others publish too. */
-  private async runRounds({ knownFiles }: IEmergencyRun): Promise<IEmergencyPublication> {
+  private async runRounds(
+    { knownFiles }: IEmergencyRun,
+    isPlain = false,
+  ): Promise<IEmergencyPublication> {
     let waitingFileIds: readonly string[] = [];
     let page: ISiteModel | null = null;
     const outcome = await this.services.contention.runRounds(async (ownSerials) => {
@@ -186,10 +194,12 @@ export class EmergencyPublishService {
         const { overtaken } = PublishResult;
         return { result: overtaken, serial: 0, isSettled: false, diagnostics: [] };
       }
-      const { isChanged, model } = this.services.merges.merge({
+      const merge = this.services.merges.merge({
         ...{ model: start.model, files: start.files },
         ...{ storedIds: start.listing.emergencyFileIds, nowMs: this.clock.now().getTime() },
       });
+      const model = isPlain ? toPlainModel(merge.model) : merge.model;
+      const isChanged = merge.isChanged || model !== merge.model;
       waitingFileIds = listWaiting(start, model);
       page = model;
       const isSameDay = model.days.lastDay === start.model.days.lastDay;

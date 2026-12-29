@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { CheckFileWriterService, type IHttpRequester } from '@stainlex/monitor';
-import { s3StoreVariables } from '@stainlex/monitor-runners';
+import { awsRegionVariable, s3StoreVariables } from '@stainlex/monitor-runners';
 import { createInitStoreCheckService, type IHostUser, InitPlanService } from '@stainlex/status';
 import { RoutingPublishTarget } from '@stainlex/status-runners';
 
@@ -33,7 +33,7 @@ export function createStatusInitService(
       ),
       stainlexVersion,
       storeKeyVariables: s3StoreVariables,
-      regionVariable: s3StoreVariables.page.region,
+      regionVariable: awsRegionVariable,
       hostUser: findHostUser(),
       checkRenderer: fileWriterService,
     }),

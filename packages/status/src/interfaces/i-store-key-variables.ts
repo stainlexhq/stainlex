@@ -6,4 +6,6 @@ export interface IStoreKeyVariables {
   readonly accessKeyId: string;
   /** The variable of the secret access key. */
   readonly secretAccessKey: string;
+  /** The variable of the region; without it the store uses `AWS_REGION`, or a region that works for most stores. */
+  readonly region: string;
 }

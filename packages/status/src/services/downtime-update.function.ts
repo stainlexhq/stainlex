@@ -24,6 +24,7 @@ import { assertMomentsInRange } from './moment-range.function.js';
  */
 const usualTexts: ReadonlyMap<IncidentState, string> = new Map([
   [IncidentState.inProgress, pageWords.events.maintenanceBegun],
+  [IncidentState.verifying, pageWords.events.maintenanceChecked],
   [IncidentState.completed, pageWords.events.maintenanceFinished],
   [IncidentState.cancelled, pageWords.events.maintenanceCancelled],
 ]);

@@ -11,6 +11,7 @@ import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
+import { toPlainModel } from './to-plain-model.function.js';
 
 /**
  * Publishes the page once (F50, design part 1 §5.1): right after a change, and once a minute.
@@ -135,10 +136,11 @@ export class PublishPassService {
     { changedAtMs, serial }: Pick<ISiteEdition, 'changedAtMs' | 'serial'>,
   ): ISiteModel {
     const { days, figures, rows } = content;
-    const { publicUrl } = this.settings;
+    const { isPlain, publicUrl } = this.settings;
     const { emergencyFileIds } = listing;
     const edition = { serial, changedAtMs, publicUrl, emergencyFileIds };
-    return this.services.mapper.mapSiteModel({ rows, days, figures, edition });
+    const model = this.services.mapper.mapSiteModel({ rows, days, figures, edition });
+    return isPlain === true ? toPlainModel(model) : model;
   }
 
   /**

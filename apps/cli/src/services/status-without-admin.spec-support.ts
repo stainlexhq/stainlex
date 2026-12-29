@@ -60,7 +60,10 @@ export class AbandonedPage {
   ) {}
 
   /** Publishes the page, and takes the database away. */
-  static async open(publicUrl = 'https://status.example.com'): Promise<AbandonedPage> {
+  static async open(
+    publicUrl = 'https://status.example.com',
+    settings: Readonly<Record<string, string>> = {},
+  ): Promise<AbandonedPage> {
     const page = new AbandonedPage(
       await mkdtemp(join(tmpdir(), 'status-without-admin-')),
       publicUrl,
@@ -72,8 +75,8 @@ export class AbandonedPage {
       await new SchemaStepService(database, page.clock).applyPendingSteps();
       await database.writeBatch([
         {
-          sql: "INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('acme', 'Acme', 'America/New_York', '{}', 'k')",
-          values: [],
+          sql: "INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('acme', 'Acme', 'America/New_York', ?1, 'k')",
+          values: [JSON.stringify(settings)],
         },
         ...componentNames.flatMap(([id, name], position) => describeComponent(id, name, position)),
       ]);
@@ -82,7 +85,7 @@ export class AbandonedPage {
     }
     await page.core.status.publish({
       ...{ databasePath, publicUrl, storeAddress: './page', directory: page.folder },
-      ...{ isOtherStore: false, isDryRun: false },
+      ...{ isOtherStore: false, isDryRun: false, isPlain: false },
     });
     await rm(databasePath);
     return page;

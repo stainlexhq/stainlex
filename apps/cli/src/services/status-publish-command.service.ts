@@ -53,6 +53,7 @@ export class StatusPublishCommandService {
       )
       .option('--to <store>', 'another store than publishTo: s3://bucket, gs://bucket or a folder')
       .option('--dry-run', 'list what would change in the store, and write nothing')
+      .option('--plain', 'leave out your own CSS, header and footer, when they hide the news')
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath);
     this.emergencyService
       .addStoreOptions(publish)
@@ -84,7 +85,7 @@ export class StatusPublishCommandService {
 
   /** Puts together what to publish, and where to. */
   private async buildRequest(
-    { dryRun = false, state, to }: IStatusPublishCommandOptions,
+    { dryRun = false, plain = false, state, to }: IStatusPublishCommandOptions,
     configPath: string | undefined,
     commandRun: ICommandRun,
   ): Promise<IStatusPublishRequest> {
@@ -106,6 +107,7 @@ export class StatusPublishCommandService {
       directory: to === undefined ? directory : startDirectory,
       isOtherStore: to !== undefined,
       isDryRun: dryRun,
+      isPlain: plain,
     };
   }
 
@@ -135,7 +137,7 @@ export class StatusPublishCommandService {
 
 /** @returns the lines that say how it ended. */
 function describeOutcome(
-  { isOtherStore, publicUrl, storeAddress }: IStatusPublishRequest,
+  { isOtherStore, isPlain, publicUrl, storeAddress }: IStatusPublishRequest,
   { copiedCount, plannedChanges, result }: IStorePublishOutcome,
 ): string[] {
   if (plannedChanges !== null) {
@@ -150,10 +152,16 @@ function describeOutcome(
     result === PublishResult.unchanged
       ? `The newest page is in ${storeAddress} already.`
       : `The page is published to ${storeAddress}.`;
+  const plainNews = isPlain
+    ? [
+        'It is without your own CSS, header and footer. Clear those fields under Look and settings in the admin too, or the server brings them back within a minute.',
+      ]
+    : [];
   return isOtherStore
     ? [
         `${news} ${String(copiedCount)} old pages and images were copied.`,
+        ...plainNews,
         `Now let ${publicUrl} show that store, set publishTo in status.yml to it, and start the server again.`,
       ]
-    : [news];
+    : [news, ...plainNews];
 }

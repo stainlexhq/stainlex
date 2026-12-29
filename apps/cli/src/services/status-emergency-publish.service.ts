@@ -49,13 +49,14 @@ export class StatusEmergencyPublishService {
     options: IStatusPublishCommandOptions & ICliOptions,
     commandRun: ICommandRun,
   ): Promise<void> {
-    const { debug, dryRun = false, drill = false, format } = options;
+    const { debug, dryRun = false, drill = false, format, plain = false } = options;
     const place = await this.findPlace(options, commandRun);
     const notes: IDiagnostic[] = [];
     const outcome = await commandRun.stainlexCore.status.publishWithoutAdmin({
       ...place,
       isDryRun: dryRun || drill,
       isDrill: drill,
+      isPlain: plain,
       commandArguments: commandRun.commandArguments,
       onDiagnostic: (diagnostic) => notes.push(diagnostic),
     });
@@ -68,7 +69,7 @@ export class StatusEmergencyPublishService {
     diagnostics.forEach((diagnostic) =>
       this.reporter.writeErr(`${this.reporter.renderDiagnostic(diagnostic, debug)}\n`),
     );
-    this.reporter.writeOut(`${describeOutcome(place, outcome).join('\n')}\n`);
+    this.reporter.writeOut(`${describeOutcome(place, outcome, plain).join('\n')}\n`);
   }
 
   /** Finds the store, and the public address when the page moves. */
@@ -114,7 +115,11 @@ export class StatusEmergencyPublishService {
 }
 
 /** @returns the lines that say how it ended. */
-function describeOutcome(place: PublishPlace, outcome: IStatusEmergencyPublishOutcome): string[] {
+function describeOutcome(
+  place: PublishPlace,
+  outcome: IStatusEmergencyPublishOutcome,
+  isPlain: boolean,
+): string[] {
   const { overall, publish, waiting } = statusCommandWords;
   const { movedFrom, storeAddress } = place;
   const { drill, page, plannedChanges, result, waitingFileIds } = outcome;
@@ -125,7 +130,8 @@ function describeOutcome(place: PublishPlace, outcome: IStatusEmergencyPublishOu
       ? [describeOwnPage(result, page.page.url)]
       : describeMove(storeAddress, outcome, page.page.url);
   const waitingLines = waitingFileIds.length === 0 ? [] : [waiting(waitingFileIds.join(', '))];
-  return [...news, overall(page.overallStatus), ...waitingLines];
+  const plainLines = isPlain ? [publish.plain] : [];
+  return [...news, ...plainLines, overall(page.overallStatus), ...waitingLines];
 }
 
 /** @returns what a dry run or a drill found out. */
