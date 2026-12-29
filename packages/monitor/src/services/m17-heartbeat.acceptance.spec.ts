@@ -144,6 +144,7 @@ async function runOnce(
     repositoryRoot: directory,
     reportPath: null,
     overlapSkippedByName: new Map(),
+    hostTimeLimitMs: null,
     location: 'default',
     history: overrides.history ?? null,
     dashboard: null,

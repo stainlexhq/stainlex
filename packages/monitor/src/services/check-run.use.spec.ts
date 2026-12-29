@@ -12,7 +12,7 @@ import type { IMonitorRunOnceRequest } from '../interfaces/i-monitor-run-once-re
 import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import { runMonitorOnce } from '../run-monitor-once.function.js';
-import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { FakeClock, HoldingTimer } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
@@ -86,6 +86,7 @@ async function runChecks(
     dashboard: null,
     includesDashboardExcerpts: true,
     concurrency: 4,
+    hostTimeLimitMs: 300_000,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -126,7 +127,7 @@ async function runChecks(
     },
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(files),
-    timer: new FakeTimer(clock),
+    timer: new HoldingTimer(),
     yamlSourceService: createSourcePositionsModule().yamlSourceService,
     specPointerService: new SpecPointerService(),
     generatorVersion: '1.2.3',

@@ -346,7 +346,7 @@ A failing check does not fail the invocation: the run completed, and its result 
 
 ## Limits and cost of Lambda API monitoring
 
-- **One run a minute at most.** A check scheduled every 5 minutes runs on every fifth invocation. One run must finish within the 300-second timeout; split checks across two stacks if it does not.
+- **One run a minute at most.** A check scheduled every 5 minutes runs on every fifth invocation. One run must finish within the 300-second timeout, so it stops its checks after 185 seconds and its alerts after 245. The checks it did not reach are `notRun`: no failure, no alert, and due again on the next run. The answer counts them as `notRun`. Split the checks across two stacks if that happens often, and keep `Timeout` at 300, because the run counts on it.
 - **Size.** A function and its layers may be 250 MB unzipped. This bundle is 197.2 MiB, almost all of it the Deno layer.
 - **Cost.** One run a minute is at most 44,640 invocations in a 31-day month. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) weighs that against Lambda's and EventBridge Scheduler's free allowances, with sources. Prices differ by region and change: read AWS's pricing pages before you rely on a figure.
 - **Silence alerts nobody.** If the schedule or the account stops, nothing runs and nothing is sent. Add a daily heartbeat check, as the off-production guide describes.

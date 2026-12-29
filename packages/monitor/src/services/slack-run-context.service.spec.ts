@@ -46,6 +46,7 @@ function buildRequest(startDirectory: string, repositoryRoot: string): IMonitorR
     runnerLabel: null,
     reportPath: null,
     overlapSkippedByName: new Map(),
+    hostTimeLimitMs: null,
     environment: {},
     buildSource: {
       startDirectory,

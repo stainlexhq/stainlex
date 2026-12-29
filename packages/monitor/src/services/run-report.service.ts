@@ -52,10 +52,13 @@ export class RunReportService {
     };
   }
 
-  /** Whether a check did not pass, a diagnostic is an Error, or a notification or a delivery failed. */
+  /** Whether a check failed or was skipped, a diagnostic is an Error, or a notification or a delivery failed. */
   private isFailing(checks: readonly IMonitorCheckResult[], input: IRunReportInput): boolean {
     return (
-      checks.some(({ status }) => status !== MonitorCheckStatus.passed) ||
+      checks.some(
+        ({ status }) =>
+          status === MonitorCheckStatus.failed || status === MonitorCheckStatus.skipped,
+      ) ||
       input.diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
       input.notifications.some(({ status }) => status === MonitorNotificationStatus.failed) ||
       (input.deliveries ?? []).some(({ status }) => status === DeliveryStatus.failed)
@@ -66,12 +69,15 @@ export class RunReportService {
    * The 95th percentile of how long the checks that ran took, by nearest rank: the value at rank `ceil(0.95 * n)`
    * of the durations sorted ascending.
    *
-   * @param results - the check results; `skipped` ones never ran and are left out.
+   * @param results - the check results; `skipped` and `notRun` ones have no whole run and are left out.
    * @returns the duration in milliseconds, or `null` when no check ran.
    */
   p95Ms(results: readonly IMonitorCheckResult[]): number | null {
     const durations = results
-      .filter(({ status }) => status !== MonitorCheckStatus.skipped)
+      .filter(
+        ({ status }) =>
+          status === MonitorCheckStatus.passed || status === MonitorCheckStatus.failed,
+      )
       .map(({ durationMs }) => durationMs)
       .sort((a, b) => a - b);
     return durations[Math.ceil(p95Fraction * durations.length) - 1] ?? null;

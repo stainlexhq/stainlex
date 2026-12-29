@@ -20,13 +20,14 @@ import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IStepContext } from '../interfaces/i-step-context.js';
 import { runMonitorOnce } from '../run-monitor-once.function.js';
 import { monitorRunReportSchema } from '../schemas/monitor-run-report.schema.js';
-import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
+import { FakeClock } from '../test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 import { ConditionEvaluatorService } from './condition-evaluator.service.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
 import { GlobalRandom } from './global.random.js';
+import { GlobalTimer } from './global.timer.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { InMemoryMonitorFileSource } from './in-memory.monitor-file-source.js';
 import { MonitorExplainService } from './monitor-explain.service.js';
@@ -74,6 +75,7 @@ async function runChecks(
     dashboard: null,
     includesDashboardExcerpts: true,
     concurrency: 4,
+    hostTimeLimitMs: 300_000,
     reportDirectory: null,
     environment: {},
     environmentName: null,
@@ -113,7 +115,7 @@ async function runChecks(
     reportStore: { write: () => Promise.resolve(), prune: () => Promise.resolve() },
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(files),
-    timer: new FakeTimer(clock),
+    timer: new GlobalTimer(),
     yamlSourceService: createSourcePositionsModule().yamlSourceService,
     specPointerService: new SpecPointerService(),
     generatorVersion: '1.2.3',

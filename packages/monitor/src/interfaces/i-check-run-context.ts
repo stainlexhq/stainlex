@@ -3,6 +3,7 @@ import type { IMonitorApiModel } from './i-monitor-api-model.js';
 import type { IMonitorEnvironmentConfig } from './i-monitor-environment-config.js';
 import type { IResponseValidatorLookup } from './i-response-validator-lookup.js';
 import type { ISchemaValidatorSource } from '../ports/schema-validator-source.port.js';
+import type { RunDeadlineService } from '../services/run-deadline.service.js';
 
 /**
  * What one check run shares across its attempts (F48, appendix 2 §J.2); `CheckRunService` builds each attempt's
@@ -21,4 +22,6 @@ export interface ICheckRunContext {
   validatorSource: ISchemaValidatorSource;
   /** Response validator lookups by spec pointer: the same Map for every check of the run. */
   schemaCache: Map<string, IResponseValidatorLookup>;
+  /** When the run must stop its checks (F50, appendix 2 §G); absent when its host sets no time limit. */
+  deadline?: RunDeadlineService | undefined;
 }

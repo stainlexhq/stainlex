@@ -309,6 +309,7 @@ The failure below was produced locally: `BOOKER_PASSWORD` set to a wrong value i
 ## Limits and cost of Workers cron monitoring
 
 - **Four checks at once.** A Worker may have six requests waiting for an answer ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), so the runner starts four checks at a time and the rest wait for their turn.
+- **Fifteen minutes a run.** Cloudflare stops a cron run after 15 minutes ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). A run stops its checks after 13 minutes and 5 seconds, so it has time to alert and to write. The checks it did not reach are `notRun`: no failure, no alert, and due again on the next run.
 - **Workers Paid only.** The CPU limit for a cron run is 10 ms on Free. Paid gives 30 seconds by default for intervals under an hour ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/), 2026-12-15).
 - **No scripts.** Move checks with scripts to [AWS Lambda](aws-lambda.md) or [Google Cloud Run](gcp-cloud-run.md), or rewrite them with assertions and variables as above.
 - **Cost.** One run a minute is at most 44,640 runs in a 31-day month and 3 D1 row writes a run. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) sets that against the Workers Paid price and the D1 and R2 free allowances, with sources. Read Cloudflare's pricing pages before you rely on a figure.

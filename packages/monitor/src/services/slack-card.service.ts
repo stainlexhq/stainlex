@@ -3,6 +3,7 @@ import {
   slackFailedColor,
   slackFieldTitles,
   slackNotAvailable,
+  slackNotRunColor,
   slackPassedColor,
   slackStatusLabels,
 } from '../constants/slack-message.constant.js';
@@ -33,10 +34,12 @@ export class SlackCardService {
    * Whether a check's card shows red: it failed or was skipped, and a skipped check fails the run.
    *
    * @param check - the check's result.
-   * @returns `true` unless it passed.
+   * @returns `false` when it passed, and when the run did not reach it.
    */
   isFailed(check: IMonitorCheckResult): boolean {
-    return check.status !== MonitorCheckStatus.passed;
+    return (
+      check.status === MonitorCheckStatus.failed || check.status === MonitorCheckStatus.skipped
+    );
   }
 
   /**
@@ -46,7 +49,7 @@ export class SlackCardService {
    * @param transition - what changed for the check since the previous run; `undefined` when nothing did.
    * @param label - the run's label, the title's prefix.
    * @param links - the run's environment and runner.
-   * @returns red with the failure detail for a failed check; green for a passed or recovered one.
+   * @returns red with the failure detail for a failed check; green for a passed or recovered one; grey for one not run.
    */
   buildCard(
     check: IMonitorCheckResult,
@@ -66,7 +69,8 @@ export class SlackCardService {
         mrkdwn_in: ['text'],
       };
     }
-    return { color: slackPassedColor, title, fields };
+    const isNotRun = check.status === MonitorCheckStatus.notRun;
+    return { color: isNotRun ? slackNotRunColor : slackPassedColor, title, fields };
   }
 
   /**
@@ -74,15 +78,12 @@ export class SlackCardService {
    *
    * @param check - the check's result.
    * @param transition - what changed for the check since the previous run; `undefined` when nothing did.
-   * @returns `Passed`, `Failed`, `Skipped` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0`
+   * @returns `Passed`, `Failed`, `Skipped`, `Not run` or `Recovered (after <k> failed runs)`; `k` is the transition's, `0`
    *   when it has none.
    */
   describeStatus(check: IMonitorCheckResult, transition: ICheckTransition | undefined): string {
-    if (check.status === MonitorCheckStatus.skipped) {
-      return slackStatusLabels.skipped;
-    }
-    if (this.isFailed(check)) {
-      return slackStatusLabels.failed;
+    if (check.status !== MonitorCheckStatus.passed) {
+      return slackStatusLabels[check.status];
     }
     if (check.recovered || transition?.isRecovered === true) {
       return `Recovered (after ${transition?.failedRuns ?? 0} failed runs)`;

@@ -137,6 +137,7 @@ export class MonitorRunCommandService {
       isNotifying: options.notify,
       reportPath: options.reportFile === false ? null : options.reportFile,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       repositoryRoot: inputs.resolveRepositoryRoot(),
       environment: inputs.resolveEnvironment(),
       buildSource: inputs.toBuildSource(globals),

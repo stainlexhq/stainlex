@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse, parseDocument } from 'yaml';
 
+import { serverlessHostTimeLimitMs } from '../constants/run-deadline.constant.js';
 import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { IGcpServiceTemplate } from '../interfaces/i-gcp-service-template.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
@@ -76,6 +77,15 @@ const scriptCode = (script: string): string[] =>
   script.split('\n').filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'));
 
 describe('the Cloud Run deploy files', () => {
+  it('gives a run the time the deadline counts on (F50 task 1704)', () => {
+    const template = readFileSync(
+      fileURLToPath(new URL('../../templates/gcp-service.yaml', import.meta.url)),
+      'utf8',
+    );
+    expect(template).toContain(`timeoutSeconds: ${serverlessHostTimeLimitMs / 1000}
+`);
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });

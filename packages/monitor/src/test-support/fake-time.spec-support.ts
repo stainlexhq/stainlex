@@ -83,3 +83,25 @@ export class HoldingTimer implements ITimer {
     });
   }
 }
+
+/** The longest wait before a retry; a longer one bounds the run and is never reached. */
+const longestRetryWaitMs = 60_000;
+
+/**
+ * A timer for a run with a deadline: a wait before a retry passes at once, as {@link FakeTimer}'s does, and a longer
+ * one, which is the run's deadline, holds until its signal aborts.
+ */
+export class RetryOnlyTimer extends FakeTimer {
+  private readonly holding = new HoldingTimer();
+
+  /**
+   * @param durationMs - how long to wait, in milliseconds.
+   * @param signal - ends the wait early.
+   * @returns at once for a retry's wait, else once `signal` has aborted.
+   */
+  override wait(durationMs: number, signal: AbortSignal): Promise<void> {
+    return durationMs > longestRetryWaitMs
+      ? this.holding.wait(durationMs, signal)
+      : super.wait(durationMs, signal);
+  }
+}

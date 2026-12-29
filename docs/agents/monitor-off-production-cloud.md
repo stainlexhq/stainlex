@@ -144,7 +144,9 @@ Run `sam validate` before you deploy. `sam deploy --guided` asks for one value p
   environment, as on any Lambda. Your checks read only the variables they reference with `{{env.NAME}}`, and those
   values are hidden in Slack and in reports. Do not write a check that echoes the whole environment.
 - **Size and time.** The function and its layers may not exceed 250 MB unzipped (262,144,000 bytes as stainlex checks it), and a function may run up to 1,800
-  seconds (raw 12 G4). The template uses 512 MB and a 300 second timeout.
+  seconds (raw 12 G4). The template uses 512 MB and a 300 second timeout. A run stops
+  its checks after 185 seconds and its alerts after 245, so it always has time to alert and to write its state. A check it
+  did not reach is `notRun`. Keep the timeout at 300: a lower one kills the run before it has written.
 
 ## 6. Cloudflare Workers
 

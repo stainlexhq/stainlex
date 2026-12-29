@@ -100,11 +100,13 @@ export class HtmlRunReportService {
     ]);
   }
 
-  /** `<p> passed, <f> failed, <s> skipped of <n>`: the run's checks by how they ended. */
+  /** `<p> passed, <f> failed, <s> skipped of <n>`, with `, <r> not run` when the deadline cut checks off. */
   private describeCheckCounts(report: IMonitorRunReport): string {
     const countOf = (status: MonitorCheckStatus): number =>
       report.checks.filter((check) => check.status === status).length;
-    return `${countOf(MonitorCheckStatus.passed)} passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped of ${report.checks.length}`;
+    const notRun = countOf(MonitorCheckStatus.notRun);
+    const cutOff = notRun === 0 ? '' : `, ${notRun} not run`;
+    return `${countOf(MonitorCheckStatus.passed)} passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped${cutOff} of ${report.checks.length}`;
   }
 
   /** The run's facts: when, where, against what, and how its checks and messages ended. */
