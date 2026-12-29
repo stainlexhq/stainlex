@@ -92,7 +92,7 @@ export class StatusInitCommandService {
     this.diagnosticsReporterService.writeOut(
       nextCommand === null
         ? '\nNothing was written. Correct this, then run the same command again.\n'
-        : `\nNow start it. Put your own email address in place of <your address>:\n\n  ${nextCommand}\n\nIt prints a link. Open it, name your page and its parts, and press Publish. The page is then at ${publicUrl}\n`,
+        : `\nNow start it. Put your own email address in place of <your address>:\n\n  ${nextCommand}\n\nIt prints a link. Open it, name your page and its components, and press Publish. The page is then at ${publicUrl}\n`,
     );
   }
 }

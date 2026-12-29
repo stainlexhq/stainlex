@@ -1,5 +1,6 @@
 import { zoneCookieName } from '../browser/zone-cookie.js';
 import { currentZoneNames, personZoneWords } from '../constants/person-zone.constant.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { IPersonZone } from '../interfaces/i-person-zone.js';
 import { formatPlace } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -62,6 +63,20 @@ export function describeZoneInSentence({ place, isOwn }: IPersonZone): string {
 }
 
 /**
+ * Says whose times a screen shows.
+ *
+ * @param zone - the zone of the person.
+ * @param pageZoneId - the zone of the page, on a screen whose times readers see too.
+ * @returns such as `Times are your time (Kolkata). Readers see them in London time.`
+ */
+export function describeTimes(zone: IPersonZone, pageZoneId = zone.zoneId): string {
+  const times = personZoneWords.times(describeZoneInSentence(zone));
+  return formatPlace(pageZoneId) === zone.place
+    ? times
+    : `${times}${personZoneWords.readersSee(personZoneWords.short(formatPlace(pageZoneId)))}`;
+}
+
+/**
  * Draws the list of zones, which only a browser without a script has: nothing else can tell the person's zone there.
  *
  * @param zone - the zone the fields have now.
@@ -73,6 +88,14 @@ export function renderZoneChoice({ zoneId }: IPersonZone): SafeHtml {
     (id) => safeHtml`<option${id === zoneId ? ' selected' : ''}>${id}</option>`,
   );
   return safeHtml`<noscript><div class="zone-choice"><label class="sub-label" for="chosenZone">${personZoneWords.choose}</label><select class="input" id="chosenZone" name="chosenZone">${options}</select></div></noscript>`;
+}
+
+/** @returns the attributes by which the admin's script reads typed times as the server will. */
+export function renderZoneData({
+  page,
+  zone,
+}: Pick<IIncidentScreenView, 'page' | 'zone'>): SafeHtml {
+  return safeHtml` data-zone="${zone.zoneId}" data-page-zone="${page.timeZone}"`;
 }
 
 /**

@@ -1,7 +1,9 @@
 import { enableDowntimeForm } from './downtime-form.js';
 import { keepElapsedTimes } from './elapsed-time.js';
 import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
+import { helpSending } from './form-sending.js';
 import { enableIncidentPreview } from './incident-preview.js';
+import { enableListFilter } from './list-filter.js';
 import { tellZone } from './person-zone.js';
 import { enableDragging } from './row-dragging.js';
 import { helpSettingsFields } from './settings-fields.js';
@@ -60,6 +62,7 @@ document.addEventListener('input', ({ target }) => {
   }
 });
 document.querySelectorAll<HTMLFormElement>('form[data-order]').forEach(enableDragging);
+document.querySelectorAll<HTMLElement>('[data-filter]').forEach(enableListFilter);
 helpSettingsFields();
 helpTimeZoneField();
 document.querySelector('.drag-hint')?.toggleAttribute('hidden', false);
@@ -68,3 +71,4 @@ document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enable
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
 keepElapsedTimes();
+helpSending();

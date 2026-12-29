@@ -57,6 +57,20 @@ function sendKeptForm(html: string, cookie: string): Promise<Response> {
 }
 
 describe('RefusalPageService, a form whose session ended meanwhile (F50, task 1759)', () => {
+  it('leads whoever follows a link on to the sign-in at once, and from there back to it', async () => {
+    for (const [path, address] of [
+      ['/', '/sign-in'],
+      ['/incidents/abc?edit=draft', '/sign-in?returnTo=%2Fincidents%2Fabc%3Fedit%3Ddraft'],
+    ] as const) {
+      const answer = await send({ path });
+
+      expect(answer.status).toBe(401);
+      expect(await answer.text()).toContain(
+        `<meta http-equiv="refresh" content="0;url=${address}">`,
+      );
+    }
+  });
+
   it('keeps what somebody wrote, and sends it once they are signed in again', async () => {
     await endSessions();
     const refused = await browser.submit('/people', typed);

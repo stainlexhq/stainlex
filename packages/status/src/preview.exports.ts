@@ -15,6 +15,11 @@ export {
   describeRepeatedTime,
   describeSkippedTime,
 } from './services/describe-clock-change.function.js';
+export { YearlessDay } from './enums/yearless-day.enum.js';
+export type { IReadMoment } from './interfaces/i-read-moment.js';
+export type { ITypedMoment } from './interfaces/i-typed-moment.js';
+export type { TypedMomentReading } from './interfaces/i-typed-moment-reading.js';
+export type { TypedWindowReading } from './interfaces/i-typed-window-reading.js';
 export { TypedWindowOutcome } from './enums/typed-window-outcome.enum.js';
 export { WindowField } from './enums/window-field.enum.js';
 export type { ITypedWindow } from './interfaces/i-typed-window.js';

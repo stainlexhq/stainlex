@@ -21,10 +21,7 @@ export const settingsWords = {
   notSavedYet: 'Not on the page yet',
   notSavedYetTitle: 'This is not on the page yet.',
   notSavedYetText: 'Look at the preview, then press Save.',
-  signInFirst: 'Sign in again to change anything here.',
-  signInFirstText:
-    'This needs a sign-in from the last hour. Sign out, sign in again, then come back here.',
-  leaveMineOut: 'Leave mine out',
+  leaveMineOut: 'Discard my change',
   yours: 'Your version',
   onPageNow: 'On the page now',
   nothing: 'None',
@@ -45,7 +42,7 @@ export const settingsWords = {
     },
     accentColour: 'Accent colour',
     accentColourHint:
-      "For links, like #3b2fb8. Leave it empty for the usual green. When the reader's device picks the look, each one gets a shade that can be read there.",
+      "For links and the light behind the headline, like #3b2fb8. The colours of the states stay. Leave it empty for the usual green. When the reader's device picks the look, each one gets a shade that can be read there.",
     usualAccent: 'The usual green',
     pickColour: 'Pick the accent colour',
     links: 'Links in the footer',

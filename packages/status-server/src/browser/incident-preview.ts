@@ -2,8 +2,23 @@ import {
   type ComponentStatus,
   drawMarkdown,
   IncidentImpact,
+  LocalTimeService,
   resolveIncidentState,
+  TypedWindowOutcome,
+  TypedWindowService,
+  WindowReadBackService,
 } from '@stainlex/status/preview';
+
+import type { ITypedTime } from '../interfaces/i-typed-time.js';
+import { formatDayAndClock } from './format-day-and-clock.js';
+import { IncidentTimeReader } from './incident-time-reader.js';
+
+/** The browser's own clock: the form is about the person's now. The server decides with its own. */
+const clock = { now: (): Date => new Date() };
+const times = new IncidentTimeReader(
+  new TypedWindowService(clock, new LocalTimeService(clock)),
+  new WindowReadBackService(),
+);
 
 /** A component of the incident, as the form has it now. */
 interface IChosenPart {
@@ -75,9 +90,43 @@ function fillName(slot: HTMLElement, name: string): void {
   slot.textContent = name === '' ? (slot.dataset.empty ?? '') : name;
 }
 
-/** Shows the start as it was typed; the server says later how it was read. */
-function fillStart(slot: HTMLElement, typed: readonly string[]): void {
-  const start = typed.filter((text) => text !== '').join(', ');
+/** @returns a typed time of the form. */
+function readTime(fields: FormData, prefix: string): ITypedTime {
+  return {
+    dateText: readField(fields, `${prefix}Date`),
+    timeText: readField(fields, `${prefix}Time`),
+  };
+}
+
+/** Says below the fields what was understood. The server then need not ask. */
+function showReadBack(form: HTMLFormElement, readBack: string): void {
+  form.querySelector('[data-read-back]')?.replaceChildren(readBack);
+  form.querySelector('input[name="readBack"]')?.setAttribute('value', readBack);
+}
+
+/**
+ * Reads the typed times as the server will.
+ *
+ * @returns the start as readers will see it, in the page's time; empty while none can be read.
+ */
+function readStart(form: HTMLFormElement, fields: FormData): string {
+  const { zone = '', pageZone = '' } = form.dataset;
+  const [start, end] = [readTime(fields, 'start'), readTime(fields, 'end')];
+  const reading = times.read({ isOver: fields.has('isOver'), start, end }, zone);
+  if (
+    reading.outcome === TypedWindowOutcome.question ||
+    reading.outcome === TypedWindowOutcome.problem
+  ) {
+    showReadBack(form, '');
+    return '';
+  }
+  showReadBack(form, times.describe(reading, pageZone));
+  const { moment } = reading.outcome === TypedWindowOutcome.moment ? reading.at : reading.start;
+  return formatDayAndClock(Date.parse(moment), Date.now(), pageZone);
+}
+
+/** Shows the start in the page's time, or now while none is typed that can be read. */
+function fillStart(slot: HTMLElement, start: string): void {
   const words = start === '' ? (slot.dataset.now ?? '') : start;
   slot.textContent = (slot.dataset.pattern ?? '').replace('*', () => words);
 }
@@ -113,14 +162,11 @@ export function enableIncidentPreview(form: HTMLFormElement): void {
   form.addEventListener('input', () => {
     const fields = new FormData(form);
     const parts = listParts(form);
+    const start = form.querySelector('[data-read-back]') === null ? '' : readStart(form, fields);
     const fillers = new Map<string | undefined, (slot: HTMLElement) => void>([
       ['state', (slot): void => fillState(slot, form, parts)],
       ['name', (slot): void => fillName(slot, readField(fields, 'name'))],
-      [
-        'started',
-        (slot): void =>
-          fillStart(slot, [readField(fields, 'startDate'), readField(fields, 'startTime')]),
-      ],
+      ['started', (slot): void => fillStart(slot, start)],
       ['message', (slot): void => fillMessage(slot, readField(fields, 'message'))],
       ['parts', (slot): void => fillParts(slot, parts)],
     ]);

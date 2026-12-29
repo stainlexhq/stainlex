@@ -41,5 +41,11 @@ export const componentsInSight = 4;
 /** Up to how many components a new report lists them all at once on a wide screen. */
 export const componentsInWideSight = 12;
 
+/** From how many past incidents on the list has a search. Fewer are seen at a glance. */
+export const incidentsToSearch = 10;
+
+/** How many components a row of the list names. An incident can have hundreds. */
+export const componentsInRow = 5;
+
 /** How many incidents one list shows. */
 export const incidentsInList = 50;

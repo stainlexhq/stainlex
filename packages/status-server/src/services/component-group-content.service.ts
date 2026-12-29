@@ -8,6 +8,7 @@ import type { IGroupDetails } from '../interfaces/i-group-details.js';
 import { renderMessage } from './admin-message.function.js';
 import type { ComponentDetailsFormService } from './component-details-form.service.js';
 import { renderFact, renderStatus, toComponentPath } from './component-facts.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { renderConfirm } from './confirm-form.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -171,7 +172,7 @@ ${this.renderDelete(view, group, true)}`;
       safeHtml`${this.detailsForms.renderName(name, errors.get('name'))}${this.detailsForms.renderDescription(description, errors.get('description'))}`,
       options.length === 0
         ? safeHtml`<p class="small muted">${words.noComponents}</p>`
-        : this.tools.forms.renderCheckboxes(choice),
+        : safeHtml`<div data-filter-scope>${renderComponentFilter(options.length)}${this.tools.forms.renderCheckboxes(choice)}</div>`,
     ];
   }
 

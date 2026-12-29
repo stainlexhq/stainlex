@@ -19,7 +19,8 @@ import {
   listOfferedComponents,
   toSeenFields,
 } from './downtime-values.function.js';
-import { renderZoneMarker } from './person-zone.function.js';
+import { renderZoneData, renderZoneMarker } from './person-zone.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = downtimeWords;
@@ -42,10 +43,9 @@ export class DowntimeFormService {
       downtime === null
         ? safeHtml` data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`
         : '';
-    const zones = safeHtml` data-zone="${view.zone.zoneId}" data-page-zone="${view.page.timeZone}"`;
     const isBegun = downtime !== null && isRunning(downtime);
     return safeHtml`${isFresh ? renderZoneMarker() : ''}<div class="columns">
-<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${zones}${draft}>
+<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${draft}>
 ${this.renderHidden(view, state)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}
@@ -122,7 +122,7 @@ ${renderDowntimeEnd(view, state)}
     }
     const ticked = new Set(values.parts.split(' '));
     const renderChoice = ({ id, name }: IComponent): SafeHtml =>
-      safeHtml`<label class="choice"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}>${name}</label>
+      safeHtml`<label class="choice" data-filter-item="${name}"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}>${name}</label>
 `;
     const isAll = offered.every(({ id }) => ticked.has(id));
     const everything =
@@ -136,9 +136,9 @@ ${renderDowntimeEnd(view, state)}
         ? ''
         : safeHtml`<details class="form-more"${isUnfolded ? ' open' : ''}><summary class="hint">${renderIcon('chevron')}${labels.moreParts(folded.length)}</summary><div class="part-choices">${folded.map(renderChoice)}</div></details>`;
     const error = check.errors.get('part');
-    return safeHtml`<fieldset class="form-section"${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
+    return safeHtml`<fieldset class="form-section" data-filter-scope${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
 <div><p class="label" aria-hidden="true">${labels.parts}</p>
-<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;
+${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;
   }
 
   /** @returns the text for readers and what happens at the end, folded away: both have a good default. */

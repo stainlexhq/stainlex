@@ -2,12 +2,15 @@ import { type IIncident, IncidentOrigin, IncidentState } from '@stainlex/status'
 
 import { updateStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
+import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderDraftData, toIncidentDraftName } from './form-draft.function.js';
 import { toIncidentPath } from './incident-facts.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
 import { startForm } from './incident-form-state.function.js';
 import { describeDraft, renderPreview } from './incident-preview.function.js';
+import { formatPlace } from './incident-time.function.js';
 import { toIncidentValues } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -32,6 +35,7 @@ export class IncidentPanelService {
     state: IIncidentFormState,
   ): SafeHtml {
     const path = toIncidentPath(incident);
+    const isFresh = state.values.message === '' && !state.isConflict;
     const end = {
       consequence: incidentWords.soon,
       buttonLabel: state.isConflict ? updateWords.postAnyway : renderPostLabel(incident),
@@ -43,7 +47,7 @@ export class IncidentPanelService {
         : {}),
     };
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${state.isConflict ? updateWords.yours : updateWords.title}</h2></div>
-<form method="post" action="${path}" autocomplete="off" data-incident>
+<form method="post" action="${path}" autocomplete="off" data-incident${renderDraftData(toIncidentDraftName(view, incident.id), isFresh)}>
 ${this.fields.renderHidden(view, state, { action: 'update' })}
 <div class="form-section">
 ${this.fields.renderState(state, updateStates)}
@@ -72,7 +76,7 @@ ${this.fields.renderEnd(state.notes, end)}
         ? ''
         : safeHtml`<span class="small muted">${draftWords.waiting}</span>`;
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${describeDraftOrigin(incident)}</h2>${note}</div>
-<div class="panel-body"><p class="sub-label">${draftWords.preview}</p>
+<div class="panel-body"><p class="sub-label">${draftWords.preview(personZoneWords.short(formatPlace(view.page.timeZone)))}</p>
 <div class="preview">${renderPreview(describeDraft(view, incident, state))}</div>
 </div>
 ${view.isEditor ? this.renderDraftButtons(view, incident) : ''}</section>`;
@@ -81,7 +85,7 @@ ${view.isEditor ? this.renderDraftButtons(view, incident) : ''}</section>`;
   /** @returns the buttons under a draft. Publishing takes one press, because the text stands right above it. */
   private renderDraftButtons(view: IIncidentScreenView, incident: IIncident): SafeHtml {
     const path = toIncidentPath(incident);
-    const form = startForm(view, toIncidentValues(incident, view.page.timeZone));
+    const form = startForm(view, toIncidentValues(incident, view.zone.zoneId));
     const isWaiting = incident.state === IncidentState.draft;
     const isPast = incident.state === IncidentState.withdrawn;
     const dismiss = isWaiting

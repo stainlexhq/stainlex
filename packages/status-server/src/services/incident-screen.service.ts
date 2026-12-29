@@ -14,10 +14,17 @@ import type { IIncidentSetback } from '../interfaces/i-incident-setback.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import { isPublicIncident } from './incident-facts.function.js';
+import {
+  renderDraftNote,
+  renderSentDraft,
+  toIncidentDraftName,
+  toReportDraftName,
+} from './form-draft.function.js';
 import { renderDone, renderSetback } from './incident-form-state.function.js';
 import { readIncidentForm } from './incident-values.function.js';
 import { assertRecentSignIn } from './route-permission.function.js';
-import { safeHtml } from './safe-html.function.js';
+import { readFormZone, renderZoneMarker } from './person-zone.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 
 /** The screen of one incident or draft (F50, design appendix §D, screen 3). */
@@ -58,15 +65,15 @@ export class IncidentScreenService {
     { member, parameters }: IMemberRouteContext,
   ): Promise<Response> {
     const { pages, contents } = this.tools;
-    const view = await pages.readView(member);
+    const view = await pages.readView(request, member);
     const incident = await pages.requireIncident(view, parameters.get('id') ?? '');
     const edit = new URL(request.url).searchParams.get('edit');
     if (edit !== null && view.isEditor) {
       return this.showForm({ view, incident }, edit);
     }
     return pages.toIncidentResponse(view, incident, {
-      content: await contents.renderIncident(view, incident),
-      message: renderDone(request),
+      content: safeHtml`${renderZoneMarker()}${renderDraftNote()}${await contents.renderIncident(view, incident)}`,
+      message: safeHtml`${renderDone(request)}${renderSentForm(request, view, incident)}`,
     });
   }
 
@@ -90,7 +97,8 @@ export class IncidentScreenService {
   ): Promise<Response> {
     const form = await request.formData();
     const { pages, content } = this.tools;
-    const view = await pages.readView(member);
+    const pageView = await pages.readView(request, member);
+    const view = { ...pageView, zone: readFormZone(form, pageView.zone) };
     const incident = await content.incidents.read(view.page.id, parameters.get('id') ?? '');
     return incident === null
       ? this.answerGone(form, view)
@@ -149,7 +157,7 @@ export class IncidentScreenService {
       return pages.toRedirect('/incidents', 'deleted');
     } catch (error) {
       const setback = await setbacks.describe(error, view.member, false);
-      const viewNow = await pages.readView(view.member);
+      const viewNow = await pages.refreshView(view);
       const incidentNow = await pages.requireIncident(viewNow, incident.id);
       return this.askAgain(incidentNow, viewNow, { typedName }, setback);
     }
@@ -174,4 +182,18 @@ export class IncidentScreenService {
 /** @returns a name as a person reads it: a browser shows any number of spaces as one. */
 function toComparableName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
+}
+
+/** @returns the marks of the drafts whose form has just done its work, by the deed in the address; nothing for another one. */
+function renderSentForm(
+  { url }: Request,
+  view: IIncidentScreenView,
+  { id }: IIncident,
+): SafeHtml | string {
+  const done = new URL(url).searchParams.get('done') ?? '';
+  if (['published', 'past'].includes(done)) {
+    return renderSentDraft(toReportDraftName(view));
+  }
+  const isUpdate = ['posted', 'resolved', 'reopened'].includes(done);
+  return isUpdate ? renderSentDraft(toIncidentDraftName(view, id)) : '';
 }

@@ -4,6 +4,7 @@ import {
   createStatusId,
   type IChange,
   type IChangeRecord,
+  type IChangeText,
   type IContentRequest,
   type IStatusStatement,
   type IStatusStore,
@@ -14,6 +15,7 @@ import { MemberChangeRefusal } from '../enums/member-change-refusal.enum.js';
 import type { MemberRole } from '../enums/member-role.enum.js';
 import { MemberChangeRefusedException } from '../exceptions/member-change-refused.exception.js';
 import type { IMemberStep } from '../interfaces/i-member-step.js';
+import type { IMemberNames } from '../interfaces/i-member-names.js';
 import type { INewMember } from '../interfaces/i-new-member.js';
 import type { IStatusServerModuleParts } from '../interfaces/i-status-server-module-parts.js';
 import type { MemberService } from './member.service.js';
@@ -77,6 +79,22 @@ export class MemberChangeService {
       this.assertNotReason(error, isTaken, MemberChangeRefusal.emailTaken);
       throw error;
     }
+  }
+
+  /**
+   * Changes what somebody is called, also in everything they have done already.
+   *
+   * @param request - who changes it: an owner, or the person themselves.
+   * @param memberId - the person, who exists.
+   * @param names - the new name, and the one they have.
+   */
+  async rename(request: IContentRequest, memberId: string, names: IMemberNames): Promise<void> {
+    if (names.name === names.oldName) {
+      return;
+    }
+    await this.write(request, { action: memberActions.rename, id: memberId, names }, [
+      { sql: 'UPDATE member SET name = ?2 WHERE id = ?1', values: [memberId, names.name] },
+    ]);
   }
 
   /**
@@ -170,7 +188,7 @@ export class MemberChangeService {
 
   private write(
     { change }: IContentRequest,
-    { action, id, isNew = false, role, endedKeyIds = [] }: IMemberStep,
+    { action, id, isNew = false, role, names, endedKeyIds = [] }: IMemberStep,
     statements: readonly IStatusStatement[],
   ): Promise<IChangeRecord> {
     const logged: IChange = {
@@ -179,6 +197,7 @@ export class MemberChangeService {
       target: { kind: ChangeTargetKind.member, id, isNew },
       writtenTexts: [
         ...(role === undefined ? [] : [{ name: 'role', text: role }]),
+        ...(names === undefined ? [] : toNameTexts(names)),
         ...(endedKeyIds.length === 0 ? [] : [{ name: 'endedKeys', text: endedKeyIds.join(', ') }]),
       ],
     };
@@ -191,4 +210,17 @@ export class MemberChangeService {
       throw new MemberChangeRefusedException(refusal);
     }
   }
+}
+
+/**
+ * Writes a new name down for the change log.
+ *
+ * @param names - the new name, and the one before.
+ * @returns both, by the names under which the log finds them.
+ */
+export function toNameTexts({ name, oldName }: IMemberNames): readonly IChangeText[] {
+  return [
+    { name: 'name', text: name },
+    { name: 'oldName', text: oldName },
+  ];
 }

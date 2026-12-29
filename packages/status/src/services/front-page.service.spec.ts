@@ -74,7 +74,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     const page = draw(createIncidentModel());
 
     const places = [
-      '<h1>Payments API and one more part are <span class="highlight">affected</span></h1>',
+      '<h1>Payments API and one more component are <span class="highlight">affected</span></h1>',
       'data-status-key="event:card-payments"',
       'data-status-key="parts"',
       'data-status-key="planned"',
@@ -262,7 +262,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     });
 
     expect(page).toContain('<h1>Some emails are late</h1>');
-    expect(page).toContain('<p class="status-lede">All 7 parts are working.</p>');
+    expect(page).toContain('<p class="status-lede">All 7 components are working.</p>');
     expect(page).toContain('<dd class="figure">28 Dec, 09:12 EST</dd>');
   });
 });

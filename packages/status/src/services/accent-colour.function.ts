@@ -57,8 +57,8 @@ export function resolveReadableAccent(colour: string, theme: FixedPageTheme): st
   return toColour([end, end, end]);
 }
 
-/** @returns red, green and blue, from 0 to 255. */
-function toChannels(colour: string): number[] {
+/** @returns red, green and blue of a colour like `#3b2fb8`, from 0 to 255. */
+export function toChannels(colour: string): number[] {
   return [1, 3, 5].map((start) => Number.parseInt(colour.slice(start, start + 2), 16));
 }
 
@@ -68,8 +68,8 @@ function toColour(channels: readonly number[]): string {
   return `#${digits.join('')}`;
 }
 
-/** @returns the relative luminance, as WCAG 2.2 defines it. */
-function toLuminance(channels: readonly number[]): number {
+/** @returns the relative luminance of red, green and blue, as WCAG 2.2 defines it. */
+export function toLuminance(channels: readonly number[]): number {
   const [red = 0, green = 0, blue = 0] = channels.map((channel) => {
     const share = channel / 255;
     return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;

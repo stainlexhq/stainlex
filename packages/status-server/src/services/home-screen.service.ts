@@ -19,11 +19,7 @@ import type { Route } from '../interfaces/i-route.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderPanel } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
-import {
-  describeZoneInSentence,
-  renderZoneMarker,
-  resolvePersonZone,
-} from './person-zone.function.js';
+import { describeZoneInSentence, renderZoneMarker } from './person-zone.function.js';
 import { readPage } from './read-page.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -105,9 +101,9 @@ ${contextPanels}
 
   /** Reads the page before the draft that is shown on it, so that its revision is never newer than that. */
   private async readView(request: Request, member: ISignedInMember): Promise<IHomeView> {
-    const view = await this.services.views.readView(member);
+    const view = await this.services.views.readView(request, member);
     const claims = await this.parts.content.components.listIncidentClaims(view.page.id);
-    return { ...view, claims, zone: resolvePersonZone(request, view.page.timeZone) };
+    return { ...view, claims };
   }
 
   /** @returns the downtime that is running, then what is still to come, the soonest first, and what follows from each. */

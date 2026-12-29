@@ -15,6 +15,7 @@ import { renderFact } from './component-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import type { SettingsFormService } from './settings-form.service.js';
 import type { SettingsPreviewService } from './settings-preview.service.js';
+import { renderSignInAgain } from './sign-in-again.function.js';
 
 const { custom: customWords, fields: labels } = settingsWords;
 
@@ -90,8 +91,7 @@ ${form}
    * @returns the content.
    */
   async renderReadOnly(view: ISettingsView): Promise<SafeHtml> {
-    const { signInFirst: title, signInFirstText: text } = settingsWords;
-    return safeHtml`${renderMessage({ tone: 'ask', title, text })}<div class="columns columns-even">
+    return safeHtml`${renderSignInAgain(settingsPath)}<div class="columns columns-even">
 ${this.renderFacts(view)}
 ${await this.previews.renderPanel(view.fields, true)}
 </div>`;

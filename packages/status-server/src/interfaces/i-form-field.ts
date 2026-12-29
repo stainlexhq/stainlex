@@ -18,6 +18,8 @@ export interface ITextField extends IFormField {
   maxLength?: number;
   /** Whether it may not stay empty. */
   isRequired: boolean;
+  /** Whether the person begins here. A screen has one such field at most. */
+  isFirst?: boolean;
   /** How many lines a field for several lines shows; three when left out. */
   rowCount?: number;
   /** Whether it holds code, which is easier to read in a face where every character is as wide as the next. */
