@@ -64,9 +64,13 @@ ${screen.content}
       words.isSignInNext === true
         ? safeHtml`<form action="/sign-in">${this.renderReturnField(returnPath)}<button class="button">Sign in</button></form>`
         : '';
+    const next =
+      words.next === undefined
+        ? ''
+        : safeHtml`<form action="${words.next.path}"><button class="button">${words.next.label}</button></form>`;
     return this.renderDoor(
       words.title,
-      safeHtml`<p class="lead">${words.text}</p>${command}${signIn}`,
+      safeHtml`<p class="lead">${words.text}</p>${command}${signIn}${next}`,
     );
   }
 
@@ -87,13 +91,13 @@ ${screen.content}
    *
    * @param title - the heading.
    * @param content - everything under it.
-   * @param options - the name of the page, and where to go on to.
+   * @param options - the name of the page, where to go on to, and whether it needs the script.
    * @returns the whole page.
    */
   renderDoor(
     title: string,
     content: SafeHtml,
-    { pageName = 'Status page', nextAddress }: IDoorOptions = {},
+    { pageName = 'Status page', nextAddress, hasScript = false }: IDoorOptions = {},
   ): SafeHtml {
     return this.renderDocument(
       `${title} | ${pageName} admin`,
@@ -102,7 +106,10 @@ ${screen.content}
 <h1>${title}</h1>
 ${content}
 </div></main>`,
-      nextAddress === undefined ? {} : { nextAddress },
+      {
+        ...(nextAddress === undefined ? {} : { nextAddress }),
+        ...(hasScript ? { scriptPath: this.assets.scriptPath } : {}),
+      },
     );
   }
 

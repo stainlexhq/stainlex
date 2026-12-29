@@ -55,5 +55,19 @@ export const deadSignInLinkWords: IRefusalWords = {
   isSignInNext: true,
 };
 
+/** Said on every screen but Home while there is no status page; Home leads an owner to the set-up. */
+export const notSetUpWords: IRefusalWords = {
+  title: 'This status page is not set up yet',
+  text: 'An owner gives it a name and its components first.',
+  next: { path: '/', label: 'Go on' },
+};
+
+/** Said on the set-up screen once there is a status page, also to the second of two owners who set it up at once. */
+export const alreadySetUpWords: IRefusalWords = {
+  title: 'This status page is set up already',
+  text: 'Nothing was changed. You can look at its components, and change them there.',
+  next: { path: '/components', label: 'Open the components' },
+};
+
 /** The HTTP statuses the admin refuses with. */
 export type RefusalStatus = keyof typeof refusalWords;

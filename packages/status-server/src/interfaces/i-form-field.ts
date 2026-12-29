@@ -44,4 +44,6 @@ export interface IChoiceField extends IFormField {
   options: readonly IFormOption[];
   /** The value or values chosen. */
   chosen: readonly string[];
+  /** Whether a list may not stay at its empty value. */
+  isRequired?: boolean;
 }

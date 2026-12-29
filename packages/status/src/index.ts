@@ -45,6 +45,8 @@ export type { IContentRequest } from './interfaces/i-content-request.js';
 export type { ComponentService } from './services/component.service.js';
 export type { ComponentGroupService } from './services/component-group.service.js';
 export type { ComponentOrderService } from './services/component-order.service.js';
+export type { PageSettingsService } from './services/page-settings.service.js';
+export type { INewPage } from './interfaces/i-new-page.js';
 export type { IComponent } from './interfaces/i-component.js';
 export type { IComponentFields } from './interfaces/i-component-fields.js';
 export type { IIncidentClaim } from './interfaces/i-incident-claim.js';

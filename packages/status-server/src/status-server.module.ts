@@ -26,6 +26,7 @@ import { RequestForgeryGuardService } from './services/request-forgery-guard.ser
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
+import { SetUpScreenService } from './services/set-up-screen.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
@@ -106,10 +107,15 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         { store, adminUrl, sessions, pages, members, forms, signInScreen },
         parts,
       );
+      const setUpScreen = new SetUpScreenService({
+        ...{ reader: store.reader, pages, shell, forms, random, secretSource, publicUrl },
+        pageSettings: parts.statusModule.createContentServices(store).pageSettings,
+      });
       const table = new RouteTableService([
         ...assets.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
+        ...setUpScreen.buildRoutes(),
         ...peopleRoutes,
         ...createComponentRoutes(createComponentTools(parts, options, shell)),
       ]);

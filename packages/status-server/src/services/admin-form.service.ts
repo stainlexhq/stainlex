@@ -101,7 +101,7 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
       ({ value, label }) =>
         safeHtml`<option value="${value}"${field.chosen.includes(value) ? ' selected' : ''}>${label}</option>`,
     );
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}${this.renderFocus(field)}>${options}</select>${this.renderNotes(field)}</div>`;
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${field.isRequired === true ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}>${options}</select>${this.renderNotes(field)}</div>`;
   }
 
   /**
