@@ -117,6 +117,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       createContentServices: failUncalled,
       createPageServices: failUncalled,
       createPublishPass: failUncalled,
+      createEmergencyPublisher: failUncalled,
     },
     statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
     openDatabase: failUncalled,

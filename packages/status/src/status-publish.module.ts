@@ -8,6 +8,7 @@ import { OverallStatusService } from './services/overall-status.service.js';
 import { PublicationNoteService } from './services/publication-note.service.js';
 import { PublishContentionService } from './services/publish-contention.service.js';
 import { PublishDeleteService } from './services/publish-delete.service.js';
+import { PublishEditionService } from './services/publish-edition.service.js';
 import { PublishManifestService } from './services/publish-manifest.service.js';
 import { PublishNumberService } from './services/publish-number.service.js';
 import { PublishPassService } from './services/publish-pass.service.js';
@@ -66,14 +67,17 @@ export function createPublishPassServices(
     manifests: new PublishManifestService(target, clock),
     notes: new PublicationNoteService(reader, outsideWrites, clock, random),
   };
+  const plans = new PublishPlanService(documentSource, settings.generator);
+  const numbers = new PublishNumberService(target, clock);
+  const deletes = new PublishDeleteService(target, clock, new StoreSweepService(clock));
   return {
     ...sources,
     starts: new PublishStartService(sources, clock),
     mapper,
-    plans: new PublishPlanService(documentSource, settings.generator),
+    plans,
+    editions: new PublishEditionService({ ...sources, plans, deletes, numbers }),
     oldFiles: new OldFileService(reader, rows, mapper, documentSource),
     contention: new PublishContentionService(),
-    numbers: new PublishNumberService(target, clock),
-    deletes: new PublishDeleteService(target, clock, new StoreSweepService(clock)),
+    deletes,
   };
 }
