@@ -5,7 +5,7 @@ import { DomainException } from '@stainlex/diagnostics';
  * (F50, design part 1 §5.4, appendix 2 §H).
  *
  * @remarks
- * Exit `1`. Whoever writes without the admin catches it and prints the command of the version that `publish.json` names.
+ * Exit `1`. Without the admin it carries the line to run with the version that `publish.json` names.
  */
 export class ModelTooNewException extends DomainException {
   readonly code = 'Status/ModelTooNew';
@@ -15,13 +15,17 @@ export class ModelTooNewException extends DomainException {
   /**
    * @param foundVersion - the version of the shape that was found.
    * @param knownVersion - the newest one this release reads.
+   * @param generator - the version of stainlex that wrote the page; `null` when it does not say.
+   * @param commandLine - the line that does the same with that version; `null` when none is known.
    */
   constructor(
     readonly foundVersion: number,
     readonly knownVersion: number,
+    readonly generator: string | null = null,
+    readonly commandLine: string | null = null,
   ) {
     super(
-      `The page was written by a newer stainlex (its model is ${String(foundVersion)}, and this version knows up to ${String(knownVersion)}). Use that version or a newer one.`,
+      `The page was written by a newer stainlex (its model is ${String(foundVersion)}, and this version knows up to ${String(knownVersion)}). Use that version or a newer one.${commandLine === null ? '' : ` Run: ${commandLine}`}`,
     );
   }
 }

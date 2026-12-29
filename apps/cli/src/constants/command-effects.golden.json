@@ -820,6 +820,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--plain",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--state",
         "effect": "read",
         "omittedEffect": null

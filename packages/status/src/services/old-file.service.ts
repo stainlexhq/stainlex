@@ -113,8 +113,11 @@ function readTrustedRevision({ note, state: { manifest } }: IPublishStart): numb
     : Math.min(note.publishedRevision, manifest.adminRevision);
 }
 
-/** @returns the published files that may outlive the model. */
-function selectOldFiles(files: IPublishManifest['files']): IPublishManifest['files'] {
+/**
+ * @param files - the published files.
+ * @returns those that may outlive the model.
+ */
+export function selectOldFiles(files: IPublishManifest['files']): IPublishManifest['files'] {
   return selectFiles(files, isOldFileKey);
 }
 

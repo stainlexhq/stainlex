@@ -1,3 +1,5 @@
+import { enableApiTrial } from './api-trial.js';
+import { enableCopying } from './copy-button.js';
 import { enableDowntimeForm } from './downtime-form.js';
 import { keepElapsedTimes } from './elapsed-time.js';
 import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
@@ -83,5 +85,7 @@ document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enable
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
+document.querySelectorAll<HTMLElement>('[data-copy]').forEach(enableCopying);
+document.querySelectorAll<HTMLElement>('[data-api-trial]').forEach(enableApiTrial);
 keepElapsedTimes();
 helpSending();

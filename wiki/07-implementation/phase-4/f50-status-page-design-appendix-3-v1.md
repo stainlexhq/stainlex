@@ -90,4 +90,12 @@ emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its wri
 | `setComponent` | `componentId`, `status` |
 
 An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
-is made from the file's id, so it is the same in the CLI's page and in the admin.
+is the file's id, so it is the same in the CLI's page and in the admin.
+
+**Settled in task 1738.** `emergency-fields.function.ts` says what each file does, for the CLI and the admin alike.
+- Times are UTC, like `2026-12-29T14:44:00.000Z`. `at` is the time of writing, but always later than all its writer had
+  read, whatever its clock says. So a file comes after those it names, and the order is `at`, then `id`.
+- An `addDowntime` whose `scheduledFor` is not after `at` is running.
+- A file put in its place late sends the files after it through the rules once more: a text without a state, written half
+  a second after somebody else's `resolve`, does not reopen the incident.
+- An impact that does not follow from the components was set by hand, and stays. Any other follows them.

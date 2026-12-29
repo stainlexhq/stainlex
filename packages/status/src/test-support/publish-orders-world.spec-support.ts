@@ -1,4 +1,12 @@
+import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
+import { EmergencyAction } from '../enums/emergency-action.enum.js';
+import { EventKind } from '../enums/event-kind.enum.js';
+import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import type { PublicEventState } from '../enums/public-event-state.enum.js';
+import { PublishResult } from '../enums/publish-result.enum.js';
 import { PublishStage } from '../enums/publish-stage.enum.js';
+import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
+import type { IListedFile } from '../interfaces/i-listed-file.js';
 import type { IPublishDocument } from '../interfaces/i-publish-document.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishNote } from '../interfaces/i-publish-note.js';
@@ -6,10 +14,15 @@ import type { IPublishOutcome } from '../interfaces/i-publish-outcome.js';
 import type { IPublishPassServices } from '../interfaces/i-publish-pass-services.js';
 import type { ISiteContent } from '../interfaces/i-site-content.js';
 import type { ISiteDocumentSource } from '../interfaces/i-site-document-source.js';
+import type { ISiteEvent } from '../interfaces/i-site-event.js';
+import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
+import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { readFileTime, toIncidentOpening } from '../services/emergency-fields.function.js';
+import { describeNewIncident } from '../services/incident-opening.function.js';
 import { PublishPassService } from '../services/publish-pass.service.js';
 import { PublishStartService } from '../services/publish-start.service.js';
 import { createPublishPassServices } from '../status-publish.module.js';
@@ -18,6 +31,7 @@ import { fullDatabasePageId } from './full-database.spec-support.js';
 import type { InMemoryPublishTarget } from './in-memory-publish-target.spec-support.js';
 import { toBody } from './publish-pass-fixture.spec-support.js';
 import { CountingRandom, type SettableClock } from './status-store-fixture.spec-support.js';
+import { SteppedWriter, toTextKey } from './stepped-writer.spec-support.js';
 
 /** The incident that is open. Its name tells one truth from another. */
 export const openIncidentId = 'outage000001';
@@ -39,34 +53,36 @@ export interface IBelief {
   truth: IPageTruth;
   /** The row of `publication`. */
   note: IPublishNote;
+  /** The changes made without the admin that it has taken in, by the ids of their files. */
+  taken: Map<string, EmergencyFile>;
+}
+
+/** @returns the bytes of a document whose names are in order, however it was made: a page is drawn by the names, too. */
+function toSortedBody(document: ISiteModel | ISiteEvent): Uint8Array<ArrayBuffer> {
+  return toBody(
+    JSON.stringify(document, (_, value: unknown) =>
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([one], [other]) => (one < other ? -1 : 1)))
+        : value,
+    ),
+  );
 }
 
 /** Draws the smallest page with a file of every kind that matters to two writers: a past page, the model, the front page. */
-const smallDocumentSource: ISiteDocumentSource = {
+export const smallDocumentSource: ISiteDocumentSource = {
   createDocuments: (model: ISiteModel): Promise<IPublishDocument[]> =>
     Promise.resolve([
       ...model.events
-        .filter(({ id }) => id === pastIncidentId)
+        .filter(({ id }) => id !== openIncidentId)
         .map((event) => ({
-          key: `incidents/${pastIncidentId}`,
+          key: `incidents/${event.id}`,
           stage: PublishStage.pages,
-          body: toBody(JSON.stringify(event)),
+          body: toSortedBody(event),
         })),
-      { key: 'index.html', stage: PublishStage.front, body: toBody(JSON.stringify(model)) },
+      { key: 'index.html', stage: PublishStage.front, body: toSortedBody(model) },
     ]),
   createOldDocuments: () => Promise.resolve([]),
 };
-
-/** Gives equal texts equal numbers, in every run. */
-const textNumbers = new Map<string, number>();
-
-/** @returns the number of a text. */
-function toTextNumber(text: string): number {
-  const known = textNumbers.get(text);
-  if (known !== undefined) return known;
-  textNumbers.set(text, textNumbers.size);
-  return textNumbers.size - 1;
-}
 
 /** The content of a page by its truth and the time, worked out once: the 90 days take longer than all the rest of a pass. */
 const knownContents = new Map<string, Promise<ISiteContent>>();
@@ -87,40 +103,15 @@ function readKnownRows<TRow>(
   return rows as Promise<TRow[]>;
 }
 
-/** What a publisher and the test wait for each other with. */
-interface IStepGate {
-  /** Lets the publisher take the step it waits for. */
-  release: () => void;
-  /** Tells the test that the publisher is at its next step, or at its end. */
-  noteArrival: () => void;
-  /** Tells the test that the pass failed. */
-  noteFailure: (reason: unknown) => void;
-}
-
 /**
  * One publisher that takes a step only when it is told to.
  *
  * @remarks
- * A step is one call to the public store, one write of a note, or the beginning of the read of the page. All a publisher
- * does between two steps is its own business, so these are all the points at which the order of two can matter.
+ * Besides the calls to the public store, one write of a note and the beginning of the read of the page are steps.
  */
-export class SteppedPublisher {
-  /** Stands for all it has seen that it still knows: with the same number it goes on in the same way. */
-  historyNumber = 0;
-
-  /** How the pass ended; `null` while it runs. */
-  outcome: IPublishOutcome | null = null;
-
-  /** The numbers its rounds took. This is all that a round knows of those before it. */
-  private readonly ownSerialKeys: string[] = [];
-
-  private lastStep = '';
-
-  private readonly gate: IStepGate = {
-    release: () => undefined,
-    noteArrival: () => undefined,
-    noteFailure: () => undefined,
-  };
+export class SteppedPublisher extends SteppedWriter {
+  /** The files in `emergency/` when it last listed the store. */
+  private storedFileIds: string[] = [];
 
   /**
    * @param store - the public store.
@@ -128,19 +119,15 @@ export class SteppedPublisher {
    * @param clock - the clock of the world.
    */
   constructor(
-    private readonly store: InMemoryPublishTarget,
+    store: InMemoryPublishTarget,
     private readonly belief: IBelief,
     private readonly clock: SettableClock,
-  ) {}
-
-  /** Whether it can take a step. */
-  get canStep(): boolean {
-    return this.outcome === null;
+  ) {
+    super(store);
   }
 
-  /** Begins a pass, and waits for its first step. */
-  async begin(): Promise<void> {
-    const arrival = this.waitForArrival();
+  /** Runs a pass, and deletes the files whose changes it has published. */
+  protected async run(): Promise<IPublishOutcome> {
     const parts = { clock: this.clock, random: new CountingRandom() };
     const settings = {
       pageId: fullDatabasePageId,
@@ -148,112 +135,46 @@ export class SteppedPublisher {
       generator: '9.9.9',
     };
     const store = createStatusStore(this.createDatabase(), parts);
+    const target = this.createTarget();
     const services = createPublishPassServices(
-      { store, target: this.createTarget(), settings },
+      { store, target, settings },
       smallDocumentSource,
       parts,
     );
     const stepped = {
       ...services,
-      contents: this.createContents(services.contents),
+      contents: this.createContents(services.contents, target),
       notes: this.createNotes(),
     };
     const starts = new PublishStartService(stepped, this.clock);
-    void new PublishPassService({ ...stepped, starts }, this.clock, settings).publish().then(
-      (outcome) => {
-        this.outcome = outcome;
-        this.historyNumber = toTextNumber(JSON.stringify(outcome));
-        this.gate.noteArrival();
-      },
-      (reason: unknown) => {
-        this.gate.noteFailure(reason);
-      },
-    );
-    await arrival;
+    const pass = new PublishPassService({ ...stepped, starts }, this.clock, settings);
+    const outcome = await pass.publish();
+    if (outcome.result !== PublishResult.overtaken) {
+      for (const id of this.storedFileIds) await target.delete(`emergency/${id}.json`);
+    }
+    return outcome;
   }
 
-  /** Takes one step, and waits until it is at the next one or at its end. */
-  async step(): Promise<void> {
-    const arrival = this.waitForArrival();
-    this.gate.release();
-    await arrival;
+  protected override noteListing(files: readonly IListedFile[]): void {
+    this.storedFileIds = files.flatMap(({ key }) => /^emergency\/(.*)\.json$/.exec(key)?.[1] ?? []);
   }
 
-  private waitForArrival(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.gate.noteArrival = resolve;
-      this.gate.noteFailure = reject;
-    });
-  }
-
-  /** Waits to be told to take a step, takes it, and remembers what came of it. */
-  private async take<T>(
-    name: string,
-    run: () => T | Promise<T>,
-    describe: (answer: T) => string,
-  ): Promise<T> {
-    await new Promise<void>((resolve) => {
-      this.gate.release = resolve;
-      this.gate.noteArrival();
-    });
-    const answer = await run();
-    const isNewRound = name === 'read publish.json' && !this.lastStep.startsWith('write passes/');
-    if (isNewRound) this.historyNumber = toTextNumber(this.ownSerialKeys.join());
-    this.lastStep = name;
-    this.historyNumber = toTextNumber(`${this.historyNumber} ${name} ${describe(answer)}`);
-    return answer;
-  }
-
-  private createTarget(): IPublishTarget {
-    return {
-      read: (key) =>
-        this.take(
-          `read ${key}`,
-          () => this.store.read(key),
-          (file) => file?.entityTag ?? '',
-        ),
-      // No step of a pass: it lists the team's images and never reads one.
-      readBytes: (key) => this.store.readBytes(key),
-      list: (prefix) =>
-        this.take(
-          `list ${prefix}`,
-          () => this.store.list(prefix),
-          (files) => files.map(({ entityTag, key }) => `${key} ${entityTag}`).join(),
-        ),
-      write: (key, body, options) =>
-        this.take(
-          `write ${key}`,
-          async () => {
-            if ((await this.store.write(key, body, options)) === null) return null;
-            if (key.startsWith('passes/')) this.ownSerialKeys.push(key);
-            return this.nameVersion(key, body);
-          },
-          String,
-        ),
-      delete: (key) =>
-        this.take(
-          `delete ${key}`,
-          () => this.store.delete(key),
-          () => '',
-        ),
-    };
-  }
-
-  /** Gives a written file the tag S3 and a folder give it, which stands for its bytes: so equal stores look equal. */
-  private nameVersion(key: string, body: Uint8Array): string {
-    const entityTag = `"${toTextNumber(new TextDecoder().decode(body))}"`;
-    const file = this.store.files.get(key);
-    if (file !== undefined) file.entityTag = entityTag;
-    return entityTag;
-  }
-
-  /** Lets the page be read in one step, as its rows are all of one revision. */
+  /**
+   * Lets the page be read in one step, as its rows are all of one revision. Before that it takes in the changes made without
+   * the admin, one by one, which step 2 of the pass will do (F50, task 1742).
+   */
   private createContents(
     contents: IPublishPassServices['contents'],
+    target: IPublishTarget,
   ): IPublishPassServices['contents'] {
+    const { taken } = this.belief;
     return {
-      readContent: (pageId, nowMs) =>
-        this.take(
+      readContent: async (pageId, nowMs): Promise<ISiteContent> => {
+        for (const id of this.storedFileIds.filter((storedId) => !taken.has(storedId))) {
+          const file = await target.read(`emergency/${id}.json`);
+          if (file !== null) taken.set(id, JSON.parse(file.text) as EmergencyFile);
+        }
+        const content = await this.take(
           'read the page',
           () => {
             const key = `${this.belief.truth.mark} ${nowMs}`;
@@ -262,7 +183,9 @@ export class SteppedPublisher {
             return content;
           },
           () => this.belief.truth.mark,
-        ),
+        );
+        return addTakenFiles(content, [...taken.values()]);
+      },
     };
   }
 
@@ -279,7 +202,7 @@ export class SteppedPublisher {
       );
     return {
       readNote: (): Promise<IPublishNote> => {
-        this.historyNumber = toTextNumber(`${this.historyNumber} ${JSON.stringify(belief.note)}`);
+        this.historyKey = toTextKey(`${this.historyKey} ${JSON.stringify(belief.note)}`);
         return Promise.resolve(belief.note);
       },
       noteStart: (_, serial) => write({ serial, passStartedAt: this.clock.nowMs }),
@@ -298,16 +221,62 @@ export class SteppedPublisher {
   }
 }
 
-/** What was read of a file by its tag, as equal tags are equal bytes. */
-const knownDocuments = new Map<string, unknown>();
+/** The rows of an incident that was taken in. */
+interface ITakenRows {
+  row: ISiteEventRow;
+  update: ISiteUpdateRow;
+}
+
+/** Adds the incidents opened without the admin to the content of the page, as if they were in the database. */
+function addTakenFiles(content: ISiteContent, files: readonly EmergencyFile[]): ISiteContent {
+  if (files.length === 0) return content;
+  const { rows } = content;
+  const opened = files.flatMap((file) =>
+    file.action === EmergencyAction.openIncident
+      ? [describeNewIncident(toIncidentOpening(file, file.fields), ChangeActorKind.emergency, 0)]
+      : [],
+  );
+  const events = opened.map(({ id, name, startedAt: atMs, state, updates }): ITakenRows => {
+    const text = updates[0]?.body ?? '';
+    const times = { publishedAtMs: atMs, updatedAtMs: atMs, startedAtMs: atMs };
+    const row = {
+      ...{ id, kind: EventKind.incident, name, impact: IncidentImpact.none, ...times },
+      ...{ state: state as string as PublicEventState, monitoringAtMs: null, resolvedAtMs: null },
+      ...{ scheduledForMs: null, scheduledUntilMs: null },
+      ...{ postmortemText: null, postmortemPublishedAtMs: null },
+    };
+    const update = {
+      ...{ id: updates[0]?.id ?? '', eventId: id, state: row.state, text, displayAtMs: atMs },
+      ...{ createdAtMs: atMs, editedAtMs: null, componentsJson: '[]' },
+    };
+    return { row, update };
+  });
+  const added = {
+    page: { ...rows.page, revision: rows.page.revision + files.length },
+    events: [...rows.events, ...events.map(({ row }) => row)].sort(
+      (one, other) => other.startedAtMs - one.startedAtMs + (one.id < other.id ? -0.5 : 0.5),
+    ),
+    updates: [...rows.updates, ...events.map(({ update }) => update)],
+    heldEmergencyIds: files.map(({ id }) => id).sort(),
+  };
+  const lastWrittenAtMs = Math.max(content.lastWrittenAtMs ?? 0, ...files.map(readFileTime));
+  return { ...content, rows: { ...rows, ...added }, lastWrittenAtMs };
+}
+
+/** What was read of a file by its bytes, which copies of a store share. */
+const knownDocuments = new WeakMap<Uint8Array, object>();
 
 /** Reads a JSON file of the store. */
-export function readJson<TDocument>(store: InMemoryPublishTarget, key: string): TDocument {
+export function readJson<TDocument extends object>(
+  store: InMemoryPublishTarget,
+  key: string,
+): TDocument {
   const file = store.files.get(key);
   if (file === undefined) throw new Error(`The store has no ${key}.`);
-  const document: unknown =
-    knownDocuments.get(file.entityTag) ?? JSON.parse(new TextDecoder().decode(file.bytes));
-  knownDocuments.set(file.entityTag, document);
+  const document =
+    knownDocuments.get(file.bytes) ??
+    (JSON.parse(new TextDecoder().decode(file.bytes)) as TDocument);
+  knownDocuments.set(file.bytes, document);
   return document as TDocument;
 }
 

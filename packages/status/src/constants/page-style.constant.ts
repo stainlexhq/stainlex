@@ -135,7 +135,7 @@ ${dayClasses}
 
 /* Get updates */
 .feeds { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
-.feeds a { display: inline-flex; align-items: center; min-height: var(--status-target); color: var(--status-text); }
+.feeds a { display: inline-flex; align-items: center; gap: var(--status-space-2); min-height: var(--status-target); color: var(--status-text); }
 
 /* Footer */
 .status-footer { border-top: 1px solid var(--status-line); color: var(--status-text-muted); font-size: var(--status-size-small); }

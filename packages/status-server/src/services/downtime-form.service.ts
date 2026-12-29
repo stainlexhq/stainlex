@@ -127,16 +127,10 @@ ${renderDowntimeEnd(view, state)}
       safeHtml`<label class="choice" data-filter-item="${name}"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}${id === focusedId ? ' autofocus' : ''}>${name}</label>
 `;
     const isAll = offered.every(({ id }) => ticked.has(id));
-    const everything =
-      offered.length === 1
-        ? ''
-        : safeHtml`<label class="choice"><input type="checkbox" name="all"${isAll ? ' checked' : ''}>${labels.everything}</label>`;
     const folded = offered.slice(componentsToTick);
     const isUnfolded = folded.some(({ id }) => ticked.has(id)) && !isAll;
-    const more =
-      folded.length === 0
-        ? ''
-        : safeHtml`<details class="form-more"${isUnfolded ? ' open' : ''}><summary class="hint">${renderIcon('chevron')}${labels.moreParts(folded.length)}</summary><div class="part-choices">${folded.map(renderChoice)}</div></details>`;
+    const more = renderFoldedParts(folded.map(renderChoice), isUnfolded);
+    const everything = offered.length === 1 ? '' : renderEverything(isAll);
     return safeHtml`<fieldset class="form-section" data-filter-scope${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
 <div><p class="label" aria-hidden="true">${labels.parts}</p>
 ${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;
@@ -175,4 +169,16 @@ ${this.renderSwitches(values, false)}</div></details>`;
 ${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}${renderSwitch('isReleasing')}<p class="hint">${labels.isReleasingHint}</p></div>
 </div></fieldset>`;
   }
+}
+
+/** @returns the box that ticks all components. */
+function renderEverything(isTicked: boolean): SafeHtml {
+  return safeHtml`<label class="choice"><input type="checkbox" name="all"${isTicked ? ' checked' : ''}>${labels.everything}</label>`;
+}
+
+/** @returns the choices that a long list folds away; nothing when the list is short. */
+function renderFoldedParts(choices: readonly SafeHtml[], isUnfolded: boolean): SafeHtml | string {
+  return choices.length === 0
+    ? ''
+    : safeHtml`<details class="form-more"${isUnfolded ? ' open' : ''}><summary class="hint">${renderIcon('chevron')}${labels.moreParts(choices.length)}</summary><div class="part-choices">${choices}</div></details>`;
 }
