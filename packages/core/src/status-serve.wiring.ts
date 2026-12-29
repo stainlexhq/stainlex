@@ -1,5 +1,5 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import { type IStatusModule, StoreConditionCheckService } from '@stainlex/status';
+import type { IStatusModule } from '@stainlex/status';
 import {
   createStatusRunnersModule,
   RoutingPublishTarget,
@@ -11,7 +11,7 @@ import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusServeService } from './services/status-serve.service.js';
-import { createStatusStoreClients } from './status-store-clients.wiring.js';
+import { createPageStoreService, createStatusStoreClients } from './status-store-clients.wiring.js';
 
 /**
  * Binds `status serve` (F50, design part 1 §1).
@@ -23,7 +23,7 @@ import { createStatusStoreClients } from './status-store-clients.wiring.js';
  * @returns the service. It is loaded only when the command runs, since it brings the adapters of the stores.
  */
 export function createStatusServeService(
-  { clock, random }: ICoreOptions,
+  options: ICoreOptions,
   httpRequester: IHttpRequester,
   statusModule: IStatusModule,
   serverModule: IStatusServerModule,
@@ -33,20 +33,15 @@ export function createStatusServeService(
     statusModule,
     serverModule,
     runnersModule: createStatusRunnersModule(),
+    pageStoreService: createPageStoreService(options, httpRequester),
     storeCredentialsService: new StoreCredentialsService({ read: () => storeVariables }),
-    storeConditionCheckService: new StoreConditionCheckService(random),
-    openPageStore: (address, startDirectory) =>
-      new RoutingPublishTarget(address, {
-        ...createStatusStoreClients('page', storeVariables, httpRequester, clock),
-        startDirectory,
-      }),
     openHistoryStore: (address, startDirectory) =>
       new RoutingPublishTarget(address, {
-        ...createStatusStoreClients('monitorHistory', storeVariables, httpRequester, clock),
+        ...createStatusStoreClients('monitorHistory', storeVariables, httpRequester, options.clock),
         startDirectory,
       }),
     httpRequester,
-    clock,
+    clock: options.clock,
     generator: stainlexVersion,
   });
 }

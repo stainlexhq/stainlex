@@ -2,6 +2,7 @@ import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
+import type { StorePublishService } from '../services/store-publish.service.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IStatusClockServices } from './i-status-clock-services.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
@@ -47,6 +48,13 @@ export interface IStatusModule {
    * @returns the publishing pass, to run after a change and once a minute.
    */
   createPublishPass(pass: IPublishPassParts): PublishPassService;
+
+  /**
+   * Makes what publishes the page once for a command on the host (F50, design appendix §C).
+   *
+   * @returns the service.
+   */
+  createStorePublish(): StorePublishService;
 
   /**
    * Makes the services that draw the public page from its model (F50, design part 3 §11). They need no database, so the CLI

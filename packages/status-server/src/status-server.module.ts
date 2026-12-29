@@ -32,6 +32,7 @@ import { ComponentViewService } from './services/component-view.service.js';
 import { CustomTextDraftService } from './services/custom-text-draft.service.js';
 import { DowntimeDueService } from './services/downtime-due.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
+import { ExportService } from './services/export.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { MemberService } from './services/member.service.js';
 import { MonitorViewService } from './services/monitor-view.service.js';
@@ -148,6 +149,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
+    createExportService: ({ reader }) => new ExportService(reader),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const { store, adminUrl, publicUrl, publishTarget } = options;

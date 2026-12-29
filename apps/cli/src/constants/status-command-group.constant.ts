@@ -42,6 +42,24 @@ export const statusCommandGroup: ICliCommandGroup = {
       optionEffects: readOptions('--admin-port', '--state'),
     },
     {
+      path: 'status publish',
+      effect: CommandEffect.unservable,
+      unservedReason: notServedYet,
+      optionEffects: readOptions('--to', '--dry-run', '--state'),
+    },
+    {
+      path: 'status preview',
+      effect: CommandEffect.unservable,
+      unservedReason: notServedYet,
+      optionEffects: readOptions('--out', '--state'),
+    },
+    {
+      path: 'status export',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it prints the names and email addresses of your team. Run it on the host',
+      optionEffects: readOptions('--state'),
+    },
+    {
       path: 'status sign-in-link',
       effect: CommandEffect.unservable,
       unservedReason:

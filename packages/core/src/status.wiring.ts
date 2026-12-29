@@ -1,12 +1,17 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
-import { createStatusModule, type IStatusModuleParts } from '@stainlex/status';
+import {
+  createStatusModule,
+  type IStatusModuleParts,
+  type IStorePublishOutcome,
+} from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
+import type { StatusPublishService } from './services/status-publish.service.js';
 import { createStatusConfigReader } from './status-config.wiring.js';
 
 /**
@@ -33,6 +38,10 @@ export function createStatusMethods(
     const secretSource = new WebCryptoSecretSource();
     return createStatusServerModule({ ...parts, statusModule, secretSource });
   };
+  const loadPublishService = async (): Promise<StatusPublishService> => {
+    const { createStatusPublishService } = await import('./status-publish.wiring.js');
+    return createStatusPublishService(options, httpRequester, statusModule);
+  };
   return {
     status: {
       statusModule,
@@ -50,6 +59,10 @@ export function createStatusMethods(
           signal,
         );
       },
+      publish: async (request): Promise<IStorePublishOutcome> =>
+        (await loadPublishService()).publish(request),
+      preview: async (request): Promise<IStorePublishOutcome> =>
+        (await loadPublishService()).preview(request),
       init: async (request): Promise<IStatusInitOutcome> => {
         const { createStatusInitService } = await import('./status-init.wiring.js');
         return createStatusInitService(options, httpRequester).init(request);
