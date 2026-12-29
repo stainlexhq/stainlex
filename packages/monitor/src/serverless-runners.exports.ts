@@ -16,6 +16,7 @@ export { runnerLabels } from './constants/monitor-run-links.constant.js';
 export { heartbeatFailedCode } from './constants/heartbeat.constant.js';
 export { requireMonitorLocation } from './services/monitor-location.function.js';
 export { summariseRunOnce } from './services/run-once-summary.function.js';
+export { countNotRun, describeRunVerdict } from './services/run-verdict.function.js';
 export { NoRunLease } from './services/no.run-lease.js';
 export type { IRunLease } from './ports/run-lease.port.js';
 export type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';

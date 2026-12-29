@@ -42,7 +42,7 @@ export const slackFieldTitles = {
   schemaChecks: 'Schema checks',
 } as const;
 
-/** The top line, before its links. */
+/** The top line of a run that reached every check, before its links. */
 export const slackTopLine = 'Monitor run completed.';
 
 /** The link texts of the top line. */

@@ -229,7 +229,8 @@ Read it top down:
 
 - `isFailing`: `true` when any check failed or was skipped, or a message was not delivered.
 - `checks[]`, sorted by name: `name`, `file`, `status` (`passed`, `failed`, `skipped` or `notRun`), `attempts`, `durationMs`,
-  `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`. `notRun`: a serverless run's time limit came first; it alerts nobody, and the check is due next run.
+  `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`. `notRun`: a serverless run's time limit came first; it alerts nobody, the check is due next run, and
+  the summary line, the HTML report and the messages are headed `Run incomplete` with how many (`Run failed` once a check failed).
 - `steps[]`: `index`, `label`, `status` (`passed`, `failed`, `skipped` or `notRun`), `failure`, `request`, `response`,
   `assertions[]`, `extracted`.
 - `failure` is `{ kind, reason }`. `kind` is `assertion`, `timeout`, `network`, `unresolvedVariable`, `script`,
