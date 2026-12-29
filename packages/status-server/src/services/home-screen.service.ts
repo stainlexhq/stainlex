@@ -1,4 +1,4 @@
-import { type IDowntimeListEntry, IncidentState } from '@stainlex/status';
+import { IncidentState } from '@stainlex/status';
 
 import { downtimesInList, runningStates } from '../constants/downtime-choices.constant.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
@@ -9,6 +9,7 @@ import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
+import type { IDueDowntime } from '../interfaces/i-due-downtime.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeServices } from '../interfaces/i-home-services.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
@@ -16,7 +17,6 @@ import type { IPublicationRow } from '../interfaces/i-publication-row.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
-import { findDueAct } from './downtime-facts.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
 import {
@@ -79,14 +79,18 @@ export class HomeScreenService {
       this.listDowntimes(view),
       this.readPublication(view),
     ]);
-    const isDue = (entry: IDowntimeListEntry): boolean => findDueAct(entry, view.nowMs) !== null;
-    const due = downtimes.filter(isDue);
-    // What waits for a person already is not said twice.
-    const planned = downtimes.filter((entry) => !isDue(entry));
+    // What the clock does in a minute waits for nobody. What waits for a person is not said twice.
+    const isForPerson = ({ due }: IDueDowntime): boolean => due !== null && due.by !== 'clock';
+    const waitingDowntimes = downtimes.filter(isForPerson);
+    const others = downtimes.filter((one) => !isForPerson(one));
     const [troubleRows, { panels, hasDraft }, contextPanels] = await Promise.all([
       troubles.listTroubles(view, publication),
-      waiting.renderWaiting(view, due),
-      context.renderContext(view, { planned, hasDue: due.length > 0, publication }),
+      waiting.renderWaiting(view, waitingDowntimes),
+      context.renderContext(view, {
+        planned: others.map(({ downtime }) => downtime),
+        hasDue: waitingDowntimes.length > 0,
+        publication,
+      }),
     ]);
     return safeHtml`${renderZoneMarker()}<div class="columns">
 <div class="stack">
@@ -106,15 +110,21 @@ ${contextPanels}
     return { ...view, claims, zone: resolvePersonZone(request, view.page.timeZone) };
   }
 
-  /** @returns the downtime that is running, then what is still to come, the soonest first. */
-  private async listDowntimes({ page }: IHomeView): Promise<IDowntimeListEntry[]> {
+  /** @returns the downtime that is running, then what is still to come, the soonest first, and what follows from each. */
+  private async listDowntimes(view: IHomeView): Promise<IDueDowntime[]> {
+    const { page } = view;
     const { downtimes } = this.parts.content;
     const query = { limit: downtimesInList, isLatestFirst: false };
     const [running, scheduled] = await Promise.all([
       downtimes.list(page.id, { ...query, states: runningStates }),
       downtimes.list(page.id, { ...query, states: [IncidentState.scheduled] }),
     ]);
-    return [...running, ...scheduled];
+    return Promise.all(
+      [...running, ...scheduled].map(async (downtime) => ({
+        downtime,
+        due: await this.parts.dues.findDue(view, downtime),
+      })),
+    );
   }
 
   private async readPublication({ page }: IHomeView): Promise<IPublicationRow> {

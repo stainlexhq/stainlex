@@ -14,7 +14,8 @@ import { withinTime } from './within-time.function.js';
  * calls it, on Workers the platform's own timer.
  *
  * @remarks
- * The parts run side by side, each under its own lease, so one that fails or hangs holds up none of the others. Nothing
+ * The parts run side by side, each under its own lease, so one that fails or hangs holds up none of the others, but for a
+ * part that goes by what it finds. Nothing
  * here rejects.
  */
 export class TickService {
@@ -33,11 +34,25 @@ export class TickService {
    * @param signal - ends the ping when the server stops; the parts always get to their end.
    */
   async runTick(signal: AbortSignal): Promise<void> {
-    const outcomes = await Promise.all(this.parts.map((part) => this.runPart(part)));
+    const outcomes = await Promise.all(this.startParts());
     this.services.health.noteTickFinished();
     if (!outcomes.includes(TickPartOutcome.failed)) {
       await this.services.heartbeat?.ping(signal);
     }
+  }
+
+  /** Starts every part, one that goes by another as soon as that is over, however it ended. */
+  private startParts(): Array<Promise<TickPartOutcome>> {
+    const free = this.parts.filter(({ runsAfter }) => runsAfter === undefined);
+    const runs = new Map(free.map((part) => [part.leaseName, this.runPart(part)]));
+    const later = this.parts.filter(({ runsAfter }) => runsAfter !== undefined);
+    return [
+      ...runs.values(),
+      ...later.map(async (part) => {
+        if (part.runsAfter !== undefined) await runs.get(part.runsAfter);
+        return this.runPart(part);
+      }),
+    ];
   }
 
   /**

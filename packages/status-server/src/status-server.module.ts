@@ -30,6 +30,7 @@ import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
 import { CustomTextDraftService } from './services/custom-text-draft.service.js';
+import { DowntimeDueService } from './services/downtime-due.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { MemberService } from './services/member.service.js';
@@ -104,6 +105,8 @@ function createContentRoutes(
   { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
   tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
 ): readonly Route[] {
+  const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
+  const dues = new DowntimeDueService(waitingSteps);
   const { pageSettings } = tools.content;
   const setUpScreen = new SetUpScreenService({
     ...tools,
@@ -111,11 +114,11 @@ function createContentRoutes(
   });
   const { offParts = [], hasTeamAlerts = false } = host;
   return [
-    ...createHomeRoutes({ ...tools, reader: store.reader, offParts, hasTeamAlerts }),
+    ...createHomeRoutes({ ...tools, reader: store.reader, dues, offParts, hasTeamAlerts }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
-    ...createDowntimeRoutes(tools),
+    ...createDowntimeRoutes(tools, { dues, hasTeamAlerts }),
     ...createSettingsRoutes({
       ...tools,
       settings: pageSettings,

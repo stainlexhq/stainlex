@@ -2,6 +2,7 @@ import type { IStatusModule } from './interfaces/i-status-module.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import { PageScriptService } from './services/page-script.service.js';
 import { SiteDocumentService } from './services/site-document.service.js';
+import { createStatusClockServices } from './status-clock.module.js';
 import { createStatusContentServices } from './status-content.module.js';
 import { createPagePreview, createPublishPass } from './status-publish.module.js';
 import { createStatusPageServices } from './status-page.module.js';
@@ -19,6 +20,7 @@ export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
   return {
     createStore: (database) => createStatusStore(database, parts),
     createContentServices: (store) => createStatusContentServices(store, parts),
+    createClockServices: (store, gate) => createStatusClockServices(store, gate, parts),
     createPublishPass: (pass) => createPublishPass(pass, documentSource, parts),
     createPageServices: createStatusPageServices,
     createPagePreview: (store) => createPagePreview(store, pages, parts.clock),

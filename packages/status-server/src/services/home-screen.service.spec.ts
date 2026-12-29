@@ -162,13 +162,34 @@ describe('HomeScreenService (F50, task 1768)', () => {
   it('says what to do when the planned time of downtime has passed, and says it once', async () => {
     const scheduledFor = Date.parse('2026-12-29T14:00:00Z');
     const window = { scheduledFor, scheduledUntil: scheduledFor + hourMs };
-    await planDowntime(screens, window);
+    await planDowntime(screens, { ...window, isStartAutomatic: false });
 
     const editor = await readHome();
     expect(editor).toContain('The planned start has passed. Press "Start now"');
     expect(editor).toContain('Planned Nothing else is planned.');
     expect(editor.match(/Database upgrade/g)).toHaveLength(1);
     expect(await readHome(MemberRole.reader)).not.toContain('Press "Start now"');
+  });
+
+  it('waits for nobody when the clock starts downtime in a minute', async () => {
+    const scheduledFor = Date.parse('2026-12-29T14:12:00Z');
+    await planDowntime(screens, { scheduledFor, scheduledUntil: scheduledFor + hourMs });
+
+    const words = await readHome();
+
+    expect(words).toContain('Waiting for you Nothing is waiting.');
+    expect(words).toMatch(/Planned Database upgrade Tue 29 Dec, 14:12 to 15:12/);
+  });
+
+  it('names downtime whose start waits for the catch-up', async () => {
+    await screens.close();
+    screens = await IncidentScreens.open({
+      catchUpGate: { isCaughtUp: () => Promise.resolve(false) },
+    });
+    const scheduledFor = Date.parse('2026-12-29T14:12:00Z');
+    await planDowntime(screens, { scheduledFor, scheduledUntil: scheduledFor + hourMs });
+
+    expect(await readHome()).toMatch(/Waiting for you Database upgrade The start is waiting\./);
   });
 
   it('shows downtime that is running before what is planned', async () => {

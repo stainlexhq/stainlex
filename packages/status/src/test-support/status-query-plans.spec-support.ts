@@ -2,8 +2,11 @@ import { expect, it } from 'vitest';
 
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
+import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { createStatusClockServices } from '../status-clock.module.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createStatusStore } from '../status-store.module.js';
 import { describeRequest, openComponentServers } from './status-components-fixture.spec-support.js';
@@ -103,6 +106,32 @@ async function useDowntime(
   await downtimes.delete(describeRequest('d6'), id);
 }
 
+/** Uses every method of the clock's services, on downtime whose start is due. */
+async function useClock(
+  store: IStatusStore,
+  content: IStatusContentServices,
+  parts: IStatusModuleParts,
+  componentId: string,
+): Promise<void> {
+  const window = { scheduledFor: startMs - 2000, scheduledUntil: startMs - 1000 };
+  const opening = {
+    name: 'Late',
+    message: 'Planned work.',
+    ...window,
+    componentIds: [componentId],
+  };
+  await content.downtimes.open(describeRequest('t1'), opening);
+  const gate = { isCaughtUp: (): Promise<boolean> => Promise.resolve(true) };
+  const clockwork = createStatusClockServices(store, gate, parts);
+  const { downtimeNotices, incidentReminders, timeSteps, waitingSteps } = clockwork;
+  await timeSteps.takeDueSteps('page');
+  await waitingSteps.listNotices('page');
+  await downtimeNotices.listSoon('page');
+  await downtimeNotices.listHeld('page');
+  await downtimeNotices.listMissed('page');
+  await incidentReminders.listNotices('page');
+}
+
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
 async function findCostlyScans(database: IStatusDatabase, sql: string): Promise<string[]> {
   const placeholders = [...sql.matchAll(/\?(\d+)/g)].map(([, number]) => Number(number));
@@ -135,6 +164,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
     const componentId = await useComponents(content);
     await useIncidents(content, componentId);
     await useDowntime(content, componentId);
+    await useClock(store, content, parts, componentId);
 
     const scans: string[] = [];
     for (const sql of texts) {

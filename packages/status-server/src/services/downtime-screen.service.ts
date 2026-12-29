@@ -10,7 +10,7 @@ import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.j
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import { renderDowntimeDone } from './downtime-page.service.js';
-import type { DowntimeTapService } from './downtime-tap.service.js';
+import { type DowntimeTapService, finishAndReport } from './downtime-tap.service.js';
 import { readDowntimeForm } from './downtime-values.function.js';
 import { renderSetback } from './incident-form-state.function.js';
 import { readIncidentForm } from './incident-values.function.js';
@@ -65,7 +65,7 @@ export class DowntimeScreenService {
       return this.formServices.changes.show(view, downtime);
     }
     return pages.toDowntimeResponse(view, downtime, {
-      content: safeHtml`${renderZoneMarker()}${contents.renderDowntime(view, downtime)}`,
+      content: safeHtml`${renderZoneMarker()}${await contents.renderDowntime(view, downtime)}`,
       message: renderDowntimeDone(request, view, downtime),
     });
   }
@@ -112,21 +112,23 @@ export class DowntimeScreenService {
     try {
       const deed = await this.taps.apply(request);
       if (deed !== null) {
-        return pages.toRedirect(downtime, deed);
+        return readText(request.form, 'action') === finishAndReport
+          ? pages.toReport()
+          : pages.toRedirect(downtime, deed);
       }
     } catch (error) {
       const setback = await setbacks.describe(error, view.member, false);
       const viewNow = await pages.refreshView(view);
       const present = await pages.requireDowntime(viewNow, downtime.id);
       return pages.toDowntimeResponse(viewNow, present, {
-        content: contents.renderDowntime(viewNow, present),
+        content: await contents.renderDowntime(viewNow, present),
         message: renderSetback(setback),
         status: 409,
       });
     }
     const { outdatedTitle: title, outdatedText: text } = downtimeWords.taps;
     return pages.toDowntimeResponse(view, downtime, {
-      content: contents.renderDowntime(view, downtime),
+      content: await contents.renderDowntime(view, downtime),
       message: renderSetback({ title, text, errors: new Map() }),
       status: 409,
     });

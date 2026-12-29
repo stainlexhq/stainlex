@@ -1,5 +1,10 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import { type IPublishTarget, type IStatusStore, SchemaStepService } from '@stainlex/status';
+import {
+  type IPublishTarget,
+  type IStatusStore,
+  NothingToTakeInService,
+  SchemaStepService,
+} from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
 import type { IFeedStore } from '@stainlex/status-server';
 
@@ -97,14 +102,11 @@ export class StatusServeService {
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
       config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
-    const afterAnswer = new AfterAnswerService();
     const alerts = serverModule.createTeamAlertService({
-      store,
-      config,
-      httpRequester,
-      mailer,
-      reportFailure,
+      ...{ store, config, httpRequester, mailer, reportFailure },
     });
+    const catchUpGate = new NothingToTakeInService();
+    const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
       publishTarget: target,
@@ -118,6 +120,7 @@ export class StatusServeService {
       offParts,
       hasTeamAlerts: alerts.hasChannels,
       reportFailure,
+      catchUpGate,
     });
     const loop = serverModule.createTickLoop({
       store,
@@ -126,7 +129,7 @@ export class StatusServeService {
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      alerts,
+      ...{ adminUrl, alerts, catchUpGate },
       httpRequester,
       reportFailure,
     });

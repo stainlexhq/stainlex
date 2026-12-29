@@ -24,6 +24,7 @@ export type { IWindowQuestion } from './interfaces/i-window-question.js';
 export type { IRepeatedTimeWords, ISkippedTimeWords } from './interfaces/i-clock-change-words.js';
 export { pageWords } from './constants/page-words.constant.js';
 export { downtimeFormWords } from './constants/downtime-form-words.constant.js';
+export { clockTimes } from './constants/clock-times.constant.js';
 export { downtimeLengths } from './constants/downtime-lengths.constant.js';
 export { DowntimeWindowService } from './services/downtime-window.service.js';
 export {

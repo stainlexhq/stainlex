@@ -112,6 +112,9 @@ export const pageWords = {
     plannedMaintenance: 'Planned maintenance',
     maintenanceBegun: 'The maintenance has begun.',
     maintenanceFinished: 'The maintenance is finished.',
+    /** Said when nobody saw whether the work kept to its plan. */
+    maintenanceStartPassed: 'The planned start of this maintenance has passed.',
+    maintenanceTimeOver: 'The planned time for this maintenance is over.',
     maintenanceCancelled: 'This maintenance was cancelled.',
     nothingPlanned: 'Nothing is planned.',
     nothingSoon: 'Nothing in the next 7 days. Later:',

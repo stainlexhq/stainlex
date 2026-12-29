@@ -167,14 +167,28 @@ function toChange(
   { values, seen }: ISentDowntimeForm,
   check: IDowntimeCheck,
 ): IDowntimeChange {
-  const isReleasingChanged = values.isReleasing !== seen.isReleasing;
   const isMessageChanged = values.message !== seen.message && values.message !== '';
   return {
     ...toWindowChange(downtime, { values, seen }, check),
     ...(values.name === seen.name ? {} : { name: values.name }),
     ...(values.parts === seen.parts ? {} : { componentIds: values.parts.split(' ') }),
     ...(isMessageChanged ? { message: values.message } : {}),
-    ...(isReleasingChanged ? { isReleasingComponents: values.isReleasing !== '' } : {}),
+    ...toSwitchChange({ values, seen }),
+  };
+}
+
+/** @returns what the person changed of what happens by itself. */
+function toSwitchChange({
+  values,
+  seen,
+}: Pick<ISentDowntimeForm, 'values' | 'seen'>): IDowntimeChange {
+  const isOn = (name: 'isStarting' | 'isEnding' | 'isReleasing'): boolean => values[name] !== '';
+  return {
+    ...(values.isStarting === seen.isStarting ? {} : { isStartAutomatic: isOn('isStarting') }),
+    ...(values.isEnding === seen.isEnding ? {} : { isEndAutomatic: isOn('isEnding') }),
+    ...(values.isReleasing === seen.isReleasing
+      ? {}
+      : { isReleasingComponents: isOn('isReleasing') }),
   };
 }
 

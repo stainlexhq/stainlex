@@ -1,5 +1,6 @@
 import {
   buildUsualMessage,
+  clockTimes,
   describeOverlap,
   describePassedStart,
   downtimeFormWords,
@@ -11,6 +12,8 @@ import {
   TypedWindowService,
   WindowReadBackService,
 } from '@stainlex/status/preview';
+
+import { toWillName } from './will-name.js';
 
 /** The browser's own clock: the form is about the person's now. The server decides with its own. */
 const clock = { now: (): Date => new Date() };
@@ -185,10 +188,24 @@ function showBeside(form: HTMLFormElement, window: IReadWindow | null): void {
     names.length === 0 ? downtimeFormWords.noComponents : names.join(', '),
   );
   show(form, '#part-error', names.length === 0);
-  const isReleasing = readField(form, 'isReleasing') !== '';
-  show(document, '[data-releasing="yes"]', isReleasing);
-  show(document, '[data-releasing="no"]', !isReleasing);
+  showSwitches(form);
   showWindow(form, window);
+}
+
+/** Says what happens by itself and what a person does, by the switches. */
+function showSwitches(form: HTMLFormElement): void {
+  const [isStarting, isEnding, isReleasing] = ['isStarting', 'isEnding', 'isReleasing'].map(
+    (name) => readField(form, name) !== '',
+  ) as [boolean, boolean, boolean];
+  const switches = { starting: isStarting, ending: isEnding, releasing: isReleasing };
+  for (const [name, isOn] of Object.entries(switches)) {
+    show(document, `[data-${name}="yes"]`, isOn);
+    show(document, `[data-${name}="no"]`, !isOn);
+  }
+  const chosen = toWillName(isStarting, isEnding);
+  for (const will of form.querySelectorAll<HTMLElement>('[data-will]')) {
+    will.hidden = will.dataset.will !== chosen;
+  }
 }
 
 /** Shows when it is: in the page's time for readers, and in the person's own for what happens next. */
@@ -204,6 +221,9 @@ function showWindow(form: HTMLFormElement, window: IReadWindow | null): void {
   setText(document, '[data-window]', time.formatWindow(startMs, endMs, pageZone));
   setText(document, '[data-time="start"]', time.formatClock(startMs, zone));
   setText(document, '[data-time="end"]', time.formatClock(endMs, zone));
+  const teamMs = startMs - clockTimes.tellTeamBeforeMs;
+  setText(document, '[data-time="team"]', time.formatClock(teamMs, zone));
+  show(document, '[data-team]', teamMs > Date.now());
 }
 
 /** Reads the window as the server will, and shows what was understood. */

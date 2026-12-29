@@ -5,6 +5,7 @@ import {
   type IStatusStatement,
   type IStatusStore,
   StatusMailVerdict,
+  NothingToTakeInService,
 } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,6 +32,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     adminUrl: adminOrigin,
     publicUrl: null,
     trustedProxies: 0,
+    catchUpGate: new NothingToTakeInService(),
     signIn: { emailLink: true },
     mail: {
       mailer: {

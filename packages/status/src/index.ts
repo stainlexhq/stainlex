@@ -14,6 +14,7 @@ export * from './status-init.exports.js';
 export * from './site-model.exports.js';
 export * from './publish.exports.js';
 export * from './page.exports.js';
+export * from './clock.exports.js';
 export type { IPublishTarget } from './ports/publish-target.port.js';
 export type { IListedFile } from './interfaces/i-listed-file.js';
 export type { IPublishedFile } from './interfaces/i-published-file.js';

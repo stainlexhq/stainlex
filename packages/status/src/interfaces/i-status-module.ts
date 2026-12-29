@@ -1,7 +1,9 @@
+import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
+import type { IStatusClockServices } from './i-status-clock-services.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
 import type { IStatusPageServices } from './i-status-page-services.js';
 import type { IStatusStore } from './i-status-store.js';
@@ -28,6 +30,15 @@ export interface IStatusModule {
    * @returns the services.
    */
   createContentServices(store: IStatusStore): IStatusContentServices;
+
+  /**
+   * Makes the services that change the page and tell the team as time goes by (F50, design part 2 §7 and §8.2).
+   *
+   * @param store - the store of the open database.
+   * @param gate - says whether the clock may change the page now.
+   * @returns the services, to use once a minute.
+   */
+  createClockServices(store: IStatusStore, gate: ICatchUpGate): IStatusClockServices;
 
   /**
    * Makes the publisher of one page (F50, design part 1 §5.1).

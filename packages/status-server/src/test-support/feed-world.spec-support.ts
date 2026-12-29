@@ -1,8 +1,10 @@
 import { type IStatusFeed, toStatusFeedKey, toStatusFeedText } from '@stainlex/monitor';
 import {
   ComponentSignalService,
+  createStatusModule,
   type IStatusTeamAlertsConfig,
   type IWatchingCheck,
+  NothingToTakeInService,
   type SignalState,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
@@ -13,6 +15,7 @@ import { FeedReaderService } from '../services/feed-reader.service.js';
 import { FeedSourceService } from '../services/feed-source.service.js';
 import { FeedTroubleService } from '../services/feed-trouble.service.js';
 import { TickService } from '../services/tick.service.js';
+import { TimePartService } from '../services/time-part.service.js';
 import { AdminHealthService } from '../services/admin-health.service.js';
 import { HeartbeatService } from '../services/heartbeat.service.js';
 import { ComponentScreens } from './component-screens.spec-support.js';
@@ -98,7 +101,12 @@ export class FeedWorld {
       troubles: new FeedTroubleService(clock),
       alerts,
     });
-    await new TickService([part], {
+    const gate = new NothingToTakeInService();
+    const clockPart = new TimePartService({
+      ...{ reader: store.reader, alerts, adminUrl: null, reportFailure },
+      clockServices: createStatusModule(this.screens.access.parts).createClockServices(store, gate),
+    });
+    await new TickService([clockPart, part], {
       ...{ leases: store.leases, alerts, reportFailure },
       health: new AdminHealthService(clock),
       heartbeat: new HeartbeatService(feedHeartbeatUrl, httpRequester, alerts, reportFailure),
