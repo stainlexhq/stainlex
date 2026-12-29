@@ -2,6 +2,7 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
 import { createEmailLinks } from './email-link.module.js';
+import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -10,7 +11,6 @@ import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
-import { EmailLinkScreenService } from './services/email-link-screen.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -23,6 +23,7 @@ import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
+import { createSignInScreen } from './sign-in-screen.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
 function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions): ITeamAlerter[] {
@@ -57,23 +58,24 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const shell = new AdminShellService(assets, new AdminFormService());
       const { store, adminUrl } = options;
       const sessions = new SessionService(store, secretSource, clock);
+      const members = createMembers(store);
       const guard = new AccessGuardService(
         sessions,
         new RequestForgeryGuardService(adminUrl),
         new RateLimitService(store, clock),
-        createMembers(store),
+        members,
       );
-      const emailLinks = createEmailLinks(options, sessions, createMembers(store), parts);
-      const signInRoutes = new SignInRoutesService(
-        createSignInLinkService(store),
-        emailLinks,
+      const signInParts: ISignInRoutesParts = {
+        links: createSignInLinkService(store),
+        emailLinks: createEmailLinks(options, sessions, members, parts),
         sessions,
         shell,
-      );
+        reader: store.reader,
+      };
       const table = new RouteTableService([
         ...assets.buildRoutes(),
-        ...signInRoutes.buildRoutes(),
-        ...(emailLinks === null ? [] : new EmailLinkScreenService(emailLinks, shell).buildRoutes()),
+        ...new SignInRoutesService(signInParts).buildRoutes(),
+        ...createSignInScreen(options, signInParts, members, parts).buildRoutes(),
       ]);
       return new RequestHandlerService(table, guard, shell, options);
     },

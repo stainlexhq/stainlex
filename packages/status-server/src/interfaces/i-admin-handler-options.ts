@@ -1,4 +1,5 @@
 import type { IStatusSignInConfig, IStatusStore } from '@stainlex/status';
+import type { CustomFetch } from 'openid-client';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
@@ -13,4 +14,6 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   signIn?: IStatusSignInConfig | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
+  /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
+  fetchFromProvider?: CustomFetch;
 }

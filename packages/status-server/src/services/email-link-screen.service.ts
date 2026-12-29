@@ -1,3 +1,5 @@
+import type { IStatusReader } from '@stainlex/status';
+
 import { emailLinkRules } from '../constants/email-link-rules.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
@@ -5,6 +7,7 @@ import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { AdminShellService } from './admin-shell.service.js';
 import type { EmailLinkService } from './email-link.service.js';
+import { readPage } from './read-page.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** Where the form posts to. */
@@ -15,10 +18,14 @@ export class EmailLinkScreenService {
   /**
    * @param links - takes the wish for a link.
    * @param shell - draws the page that says to look in the mailbox.
+   * @param reader - reads the name of the page.
+   * @param hasProviders - whether the screen has buttons of providers too, so that the words can speak of them.
    */
   constructor(
     private readonly links: EmailLinkService,
     private readonly shell: AdminShellService,
+    private readonly reader: IStatusReader,
+    private readonly hasProviders: boolean,
   ) {}
 
   /** @returns what the form posts to, and the way back for somebody who opens that address. */
@@ -45,20 +52,26 @@ export class EmailLinkScreenService {
 
   /** @returns the form with the field for the address, for the sign-in screen, under the buttons of the providers. */
   renderForm(): SafeHtml {
-    return safeHtml`<form method="post" action="${formPath}"><label class="label" for="sign-in-email">Or get a link by email</label><input class="input" id="sign-in-email" name="${emailLinkRules.addressField}" type="email" autocomplete="email" required><button class="button">Send me a link</button></form>`;
+    const label = this.hasProviders ? 'Or get a link by email' : 'Get a link by email';
+    return safeHtml`<form method="post" action="${formPath}"><label class="label" for="sign-in-email">${label}</label><input class="input" id="sign-in-email" name="${emailLinkRules.addressField}" type="email" autocomplete="email" required><button class="button">Send me a link</button></form>`;
   }
 
   /** Answers the same whatever was typed, also when it is no address at all. */
   private async askForLink(request: Request, { clientAddress }: IRouteContext): Promise<Response> {
     const typedAddress = await this.readTypedAddress(request);
     const cookie = await this.links.askForLink(request, typedAddress, clientAddress);
-    const page = this.shell.renderDoor(
+    const page = await readPage(this.reader);
+    const otherWay = this.hasProviders
+      ? safeHtml`<li>If you usually sign in with one of the buttons, use that button.</li>`
+      : '';
+    const door = this.shell.renderDoor(
       'Check your mail',
-      safeHtml`<p class="lead">If an owner has added that address, a link is on its way.</p>
-<ul class="door-notes"><li>It works once, for 15 minutes.</li><li>Open it in this browser. It does not work in another one.</li></ul>
+      safeHtml`<p class="lead">If this address can sign in by email, a link is on its way.</p>
+<ul class="door-notes"><li>It works once, for 15 minutes.</li><li>Open it in this browser. It does not work in another one.</li>${otherWay}</ul>
 <a class="button button-secondary" href="/sign-in">Back to sign in</a>`,
+      { pageName: page?.name },
     );
-    return new Response(page.toString(), {
+    return new Response(door.toString(), {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie },
     });
   }

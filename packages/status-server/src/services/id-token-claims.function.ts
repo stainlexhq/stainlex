@@ -1,4 +1,4 @@
-import type { IDToken } from 'openid-client';
+import type { IDToken, JsonValue } from 'openid-client';
 
 import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
@@ -31,10 +31,10 @@ export function requireSubject(claims: IDToken, name: string): string {
 /**
  * Reads the name to show for a person.
  *
- * @param claims - the claims of a checked ID token.
+ * @param claims - the claims of a checked ID token, or the name alone from a provider without one.
  * @returns the name in one line of a bounded length. It is the person's own text: escape it like any other.
  */
-export function readDisplayName(claims: IDToken): string {
+export function readDisplayName(claims: Readonly<Record<string, JsonValue | undefined>>): string {
   const givenName = typeof claims.name === 'string' ? claims.name : '';
   const name = givenName
     .replaceAll(/\p{Cc}+/gu, ' ')
@@ -46,10 +46,12 @@ export function readDisplayName(claims: IDToken): string {
 /**
  * Reads the email address, if the provider vouches for it.
  *
- * @param claims - the claims of a checked ID token.
+ * @param claims - the claims of a checked ID token, or these two alone from a provider without one.
  * @returns the address; `null` unless `email_verified` is exactly `true`.
  */
-export function readVerifiedEmail(claims: IDToken): string | null {
+export function readVerifiedEmail(
+  claims: Readonly<Record<string, JsonValue | undefined>>,
+): string | null {
   const { email, email_verified: isVerified } = claims;
   return isVerified === true && typeof email === 'string' && mailboxPattern.test(email)
     ? email

@@ -1,4 +1,5 @@
 import {
+  NewMemberRole,
   type IStatusMail,
   type IStatusMailOutcome,
   type IStatusStatement,
@@ -180,7 +181,9 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
 
     // Nothing that depends on the person happens before the answer: no search for them, and no mail.
     expect(answers[0]).toEqual(answers[1]);
-    expect(answers[0]?.body).toContain('If an owner has added that address, a link is on its way.');
+    expect(answers[0]?.body).toContain(
+      'If this address can sign in by email, a link is on its way.',
+    );
     expect(answers[0]?.statements.join()).not.toContain('member');
     expect([mails, waitingWork.length]).toEqual([[], 2]);
 
@@ -235,6 +238,36 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
       );
     }
     expect(waitingWork).toEqual([]);
+  });
+
+  it('has its field on the sign-in screen, and speaks of buttons only when there are some', async () => {
+    const google = {
+      clientId: 'status-admin',
+      clientSecret: 'a secret of the test',
+      domain: 'example.com',
+      newMembers: NewMemberRole.reader,
+    };
+    const readPages = async (): Promise<string[]> => {
+      const answers = [
+        await send('/sign-in'),
+        await send('/sign-in/emailLink', '', { email: 'nobody@example.com' }),
+      ];
+      return Promise.all(answers.map((answer) => answer.text()));
+    };
+    await runSql(
+      "INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('page', 'Acme status', 'UTC', '{}', 'k')",
+    );
+
+    const [aloneScreen = '', aloneAnswer = ''] = await readPages();
+    expect(aloneScreen).toContain('>Get a link by email</label>');
+    expect(aloneScreen).toContain('<details><summary>');
+    expect(aloneAnswer).toContain('<title>Check your mail | Acme status admin</title>');
+    expect(aloneAnswer).not.toContain('one of the buttons');
+
+    await openAdmin({ signIn: { google, emailLink: true } });
+    const [screen = '', answer = ''] = await readPages();
+    expect(screen).toMatch(/Continue with Google.*>Or get a link by email<\/label>.*<details>/s);
+    expect(answer).toContain('If you usually sign in with one of the buttons, use that button.');
   });
 
   it('sends a short mail that names the page, and keeps the token out of the database', async () => {
