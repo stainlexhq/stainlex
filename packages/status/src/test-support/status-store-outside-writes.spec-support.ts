@@ -86,7 +86,14 @@ function defineRefusedTests(databases: IStatusStoreDatabases): void {
 
     // A table missing here is one somebody opened to writes that are neither guarded nor logged.
     expect(contentTables).toEqual([
-      ...['component', 'componentCheck', 'componentDay', 'componentGroup', 'componentStatusSpan'],
+      ...[
+        'change',
+        'component',
+        'componentCheck',
+        'componentDay',
+        'componentGroup',
+        'componentStatusSpan',
+      ],
       ...['incident', 'incidentComponent', 'incidentUpdate', 'page', 'schemaStep'],
     ]);
     for (const table of contentTables) {
@@ -94,6 +101,22 @@ function defineRefusedTests(databases: IStatusStoreDatabases): void {
         first.outsideWrites.write([countSignUp, { sql: `DELETE FROM ${table}`, values: [] }]),
       ).rejects.toThrow('ContentWriteService');
     }
+    expect(await readEverything(first)).toEqual(before);
+  });
+
+  it('refuses to change or delete a log row, also beside a logged change', async () => {
+    const { first } = await openTwoServers(databases);
+    const before = await readEverything(first);
+    const change = describeChange('m1');
+
+    for (const sql of ['DELETE FROM change', "UPDATE change SET actorId = 'ben'"]) {
+      const statement: IStatusStatement = { sql, values: [] };
+      await expect(first.outsideWrites.write([statement])).rejects.toThrow('the change log');
+      await expect(first.outsideWrites.writeLogged(change, [statement])).rejects.toThrow(
+        'the change log',
+      );
+    }
+
     expect(await readEverything(first)).toEqual(before);
   });
 

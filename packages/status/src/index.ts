@@ -24,6 +24,7 @@ export type { ILease } from './interfaces/i-lease.js';
 export { LeaseName } from './enums/lease-name.enum.js';
 export type { IContentWrite } from './interfaces/i-content-write.js';
 export type { IContentWriteContext } from './interfaces/i-content-write-context.js';
+export type { IContentWriteCondition } from './interfaces/i-content-write-condition.js';
 export type { IContentWritePlan } from './interfaces/i-content-write-plan.js';
 export type { IChange } from './interfaces/i-change.js';
 export type { IChangeActor } from './interfaces/i-change-actor.js';

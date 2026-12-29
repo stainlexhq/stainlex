@@ -13,7 +13,7 @@ const openDatabases: NodeSqliteStatusDatabase[] = [];
 
 /** @returns a connection of its own to the test's file, which the spec closes after the test. */
 async function openConnection(): Promise<NodeSqliteStatusDatabase> {
-  const database = await NodeSqliteStatusDatabase.open(join(folder, 'status.sqlite'));
+  const database = await NodeSqliteStatusDatabase.open(join(folder, 'status.sqlite'), 'create');
   openDatabases.push(database);
   return database;
 }
