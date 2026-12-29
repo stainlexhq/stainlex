@@ -428,7 +428,7 @@ describe.skipIf(skipUnseeded)('the pages of the API reference (M20 tasks 1549, 1
     const scripts = readClientScripts();
     expect(scripts.length).toBeGreaterThan(0);
     const inlineScripts = [...pages.values()].flatMap((html) =>
-      [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gu)].map(([, code = '']) => code),
+      [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script[^>]*>/giu)].map(([, code = '']) => code),
     );
     const sources = [...scripts, ...inlineScripts];
     for (const marker of buildOnlyMarkers) {

@@ -19,8 +19,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 · Stainless parity: full · Free in stainlex (P10); Stainless reserved it for Enterprise**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature tells an SDK owner, before release, **whether a regeneration would break code
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature tells an SDK owner, before release, **whether a regeneration would break code
 their users have already written**. It keeps Stainless's definition of "breaking" — the previous SDK's
 public-API tests no longer compile against the new SDK — and adds a precise surface diff that names each
 change ([P2](../01-principles/principles.md)).
@@ -274,6 +273,14 @@ supersedes the ON-29 note's three leans and narrows the ON-34 note, wherever a p
   Stainlex-own, UNCONFIRMED against Stainless, whose own check compiles the old public-API tests.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): `diff --breaking` type-checks Python with the pinned pyright and checks its prerequisites first (tasks 1352, 1354), `diff --offline` works without the network (1356), one position-aware policy judges every target (1360) and the messages name the change (1361). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+**Note, 2026-12-28 (a new resource is additive).** Adding a resource gives the client class, and adding a sub-resource gives
+its parent's class, a property with no recorded position. TypeScript and Python judged it as `both`, so as a new required
+request property: `breaking`. It is now `additive`, because the SDK creates the client and its resources and no caller
+supplies them. TypeScript: any new member of a class, since data types there are interfaces and type aliases. Python: a new
+property with methods below it (`Library#reviews` with `Library.reviews.list`), since a `TypedDict` a caller builds is a
+class too. Go was right already (ON-34). Removing a resource or a sub-resource stays `breaking` in all three. The
+`resource-` cases of `m18-breaking-parity` hold this.
 
 ---
 

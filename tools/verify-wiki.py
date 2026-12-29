@@ -125,7 +125,7 @@ header("5. CONTENT CONSERVATION")
 spec = glob.glob(os.path.join(WIKI, "02-spec", "f*.md"))
 ids = sorted(int(m.group(1)) for m in
              (re.search(r"^id: F(\d+)", read(f), re.M) for f in spec) if m)
-gaps = [n for n in range(1, 50) if n not in ids]
+gaps = [n for n in range(1, 51) if n not in ids]
 print("  feature pages: %d   ids found: %d   gaps: %s" % (len(spec), len(ids), gaps or "none"))
 failures += len(gaps)
 pr = read(os.path.join(WIKI, "01-principles", "principles.md"))
@@ -141,7 +141,7 @@ header("6. FRONT-MATTER")
 nofm = [rel(p) for p in md
         if "/raw/" not in rel(p) and "_exports" not in rel(p)
         and not read(p).startswith("---")
-        and rel(p) not in ("README.md", "CLAUDE.md", "SECURITY.md")]
+        and rel(p) not in ("README.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md")]
 print("  pages without front-matter: %s" % (nofm or "none"))
 failures += len(nofm)
 for f in spec:

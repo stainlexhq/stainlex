@@ -40,6 +40,8 @@ import { repositoryRoot, resolveSuiteScratchRoot, runCli, testTimeoutMs } from '
  * - 10i3 runs without the go target: Go refuses its head (F23), and one refused target stops `diff`.
  * - 10b2's endpoint returns an object, not the evaluation's array of strings: Go does not write a
  *   top-level array response yet (F23), and the case is about adding a method.
+ * - The `resource-` cases are stainlex's own: a resource or a sub-resource added breaks no caller, and
+ *   one removed does.
  * - The Go `--breaking` run (U-18) checks that the baseline compile check runs on a Go SDK; it needs
  *   the Go module cache (`pnpm seed:go`), so without one it is skipped, unless
  *   `STAINLEX_E2E_TOOLCHAINS=1`, which fails instead.
@@ -95,6 +97,21 @@ const addVaccinationsEndpoint = (text: string): string =>
     ].join('\n'),
   );
 
+/** Declares the vaccinations endpoint as a resource of its own, beside `pets`. */
+const addVaccinationsResource = (text: string): string =>
+  `${text}  vaccinations:
+    methods:
+      list: get /pets/{petId}/vaccinations
+`;
+
+/** Declares the vaccinations endpoint as a sub-resource of `pets`, the config's last resource. */
+const addVaccinationsSubresource = (text: string): string =>
+  `${text}    subresources:
+      vaccinations:
+        methods:
+          list: get /pets/{petId}/vaccinations
+`;
+
 const removeGoTarget = (text: string): string =>
   replaceOnce(
     text,
@@ -110,7 +127,7 @@ const removeGoTarget = (text: string): string =>
 const goHasNoRequiredQuery =
   'Go v1 writes every query parameter as an optional param.Field, so a required one looks the same';
 
-/** The SC cases: each edit, the verdict every target that shows it gives, and where it does not show. */
+/** The SC cases, then stainlex's own: each edit, the verdict every target that shows it gives, and where it does not show. */
 const cases: readonly IBreakingParityCase[] = [
   {
     name: '10a',
@@ -253,6 +270,32 @@ const cases: readonly IBreakingParityCase[] = [
     invisible: {
       go: 'Go does not write the head yet (F23: a response model that uses an unshared model), so the case runs without the go target',
     },
+  },
+  {
+    name: 'resource-added',
+    baseEdits: { 'openapi.yml': addVaccinationsEndpoint },
+    headEdits: { 'stainlex.yml': addVaccinationsResource },
+    isBreaking: false,
+    invisible: {},
+  },
+  {
+    name: 'resource-subresource-added',
+    baseEdits: { 'openapi.yml': addVaccinationsEndpoint },
+    headEdits: { 'stainlex.yml': addVaccinationsSubresource },
+    isBreaking: false,
+    invisible: {},
+  },
+  {
+    name: 'resource-subresource-removed',
+    baseEdits: {
+      'openapi.yml': addVaccinationsEndpoint,
+      'stainlex.yml': addVaccinationsSubresource,
+    },
+    headEdits: {
+      'stainlex.yml': (text) => replaceOnce(text, addVaccinationsSubresource(''), ''),
+    },
+    isBreaking: true,
+    invisible: {},
   },
 ];
 

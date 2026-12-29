@@ -12,8 +12,7 @@ stainless_keys: [resources, "resources.$client", "resources.*.methods", "resourc
 
 **Area: core · Phase 1 · Stainless parity: full · Unlimited endpoints, free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature builds the **shape of the SDK**: which **resources** exist (`client.accounts`,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature builds the **shape of the SDK**: which **resources** exist (`client.accounts`,
 `client.accounts.cards`), which **methods** each resource has, and how each method binds to one spec
 endpoint. Its output is the resource tree of the SDK model, which every target writer renders in its own idiom.
 Method *types* other than `http` are specified by their own features:

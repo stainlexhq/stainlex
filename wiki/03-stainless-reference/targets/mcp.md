@@ -14,8 +14,7 @@ retrieved: 2026-10-28
 
 # MCP server — `targets.typescript.options.mcp_server`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records how Stainless generated a **Model Context Protocol
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records how Stainless generated a **Model Context Protocol
 (MCP) server** from an API.
 
 The MCP server is **not a target of its own**. It is an option of the TypeScript target, generated as a

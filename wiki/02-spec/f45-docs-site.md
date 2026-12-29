@@ -13,8 +13,7 @@ stainlex_keys: [targets.docs]
 
 **Area: platform · Phase 3 · Stainless parity: partial (reference, guides, search, Markdown pages; no hosted AI chat)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates a **documentation site** for the API: an API reference with every
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates a **documentation site** for the API: an API reference with every
 endpoint shown in every SDK language plus raw HTTP, alongside hand-written guides. It also emits
 **SDKJSON**, a machine-readable description of every SDK's public surface, which drives the reference and
 is reusable by other tools (such as the [MCP server's](f31-mcp-server.md) docs search). The site is a

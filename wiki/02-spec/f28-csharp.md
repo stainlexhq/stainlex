@@ -12,8 +12,7 @@ stainless_keys: [targets.csharp, targets.csharp.package_name, targets.csharp.str
 
 **Area: target · Phase 4 · Stainless parity: partial (several runtime behaviours UNCONFIRMED)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the C# target writer: it turns the SDK model into a NuGet package of records and services,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the C# target writer: it turns the SDK model into a NuGet package of records and services,
 `Task`-based throughout with `CancellationToken` support, using `System.Text.Json` and an injectable
 `HttpClient` ([P4](../01-principles/principles.md)). Stainless's C# generator went GA in January 2026
 ([C# GA](https://www.stainless.com/changelog/c-sdk-generator-is-generally-available/)), and its runtime

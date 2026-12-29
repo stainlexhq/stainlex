@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: core · Phase 1 · Stainless parity: full, plus built-in Swagger 2 upgrade and spec combining**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the first stage of every run. It loads the OpenAPI document, upgrades Swagger 2,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the first stage of every run. It loads the OpenAPI document, upgrades Swagger 2,
 combines several spec files into one, and resolves every `$ref`. The result is a single in-memory document
 in which every node remembers where it came from. Every later stage reads that document:
 [transforms (F5)](f05-openapi-transforms.md), [normalisation (F7)](f07-models-and-naming.md) and the SDK model
@@ -66,7 +65,8 @@ workspace file ([F2](f02-config-file.md)).
 - **Fail fast on unusable input** with Stainless's codes: an unparsable document is
   `OpenAPISpecFatalError` (Fatal), structurally invalid OpenAPI is `OAS/NotValid` (Error; a missing `info.version` alone is a Warning,
   [D28](../06-decisions/decision-log-phase-1.md), because Stainless built such specs), a dangling ref
-  is `OAS/ReferenceNotFound` (Error), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
+  is `OAS/ReferenceNotFound` (Error; a Warning when nothing generated reads the `$ref`,
+  [D240](../06-decisions/decision-log-phase-3-v2.md)), and `NoHTTPMethodFound` (Fatal) means no endpoints are configured. The SDK model raises it
   (model plan task 18), and a spec with no operations is not by itself Fatal here.
 - **Report constructs Stainless does not support** instead of guessing:
   - `additionalProperties: {}` raises `Unsupported/EmptyAdditionalProperties` (Warning; write `true` instead).

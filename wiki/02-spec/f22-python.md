@@ -31,8 +31,7 @@ open_in_later_phase:
 
 **Area: target · Phase 2 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the Python target writer: it turns the SDK model into a typed Python package built on
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the Python target writer: it turns the SDK model into a typed Python package built on
 **httpx** and **Pydantic**, with a synchronous and an asynchronous client
 ([P4](../01-principles/principles.md)). It is one of the three v1 SDK targets
 ([D3](../06-decisions/decision-log.md)).

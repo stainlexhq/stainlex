@@ -1,7 +1,7 @@
 ---
 title: The M8 common modules proof (v2)
 version: 2
-status: draft 2026-12-27, sign-off pending
+status: complete 2026-12-27
 milestone: M8
 ---
 
@@ -11,13 +11,19 @@ M8 of **stainlex**, the open-source SDK generator with the full functionality of
 and the docs site share: the model and config seams, the snippets, SDKJSON, the docs search entries, the conformance drivers and
 the seeds. This page shows what proves each row of its gate, and what does not.
 
-The gate is §8 of `m8-common-design-v2.md`. That page and the plan are on the planning branch `docs/p3-plans-v2` until it is
-merged.
+The gate is §8 of [the design](m8-common-design-v2.md).
 
-**The run:** CI [51999528652](https://github.com/stainlexhq/stainlex/actions/runs/51999528652) on `58b4bd33b`, Ubuntu, 2026-12-26.
-**It ended as cancelled, not green:** the next push stopped `E2E python-go` when 11 of its 16 spec files had passed and none had
-failed. Every job before it had passed. "Unit" below is its `Build and unit` jobs. A spec is named only when its log lists it as
-passed. The integration branch has moved on since, so **the final run has to repeat this** (§5).
+**The runs,** both on `2945bd9b0`, 2026-12-27:
+- **Linux:** CI [52128231028](https://github.com/stainlexhq/stainlex/actions/runs/52128231028), green in every job.
+  1,269 spec files passed. Every spec named on this page is in its logs as passed.
+- **Windows:** the same jobs on GitHub's Windows machines, [52128219445](https://github.com/stainlexhq/stainlex/actions/runs/52128219445).
+  Every job is green but `release-tarball`, where 13 of 14 tests passed. The other one builds every fixture twice, and its limit of 10
+  minutes for each build stopped it, two times. It had passed in the run before,
+  [52090351955](https://github.com/stainlexhq/stainlex/actions/runs/52090351955). The limit is 20 minutes now, and the Windows run
+  of the branch `release/0.4.0` repeats it before anything is published.
+
+"Unit" below is the `Build and unit` jobs. What came after `2945bd9b0` is that limit, two test helpers, the
+plans, and docs.
 
 ## 1. The gate
 
@@ -37,8 +43,8 @@ passed. The integration branch has moved on since, so **the final run has to rep
 | The guard bans the hosts | `check-no-hosted-stainless.spec.ts`, 10 tests. Generated SDKs are scanned in the e2e specs of M0, the README, Go's own tests, publishing, the CLI and the docs site: many fixtures, **not every one** | unit; `E2E rest`, `E2E go-checks` |
 | The MCP skeleton works offline | `mcp-skeleton.e2e.spec.ts`, 10 tests: "writes no mcp file without mcp_server, and changes only what names the server", "lists execute and search_docs to the shared v2 client". M9 has since filled the skeleton | `E2E rest` |
 | The CLI skeleton works offline | The skeleton's spec is gone. The real CLI took its place in `cli-conformance.e2e.spec.ts`: "the driver runs one await scenario through the built CLI, and go vet passes" | `E2E cli-conformance` |
-| `pnpm check` is green on Windows | **Only the final run can fill this.** Command: `pnpm check`, on the integration tip, on Windows | the controller |
-| `pnpm check` grows by less than 10 % | **Not met:** about 43 %. See §2 | §2 |
+| `pnpm check` is green on Windows | The Windows run has every step of `pnpm check` as a job. Each passed, but for the time limit above. `pnpm check` as one command was not run there | the Windows run |
+| `pnpm check` grows by less than 10 % | **Not met:** about 45 %. See §2 | §2 |
 
 ## 2. How long `pnpm check` takes (task 730)
 
@@ -47,29 +53,28 @@ each step over CI's jobs. Seeds, checkouts and installs are left out.
 
 - **Before:** run 51919157649, the pull request of `main` into `develop`, which is `develop` of today but for pull request 57
   (one constant).
-- **Now, complete:** run 51979520200 on `499c9c1e8`, the newest run of the integration branch that has finished.
-- **Now, newest:** run 51999528652, whose `E2E python-go` was cancelled near its end.
+- **Mid-phase:** run 51979520200 on `499c9c1e8`, the integration branch on 2026-12-26.
+- **Final:** the Linux run above.
 
-| Step | Before | Now, complete | Now, newest |
+| Step | Before | Mid-phase | Final |
 |---|---|---|---|
-| Harness, lint, types, build, toolchains | 4.1 min | 5.4 min | 5.0 min |
-| `pnpm test` (unit) | 27.1 min | 44.7 min | 52.6 min |
-| `pnpm test:e2e`: `rest` | 9.9 min | 24.2 min | 25.2 min |
-| `python-go` | 45.5 min | 40.0 min | cancelled after 53.5 min |
-| `conformance` | 5.3 min | 6.6 min | 8.5 min |
-| `release-tarball` | 8.3 min | 14.6 min | 11.3 min |
-| `go-checks` | 6.0 min | 10.0 min | 7.1 min |
-| `cli-conformance` | none | 7.1 min | 6.4 min |
-| `typescript-target` | 5.1 min | 6.3 min | 4.9 min |
-| **`pnpm check`** | **111 min** | **159 min (+43 %)** | - |
+| Harness, lint, types, build, toolchains | 4.1 min | 5.4 min | 5.1 min |
+| `pnpm test` (unit) | 27.1 min | 44.7 min | 48.4 min |
+| `pnpm test:e2e`: `rest` | 9.9 min | 24.2 min | 29.7 min |
+| `python-go` | 45.5 min | 40.0 min | 31.4 min |
+| `conformance` | 5.3 min | 6.6 min | 6.9 min |
+| `release-tarball` | 8.3 min | 14.6 min | 18.4 min |
+| `go-checks` | 6.0 min | 10.0 min | 9.2 min |
+| `cli-conformance` | none | 7.1 min | 7.3 min |
+| `typescript-target` | 5.1 min | 6.3 min | 4.3 min |
+| **`pnpm check`** | **111 min** | **159 min (+43 %)** | **161 min (+45 %)** |
 
-The same step differs by up to 41 % between the two runs of now, so read the numbers as rough. Unit time is the sum of three
+The same step differs a lot from run to run (`python-go`: 31 to more than 53 minutes), so read the numbers as rough. Unit time is the sum of three
 machines, each of which loads the shared code again, so one machine probably needs less.
 
-**`E2E python-go` is close to its limit of 60 minutes.** The cancelled job had run for 55 minutes, and the five files left took
-41 seconds in the complete run. A slower machine can pass the limit. `go-checks` already has 90 minutes, through `timeoutMinutes`.
+**`E2E python-go` has 90 minutes,** because one run of it came close to 60. `go-checks` has 90 as well, both through `timeoutMinutes`.
 
-**What grew most:**
+**What grew most** (measured mid-phase):
 - **Unit specs, +18 to +25 minutes** (926 files to 1,153, 10,182 tests to 12,951). The longest new ones are
   `mcp.acceptance.spec.ts` (267 s) and `offline-run.process.spec.ts` (104 s), both of the stainlex CLI.
 - **The `rest` shard, +14 to +15 minutes.** The generated MCP server's specs take 384 s, those of the docs site and the published
@@ -102,7 +107,6 @@ recorded ruling, task or commit, and one, `IMcpScenarioStep`, was removed on pur
 
 | What | Who closes it |
 |---|---|
-| Every row of §1 on the final tip, `E2E python-go` included | The controller: the last CI run before the merge |
-| `pnpm check` on Windows | The controller |
 | Whether anything leaves `pnpm check` (§2) | The maintainer |
-| The names of the phase | The maintainer, on [the names page](phase-3-names-to-confirm-v1.md) |
+
+The maintainer confirmed [the names of the phase](phase-3-names-to-confirm-v1.md) on 2026-12-27.

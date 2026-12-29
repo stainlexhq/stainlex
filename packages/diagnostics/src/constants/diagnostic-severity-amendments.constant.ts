@@ -13,4 +13,6 @@ import type { IDiagnosticSeverityAmendment } from '../interfaces/i-diagnostic-se
 export const diagnosticSeverityAmendments: readonly IDiagnosticSeverityAmendment[] = [
   // A missing `info.version` alone is a Warning; every other shape problem stays an Error.
   { code: 'OAS/NotValid', addedSeverity: DiagnosticSeverity.warning, source: 'D28' },
+  // A broken `$ref` that nothing generated reads is a Warning; one a method uses stays an Error.
+  { code: 'OAS/ReferenceNotFound', addedSeverity: DiagnosticSeverity.warning, source: 'D240' },
 ];

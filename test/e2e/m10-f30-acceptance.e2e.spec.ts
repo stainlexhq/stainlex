@@ -127,6 +127,8 @@ describe.each([GoSurface.v1, GoSurface.v2])(
         child.once('close', (exitCode) => {
           resolve({ exitCode, stdout, stderr });
         });
+        // A command that exits before reading its input is not a failure of this write.
+        child.stdin.on('error', () => undefined);
         child.stdin.end(input);
       });
     }

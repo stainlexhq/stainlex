@@ -739,6 +739,7 @@ var petsRetrieve = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handlePetsRetrieve,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[int64]{
 			Name:      "pet-id",
@@ -854,6 +855,7 @@ var petsFindByStatus = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handlePetsFindByStatus,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[string]{
 			Name:          "status",
@@ -890,6 +892,7 @@ var petsFindByTags = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handlePetsFindByTags,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[[]string]{
 			Name:      "tags",
@@ -1164,6 +1167,7 @@ var storeInventory = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleStoreInventory,
+	Metadata:        map[string]any{"onlyReads": true},
 }
 
 // handleStoreInventory runs petstore store inventory.
@@ -1287,6 +1291,7 @@ var storeOrdersRetrieve = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleStoreOrdersRetrieve,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[int64]{
 			Name:      "order-id",
@@ -1573,6 +1578,7 @@ var usersRetrieve = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleUsersRetrieve,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[string]{
 			Name:      "username",
@@ -1708,6 +1714,7 @@ var usersLogin = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleUsersLogin,
+	Metadata:        map[string]any{"onlyReads": true},
 	Flags: []cli.Flag{
 		&requestflag.Flag[string]{
 			Name:      "password",
@@ -1747,6 +1754,7 @@ var usersLogout = cli.Command{
 	Suggest:         true,
 	HideHelpCommand: true,
 	Action:          handleUsersLogout,
+	Metadata:        map[string]any{"onlyReads": true},
 }
 
 // handleUsersLogout runs petstore users logout.

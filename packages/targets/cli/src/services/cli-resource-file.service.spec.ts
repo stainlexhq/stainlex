@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   CliOutputFormat,
+  HttpMethod,
   type IMethodModel,
   type ISdkModel,
   ModelNamingService,
@@ -271,6 +272,26 @@ describe('CliResourceFileService (M10 task 806)', () => {
     expect(
       withBody({ paramsComposedModels: [{ ...address, isEmptyObject: false }] }, openModels),
     ).toContain(marker);
+  });
+
+  it('marks the commands that change nothing, which need not wait for piped data', () => {
+    const listMarks = (httpMethod: HttpMethod): string[] => {
+      const model = {
+        ...commandsModel,
+        resources: commandsModel.resources.map((resource) => ({
+          ...resource,
+          methods: resource.methods.map((method) => ({ ...method, httpMethod })),
+        })),
+      };
+      return readFile(model, 'order').match(/"onlyReads": true/gu) ?? [];
+    };
+    const commandCount = readFile(commandsModel, 'order').match(/^func handle/gmu)?.length;
+
+    expect(listMarks(HttpMethod.get)).toHaveLength(commandCount ?? 0);
+    expect(listMarks(HttpMethod.head)).toHaveLength(commandCount ?? 0);
+    for (const httpMethod of [HttpMethod.post, HttpMethod.put, HttpMethod.delete]) {
+      expect(listMarks(httpMethod), httpMethod).toEqual([]);
+    }
   });
 
   it('says which list flags take null', () => {

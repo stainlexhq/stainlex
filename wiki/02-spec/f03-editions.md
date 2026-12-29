@@ -12,8 +12,7 @@ stainless_keys: [edition, "targets.*.edition"]
 
 **Area: core · Phase 1 · Stainless parity: full · Generator pinning free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. An **edition** is a dated opt-in to a breaking change in generator defaults. This feature
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. An **edition** is a dated opt-in to a breaking change in generator defaults. This feature
 resolves the top-level edition and each target's edition, then exposes the resulting behaviour switches
 to every other stage. It also lets a project pin the exact generator version, so that a build is
 reproducible (P3).

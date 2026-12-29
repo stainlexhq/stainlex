@@ -36,8 +36,10 @@ import { createGcsClient, FakeGcsServer } from '@stainlex/monitor-runners/test-s
 import {
   GcsMonitorStateStore,
   GcsRunReportStore,
+  LazyAwsSdkS3ObjectClient,
   RoutingMonitorStateStore,
   RoutingRunReportStore,
+  S3RunReportStore,
 } from '@stainlex/monitor-runners';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,6 +117,9 @@ async function startCore(): Promise<ICoreHarness> {
       ),
       reportStore: new RoutingRunReportStore(
         new GcsRunReportStore(client),
+        new S3RunReportStore(
+          new LazyAwsSdkS3ObjectClient({ read: (): Record<string, string> => ({}) }),
+        ),
         new FileRunReportStore(),
       ),
     },

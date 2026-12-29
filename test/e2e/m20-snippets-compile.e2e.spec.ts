@@ -131,43 +131,45 @@ describe.each(docsFixtureNames)('the samples of %s', (name) => {
     },
   );
 
-  it('parse: curl with bash, PowerShell with PowerShell 7 where the machine has it', async ({
-    annotate,
-  }) => {
-    for (const key of httpSnippetKeys) {
-      expect(listGeneratedSamples(sdk, key).length, key).toBeGreaterThan(10);
-    }
-    const parsed = await verifyHttpSamples(project);
-    const missingTools = parsed.flatMap((problem) =>
-      problem.kind === 'toolMissing' ? [problem.tool] : [],
-    );
-    expect(parsed.filter(({ kind }) => kind !== 'toolMissing')).toEqual([]);
-    expect(missingTools.filter((tool) => tool !== 'pwsh' || isCi)).toEqual([]);
-    // A parser the machine lacks is said to be missing, by the script and by the build (ruling R73).
-    expect(
-      run.report.diagnostics.filter(
-        ({ code, message }) => code === 'Toolchain/NotFound' && message.includes('pwsh'),
-      ),
-    ).toHaveLength(missingTools.length);
-    if (missingTools.length > 0) {
-      await annotate('the PowerShell samples were not parsed: this machine has no pwsh');
-    }
-
-    // Control: each parser that ran does find a sample that does not parse.
-    const sdkJsonPath = join(project.sitePath, 'src/stainlex/sdk.json');
-    const text = readFileSync(sdkJsonPath, 'utf8');
-    const broken = JSON.parse(text) as IBreakableSdkJson;
-    for (const key of httpSnippetKeys) {
-      const [set] = Object.values(broken.snippets[key] ?? {});
-      if (set?.default !== undefined) {
-        set.default.content += " '";
+  it(
+    'parse: curl with bash, PowerShell with PowerShell 7 where the machine has it',
+    { timeout: compileTimeoutMs },
+    async ({ annotate }) => {
+      for (const key of httpSnippetKeys) {
+        expect(listGeneratedSamples(sdk, key).length, key).toBeGreaterThan(10);
       }
-    }
-    writeFileSync(sdkJsonPath, JSON.stringify(broken));
-    const found = await verifyHttpSamples(project);
-    writeFileSync(sdkJsonPath, text);
-    expect(found.filter(({ kind }) => kind === 'sampleInvalid')).toHaveLength(
-      httpSnippetKeys.length - missingTools.length,
-    );
-  });
+      const parsed = await verifyHttpSamples(project);
+      const missingTools = parsed.flatMap((problem) =>
+        problem.kind === 'toolMissing' ? [problem.tool] : [],
+      );
+      expect(parsed.filter(({ kind }) => kind !== 'toolMissing')).toEqual([]);
+      expect(missingTools.filter((tool) => tool !== 'pwsh' || isCi)).toEqual([]);
+      // A parser the machine lacks is said to be missing, by the script and by the build (ruling R73).
+      expect(
+        run.report.diagnostics.filter(
+          ({ code, message }) => code === 'Toolchain/NotFound' && message.includes('pwsh'),
+        ),
+      ).toHaveLength(missingTools.length);
+      if (missingTools.length > 0) {
+        await annotate('the PowerShell samples were not parsed: this machine has no pwsh');
+      }
+
+      // Control: each parser that ran does find a sample that does not parse.
+      const sdkJsonPath = join(project.sitePath, 'src/stainlex/sdk.json');
+      const text = readFileSync(sdkJsonPath, 'utf8');
+      const broken = JSON.parse(text) as IBreakableSdkJson;
+      for (const key of httpSnippetKeys) {
+        const [set] = Object.values(broken.snippets[key] ?? {});
+        if (set?.default !== undefined) {
+          set.default.content += " '";
+        }
+      }
+      writeFileSync(sdkJsonPath, JSON.stringify(broken));
+      const found = await verifyHttpSamples(project);
+      writeFileSync(sdkJsonPath, text);
+      expect(found.filter(({ kind }) => kind === 'sampleInvalid')).toHaveLength(
+        httpSnippetKeys.length - missingTools.length,
+      );
+    },
+  );
 });

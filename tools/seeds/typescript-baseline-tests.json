@@ -13,7 +13,7 @@
     "typescript"
   ],
   "deniedBuilds": ["@swc/core"],
-  "trustPolicyExclude": ["undici-types@6.21.0"],
+  "trustPolicyExclude": ["semver@6.3.1", "undici-types@6.21.0"],
   "supportedArchitectures": {
     "os": ["current", "linux"],
     "cpu": ["current", "x64"],

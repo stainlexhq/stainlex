@@ -56,9 +56,10 @@ describe('the back-merge workflow', () => {
     expect(backMergeStep?.run).toMatch(/if \[ "\$\{open_prs\}" -eq 0 \]; then[\s\S]*gh pr create/u);
   });
 
-  it('dispatches ci.yml on main so the PR head carries the required check', () => {
-    expect(backMergeStep?.run).toContain('gh workflow run ci.yml');
-    expect(backMergeStep?.run).toContain('--ref main');
+  it('dispatches ci.yml on main only for a PR it opens, since the push starts it on an open one', () => {
+    expect(backMergeStep?.run).toMatch(
+      /gh pr create[\s\S]*gh workflow run ci\.yml .*--ref main\n\s*fi\s*$/u,
+    );
   });
 
   it('gives the token to gh through the environment and splices nothing into the script', () => {

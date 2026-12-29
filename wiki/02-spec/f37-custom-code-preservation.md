@@ -22,8 +22,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 · Stainless parity: full · Unlimited custom code free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature defines **where generated code goes and how hand-written code survives
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature defines **where generated code goes and how hand-written code survives
 regeneration**. Generated output is committed to a `generated` branch that nobody edits; it is then
 carried onto the integrated branch, where SDK owners keep their customisations, by cherry-pick, then an
 AST-aware merge, then a conflict pull request for a human. Custom code is never lost

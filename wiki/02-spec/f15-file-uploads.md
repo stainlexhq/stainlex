@@ -19,8 +19,7 @@ open_in_later_phase:
 
 **Area: runtime · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature covers file uploads in `multipart/form-data` requests, raw binary request bodies
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature covers file uploads in `multipart/form-data` requests, raw binary request bodies
 such as `application/octet-stream`, and binary responses such as PDFs and audio. In each case the user
 passes or receives a file in their language's native form, and the SDK handles encoding, filenames and
 content types.

@@ -12,8 +12,7 @@ stainless_keys: ["resources.*.methods.*.event_types", "resources.*.methods.*.web
 
 **Area: runtime · Phase 1 · Stainless parity: full · Free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. A **webhook unwrap** is a generated method that takes an incoming webhook request's raw body
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. A **webhook unwrap** is a generated method that takes an incoming webhook request's raw body
 and headers. It verifies the signature using the Standard Webhooks HMAC scheme, then parses the payload
 into a typed event union. API consumers use it in their webhook handlers instead of hand-rolling
 signature checks.

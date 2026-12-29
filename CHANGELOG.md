@@ -1,5 +1,85 @@
 # Changelog
 
+## [0.4.3](https://github.com/stainlexhq/stainlex/compare/v0.4.2...v0.4.3) (2026-12-29)
+
+Installing stainlex no longer reports known vulnerabilities, and the CLI it writes for your API no longer hangs in agents and CI.
+
+### Bug Fixes
+
+* **your CLI, silent input:** a command no longer waits for ever when it is started with an input that nobody writes to, as coding agents and CI runners do. After one second, a command that only reads goes on without it. Any other command says that it is waiting, and how to run it without input ([61b4621](https://github.com/stainlexhq/stainlex/commit/61b46216718a4b6505ee796a7c046d76fded48f3))
+* **your CLI, allowed values:** a value that is not in your spec's list prints a warning, and is still sent ([051a526](https://github.com/stainlexhq/stainlex/commit/051a5269f474aa1ce6e276fe2b677b2e9f017a1d))
+* **lint:** `stainlex lint` and `stainlex build` warn about a broken `$ref` in a part of your spec that no method uses. ⚠️ A run with `--fail-on warning` can fail on one now ([734a3b7](https://github.com/stainlexhq/stainlex/commit/734a3b74e90962d1e9b5f7ee450669fe26c9b099))
+* **diff:** `stainlex diff` no longer calls a new resource breaking in TypeScript and Python ([4aa37ce](https://github.com/stainlexhq/stainlex/commit/4aa37ce9c27aeba6d0d3ff8fa1c99ddfa814fd8f))
+* **monitor:** `--dashboard s3://…` writes the dashboard to your bucket. It wrote a local folder ([3a2f30c](https://github.com/stainlexhq/stainlex/commit/3a2f30ca9175524fadd1b804eeb4777482c6bf2c))
+* **security:** `ws` and `semver` move to versions without known vulnerabilities. `npm audit` reported 45 findings, all from these two ([7b4b320](https://github.com/stainlexhq/stainlex/commit/7b4b3200de2a933d5a7a1fcdb1b8e6b5800c5436))
+
+To get the two CLI fixes, run `stainlex build` again.
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.4.3/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
+
+## [0.4.2](https://github.com/stainlexhq/stainlex/compare/v0.4.1...v0.4.2) (2026-12-28)
+
+### Bug Fixes
+
+* **Python SDK:** an API whose token or key is required gets its Python SDK. `stainlex init` sets credentials up this way, and the build then stopped with an error from pyright ([04aaab4](https://github.com/stainlexhq/stainlex/commit/04aaab490758f6f8351dff18412c6050898e2a2c))
+* **docs site:** `stainlex init --target docs` turns the docs site on. It left the `docs` key out of `stainlex.yml`, so `stainlex docs` then failed ([f2551ec](https://github.com/stainlexhq/stainlex/commit/f2551ece49a8df2cd3bfc60419c8da95a17338e2))
+
+## [0.4.1](https://github.com/stainlexhq/stainlex/compare/v0.4.0...v0.4.1) (2026-12-28)
+
+Security fixes from GitHub's code scanning. Nothing changes in how you use stainlex.
+
+### Bug Fixes
+
+* **security:** a very long, crafted spec, `go.mod` or config can no longer slow stainlex down through six of its text patterns ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+* **MCP server:** the code tool escapes a method's name in full before it looks for it in the code. After you upgrade, the next build changes one line of `src/code-tool.ts` in a generated MCP server ([1731856](https://github.com/stainlexhq/stainlex/commit/1731856d7544f643dcec9263e3b974e4da6af504))
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.4.1/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
+
+## [0.4.0](https://github.com/stainlexhq/stainlex/compare/v0.3.1...v0.4.0) (2026-12-28)
+
+From one OpenAPI spec, stainlex now writes an MCP server, a command-line tool and a docs site, beside your SDKs.
+
+### ⚠️ Coming from 0.3: one command
+
+Only `stainlex.yml` is found by itself now. In the folder of your `stainless.yml`, on a clean git checkout:
+
+```sh
+npx @stainlex/cli@0.4.0 init
+```
+
+It renames the files and prints how to undo it. Your SDKs stay the same, apart from `config_hash` in `.stats.yml`. Everything
+else that changes, CI included: [Upgrade to stainlex 0.4](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/upgrade-to-0.4.md).
+
+### ✨ New
+
+- 🤖 **An MCP server for your API,** so an AI assistant can look it up and call it. It runs with Node, as a Cloudflare Worker,
+  or from a Docker image. Set `mcp_server: true`, then `stainlex build`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/mcp-server.md)
+  - ⚠️ **Its `execute` tool, which runs code that the assistant writes, has not had its security review yet. We recommend that you turn it
+    off for now:** set `enable_code_tool: false`, or start the server with `--no-tools=code`.
+    [How](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/mcp-server.md#turn-off-the-code-tool)
+- ⌨️ **A CLI for your API:** `stainlex init --org Bookshop --target go --target cli`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/targets/cli.md)
+- 📚 **A docs site** with your SDKs and HTTP on every page, which you own: `stainlex docs`. [Guide](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/guides/docs-site/index.md)
+- 🧩 **Code samples in your spec,** for Mintlify, ReadMe, Redocly, Bump.sh and GitBook: set `openapi.code_samples`.
+- 🛠️ **stainlex as tools for a coding agent:** `stainlex mcp`. Read-only and offline unless you allow more. [Reference](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/commands/mcp.md)
+- 📦 **Imports from Stainless, Fern, Speakeasy and Mintlify:** `stainlex migrate` shows what would change, `stainlex init` does it.
+- 🔎 **`stainlex explain`** explains a diagnostic code or a config key.
+
+### 🚧 Known limits
+
+- SDKs are written in TypeScript, Python and Go only.
+- The MCP server needs the TypeScript SDK, and the CLI needs the Go SDK.
+- The MCP Worker was tried, deployed, with Claude Code and not yet with other assistants. It does not speak the older SSE transport.
+- The CLI's release steps were tested on local repositories, not on GitHub.
+- The docs site does not show the commands of the CLI yet.
+- A build replaces its output folder, `node_modules` in it too. Lock files stay.
+
+More examples and all limits: [What's new in stainlex 0.4](https://github.com/stainlexhq/stainlex/blob/v0.4.0/docs/cli/whats-new-0.4.md).
+
+### Bug Fixes
+
+* **build:** `--integrate` works when the Windows temp folder has a short name such as `RUNNER~1` ([4f7d58b](https://github.com/stainlexhq/stainlex/commit/4f7d58bc941c16dfe045a689639de25a67842f48))
+* **adopt:** finds a file when its folder is a link or a Windows short name ([662a789](https://github.com/stainlexhq/stainlex/commit/662a789aa38d741ee15131e297d318a62bb2fcca))
+
 ## [0.3.1](https://github.com/stainlexhq/stainlex/compare/v0.3.0...v0.3.1) (2026-12-26)
 
 

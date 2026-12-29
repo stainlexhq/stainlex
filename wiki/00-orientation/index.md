@@ -34,14 +34,14 @@ Stainlex is a local-first, open-source rebuild of the whole product:
 - custom-code preservation, releases and publishing, and preview builds;
 - a CLI and a self-hosted Studio.
 
-It accepts `stainless.yml` unchanged, and it adopts existing SDK repositories with their custom code
+It imports `stainless.yml` once, with `stainlex init`, and it adopts existing SDK repositories with their custom code
 intact.
 
 ---
 
 ## Where to go next
 
-- [The 49 features](../02-spec/index.md): the specification
+- [The 50 features](../02-spec/index.md): the specification
 - [The ten design principles](../01-principles/principles.md): the rules every feature obeys
 - [The Stainless reference](../03-stainless-reference/index.md): what Stainless actually did
 - [Migration](../04-migration/index.md): moving a Stainless customer across

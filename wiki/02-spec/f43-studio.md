@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: platform · Phase 3 · Stainless parity: full for the editor, preview, builds and branches**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the **Studio**: a web UI, run by the user on their own machine or server, for
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the **Studio**: a web UI, run by the user on their own machine or server, for
 editing the config and spec with live diagnostics, previewing the SDKs those edits produce, and running
 builds and config branches. It ships in v1 ([D4](../06-decisions/decision-log.md)). It is a front end
 only: every action calls the same pipeline as the CLI ([F42](f42-stainlex-cli.md)) and adds no behaviour

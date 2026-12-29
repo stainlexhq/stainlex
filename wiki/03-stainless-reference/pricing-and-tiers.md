@@ -15,8 +15,7 @@ retrieved: 2026-10-28
 
 # Pricing and tiers
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records which Stainless capabilities were free, which were
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records which Stainless capabilities were free, which were
 paid, and which were Enterprise-only. Every one of them is free in stainlex ([P10](../01-principles/principles.md)).
 
 **The pricing is now moot.** Stainless stopped new signups on 2026-05-18 ([overview](overview.md)).

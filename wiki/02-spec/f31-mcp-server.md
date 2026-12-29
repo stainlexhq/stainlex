@@ -1,7 +1,7 @@
 ---
 id: F31
 title: MCP server
-status: specified
+status: in-progress
 area: target
 phase: 3
 depends_on: [F6, F20, F21, F34, F38, F39, F45]
@@ -11,10 +11,9 @@ stainlex_keys: [targets.typescript.options.mcp_server.enable_all_resources]
 
 # F31 — MCP server
 
-**Area: target · Phase 5 · Stainless parity: full · Remote hosting free in stainlex (P10)**
+**Area: target · Phase 3 · Stainless parity: full · Remote hosting free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates a **Model Context Protocol server** that lets AI agents call the API
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates a **Model Context Protocol server** that lets AI agents call the API
 through the [TypeScript SDK](f21-typescript.md). It is an option of the TypeScript target, not a target
 of its own: setting `targets.typescript.options.mcp_server` adds `packages/mcp-server`, published to npm
 next to the SDK at the same version.
@@ -211,6 +210,10 @@ the server's own sources, so a rule of the server has one place.
   that code naming a method it may not call is refused before a program starts.
 - **Open: D195, the judging of requests.** No scenario claims it. It waits for the review by a person in task 749, and the
   scenario id `mcp-gate` is kept for it.
+
+---
+
+**2026-12-29 (status).** `in-progress`: the server ships in 0.4. Part of acceptance 1 and part of acceptance 2 stay open until the sandbox review by a person (tasks 749 and 779): `mcp-second-host` (no network but the API) is not written, and no one has reviewed the request-gate tests (D195). Acceptance 3, 4 and 5 pass. Proof: [M9 proof](../07-implementation/phase-3/m9-mcp-proof-v2.md).
 
 ---
 

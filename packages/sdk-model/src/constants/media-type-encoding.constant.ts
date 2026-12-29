@@ -27,8 +27,8 @@ const anyMediaType = '*/*';
  */
 const mediaTypeEssencePattern = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
 
-/** The `charset` parameter of a media type, with the semicolon before it. */
-const charsetParameterPattern = /\s*;\s*charset\s*=[^;]*/iu;
+/** What the `charset` parameter of a media type starts with, after its semicolon. */
+const charsetParameterPattern = /^\s*charset\s*=/iu;
 
 /** The NDJSON media type, whose request body is sent as raw bytes (`RequestEncoding.ndjson`, F15). */
 const ndjsonMediaType = 'application/x-ndjson';
@@ -189,7 +189,13 @@ export const toAcceptMediaType = (mediaType: string): string => {
   if (!mediaTypeEssencePattern.test(essence)) {
     return anyMediaType;
   }
-  return isJsonMediaType(essence) ? mediaType.replace(charsetParameterPattern, '') : mediaType;
+  const parts = mediaType.split(';');
+  const charsetIndex = parts.findIndex((part) => charsetParameterPattern.test(part));
+  if (!isJsonMediaType(essence) || charsetIndex === -1) {
+    return mediaType;
+  }
+  const beforeCharset = parts.slice(0, charsetIndex).join(';').trimEnd();
+  return [beforeCharset, ...parts.slice(charsetIndex + 1)].join(';');
 };
 
 /**

@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: platform · Phase 3 (D155) · Stainless parity: none (Stainless had no Postman output; stainlex's own feature)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature writes a **Postman collection** of the API from the same spec and config that build the SDKs,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature writes a **Postman collection** of the API from the same spec and config that build the SDKs,
 and can **push** it to an existing collection in the user's own Postman workspace. It is a command of its own,
 `stainlex postman`; `build` is unchanged.
 
@@ -70,7 +69,7 @@ The converter spike and the pinned lock (task 1400, 2026-12-17) are on the
 | `stainlex postman generate [--out <dir>] [--dry-run]` | Writes the collection and its environment files under `--out` (default `postman/`). Offline. `--dry-run` lists the files and writes none |
 | `stainlex postman push [--out <dir>] [--collection <uid>] [--create --workspace <id>] [--api-key-env <NAME>] [--api-url <url>] [--prune] [--dry-run]` | Uploads **the file `generate` wrote** (`<out>/<slug>.postman_collection.json`) into an existing collection in the user's workspace through the Postman API, keeping what the team edited by hand (PC-12); with `--create`, creates the collection when it is missing. `--dry-run` reads the remote collection, prints what would change and sends nothing |
 
-- **No `stainless.yml` key.** Stainlex reads `stainless.yml` unchanged and Stainless has no Postman key
+- **No `stainless.yml` key.** Stainlex keeps the keys of `stainless.yml` in `stainlex.yml` and Stainless has no Postman key
   ([P1](../01-principles/principles.md)), so everything is a flag or an environment variable.
 - **Push (D158).** Opt-in, run only when the user types `postman push`:
   - **Source (D160).** The one `*.postman_collection.json` under `--out`, validated against the collection v2.1

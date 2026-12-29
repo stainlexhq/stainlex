@@ -12,8 +12,7 @@ retrieved: 2026-10-28
 
 # Config reference — `readme`, `settings` and `openapi`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page is a sub-page of the [config reference](config-reference.md)
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page is a sub-page of the [config reference](config-reference.md)
 and covers three sections of the config: README examples, SDK-wide settings, and OpenAPI transforms and code
 samples.
 

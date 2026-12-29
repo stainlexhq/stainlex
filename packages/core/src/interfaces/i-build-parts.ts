@@ -1,4 +1,5 @@
 import type { IDiagnosticsModule } from '@stainlex/diagnostics';
+import type { ReferenceResolverService } from '@stainlex/openapi';
 import type { SdkModelBuilderService } from '@stainlex/sdk-model';
 
 import type { BuildInputService } from '../services/build-input.service.js';
@@ -20,6 +21,8 @@ export interface IBuildParts {
   integrationService: IntegrationService;
   /** Builds the SDK model. */
   sdkModelBuilderService: SdkModelBuilderService;
+  /** Reports the broken references nothing generated reads (F1, D240). */
+  referenceResolverService: ReferenceResolverService;
   /** Writes and checks each target. */
   targetBuildService: TargetBuildService;
   /** Builds the path scope of a run and rewrites a thrown failure's paths. */

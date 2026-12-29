@@ -1,4 +1,9 @@
-import { DomainException, PipelineStoppedException } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DomainException,
+  PipelineStoppedException,
+} from '@stainlex/diagnostics';
+import type { ISdkModel, ISdkModelSource } from '@stainlex/sdk-model';
 
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
 import { BuildStage } from '../enums/build-stage.enum.js';
@@ -292,7 +297,7 @@ export class BuildService {
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
     const sources = buildSourceService.selectTargets(loadedSources, request.selectedTargets);
-    const model = this.parts.sdkModelBuilderService.build(sources.modelSource, collector);
+    const model = this.buildSdkModel(sources.modelSource, collector);
     const { blockedTargets, targetModels, skippedMembers } =
       targetBuildService.reportUnwritableShapes(
         model,
@@ -326,6 +331,18 @@ export class BuildService {
       isOffline: request.isOffline ?? false,
     };
     return this.writeTargets(request, run, targetInputs);
+  }
+
+  /**
+   * Builds the SDK model, then reports the broken references of the spec that the model did not
+   * read (F1, D240), also when the build of the model stops.
+   */
+  private buildSdkModel(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
+    try {
+      return this.parts.sdkModelBuilderService.build(source, collector);
+    } finally {
+      this.parts.referenceResolverService.reportUnusedBrokenReferences(source.spec, collector);
+    }
   }
 
   /**

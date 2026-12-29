@@ -11,8 +11,7 @@ sources:
 
 # Key mapping — every Stainless key and extension
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. This page is the hub of the migration key map. It explains how keys
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page is the hub of the migration key map. It explains how keys
 are classified and which diagnostics stainlex raises, and it links to four sub-pages that between them
 list **every documented `stainless.yml` key at every nesting level and every `x-stainless-*` OpenAPI
 extension**, each with its owning stainlex feature and build phase.
