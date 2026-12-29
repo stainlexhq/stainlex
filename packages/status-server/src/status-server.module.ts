@@ -2,8 +2,8 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
 import { createComponentRoutes } from './component-screens.module.js';
-import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
+import type { Route } from './interfaces/i-route.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -19,6 +19,7 @@ import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberMatchService } from './services/member-match.service.js';
 import { MemberService } from './services/member.service.js';
+import { PageBrandService } from './services/page-brand.service.js';
 import { ProviderSignInService } from './services/provider-sign-in.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
@@ -32,6 +33,8 @@ import { SignInScreenService } from './services/sign-in-screen.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
+import { TeamImageService } from './services/team-image.service.js';
+import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInProviders } from './sign-in-providers.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
@@ -45,23 +48,35 @@ function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions
   ];
 }
 
-/** @returns what the screens of the components work with. */
-function createComponentTools(
+/** @returns the screens of somebody who is signed in. */
+function createScreenRoutes(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl }: IAdminHandlerOptions,
+  { store, publicUrl, publishTarget, reportFailure }: IAdminHandlerOptions,
   shell: AdminShellService,
-): IComponentScreenTools {
+): readonly Route[] {
   const content = statusModule.createContentServices(store);
   const pages = new AdminPageService(store.reader, shell, publicUrl);
-  return {
+  const formTools = {
     pages,
-    views: new ComponentViewService(pages, content),
-    content,
     forms: new AdminFormService(),
     changeForms: new ChangeFormService(random),
     setbacks: new ChangeSetbackService(store.reader),
-    clock,
   };
+  return [
+    ...createComponentRoutes({
+      ...formTools,
+      views: new ComponentViewService(pages, content),
+      content,
+      clock,
+    }),
+    ...createSettingsRoutes({
+      ...formTools,
+      settings: content.pageSettings,
+      previews: statusModule.createPagePreview(store),
+      images: new TeamImageService(publishTarget),
+      reportFailure,
+    }),
+  ];
 }
 
 /**
@@ -97,7 +112,6 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         new MemberMatchService(store, createMembers(store), clock, random),
         sessions,
       ),
-      reader: store.reader,
       shell,
       reportFailure,
     });
@@ -105,8 +119,9 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
-      const shell = new AdminShellService(assets, new AdminFormService());
-      const { store, adminUrl } = options;
+      const { store, adminUrl, publishTarget } = options;
+      const brands = new PageBrandService(store.reader);
+      const shell = new AdminShellService(assets, new AdminFormService(), brands);
       const sessions = new SessionService(store, secretSource, clock);
       const guard = new AccessGuardService(
         sessions,
@@ -117,10 +132,10 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const signInRoutes = new SignInRoutesService(createSignInLinkService(store), sessions, shell);
       const signInScreen = createSignInScreen(options, sessions, shell);
       const table = new RouteTableService([
-        ...assets.buildRoutes(),
+        ...assets.buildRoutes(new TeamImageService(publishTarget), brands),
         ...signInRoutes.buildRoutes(),
         ...signInScreen.buildRoutes(),
-        ...createComponentRoutes(createComponentTools(parts, options, shell)),
+        ...createScreenRoutes(parts, options, shell),
       ]);
       return new RequestHandlerService(table, guard, shell, options);
     },

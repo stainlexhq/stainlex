@@ -21,6 +21,14 @@ export interface IRouteGuard {
   assertHasOwner(route: Route | undefined): Promise<void>;
 
   /**
+   * Refuses somebody who is not signed in, before the body of a form with files is read.
+   *
+   * @param request - the request, its body still on the way.
+   * @returns nothing; rejects with `RequestRefusedException` to refuse. {@link identifyCaller} still checks everything.
+   */
+  assertSignedIn(request: Request): Promise<void>;
+
+  /**
    * Checks one request.
    *
    * @param request - the request. Its body is whole and within the limit; read it from a `clone()`, because the route

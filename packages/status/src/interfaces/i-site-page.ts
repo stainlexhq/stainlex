@@ -23,7 +23,9 @@ export interface ISitePage {
   accentColour: string | null;
   /** The key of the logo's file in the store, such as `assets/<hash>.png`; `null` without a logo. */
   logoKey: string | null;
-  /** The key of the favicon's file; `null` for ours. */
+  /** The key of the logo for a dark page; `null` when the logo is good on both. */
+  darkLogoKey: string | null;
+  /** The key of the favicon's file; `null` for the first letter of the name. */
   faviconKey: string | null;
   /** Whether search engines are asked to stay away. */
   isHiddenFromSearch: boolean;

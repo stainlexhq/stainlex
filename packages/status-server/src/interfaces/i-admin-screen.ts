@@ -1,3 +1,5 @@
+import type { PageBrand } from '@stainlex/status';
+
 import type { SafeHtml } from '../services/safe-html.function.js';
 import type { ISignedInMember } from './i-signed-in-member.js';
 
@@ -13,8 +15,8 @@ export interface IAdminBackLink {
 export interface IAdminScreen {
   /** The heading, also in the browser's tab. */
   title: string;
-  /** The name of the status page. */
-  pageName: string;
+  /** The name, the logos and the theme of the status page. */
+  brand: PageBrand;
   /** Where readers go; `null` when `status.yml` does not say. */
   publicUrl: string | null;
   /** The path of the menu's line to mark as the current one. */

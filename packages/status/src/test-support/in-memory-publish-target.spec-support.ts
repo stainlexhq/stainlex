@@ -95,6 +95,14 @@ export class InMemoryPublishTarget implements IPublishTarget {
   }
 
   /** @inheritdoc */
+  readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    return this.answer({ operation: 'read', key }, () => {
+      const file = this.files.get(key);
+      return file === undefined ? null : Uint8Array.from(file.bytes);
+    });
+  }
+
+  /** @inheritdoc */
   write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     return this.answer({ operation: 'write', key }, (fault) => {
       if (!this.isWriteAllowed(key, options, fault)) {

@@ -21,6 +21,15 @@ export interface IGcsObjectClient {
   read(bucket: string, name: string): Promise<IGcsObjectRead>;
 
   /**
+   * Reads one object that is no text (F50, task 1753).
+   *
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @returns the bytes; `null` when the object is missing; rejects when it cannot be read.
+   */
+  readBytes(bucket: string, name: string): Promise<Uint8Array<ArrayBuffer> | null>;
+
+  /**
    * Writes one object, only while its generation is the one given.
    *
    * @param object - the object, with the generation it must still have.

@@ -45,6 +45,7 @@ const settings = {
   theme: 'auto',
   accentColour: '#0c7552',
   logoKey: 'assets/logo1.png',
+  darkLogoKey: 'assets/logo2.png',
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
   reminderHours: `${privateTextMark}ReminderHours`,

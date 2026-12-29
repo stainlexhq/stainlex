@@ -33,7 +33,9 @@ describe('PageAssetService (F50, task 1733)', () => {
 
     expect(own.iconKey).toBe('assets/0e.png');
     expect(own.files.some(({ key }) => key.endsWith('.svg'))).toBe(false);
-    expect(await readStyle('#3b2fb8')).toContain(':root { --status-accent: #3b2fb8;');
+    expect(await readStyle('#3b2fb8')).toMatch(
+      /:root \{ --status-accent: light-dark\(#3b2fb8, #[\da-f]{6}\); --status-focus: /,
+    );
     expect(await readStyle('red; } body { display: none')).toBe(await readStyle(null));
   });
 });

@@ -13,7 +13,8 @@ function toEntry(tag: string, value: string): [string, string] {
 function readFields(markup: string): URLSearchParams {
   const inputs = [...markup.matchAll(/<input[^>]*>/g)]
     .map(([tag]) => tag)
-    .filter((tag) => !tag.includes('type="checkbox"') || / checked[ >]/.test(tag))
+    .filter((tag) => !/ type="(?:file|color)"/.test(tag))
+    .filter((tag) => !/ type="(?:checkbox|radio)"/.test(tag) || / checked[ >]/.test(tag))
     .map((tag) => toEntry(tag, readAttribute(tag, 'value') ?? 'on'));
   const lists = [...markup.matchAll(/<select[^>]*>.*?<\/select>/gs)].map(([list]) => {
     const chosen = / value="([^"]*)" selected>/.exec(list) ?? /<option value="([^"]*)"/.exec(list);

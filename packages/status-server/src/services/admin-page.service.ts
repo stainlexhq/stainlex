@@ -1,8 +1,9 @@
-import type { IStatusReader } from '@stainlex/status';
+import { type IStatusReader, readPageFields } from '@stainlex/status';
 
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IAdminPage } from '../interfaces/i-admin-page.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
+import type { IPageSettingsRow } from '../interfaces/i-page-settings-row.js';
 import type { AdminShellService } from './admin-shell.service.js';
 
 /** What every screen of the admin begins and ends with (F50, design appendix §D): the status page, and the answer. */
@@ -25,14 +26,17 @@ export class AdminPageService {
    * @throws {RequestRefusedException} 404 before the set-up has made one.
    */
   async requirePage(): Promise<IAdminPage> {
-    const [page] = await this.reader.readAll<IAdminPage>({
-      sql: 'SELECT id, name, timeZone, revision FROM page LIMIT 1',
+    const [page] = await this.reader.readAll<
+      IPageSettingsRow & Pick<IAdminPage, 'id' | 'revision'>
+    >({
+      sql: 'SELECT id, name, timeZone, revision, settingsJson FROM page LIMIT 1',
       values: [],
     });
     if (page === undefined) {
       throw new RequestRefusedException(404);
     }
-    return page;
+    const { id, revision, timeZone } = page;
+    return { id, revision, timeZone, brand: readPageFields(page) };
   }
 
   /**
@@ -46,11 +50,11 @@ export class AdminPageService {
    */
   toResponse(
     page: IAdminPage,
-    screen: Omit<IAdminScreen, 'pageName' | 'publicUrl'>,
+    screen: Omit<IAdminScreen, 'brand' | 'publicUrl'>,
     status = 200,
   ): Response {
     const { publicUrl } = this;
-    const markup = this.shell.renderScreen({ ...screen, pageName: page.name, publicUrl });
+    const markup = this.shell.renderScreen({ ...screen, brand: page.brand, publicUrl });
     return new Response(markup.toString(), {
       status,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },

@@ -1,4 +1,5 @@
 import { enableDragging } from './row-dragging.js';
+import { helpSettingsFields } from './settings-fields.js';
 
 /**
  * The admin's script (F50, look guide §2). Every form works without it: it only shows sooner what a press will do, and lets
@@ -46,4 +47,5 @@ document.addEventListener('input', ({ target }) => {
   }
 });
 document.querySelectorAll<HTMLFormElement>('form[data-order]').forEach(enableDragging);
+helpSettingsFields();
 document.querySelector('.drag-hint')?.toggleAttribute('hidden', false);

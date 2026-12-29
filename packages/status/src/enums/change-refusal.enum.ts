@@ -10,6 +10,8 @@ export enum ChangeRefusal {
   orderOutdated = 'orderOutdated',
   /** The name is longer than Statuspage's limit. */
   nameTooLong = 'nameTooLong',
+  /** The time zone is not one this server knows. */
+  timeZoneUnknown = 'timeZoneUnknown',
   /** An update readers will see has no text. */
   messageMissing = 'messageMissing',
   /** An update is longer than Statuspage's limit. */

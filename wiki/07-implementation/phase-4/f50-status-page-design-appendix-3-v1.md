@@ -55,7 +55,7 @@ publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainle
                   committed only if its own entity tag has not changed
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
-                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
+                          accentColour, logoKey, darkLogoKey, faviconKey, isHiddenFromSearch },
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

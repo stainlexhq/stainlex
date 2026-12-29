@@ -1,19 +1,20 @@
 import { monitorThemeFonts } from '@stainlex/monitor';
-import { brandIcon, statusBaseStyle } from '@stainlex/status';
+import { renderLetterIcon, statusBaseStyle } from '@stainlex/status';
 
 import { adminScriptText } from '../constants/admin-script-text.constant.js';
 import { adminStyle } from '../constants/admin-style.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
-import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IAdminAsset } from '../interfaces/i-admin-asset.js';
 import type { IOpenRoute } from '../interfaces/i-route.js';
+import type { PageBrandService } from './page-brand.service.js';
+import type { TeamImageService } from './team-image.service.js';
 
 /** An asset's address holds its hash, so it never changes. */
 const assetCacheControl = 'public, max-age=31536000, immutable';
 
-/** `/favicon.ico` stays the same address when the icon changes. */
-const faviconCacheControl = 'public, max-age=86400';
+/** `/favicon.ico` stays the same address when the name of the page changes. */
+const faviconCacheControl = 'public, max-age=300';
 
 /** @returns an asset at the address of its own hash. */
 async function createAsset(
@@ -28,14 +29,14 @@ async function createAsset(
 }
 
 /**
- * The admin's own style, script, typefaces and icon (F50, design appendix §D): made from constants when the server starts and
- * served from memory. No address of a request ever becomes a path on the disk.
+ * The admin's own style, script and typefaces (F50, design appendix §D): made from constants when the server starts and
+ * served from memory. No address of a request ever becomes a path on the disk. The team's images are served beside them, out
+ * of the public store.
  */
 export class AdminAssetService {
   private constructor(
     private readonly style: IAdminAsset,
     private readonly script: IAdminAsset,
-    private readonly icon: IAdminAsset,
     private readonly fonts: readonly IAdminAsset[],
   ) {}
 
@@ -47,11 +48,6 @@ export class AdminAssetService {
   /** The address of the script. */
   get scriptPath(): string {
     return this.script.path;
-  }
-
-  /** The address of the icon. */
-  get iconPath(): string {
-    return this.icon.path;
   }
 
   /**
@@ -83,7 +79,6 @@ export class AdminAssetService {
         'text/css; charset=utf-8',
       ),
       await createAsset(encoder.encode(adminScriptText), 'js', 'text/javascript; charset=utf-8'),
-      await createAsset(encoder.encode(brandIcon.toString()), 'svg', 'image/svg+xml'),
       fonts,
     );
   }
@@ -91,40 +86,48 @@ export class AdminAssetService {
   /**
    * The routes that serve the files.
    *
+   * @param images - the team's images.
+   * @param brands - knows the team's name.
    * @returns the lines for the route table.
    */
-  buildRoutes(): readonly IOpenRoute[] {
+  buildRoutes(images: TeamImageService, brands: PageBrandService): readonly IOpenRoute[] {
     const access = { role: 'none', limit: RouteLimit.open, scope: RouteScope.none } as const;
     return [
       {
         method: 'GET',
         path: '/assets/<hash>.<ext>',
         ...access,
-        handle: (request) => this.serveAsset(new URL(request.url).pathname),
+        handle: (request) => this.serveAsset(new URL(request.url).pathname, images),
       },
       {
         method: 'GET',
         path: '/favicon.ico',
         ...access,
-        handle: () => this.toResponse(this.icon, faviconCacheControl),
+        handle: () => this.serveIcon(images, brands),
       },
     ];
   }
 
-  /** @returns the file at the address, which must be one of ours to the letter. */
-  private serveAsset(path: string): Response {
-    const asset = [this.style, this.script, this.icon, ...this.fonts].find(
-      (file) => file.path === path,
-    );
-    if (asset === undefined) {
-      throw new RequestRefusedException(404);
-    }
-    return this.toResponse(asset, assetCacheControl);
+  /** @returns the file at the address, which must be one of ours to the letter, or an image of the team. */
+  private serveAsset(path: string, images: TeamImageService): Response | Promise<Response> {
+    const asset = [this.style, this.script, ...this.fonts].find((file) => file.path === path);
+    return asset === undefined
+      ? images.serve(path.slice(1))
+      : new Response(asset.body, {
+          headers: { 'Content-Type': asset.mediaType, 'Cache-Control': assetCacheControl },
+        });
   }
 
-  private toResponse(asset: IAdminAsset, cacheControl: string): Response {
-    return new Response(asset.body, {
-      headers: { 'Content-Type': asset.mediaType, 'Cache-Control': cacheControl },
-    });
+  /** @returns the team's own icon, or the first letter of its name. */
+  private async serveIcon(images: TeamImageService, brands: PageBrandService): Promise<Response> {
+    const { faviconKey, name } = await brands.readBrand();
+    const response =
+      faviconKey === null
+        ? new Response(renderLetterIcon(name).toString(), {
+            headers: { 'Content-Type': 'image/svg+xml' },
+          })
+        : await images.serve(faviconKey);
+    response.headers.set('Cache-Control', faviconCacheControl);
+    return response;
   }
 }

@@ -1,4 +1,4 @@
-import type { IStatusSignInConfig, IStatusStore } from '@stainlex/status';
+import type { IPublishTarget, IStatusSignInConfig, IStatusStore } from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
 
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
@@ -7,6 +7,8 @@ import type { IRequestHandlerOptions } from './i-request-handler-options.js';
 export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   /** The store of the open status database, which has the schema of this release. */
   store: IStatusStore;
+  /** The store the page is published to, which also holds the team's logos and icon. */
+  publishTarget: IPublishTarget;
   /** `adminUrl` of `status.yml`: the only address whose pages may change anything. */
   adminUrl: string;
   /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */

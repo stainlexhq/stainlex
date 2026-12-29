@@ -13,7 +13,6 @@ import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignInProvider } from '../interfaces/i-sign-in-provider.js';
 import type { ISignInScreenParts } from '../interfaces/i-sign-in-screen-parts.js';
 import { renderIcon } from './admin-icon.function.js';
-import { readPage } from './read-page.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const open: Pick<IOpenRoute, 'role' | 'limit' | 'scope'> = {
@@ -169,8 +168,7 @@ ${form}
     content: SafeHtml,
     options: IDoorOptions = {},
   ): Promise<Response> {
-    const page = await readPage(this.parts.reader);
-    const door = this.parts.shell.renderDoor(title, content, { ...options, pageName: page?.name });
+    const door = await this.parts.shell.renderDoor(title, content, options);
     return new Response(door.toString(), {
       status,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },

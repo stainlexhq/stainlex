@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AdminAccess } from '../test-support/admin-access.spec-support.js';
 import { AdminAssetService } from './admin-asset.service.js';
+import { PageBrandService } from './page-brand.service.js';
+import { TeamImageService } from './team-image.service.js';
 
 const origin = 'https://admin.example.com';
 
@@ -34,7 +36,7 @@ describe('AdminAssetService (F50, task 1745)', () => {
       ([, path]) => path,
     );
     expect(fontPaths).toHaveLength(2);
-    for (const path of [...fontPaths, assets.scriptPath, assets.iconPath, '/favicon.ico']) {
+    for (const path of [...fontPaths, assets.scriptPath, '/favicon.ico']) {
       expect((await get(path ?? '')).status).toBe(200);
     }
 
@@ -54,7 +56,10 @@ describe('AdminAssetService (F50, task 1745)', () => {
 
   it('writes no address of another host into the style', async () => {
     const assets = await AdminAssetService.create();
-    const [route] = assets.buildRoutes();
+    const [route] = assets.buildRoutes(
+      new TeamImageService(access.publishTarget),
+      new PageBrandService(access.server.store.reader),
+    );
     const response = await route?.handle(new Request(`${origin}${assets.stylePath}`), {
       clientAddress: '10.0.0.2',
       parameters: new Map(),

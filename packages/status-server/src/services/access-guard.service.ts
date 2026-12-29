@@ -42,6 +42,13 @@ export class AccessGuardService implements IRouteGuard {
   }
 
   /** @inheritdoc */
+  async assertSignedIn(request: Request): Promise<void> {
+    if ((await this.sessions.readSession(request)) === null) {
+      throw new RequestRefusedException(401);
+    }
+  }
+
+  /** @inheritdoc */
   async identifyCaller(
     request: Request,
     route: Route,

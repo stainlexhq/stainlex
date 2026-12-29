@@ -10,6 +10,8 @@
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
 .admin-bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
+.admin-bar .status-brand { flex: 1; flex-wrap: wrap; min-width: 0; padding-block: var(--status-space-2); }
+.admin-bar .status-name { flex: 1 1 6rem; }
 .admin-main { min-width: 0; padding: var(--status-space-6) var(--status-space-4) var(--status-space-16); }
 .admin-nav { position: fixed; inset: 3.5rem 0 auto; width: auto; max-height: calc(100vh - 3.5rem); margin: 0; padding: var(--status-space-2); border: 0; border-bottom: 1px solid var(--status-line-strong); background: var(--status-panel); color: var(--status-text); overflow: auto; }
 .admin-nav :is(a, button) { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 var(--status-space-3); border-radius: var(--status-radius); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease), background-color var(--status-ease); }
@@ -104,6 +106,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.segments:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -151,6 +154,30 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
+/* Look and settings: files, the accent colour and links */
+.input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }
+.input[type='file']::file-selector-button { min-height: calc(var(--status-control) - 0.625rem); margin: 0 var(--status-space-3) 0 0; padding: 0 var(--status-space-3); border: 1px solid var(--status-line-strong); border-radius: 4px; background: transparent; color: var(--status-text); font: 500 var(--status-size-small) / 1 var(--status-font); cursor: pointer; }
+.chosen-image { display: flex; flex-wrap: wrap; align-items: center; gap: var(--status-space-2) var(--status-space-4); margin-top: var(--status-space-3); }
+.chosen-image .brand-sample { min-height: 2.75rem; padding: var(--status-space-2) var(--status-space-3); }
+.chosen-image img { display: block; width: auto; height: 1.75rem; max-width: 10rem; object-fit: contain; }
+.colour-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.input[type='color'] { width: var(--status-control); margin: calc(1.6em + var(--status-space-2)) 0 0 var(--status-space-2); padding: 0.25rem; font-size: var(--status-size-small); cursor: pointer; }
+.input[type='color'][hidden] { display: none; }
+.link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--status-space-2); }
+.link-row + .link-row { margin-top: var(--status-space-2); }
+.link-row:has(.sub-label) + .link-row { margin-top: 0; }
+
+/* The preview: the page in a frame, and the logo on both grounds */
+[data-theme='dark'] { color-scheme: dark; }
+.page-frame { display: block; width: 100%; height: 34rem; border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.brand-samples { display: grid; gap: var(--status-space-4); margin-top: var(--status-space-5); }
+figure { min-width: 0; margin: 0; }
+.brand-sample { display: flex; align-items: center; min-height: 3.5rem; padding: var(--status-space-2) var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-surface); color: var(--status-text); }
+.tab-sample { display: flex; align-items: center; gap: var(--status-space-2); width: fit-content; max-width: min(100%, 15rem); padding: var(--status-space-2) var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius) var(--status-radius) 0 0; background: var(--status-inset); font-size: var(--status-size-label); line-height: 1.25rem; }
+.tab-sample span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-facts > div { grid-template-columns: 8rem minmax(0, 1fr); }
+.settings-facts dd { overflow-wrap: anywhere; }
+
 /* The script shows this line, and only a mouse can do what it says. */
 @media (pointer: coarse) {
   .drag-hint { display: none; }
@@ -159,6 +186,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
+  .form-send > .actions > .button { flex: 1; }
   .form-section, .form-send, .rows > li, .details > div { padding-inline: var(--status-space-4); }
 }
 @media (min-width: 40rem) {
@@ -188,6 +216,10 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .admin .input { font-size: 0.9375rem; }
   .form-send { grid-template-columns: 1fr auto; align-items: center; gap: var(--status-space-6); }
   .form-send > .message { grid-column: 1 / -1; }
+  /* Three buttons leave no room for the sentence beside them. */
+  .form-send:has(.actions > :nth-child(3)) { grid-template-columns: 1fr; }
+  /* The panel stands beside the form, so the button that leads to it need not scroll past the message. */
+  .settings-preview { scroll-margin-top: 12rem; }
 }
 
 /* Sign in */

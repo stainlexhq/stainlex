@@ -1,3 +1,4 @@
+import { type PageBrand, PageTheme } from '@stainlex/status';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -18,7 +19,13 @@ const origin = 'https://admin.example.com';
 const nobody: IRouteCaller = { member: null, apiKey: null };
 const ada = { id: 'ada', name: 'Ada', formToken: 'token', hasRecentSignIn: true };
 const assets = await AdminAssetService.create();
-const shell = new AdminShellService(assets, new AdminFormService());
+const shell = new AdminShellService(assets, new AdminFormService(), {
+  readBrand: (): Promise<PageBrand> =>
+    Promise.resolve({
+      ...{ name: 'Larkmoor', theme: PageTheme.dark },
+      ...{ logoKey: null, darkLogoKey: null, faviconKey: null },
+    }),
+});
 const quickLimits: IRequestLimits = {
   maxBodyBytes: 256 * 1024,
   bodyTimeoutMs: 20,
@@ -55,6 +62,7 @@ const writeCall: IApiRoute = {
 function createGuard(caller: IRouteCaller): IRouteGuard {
   return {
     assertHasOwner: () => Promise.resolve(),
+    assertSignedIn: () => Promise.resolve(),
     identifyCaller: () => Promise.resolve(caller),
   };
 }
@@ -153,8 +161,8 @@ describe('RequestHandlerService (F50, task 1745)', () => {
   });
 
   it('sends a policy that allows no inline script', async () => {
-    const response = await createHandler([...assets.buildRoutes()]).handle(
-      new Request(`${origin}${assets.stylePath}`),
+    const response = await createHandler([ownerScreen]).handle(
+      new Request(`${origin}${ownerScreen.path}`),
       '10.0.0.2',
     );
     const policy = response.headers.get('Content-Security-Policy')?.split('; ');
@@ -254,7 +262,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
 
   it('sends what a refusal needs, such as Retry-After', async () => {
     const guard: IRouteGuard = {
-      assertHasOwner: () => Promise.resolve(),
+      ...createGuard(nobody),
       identifyCaller: () =>
         Promise.reject(new RequestRefusedException(429, new Map([['Retry-After', '30']]))),
     };

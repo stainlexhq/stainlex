@@ -7,6 +7,7 @@ import { AnswerTimedOutException } from '../exceptions/answer-timed-out.exceptio
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiKeyCaller } from '../interfaces/i-api-key-caller.js';
 import type { IRequestHandlerOptions } from '../interfaces/i-request-handler-options.js';
+import type { IRequestLimits } from '../interfaces/i-request-limits.js';
 import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IRouteMatch } from '../interfaces/i-route-match.js';
 import type { IApiRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
@@ -54,28 +55,37 @@ export class RequestHandlerService {
    */
   async handle(request: Request, connectionAddress: string): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const response = await this.answer(request, pathname, connectionAddress);
+    const match = this.table.findRoutes(pathname);
+    // A GET route also answers HEAD, which monitors and link checkers send.
+    const method = request.method === 'HEAD' ? 'GET' : request.method;
+    const route = match?.routes.find((candidate) => candidate.method === method);
+    const response = await this.answer(request, match, route, connectionAddress);
+    const headers = this.buildHeaders(response, route);
+    const body = request.method === 'HEAD' ? null : response.body;
+    return new Response(body, { status: response.status, headers });
+  }
+
+  /** @returns the headers of an answer, with those for security over what the route says. */
+  private buildHeaders(response: Response, route: Route | undefined): Headers {
     const headers = new Headers(response.headers);
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'no-store');
     }
-    for (const [name, value] of securityHeaders) {
+    const isFramed = response.ok && route !== undefined && 'frameHeaders' in route;
+    const frameHeaders = isFramed ? (route.frameHeaders ?? []) : [];
+    for (const [name, value] of [...securityHeaders, ...frameHeaders]) {
       headers.set(name, value);
     }
-    const body = request.method === 'HEAD' ? null : response.body;
-    return new Response(body, { status: response.status, headers });
+    return headers;
   }
 
   /** @returns what the route answers, or what the refusal or the failure looks like. */
   private async answer(
     request: Request,
-    pathname: string,
+    match: IRouteMatch | null,
+    route: Route | undefined,
     connectionAddress: string,
   ): Promise<Response> {
-    const match = this.table.findRoutes(pathname);
-    // A GET route also answers HEAD, which monitors and link checkers send.
-    const method = request.method === 'HEAD' ? 'GET' : request.method;
-    const route = match?.routes.find((candidate) => candidate.method === method);
     const { limits = requestLimits, trustedProxies } = this.options;
     const toTimeout = (): AnswerTimedOutException => new AnswerTimedOutException();
     try {
@@ -92,13 +102,26 @@ export class RequestHandlerService {
         parameters: match.parameters,
       };
       return await withinTime(
-        this.answerRoute(route, await readRequestBody(request, limits), context),
+        this.answerRoute(route, await this.readBody(request, route, limits), context),
         limits.answerTimeoutMs,
         toTimeout,
       );
     } catch (error) {
-      return this.toErrorResponse(error, route, pathname);
+      return this.toErrorResponse(error, route, new URL(request.url).pathname);
     }
+  }
+
+  /** @returns the request with its body whole. A form with files may send more, but only from somebody who is signed in. */
+  private async readBody(request: Request, route: Route, limits: IRequestLimits): Promise<Request> {
+    const uploadLimits = 'uploadLimits' in route ? route.uploadLimits : undefined;
+    if (uploadLimits !== undefined) {
+      await withinTime(
+        this.guard.assertSignedIn(request),
+        limits.answerTimeoutMs,
+        () => new AnswerTimedOutException(),
+      );
+    }
+    return readRequestBody(request, uploadLimits ?? limits);
   }
 
   /** Asks the guard who it is, compares that with the table, and only then runs the route. */
@@ -155,7 +178,11 @@ export class RequestHandlerService {
   }
 
   /** Turns a refusal into its page or its JSON. Anything else is our fault: it is reported, and the caller learns nothing. */
-  private toErrorResponse(error: unknown, route: Route | undefined, pathname: string): Response {
+  private async toErrorResponse(
+    error: unknown,
+    route: Route | undefined,
+    pathname: string,
+  ): Promise<Response> {
     const refusal =
       error instanceof RequestRefusedException ? error : new RequestRefusedException(500);
     if (refusal !== error) {
@@ -168,7 +195,7 @@ export class RequestHandlerService {
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
       ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
-      : this.shell.renderRefusal(words).toString();
+      : (await this.shell.renderRefusal(words)).toString();
     return new Response(body, { status: refusal.status, headers });
   }
 

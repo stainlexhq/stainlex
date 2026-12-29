@@ -1,0 +1,51 @@
+import { PageTheme } from '../enums/page-theme.enum.js';
+import type { PageBrand } from '../interfaces/i-page-brand.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+
+/** The height a logo is drawn at, in pixels. A sharp one has twice as many. */
+export const logoHeight = 28;
+
+/**
+ * Draws the team's logo and name, for the header of the page and of the admin (F50, look §11). Without a logo the name
+ * stands alone.
+ *
+ * @param brand - the name, the logos and the theme they are shown in.
+ * @param title - the name as it is written here.
+ * @param toAddress - finds the address of an image by its key.
+ * @returns what goes into the element `.status-brand`.
+ */
+export function renderBrand(
+  brand: PageBrand,
+  title: string,
+  toAddress: (key: string) => string,
+): SafeHtml {
+  return safeHtml`${renderLogo(brand, toAddress)}<span class="status-name">${title}</span>`;
+}
+
+/** @returns the logo for the theme, or both where the reader's device decides; the name beside it says what it is. */
+function renderLogo(
+  { theme, logoKey, darkLogoKey }: PageBrand,
+  toAddress: (key: string) => string,
+): SafeHtml | string {
+  const lightKey = logoKey ?? darkLogoKey;
+  const darkKey = darkLogoKey ?? logoKey;
+  if (lightKey === null || darkKey === null) return '';
+  const image = (key: string): SafeHtml =>
+    safeHtml`<img src="${toAddress(key)}" alt="" height="${logoHeight}">`;
+  if (theme !== PageTheme.auto || lightKey === darkKey) {
+    return image(theme === PageTheme.light ? lightKey : darkKey);
+  }
+  return safeHtml`<picture><source media="(prefers-color-scheme: dark)" srcset="${toAddress(darkKey)}">${image(lightKey)}</picture>`;
+}
+
+/**
+ * Draws the icon of the browser's tab for a team that has none of its own: the first letter of its name.
+ *
+ * @param name - the page's name.
+ * @returns the drawing, a file of its own, in a grey that shows on a light and on a dark tab.
+ */
+export function renderLetterIcon(name: string): SafeHtml {
+  const letter = /[\p{L}\p{N}]/u.exec(name)?.[0].toUpperCase() ?? '';
+  return safeHtml`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#51635a"/><text x="16" y="23" fill="#ffffff" font-family="system-ui, sans-serif" font-size="20" font-weight="600" text-anchor="middle">${letter}</text></svg>
+`;
+}

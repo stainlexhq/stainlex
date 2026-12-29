@@ -1,6 +1,7 @@
 import type { IAdminForm } from '../interfaces/i-admin-form.js';
 import type {
   IChoiceField,
+  IFileField,
   IFormField,
   ISwitchField,
   ITextField,
@@ -39,7 +40,7 @@ export class AdminFormService {
       form.wayOut === undefined
         ? button
         : safeHtml`<div class="actions">${form.wayOut}${button}</div>`;
-    return safeHtml`<form class="panel" method="post" action="${form.path}" autocomplete="off">
+    return safeHtml`<form class="panel" method="post" action="${form.path}"${form.hasFiles === true ? safeHtml` enctype="multipart/form-data"` : ''} autocomplete="off">
 ${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
 ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
 </form>`;
@@ -88,6 +89,16 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
     // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
     return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="3" ${this.renderTextRules(field)}>
 ${field.value}</textarea>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
+   * Draws a field for a file.
+   *
+   * @param field - the field.
+   * @returns the label, the field, its help and its error.
+   */
+  renderFileField(field: IFileField): SafeHtml {
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><input class="input" type="file" id="${field.name}" name="${field.name}" accept="${field.accept}" data-max-bytes="${field.maxBytes}" data-too-large="${field.tooLargeText}"${this.renderDescription(field)}${this.renderFocus(field)}>${this.renderNotes(field)}</div>`;
   }
 
   /**

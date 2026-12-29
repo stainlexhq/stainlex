@@ -57,7 +57,7 @@ export class SignInRoutesService {
   /** Shows a button, and whom it signs in, so that nobody takes a stranger's link for their own. */
   private async showButton({ parameters }: IRouteContext): Promise<Response> {
     const { name } = await this.links.requireHolder(parameters.get('token') ?? '');
-    const page = this.shell.renderDoor(
+    const page = await this.shell.renderDoor(
       'Sign in',
       safeHtml`<p class="lead">This link signs you in as ${name}. It works once.</p>
 <form method="post"><button class="button">Sign in</button></form>`,

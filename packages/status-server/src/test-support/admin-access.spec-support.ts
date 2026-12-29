@@ -11,6 +11,7 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
+import { InMemoryPublishTarget } from '../../../status/src/test-support/in-memory-publish-target.spec-support.js';
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import { sessionRules } from '../constants/session-rules.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -25,6 +26,7 @@ import { AdminAssetService } from '../services/admin-asset.service.js';
 import { AdminFormService } from '../services/admin-form.service.js';
 import { AdminShellService } from '../services/admin-shell.service.js';
 import { MemberService } from '../services/member.service.js';
+import { PageBrandService } from '../services/page-brand.service.js';
 import { RateLimitService } from '../services/rate-limit.service.js';
 import { RequestForgeryGuardService } from '../services/request-forgery-guard.service.js';
 import { RequestHandlerService } from '../services/request-handler.service.js';
@@ -60,7 +62,7 @@ export interface ITestRequest {
   /** The session's cookie, `name=value`. */
   cookie?: string;
   /** The fields of the form; a post without them has no body. */
-  form?: Record<string, string> | URLSearchParams;
+  form?: Record<string, string> | URLSearchParams | FormData;
   /** Headers over the browser's own; `null` takes one away. */
   headers?: Record<string, string | null>;
   /** The client's IP address. */
@@ -206,7 +208,8 @@ function toRequest(request: ITestRequest): Request {
   return new Request(`http://admin.invalid${path}`, {
     method,
     headers: toHeaders(request),
-    body: form === undefined ? null : new URLSearchParams(form),
+    body:
+      form === undefined || form instanceof FormData ? (form ?? null) : new URLSearchParams(form),
   });
 }
 
@@ -220,6 +223,9 @@ export class AdminAccess {
 
   /** What the packages of the status page are built from. */
   readonly parts: IStatusModuleParts = { clock: this.clock, random: new CountingRandom() };
+
+  /** The public store, in memory. */
+  readonly publishTarget = new InMemoryPublishTarget();
 
   private readonly servers: ITestServer[] = [];
 
@@ -273,7 +279,11 @@ export class AdminAccess {
         rateLimits,
         new MemberService(store.reader, this.parts.random),
       ),
-      new AdminShellService(await AdminAssetService.create(), new AdminFormService()),
+      new AdminShellService(
+        await AdminAssetService.create(),
+        new AdminFormService(),
+        new PageBrandService(store.reader),
+      ),
       {
         trustedProxies: 1,
         reportFailure: (line): never => {
@@ -306,6 +316,7 @@ export class AdminAccess {
   buildAdminHandler(options: Partial<IAdminHandlerOptions> = {}): Promise<RequestHandlerService> {
     return this.buildServerModule().createAdminHandler({
       store: this.server.store,
+      publishTarget: this.publishTarget,
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       trustedProxies: 0,

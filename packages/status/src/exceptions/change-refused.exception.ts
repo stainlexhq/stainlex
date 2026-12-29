@@ -12,6 +12,7 @@ const reasonTexts: Record<ChangeRefusal, string> = {
   [ChangeRefusal.orderOutdated]:
     'the new order names something that is no longer in this list. Look at the list as it is now, then order it again.',
   [ChangeRefusal.nameTooLong]: 'the name is longer than 255 characters. Shorten it.',
+  [ChangeRefusal.timeZoneUnknown]: 'the time zone is not known. Write it like Europe/London.',
   [ChangeRefusal.messageMissing]: 'the update has no text. Write what readers should know.',
   [ChangeRefusal.messageTooLong]:
     'the text of the update is longer than 25,000 characters. Shorten it.',
