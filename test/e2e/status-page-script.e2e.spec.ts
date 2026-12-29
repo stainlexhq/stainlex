@@ -206,6 +206,26 @@ describe("the status page's script (F50, task 1737)", options, () => {
       expect(await reader.evaluate(isSame)).toEqual([true, true, true, true]);
     });
 
+    it("keeps the team's own style after ours when only ours is new", async () => {
+      const ours = `<link rel="stylesheet" href="/${assets.styleKey}">`;
+      const own = '<link rel="stylesheet" href="/own.css">';
+      stage.storeFile('/own.css', '.status-hero { min-height: 999px; }');
+      stage.publish('page-ok', 8, (html) => html.replace(ours, `${ours}${own}`));
+      await reader.open();
+      stage.storeFile('/new.css', '.status-hero { min-height: 1234px; }');
+      stage.publish('page-ok', 9, (html) =>
+        html.replace(ours, `<link rel="stylesheet" href="/new.css">${own}`),
+      );
+      await reader.wait(110, "document.documentElement.dataset.statusSerial === '9'");
+
+      expect(
+        await reader.evaluate(`[
+          getComputedStyle(document.querySelector('.status-hero')).minHeight,
+          [...document.querySelectorAll('link[rel=stylesheet]')].map((link) => link.getAttribute('href')),
+        ]`),
+      ).toEqual(['999px', ['/new.css', '/own.css']]);
+    });
+
     it('waits for a new style before it shows a page that needs it', async () => {
       await reader.open();
       stage.storeFile('/new.css', '.status-hero { min-height: 1234px; }');

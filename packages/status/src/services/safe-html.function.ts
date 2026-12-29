@@ -8,7 +8,7 @@ const markupService = new HtmlMarkupService();
 const nothingToRedact: IRedactionSet = { secrets: [] };
 
 /**
- * Markup that is safe to send. Only {@link safeHtml} and the Markdown renderer make one: its constructor is not exported, and its private field keeps
+ * Markup that is safe to send. Only {@link safeHtml} and the two callers of {@link trustRenderedMarkup} make one: its constructor is not exported, and its private field keeps
  * a string or a look-alike object from passing for it.
  */
 class SafeHtml {
@@ -27,8 +27,8 @@ class SafeHtml {
 export type { SafeHtml };
 
 /**
- * Takes markup that a renderer made from text it had escaped itself. Only `IncidentMarkdownService` may call it, which a lint
- * rule keeps so: anywhere else, use {@link safeHtml}.
+ * Takes markup that a renderer made from text it had escaped itself, or HTML that an owner wrote for the page. Only
+ * `IncidentMarkdownService` and `CustomHtmlService` may call it, which a lint rule keeps so: anywhere else, use {@link safeHtml}.
  *
  * @param markup - the renderer's markup.
  * @returns the same markup.

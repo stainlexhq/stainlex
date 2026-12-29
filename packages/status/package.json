@@ -26,6 +26,7 @@
     "page-script": "node tools/generate-page-script.mjs"
   },
   "dependencies": {
+    "@csstools/css-tokenizer": "4.0.3",
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/monitor": "workspace:*",
@@ -33,7 +34,8 @@
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0",
     "micromark": "4.0.3",
-    "micromark-extension-gfm": "3.0.0"
+    "micromark-extension-gfm": "3.0.0",
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

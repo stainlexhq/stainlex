@@ -19,7 +19,13 @@ export function readPageFields({
   settingsJson,
 }: Pick<ISitePageRow, 'name' | 'timeZone' | 'settingsJson'>): PageFields {
   const settings = JSON.parse(settingsJson) as IPublicPageSettings;
-  return { name, timeZone, ...readWords(settings), ...readLook(settings) };
+  return {
+    name,
+    timeZone,
+    ...readWords(settings),
+    ...readLook(settings),
+    ...readCustomTexts(settings),
+  };
 }
 
 /** @returns the settings that are words. */
@@ -48,5 +54,16 @@ function readLook(
     darkLogoKey: settings.darkLogoKey ?? null,
     isNameInLogo: settings.isNameInLogo ?? false,
     faviconKey: settings.faviconKey ?? null,
+  };
+}
+
+/** @returns what the team wrote for the page itself. */
+function readCustomTexts(
+  settings: IPublicPageSettings,
+): Pick<PageFields, 'customCss' | 'customHeaderHtml' | 'customFooterHtml'> {
+  return {
+    customCss: settings.customCss ?? null,
+    customHeaderHtml: settings.customHeaderHtml ?? null,
+    customFooterHtml: settings.customFooterHtml ?? null,
   };
 }

@@ -15,6 +15,11 @@ export type { FixedPageTheme } from './constants/accent-backgrounds.constant.js'
 export { toAssetKey } from './services/to-asset-key.function.js';
 export { toDataAddress } from './services/to-data-address.function.js';
 export { isSafeLink } from './services/page-address.function.js';
+export { CustomHtmlService } from './services/custom-html.service.js';
+export { CustomStyleService } from './services/custom-style.service.js';
+export { CustomTextFault } from './enums/custom-text-fault.enum.js';
+export { customTextLimits } from './constants/custom-text-limits.constant.js';
+export type { ICustomTextProblem } from './interfaces/i-custom-text-problem.js';
 export { ImageKind } from './enums/image-kind.enum.js';
 export { ImageKindService } from './services/image-kind.service.js';
 export type { PagePreviewService } from './services/page-preview.service.js';

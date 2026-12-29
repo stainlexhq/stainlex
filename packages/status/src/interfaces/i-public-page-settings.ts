@@ -26,4 +26,10 @@ export interface IPublicPageSettings {
   faviconKey?: string | null;
   /** See `ISitePage.isHiddenFromSearch`. */
   isHiddenFromSearch?: boolean;
+  /** See `ISitePage.customCss`. */
+  customCss?: string | null;
+  /** See `ISitePage.customHeaderHtml`. */
+  customHeaderHtml?: string | null;
+  /** See `ISitePage.customFooterHtml`. */
+  customFooterHtml?: string | null;
 }

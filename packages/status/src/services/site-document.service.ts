@@ -34,11 +34,13 @@ export class SiteDocumentService implements ISiteDocumentSource {
 
   /** @inheritdoc */
   async createDocuments(model: ISiteModel): Promise<IPublishDocument[]> {
-    const { files, iconKey, styleKey } = await this.pages.assets.createAssets(model.page);
+    const { customStyleKey, files, iconKey, styleKey } = await this.pages.assets.createAssets(
+      model.page,
+    );
     const script = await this.scripts.createPageScript();
     const texts = [
       { key: script.key, stage: PublishStage.assets, text: script.text },
-      ...this.drawTexts(model, { styleKey, iconKey, scriptKey: script.key }),
+      ...this.drawTexts(model, { styleKey, customStyleKey, iconKey, scriptKey: script.key }),
     ];
     return [
       ...files.map(({ body, key }) => ({ key, body, stage: PublishStage.assets })),
@@ -57,9 +59,9 @@ export class SiteDocumentService implements ISiteDocumentSource {
   /** @inheritdoc */
   async createOldDocuments(request: IOldDocumentRequest): Promise<IPublishDocument[]> {
     const { history, isWanted, model } = request;
-    const { iconKey, styleKey } = await this.pages.assets.createAssets(model.page);
+    const { customStyleKey, iconKey, styleKey } = await this.pages.assets.createAssets(model.page);
     const { key: scriptKey } = await this.scripts.createPageScript();
-    const assets = { styleKey, iconKey, scriptKey };
+    const assets = { styleKey, customStyleKey, iconKey, scriptKey };
     const currentIds = new Set(model.events.map(({ id }) => id));
     const events = history.events.filter(
       ({ id, kind }) =>

@@ -338,7 +338,13 @@ until a new major version, and a removal is announced in the changelog one minor
 Not promised: every class of `admin.css`, `day-*` and `days-*`, the nesting, and any class not in this list. A selector is
 one class deep where it can be, so one class of theirs, loaded later, wins.
 
-**Their own HTML** may use our properties and `.container`. It is drawn on the public host only (design part 3 §15). The
+It has up to 100 KB. It may use files of the page's own host, written without the host, such as `/brand/font.woff2`, and
+`data:` addresses. A file of any other host is refused with its line, since the page loads nothing from there.
+
+**Their own HTML** has up to 20 KB for each of the two, and may use our properties and `.container`. What it can be made
+of is a list: texts, lists, tables, pictures, links and drawings (SVG). There is no `h1`, since the page has its one
+headline, no `style` attribute, and none of the ids and `data-status-*` attributes the page uses itself. Anything else is
+refused with its line and the reason, and so is a tag that is not closed. It is drawn on the public host only (design part 3 §15). The
 skip link, the notices, the headline and everything in `<main>` stay ours, so a page can always say that it is out of
 date.
 
