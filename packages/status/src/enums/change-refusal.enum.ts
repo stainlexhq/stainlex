@@ -28,6 +28,8 @@ export enum ChangeRefusal {
   claimAfterResolving = 'claimAfterResolving',
   /** A past incident does not say when it started and when it ended. */
   pastTimesMissing = 'pastTimesMissing',
+  /** A time is not in the years 2000 to 2100. */
+  momentOutOfRange = 'momentOutOfRange',
   /** The time is still to come. */
   timeInFuture = 'timeInFuture',
   /** The time is before the incident started, or another update would change its place. */

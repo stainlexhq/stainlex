@@ -3,6 +3,8 @@ import {
   ChangeRefusedException,
   type ChangeTargetKind,
   EditedMeanwhileException,
+  MomentField,
+  MomentOutOfRangeException,
   TargetMissingException,
 } from '@stainlex/status';
 
@@ -10,6 +12,15 @@ import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { type RefusalStatus, refusalWords } from '../constants/refusal-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiError } from '../interfaces/i-api-error.js';
+
+/** The keys of the API that a time can come in. */
+const momentKeys: Readonly<Record<MomentField, string>> = {
+  [MomentField.startedAt]: '`started_at` or `backfill_date`',
+  [MomentField.displayAt]: '`display_at` or `resolved_at`',
+  [MomentField.scheduledFor]: '`scheduled_for`',
+  [MomentField.scheduledUntil]: '`scheduled_until`',
+  [MomentField.startDate]: '`start_date`',
+};
 
 /**
  * Makes the refusal of a call that can say what is wrong with it.
@@ -53,6 +64,10 @@ export function createDeletedSinceRefusal(thing: string): RequestRefusedExceptio
 export function toApiRefusal(error: unknown, resource: ChangeTargetKind): unknown {
   if (error instanceof TargetMissingException) {
     return createApiRefusal(error.targetKind === resource ? 404 : 422, error.message);
+  }
+  if (error instanceof MomentOutOfRangeException) {
+    const text = `Nothing was saved, because ${momentKeys[error.field]} is not in the years 2000 to 2100.`;
+    return createApiRefusal(422, text);
   }
   if (error instanceof ChangeRefusedException || error instanceof ChangeIdReusedException) {
     return createApiRefusal(422, error.message);

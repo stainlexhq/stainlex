@@ -91,7 +91,7 @@ function defineRefusalTests(databases: IStatusStoreDatabases): void {
     const { id } = (await incidents.open(describeRequest('i'), opening)).target;
     const before = await readEverything(first);
     const request = describeRequest('x');
-    const [noEnd, noStart] = [{ startedAt: 0 }, { displayAt: startMs }];
+    const [noEnd, noStart] = [{ startedAt: startMs }, { displayAt: startMs }];
 
     await expectRefused([
       ['nameMissing', incidents.change(request, id, { name: ' ' })],

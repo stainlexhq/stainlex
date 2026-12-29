@@ -212,6 +212,7 @@ describe('the API for components (F50, task 1760)', () => {
       ['PATCH', path, { component: { status: 'broken' } }, /`status`.*major_outage/],
       ['PATCH', path, { component: { showcase: 'yes' } }, /`showcase`/],
       ['PATCH', path, { component: { start_date: 'soon' } }, /start date/],
+      ['PATCH', path, { component: { start_date: '0999-01-01' } }, /`start_date`.*2000 to 2100/],
       ['POST', '/component-groups', { component_group: { components: [7] } }, /`components`/],
       ['POST', '/component-groups', { component_group: { name: 'x', components: ['no'] } }, /comp/],
     ];

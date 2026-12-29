@@ -25,6 +25,7 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'a resolved incident says nothing about its components any more. If one is still not well, keep the incident open, or set the status of the component by hand.',
   [ChangeRefusal.pastTimesMissing]:
     'a past incident needs the time it started and the time it ended.',
+  [ChangeRefusal.momentOutOfRange]: 'a time is not in the years 2000 to 2100. Choose another one.',
   [ChangeRefusal.timeInFuture]: 'the time is still to come. Choose one that has passed.',
   [ChangeRefusal.timeOutOfOrder]:
     'the time does not fit the other times of the incident. An incident starts before its first update, and a changed update keeps its place among the others.',
