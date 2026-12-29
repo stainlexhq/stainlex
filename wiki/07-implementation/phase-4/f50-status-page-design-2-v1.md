@@ -112,7 +112,8 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 
 - **Four public states,** as Statuspage: investigating, identified, monitoring, resolved. Any order is allowed, since
   real incidents go backwards. A resolved incident can be reopened.
-- **Impact** follows Statuspage's documented rules, and can be overridden.
+- **Impact** follows Statuspage's documented rules, and can be overridden. Once every component works again it keeps its last
+  value, so that the history does not call an outage harmless; what Statuspage does then is UNCONFIRMED.
 - **Backfill** never notifies, and may name components, which changes uptime for those hours.
 - **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
 - **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
