@@ -136,8 +136,13 @@ describe('a run that writes its history while its checks go (F50 task 1705)', ()
       const { summary } = await store.readSummary(specLocation);
       expect(summary?.checks.map((check) => check.recent.length)).toEqual([2, 2, 2]);
       for (const check of summary?.checks ?? []) {
-        expect(check.days.reduce((runs, day) => runs + day.runs, 0)).toBe(2);
         expect(check.recent.every(({ status }) => status === MonitorCheckStatus.failed)).toBe(true);
+      }
+      // The two runs may start on two days, so every day counts.
+      const days = await store.readDays(specLocation, '2000-01-01', '9999-12-31');
+      for (const name of ['a', 'b', 'c']) {
+        const failed = days.map(({ day }) => day?.checks[name]?.failed ?? 0);
+        expect(failed.reduce((sum, count) => sum + count, 0)).toBe(2);
       }
       const records = await readRecords();
       expect(records).toHaveLength(2);

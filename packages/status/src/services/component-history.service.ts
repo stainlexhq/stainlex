@@ -1,6 +1,6 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { statusBadnessSql } from '../constants/component-statuses.constant.js';
+import { componentStatusesFromWorst } from '../constants/component-statuses.constant.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IRecordStart } from '../interfaces/i-record-start.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
@@ -12,29 +12,38 @@ const partSql = `part (componentId, startMs) AS (
   SELECT json_extract(value, '$.componentId'), json_extract(value, '$.startMs') FROM json_each(?1)
 )`;
 
+/** The worst status of which more claims have started than ended so far. */
+const worstHeldSql = componentStatusesFromWorst
+  .map(
+    (status) =>
+      `WHEN SUM(SUM(change) FILTER (WHERE status = '${status}')) OVER untilNow > 0 THEN '${status}'`,
+  )
+  .join(' ');
+
 /**
  * What each component of the list showed from its moment on, worked out from the claims: at each moment a claim starts or
  * ends, the worst of those that hold. Where none does, there is no span: nobody knows what the component showed.
+ *
+ * It counts the claims of each status as they start and end, in one run through the times. Asking at each moment which
+ * claims hold would take the square of their number.
  */
-const rebuiltSpansSql = `WITH ${partSql}, moment (componentId, at) AS (
-  SELECT componentId, startMs FROM part
-  UNION SELECT part.componentId, startedAt FROM part JOIN componentClaim USING (componentId) WHERE startedAt > startMs
-  UNION SELECT part.componentId, endedAt FROM part JOIN componentClaim USING (componentId) WHERE endedAt > startMs
+const rebuiltSpansSql = `WITH ${partSql}, event (componentId, at, status, change) AS (
+  SELECT part.componentId, MAX(startedAt, startMs), status, 1 FROM part JOIN componentClaim USING (componentId)
+  WHERE endedAt IS NULL OR endedAt > startMs
+  UNION ALL
+  SELECT part.componentId, endedAt, status, -1 FROM part JOIN componentClaim USING (componentId) WHERE endedAt > startMs
 ), shown (componentId, at, status) AS (
-  SELECT componentId, at, (
-    SELECT status FROM componentClaim
-    WHERE componentClaim.componentId = moment.componentId AND startedAt <= at AND (endedAt IS NULL OR endedAt > at)
-    ORDER BY ${statusBadnessSql} LIMIT 1
-  ) FROM moment
+  SELECT componentId, at, CASE ${worstHeldSql} END FROM event GROUP BY componentId, at
+  WINDOW untilNow AS (PARTITION BY componentId ORDER BY at)
 ), step (componentId, at, status, earlierStatus) AS (
   SELECT componentId, at, status, LAG(status) OVER (PARTITION BY componentId ORDER BY at) FROM shown
-), span (componentId, status, startedAt, endedAt) AS (
+), rebuilt (componentId, status, startedAt, endedAt) AS (
   SELECT componentId, status, at, LEAD(at) OVER (PARTITION BY componentId ORDER BY at)
   FROM step WHERE status IS NOT earlierStatus
 )
 INSERT INTO componentStatusSpan (id, componentId, status, startedAt, endedAt)
 SELECT ?2 || '-' || componentId || '-' || startedAt, componentId, status, startedAt, endedAt
-FROM span WHERE status IS NOT NULL`;
+FROM rebuilt WHERE status IS NOT NULL`;
 
 /**
  * Changes what an incident claimed in the past, and with it what its components showed (F50, design part 2 §7 and §8.4).
@@ -108,8 +117,9 @@ SELECT json_extract(value, '$.componentId'), ?1, json_extract(value, '$.status')
     return [
       {
         sql: `WITH ${partSql}
-DELETE FROM componentStatusSpan WHERE EXISTS (
-  SELECT 1 FROM part WHERE part.componentId = componentStatusSpan.componentId AND startedAt >= startMs)`,
+DELETE FROM componentStatusSpan WHERE rowid IN (
+  SELECT earlierSpan.rowid FROM part JOIN componentStatusSpan AS earlierSpan
+  ON earlierSpan.componentId = part.componentId AND earlierSpan.startedAt >= startMs)`,
         values: [startsJson],
       },
       { sql: rebuiltSpansSql, values: [startsJson, createStatusId(this.random)] },
@@ -134,7 +144,10 @@ function findChange(
   return [{ componentId, startMs }];
 }
 
-/** @returns the changes, each moved back to the start of the last span before it, so that no span is cut in two. */
+/**
+ * @returns the changes, each moved back to the start of the last span before it. That span is then made again too, so it
+ *   goes on as one when the change takes away what ended it, and no span starts where no claim does.
+ */
 function readRecordStarts(
   reader: IStatusReader,
   changes: readonly IRecordStart[],
@@ -143,7 +156,7 @@ function readRecordStarts(
     sql: `WITH ${partSql}
 SELECT componentId, COALESCE((
   SELECT MAX(startedAt) FROM componentStatusSpan
-  WHERE componentStatusSpan.componentId = part.componentId AND startedAt <= startMs), startMs) AS startMs FROM part`,
+  WHERE componentStatusSpan.componentId = part.componentId AND startedAt < startMs), startMs) AS startMs FROM part`,
     values: [JSON.stringify(changes)],
   });
 }

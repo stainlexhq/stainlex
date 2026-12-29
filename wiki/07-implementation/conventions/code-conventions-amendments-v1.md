@@ -163,3 +163,14 @@ never does). The placement checker has the row.
 A line of the status page's log is a `LogLine`, which only the tag `logLine` of `@stainlex/status` makes, and which takes
 every address out of its values. ESLint also refuses a value named like an address (`email`, `clientAddress`, `to`) in
 `logLine` and `reportFailure`, in the three status packages, specs and their support excepted. Name a person by their id.
+
+## Amendment, 2026-12-29 (F50 task 1750)
+
+`packages/status-server/src/browser/` holds the script of the admin, under the same rules as the public page's (task 1737).
+One tool makes both constants: after a change to either run `pnpm --filter @stainlex/status page-script`.
+
+## Amendment, 2026-12-29 (F50 task 1751)
+
+The script of the admin may also import `@stainlex/status/preview`, and nothing else from another package: the public page's own
+Markdown function and rule for marks, so that a preview cannot differ from the page. That entry imports nothing a browser
+lacks. The public page's script may not import it, because every reader would load it.

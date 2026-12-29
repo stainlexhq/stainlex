@@ -8,6 +8,7 @@ import { TargetMissingException } from '../exceptions/target-missing.exception.j
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IComponent } from '../interfaces/i-component.js';
 import type { IComponentFields } from '../interfaces/i-component-fields.js';
+import type { IIncidentClaim } from '../interfaces/i-incident-claim.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
@@ -17,6 +18,7 @@ import type { ComponentStartDateService } from './component-start-date.service.j
 import type { ComponentStatusService } from './component-status.service.js';
 import { readNextPosition } from './next-position.function.js';
 import { readComponentGroups, readComponents } from './read-components.function.js';
+import { readIncidentClaims } from './read-incident-claims.function.js';
 import { createStatusId } from './status-id.function.js';
 
 /** What a new component is unless its maker says otherwise. */
@@ -69,6 +71,17 @@ export class ComponentService {
    */
   listWithArchived(pageId: string): Promise<IComponent[]> {
     return readComponents(this.store.reader, pageId);
+  }
+
+  /**
+   * Lists what open incidents and running downtime say about the components, which is why a component can show another
+   * status than its own.
+   *
+   * @param pageId - the page.
+   * @returns the claims, those of the latest incident first.
+   */
+  listIncidentClaims(pageId: string): Promise<IIncidentClaim[]> {
+    return readIncidentClaims(this.store.reader, pageId);
   }
 
   /**

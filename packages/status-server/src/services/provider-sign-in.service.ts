@@ -23,13 +23,25 @@ export class ProviderSignInService {
   /**
    * Starts a sign-in.
    *
+   * @param request - the request of the browser that leaves.
    * @param provider - where to.
    * @param memberId - the person whose session asks to add this way to sign in; `null` for a plain sign-in.
+   * @param returnPath - the page to go on to, as `resolveReturnPath` gave it; `null` for Home.
    * @returns the address to send the browser to, and its cookie.
    * @throws {SignInRefusedException} when the provider does not answer.
    */
-  async start({ method }: ISignInProvider, memberId: string | null): Promise<IProviderVisit> {
-    const { attempt, cookie } = await this.attempts.start(method.name, memberId);
+  async start(
+    request: Request,
+    { method }: ISignInProvider,
+    memberId: string | null,
+    returnPath: string | null = null,
+  ): Promise<IProviderVisit> {
+    const { attempt, cookie } = await this.attempts.start(
+      request,
+      method.name,
+      memberId,
+      returnPath,
+    );
     return { address: await method.start(attempt), cookie };
   }
 
@@ -43,7 +55,7 @@ export class ProviderSignInService {
    */
   async finish(provider: ISignInProvider, request: Request): Promise<IFinishedSignIn> {
     const { method, newMembers } = provider;
-    const { attempt, memberId } = await this.attempts.take(request, method.name);
+    const { attempt, memberId, returnPath } = await this.attempts.take(request, method.name);
     if (memberId !== null) {
       // On a shared computer somebody else may have signed in since. The way in must not become theirs, nor go to another.
       const session = await this.sessions.readSession(request);
@@ -51,11 +63,11 @@ export class ProviderSignInService {
         throw new SignInRefusedException(SignInRefusal.attemptOver);
       }
       await this.matches.addMethod(await method.finish(attempt, request.url), memberId);
-      return { path: '/me', cookie: null };
+      return { path: '/me?done=added', cookie: null };
     }
     const identity = await method.finish(attempt, request.url);
     const matchedId = await this.matches.match(identity, newMembers);
     const cookie = await this.sessions.startSession(request, matchedId, method.name);
-    return { path: '/', cookie };
+    return { path: returnPath, cookie };
   }
 }

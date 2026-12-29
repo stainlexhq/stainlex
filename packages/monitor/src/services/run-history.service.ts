@@ -1,34 +1,36 @@
-import { KeyPathService } from '@stainlex/config';
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import type { IDiagnostic } from '@stainlex/diagnostics';
 
 import {
   historyConflictCode,
   historyFailureSummaryMaxLength,
   historyUnreadableCode,
   historyUnwritableCode,
-  utcDayLength,
 } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunDaysOutcome } from '../interfaces/i-run-days-outcome.js';
 import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
 import type { IRunHistoryCheckFailure } from '../interfaces/i-run-history-check-failure.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
+import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
 import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
-import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
+import { RunHistoryPruneService } from './run-history-prune.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
+import { RunHistoryWarningService } from './run-history-warning.service.js';
 import { RunHistoryWriteService } from './run-history-write.service.js';
 import { RunReportService } from './run-report.service.js';
 import { createRunHistoryProgress } from './run-write-progress.function.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { describeStepFailure } from './step-failure-text.function.js';
+import { SummaryDaysConversionService } from './summary-days-conversion.service.js';
 
 /**
  * Keeps a run in its history (F48 M17, design §4.4 and §4.5, G-3 (a), G-4 (c)): builds the compact run record and the
@@ -46,23 +48,27 @@ import { describeStepFailure } from './step-failure-text.function.js';
  * are schema-constrained keys, as the run report keeps them.
  */
 export class RunHistoryService {
-  private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
-
   private readonly redaction = new SecretRedactionService();
+
+  private readonly warnings = new RunHistoryWarningService();
 
   private readonly reports = new RunReportService(this.redaction);
 
   private readonly writes = new RunHistoryWriteService();
+
+  private readonly days = new SummaryDaysConversionService();
+
+  private readonly prunes = new RunHistoryPruneService();
 
   /** @param summaries - folds a record into its location's summary. */
   constructor(private readonly summaries = new RunHistorySummaryService()) {}
 
   /**
    * Writes a run's history: the record first, create-only; then the failure details while the summary is read; then
-   * the folded summary over the revision read. A record that is not written stops there, so a summary never counts a
-   * run whose record is missing and a repeated run is never counted twice. A run that writes while its checks go calls
-   * this several times with one `scope.progress`: each write replaces the one before it, and the summary is folded anew
-   * from what it was before the run (F50, appendix 2 §G).
+   * the daily file; then the folded summary over the revision read. A record that is not written stops there, so no
+   * summary or daily file counts a run whose record is missing and a repeated run is never counted twice. A run that
+   * writes while its checks go calls this several times with one `scope.progress`: each write replaces the one before it,
+   * and the summary is folded anew from what it was before the run (F50, appendix 2 §G).
    *
    * @param source - the run's report and identity.
    * @param scope - the store, the `--history` value, the summary's `keepDays` and the run's secrets.
@@ -75,7 +81,11 @@ export class RunHistoryService {
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
       return [
-        this.warn(historyUnwritableCode, `The run history cannot be written: ${cause}.`, scope),
+        this.warnings.build(
+          historyUnwritableCode,
+          `The run history cannot be written: ${cause}.`,
+          scope,
+        ),
       ];
     }
   }
@@ -147,9 +157,7 @@ export class RunHistoryService {
     const record = this.mapToStoredRecord(source, scope);
     const recordOutcome = await this.writes.writeRecord(record, scope);
     if (!recordOutcome.isWritten) {
-      const cause = this.describeProblem(recordOutcome);
-      const message = `The run record cannot be written, so this run is not in the history: ${cause}.`;
-      return [this.warn(historyUnwritableCode, message, scope)];
+      return this.toRecordWarnings(recordOutcome, scope);
     }
     if (this.isGivenUp(scope)) {
       return [];
@@ -161,14 +169,18 @@ export class RunHistoryService {
     if (this.isGivenUp(scope)) {
       return detailWarnings;
     }
-    const summaryWarnings = await this.writeSummary(
-      record,
-      summaryRead,
-      scope,
-      source.lastClaimSeqs,
-    );
-    const pruneWarnings = await this.pruneOnFirstRunOfDay(record.location, summaryRead, scope);
-    return [...detailWarnings, ...summaryWarnings, ...pruneWarnings];
+    const days = await this.days.recordDays(record, summaryRead.summary, scope);
+    if (this.isGivenUp(scope)) {
+      return [...detailWarnings, ...days.warnings];
+    }
+    const summary = this.foldRun(record, days, scope, source.lastClaimSeqs);
+    const summaryWarnings = await this.writeSummary(summary, summaryRead, scope);
+    return [
+      ...detailWarnings,
+      ...days.warnings,
+      ...summaryWarnings,
+      ...(await this.prunes.pruneOnFirstRunOfDay(record.location, summaryRead, scope)),
+    ];
   }
 
   /** Writes the detail of each failed check that has none stored yet, and gives the Warning of those that failed. */
@@ -183,42 +195,6 @@ export class RunHistoryService {
       details.map((detail) => this.writes.writeFailureDetail(detail, scope)),
     );
     return this.toDetailWarnings(details, outcomes, scope);
-  }
-
-  /**
-   * Prunes the location's old history (design §4.6, G-5 (a)) on the first run of each UTC day: when the summary this run
-   * read was last written on an earlier UTC day, or is missing. A summary that could not be reached says nothing about
-   * the day, so nothing is pruned, nor is anything while the run's checks still go: its last write prunes. The oldest
-   * day kept is `keepDays - 1` days before today, today included, as the summary keeps its days.
-   *
-   * @returns one `Monitor/HistoryUnwritable` Warning when the prune fails, else none; never rejects.
-   */
-  private async pruneOnFirstRunOfDay(
-    location: string,
-    read: IRunHistorySummaryRead,
-    scope: IRunHistoryScope,
-  ): Promise<IDiagnostic[]> {
-    const now = scope.clock.now();
-    const today = now.toISOString().slice(0, utcDayLength);
-    const isPrunedToday = read.summary?.updatedAt.slice(0, utcDayLength) === today;
-    if (scope.partialSignal !== undefined || read.isAccessFailure || isPrunedToday) {
-      return [];
-    }
-    const oldestKept = new Date(now);
-    oldestKept.setUTCDate(oldestKept.getUTCDate() - (scope.keepDays - 1));
-    try {
-      await scope.store.prune(
-        location,
-        oldestKept.toISOString().slice(0, utcDayLength),
-        scope.failureDetailKept,
-      );
-      return [];
-    } catch (error) {
-      const cause = error instanceof Error ? error.message : String(error);
-      return [
-        this.warn(historyUnwritableCode, `The old run history cannot be pruned: ${cause}.`, scope),
-      ];
-    }
   }
 
   /** Whether this write was given up while the run's checks still go, so it must make no further store call. */
@@ -241,39 +217,58 @@ export class RunHistoryService {
         };
   }
 
+  /** The summary with the run folded in: its day too, when the store has no place for daily files yet. */
+  private foldRun(
+    record: IRunHistoryRecord,
+    { summary, isCountedInSummary }: IRunDaysOutcome,
+    { keepDays }: IRunHistoryWriteScope,
+    lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
+  ): IRunHistorySummary {
+    const foldedDays = isCountedInSummary ? keepDays : null;
+    const { checks, ...header } = this.summaries.foldRecordIntoSummary(
+      summary,
+      record,
+      foldedDays,
+      lastClaimSeqs,
+    );
+    return { ...header, keepDays, checks };
+  }
+
   /**
-   * Folds the record into the summary read and writes it. A summary the store could not reach is left alone; one
-   * whose content is unreadable starts afresh, which heals it.
+   * Writes the folded summary. A summary the store could not reach is left alone; one whose content is unreadable has
+   * started afresh, which heals it.
    */
   private async writeSummary(
-    record: IRunHistoryRecord,
+    summary: IRunHistorySummary,
     read: IRunHistorySummaryRead,
     scope: IRunHistoryWriteScope,
-    lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
   ): Promise<IDiagnostic[]> {
     const cause = read.problem ?? 'the store gave no reason';
     if (read.isAccessFailure) {
       const message = `The run history summary cannot be read, so it was not updated: ${cause}.`;
-      return [this.warn(historyUnreadableCode, message, scope)];
+      return [this.warnings.build(historyUnreadableCode, message, scope)];
     }
     const readWarnings =
       read.problem === null
         ? []
         : [
-            this.warn(
+            this.warnings.build(
               historyUnreadableCode,
               `The run history summary cannot be read, so it starts afresh: ${cause}.`,
               scope,
             ),
           ];
-    const summary = this.summaries.foldRecordIntoSummary(
-      read.summary,
-      record,
-      scope.keepDays,
-      lastClaimSeqs,
-    );
     const outcome = await this.writes.writeSummary(summary, scope);
     return [...readWarnings, ...this.toSummaryWarnings(outcome, scope)];
+  }
+
+  /** The Warning of a record that was not written. */
+  private toRecordWarnings(
+    outcome: IMonitorStateWriteOutcome,
+    scope: IRunHistoryScope,
+  ): IDiagnostic[] {
+    const message = `The run record cannot be written, so this run is not in the history: ${this.describeProblem(outcome)}.`;
+    return [this.warnings.build(historyUnwritableCode, message, scope)];
   }
 
   /** One `Monitor/HistoryUnwritable` naming every failure detail that was not written, or none. */
@@ -291,7 +286,7 @@ export class RunHistoryService {
     }
     const names = unwritten.map(({ name }) => name).join(', ');
     const message = `The failure details of ${names} cannot be written: ${this.describeProblem(first.outcome)}.`;
-    return [this.warn(historyUnwritableCode, message, scope)];
+    return [this.warnings.build(historyUnwritableCode, message, scope)];
   }
 
   /** The summary write's Warning: `Monitor/HistoryConflict` for a conflict, else `Monitor/HistoryUnwritable`. */
@@ -305,10 +300,10 @@ export class RunHistoryService {
     const cause = this.describeProblem(outcome);
     if (outcome.isConflict) {
       const message = `The run history summary changed since this run read it, so it was not written: ${cause}.`;
-      return [this.warn(historyConflictCode, message, scope)];
+      return [this.warnings.build(historyConflictCode, message, scope)];
     }
     const message = `The run history summary cannot be written: ${cause}.`;
-    return [this.warn(historyUnwritableCode, message, scope)];
+    return [this.warnings.build(historyUnwritableCode, message, scope)];
   }
 
   /** A check of the record: its outcome, and for a failed check where and why, redacted. */
@@ -368,15 +363,5 @@ export class RunHistoryService {
   /** A write's problem, or a stand-in when the store gave none. */
   private describeProblem(outcome: IMonitorStateWriteOutcome): string {
     return outcome.problem ?? 'the store gave no reason';
-  }
-
-  /** A redacted Warning located at the `--history` value. */
-  private warn(code: string, message: string, scope: IRunHistoryScope): IDiagnostic {
-    return this.diagnostics.build(
-      code,
-      DiagnosticSeverity.warning,
-      this.redaction.redact(message, scope.redactionSet),
-      { file: scope.history, line: 1, column: 1, keyPath: '' },
-    );
   }
 }

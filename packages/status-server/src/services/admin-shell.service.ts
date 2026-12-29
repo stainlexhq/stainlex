@@ -2,18 +2,19 @@ import { brandMark } from '@stainlex/status';
 
 import { type AdminIconName, adminIcons } from '../constants/admin-icons.constant.js';
 import { adminMenu } from '../constants/admin-menu.constant.js';
+import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import type { IDoorOptions } from '../interfaces/i-door-options.js';
-import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
+import type { IDocumentOptions } from '../interfaces/i-document-options.js';
 import type { AdminAssetService } from './admin-asset.service.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { isRoleEnough } from './route-permission.function.js';
 
-/** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page that says no. */
+/** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page without the menu. */
 export class AdminShellService {
   /**
    * @param assets - where the style and the icon are served.
@@ -40,30 +41,24 @@ export class AdminShellService {
 ${this.renderMenu(screen)}
 </header>
 <main class="admin-main" id="main"><div class="admin-content">
-<div class="page-head"><h1>${screen.title}</h1>${screen.actions === null ? '' : safeHtml`<div class="actions">${screen.actions}</div>`}</div>
+${screen.message ?? ''}${this.renderHead(screen)}
 ${screen.content}
 </div></main>
 </div>`,
+      { scriptPath: this.assets.scriptPath },
     );
   }
 
   /**
-   * Draws the page that says no. It has no menu, because it is also for people who are not signed in.
+   * Draws the hidden field that carries the wanted page through a sign-in.
    *
-   * @param words - what to say.
-   * @returns the whole page.
+   * @param returnPath - a path that `resolveReturnPath` gave; `null` for Home.
+   * @returns the field; nothing for Home.
    */
-  renderRefusal(words: IRefusalWords): SafeHtml {
-    const command =
-      words.command === undefined ? '' : safeHtml`<pre tabindex="0">${words.command}</pre>`;
-    const signIn =
-      words.isSignInNext === true
-        ? safeHtml`<form action="/sign-in"><button class="button">Sign in</button></form>`
-        : '';
-    return this.renderDoor(
-      words.title,
-      safeHtml`<p class="lead">${words.text}</p>${command}${signIn}`,
-    );
+  renderReturnField(returnPath: string | null): SafeHtml | string {
+    return returnPath === null
+      ? ''
+      : safeHtml`<input type="hidden" name="${returnPathRules.fieldName}" value="${returnPath}">`;
   }
 
   /**
@@ -86,16 +81,42 @@ ${screen.content}
 <h1>${title}</h1>
 ${content}
 </div></main>`,
-      nextAddress,
+      nextAddress === undefined ? {} : { nextAddress },
     );
   }
 
-  private renderDocument(title: string, body: SafeHtml, nextAddress?: string): SafeHtml {
+  /** @returns the way back, the heading with its state and what stands under it, and the buttons beside it. */
+  private renderHead({ title, back, state, note, actions }: IAdminScreen): SafeHtml {
+    const backLink =
+      back === undefined
+        ? ''
+        : safeHtml`<a class="back" href="${back.path}">${renderIcon('chevron')}${back.label}</a>
+`;
+    const heading =
+      state === undefined
+        ? safeHtml`<h1>${title}</h1>`
+        : safeHtml`<div class="page-title"><h1>${title}</h1>${state}</div>`;
+    const text =
+      note === undefined ? heading : safeHtml`<div class="page-head-text">${heading}${note}</div>`;
+    return safeHtml`${backLink}<div class="page-head">${text}${actions === null ? '' : safeHtml`<div class="actions">${actions}</div>`}</div>`;
+  }
+
+  /** @returns a whole page. */
+  private renderDocument(
+    title: string,
+    body: SafeHtml,
+    { nextAddress, scriptPath }: IDocumentOptions,
+  ): SafeHtml {
     const next =
       nextAddress === undefined
         ? ''
         : safeHtml`
 <meta http-equiv="refresh" content="${`0;url=${nextAddress}`}">`;
+    const script =
+      scriptPath === undefined
+        ? ''
+        : safeHtml`<script src="${scriptPath}" defer></script>
+`;
     return safeHtml`<!doctype html>
 <html lang="en">
 <head>
@@ -104,7 +125,7 @@ ${content}
 <title>${title}</title>
 <link rel="icon" href="${this.assets.iconPath}" type="image/svg+xml">
 <link rel="stylesheet" href="${this.assets.stylePath}">
-</head>
+${script}</head>
 <body>
 ${this.renderIconSprite(body)}
 ${body}
@@ -138,14 +159,18 @@ ${body}
         : safeHtml`<li><a href="${publicUrl}">${renderIcon('external')}Open the public page</a></li>
 `;
     return safeHtml`<nav class="admin-nav" id="menu" popover aria-label="Admin">
-${groups}<ul>${publicPage}<li><a href="/me">${renderIcon('people')}${member.name}<span class="admin-role">${roleLabels[member.role]}</span></a></li>
+${groups}<ul>${publicPage}<li><a href="/me"${this.renderCurrent('/me', menuPath)}>${renderIcon('people')}${member.name}<span class="admin-role">${roleLabels[member.role]}</span></a></li>
 <li><form method="post" action="/sign-out">${this.forms.renderToken(member)}<button type="submit">${renderIcon('signOut')}Sign out</button></form></li></ul>
 </nav>`;
   }
 
+  /** @returns the mark of the menu's line whose screen is open. */
+  private renderCurrent(path: string, menuPath: string): SafeHtml | string {
+    return path === menuPath ? safeHtml` aria-current="page"` : '';
+  }
+
   private renderEntry({ path, icon, label }: IAdminMenuEntry, menuPath: string): SafeHtml {
-    const current = path === menuPath ? safeHtml` aria-current="page"` : '';
-    return safeHtml`<li><a href="${path}"${current}>${renderIcon(icon)}${label}</a></li>
+    return safeHtml`<li><a href="${path}"${this.renderCurrent(path, menuPath)}>${renderIcon(icon)}${label}</a></li>
 `;
   }
 }

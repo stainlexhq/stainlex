@@ -43,7 +43,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- Reads each location's summary under every `--history`, and the newest 5 failure details of each check that failed. A `--history` value is a directory, `s3://<bucket>[/<prefix>]` or `gs://<bucket>[/<prefix>]`, as `monitor run` takes them. One store that several locations share is given once: every location's summary in it is read. The Workers R2 and D1 stores are bound inside a Worker, so the command does not read them.
+- Reads each location's summary and daily files under every `--history`, and the newest 5 failure details of each check that failed. A `--history` value is a directory, `s3://<bucket>[/<prefix>]` or `gs://<bucket>[/<prefix>]`, as `monitor run` takes them. One store that several locations share is given once: every location's summary in it is read. The Workers R2 and D1 stores are bound inside a Worker, so the command does not read them.
 - `--out` is a directory or a `gs://` prefix. The command only reads the history.
 - Writes `index.html` and `checks/<check>.html` under `--out`. Each page is written whole, or not at all.
 - The index lists failing checks first, then the rest by name. For each check it shows the newest status and a strip of the newest runs per location, one uptime figure over every location for 24 h, 7 d and 30 d, the p95, and the last failure.
@@ -54,7 +54,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - p50 and p95 are the latency bucket the percentile reaches, so each is an upper bound.
 - The same history always writes the same bytes. "Updated" is when the newest recorded run finished, not when the dashboard was written.
 - An empty history writes an index saying no runs are recorded. It is not an error.
-- A summary that cannot be read is shown as unavailable, with a `Monitor/HistoryUnreadable` warning. The other locations are still shown.
+- A summary that cannot be read is shown as unavailable, with a `Monitor/HistoryUnreadable` warning. The other locations are still shown. A daily file that cannot be read is left out with the same warning.
 - A page that cannot be written raises a `Monitor/DashboardUnwritable` warning, and the command exits `1`.
 - The pages hold what the history holds: secrets were removed when each run was recorded. Publishing the site still publishes endpoints, failure text and response excerpts. Use `--no-excerpts` to leave the excerpts out.
 

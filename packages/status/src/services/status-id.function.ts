@@ -27,7 +27,8 @@ export function createStatusId(random: IRandom): string {
  *
  * @remarks
  * A page written without the admin has already given its incident an id, and its readers an address with it, so that id is
- * taken over as it is, or refused, and never replaced.
+ * taken over as it is, or refused, and never replaced. The id of a deleted incident whose downtime still counts is in use
+ * too: a new incident under it would replace that downtime with its own.
  *
  * @param reader - the content write's reader.
  * @param ids - the ids, made here or chosen before.
@@ -38,7 +39,8 @@ export async function assertIdsFree(reader: IStatusReader, ids: readonly string[
   if (!isReadable) throw new ChangeRefusedException(ChangeRefusal.idUnreadable);
   const takenIds = await reader.readAll<object>({
     sql: `SELECT id FROM incident WHERE id IN (SELECT value FROM json_each(?1))
-  UNION ALL SELECT id FROM incidentUpdate WHERE id IN (SELECT value FROM json_each(?1))`,
+  UNION ALL SELECT id FROM incidentUpdate WHERE id IN (SELECT value FROM json_each(?1))
+  UNION ALL SELECT claimedBy FROM componentClaim WHERE claimedBy IN (SELECT value FROM json_each(?1))`,
     values: [JSON.stringify(ids)],
   });
   if (takenIds.length > 0) throw new ChangeRefusedException(ChangeRefusal.idTaken);

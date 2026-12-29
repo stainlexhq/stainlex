@@ -1,5 +1,10 @@
 import type { IAdminForm } from '../interfaces/i-admin-form.js';
-import type { IChoiceField, IFormField, ITextField } from '../interfaces/i-form-field.js';
+import type {
+  IChoiceField,
+  IFormField,
+  ISwitchField,
+  ITextField,
+} from '../interfaces/i-form-field.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -23,10 +28,34 @@ export class AdminFormService {
       (section) => safeHtml`<div class="form-section">${section}</div>
 `,
     );
-    return safeHtml`<form class="panel" method="post" action="${form.path}">
-${this.renderToken(form.member)}
-${sections}<div class="form-send"><p>${form.consequence}</p><button class="button">${form.buttonLabel}</button></div>
+    const heading =
+      form.title === undefined
+        ? ''
+        : safeHtml`<div class="panel-header"><h2 class="panel-title">${form.title}</h2></div>
+`;
+    const buttonClass = form.isSecondary === true ? 'button button-secondary' : 'button';
+    const button = safeHtml`<button class="${buttonClass}">${form.buttonLabel}</button>`;
+    const buttons =
+      form.wayOut === undefined
+        ? button
+        : safeHtml`<div class="actions">${form.wayOut}${button}</div>`;
+    return safeHtml`<form class="panel" method="post" action="${form.path}" autocomplete="off">
+${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
+${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
 </form>`;
+  }
+
+  /**
+   * Draws fields the person does not see.
+   *
+   * @param fields - the values by name.
+   * @returns the fields.
+   */
+  renderHiddenFields(fields: ReadonlyMap<string, string>): SafeHtml {
+    const inputs = [...fields].map(
+      ([name, value]) => safeHtml`<input type="hidden" name="${name}" value="${value}">`,
+    );
+    return safeHtml`${inputs}`;
   }
 
   /**
@@ -57,7 +86,7 @@ ${sections}<div class="form-send"><p>${form.consequence}</p><button class="butto
    */
   renderTextArea(field: ITextField): SafeHtml {
     // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="3" ${this.renderTextRules(field)}>
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
 ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   }
 
@@ -72,7 +101,7 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
       ({ value, label }) =>
         safeHtml`<option value="${value}"${field.chosen.includes(value) ? ' selected' : ''}>${label}</option>`,
     );
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}>${options}</select>${this.renderNotes(field)}</div>`;
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}${this.renderFocus(field)}>${options}</select>${this.renderNotes(field)}</div>`;
   }
 
   /**
@@ -87,6 +116,16 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
         safeHtml`<label class="choice"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
+  }
+
+  /**
+   * Draws a box to tick that stands by itself.
+   *
+   * @param field - the field; it is sent with the value `on`.
+   * @returns the box with its text.
+   */
+  renderSwitch({ name, label, isOn }: ISwitchField): SafeHtml {
+    return safeHtml`<label class="choice"><input type="checkbox" name="${name}"${isOn ? ' checked' : ''}>${label}</label>`;
   }
 
   /**
@@ -109,7 +148,12 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
 
   /** @returns the attributes that hold for one line and for several. */
   private renderTextRules(field: ITextField): SafeHtml {
-    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}`;
+    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}`;
+  }
+
+  /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */
+  private renderFocus({ error }: IFormField): string {
+    return error === undefined ? '' : ' autofocus';
   }
 
   /** @returns the attributes that tie a field to its help and its error; nothing when it has neither. */

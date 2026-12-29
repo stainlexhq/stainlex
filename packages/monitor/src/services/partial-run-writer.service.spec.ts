@@ -89,6 +89,7 @@ function restart(rig: ISpecRig, answers: Record<string, ISpecAnswer>): ISpecRig 
   const next = buildRig(answers, [], rig.directory);
   Object.assign(next.stateStore.stored, rig.stateStore.stored);
   Object.assign(next.historyStore.summary, rig.historyStore.summary);
+  rig.historyStore.days.forEach((stored, date) => next.historyStore.days.set(date, stored));
   next.historyStore.claims.push(...rig.historyStore.claims);
   next.historyStore.otherSummaries.push(...rig.historyStore.otherSummaries);
   return next;
@@ -152,9 +153,14 @@ describe('PartialRunWriterService (F50 task 1705)', () => {
     expect(summary?.checks.map(({ name }) => name)).toEqual(['a', 'b', 'c', 'd']);
     for (const check of summary?.checks ?? []) {
       expect(check.recent).toHaveLength(1);
-      expect(check.days.map(({ runs }) => runs)).toEqual([1]);
     }
-    expect(summary?.checks[0]?.days[0]?.failures).toBe(1);
+    const [[, day] = []] = rig.historyStore.dayValues;
+    expect(Object.values(day?.checks ?? {}).map(({ passed, failed }) => [passed, failed])).toEqual([
+      [0, 1],
+      [1, 0],
+      [1, 0],
+      [1, 0],
+    ]);
     expect(rig.historyStore.records.size).toBe(1);
     const [record] = [...rig.historyStore.records.values()];
     expect(record?.checks).toHaveLength(4);
@@ -184,7 +190,7 @@ describe('PartialRunWriterService (F50 task 1705)', () => {
     expect(report.diagnostics).toEqual([]);
     expect(rig.network.eventNames).toEqual(['check.failed a']);
     expect(rig.stateStore.state.checks).toHaveLength(2);
-    expect(rig.historyStore.summaryValue?.checks[0]?.days[0]?.runs).toBe(1);
+    expect(rig.historyStore.figuresOf('a')).toMatchObject({ passed: 0, failed: 1 });
   });
 
   it('writes once for a run under 15 s, and not again while no other check has finished', async () => {
@@ -335,16 +341,13 @@ describe('alerts after a run that died with its results stored (F50 task 1705)',
     const everyMinute = writeCheckDirectory(['a', 'z'], ['schedule: { every: 1m }']);
     const killed = buildRig({ a: passing, z: hanging }, [entryOf('a')], everyMinute);
     await killAt(killed, 40 * secondMs);
-    expect(killed.historyStore.summaryValue?.checks[0]?.days[0]?.missedRuns).toBe(0);
+    expect(killed.historyStore.figuresOf('a')).toMatchObject({ passed: 1, missed: 0 });
     const next = restart(killed, { a: passing, z: passing });
     await runToEnd(startRun(next));
 
     expect(next.network.eventNames).toEqual(['check.missedRuns a']);
     expect(next.network.events[0]?.data.check?.missedRuns).toBe(5);
-    expect(next.historyStore.summaryValue?.checks[0]?.days[0]).toMatchObject({
-      runs: 2,
-      missedRuns: 5,
-    });
+    expect(next.historyStore.figuresOf('a')).toMatchObject({ passed: 2, missed: 5 });
   });
 
   it('makes a check with an untold change due at once, not after its whole interval', async () => {
@@ -389,7 +392,7 @@ describe('alerts after a run that died with its results stored (F50 task 1705)',
     expect(next.network.eventNames).toEqual(['check.failed a']);
   });
 
-  it.each(['state', 'record', 'summary'] as const)(
+  it.each(['state', 'record', 'summary', 'daily file'] as const)(
     'repeats no alert and counts no run twice when the answer to a partial write of the %s was lost',
     async (document) => {
       const rig = buildRig({ a: failing, z: { status: 200, afterMs: 20 * secondMs } });
@@ -397,6 +400,7 @@ describe('alerts after a run that died with its results stored (F50 task 1705)',
         state: rig.stateStore.script,
         record: rig.historyStore.recordScript,
         summary: rig.historyStore.summaryScript,
+        'daily file': rig.historyStore.dayScript,
       };
       scripts[document].behaviours.push('loseAnswer');
       const report = await runToEnd(startRun(rig));
@@ -407,7 +411,7 @@ describe('alerts after a run that died with its results stored (F50 task 1705)',
       const next = restart(rig, { a: failing, z: passing });
       await runToEnd(startRun(next));
       expect(next.network.eventNames).toEqual([]);
-      expect(next.historyStore.summaryValue?.checks[0]?.days[0]?.runs).toBe(2);
+      expect(next.historyStore.figuresOf('a')).toMatchObject({ failed: 2 });
     },
   );
 

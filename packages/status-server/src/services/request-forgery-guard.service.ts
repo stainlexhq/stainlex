@@ -1,4 +1,4 @@
-import { forgedRequestWords } from '../constants/refusal-words.constant.js';
+import { forgedRequestWords, otherSessionWords } from '../constants/refusal-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import { formTokenField } from './admin-form.service.js';
 import { isSameSecret } from './is-same-secret.function.js';
@@ -60,13 +60,15 @@ export class RequestForgeryGuardService {
    *
    * @param request - the request, its body whole; it is read from a copy.
    * @param formToken - the token of the session the request came with.
-   * @throws {RequestRefusedException} 403 when the body is no form, or has no token, another one or several.
+   * @throws {RequestRefusedException} 403 when the body is no form, or has no token, another one or several. The page of
+   *   the refusal keeps the form and asks the person: {@link assertFromOwnPage} has to come first, or another site could
+   *   have its own text shown there.
    */
   async assertFormToken(request: Request, formToken: string): Promise<void> {
     const [givenToken, ...otherTokens] = await this.readFormTokens(request);
     const isOneText = typeof givenToken === 'string' && otherTokens.length === 0;
     if (!isOneText || !isSameSecret(givenToken, formToken)) {
-      throw toForgedRequestRefusal();
+      throw new RequestRefusedException(403, new Map(), otherSessionWords);
     }
   }
 
