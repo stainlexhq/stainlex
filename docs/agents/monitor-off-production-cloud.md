@@ -86,16 +86,21 @@ design weighs it against, **not a quote**: prices differ by region and change.
   pricing page (raw 12 G20).
 - **Long runs write more.** A run longer than 15 seconds stores its finished checks at most every 15 seconds, and only
   when another check has finished; a shorter run writes once, as in the table. Each time is one write of the state, and
-  with a history also one of the run record and one of the summary. Under a limit of 300 seconds that is at most 12 times a
-  run: 12 writes, or 36 with a history. Runs that go on all day store at most 5,760 times a day, 178,560 in a 31-day month:
+  with a history also one of the run record, one of the summary and one of the status feed, which D1 does not keep. Under a
+  limit of 300 seconds that is at most 12 times a run: 12 writes, or 48 with a history (36 in D1). Runs that go on all day store at most 5,760 times a day, 178,560 in a 31-day month:
 
   | Store | At most, for runs that go on all day |
   |---|---|
-  | S3 or Cloud Storage | 178,560 writes a month, or 535,680 with a history, which is about $2.68 at Cloud Storage's price |
-  | R2, for the history | 357,120 Class A a month, inside the free 1 million |
+  | S3 or Cloud Storage | 178,560 writes a month, or 714,240 with a history, which is about $3.57 at Cloud Storage's price |
+  | R2, for the history | 535,680 Class A a month, inside the free 1 million |
   | D1, for the state | 5,760 rows a day |
   | D1, for the state and the history | 28,800 rows a day with a summary of one chunk (3 rows and 2 for each chunk of 90,000 bytes, each time) |
 
+- **The status feed** adds, with a history outside D1, one read a run and one write each time the run writes. For one run a
+  minute of up to 15 seconds that is 44,640 reads and 44,640 writes a month: about $0.24 at Cloud Storage's price.
+- **The state grows with outages.** It keeps the newest 500, about 180 bytes each: about 90 KB, on top of about 210 bytes a
+  check. D1 keeps it as one bound value, and a value may be 2 MB. That D1's limit of 100 KB a statement does not count bound
+  values follows from its page and is UNCONFIRMED on a real database.
 - **Reports add requests.** Every run writes an HTML report and keeps the newest 20 per runner: one write, one list and
   at most one delete a run (design §10, §13.8). Their object prices are in the Cloud Storage and R2 rows above.
 - **Workers CPU.** The cron limit is 30 s of CPU on Paid, and waiting on the network does not count (raw 12 G11). One

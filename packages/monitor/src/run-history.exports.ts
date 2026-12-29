@@ -74,3 +74,4 @@ export {
 export { DashboardModelService } from './services/dashboard-model.service.js';
 export { HtmlDashboardService } from './services/html-dashboard.service.js';
 export { MonitorDashboardService } from './services/monitor-dashboard.service.js';
+export * from './status-feed.exports.js';

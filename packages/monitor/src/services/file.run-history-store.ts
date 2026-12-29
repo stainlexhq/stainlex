@@ -8,6 +8,8 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IStatusFeed } from '../interfaces/i-status-feed.js';
+import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { writeFileAtomically } from './atomic-file-write.function.js';
@@ -21,6 +23,7 @@ import {
   toFailureLocationPrefix,
   toRunDayPrefix,
   toRunRecordKey,
+  toStatusFeedKey,
   toSummaryKey,
   toSummaryPrefix,
 } from './run-history-key.function.js';
@@ -30,6 +33,7 @@ import {
   parseRunHistorySummaryText,
   toRunHistoryText,
 } from './run-history-text.function.js';
+import { parseStatusFeedText, toStatusFeedText } from './status-feed-text.function.js';
 
 /** A stored history object's file extension. */
 const jsonExtension = '.json';
@@ -123,6 +127,23 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
     return this.replaceFile(toSummaryKey(summary.location), toRunHistoryText(summary));
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readFeed} */
+  async readFeed(location: string): Promise<IStatusFeedRead> {
+    try {
+      const text = await readFile(this.toPath(toStatusFeedKey(location)), 'utf8');
+      return parseStatusFeedText(text, location);
+    } catch (error) {
+      const isAbsent = isMissing(error);
+      const problem = isAbsent ? null : describeError(error);
+      return { feed: null, problem, isAccessFailure: !isAbsent };
+    }
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeFeed} */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.replaceFile(toStatusFeedKey(feed.location), toStatusFeedText(feed));
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */

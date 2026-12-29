@@ -1,5 +1,6 @@
 import type { IDocumentProgress } from './i-document-progress.js';
 import type { IRunHistorySummaryRead } from './i-run-history-summary-read.js';
+import type { IStatusFeedRead } from './i-status-feed-read.js';
 
 /**
  * What a run has written of its history so far, so that writing it again replaces and never adds (F50, appendix 2 §G).
@@ -14,4 +15,6 @@ export interface IRunHistoryProgress {
   summaryBefore: IRunHistorySummaryRead | null;
   /** Where the run stands with the summary. */
   summary: IDocumentProgress;
+  /** The location's status feed as it was before this run, which every write folds the run into; `null` until read. */
+  feedBefore: IStatusFeedRead | null;
 }

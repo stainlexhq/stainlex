@@ -13,19 +13,22 @@ History is opt-in. Without `--history` (or `STAINLEX_MONITOR_HISTORY`), a run wr
 
 ## What a run keeps
 
-With a history set, each run writes three kinds of object, all redacted the way the run report is (a secret shows as its `{{env.NAME}}` reference):
+With a history set, each run writes four kinds of object, all redacted the way the run report is (a secret shows as its `{{env.NAME}}` reference):
 
 | Object | Written | Holds |
 |---|---|---|
 | Run record | every run; no other run can rewrite it | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
 | Failure detail | for each failed check, create-only | the check's full redacted result: every step, assertion and response excerpt, as `--format json` prints it. |
 | Summary | every run, replaced | one per location: per check the newest 50 results, per UTC day the run, failure and missed-run counts and a latency histogram, the last failure, and the newest 10 alert deliveries. |
+| Status feed | every run, replaced | one per location, for a status page to read: per check whether it is passing, failing, slow, skipped or not run, since when, and one letter for each of its newest 10 runs; the newest 500 outages with their start and end; and the names of the hosts the checks called. |
 
-A run longer than 15 seconds writes all three every 15 seconds, as far as its checks have got, and each write replaces the one before it. So a run that dies keeps the checks it had finished, its record says `"isRunFinished": false`, and no check is counted twice. A run shorter than that writes once, at its end.
+A run longer than 15 seconds writes all of them every 15 seconds, as far as its checks have got, and each write replaces the one before it. So a run that dies keeps the checks it had finished, its record and its feed say `"isRunFinished": false`, and no check is counted twice. A run shorter than that writes once, at its end.
+
+**The status feed is private.** It names your checks and your hosts, so never put a history in a bucket the public can read. It holds host names only: no path, no query, no port, and no host name that came from a `{{env.NAME}}` value. A check is `slow` when only its response-time assertions failed. In the ten letters `p` is passed, `f` failed, `s` slow, `k` skipped and `n` not run. The feed of 100 checks is under 20 KB, and each outage it lists adds about 140 bytes.
 
 The dashboard reads the summaries and, for each failed check, its newest failure details. It never lists every record, so a dashboard stays quick as the history grows.
 
-History fails open. A record, failure detail or summary that cannot be written raises a Warning (`Monitor/HistoryUnwritable`, or `Monitor/HistoryConflict` when the summary changed between the run reading and writing it) and the run goes on: history never fails a run and never holds back an alert. A summary that cannot be read raises `Monitor/HistoryUnreadable`. The design is [M17 design §4.4 and §4.5](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-v1.md).
+History fails open. A record, failure detail, summary or status feed that cannot be written raises a Warning (`Monitor/HistoryUnwritable`, or `Monitor/HistoryConflict` when the summary changed between the run reading and writing it) and the run goes on: history never fails a run and never holds back an alert. A summary or a feed that cannot be read raises `Monitor/HistoryUnreadable`. The design is [M17 design §4.4 and §4.5](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-v1.md).
 
 ## Choose a store
 
@@ -45,13 +48,15 @@ Notes by store:
 - **S3** needs the credentials your environment already gives the AWS SDK. The summary is replaced with a conditional write (`If-Match`), so two writers never overwrite each other silently. The Lambda template keeps history under `history/` in its own bucket when you uncomment `STAINLEX_MONITOR_HISTORY`, and offers a commented statement for a bucket of its own that allows read, write, list and delete under one prefix and nothing more. On Lambda only an `s3://` value is accepted.
 - **Cloud Storage** replaces the summary with a generation precondition. The Cloud Run template offers the commented `STAINLEX_MONITOR_HISTORY` value and a grant for a bucket of its own.
 - **R2 and D1** are the two stores a Worker can reach. Set one, not both: a Worker with the R2 binding and `STAINLEX_MONITOR_HISTORY` fails at start naming the variables. The wrangler template has both commented out. D1 keeps the same content in tables named `_stainlex_monitor_run`, `_stainlex_monitor_failure`, `_stainlex_monitor_summary` and `_stainlex_monitor_summary_chunk`, created by the history part of `monitor-d1-schema.sql`. The summary is stored in chunks of at most 90,000 bytes and committed by one conditional update, so a write that fails midway is never read.
+- **D1 keeps no status feed.** Everything else in this guide works with D1, the dashboard and the quorum included, but a status page cannot follow the monitor. The first run of each UTC day says so with `Monitor/HistoryUnwritable`, a Warning that fails nothing. To have the feed, remove `STAINLEX_MONITOR_HISTORY` and bind an R2 bucket as `STAINLEX_MONITOR_HISTORY_BUCKET`. Runs recorded in D1 stay there and are not copied.
 
-The keys, the same in a folder and an object store (D1 holds the same content in rows), are:
+The keys, the same in a folder and an object store (D1 holds the same content in rows, without the feed), are:
 
 ```text
 history/runs/<location>/<yyyy-mm-dd>/<startedAt>-<runId>.json
 history/failures/<location>/<check>/<startedAt>-<runId>.json
 history/summary/<location>.json
+history/feed/<location>.json
 ```
 
 `<startedAt>` has its `:` written as `-`, so a key is a valid file name everywhere. The layout is the one in [M17 appendix §C.1 and §C.2](../../../wiki/07-implementation/phase-3/m17-monitor-gaps-design-appendix-v1.md).
@@ -62,7 +67,7 @@ History does not grow forever. The first run of each UTC day at a location prune
 
 - **Run records** of UTC days older than `history.keepDays` are deleted: the oldest day kept is `keepDays - 1` days before today, today included, the same days the summary keeps. The default is 30; the range is 1 to 400.
 - **Failure details** beyond the newest `history.failureDetailKept` per check are deleted. The default is 100; 0 keeps none, and the range is 0 to 1000.
-- The **summary** is never deleted, and a location prunes only its own keys.
+- The **summary** and the **status feed** are never deleted, and a location prunes only its own keys.
 
 A prune that fails raises `Monitor/HistoryUnwritable` as a Warning and the run goes on. Pruning works on every store, a folder and D1 included, so you need no bucket rule. A bucket lifecycle rule that expires old objects is an optional extra of your own, not something stainlex relies on or sets: if you add one, keep it longer than `keepDays` so the dashboard never reads a record it expects.
 

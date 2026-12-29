@@ -4,6 +4,12 @@ import type { ID1AllResult } from '../interfaces/i-d1-all-result.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 
+/** The longest statement D1 takes, in bytes; a bound value has its own limit (raw 14 G4, D1-LIM). */
+const statementMaxBytes = 100_000;
+
+/** The largest string or row D1 takes, in bytes (raw 14 G4, D1-LIM). */
+const valueMaxBytes = 2_000_000;
+
 /**
  * A D1 binding held in memory that answers exactly the statements of `d1Statements` and throws on any other, so a
  * drift between the adapters and the SQL constant fails a spec (F48, M16 task 1030).
@@ -32,6 +38,9 @@ export class InMemoryD1Database implements ID1Database {
   prepare(sql: string): ID1Statement {
     if (!Object.values<string>(d1Statements).includes(sql)) {
       throw new Error(`InMemoryD1Database does not answer: ${sql}`);
+    }
+    if (Buffer.byteLength(sql) > statementMaxBytes) {
+      throw new Error('D1_ERROR: statement too long: SQLITE_TOOBIG');
     }
     return this.statement(sql, []);
   }
@@ -79,6 +88,9 @@ export class InMemoryD1Database implements ID1Database {
   private writeDocument(document: string): Promise<ID1RunResult> {
     if (this.isFailingWrites) {
       return Promise.reject(new Error('D1_ERROR: unavailable'));
+    }
+    if (Buffer.byteLength(document) > valueMaxBytes) {
+      return Promise.reject(new Error('D1_ERROR: string or blob too big: SQLITE_TOOBIG'));
     }
     this.document = document;
     return Promise.resolve(this.result(1));
