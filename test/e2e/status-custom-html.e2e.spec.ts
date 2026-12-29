@@ -137,7 +137,7 @@ describe("the team's own header and footer in a browser (F50, task 1782)", optio
     const publicUrl = `http://127.0.0.1:${String(port)}`;
     await createStatusModule(parts)
       .createPublishPass({
-        ...{ store: adminServer.store, target },
+        ...{ store: adminServer.store, target, isEmergencyFile: null },
         settings: { pageId: 'page', publicUrl, generator: '1' },
       })
       .publish();

@@ -23,6 +23,8 @@ stainlex status <command>
 - [`stainlex status serve`](status-serve.md): Run the admin and publish the page, until stopped.
 - [`stainlex status publish`](status-publish.md): Publish the page once, also to another store.
 - [`stainlex status preview`](status-preview.md): Write the whole page to a folder, and publish nothing.
+- [`stainlex status backup`](status-backup.md): Copy the database to the store of the backups, now.
+- [`stainlex status restore`](status-restore.md): Put a backup in the place of the database.
 - [`stainlex status export`](status-export.md): Print everything as JSON, without secrets.
 - [`stainlex status sign-in-link`](status-sign-in-link.md): Print a link that signs one person in to the admin.
 
@@ -39,7 +41,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - [`status serve`](status-serve.md) is the server: it runs the admin and publishes the page.
 - [`status preview`](status-preview.md) writes the page to a folder to look at, and [`status publish`](status-publish.md) publishes it once, also to another store.
 - [`status export`](status-export.md) prints everything as JSON, without secrets.
-- Only `status init`, `status schema`, `status serve`, `status publish`, `status preview`, `status export` and `status sign-in-link` exist so far.
+- [`status backup`](status-backup.md) copies the database to a private store, as the server does by itself, and [`status restore`](status-restore.md) puts one of the copies in the place of the database.
+- Only `status init`, `status schema`, `status serve`, `status publish`, `status preview`, `status backup`, `status restore`, `status export` and `status sign-in-link` exist so far.
 
 ## Examples
 
@@ -64,10 +67,12 @@ $ stainlex status schema > status.schema.json
 
 ## See also
 
+- [`stainlex status backup`](status-backup.md)
 - [`stainlex status export`](status-export.md)
 - [`stainlex status init`](status-init.md)
 - [`stainlex status preview`](status-preview.md)
 - [`stainlex status publish`](status-publish.md)
+- [`stainlex status restore`](status-restore.md)
 - [`stainlex status schema`](status-schema.md)
 - [`stainlex status serve`](status-serve.md)
 - [`stainlex status sign-in-link`](status-sign-in-link.md)

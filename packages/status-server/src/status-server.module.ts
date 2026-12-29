@@ -3,6 +3,7 @@ import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
+import { createBackupService } from './backup.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
@@ -11,6 +12,7 @@ import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
+import type { IHomeScreenParts } from './interfaces/i-home-screen-parts.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
 import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
@@ -34,6 +36,7 @@ import { DowntimeDueService } from './services/downtime-due.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { ExportService } from './services/export.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
+import { LastBackupService } from './services/last-backup.service.js';
 import { MemberService } from './services/member.service.js';
 import { MonitorViewService } from './services/monitor-view.service.js';
 import { PageBrandService } from './services/page-brand.service.js';
@@ -41,6 +44,7 @@ import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
+import { RestoreMarkService } from './services/restore-mark.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
 import { SetUpScreenService } from './services/set-up-screen.service.js';
@@ -102,9 +106,12 @@ function createComponentTools(
 
 /** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
-  { statusModule, random, secretSource }: IStatusServerModuleParts,
+  { statusModule, clock, random, secretSource }: IStatusServerModuleParts,
   { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
-  tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
+  tools: IIncidentScreenParts &
+    Pick<ISetUpScreenParts, 'shell'> &
+    IComponentScreenTools &
+    Pick<IHomeScreenParts, 'lastBackup'>,
 ): readonly Route[] {
   const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
   const dues = new DowntimeDueService(waitingSteps);
@@ -113,9 +120,14 @@ function createContentRoutes(
     ...tools,
     ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
   });
-  const { offParts = [], hasTeamAlerts = false } = host;
+  const { offParts = [], hasTeamAlerts = false, hasBackups = false } = host;
   return [
-    ...createHomeRoutes({ ...tools, reader: store.reader, dues, offParts, hasTeamAlerts }),
+    ...createHomeRoutes({
+      ...tools,
+      ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups },
+      restoreMarks: new RestoreMarkService(store, clock, random),
+      restoreCatchUp: host.restoreCatchUp ?? null,
+    }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
@@ -143,6 +155,7 @@ function createContentRoutes(
 export function createStatusServerModule(parts: IStatusServerModuleParts): IStatusServerModule {
   const { clock, random, secretSource } = parts;
   const health = new AdminHealthService(clock);
+  const lastBackup = new LastBackupService();
   const createMembers = ({ reader }: IStatusStore): MemberService =>
     new MemberService(reader, random);
   const createSignInLinkService = (store: IStatusStore): SignInLinkService =>
@@ -150,6 +163,8 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
   return {
     createSignInLinkService,
     createExportService: ({ reader }) => new ExportService(reader),
+    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
+    createBackupService: (options) => createBackupService(options, clock),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const { store, adminUrl, publicUrl, publishTarget } = options;
@@ -183,7 +198,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createContentRoutes(parts, options, { ...tools, members, shell }),
+        ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
         ...createApiRoutes(store, tools, publicUrl, random),
       ]);
       const refusals = new RefusalPageService({
@@ -193,6 +208,6 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       return new RequestHandlerService(table, guard, refusals, options);
     },
     createTeamAlertService: (options) => createTeamAlertService(options, clock),
-    createTickLoop: (options) => createTickLoop(options, health, parts),
+    createTickLoop: (options) => createTickLoop(options, health, lastBackup, parts),
   };
 }

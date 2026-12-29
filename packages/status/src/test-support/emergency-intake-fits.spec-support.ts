@@ -24,7 +24,7 @@ const { majorOutage, partialOutage } = ComponentStatus;
  * @param openDatabase - opens a new database.
  */
 export function defineFitTests(openDatabase: OpenDatabase): void {
-  it('publishes nothing new for a file that is on the page already, nor when it is gone', async () => {
+  it('publishes once for a file, and not again when the file is gone', async () => {
     const world = await IntakeWorld.open(await openDatabase());
     // While a component is down its uptime falls, which is news every minute.
     const fields = { name: 'Slow', state: IncidentState.investigating, message: 'We are looking.' };
@@ -33,9 +33,9 @@ export function defineFitTests(openDatabase: OpenDatabase): void {
       change: { action: EmergencyAction.openIncident, fields },
     });
     const pass = world.buildPass();
-    for (const _ of ['taken in', 'gone']) {
+    for (const result of [PublishResult.published, PublishResult.unchanged]) {
       world.wait(minuteMs);
-      expect((await pass.publish()).result).toBe(PublishResult.unchanged);
+      expect((await pass.publish()).result).toBe(result);
       expect(await world.listFileIds()).toEqual([]);
     }
   });

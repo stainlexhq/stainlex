@@ -12,12 +12,14 @@ const { checklist: words } = homeWords;
  * What is left of the set-up, on Home until it is done (F50, design part 2 §9.1).
  *
  * @remarks
- * A step joins `listSteps` with the task that builds what it leads to: the monitor, the backups, the drill and the test email
- * are not here yet.
+ * A step joins `listSteps` with the task that builds what it leads to: the monitor, the drill and the test email are not
+ * here yet. Backups stay on it for as long as `backupTo` is empty (part 3 §16.2).
  */
 export class HomeChecklistService {
   /** @param parts - what Home is built from. */
-  constructor(private readonly parts: Pick<IHomeScreenParts, 'members' | 'hasTeamAlerts'>) {}
+  constructor(
+    private readonly parts: Pick<IHomeScreenParts, 'members' | 'hasTeamAlerts' | 'hasBackups'>,
+  ) {}
 
   /**
    * Draws the list.
@@ -54,6 +56,11 @@ export class HomeChecklistService {
       {
         ...{ title: words.alerts, text: words.alertsText, doneTitle: words.alertsDone },
         isDone: this.parts.hasTeamAlerts,
+        path: null,
+      },
+      {
+        ...{ title: words.backups, text: words.backupsText, doneTitle: words.backupsDone },
+        isDone: this.parts.hasBackups,
         path: null,
       },
     ];

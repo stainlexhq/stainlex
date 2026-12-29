@@ -19,4 +19,5 @@ export type {
 } from './interfaces/i-team-notice.js';
 export type { ICatchUpGate } from './ports/catch-up-gate.port.js';
 export { CatchUpGateService } from './services/catch-up-gate.service.js';
+export { RestoredGateService } from './services/restored-gate.service.js';
 export type { WaitingStepsService } from './services/waiting-steps.service.js';

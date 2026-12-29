@@ -109,8 +109,15 @@ is the file's id, so it is the same in the CLI's page and in the admin.
 - An emergency id counts as held when its file was taken in or decided about, or when an update with that id is in a timeline.
 - The admin deletes these files last of all, after `live.json` and its own file in `passes/`. If they went earlier, a command line
   that misses its own file could take the older page for the live one.
+- After a command line has published, the next pass of the admin commits `publish.json` even if the page is the same, and only
+  then deletes the files. Else no revision would tell that an old copy of the database lacks them.
 - The admin that deletes a file does not publish again for that alone: the id leaves the model with the next change. A new
   process does not know what the last one deleted, and publishes once more.
 - `publish --to` takes in the files of the new store, and copies those the public page holds and the database does not know.
   A preview and a dry run take nothing in, since they write nothing.
 - An update taken in never asks for people to be told (`isTellingWanted` is 0).
+- **After a restore:** first what is public comes back from the model, then the first pass takes in `emergency/`. In between
+  `publication.takenInAt` is 0: caught up with the page, and nobody has read these files yet. So the one gate, which also
+  waits for an owner, does not open early.
+- A restored database has a lower revision than the page until it has published. It is not `DatabaseBehind` while its change
+  log has a restore that is later than all it has published.

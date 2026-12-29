@@ -3,6 +3,7 @@ import type {
   IPublishTarget,
   IStatusSignInConfig,
   IStatusStore,
+  RestoreCatchUpService,
   StatusConfigPart,
 } from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
@@ -32,6 +33,10 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   offParts?: readonly StatusConfigPart[];
   /** Whether the team is told on any channel when something stops, for the checklist on Home; not, when left out. */
   hasTeamAlerts?: boolean;
+  /** Whether `backupTo` names a store, for the checklist on Home; not, when left out. */
+  hasBackups?: boolean;
+  /** Finds what a restored page lacks, for Home; without it Home only says that the page was restored. */
+  restoreCatchUp?: Pick<RestoreCatchUpService, 'readFindings'>;
   /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
   fetchFromProvider?: CustomFetch;
 }

@@ -118,6 +118,17 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
     ]);
   });
 
+  it('says that an upgrade is to come only for a database that is in use', async () => {
+    const steps = [schemaStep1, { version: 2, lastReleaseBefore: '0.9.4', statements: [] }];
+    const isPending = (database: IStatusDatabase, known = steps): Promise<boolean> =>
+      new SchemaStepService(database, fixedClock, known).isUpgradePending();
+
+    await expect(isPending(await factory.openEmpty())).resolves.toBe(false);
+    const database = await openWithSchema(factory);
+    await expect(isPending(database, [schemaStep1])).resolves.toBe(false);
+    await expect(isPending(database)).resolves.toBe(true);
+  });
+
   it('rolls back a failed schema step and names the version to return to', async () => {
     const database = await openWithSchema(factory);
     const failingStep: ISchemaStep = {

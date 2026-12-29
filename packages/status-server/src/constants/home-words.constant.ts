@@ -51,6 +51,15 @@ export const homeWords = {
     alertsText:
       'By Slack or email, when something here stops working. Write teamAlerts into status.yml on the server, then start it again.',
     alertsDone: 'Alerts to the team',
+    backups: 'Set up backups',
+    backupsText:
+      'There is no copy of your drafts, people and subscribers. Write backupTo into status.yml on the server, then start it again.',
+    backupsDone: 'Backups',
   },
-  system: { title: 'System', published: 'Page published', never: 'Not yet' },
+  system: {
+    title: 'System',
+    published: 'Page published',
+    backedUp: 'Backup made',
+    never: 'Not yet',
+  },
 } as const;

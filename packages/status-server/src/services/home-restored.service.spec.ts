@@ -1,0 +1,158 @@
+import {
+  createStatusModule,
+  IncidentState,
+  type IRestoreFindings,
+  RestoredGateService,
+} from '@stainlex/status';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { MemberRole } from '../enums/member-role.enum.js';
+import { adminOrigin, type ITestServer } from '../test-support/admin-access.spec-support.js';
+import { hourMs, planDowntime } from '../test-support/downtime-screens.spec-support.js';
+import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
+import { readWords } from '../test-support/sent-page.spec-support.js';
+import { RestoreMarkService } from './restore-mark.service.js';
+
+const nothingFound: IRestoreFindings = { incidents: [], components: [], unknownPageCount: 0 };
+
+let screens: IncidentScreens;
+let marks: RestoreMarkService;
+let findings: IRestoreFindings | null;
+let send: ITestServer['send'];
+
+/** Says that the page was caught up with the public one, as the publishing part does. */
+async function noteCaughtUp(): Promise<void> {
+  await screens.access.server.store.outsideWrites.write([
+    { sql: 'UPDATE publication SET takenInAt = 1', values: [] },
+  ]);
+}
+
+/** Opens Home as a person of a role who has just signed in. */
+async function openHome(role: string): Promise<readonly [string, string]> {
+  const cookie = await screens.access.signIn(role);
+  const html = await (await send({ path: '/', cookie })).text();
+  return [html.slice(html.indexOf('<main')), cookie];
+}
+
+/** Presses the button of the panel. */
+function press(html: string, cookie: string): Promise<Response> {
+  const read = (name: string): string =>
+    new RegExp(`name="${name}" value="([^"]*)"`).exec(html)?.[1] ?? '';
+  const names = ['formToken', 'changeId', 'seenRevision'];
+  const form = Object.fromEntries(names.map((name) => [name, read(name)]));
+  return send({ method: 'POST', path: '/', cookie, form });
+}
+
+beforeEach(async () => {
+  screens = await IncidentScreens.open();
+  const { access } = screens;
+  const { store } = access.server;
+  marks = new RestoreMarkService(store, access.clock, access.parts.random);
+  findings = nothingFound;
+  send = await access.openAdmin({
+    adminUrl: adminOrigin,
+    restoreCatchUp: {
+      readFindings: () =>
+        findings === null ? Promise.reject(new Error('down')) : Promise.resolve(findings),
+    },
+  });
+});
+
+afterEach(async () => {
+  await screens.close();
+});
+
+describe('HomeRestoredService (F50, task 1769)', () => {
+  it('keeps the clock and mail off until an owner has looked', async () => {
+    const { access, content } = screens;
+    const { store } = access.server;
+    const scheduledFor = access.clock.now().getTime() + hourMs;
+    await planDowntime(screens, { scheduledFor, scheduledUntil: scheduledFor + hourMs });
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    access.clock.advance(hourMs + 60_000);
+
+    // The queue of email asks this gate too, before it sends anything to a subscriber.
+    const gate = new RestoredGateService(store.reader, new SettableGate());
+    const { timeSteps } = createStatusModule(access.parts).createClockServices(store, gate);
+    const readStates = async (): Promise<string[]> => {
+      const query = {
+        states: [IncidentState.scheduled, IncidentState.inProgress],
+        limit: 9,
+        isLatestFirst: false,
+      };
+      return (await content.downtimes.list('page', query)).map(({ state }) => state);
+    };
+    await timeSteps.takeDueSteps('page');
+    await expect(gate.isCaughtUp('page')).resolves.toBe(false);
+    expect(await readStates()).toEqual([IncidentState.scheduled]);
+
+    const [html, cookie] = await openHome(MemberRole.owner);
+    expect(readWords(html)).toContain('This page was restored from a backup');
+    const answer = await press(html, cookie);
+    expect([answer.status, answer.headers.get('Location')]).toEqual([303, '/']);
+
+    await expect(gate.isCaughtUp('page')).resolves.toBe(true);
+    await timeSteps.takeDueSteps('page');
+    expect(await readStates()).toEqual([IncidentState.inProgress]);
+    expect((await openHome(MemberRole.owner))[0]).not.toContain('restored from a backup');
+    const log = readWords(await (await send({ path: '/log', cookie })).text());
+    expect(log).toContain('restored the page from a backup');
+    expect(log).toContain('looked at the restored page, and let it go on');
+  });
+
+  it('shows the panel to everybody and the button to an owner, and refuses the press of anybody else', async () => {
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    const [html, cookie] = await openHome(MemberRole.editor);
+
+    expect(readWords(html)).toContain('Ask an owner to look at it.');
+    expect(html).not.toContain('I have looked');
+    expect((await press(html, cookie)).status).toBe(403);
+    await expect(marks.readMark('page')).resolves.not.toBeNull();
+  });
+
+  it('has no button before the public page was read, and does nothing for a press then', async () => {
+    await marks.markRestored('page');
+    const [early] = await openHome(MemberRole.owner);
+    expect(readWords(early)).toContain('The public page has not been read yet.');
+    expect(early).not.toContain('I have looked');
+
+    await noteCaughtUp();
+    const [html, cookie] = await openHome(MemberRole.owner);
+    await screens.access.server.store.outsideWrites.write([
+      { sql: 'UPDATE publication SET takenInAt = NULL', values: [] },
+    ]);
+    await press(html, cookie);
+    await expect(marks.readMark('page')).resolves.toMatchObject({ isCaughtUp: false });
+
+    await noteCaughtUp();
+    findings = null;
+    expect((await openHome(MemberRole.owner))[0]).not.toContain('I have looked');
+  });
+
+  it('lists what the public page no longer shows, each with its screen', async () => {
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    findings = {
+      incidents: [
+        { id: 'incident0001', name: 'Card <payments>', isDowntime: false },
+        { id: 'downtime0001', name: 'Upgrade', isDowntime: true },
+      ],
+      components: [{ id: 'component001', name: 'Reports' }],
+      unknownPageCount: 3,
+    };
+
+    const [html] = await openHome(MemberRole.owner);
+
+    expect(html).toContain('href="/incidents/incident0001">Card &lt;payments&gt;</a>');
+    expect(html).toContain('href="/downtime/downtime0001">Upgrade</a>');
+    expect(html).toContain('href="/components/component001">Reports</a>');
+    expect(readWords(html)).toContain('nothing of 3 older pages');
+  });
+
+  it('says nothing about a page that was not restored', async () => {
+    expect((await openHome(MemberRole.owner))[0]).not.toContain('restored from a backup');
+  });
+});

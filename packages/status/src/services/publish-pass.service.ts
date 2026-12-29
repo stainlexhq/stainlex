@@ -80,8 +80,7 @@ export class PublishPassService {
     const old = await oldFiles.resolveOldFiles(start, model);
     const isLeft =
       manifest !== null &&
-      // After a restore the page says once more which revision it is from.
-      manifest.adminRevision <= start.content.rows.page.revision &&
+      isOfThisDatabase(manifest, start) &&
       isStoreRight(start, manifest, ownSerials) &&
       !old.isChanged &&
       (await plans.isPublished(model, manifest));
@@ -189,4 +188,16 @@ export class PublishPassService {
     const writtenMs = content.lastWrittenAtMs ?? publishedMs ?? nowMs;
     return Math.min(Math.max(writtenMs, publishedMs ?? 0), nowMs);
   }
+}
+
+/**
+ * Tells whether `publish.json` speaks for this database. After a command line has published, and after a restore, the admin
+ * writes it once even if the page is the same: the changes made without the admin are deleted then, and only the revision in it
+ * tells an old copy of the database, which lacks them, from this one.
+ */
+function isOfThisDatabase(
+  { adminRevision, writer }: IPublishManifest,
+  { content }: IPublishStart,
+): boolean {
+  return writer === 'admin' && adminRevision <= content.rows.page.revision;
 }

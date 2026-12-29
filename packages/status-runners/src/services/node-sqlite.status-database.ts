@@ -1,4 +1,4 @@
-import { access, mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { access, chmod, mkdtemp, open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 
@@ -6,11 +6,14 @@ import {
   assertSchemaNotNewer,
   DatabaseUnusableException,
   type IStatusStatement,
+  readSchemaVersion,
 } from '@stainlex/status';
 
 import { NodeTooOldException } from '../exceptions/node-too-old.exception.js';
 import type { IClosableStatusDatabase } from '../interfaces/i-closable-status-database.js';
-import { describeUnusableDatabase } from './describe-unusable-database.function.js';
+import { copyFolderMark, deleteLeftCopies } from './left-copy.function.js';
+import { readPieces } from './read-pieces.function.js';
+import { describeUnusableDatabase, readUseOfFile } from './describe-unusable-database.function.js';
 
 /** The first Node whose `node:sqlite` is a release candidate. */
 const minimumNodeVersion = '24.15.0';
@@ -71,6 +74,29 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
     }
   }
 
+  /**
+   * Finds out whether a file is open anywhere, and if not, puts everything of it into the one file: only the last connection
+   * can take SQLite out of WAL mode (https://www.sqlite.org/pragma.html#pragma_journal_mode, retrieved 2026-12-29).
+   *
+   * @param filePath - the database file, which must be there.
+   * @returns `free` when nobody has it open; `inUse` when somebody does, and nothing was changed; `damaged` when it is no
+   *   database that can be read, so nobody can tell.
+   * @throws {DatabaseUnusableException} when the file cannot be written.
+   */
+  static async closeForAll(filePath: string): Promise<'free' | 'inUse' | 'damaged'> {
+    const connection = connect(await import('node:sqlite'), filePath);
+    try {
+      const { journal_mode: mode } = connection.prepare('PRAGMA journal_mode = DELETE').get() ?? {};
+      return mode === 'delete' ? 'free' : 'inUse';
+    } catch (error) {
+      const outcome = readUseOfFile(error);
+      if (outcome === null) throw toFailure(filePath, error);
+      return outcome;
+    } finally {
+      connection.close();
+    }
+  }
+
   /** @inheritdoc */
   readAll<TRow>(statement: IStatusStatement): Promise<TRow[]> {
     return this.attempt(() => this.prepareOne(statement.sql).all(...statement.values) as TRow[]);
@@ -106,18 +132,29 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
    * @remarks
    * The copy is made in a folder beside the database, which only this user can open, and deleted once it is read.
    */
-  async backUp(): Promise<Uint8Array> {
-    const copyFolder = await mkdtemp(`${this.filePath}-backup-`);
-    try {
-      const copyPath = join(copyFolder, 'copy.sqlite');
-      await this.copySnapshot(copyPath);
-      this.assertWhole(copyPath);
-      return await readFile(copyPath);
-    } catch (error) {
-      throw toFailure(this.filePath, error);
-    } finally {
-      await rm(copyFolder, { recursive: true, force: true });
-    }
+  backUp(): Promise<Uint8Array> {
+    return this.withCopyFile((copyPath) => readFile(copyPath));
+  }
+
+  /** @inheritdoc */
+  useCopy<TResult>(use: (pieces: AsyncIterable<Uint8Array>) => Promise<TResult>): Promise<TResult> {
+    return this.withCopyFile((copyPath) =>
+      use({ [Symbol.asyncIterator]: () => readPieces(copyPath) }),
+    );
+  }
+
+  /** @inheritdoc */
+  keepCopyOfSchema(): Promise<string> {
+    return this.withCopyFile(async (copyPath) => {
+      // The copy says which schema it has: another server may have upgraded the database since anybody looked.
+      const version = await readSchemaVersion({
+        readAll: (query) => this.readCopy(copyPath, query),
+      });
+      const keptPath = `${this.filePath}.schema-${String(version)}`;
+      await chmod(copyPath, 0o600);
+      await rename(copyPath, keptPath);
+      return keptPath;
+    });
   }
 
   /** @inheritdoc */
@@ -139,6 +176,39 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
       throw new Error(`One statement at a time, and this is more: ${sql}`);
     }
     return statement;
+  }
+
+  /**
+   * Makes a checked copy for as long as some work takes.
+   *
+   * @param use - the work on the copy's file.
+   * @returns what the work gives.
+   */
+  private async withCopyFile<TResult>(
+    use: (copyPath: string) => Promise<TResult>,
+  ): Promise<TResult> {
+    const copyFolder = await mkdtemp(`${this.filePath}${copyFolderMark}`);
+    try {
+      await deleteLeftCopies(this.filePath, copyFolder);
+      const copyPath = join(copyFolder, 'copy.sqlite');
+      await this.copySnapshot(copyPath);
+      this.assertWhole(copyPath);
+      return await use(copyPath);
+    } catch (error) {
+      throw toFailure(this.filePath, error);
+    } finally {
+      await rm(copyFolder, { recursive: true, force: true });
+    }
+  }
+
+  /** Reads from a finished copy, which nobody else has open. */
+  private readCopy<TRow>(copyPath: string, { sql, values }: IStatusStatement): Promise<TRow[]> {
+    const copy = new this.sqlite.DatabaseSync(copyPath);
+    try {
+      return Promise.resolve(copy.prepare(sql).all(...values) as TRow[]);
+    } finally {
+      copy.close();
+    }
   }
 
   /**

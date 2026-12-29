@@ -2,7 +2,6 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { IHttpRequester, IMonitorHttpExchange, IMonitorHttpRequest } from '@stainlex/monitor';
 import { ChangeActorKind, createStatusModule, type IStatusConfig } from '@stainlex/status';
-import { emergencyValidators } from '@stainlex/status/test-support/emergency-page';
 import {
   fillFullDatabase,
   fullDatabasePageId,
@@ -10,6 +9,8 @@ import {
 } from '@stainlex/status/test-support/full-database';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 
+import { emergencyValidators } from '../../../status/src/test-support/emergency-page.spec-support.js';
+import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
@@ -116,10 +117,12 @@ export class TickWorld {
    *
    * @param config - the parts of `status.yml` that are on.
    * @param feedStores - the stores of the monitor's history.
+   * @param backupFiles - the private store of the backups; none when left out.
    */
   async buildServer(
     config: Pick<IStatusConfig, 'heartbeatUrl' | 'teamAlerts'> = {},
     feedStores: readonly IFeedStore[] = [],
+    backupFiles: IBackupOptions['files'] | null = null,
   ): Promise<IWorkingServer> {
     const server = await this.access.openServer();
     const serverModule = this.access.buildServerModule();
@@ -134,7 +137,15 @@ export class TickWorld {
       ...shared,
       target,
       feedStores,
+      backups:
+        backupFiles === null
+          ? null
+          : { files: backupFiles, useCopy: (use): Promise<void> => server.database.useCopy(use) },
       publicUrl,
+      restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
+        ...{ store: server.store, target },
+        isSiteModel: emergencyValidators.siteModel,
+      }),
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),
       isEmergencyFile: emergencyValidators.emergencyFile,

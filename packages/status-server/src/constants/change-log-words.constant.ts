@@ -79,6 +79,10 @@ export const changeLogWords = {
   thePage: 'the page',
   setUp: { before: 'set up the page', isAlone: true },
   ordered: { before: 'changed the order of the components', isAlone: true },
+  restored: { before: 'restored the page from a backup', isAlone: true },
+  lookedAt: { before: 'looked at the restored page, and let it go on', isAlone: true },
+  tookPageBack: { before: 'took components back from the public page', isAlone: true },
+  tookBack: { before: 'took', after: 'back from the public page' },
   members: {
     join: { before: 'signed in for the first time, and is a new member', isAlone: true },
     addSignInMethod: { before: 'got one more way to sign in', isAlone: true },

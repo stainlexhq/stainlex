@@ -39,7 +39,7 @@ export class HomeScreenService {
     private readonly services: IHomeServices,
   ) {}
 
-  /** @returns the line for the route table. */
+  /** @returns the lines for the route table. The one form of Home itself is that of a restored page. */
   buildRoutes(): readonly Route[] {
     return [
       {
@@ -49,6 +49,15 @@ export class HomeScreenService {
         limit: RouteLimit.read,
         scope: RouteScope.session,
         handle: (request, context) => this.show(request, context),
+      },
+      {
+        method: 'POST',
+        path,
+        role: MemberRole.owner,
+        limit: RouteLimit.write,
+        scope: RouteScope.session,
+        isRecentSignInNeeded: false,
+        handle: (request, context) => this.services.restored.confirm(request, context),
       },
     ];
   }
@@ -70,7 +79,7 @@ export class HomeScreenService {
   }
 
   private async renderContent(view: IHomeView): Promise<SafeHtml> {
-    const { troubles, waiting, context } = this.services;
+    const { restored, troubles, waiting, context } = this.services;
     const [downtimes, publication] = await Promise.all([
       this.listDowntimes(view),
       this.readPublication(view),
@@ -79,7 +88,8 @@ export class HomeScreenService {
     const isForPerson = ({ due }: IDueDowntime): boolean => due !== null && due.by !== 'clock';
     const waitingDowntimes = downtimes.filter(isForPerson);
     const others = downtimes.filter((one) => !isForPerson(one));
-    const [troubleRows, { panels, isDoubtful }, contextPanels] = await Promise.all([
+    const [restoredPanel, troubleRows, { panels, isDoubtful }, contextPanels] = await Promise.all([
+      restored.renderRestored(view),
       troubles.listTroubles(view, publication),
       waiting.renderWaiting(view, waitingDowntimes),
       context.renderContext(view, {
@@ -90,6 +100,7 @@ export class HomeScreenService {
     ]);
     return safeHtml`${renderZoneMarker()}<div class="columns">
 <div class="stack">
+${restoredPanel}
 ${renderWrong(troubleRows, isDoubtful)}
 ${panels}
 </div>

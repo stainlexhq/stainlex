@@ -1,7 +1,7 @@
 import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
-import type { EmergencyFile, IPublishTarget, IStatusModule } from '@stainlex/status';
+import type { EmergencyFile, IPublishTarget, ISiteModel, IStatusModule } from '@stainlex/status';
 import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
-import type { IStatusServerModule } from '@stainlex/status-server';
+import type { IBackupOptions, IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { PageStoreService } from '../services/page-store.service.js';
@@ -16,7 +16,7 @@ export interface IStatusServeParts {
   runnersModule: IStatusRunnersModule;
   /** Opens the public store, and refuses one that cannot be used. */
   pageStoreService: PageStoreService;
-  /** Finds a key of the monitor's history that cannot work. */
+  /** Finds a key of the monitor's history, or of the backups, that cannot work. */
   storeCredentialsService: Pick<StoreCredentialsService, 'checkCredentials'>;
   /**
    * Opens a store of the monitor's history, with the monitor's own variables. Nothing is ever written there.
@@ -25,6 +25,15 @@ export interface IStatusServeParts {
    * @param directory - the folder that a relative one is in.
    */
   openHistoryStore: (address: string, directory: string) => Pick<IPublishTarget, 'list' | 'read'>;
+  /**
+   * Opens the private store of the backups, with its own variables.
+   *
+   * @param address - `backupTo` of `status.yml`.
+   * @param directory - the folder that a relative one is in.
+   */
+  openBackupStore: (address: string, directory: string) => IBackupOptions['files'];
+  /** The compiled schema of the public model. */
+  isSiteModel: IDocumentValidator<ISiteModel>;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The compiled `emergencyFileSchema`, for the changes made without the admin. */

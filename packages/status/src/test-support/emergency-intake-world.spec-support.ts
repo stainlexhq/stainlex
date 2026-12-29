@@ -10,8 +10,10 @@ import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
 import { resolvePublishHeaders } from '../services/publish-headers.function.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
+import { createStatusContentServices } from '../status-content.module.js';
 import { createEmergencyPublisher } from '../status-emergency.module.js';
 import { createPublishPass, createStorePublish } from '../status-publish.module.js';
+import { createRestoreCatchUp } from '../status-restore.module.js';
 import { createStatusStore } from '../status-store.module.js';
 import {
   emergencyValidators,
@@ -30,6 +32,12 @@ export interface IEntryNote {
   reason: string | null;
 }
 
+/** The part of a server that publishes. */
+interface IPublishingServer {
+  /** @returns how the pass ended; `null` when an owner must look at the restored page first. */
+  publish(): Promise<IPublishOutcome | null>;
+}
+
 /** Draws a front page and a page for each incident, with all the model says of them. */
 const plainDocumentSource: ISiteDocumentSource = {
   createDocuments: (model) =>
@@ -45,18 +53,18 @@ const plainDocumentSource: ISiteDocumentSource = {
 
 /** A page with its admin, its public store, and people with laptops who have the store's key. */
 export class IntakeWorld {
-  readonly target: InMemoryPublishTarget;
-
   /** Gives each process ids of its own. */
   private processCount = 0;
 
-  private constructor(readonly page: IAdminPage) {
-    this.target = new InMemoryPublishTarget(page.clock);
-  }
+  private constructor(
+    readonly page: IAdminPage,
+    readonly target: InMemoryPublishTarget,
+  ) {}
 
   /** Opens a page with three components, and publishes it. */
   static async open(database: IStatusDatabase): Promise<IntakeWorld> {
-    const world = new IntakeWorld(await openAdminPage(database));
+    const page = await openAdminPage(database);
+    const world = new IntakeWorld(page, new InMemoryPublishTarget(page.clock));
     await world.publish();
     world.wait(60_000);
     return world;
@@ -65,6 +73,46 @@ export class IntakeWorld {
   /** Lets time pass. */
   wait(durationMs: number): void {
     this.page.clock.nowMs += durationMs;
+  }
+
+  /** Opens the same page over an older copy of its database; the public store stays as it is. */
+  openCopy(database: IStatusDatabase): IntakeWorld {
+    const { clock } = this.page;
+    const parts = { clock, random: this.createRandom() };
+    const store = createStatusStore(database, parts);
+    const services = createStatusContentServices(store, parts);
+    const world = new IntakeWorld({ clock, database, services, store }, this.target);
+    world.processCount = this.processCount + 1000;
+    return world;
+  }
+
+  /** Opens the same page over a backup that `status restore` has put in place, with its mark. */
+  async restore(database: IStatusDatabase): Promise<IntakeWorld> {
+    const world = this.openCopy(database);
+    const { nowMs } = this.page.clock;
+    await database.writeBatch([
+      {
+        sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson)
+  VALUES ('restore', 'page', 1, ?1, 'host', 'restore', 'page', 'page', '{"revision":null}')`,
+        values: [nowMs],
+      },
+      { sql: 'UPDATE publication SET restoredAt = ?1, takenInAt = NULL', values: [nowMs] },
+    ]);
+    return world;
+  }
+
+  /** Makes a process of the admin that does what the publishing part of its tick does. */
+  buildServer(processSwitch = new ProcessSwitch()): IPublishingServer {
+    const parts = { clock: this.page.clock, random: this.createRandom() };
+    const store = createStatusStore(processSwitch.wrapDatabase(this.page.database), parts);
+    const target = processSwitch.wrapTarget(this.target);
+    const isSiteModel = emergencyValidators.siteModel;
+    const catchUp = createRestoreCatchUp({ store, target, isSiteModel }, parts);
+    const pass = this.buildPass(processSwitch);
+    return {
+      publish: async (): Promise<IPublishOutcome | null> =>
+        (await catchUp.prepare('page')) ? pass.publish() : null,
+    };
   }
 
   /** Makes a process of the admin that can run a pass, and dies where the switch says. */

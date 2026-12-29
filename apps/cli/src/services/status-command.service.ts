@@ -4,10 +4,12 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
+import { StatusBackupCommandService } from './status-backup-command.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusPreviewCommandService } from './status-preview-command.service.js';
 import { StatusPublishCommandService } from './status-publish-command.service.js';
+import { StatusRestoreCommandService } from './status-restore-command.service.js';
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
 import { StatusServeCommandService } from './status-serve-command.service.js';
 import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
@@ -56,6 +58,8 @@ export class StatusCommandService {
       status,
       commandRun,
     );
+    new StatusBackupCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusRestoreCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
       status,

@@ -1,5 +1,6 @@
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
+import { restoreActions } from '../constants/restore-actions.constant.js';
 import { DatabaseBehindException } from '../exceptions/database-behind.exception.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishNote } from '../interfaces/i-publish-note.js';
@@ -8,9 +9,9 @@ import type { OutsideWriteService } from './outside-write.service.js';
 import { createStatusId } from './status-id.function.js';
 
 /** How far the database is, and whether it was restored. */
-interface IRestoreRow {
+interface IPageStandingRow {
   revision: number;
-  restoredAt: number | null;
+  isRestored: 0 | 1;
 }
 
 /**
@@ -48,7 +49,11 @@ export class PublicationNoteService {
   }
 
   /**
-   * Refuses to publish a database that is older than the page (F50, design part 3 §16.2), unless `status restore` has marked it.
+   * Refuses to publish a database that is older than the page (F50, design part 3 §16.2), unless `status restore` put it there.
+   *
+   * @remarks
+   * A restored database keeps the lower revision until it has published, also when an owner has looked before that and taken
+   * the mark away. So a restore counts that is in the change log and later than all this database has published.
    *
    * @param pageId - the page.
    * @param manifest - what is published; `null` when nothing is.
@@ -56,13 +61,14 @@ export class PublicationNoteService {
    */
   async assertNotBehind(pageId: string, manifest: IPublishManifest | null): Promise<void> {
     if (manifest === null) return;
-    const [row] = await this.reader.readAll<IRestoreRow>({
-      sql: `SELECT revision, restoredAt FROM page LEFT JOIN publication ON publication.pageId = page.id
-  WHERE page.id = ?1`,
-      values: [pageId],
+    const [row] = await this.reader.readAll<IPageStandingRow>({
+      sql: `SELECT revision, restoredAt IS NOT NULL OR EXISTS (SELECT 1 FROM change
+    WHERE change.pageId = page.id AND action = ?2 AND at > COALESCE(publishedAt, 0)) AS isRestored
+  FROM page LEFT JOIN publication ON publication.pageId = page.id WHERE page.id = ?1`,
+      values: [pageId, restoreActions.restore],
     });
     const { adminRevision } = manifest;
-    if (row?.restoredAt === null && row.revision < adminRevision) {
+    if (row?.isRestored === 0 && row.revision < adminRevision) {
       throw new DatabaseBehindException(row.revision, adminRevision);
     }
   }

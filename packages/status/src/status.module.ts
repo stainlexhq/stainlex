@@ -11,6 +11,7 @@ import {
   createStorePublish,
 } from './status-publish.module.js';
 import { createStatusPageServices } from './status-page.module.js';
+import { createRestoreCatchUp } from './status-restore.module.js';
 import { createStatusStore } from './status-store.module.js';
 
 /**
@@ -30,6 +31,7 @@ export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
     createStorePublish: () => createStorePublish(documentSource, parts),
     createEmergencyPublisher: (emergency) =>
       createEmergencyPublisher(emergency, documentSource, parts),
+    createRestoreCatchUp: (catchUp) => createRestoreCatchUp(catchUp, parts),
     createPageServices: createStatusPageServices,
     createPagePreview: (store) => createPagePreview(store, pages, parts.clock),
   };

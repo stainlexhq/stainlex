@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -204,6 +204,32 @@ email: { smtpUrl: "{{env.F50_NOT_SET}}", from: "status@example.com" }
     expect(reporter.stderr).toContain('F50_NOT_SET');
     expect(reporter.stderr).toContain('The heartbeat was not delivered');
     expect(`${reporter.stdout}${reporter.stderr}`).not.toContain('sentinel');
+  });
+
+  it('copies the database to the store of the backups, and keeps publishing when that store cannot be opened', async () => {
+    await setUpPage();
+    await writeFile(join(folder, 'status.yml'), `${smallestFile}backupTo: ./backups\n`);
+    const first = await serve();
+    const listBackups = (): Promise<string[]> =>
+      readdir(join(folder, 'backups', 'acme')).catch(() => []);
+    await vi.waitFor(async () => expect(await listBackups()).toHaveLength(1), 60_000);
+    first.hostProcess.emit('SIGTERM');
+    expect(await first.exitCode).toBe(ExitCode.terminated);
+    expect(first.reporter.stderr).toBe('');
+
+    vi.stubEnv('STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID', 'sentinel-key-id');
+    await writeFile(join(folder, 'status.yml'), `${smallestFile}backupTo: s3://acme-backups\n`);
+    await addComponent('Payments API');
+    const second = await serve();
+    await vi.waitFor(async () => expect(await readFrontPage()).toContain('Payments API'), 60_000);
+    await vi.waitFor(
+      () => expect(second.reporter.stderr).toContain('the part backup failed'),
+      60_000,
+    );
+    second.hostProcess.emit('SIGTERM');
+    await second.exitCode;
+    expect(second.reporter.stderr).toContain('STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY');
+    expect(second.reporter.stderr).not.toContain('sentinel');
   });
 
   it('reads the feed of the history that status.yml names, relative to its folder', async () => {

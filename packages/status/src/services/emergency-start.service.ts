@@ -1,7 +1,6 @@
 import type { IDocumentValidator } from '@stainlex/monitor';
 import type { IClock } from '@stainlex/writer-kit';
 
-import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type {
   IEmergencyRun,
@@ -10,12 +9,11 @@ import type {
 } from '../interfaces/i-emergency-start.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
-import { callPublishStore } from './call-publish-store.function.js';
 import type { EmergencyFileService } from './emergency-file.service.js';
 import { isOldFileKey, readRecordId } from './publish-key.function.js';
 import type { PublishManifestService } from './publish-manifest.service.js';
 import type { PublishWriteService } from './publish-write.service.js';
-import { parseSiteModelText } from './site-model-text.function.js';
+import { readSiteModel, toSiteModelKey } from './read-site-model.function.js';
 import { resolveStoreStanding } from './store-standing.function.js';
 
 /** Reads the published page and the changes it lacks, from the public store alone (F50, design part 1 §5.4, step 2). */
@@ -80,18 +78,11 @@ export class EmergencyStartService {
 
   /** Reads the live model; `null` when somebody published since and deleted it. */
   private async readModel({ entityTag, manifest }: ILiveState): Promise<ISiteModel | null> {
-    const key = `site/${manifest.site}.json`;
-    const file = await callPublishStore(`read "${key}"`, () => this.target.read(key));
-    if (file === null) {
-      if ((await this.reads.manifests.readState()).entityTag !== entityTag) return null;
-      throw new PublishFailedException(`read "${key}"`, 'there is no such file.');
-    }
-    try {
-      return parseSiteModelText(file.text, this.isSiteModel);
-    } catch (error) {
-      if (!(error instanceof ModelTooNewException)) throw error;
-      throw new ModelTooNewException(error.foundVersion, error.knownVersion, manifest.generator);
-    }
+    const model = await readSiteModel(this.target, manifest, this.isSiteModel);
+    if (model !== null) return model;
+    if ((await this.reads.manifests.readState()).entityTag !== entityTag) return null;
+    const action = `read "${toSiteModelKey(manifest)}"`;
+    throw new PublishFailedException(action, 'there is no such file.');
   }
 }
 

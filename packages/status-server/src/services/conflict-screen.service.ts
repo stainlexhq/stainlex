@@ -15,6 +15,7 @@ import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import { isRoleEnough } from './route-permission.function.js';
+import { renderIcon } from './admin-icon.function.js';
 import { renderTexts } from './change-old-text.function.js';
 import { describeConflict } from './conflict-title.function.js';
 import { formatClockBeside } from './incident-time.function.js';
@@ -72,7 +73,7 @@ ${conflicts.map((conflict) => this.renderConflict(view, page, conflict))}</div>`
     const link = thing === null ? '' : safeHtml` <a href="${toThingPath(thing)}">${words.open}</a>`;
     const isEditor = isRoleEnough(view.member.role, MemberRole.editor);
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${describeConflict(conflict)}</h2><span class="small muted">${words.state}</span></div>
-<div class="panel-body small"><p>${words.reason(reason)}</p><p>${place}${link}</p><p class="muted">${describeTime(conflict, view)}</p>${renderContent(conflict, view)}</div>
+<div class="panel-body small"><p>${words.reason(reason)}</p><p>${place}${link}</p><p class="muted">${describeTime(conflict, view)}</p>${renderContent(conflict, view)}${isEditor ? safeHtml`<p>${words.help}</p>` : ''}</div>
 ${isEditor ? this.renderButtons(view, page, conflict) : ''}</section>
 `;
   }
@@ -85,7 +86,7 @@ ${isEditor ? this.renderButtons(view, page, conflict) : ''}</section>
   ): SafeHtml {
     const { changeForms, forms } = this.parts;
     const fields = changeForms.createFields(page, { fileId: id });
-    return safeHtml`<form class="panel-footer" method="post" action="${path}">${forms.renderToken(member)}${forms.renderHiddenFields(fields)}<p>${words.help}</p><div class="actions"><button class="button button-secondary" name="decision" value="${addedByHand}">${words.decisions.addedByHand}</button><button class="button button-quiet" name="decision" value="${discard}">${words.decisions.discard}</button></div></form>`;
+    return safeHtml`<form class="panel-footer actions" method="post" action="${path}">${forms.renderToken(member)}${forms.renderHiddenFields(fields)}<button class="button button-secondary" name="decision" value="${addedByHand}">${words.decisions.addedByHand}</button><button class="button button-quiet" name="decision" value="${discard}">${words.decisions.discard}</button></form>`;
   }
 
   /** Keeps what a person has decided, and goes back to the log. */
@@ -121,7 +122,7 @@ function renderContent(
 ): SafeHtml | string {
   if (file === null) {
     const start = text.slice(0, 500);
-    return safeHtml`<details class="old-text"><summary>${words.whatItSays}</summary><p class="preview">${start}</p></details>`;
+    return safeHtml`<details class="old-text"><summary>${renderIcon('chevron')}${words.whatItSays}</summary><p class="preview">${start}</p></details>`;
   }
   const { target, writtenTexts } = describeFileDeed(file);
   return renderTexts(words.whatItSays, target.kind, writtenTexts, view);

@@ -1,11 +1,11 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import { type EmergencyFile, emergencyFileSchema, type IStatusModule } from '@stainlex/status';
+import type { IStatusModule } from '@stainlex/status';
 import { createStatusRunnersModule } from '@stainlex/status-runners';
-import { Ajv } from 'ajv';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { StatusPublishService } from './services/status-publish.service.js';
+import { compileEmergencyFileSchema } from './status-schemas.wiring.js';
 import { createPageStoreService } from './status-store-clients.wiring.js';
 
 /**
@@ -29,6 +29,6 @@ export function createStatusPublishService(
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,
-    isEmergencyFile: new Ajv().compile<EmergencyFile>(emergencyFileSchema),
+    isEmergencyFile: compileEmergencyFileSchema(),
   });
 }

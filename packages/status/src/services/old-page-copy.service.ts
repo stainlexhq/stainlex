@@ -26,8 +26,11 @@ const assetLinkPattern = /assets\/[\da-f]{32}\.[a-z\d]+/g;
 /** What the source says is published. */
 interface IPublishedList {
   files: IPublishManifest['files'];
-  /** The hash of the live model; `null` when that is not known. */
-  site: string | null;
+  /**
+   * The hash of the live model when a command line published it, which may hold changes the database does not know; else
+   * `null`. What an admin has published is in its database.
+   */
+  cliSite: string | null;
   isRead: boolean;
 }
 
@@ -100,7 +103,7 @@ export class OldPageCopyService {
    */
   private async readHeldChanges(
     { isTakingIn, reader, source }: IOldPageCopyRequest,
-    { site }: IPublishedList,
+    { cliSite: site }: IPublishedList,
     stored: IStoreListing['files'],
   ): Promise<IReadPageFiles> {
     if (!isTakingIn || site === null) return { files: [], unreadKeys: [] };
@@ -140,12 +143,12 @@ export class OldPageCopyService {
     try {
       bytes = await source.readBytes('publish.json');
     } catch {
-      return { files: {}, site: null, isRead: false };
+      return { files: {}, cliSite: null, isRead: false };
     }
-    if (bytes === null) return { files: {}, site: null, isRead: true };
+    if (bytes === null) return { files: {}, cliSite: null, isRead: true };
     const manifest = parseManifest(new TextDecoder().decode(bytes));
-    const { files = {}, site = null } = manifest ?? {};
-    return { files, site, isRead: manifest !== null };
+    const cliSite = manifest?.writer === 'cli' ? manifest.site : null;
+    return { files: manifest?.files ?? {}, cliSite, isRead: manifest !== null };
   }
 
   /** Reads the old pages that say nothing of any incident the database knows: from the new store what it has already. */

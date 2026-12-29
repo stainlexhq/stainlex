@@ -12,6 +12,7 @@ import {
 } from '@stainlex/status';
 import { FolderPublishTarget, parseStoreAddress } from '@stainlex/status-runners';
 
+import { PageRestoredException } from '../exceptions/page-restored.exception.js';
 import { PreviewFolderRefusedException } from '../exceptions/preview-folder-refused.exception.js';
 import { PublishLeaseHeldException } from '../exceptions/publish-lease-held.exception.js';
 import type { IStatusPreviewRequest } from '../interfaces/i-status-preview-request.js';
@@ -41,6 +42,7 @@ export class StatusPublishService {
    * @throws {PublishLeaseHeldException} when somebody else publishes right now.
    * @throws {StatusStoreRefusedException} when the store cannot be used.
    * @throws {StatusPageMissingException} before the set-up.
+   * @throws {PageRestoredException} for the page's own store, until an owner has looked at a restored page.
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
     const { directory, isDryRun, isOtherStore, publicUrl, storeAddress } = request;
@@ -51,6 +53,7 @@ export class StatusPublishService {
     const run = async (store: IStatusStore): Promise<IStorePublishOutcome> => {
       if (!isDryRun && isOtherStore) await pageStoreService.assertFits(target, storeAddress);
       if (!isDryRun && !isOtherStore) {
+        await this.assertNotRestored(store);
         await pageStoreService.assertFirstStoreFits(store, target, storeAddress);
       }
       return this.parts.statusModule.createStorePublish().publish({
@@ -85,6 +88,15 @@ export class StatusPublishService {
         isEmergencyFile: null,
       }),
     );
+  }
+
+  /** Refuses a restored page, which only the server catches up with the public one. */
+  private async assertNotRestored({ reader }: IStatusStore): Promise<void> {
+    const restored = await reader.readAll({
+      sql: 'SELECT 1 FROM publication WHERE restoredAt IS NOT NULL',
+      values: [],
+    });
+    if (restored.length > 0) throw new PageRestoredException();
   }
 
   /** Reads the page's own store. It is opened by the first read, so that a wrong key only leaves out what it holds. */

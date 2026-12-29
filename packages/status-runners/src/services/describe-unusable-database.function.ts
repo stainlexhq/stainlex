@@ -17,6 +17,18 @@ function isSqliteError(error: unknown): error is ISqliteError {
 }
 
 /**
+ * Says what an error of taking a file out of WAL mode tells about it.
+ *
+ * @param error - what `node:sqlite` threw.
+ * @returns whether somebody has the file open, or whether it is damaged; `null` when the error says neither.
+ */
+export function readUseOfFile(error: unknown): 'inUse' | 'damaged' | null {
+  const code = isSqliteError(error) ? error.errcode & 0xff : 0;
+  if (code === 5) return 'inUse';
+  return code === 11 || code === 26 ? 'damaged' : null;
+}
+
+/**
  * Says what an error means for the database file.
  *
  * @param error - what `node:sqlite` threw.

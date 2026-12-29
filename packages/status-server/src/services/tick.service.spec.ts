@@ -92,10 +92,12 @@ describe('TickService (F50, task 1748)', () => {
   it('has nothing to publish, and is well, before there is a page', async () => {
     const { store } = await access.openServer();
     const createPass = vi.fn();
-    const publishing = new PublishingPartService(store, createPass, access.parts, {
-      conflicts: { list: vi.fn() },
-      alerts: { tellTroubles: vi.fn() },
-    });
+    const publishing = new PublishingPartService(
+      store,
+      { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
+      access.parts,
+      { conflicts: { list: vi.fn() }, alerts: { tellTroubles: vi.fn() } },
+    );
     await (await buildTick([publishing])).runTick(signal);
 
     expect(createPass).not.toHaveBeenCalled();
