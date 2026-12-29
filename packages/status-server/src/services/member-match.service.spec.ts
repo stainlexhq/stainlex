@@ -1,9 +1,10 @@
-import { NewMemberRole } from '@stainlex/status';
+import { type IStatusStore, NewMemberRole } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 import { random, SignInWorld } from '../test-support/sign-in-world.spec-support.js';
 import { MemberMatchService } from './member-match.service.js';
+import { MemberService } from './member.service.js';
 
 const googleIssuer = 'https://accounts.google.com';
 const oktaIssuer = 'https://acme.okta.example.com';
@@ -14,13 +15,23 @@ let otherServer: MemberMatchService;
 
 beforeEach(async () => {
   world = await SignInWorld.open();
-  matches = new MemberMatchService(world.store, world.clock, random);
-  otherServer = new MemberMatchService(world.secondStore, world.clock, random);
+  matches = createMatches(world.store);
+  otherServer = createMatches(world.secondStore);
 });
 
 afterEach(async () => {
   await world.close();
 });
+
+/** @returns the matching of one server. */
+function createMatches(store: IStatusStore): MemberMatchService {
+  return new MemberMatchService(
+    store,
+    new MemberService(store.reader, random),
+    world.clock,
+    random,
+  );
+}
 
 /** @returns Anna at Google, with parts replaced. */
 function describeIdentity(parts: Partial<ISignInIdentity> = {}): ISignInIdentity {

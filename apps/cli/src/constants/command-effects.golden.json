@@ -758,6 +758,27 @@
     "optionEffects": []
   },
   {
+    "path": "status sign-in-link",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--email",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--role",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "mcp",
     "effect": "unservable",
     "optionEffects": [
