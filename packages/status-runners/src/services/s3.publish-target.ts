@@ -72,6 +72,14 @@ export class S3PublishTarget implements IPublishTarget {
   }
 
   /** @inheritdoc */
+  async readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const name = toObjectName(this.location, key);
+    return this.call(`read "${key}"`, () =>
+      this.client.readObjectBytes(this.location.bucket, name),
+    );
+  }
+
+  /** @inheritdoc */
   async write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     const name = toObjectName(this.location, key);
     if (options.ifMatch === '') {

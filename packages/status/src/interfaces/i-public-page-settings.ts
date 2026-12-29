@@ -18,6 +18,10 @@ export interface IPublicPageSettings {
   accentColour?: string | null;
   /** See `ISitePage.logoKey`. */
   logoKey?: string | null;
+  /** See `ISitePage.darkLogoKey`. */
+  darkLogoKey?: string | null;
+  /** See `ISitePage.isNameInLogo`. */
+  isNameInLogo?: boolean;
   /** See `ISitePage.faviconKey`. */
   faviconKey?: string | null;
   /** See `ISitePage.isHiddenFromSearch`. */

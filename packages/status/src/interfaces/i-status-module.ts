@@ -1,4 +1,5 @@
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
@@ -43,4 +44,12 @@ export interface IStatusModule {
    * @returns the services.
    */
   createPageServices(): IStatusPageServices;
+
+  /**
+   * Makes what draws the front page with settings that are not saved (F50, design appendix §D, screen 8).
+   *
+   * @param store - the store of the open database.
+   * @returns the preview.
+   */
+  createPagePreview(store: IStatusStore): PagePreviewService;
 }

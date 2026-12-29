@@ -1,3 +1,4 @@
+import { type PageBrand, PageTheme } from '@stainlex/status';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -20,11 +21,18 @@ const nobody: IRouteCaller = { member: null, apiKey: null };
 const ada = { id: 'ada', name: 'Ada', formToken: 'token', hasRecentSignIn: true };
 const assets = await AdminAssetService.create();
 const forms = new AdminFormService();
+const brands = {
+  readBrand: (): Promise<PageBrand> =>
+    Promise.resolve({
+      ...{ name: 'Larkmoor', theme: PageTheme.dark },
+      ...{ logoKey: null, darkLogoKey: null, isNameInLogo: false, faviconKey: null },
+    }),
+};
 const refusals = new RefusalPageService({
-  shell: new AdminShellService(assets, forms),
+  shell: new AdminShellService(assets, forms, brands),
   forms,
   sessions: { readSession: (): Promise<null> => Promise.resolve(null) },
-  reader: { readAll: (): Promise<never[]> => Promise.resolve([]) },
+  brands,
   publicUrl: null,
 });
 const quickLimits: IRequestLimits = {
@@ -63,6 +71,7 @@ const writeCall: IApiRoute = {
 function createGuard(caller: IRouteCaller): IRouteGuard {
   return {
     assertHasOwner: () => Promise.resolve(),
+    isSignedIn: () => Promise.resolve(false),
     identifyCaller: () => Promise.resolve(caller),
   };
 }
@@ -161,8 +170,8 @@ describe('RequestHandlerService (F50, task 1745)', () => {
   });
 
   it('sends a policy that allows no inline script', async () => {
-    const response = await createHandler([...assets.buildRoutes()]).handle(
-      new Request(`${origin}${assets.stylePath}`),
+    const response = await createHandler([ownerScreen]).handle(
+      new Request(`${origin}${ownerScreen.path}`),
       '10.0.0.2',
     );
     const policy = response.headers.get('Content-Security-Policy')?.split('; ');
@@ -262,7 +271,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
 
   it('sends what a refusal needs, such as Retry-After', async () => {
     const guard: IRouteGuard = {
-      assertHasOwner: () => Promise.resolve(),
+      ...createGuard(nobody),
       identifyCaller: () =>
         Promise.reject(new RequestRefusedException(429, new Map([['Retry-After', '30']]))),
     };

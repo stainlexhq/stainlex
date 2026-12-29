@@ -18,6 +18,7 @@ function readAttribute(tag: string, name: string): string | null {
 function readInputs(markup: string): Array<[string, string]> {
   return [...markup.matchAll(/<input[^>]*>/g)]
     .map(([tag]) => tag)
+    .filter((tag) => !/ type="(?:file|color)"/.test(tag))
     .filter((tag) => !/type="(?:checkbox|radio)"/.test(tag) || / checked[ >]/.test(tag))
     .map((tag) => [readAttribute(tag, 'name') ?? '', readAttribute(tag, 'value') ?? 'on']);
 }

@@ -21,6 +21,14 @@ export interface IRouteGuard {
   assertHasOwner(route: Route | undefined): Promise<void>;
 
   /**
+   * Tells whether somebody is signed in, before the body of a form with files is read: only they may send that much.
+   *
+   * @param request - the request, its body still on the way.
+   * @returns whether it has a session. {@link identifyCaller} still checks everything.
+   */
+  isSignedIn(request: Request): Promise<boolean>;
+
+  /**
    * Checks one request.
    *
    * @param request - the request. Its body is whole and within the limit; read it from a `clone()`, because the route

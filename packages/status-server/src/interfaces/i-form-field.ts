@@ -56,4 +56,16 @@ export interface IChoiceField extends IFormField {
   options: readonly IFormOption[];
   /** The value or values chosen. */
   chosen: readonly string[];
+  /** Whether a list may not stay at its empty value. */
+  isRequired?: boolean;
+}
+
+/** A field for a file from the person's device. */
+export interface IFileField extends IFormField {
+  /** The kinds the browser offers, such as `image/png,image/jpeg`. What is sent is checked again by its bytes. */
+  accept: string;
+  /** The most bytes of the file. */
+  maxBytes: number;
+  /** What the script says about a larger one before it is sent. */
+  tooLargeText: string;
 }

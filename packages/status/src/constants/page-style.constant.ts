@@ -24,6 +24,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 /* Header */
 .status-header { position: relative; z-index: 2; border-bottom: 1px solid var(--status-line); }
 .status-header .container { display: flex; align-items: center; gap: var(--status-space-6); min-height: 3.5rem; }
+.status-header .status-brand { padding-block: var(--status-space-2); }
 .status-nav { display: flex; gap: var(--status-space-1); }
 .status-nav a { display: inline-flex; align-items: center; min-height: var(--status-target); padding: 0 var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease); }
 .status-nav a:hover, .status-nav a[aria-current] { color: var(--status-text); }

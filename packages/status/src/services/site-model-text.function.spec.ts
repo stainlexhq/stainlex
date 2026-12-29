@@ -28,6 +28,8 @@ const model: ISiteModel = {
     theme: PageTheme.dark,
     accentColour: null,
     logoKey: null,
+    darkLogoKey: null,
+    isNameInLogo: false,
     faviconKey: null,
     isHiddenFromSearch: false,
   },
