@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.3](https://github.com/stainlexhq/stainlex/compare/v0.4.2...v0.4.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** do not hang when standard input is open but silent ([61b4621](https://github.com/stainlexhq/stainlex/commit/61b46216718a4b6505ee796a7c046d76fded48f3))
+* **cli:** warn when a flag gets a value outside its enum ([051a526](https://github.com/stainlexhq/stainlex/commit/051a5269f474aa1ce6e276fe2b677b2e9f017a1d))
+* **deps:** ws 8.23.4 and semver 6.3.2 and 7.8.6, so installing the CLI reports no vulnerability ([7b4b320](https://github.com/stainlexhq/stainlex/commit/7b4b3200de2a933d5a7a1fcdb1b8e6b5800c5436))
+* **lint:** stainlex lint reports a broken $ref in a part of the spec no method uses ([734a3b7](https://github.com/stainlexhq/stainlex/commit/734a3b74e90962d1e9b5f7ee450669fe26c9b099))
+* **monitor:** --dashboard s3:// writes the dashboard to the bucket ([3a2f30c](https://github.com/stainlexhq/stainlex/commit/3a2f30ca9175524fadd1b804eeb4777482c6bf2c))
+* **surface:** stainlex diff no longer calls a new resource or sub-resource breaking ([4aa37ce](https://github.com/stainlexhq/stainlex/commit/4aa37ce9c27aeba6d0d3ff8fa1c99ddfa814fd8f))
+* the 0.4.3 review: no false warnings, and no slow paths ([1188ebc](https://github.com/stainlexhq/stainlex/commit/1188ebcdf9bd20bfb617ab76512370c6a2a5aa0f))
+
 ## [0.4.2](https://github.com/stainlexhq/stainlex/compare/v0.4.1...v0.4.2) (2026-12-28)
 
 ### Bug Fixes
