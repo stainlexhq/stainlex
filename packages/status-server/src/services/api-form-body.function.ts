@@ -59,7 +59,12 @@ function applyField(form: Map<string, FormValue>, name: string, text: string): v
   if (present !== undefined && !Array.isArray(present)) {
     throw refuseForm();
   }
-  level.set(lastKey, [...(present ?? []), text]);
+  // Not a copy: with one for each entry, a long list would hold up every other request.
+  if (present === undefined) {
+    level.set(lastKey, [text]);
+  } else {
+    present.push(text);
+  }
 }
 
 function toJsonValue(value: FormValue): JsonValue {
@@ -77,12 +82,17 @@ function toJsonObject(level: ReadonlyMap<string, FormValue>): IJsonObject {
  *
  * @param text - the body.
  * @returns the object. Every value in it is a text.
- * @throws {RequestRefusedException} 400 for a name that is not written so, goes too deep or is reserved, and for one that is
+ * @throws {RequestRefusedException} 400 for more than 1,000 names, for a name that is not written so, goes too deep or is reserved, and for one that is
  *   both a value and a level.
  */
 export function readApiForm(text: string): IJsonObject {
   const form = new Map<string, FormValue>();
-  for (const [name, value] of new URLSearchParams(text)) {
+  const fields = [...new URLSearchParams(text)];
+  if (fields.length > apiRules.maxFormNames) {
+    const limit = apiRules.maxFormNames.toLocaleString('en-US');
+    throw createApiRefusal(400, `The form has more than ${limit} names. Send less at once.`);
+  }
+  for (const [name, value] of fields) {
     applyField(form, name, value);
   }
   return toJsonObject(form);
