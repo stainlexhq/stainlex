@@ -9,6 +9,7 @@ import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js'
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
+import { createPeopleRoutes } from './people-screens.module.js';
 import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
@@ -81,10 +82,11 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
-      const shell = new AdminShellService(assets, new AdminFormService());
-      const { store, adminUrl } = options;
-      const sessions = new SessionService(store, secretSource, clock);
+      const forms = new AdminFormService();
+      const shell = new AdminShellService(assets, forms);
+      const { store, adminUrl, publicUrl } = options;
       const members = createMembers(store);
+      const sessions = new SessionService(store, secretSource, clock);
       const guard = new AccessGuardService(
         sessions,
         new RequestForgeryGuardService(adminUrl),
@@ -98,10 +100,17 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         shell,
         reader: store.reader,
       };
+      const signInScreen = createSignInScreen(options, signInParts, members, parts);
+      const pages = new AdminPageService(store.reader, shell, publicUrl);
+      const peopleRoutes = createPeopleRoutes(
+        { store, adminUrl, sessions, pages, members, forms, signInScreen },
+        parts,
+      );
       const table = new RouteTableService([
         ...assets.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
-        ...createSignInScreen(options, signInParts, members, parts).buildRoutes(),
+        ...signInScreen.buildRoutes(),
+        ...peopleRoutes,
         ...createComponentRoutes(createComponentTools(parts, options, shell)),
       ]);
       return new RequestHandlerService(table, guard, shell, options);

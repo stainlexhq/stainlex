@@ -152,6 +152,24 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
     expect(await readRows('session')).toEqual([expect.objectContaining({ method: 'emailLink' })]);
   });
 
+  it('leads on to the page the person wanted, and stands on the screen of their account', async () => {
+    await runSql(
+      "INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('page', 'Acme', 'UTC', '{}', 'k')",
+    );
+    const screen = await send('/sign-in?returnTo=%2Fcomponents');
+    const cookie = `${readCookie(screen)}; ${await askForLink()}`;
+
+    const answer = await send(readLinkPath(), cookie, {});
+    const account = await (await send('/me', readCookie(answer))).text();
+
+    expect(answer.headers.get('Location')).toBe('/components');
+    expect(account).toMatch(/Link by email<\/span><span class="state state-ok">.*Works/);
+    await runSql("UPDATE memberIdentity SET issuer = 'https://accounts.google.com'");
+    expect(await (await send('/me', readCookie(answer))).text()).toContain(
+      'Only for people who sign in no other way.',
+    );
+  });
+
   it('is not used up by a mail scanner', async () => {
     const cookie = await askForLink();
     const path = readLinkPath();

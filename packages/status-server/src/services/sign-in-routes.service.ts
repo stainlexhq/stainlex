@@ -6,6 +6,7 @@ import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignInRoutesParts } from '../interfaces/i-sign-in-routes-parts.js';
 import { readPage } from './read-page.function.js';
+import { buildSignedInAnswer, readReturnPath } from './return-path.function.js';
 import { safeHtml } from './safe-html.function.js';
 
 /** The way in by a link of the host or of a mail, and the way out (F50, design part 2 §9.4, §9.5 and appendix §D). */
@@ -40,7 +41,14 @@ export class SignInRoutesService {
         scope: RouteScope.session,
         isRecentSignInNeeded: false,
         handle: async (request) =>
-          this.redirect('/sign-in', await this.parts.sessions.endSession(request)),
+          // The browser goes on with a GET.
+          new Response(null, {
+            status: 303,
+            headers: {
+              Location: '/sign-in',
+              'Set-Cookie': await this.parts.sessions.endSession(request),
+            },
+          }),
       },
     ];
   }
@@ -66,17 +74,15 @@ export class SignInRoutesService {
   /** Uses the link up, and starts the session. */
   private async signIn(request: Request, { parameters }: IRouteContext): Promise<Response> {
     const token = parameters.get('token') ?? '';
-    const emailLinkCookie = await this.parts.emailLinks?.signIn(request, token);
-    if (typeof emailLinkCookie === 'string') {
-      return this.redirect('/', emailLinkCookie);
-    }
-    const { id } = await this.parts.links.useLink(token);
-    const cookie = await this.parts.sessions.startSession(request, id, signInLinkRules.method);
-    return this.redirect('/', cookie);
+    const cookie =
+      (await this.parts.emailLinks?.signIn(request, token)) ??
+      (await this.signInByHostLink(request, token));
+    return buildSignedInAnswer(request, readReturnPath(request), cookie);
   }
 
-  /** @returns the answer to a form that changes the cookie: the browser goes on with a GET. */
-  private redirect(path: string, cookie: string): Response {
-    return new Response(null, { status: 303, headers: { Location: path, 'Set-Cookie': cookie } });
+  /** @returns the session's cookie for the person of a link that the host made. */
+  private async signInByHostLink(request: Request, token: string): Promise<string> {
+    const { id } = await this.parts.links.useLink(token);
+    return this.parts.sessions.startSession(request, id, signInLinkRules.method);
   }
 }

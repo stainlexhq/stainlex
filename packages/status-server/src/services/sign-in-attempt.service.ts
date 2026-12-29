@@ -9,6 +9,7 @@ import type { ISignInAttemptRow } from '../interfaces/i-sign-in-attempt-row.js';
 import type { IStartedSignIn } from '../interfaces/i-started-sign-in.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
 import { hashText } from './hash-text.function.js';
+import { resolveReturnPath } from './return-path.function.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
 const cookiePattern = new RegExp(
@@ -45,9 +46,14 @@ export class SignInAttemptService {
    *
    * @param methodName - the `name` of the sign-in method.
    * @param memberId - who adds a way to sign in, as their session says; `null` for a plain sign-in.
+   * @param returnPath - the page to go on to, as `resolveReturnPath` gave it; `null` for Home.
    * @returns the attempt, already kept, and the cookie the answer must set.
    */
-  async start(methodName: string, memberId: string | null): Promise<IStartedSignIn> {
+  async start(
+    methodName: string,
+    memberId: string | null,
+    returnPath: string | null = null,
+  ): Promise<IStartedSignIn> {
     const [token, codeVerifier, nonce, browserSecret] = [
       this.secrets.createSecret(),
       this.secrets.createSecret(),
@@ -60,9 +66,9 @@ export class SignInAttemptService {
     await this.store.outsideWrites.write([
       { sql: 'DELETE FROM signInAttempt WHERE expiresAt <= ?1', values: [nowMs] },
       {
-        sql: `INSERT INTO signInAttempt (tokenHash, browserHash, method, memberId, codeVerifier, nonce, expiresAt)
-          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
-        values: [...hashes, methodName, memberId, codeVerifier, nonce, expiresAtMs],
+        sql: `INSERT INTO signInAttempt (tokenHash, browserHash, method, memberId, codeVerifier, nonce, expiresAt, returnTo)
+          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+        values: [...hashes, methodName, memberId, codeVerifier, nonce, expiresAtMs, returnPath],
       },
     ]);
     const returnAddress = this.buildReturnAddress(methodName);
@@ -97,15 +103,16 @@ export class SignInAttemptService {
       },
     ]);
     const [row] = await this.store.reader.readAll<ISignInAttemptRow>({
-      sql: 'SELECT codeVerifier, nonce, memberId FROM signInAttempt WHERE tokenHash = ?1',
+      sql: 'SELECT codeVerifier, nonce, memberId, returnTo FROM signInAttempt WHERE tokenHash = ?1',
       values: [tokenHash],
     });
     if (usedAttempts !== 1 || row === undefined) {
       throw new SignInRefusedException(SignInRefusal.attemptOver);
     }
-    const { memberId, ...secrets } = row;
+    const { memberId, returnTo, ...secrets } = row;
     const returnAddress = this.buildReturnAddress(methodName);
-    return { attempt: { ...secrets, token, returnAddress, emailAddress: null }, memberId };
+    const attempt = { ...secrets, token, returnAddress, emailAddress: null };
+    return { attempt, memberId, returnPath: resolveReturnPath(returnTo) };
   }
 
   /** @returns the one address the provider may send people back to; it must be registered there exactly. */

@@ -42,6 +42,7 @@ describe('SignInAttemptService (F50, task 1756)', () => {
     await expect(attempts.take(comeBack(mine), 'google')).resolves.toEqual({
       attempt: mine.attempt,
       memberId: null,
+      returnPath: null,
     });
     await expect(attempts.take(comeBack(mine), 'google')).rejects.toMatchObject(over);
   });

@@ -2,6 +2,7 @@ import { brandMark } from '@stainlex/status';
 
 import { type AdminIconName, adminIcons } from '../constants/admin-icons.constant.js';
 import { adminMenu } from '../constants/admin-menu.constant.js';
+import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
@@ -53,19 +54,32 @@ ${screen.content}
    * Draws the page that says no. It has no menu, because it is also for people who are not signed in.
    *
    * @param words - what to say.
+   * @param returnPath - the page to come back to after a sign-in; `null` for Home.
    * @returns the whole page.
    */
-  renderRefusal(words: IRefusalWords): SafeHtml {
+  renderRefusal(words: IRefusalWords, returnPath: string | null = null): SafeHtml {
     const command =
       words.command === undefined ? '' : safeHtml`<pre tabindex="0">${words.command}</pre>`;
     const signIn =
       words.isSignInNext === true
-        ? safeHtml`<form action="/sign-in"><button class="button">Sign in</button></form>`
+        ? safeHtml`<form action="/sign-in">${this.renderReturnField(returnPath)}<button class="button">Sign in</button></form>`
         : '';
     return this.renderDoor(
       words.title,
       safeHtml`<p class="lead">${words.text}</p>${command}${signIn}`,
     );
+  }
+
+  /**
+   * Draws the hidden field that carries the wanted page through a sign-in.
+   *
+   * @param returnPath - a path that `resolveReturnPath` gave; `null` for Home.
+   * @returns the field; nothing for Home.
+   */
+  renderReturnField(returnPath: string | null): SafeHtml | string {
+    return returnPath === null
+      ? ''
+      : safeHtml`<input type="hidden" name="${returnPathRules.fieldName}" value="${returnPath}">`;
   }
 
   /**
@@ -164,14 +178,18 @@ ${body}
         : safeHtml`<li><a href="${publicUrl}">${renderIcon('external')}Open the public page</a></li>
 `;
     return safeHtml`<nav class="admin-nav" id="menu" popover aria-label="Admin">
-${groups}<ul>${publicPage}<li><a href="/me">${renderIcon('people')}${member.name}<span class="admin-role">${roleLabels[member.role]}</span></a></li>
+${groups}<ul>${publicPage}<li><a href="/me"${this.renderCurrent('/me', menuPath)}>${renderIcon('people')}${member.name}<span class="admin-role">${roleLabels[member.role]}</span></a></li>
 <li><form method="post" action="/sign-out">${this.forms.renderToken(member)}<button type="submit">${renderIcon('signOut')}Sign out</button></form></li></ul>
 </nav>`;
   }
 
+  /** @returns the mark of the menu's line whose screen is open. */
+  private renderCurrent(path: string, menuPath: string): SafeHtml | string {
+    return path === menuPath ? safeHtml` aria-current="page"` : '';
+  }
+
   private renderEntry({ path, icon, label }: IAdminMenuEntry, menuPath: string): SafeHtml {
-    const current = path === menuPath ? safeHtml` aria-current="page"` : '';
-    return safeHtml`<li><a href="${path}"${current}>${renderIcon(icon)}${label}</a></li>
+    return safeHtml`<li><a href="${path}"${this.renderCurrent(path, menuPath)}>${renderIcon(icon)}${label}</a></li>
 `;
   }
 }
