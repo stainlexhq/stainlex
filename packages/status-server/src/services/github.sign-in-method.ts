@@ -231,21 +231,23 @@ export class GithubSignInMethod implements ISignInMethod {
   /**
    * Reads the address by which an owner may have added the person.
    *
-   * @returns the primary address, if GitHub has verified it; `null` otherwise, and when the addresses cannot be read: a
-   *   person who may come in is not kept out for that.
+   * @returns the primary address, if GitHub has verified it; `null` otherwise.
+   * @throws {SignInRefusedException} `providerUnavailable` when the addresses cannot be read. Trying again costs a click,
+   *   but without the address an added person would become a second one, and stay so.
    */
   private async readPrimaryEmail(accessToken: string): Promise<string | null> {
-    try {
-      const answer = await this.callApi(accessToken, '/user/emails?per_page=100');
-      if (answer.status !== 200) {
-        return null;
-      }
-      const emails = (await answer.json()) as Array<Partial<IGithubEmail>>;
-      const primary = emails.find((email) => email.primary === true);
-      return readVerifiedEmail({ email: primary?.email, email_verified: primary?.verified });
-    } catch {
-      return null;
+    const answer = await this.callApi(accessToken, '/user/emails?per_page=100');
+    if (answer.status !== 200) {
+      throw this.toUnexpectedAnswer(answer);
     }
+    const emails: unknown = await answer.json().catch(() => null);
+    if (!Array.isArray(emails)) {
+      throw new SignInRefusedException(SignInRefusal.providerUnavailable, 'emails_are_not_a_list');
+    }
+    const primary = (emails as Array<Partial<IGithubEmail> | null>).find(
+      (email) => email?.primary === true,
+    );
+    return readVerifiedEmail({ email: primary?.email, email_verified: primary?.verified });
   }
 
   /** Refuses everybody but an active member, by the one membership that counts. */

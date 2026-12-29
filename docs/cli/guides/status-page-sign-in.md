@@ -49,7 +49,7 @@ At the first sign-in GitHub asks the person to authorize the app. It names the a
 | `read:org` | the person's organisations and teams | to see that they are an active member. It is the smallest scope that shows a private membership. It covers **all** their organisations, because GitHub has no scope for one; the status page asks about yours only |
 | `user:email` | [their email addresses](https://docs.github.com/en/rest/users/emails), private ones too | to recognise somebody whom an owner added by email, or who already signs in another way. Only the verified primary address is used |
 
-The app cannot read private code, and cannot change anything. The status page uses the access once, during the sign-in, and does not keep it. If GitHub does not give the addresses, the sign-in goes on without one.
+The app cannot read private code, and cannot change anything. The status page uses the access once, during the sign-in, and does not keep it. If the addresses cannot be read, the sign-in stops and the person is asked to try again, so that nobody whom an owner added gets a second account.
 
 ## When it does not work
 

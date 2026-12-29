@@ -117,7 +117,7 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
       const after = await matches.match(await signIn(), NewMemberRole.reader);
       // Somebody else takes the name that is free now.
       github.answers.set('/user', { body: { id: 2002, login: 'anna-example', name: 'Anna' } });
-      github.answers.delete('/user/emails');
+      github.answers.set('/user/emails', { body: [] });
       const other = await matches.match(await signIn(), NewMemberRole.reader);
 
       expect(after).toBe(before);
@@ -187,17 +187,17 @@ describe('GithubSignInMethod and the email address (F50, task 1757)', () => {
     }
   });
 
-  it('signs in without an email when the emails cannot be read', async () => {
+  it('says that GitHub is unavailable when the emails cannot be read', async () => {
     const answers = [
       { status: 403, body: {} },
       { status: 500, body: '<html>' },
       { body: '<html>' },
       { body: {} },
-      { body: '[null]' },
+      { body: 'null' },
     ];
     for (const answer of answers) {
       github.answers.set('/user/emails', answer);
-      await expect(signIn(), JSON.stringify(answer)).resolves.toMatchObject({ email: null });
+      await expect(signIn(), JSON.stringify(answer)).rejects.toMatchObject(unavailable);
     }
 
     const { fetch } = github;
@@ -207,9 +207,9 @@ describe('GithubSignInMethod and the email address (F50, task 1757)', () => {
         : fetch(address, options),
     );
     const answer = github.authorize(await method.start(attempt));
-    await expect(method.finish(attempt, answer)).resolves.toMatchObject({
-      subject: '1001',
-      email: null,
+    await expect(method.finish(attempt, answer)).rejects.toMatchObject({
+      ...unavailable,
+      detail: 'OAUTH_TIMEOUT',
     });
   });
 });
