@@ -2,16 +2,32 @@ import { heldFormWords } from '../constants/held-form-words.constant.js';
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import type { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IHeldFormWords } from '../interfaces/i-held-form-words.js';
+import type { IDoorOptions } from '../interfaces/i-door-options.js';
 import type { IRefusalPage } from '../interfaces/i-refusal-page.js';
 import type { IRefusalPageParts } from '../interfaces/i-refusal-page-parts.js';
 import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { formTokenField } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
+import { toSignInAddress } from './return-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** The texts of a sent form, each with the name of its field; a field can come several times. */
 type HeldFields = ReadonlyArray<readonly [string, string]>;
+
+/**
+ * Finds out where the page of a refusal leads on to by itself. Somebody who opens a screen that needs a sign-in, such as by
+ * the link of an alert, goes on to the sign-in at once, and from there to the screen.
+ *
+ * @returns the address, where there is one.
+ */
+function resolveNextAddress(
+  status: number,
+  { method }: Request,
+  returnPath: string | null,
+): IDoorOptions {
+  return status === 401 && method === 'GET' ? { nextAddress: toSignInAddress(returnPath) } : {};
+}
 
 /**
  * Draws every page that says no (F50, look guide §4): with the menu for somebody who is signed in, else with a way to sign
@@ -36,7 +52,7 @@ export class RefusalPageService {
    * @returns the whole page.
    */
   async render(
-    { words }: RequestRefusedException,
+    { words, status }: RequestRefusedException,
     request: Request,
     returnPath: string | null,
   ): Promise<string> {
@@ -47,7 +63,8 @@ export class RefusalPageService {
       fields === null || words.heldForm === undefined
         ? this.buildRefusal(words, member, returnPath)
         : this.buildHeldForm(heldFormWords[words.heldForm], member, returnPath ?? '/', fields);
-    return (await this.renderFrame(page, member)).toString();
+    const options = resolveNextAddress(status, request, returnPath);
+    return (await this.renderFrame(page, member, options)).toString();
   }
 
   /**
@@ -109,10 +126,7 @@ export class RefusalPageService {
     fields: HeldFields,
   ): IRefusalPage {
     const { forms } = this.parts;
-    const query = new URLSearchParams({
-      [returnPathRules.fieldName]: returnPathRules.signedInPath,
-    });
-    const signIn = safeHtml`<a class="button" href="${`/sign-in?${query.toString()}`}" target="_blank" rel="noopener">${heldFormWords.signIn}</a>`;
+    const signIn = safeHtml`<a class="button" href="${toSignInAddress(returnPathRules.signedInPath)}" target="_blank" rel="noopener">${heldFormWords.signIn}</a>`;
     const leave = safeHtml`<a class="button button-secondary" href="${path}">${heldFormWords.leave}</a>`;
     const inputs = fields.map(
       ([name, value]) => safeHtml`<input type="hidden" name="${name}" value="${value}">`,
@@ -141,12 +155,14 @@ export class RefusalPageService {
   private async renderFrame(
     { title, text, detail, actions }: IRefusalPage,
     member: ISignedInMember | null,
+    options: IDoorOptions = {},
   ): Promise<SafeHtml> {
     const { shell, brands, publicUrl } = this.parts;
     if (member === null) {
       return shell.renderDoor(
         title,
         safeHtml`<p class="lead">${text}</p>${detail}<div class="door-next">${actions}</div>`,
+        options,
       );
     }
     const buttons = actions.length === 0 ? '' : safeHtml`<div class="actions">${actions}</div>`;

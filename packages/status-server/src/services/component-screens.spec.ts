@@ -350,7 +350,7 @@ describe("a component's own screen (F50, task 1750)", () => {
     expect((await screens.submit(screen, 'value="archive"', {})).status).toBe(401);
     expect((await screens.find('Refunds')).archivedAt).toBeNull();
     const later = await screens.openScreen(`/components/${id}`);
-    expect(readWords(later)).toContain('This needs a sign-in from the last hour.');
+    expect(readWords(later)).toContain('You signed in more than an hour ago. Sign in again');
     expect(later).not.toContain('button-destructive');
   });
 });

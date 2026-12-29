@@ -21,10 +21,7 @@ export const settingsWords = {
   notSavedYet: 'Not on the page yet',
   notSavedYetTitle: 'This is not on the page yet.',
   notSavedYetText: 'Look at the preview, then press Save.',
-  signInFirst: 'Sign in again to change anything here.',
-  signInFirstText:
-    'This needs a sign-in from the last hour. Sign out, sign in again, then come back here.',
-  leaveMineOut: 'Leave mine out',
+  leaveMineOut: 'Discard my change',
   yours: 'Your version',
   onPageNow: 'On the page now',
   nothing: 'None',

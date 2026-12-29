@@ -80,7 +80,9 @@ export class IncidentDraftService {
    * @returns the answer.
    */
   dismiss(request: IIncidentRequest): Promise<Response> {
-    return this.decide(request, IncidentState.dismissed, '/incidents', 'dismissed');
+    // Its own screen, because the way to take that back is there.
+    const path = toIncidentPath(request.incident);
+    return this.decide(request, IncidentState.dismissed, path, 'dismissed');
   }
 
   /**
