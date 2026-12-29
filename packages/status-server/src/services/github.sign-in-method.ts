@@ -1,0 +1,256 @@
+import type { IGithubSignInConfig } from '@stainlex/status';
+import * as openid from 'openid-client';
+
+import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
+import { SignInMethodInvalidException } from '../exceptions/sign-in-method-invalid.exception.js';
+import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
+import type { IGithubMembership } from '../interfaces/i-github-membership.js';
+import type { IGithubUser } from '../interfaces/i-github-user.js';
+import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
+import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
+import type { ISignInMethod } from '../ports/sign-in-method.port.js';
+import { readDisplayName } from './id-token-claims.function.js';
+import { limitAnswerSize } from './limit-answer-size.function.js';
+import { toSignInRefusal } from './sign-in-refusal.function.js';
+
+/** How long one call to GitHub may take. A sign-in makes three, and a request of ours has 20 seconds. */
+const callTimeoutSeconds = 5;
+
+/** GitHub's addresses for signing in. GitHub names this issuer in its answers, and the library compares it. */
+const signInServer = {
+  issuer: 'https://github.com/login/oauth',
+  authorization_endpoint: 'https://github.com/login/oauth/authorize',
+  token_endpoint: 'https://github.com/login/oauth/access_token',
+} as const;
+
+const apiAddress = 'https://api.github.com';
+
+/** GitHub refuses a call that does not say who makes it. The version is the newest, so the one that is kept longest. */
+const apiHeaders = {
+  Accept: 'application/vnd.github+json',
+  'User-Agent': 'stainlex-status',
+  'X-GitHub-Api-Version': '2026-03-10',
+} as const;
+
+/** The smallest scope that shows a private membership. It allows no writing, and no reading of code or of addresses. */
+const membershipScope = 'read:org';
+
+/** The scope, or one that includes it, in the list that GitHub gives with a token. */
+const membershipScopePattern = /(?:^|[\s,])(?:read|write|admin):org(?:$|[\s,])/;
+
+/** The name of an organisation in its address, such as `acme`. */
+const organisationPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
+
+/** The name of a team in its address, such as `on-call`. */
+const teamPattern = /^[\w-][\w.-]*$/;
+
+/** What an answer of the token address holds, as far as it is read here. */
+type RefusedExchange = Partial<openid.TokenEndpointResponse> | null;
+
+/**
+ * Gives a refused exchange the status of the standard, 400: GitHub documents errors in the body and no status for them.
+ * Only so does the library read the error code, which tells the host that the app's secret is wrong.
+ */
+function markRefusedExchange(fetchFromGithub: openid.CustomFetch): openid.CustomFetch {
+  return async (address, options) => {
+    const answer = await fetchFromGithub(address, options);
+    if (address !== signInServer.token_endpoint || answer.status !== 200) {
+      return answer;
+    }
+    const text = await answer.text();
+    return new Response(text, {
+      status: isError(text) ? 400 : 200,
+      headers: answer.headers,
+    });
+  };
+}
+
+/** Whether a JSON text is an error of OAuth. What is no JSON is left to the library. */
+function isError(text: string): boolean {
+  try {
+    return typeof (JSON.parse(text) as RefusedExchange)?.error === 'string';
+  } catch {
+    return false;
+  }
+}
+
+/** @returns the fields of an answer, none of them sure to be there. */
+async function readFields<T>(answer: Response): Promise<Partial<T>> {
+  try {
+    return ((await answer.json()) as Partial<T> | null) ?? {};
+  } catch {
+    throw new SignInRefusedException(SignInRefusal.answerNotGenuine, 'answer_is_not_json');
+  }
+}
+
+/** Whether GitHub answers no because it was asked too often: by a header, or for its second limit only in words. */
+async function isRateLimited(answer: Response): Promise<boolean> {
+  return (
+    answer.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(await answer.text())
+  );
+}
+
+/**
+ * Lets in the active members of one GitHub organisation, or of one team in it (F50, design part 2 §9.2).
+ *
+ * @remarks
+ * GitHub signs people in with OAuth and gives no signed token about them, so this asks its API who came back and whether
+ * they are a member. The code flow, the state and PKCE are `openid-client`'s work, as for the other providers. The token is
+ * used for these two questions and then forgotten.
+ *
+ * A person is known by the number that GitHub gives them. The login is only used to ask for the team, right after GitHub
+ * told it. The email address of a profile is not kept: the documentation does not say that it is verified, and the
+ * addresses that are need one more scope.
+ *
+ * Sources, read on 2026-12-29:
+ * https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps,
+ * https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps,
+ * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api.
+ */
+export class GithubSignInMethod implements ISignInMethod {
+  readonly name = 'github';
+
+  private readonly github: openid.Configuration;
+
+  private readonly organisation: string;
+
+  private readonly team: string | undefined;
+
+  /**
+   * @param config - `signIn.github` of `status.yml`.
+   * @param fetchFromGithub - makes the calls to GitHub: the platform's `fetch`, or a test's.
+   * @throws {SignInMethodInvalidException} when the organisation or the team is not a name as GitHub has them in addresses.
+   */
+  constructor(
+    { organisation, team, clientId, clientSecret }: IGithubSignInConfig,
+    fetchFromGithub: openid.CustomFetch,
+  ) {
+    if (!organisationPattern.test(organisation)) {
+      throw new SignInMethodInvalidException(
+        'signIn.github.organisation',
+        'is not the name of an organisation. Write it as in its address: acme for https://github.com/acme.',
+      );
+    }
+    if (team !== undefined && !teamPattern.test(team)) {
+      throw new SignInMethodInvalidException(
+        'signIn.github.team',
+        'is not the name of a team as GitHub writes it in addresses. Write on-call for the team “On call”.',
+      );
+    }
+    this.organisation = organisation;
+    this.team = team;
+    this.github = new openid.Configuration(
+      signInServer,
+      clientId,
+      undefined,
+      openid.ClientSecretPost(clientSecret),
+    );
+    this.github[openid.customFetch] = markRefusedExchange(limitAnswerSize(fetchFromGithub));
+    this.github.timeout = callTimeoutSeconds;
+  }
+
+  /** @inheritdoc */
+  async start(attempt: ISignInAttempt): Promise<string> {
+    return openid.buildAuthorizationUrl(this.github, {
+      scope: membershipScope,
+      redirect_uri: attempt.returnAddress,
+      state: attempt.token,
+      code_challenge: await openid.calculatePKCECodeChallenge(attempt.codeVerifier),
+      code_challenge_method: 'S256',
+    }).href;
+  }
+
+  /** @inheritdoc */
+  async finish(attempt: ISignInAttempt, answerAddress: string): Promise<ISignInIdentity> {
+    const accessToken = await this.exchangeCode(attempt, answerAddress);
+    const { id, login, name } = await this.readUser(accessToken);
+    await this.assertActiveMember(accessToken, login);
+    return {
+      issuer: signInServer.issuer,
+      subject: String(id),
+      name: readDisplayName({ name: name ?? login }),
+      email: null,
+    };
+  }
+
+  /** @returns the token that GitHub gives for the code of an answer. */
+  private async exchangeCode(attempt: ISignInAttempt, answerAddress: string): Promise<string> {
+    // Only the query is GitHub's: behind a proxy the address of the request is not the public one.
+    const answer = new URL(attempt.returnAddress);
+    answer.search = new URL(answerAddress).search;
+    let tokens: openid.TokenEndpointResponse;
+    try {
+      tokens = await openid.authorizationCodeGrant(this.github, answer, {
+        expectedState: attempt.token,
+        pkceCodeVerifier: attempt.codeVerifier,
+      });
+    } catch (error) {
+      throw toSignInRefusal(error);
+    }
+    // A person can take a scope away. GitHub would then answer as if it blocked the app.
+    if (!membershipScopePattern.test(tokens.scope ?? '')) {
+      throw new SignInRefusedException(SignInRefusal.notAllowed, 'missing_read_org');
+    }
+    return tokens.access_token;
+  }
+
+  /** @returns the person whom the token stands for. */
+  private async readUser(accessToken: string): Promise<IGithubUser> {
+    const answer = await this.callApi(accessToken, '/user');
+    if (answer.status !== 200) {
+      throw this.toUnexpectedAnswer(answer);
+    }
+    const { id, login, name = null } = await readFields<IGithubUser>(answer);
+    // Two people must never share an id, as they would with one that is missing or was rounded.
+    if (id === undefined || !Number.isSafeInteger(id) || id <= 0 || typeof login !== 'string') {
+      throw new SignInRefusedException(SignInRefusal.answerNotGenuine, 'missing_id');
+    }
+    return { id, login, name };
+  }
+
+  /** Refuses everybody but an active member of the organisation, or of the team if there is one. */
+  private async assertActiveMember(accessToken: string, login: string): Promise<void> {
+    const path =
+      this.team === undefined
+        ? `/user/memberships/orgs/${this.organisation}`
+        : `/orgs/${this.organisation}/teams/${this.team}/memberships/${encodeURIComponent(login)}`;
+    const answer = await this.callApi(accessToken, path);
+    if (answer.status === 404) {
+      throw new SignInRefusedException(SignInRefusal.notAllowed, 'not_a_member');
+    }
+    if (answer.status === 403 && !(await isRateLimited(answer))) {
+      throw new SignInMethodInvalidException(
+        'signIn.github.organisation',
+        'does not let this app see its members. The organisation itself must own the app: make it in the settings of the organisation, not of a person, and write its id and secret here.',
+      );
+    }
+    if (answer.status !== 200) {
+      throw this.toUnexpectedAnswer(answer);
+    }
+    const { state, role } = await readFields<IGithubMembership>(answer);
+    if (state !== 'active' || role === 'billing_manager') {
+      throw new SignInRefusedException(SignInRefusal.notAllowed, 'not_an_active_member');
+    }
+  }
+
+  /** Asks GitHub's API one question. */
+  private async callApi(accessToken: string, path: string): Promise<Response> {
+    try {
+      return await openid.fetchProtectedResource(
+        this.github,
+        accessToken,
+        new URL(`${apiAddress}${path}`),
+        'GET',
+        undefined,
+        new Headers(apiHeaders),
+      );
+    } catch (error) {
+      throw toSignInRefusal(error);
+    }
+  }
+
+  /** @returns the refusal for a status that says nothing about the person. */
+  private toUnexpectedAnswer({ status }: Response): SignInRefusedException {
+    return new SignInRefusedException(SignInRefusal.providerUnavailable, `http_${String(status)}`);
+  }
+}
