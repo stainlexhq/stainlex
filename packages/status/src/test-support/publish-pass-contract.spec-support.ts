@@ -4,16 +4,14 @@ import { PublishResult } from '../enums/publish-result.enum.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
-import { PageScriptService } from '../services/page-script.service.js';
 import { resolvePublishHeaders } from '../services/publish-headers.function.js';
-import { SiteDocumentService } from '../services/site-document.service.js';
-import { createStatusPageServices } from '../status-page.module.js';
 import { findPrivateStrings } from './private-strings.spec-support.js';
 import { ProcessSwitch } from './process-switch.spec-support.js';
 import {
   buildPass,
   changeEverything,
   changePage,
+  createRealDocumentSource,
   type IPublishRigSources,
   openPublishRig,
   type OpenRig,
@@ -26,6 +24,7 @@ import {
   setLastSerial,
   toBody,
 } from './publish-pass-fixture.spec-support.js';
+import { defineCleaningTests } from './publish-pass-cleaning.spec-support.js';
 import { defineStopTests } from './publish-pass-stops.spec-support.js';
 
 const minuteMs = 60_000;
@@ -44,10 +43,14 @@ function refuseWritesOf(refusedKey: string, target: IPublishTarget): IPublishTar
 
 /** @returns a store in which somebody else replaces `publish.json` right before each commit. */
 function overtakeCommits(target: IPublishTarget): IPublishTarget {
+  let count = 0;
   return {
     ...new ProcessSwitch().wrapTarget(target),
     write: async (key, body, options): Promise<string | null> => {
-      if (key === 'publish.json') await target.write(key, toBody('{}'), jsonHeaders);
+      if (key === 'publish.json') {
+        count += 1;
+        await target.write(key, toBody(`{"other":${String(count)}}`), jsonHeaders);
+      }
       return target.write(key, body, options);
     },
   };
@@ -62,6 +65,7 @@ function defineOrderTests(openPublished: OpenRig): void {
     await buildPass(rig, processSwitch).publish();
 
     expect(processSwitch.writtenKeys).toEqual([
+      `passes/${String(serialBefore + 2)}.json`,
       'assets/123456.css',
       'history',
       'history/2026-11',
@@ -85,12 +89,10 @@ function defineChangeTests(openPublished: OpenRig): void {
 
     const outcome = await buildPass(rig, processSwitch).publish();
 
-    expect(outcome).toEqual({ result: PublishResult.unchanged, serial: serialBefore + 1 });
-    expect(processSwitch.calls).toEqual([
-      'read publish.json',
-      'list emergency/',
-      'write live.json',
-    ]);
+    expect(outcome).toEqual({
+      ...{ result: PublishResult.unchanged, serial: serialBefore + 1, diagnostics: [] },
+    });
+    expect(processSwitch.calls).toEqual(['read publish.json', 'list ', 'write live.json']);
     expect(await readFiles(rig.target, (key) => key !== 'live.json')).toEqual(filesBefore);
     expect(await readLive(rig.target)).toEqual({
       serial: serialBefore + 1,
@@ -172,7 +174,7 @@ function defineStoreTests(openNew: OpenRig, openPublished: OpenRig): void {
     };
     const wholePass = new ProcessSwitch();
     await buildPass(await openChanged(), wholePass).publish();
-    expect(wholePass.writtenKeys).toHaveLength(8);
+    expect(wholePass.writtenKeys).toHaveLength(9);
     for (const refusedKey of wholePass.writtenKeys) await expectRefusal(openChanged, refusedKey);
   });
 
@@ -181,12 +183,25 @@ function defineStoreTests(openNew: OpenRig, openPublished: OpenRig): void {
     await changeEverything(rig);
 
     const overtaken = await buildPass({ ...rig, target: overtakeCommits(rig.target) }).publish();
-    expect(overtaken).toEqual({ result: PublishResult.overtaken, serial: serialBefore + 2 });
+    // Five rounds, each with a number of its own.
+    expect(overtaken).toMatchObject({ result: PublishResult.overtaken, serial: serialBefore + 6 });
     expect((await readLive(rig.target)).serial).toBe(serialBefore + 1);
 
     const next = await buildPass(rig).publish();
-    expect(next).toEqual({ result: PublishResult.published, serial: serialBefore + 3 });
-    expect((await readLive(rig.target)).serial).toBe(serialBefore + 3);
+    expect(next).toMatchObject({ result: PublishResult.published, serial: serialBefore + 7 });
+    expect((await readLive(rig.target)).serial).toBe(serialBefore + 7);
+  });
+
+  it('alerts after five rounds with PublishContended', async () => {
+    const rig = await openPublished();
+    await changeEverything(rig);
+    const processSwitch = new ProcessSwitch();
+    const target = overtakeCommits(rig.target);
+
+    const { diagnostics, result } = await buildPass({ ...rig, target }, processSwitch).publish();
+    expect(result).toBe(PublishResult.overtaken);
+    expect(diagnostics).toMatchObject([{ code: 'Status/PublishContended', severity: 'warning' }]);
+    expect(processSwitch.writtenKeys.filter((key) => key === 'publish.json')).toHaveLength(5);
   });
 
   it('mends a damaged publish.json, and leaves one of a newer stainlex alone', async () => {
@@ -222,6 +237,7 @@ function defineSerialTests(openNew: OpenRig, openPublished: OpenRig): void {
     expect(await buildPass({ ...rig, target }).publish()).toEqual({
       result: PublishResult.published,
       serial: serialBefore + 2,
+      diagnostics: [],
     });
     // Five files of the page, its model, publish.json and live.json.
     expect(await target.list('')).toHaveLength(8);
@@ -243,8 +259,8 @@ function defineSerialTests(openNew: OpenRig, openPublished: OpenRig): void {
   it('gives a higher number than a pass of another writer that died before its commit', async () => {
     const rig = await openPublished();
     await changeEverything(rig);
-    // The eighth write is that of publish.json: every page is in the store by then.
-    const processSwitch = new ProcessSwitch({ atWrite: 8, isWritten: false });
+    // The ninth write is that of publish.json: every page is in the store by then.
+    const processSwitch = new ProcessSwitch({ atWrite: 9, isWritten: false });
     await expect(buildPass(rig, processSwitch).publish()).rejects.toThrow('killed');
     expect((await readManifest(rig.target)).serial).toBe(serialBefore + 1);
     const seenSerial = (await readFrontModel(rig.target))?.serial ?? 0;
@@ -265,10 +281,7 @@ function defineSerialTests(openNew: OpenRig, openPublished: OpenRig): void {
 
 /** Defines the tests of the real page. */
 function defineRealPageTests(openNew: OpenRig): void {
-  const documentSource = new SiteDocumentService(
-    createStatusPageServices(),
-    new PageScriptService(),
-  );
+  const documentSource = createRealDocumentSource();
 
   it('publishes the real page whole, and leaves it alone when nothing changed', async () => {
     const rig = { ...(await openNew()), documentSource };
@@ -282,7 +295,21 @@ function defineRealPageTests(openNew: OpenRig): void {
     const loadedKeys = [...frontPage.matchAll(/assets\/[\w.]+/g)].map(([key]) => key);
     const ownKeys = loadedKeys.filter((key) => !/logo1|icon1/.test(key));
     expect(ownKeys).toHaveLength(2);
-    expect([...files.keys()]).toEqual(expect.arrayContaining(ownKeys));
+    expect([...files.keys()]).toEqual(
+      expect.arrayContaining([
+        ...ownKeys,
+        ...[
+          '404.html',
+          'history.atom',
+          'history.rss',
+          'history',
+          'history/2026-12',
+          'uptime',
+          'incidents/outage000001',
+        ],
+        ...['api/v2/summary.json', 'api/v2/incidents/outage000001.json'],
+      ]),
+    );
     expect(findPrivateStrings(JSON.stringify([...files]))).toEqual([]);
 
     rig.clock.nowMs += minuteMs;
@@ -323,5 +350,6 @@ export function describePublishPassContract(targetName: string, sources: IPublis
     defineStoreTests(openNew, openPublished);
     defineSerialTests(openNew, openPublished);
     defineRealPageTests(openNew);
+    defineCleaningTests(openNew, openPublished);
   });
 }

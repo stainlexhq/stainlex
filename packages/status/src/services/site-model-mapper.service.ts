@@ -141,8 +141,13 @@ export class SiteModelMapperService {
     };
   }
 
-  /** Makes the events with their updates. A component that left the page keeps its name in them. */
-  private mapEvents(rows: ISiteRows): ISiteEvent[] {
+  /**
+   * Makes the events with their updates. A component that left the page keeps its name in them.
+   *
+   * @param rows - the page's rows, with the events wanted.
+   * @returns the events, in the order of their rows.
+   */
+  mapEvents(rows: ISiteRows): ISiteEvent[] {
     const componentsByEvent = Map.groupBy(rows.eventComponents, ({ eventId }) => eventId);
     const updatesByEvent = Map.groupBy(rows.updates, ({ eventId }) => eventId);
     return rows.events.map((event) => {

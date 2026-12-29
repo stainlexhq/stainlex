@@ -229,7 +229,7 @@ when, is kept in `componentClaim`, so that a past incident or a corrected time c
 
 A pass runs right after a change and once a minute, in the admin and in the CLI alike:
 
-1. **Read** `publish.json`: its serial number, the hash of every file, and its entity tag.
+1. **Read** `publish.json`: its serial number, the hash of every file, and its entity tag. Then list the store.
 2. **Catch up** with `emergency/` (§5.4).
 3. **Render** the current files. Rendering is a pure function: the same data gives the same bytes (P3).
 4. **Write** what differs, in this order: assets, incident pages, history, feeds and `/api/v2`, `site.json`, then the
@@ -242,24 +242,35 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
 
 - **Current files** are the front page, open and planned events and those that ended in this pass, the latest `history`,
   `uptime`, feeds, `/api/v2` and `site.json`. Every pass that changes anything writes the current pages, with the new
-  serial number inside. **Old pages** (past months, past incidents) are written only when they themselves change.
+  serial number inside. **Old pages** (past months, past incidents) are written only when they themselves change. Those
+  that have left `site.json` stay, since an address never dies. The admin draws them again from the database when an
+  incident changes, and when the store has lost them.
 - **The next serial number** is the highest known plus one, or the present time in whole seconds since 1970, whichever is
   larger. So it is also above the numbers a writer cannot see: those of another writer's stopped pass, or those an
   emptied store or a restored database has forgotten. This needs clocks that are roughly right; with a wrong one the
   numbers a writer knows still only rise.
-- **Stopped anywhere, run again.** The start of a pass is noted. If it did not finish, the next one writes every current
-  file and every other whose hash differs, since a half-written store cannot be judged by the current files' hashes.
+- **No two writers share a number,** not even within one second. Before it writes a page, a pass creates
+  `passes/<serial>.json`, create-only, then reads `publish.json` again and starts anew if that has changed. The file goes
+  when the pass has ended, or after an hour. Until then it tells every other writer that a pass is under way, or was
+  stopped.
+- **Stopped anywhere, run again.** Every pass compares the entity tags in the listing with those in `publish.json`, and
+  publishes again when one differs. So a half-written store is mended by whoever comes next, not only by the writer that
+  was stopped.
 - **Two writers.** If step 5 is refused, someone else committed. Start again at step 1 and write all current files,
-  because the two passes may have mixed. After step 5, list `emergency/` once more; a file that this pass did not
-  contain means one more pass. After five rounds, alert and wait for the next minute.
+  because the two passes may have mixed. If the refused writer dies first, the next pass finds its files by their tags;
+  for one minute it leaves them, as their writer may still be at work. After step 5, list `emergency/` once more; a file
+  that this pass did not contain means one more pass. After five rounds, alert and wait for the next minute.
 - **`site.json` is never overwritten.** Each version is stored under its own hash, as `site/<hash>.json`, before the
   commit, and `publish.json` names the live one. So a writer that lost the race, or died halfway, cannot spoil the base
   the next one starts from. These pages go on calling it `site.json`.
 - **The CLI cannot draw old pages,** since `site.json` does not hold them. It copies their entries in `publish.json`
   over as they are, and deletes nothing.
-- **Nothing changed:** one read, one list, one write (`live.json`). Once an hour the admin lists the whole store. A file
-  with an entity tag we were not given is written again and reported. A file that nothing lists and that is more than a
-  day old is deleted, never one in `emergency/`.
+- **Nothing changed:** one read, one list of the whole store, one write (`live.json`). A file with an entity tag we were
+  not given is written again, and reported unless a stopped pass explains it. A file of our own layout that nothing lists
+  and that is more than a day old is deleted, never one in `emergency/` or an owner's own, such as `robots.txt`. *(Until
+  task 1736 the whole store was listed once an hour, which left mixed files up to an hour.)*
+- **An old asset** stays for a day, and longer while a page written before it was dropped is still published: an old page
+  loads the style it was drawn with.
 - **The check on conditional writes.** S3 has `If-Match` and `If-None-Match` (S3-COND), the R2 store's S3 interface has
   both (R2-S3), Cloud Storage has generation conditions (GCS-COND). A store that ignores them would lose updates
   silently, so `init`, `doctor` and the first start **test** it with a probe file and refuse the store if the test

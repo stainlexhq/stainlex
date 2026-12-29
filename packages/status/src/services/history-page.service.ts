@@ -25,6 +25,14 @@ const historyPath = 'history';
 /** How many months the latest page shows (F50, design appendix §E). */
 const latestMonthCount = 3;
 
+/** What the page of one month needs besides the model. */
+interface IMonthFrame {
+  assets: IPageAssetKeys;
+  /** Every month that has a page, the newest first. */
+  months: readonly string[];
+  isFinal: boolean;
+}
+
 /**
  * Draws what happened, month by month (F50, SP-51): `history` with the latest three, and `history/<yyyy-mm>` with one.
  *
@@ -51,20 +59,34 @@ export class HistoryPageService {
    *   page would say that less happened than did.
    */
   listMonths(model: ISiteModel): string[] {
+    const heldSince = this.findHeldSince(model);
+    return this.listAllMonths(model).filter(
+      (month) => heldSince === null || `${month}-01` >= heldSince,
+    );
+  }
+
+  /**
+   * Lists the months from the first one with a part or an event up to now, whether the model holds all of their events or
+   * not.
+   *
+   * @param model - the public model, or one with every event there is.
+   * @param oldestKept - a month the list goes back to at least, `YYYY-MM`; `null` for none.
+   * @returns the months, the newest first.
+   */
+  listAllMonths(model: ISiteModel, oldestKept: string | null = null): string[] {
     const { components, days, events, page } = model;
     const newest = this.time.toMonth(days.lastDay);
     const beginnings = [
       ...events.filter(hasHappened).map(readListedMoment),
       ...components.map(({ createdAtMs }) => createdAtMs),
     ];
-    const oldest =
+    const first =
       beginnings.length === 0
         ? newest
         : this.time.toMonth(this.time.toDay(Math.min(...beginnings), page.timeZone));
-    const heldSince = this.findHeldSince(model);
+    const oldest = oldestKept !== null && oldestKept < first ? oldestKept : first;
     const months: string[] = [];
     for (let month = newest; month >= oldest; month = this.time.addMonths(month, -1)) {
-      if (heldSince !== null && `${month}-01` < heldSince) break;
       months.push(month);
     }
     return months;
@@ -105,10 +127,39 @@ ${latest.map((month) => this.renderLatestMonth(model, month))}${this.renderNeigh
    *   and with the page's look.
    */
   renderMonthPage(model: ISiteModel, month: string, assets: IPageAssetKeys): SafeHtml {
+    const isOver = this.listEvents(model, month).every(isEnded);
     const months = this.listMonths(model);
+    const isFinal = months.indexOf(month) > 0 && isOver;
+    return this.renderMonthDocument(model, month, { assets, months, isFinal });
+  }
+
+  /**
+   * Draws a month the public model does not hold in full any more.
+   *
+   * @param history - the page with every event there is.
+   * @param month - the month.
+   * @param months - every month that has a page, the newest first.
+   * @param assets - the files the page loads.
+   * @returns the whole document. It never asks for a newer version, not even while an event that began in it is still open:
+   *   it is drawn again when an event changes, and not with every pass.
+   */
+  renderOldMonthPage(
+    history: ISiteModel,
+    month: string,
+    months: readonly string[],
+    assets: IPageAssetKeys,
+  ): SafeHtml {
+    return this.renderMonthDocument(history, month, { assets, months, isFinal: true });
+  }
+
+  /** @returns the document of one month. */
+  private renderMonthDocument(
+    model: ISiteModel,
+    month: string,
+    { assets, isFinal, months }: IMonthFrame,
+  ): SafeHtml {
     const place = months.indexOf(month);
     const events = this.listEvents(model, month);
-    const isFinal = place > 0 && events.every(isEnded);
     const title = this.time.formatMonth(month);
     return this.shell.renderPage({
       model,

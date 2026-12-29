@@ -9,8 +9,11 @@ import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { PageScriptService } from '../services/page-script.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
 import { SchemaStepService } from '../services/schema-step.service.js';
+import { SiteDocumentService } from '../services/site-document.service.js';
+import { createStatusPageServices } from '../status-page.module.js';
 import { createPublishPass } from '../status-publish.module.js';
 import { createStatusStore } from '../status-store.module.js';
 import {
@@ -77,6 +80,7 @@ const testDocumentSource: ISiteDocumentSource = {
       { key: styleKey, stage: assets, body: toBody(`a { color: ${page.accentColour ?? ''} }`) },
     ]);
   },
+  createOldDocuments: () => Promise.resolve([]),
 };
 
 /** Fills a database with the full page, whose last pass had the number {@link serialBefore}. */
@@ -129,15 +133,30 @@ export async function changePage(
   { store }: IPublishRig,
   id: string,
   statement: IStatusStatement,
+  target = { kind: ChangeTargetKind.page, id: fullDatabasePageId },
 ): Promise<void> {
   await store.contentWrites.write({
-    change: describeChange(id, {
-      pageId: fullDatabasePageId,
-      target: { kind: ChangeTargetKind.page, id: fullDatabasePageId },
-    }),
+    change: describeChange(id, { pageId: fullDatabasePageId, target }),
     seenRevision: null,
     plan: () => Promise.resolve({ statements: [statement], replacedTexts: [] }),
   });
+}
+
+/** Gives an incident another name, as a change to the incident. */
+export function changeIncident(rig: IPublishRig, id: string, name: string): Promise<void> {
+  const target = { kind: ChangeTargetKind.incident, id };
+  return changePage(rig, `${id} ${name}`, renameIncident(id, name), target);
+}
+
+/** Deletes an incident, as `IncidentService` does. */
+export function deleteIncident(rig: IPublishRig, id: string): Promise<void> {
+  const statement = { sql: 'DELETE FROM incident WHERE id = ?1', values: [id] };
+  return changePage(rig, `${id} deleted`, statement, { kind: ChangeTargetKind.incident, id });
+}
+
+/** @returns what draws the real page. */
+export function createRealDocumentSource(): ISiteDocumentSource {
+  return new SiteDocumentService(createStatusPageServices(), new PageScriptService());
 }
 
 /** @returns the statement that gives an incident another name. */

@@ -26,6 +26,13 @@ const endedStatesJson = JSON.stringify([
   PublicEventState.cancelled,
 ]);
 
+/** The columns of an {@link ISiteEventRow}. */
+const eventColumns = `id, kind, state, name, COALESCE(impactOverride, impact) AS impact,
+    COALESCE(publishedAt, createdAt) AS publishedAtMs, updatedAt AS updatedAtMs, startedAt AS startedAtMs,
+    monitoringAt AS monitoringAtMs, resolvedAt AS resolvedAtMs, scheduledFor AS scheduledForMs,
+    scheduledUntil AS scheduledUntilMs, postmortemText,
+    postmortemPublishedAt AS postmortemPublishedAtMs`;
+
 /**
  * Reads the rows the public model is made from (F50, design part 1 §5.3).
  *
@@ -54,6 +61,31 @@ export class SiteRowsService {
       if (pageAfter?.revision === page.revision) return rows;
     }
     throw new Error('The page changed during every read of it.');
+  }
+
+  /**
+   * Reads every public event there is, however old.
+   *
+   * @remarks
+   * Most passes do not need it. A change during the read can leave the result between two revisions; that change has a
+   * revision nobody has published yet, so the next pass reads everything again.
+   *
+   * @param rows - the page's rows for its 90 days.
+   * @returns the same rows with all events.
+   */
+  async readHistory(rows: ISiteRows): Promise<ISiteRows> {
+    const events = await this.reader.readAll<ISiteEventRow>({
+      sql: `SELECT ${eventColumns} FROM incident
+  WHERE pageId = ?1 AND state IN (SELECT value FROM json_each(?2))
+  ORDER BY COALESCE(scheduledFor, startedAt) DESC, id`,
+      values: [rows.page.id, publicStatesJson],
+    });
+    const eventIdsJson = JSON.stringify(events.map(({ id }) => id));
+    const [eventComponents, updates] = await Promise.all([
+      this.readEventComponents(eventIdsJson),
+      this.readUpdates(eventIdsJson),
+    ]);
+    return { ...rows, events, eventComponents, updates };
   }
 
   /** Reads the page's own row. */
@@ -147,12 +179,7 @@ export class SiteRowsService {
     SELECT *, COALESCE(scheduledFor, startedAt) AS beginsAt FROM incident
     WHERE pageId = ?1 AND state IN (SELECT value FROM json_each(?2))
   )
-  SELECT id, kind, state, name, COALESCE(impactOverride, impact) AS impact,
-    COALESCE(publishedAt, createdAt) AS publishedAtMs, updatedAt AS updatedAtMs, startedAt AS startedAtMs,
-    monitoringAt AS monitoringAtMs, resolvedAt AS resolvedAtMs, scheduledFor AS scheduledForMs,
-    scheduledUntil AS scheduledUntilMs, postmortemText,
-    postmortemPublishedAt AS postmortemPublishedAtMs
-  FROM publicEvent
+  SELECT ${eventColumns} FROM publicEvent
   WHERE state NOT IN (SELECT value FROM json_each(?3))
     OR MAX(startedAt, beginsAt, COALESCE(resolvedAt, 0)) >= ?4
     OR id IN (SELECT id FROM publicEvent ORDER BY beginsAt DESC, id LIMIT ?5)

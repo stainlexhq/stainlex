@@ -4,6 +4,9 @@ export enum PublishResult {
   published = 'published',
   /** The page is as it was, and `live.json` says so. */
   unchanged = 'unchanged',
-  /** Somebody else published meanwhile, so nothing was committed. The next pass puts every file right. */
+  /**
+   * Somebody else published during every round, so nothing was committed. Files of this pass may stand among the committed
+   * ones; the next pass that runs a minute later, whoever runs it, finds them by their entity tags and puts them right.
+   */
   overtaken = 'overtaken',
 }
