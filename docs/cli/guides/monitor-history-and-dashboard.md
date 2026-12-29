@@ -19,7 +19,7 @@ With a history set, each run writes five kinds of object, all redacted the way t
 |---|---|---|
 | Run record | every run; no other run can rewrite it | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
 | Failure detail | for each failed check, create-only | the check's full redacted result: every step, assertion and response excerpt, as `--format json` prints it. |
-| Summary | every run, replaced | one per location: per check the newest 50 results, the last failure, and the newest 10 alert deliveries. It does not grow with the days kept. |
+| Summary | every run, replaced | one per location: per check the newest 50 results, the last failure, and the newest 10 alert deliveries. It does not grow with the days kept: about 680 KB for 100 checks. |
 | Daily file | every run, replaced | one per location and UTC day: per check how many runs passed, failed, were skipped and were missed, and a latency histogram. A run counts on the day it started, once, however often it writes. About 12 KB for 100 checks. |
 | Status feed | every run, replaced | one per location, for a status page to read: per check whether it is passing, failing, slow, skipped or not run, since when, and one letter for each of its newest 10 runs; the newest 500 outages with their start and end; and the names of the hosts the checks called. |
 
@@ -102,7 +102,7 @@ From stainlex 0.4.3 you change nothing in your checks, your channels or your his
 
 **What is new**
 
-- A run executes 16 checks at once, not 4. `--concurrency <n>` sets it on `run`, `daemon` and `serve`.
+- A run executes 16 checks at once, not 4. On Workers it stays 4. `--concurrency <n>` sets it on `run`, `daemon` and `serve`.
 - A run on Lambda or Cloud Run stops starting checks after 185 seconds, and on Workers after 13 minutes and 5 seconds. A check it did not reach is `notRun`: no failure, no recovery, no alert.
 - A run longer than 15 seconds stores its finished checks every 15 seconds, so a run that dies keeps what it had learned.
 - The state keeps the start and end of each check's newest 500 outages.

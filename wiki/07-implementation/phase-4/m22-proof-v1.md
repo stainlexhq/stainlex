@@ -87,6 +87,7 @@ real use on an account may refute it.
 
 ## 4. Known gaps that ship
 
-1. The byte size of the summary for 100 checks was not measured again after the days left it. The test proves only that
-   it no longer grows with the days. The survey measured 4.4 MB for 30 days before the change.
+1. No test holds the byte size of the summary, only that it no longer grows with the days. Measured once by the author of 1709
+   on 2026-12-29, with 100 checks and 30 days: 1,924 KB before, 679 KB after. The survey had measured 4.4 MB before the change, with
+   other checks.
 2. The Deno and Go specs and the image smoke test are covered by CI only (section 1).
