@@ -104,7 +104,8 @@ export const settingsWords = {
     example: 'Paste this and press Show preview to see how it works:',
     wayBack: 'Did your CSS hide the news? Clear the field and save. Or run',
     wayBackCommand: 'stainlex status publish --plain',
-    wayBackResult: 'It publishes the page without your CSS and HTML.',
+    wayBackResult:
+      'It publishes the page without your CSS and HTML. Clear the fields too, or the server brings them back within a minute.',
     showText: 'Show it',
     place: (line: number, column: number): string =>
       `Line ${String(line)}, character ${String(column)}:`,

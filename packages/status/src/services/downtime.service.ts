@@ -129,7 +129,7 @@ export class DowntimeService {
    *
    * @remarks
    * An update with an earlier time is put in its place, such as a start that was written without the admin; a step of the
-   * clock never comes before the last update. A start, an end and a cancellation need no text: without one, a usual sentence
+   * clock never comes before the last update. A start, a check, an end and a cancellation need no text: without one, a usual sentence
    * says it.
    *
    * @param request - who asks.

@@ -197,6 +197,22 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     expect(manual).toMatchObject({ status: 'scheduled', scheduled_auto_in_progress: false });
   });
 
+  it('gives downtime without a text the same message as the screen, and a check its own', async () => {
+    const usual = 'We are doing planned work on Refunds. It may be unavailable during this time.';
+    for (const body of [undefined, '', ' ']) {
+      expect((await planDowntime({ body })).incident_updates).toMatchObject([{ body: usual }]);
+    }
+    const running = await planDowntime({ body: undefined, status: 'in_progress' });
+    expect(running.incident_updates).toMatchObject([{ status: 'in_progress', body: usual }]);
+
+    const checked = await send('PATCH', `/incidents/${running.id}`, { status: 'verifying' });
+    expect(checked.status).toBe(200);
+    expect(checked.body.incident_updates[0]).toMatchObject({
+      status: 'verifying',
+      body: 'The work is done, and we are checking it.',
+    });
+  });
+
   it('cancels and extends', async () => {
     const { id } = await planDowntime();
     const longer = await send('POST', `/incidents/${id}/extend`, {

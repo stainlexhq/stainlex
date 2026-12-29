@@ -106,7 +106,7 @@ describe('AccessGuardService (F50, task 1746)', () => {
 
     const statuses: number[] = [];
     for (let sent = 0; sent < 301; sent += 1) {
-      const request = new Request(`${adminOrigin}${stylePath}`);
+      const request = new Request(`${adminOrigin}/healthz`);
       statuses.push((await handler.handle(request, '192.0.2.7')).status);
     }
 
