@@ -5,8 +5,8 @@ import type { UnwritableShapeKind } from '../enums/unwritable-shape-kind.enum.js
  * (design §3C).
  *
  * @remarks
- * Core raises one `Unsupported/NotYetWritten` Error per shape, at the SDK-model stage, in `lint` and
- * `build` alike, and does not build that target (G22, G47-I5).
+ * Core raises one `Unsupported/NotYetWritten` Error per shape the writer does not report itself, at the
+ * SDK-model stage, in `lint` and `build` alike, and does not build that target (G22, G47-I5).
  */
 export interface IUnwritableShape {
   /** What kind of shape it is. */
@@ -50,4 +50,10 @@ export interface IUnwritableShape {
    * server, or the server out of the SDK, with a Warning, and the SDK is written (R93).
    */
   mcpServerAdvice?: string;
+  /**
+   * Whether the writer raises an Error of its own for this shape, among its findings, that says what to do
+   * (`CLI/GoModuleUnresolved`). The shape still blocks the target, and core raises no
+   * `Unsupported/NotYetWritten` for it, which would only repeat the Error. Absent is `false`.
+   */
+  isReportedByWriter?: boolean;
 }
