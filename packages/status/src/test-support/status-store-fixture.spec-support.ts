@@ -11,6 +11,7 @@ import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import { SchemaStepService } from '../services/schema-step.service.js';
 import { createStatusStore } from '../status-store.module.js';
+import { holdToD1Limits } from './d1-limits.spec-support.js';
 
 /** How a database's spec gives the store's contract its databases; the spec closes and deletes them itself. */
 export interface IStatusStoreDatabases {
@@ -59,8 +60,9 @@ export class SettableClock implements IClock {
 }
 
 /** Gives the same numbers in every run, and two holders different ones. */
-class CountingRandom implements IRandom {
-  private state = 1;
+export class CountingRandom implements IRandom {
+  /** @param state - the seed, 1 or more. */
+  constructor(private state = 1) {}
 
   nextFloat(): number {
     this.state = (this.state * 48_271) % 2_147_483_647;
@@ -166,7 +168,8 @@ export async function readEverything(store: IStatusStore): Promise<Map<string, o
 
 /** Opens two servers on a new database with the schema and nothing else. */
 export async function openEmptyServers(databases: IStatusStoreDatabases): Promise<ITwoServers> {
-  const [database, secondDatabase] = await databases.openTwice();
+  const [database, secondDatabase] = (await databases.openTwice()).map(holdToD1Limits);
+  if (database === undefined || secondDatabase === undefined) throw new Error('no two connections');
   const [firstClock, secondClock] = [new SettableClock(), new SettableClock()];
   await new SchemaStepService(database, firstClock).applyPendingSteps();
   const random = new CountingRandom();

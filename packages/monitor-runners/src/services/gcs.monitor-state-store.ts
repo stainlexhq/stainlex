@@ -72,7 +72,7 @@ export class GcsMonitorStateStore implements IMonitorStateStore {
    * @param path - the `gs://<bucket>/<object>` path of the state.
    * @param state - the state to keep.
    * @param revision - the generation the run read, or `null` when it found no object.
-   * @returns written; `isConflict` when a newer state is in place, which is left alone; otherwise the problem.
+   * @returns written, with the object's new generation; `isConflict` when a newer state is in place, which is left alone; otherwise the problem.
    */
   async write(
     path: string,
@@ -98,6 +98,7 @@ export class GcsMonitorStateStore implements IMonitorStateStore {
       isWritten: result.isWritten,
       problem: result.problem,
       isConflict: result.isPreconditionFailed,
+      revision: result.generation,
     };
   }
 }

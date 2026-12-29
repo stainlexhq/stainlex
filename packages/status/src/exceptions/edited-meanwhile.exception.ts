@@ -20,14 +20,19 @@ export class EditedMeanwhileException extends DomainException {
   /**
    * @param ownTexts - what the person typed or chose, unchanged.
    * @param changesMeanwhile - what was done to the same thing since, oldest first, each with its texts, maker and time;
-   *   empty when only the rest of the page kept changing, or when the log cannot say.
+   *   empty when the page was busy, or when the log cannot say.
+   * @param isPageBusy - whether other changes came first at every retry, though none is known to concern the same thing:
+   *   the same change may simply be sent again.
    */
   constructor(
     readonly ownTexts: readonly IChangeText[],
     readonly changesMeanwhile: readonly IChangeRecord[],
+    readonly isPageBusy = false,
   ) {
     super(
-      'Nothing was saved, because the page was changed in the meantime. Look at it as it is now, then send your change again.',
+      isPageBusy
+        ? 'Nothing was saved, because other changes to the page kept coming first. Send your change again.'
+        : 'Nothing was saved, because the page was changed in the meantime. Look at it as it is now, then send your change again.',
     );
   }
 }

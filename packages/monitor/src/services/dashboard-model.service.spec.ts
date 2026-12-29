@@ -30,6 +30,10 @@ class SummaryOnlyStore implements IRunHistoryStore, IAlertClaimStore {
     return Promise.resolve(written);
   }
 
+  replaceRecord(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
   writeFailureDetail(): Promise<IMonitorStateWriteOutcome> {
     return Promise.resolve(written);
   }

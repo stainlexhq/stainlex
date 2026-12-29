@@ -1,4 +1,5 @@
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import type { IS3Location } from '../interfaces/i-s3-location.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
@@ -40,15 +41,25 @@ export class S3RunHistoryStore extends ObjectRunHistoryStore {
   }
 
   /** @inheritdoc */
-  protected replaceObject(key: string, text: string, revision: string | null): Promise<boolean> {
-    return this.client.putObjectIf(
+  protected async replaceObject(
+    key: string,
+    text: string,
+    revision: string | null,
+  ): Promise<IObjectReplacement> {
+    const etag = await this.client.writeObject(
       this.location.bucket,
       key,
-      text,
+      new TextEncoder().encode(text),
       revision === null
         ? { contentType: jsonContentType, ifNoneMatch: '*' }
         : { contentType: jsonContentType, ifMatch: revision },
     );
+    return { isWritten: etag !== null, revision: etag };
+  }
+
+  /** @inheritdoc */
+  protected overwriteObject(key: string, text: string): Promise<void> {
+    return this.client.putObject(this.location.bucket, key, text, jsonContentType);
   }
 
   /** @inheritdoc */

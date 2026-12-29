@@ -36,7 +36,10 @@ describe('MonitorRunReporterService', () => {
       verbose: false,
     });
     expect(reporter.stdout).toBe(
-      'NOT RUN orders (0 ms)\n0 of 1 checks passed, 0 failed, 0 skipped, 1 not run; Slack: 0 sent, 0 failed\n',
+      'NOT RUN orders (0 ms)\nRun incomplete: 0 of 1 checks passed, 0 failed, 0 skipped, 1 not run; Slack: 0 sent, 0 failed\n',
     );
+    const failing = { ...report, isFailing: true };
+    new MonitorRunReporterService(reporter).reportRunLine(failing, OutputFormat.pretty);
+    expect(reporter.stdout).toContain('Run failed: 0 of 1 checks passed');
   });
 });

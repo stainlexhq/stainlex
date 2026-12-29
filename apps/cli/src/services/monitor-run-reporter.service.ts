@@ -2,7 +2,9 @@ import { DiagnosticJsonService } from '@stainlex/diagnostics';
 import {
   type IMonitorCheckResult,
   type IMonitorRunReport,
+  countNotRun,
   describeAssertionFailure,
+  describeRunVerdict,
   type IMonitorStepResult,
   JunitReportService,
   DeliveryStatus,
@@ -186,15 +188,16 @@ export class MonitorRunReporterService {
 
   /**
    * `<p> of <n> checks passed, <f> failed, <s> skipped; Slack: <x> sent, <y> failed`, with `, <r> not run` after the
-   * skipped when a deadline cut checks off.
+   * skipped and the run's verdict before it all when a deadline cut checks off.
    */
   private renderSummary(report: IMonitorRunReport): string {
     const countOf = (status: MonitorCheckStatus): number =>
       report.checks.filter((check) => check.status === status).length;
     const sentOf = (status: MonitorNotificationStatus): number =>
       report.notifications.filter((notification) => notification.status === status).length;
-    const notRun = countOf(MonitorCheckStatus.notRun);
+    const notRun = countNotRun(report);
+    const verdict = notRun === 0 ? '' : `${describeRunVerdict(report)}: `;
     const cutOff = notRun === 0 ? '' : `, ${notRun} not run`;
-    return `${countOf(MonitorCheckStatus.passed)} of ${report.checks.length} checks passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped${cutOff}; Slack: ${sentOf(MonitorNotificationStatus.sent)} sent, ${sentOf(MonitorNotificationStatus.failed)} failed`;
+    return `${verdict}${countOf(MonitorCheckStatus.passed)} of ${report.checks.length} checks passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped${cutOff}; Slack: ${sentOf(MonitorNotificationStatus.sent)} sent, ${sentOf(MonitorNotificationStatus.failed)} failed`;
   }
 }

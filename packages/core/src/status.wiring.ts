@@ -27,8 +27,10 @@ export function createStatusMethods(
       statusModule,
       statusConfigService: createStatusConfigReader(yamlSourceService),
       loadServerModule: async (): Promise<IStatusServerModule> => {
-        const { createStatusServerModule } = await import('@stainlex/status-server');
-        return createStatusServerModule({ ...parts, statusModule });
+        const { createStatusServerModule, WebCryptoSecretSource } =
+          await import('@stainlex/status-server');
+        const secretSource = new WebCryptoSecretSource();
+        return createStatusServerModule({ ...parts, statusModule, secretSource });
       },
     },
   };

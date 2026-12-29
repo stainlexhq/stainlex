@@ -18,9 +18,21 @@ const outageSchema: SchemaObject = {
   },
 };
 
+/** The schema of what the channels were last told of a check (F50, appendix 2 §G). */
+const toldStateSchema: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['lastRunAt', 'consecutiveFailures', 'failingSince'],
+  properties: {
+    lastRunAt: { type: ['string', 'null'], pattern: instantPattern },
+    consecutiveFailures: { type: 'integer', minimum: 0 },
+    failingSince: { type: ['string', 'null'], pattern: instantPattern },
+  },
+};
+
 /**
  * The schema of one check's entry (appendix C.1; `openIncidents` optional, M17 appendix §A.6, G-25; `lastClaimSeq`
- * optional, M17 appendix §C.3; `outages` optional, F50 appendix 2 §G).
+ * optional, M17 appendix §C.3; `outages` and `lastTold` optional, F50 appendix 2 §G).
  */
 const checkStateSchema: SchemaObject = {
   type: 'object',
@@ -43,6 +55,7 @@ const checkStateSchema: SchemaObject = {
     openIncidents: { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true },
     lastClaimSeq: { type: 'integer', minimum: 1 },
     outages: { type: 'array', items: outageSchema },
+    lastTold: toldStateSchema,
   },
 };
 
@@ -57,5 +70,6 @@ export const monitorStateSchema: SchemaObject = {
   properties: {
     schemaVersion: { const: 1 },
     checks: { type: 'array', items: checkStateSchema },
+    unfinishedRunId: { type: 'string', minLength: 1 },
   },
 };

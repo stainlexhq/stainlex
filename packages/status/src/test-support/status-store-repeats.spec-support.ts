@@ -89,7 +89,11 @@ function defineDoubtfulIdTests(databases: IStatusStoreDatabases): void {
   });
 
   it.each([
-    ['another maker', { actor: { kind: ChangeActorKind.token, id: 'key' } }],
+    ['another person', { actor: { kind: ChangeActorKind.member, id: 'ben' } }],
+    ['another kind of maker', { actor: { kind: ChangeActorKind.token, id: 'anna' } }],
+    ['another page', { pageId: 'other' }],
+    ['another incident', { target: { kind: ChangeTargetKind.incident, id: 'slowness' } }],
+    ['other texts', { writtenTexts: [{ name: 'name', text: 'a text that must not be lost' }] }],
     ['another action', { action: 'delete' }],
     ['another kind of target', { target: { kind: ChangeTargetKind.component, id: 'outage' } }],
   ])('refuses a change id that belongs to a change of %s', async (_, parts) => {
@@ -105,6 +109,40 @@ function defineDoubtfulIdTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The tests of repeats that make something, and of repeats outside the page content. */
+function defineOtherRepeatTests(databases: IStatusStoreDatabases): void {
+  it('gives a repeated creation the first result though it made an id of its own', async () => {
+    const { first, second } = await openTwoServers(databases);
+    const [firstRecord, secondRecord] = await Promise.all(
+      [first, second].map((store, server) =>
+        store.contentWrites.write(
+          appendToName(
+            describeChange('c1', {
+              target: { kind: ChangeTargetKind.incident, id: `new${String(server)}`, isNew: true },
+            }),
+          ),
+        ),
+      ),
+    );
+
+    expect(secondRecord).toEqual(firstRecord);
+    expect(firstRecord?.target).toEqual({ kind: ChangeTargetKind.incident, id: 'new0' });
+  });
+
+  it('refuses a logged change outside the page content whose id belongs to another', async () => {
+    const { first } = await openTwoServers(databases);
+    const target = { kind: ChangeTargetKind.member, id: 'ben' };
+    const change = describeChange('m1', { action: 'invite', target });
+    await first.outsideWrites.writeLogged(change, []);
+
+    for (const parts of [{ writtenTexts: [] }, { target: { ...target, id: 'cleo' } }]) {
+      await expect(
+        first.outsideWrites.writeLogged({ ...change, ...parts }, []),
+      ).rejects.toMatchObject({ code: 'Status/ChangeIdReused' });
+    }
+  });
+}
+
 /**
  * The tests of a change id that comes twice (F50, design part 1 §4.2).
  *
@@ -113,4 +151,5 @@ function defineDoubtfulIdTests(databases: IStatusStoreDatabases): void {
 export function defineRepeatTests(databases: IStatusStoreDatabases): void {
   defineSentAgainTests(databases);
   defineDoubtfulIdTests(databases);
+  defineOtherRepeatTests(databases);
 }

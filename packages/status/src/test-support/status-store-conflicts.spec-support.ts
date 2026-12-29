@@ -125,7 +125,11 @@ function defineAskingTests(databases: IStatusStoreDatabases): void {
 
     await expect(
       first.contentWrites.write(appendToName(describeChange('c1'), seededRevision + 5)),
-    ).rejects.toMatchObject({ code: 'Status/EditedMeanwhile', changesMeanwhile: [] });
+    ).rejects.toMatchObject({
+      code: 'Status/EditedMeanwhile',
+      changesMeanwhile: [],
+      isPageBusy: false,
+    });
   });
 }
 
@@ -149,6 +153,8 @@ function defineGivingUpTests(databases: IStatusStoreDatabases): void {
       code: 'Status/EditedMeanwhile',
       ownTexts: own.writtenTexts,
       changesMeanwhile: [],
+      isPageBusy: true,
+      message: expect.stringContaining('Send your change again') as string,
     });
 
     expect(attempts).toHaveLength(4);

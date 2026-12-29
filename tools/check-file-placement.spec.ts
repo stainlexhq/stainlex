@@ -66,6 +66,21 @@ describe('check-file-placement', () => {
     expect(run.stdout).toContain("not '@stainlex/sdk-json'");
   });
 
+  it("allows only the package's browser/ and interfaces/ from a browser script", async () => {
+    const path = 'packages/status/src/browser/page-script.ts';
+    const allowed = ['./page-notices.js', '../interfaces/i-time-mark.js'];
+    const refused = ['@stainlex/monitor', 'node:fs', '../services/lease.service.js'];
+
+    for (const specifier of allowed) {
+      expect((await checkImport(path, specifier)).status).toBe(0);
+    }
+    for (const specifier of refused) {
+      const run = await checkImport(path, specifier);
+      expect(run.status).toBe(1);
+      expect(run.stdout).toContain(`${path}: a browser file may import only`);
+    }
+  });
+
   it('refuses @stainlex/config from the docs target', async () => {
     const path = 'packages/targets/docs/src/services/docs.writer.ts';
     const run = await checkImport(path, '@stainlex/config');
@@ -101,6 +116,7 @@ describe('check-file-placement', () => {
       { packageName: 'status-server', fileName: 'github.sign-in-method.ts' },
       { packageName: 'status-server', fileName: 'slack.team-alerter.ts' },
       { packageName: 'status-runners', fileName: 'node.dns-lookup.ts' },
+      { packageName: 'status-server', fileName: 'web-crypto.secret-source.ts' },
     ];
 
     for (const { packageName, fileName } of roleNouns) {

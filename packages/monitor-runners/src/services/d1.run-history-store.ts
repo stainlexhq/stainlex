@@ -57,6 +57,21 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
     ]);
   }
 
+  /** {@inheritDoc IRunHistoryStore.replaceRecord} */
+  async replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    try {
+      const updated = await this.database
+        .prepare(d1HistoryStatements.updateRun)
+        .bind(record.runId, toRunHistoryText(record))
+        .run();
+      return updated.meta.changes === 0
+        ? await this.writeRecord(record)
+        : { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeError(error), isConflict: false };
+    }
+  }
+
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
   writeFailureDetail(detail: IRunFailureDetail): Promise<IMonitorStateWriteOutcome> {
     return this.createRow(d1HistoryStatements.insertFailure, [
@@ -101,11 +116,15 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
         this.database.prepare(d1HistoryStatements.listSummaryHeaders).all<ID1SummaryHeaderRow>(),
         this.database.prepare(d1HistoryStatements.listSummaryChunks).all<ID1SummaryChunkRow>(),
       ]);
-      return headers.results.map((header) =>
-        this.assembleSummary(
-          header,
-          chunks.results.filter((chunk) => chunk.location === header.location),
-        ),
+      return await Promise.all(
+        headers.results.map(async (header) => {
+          const own = chunks.results.filter((chunk) => chunk.location === header.location);
+          // Another location committed between the two reads, which a long run does every 15 s: its summary is read again,
+          // as a summary that cannot be read makes the quorum alert alone.
+          return own.length === header.chunkCount
+            ? this.assembleSummary(header, own)
+            : this.readSummary(header.location);
+        }),
       );
     } catch (error) {
       const problem = `the summaries cannot be listed: ${describeError(error)}`;
@@ -154,7 +173,7 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       return { isWritten: false, problem: describeError(error), isConflict: false };
     }
     await this.deleteOlderChunks(summary.location, read + 1);
-    return { isWritten: true, problem: null, isConflict: false };
+    return { isWritten: true, problem: null, isConflict: false, revision: String(read + 1) };
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */

@@ -43,14 +43,15 @@ if sys.argv[1:2] == ["--classify"]:
         print("checked" if is_checked_markdown(path) else "skipped")
     sys.exit(0)
 
-# Folders that hold no page of ours and thousands of files: following the links in node_modules took minutes.
-UNSEARCHED_FOLDERS = {"node_modules", ".git", ".cache", "dist"}
+# Folders that hold no page of ours and thousands of files: following the links in node_modules took minutes. Hidden
+# folders are left out as well: caches, fixtures of other projects, and settings.
+UNSEARCHED_FOLDERS = {"node_modules", "dist"}
 
 
 def list_markdown():
     """Every Markdown file of the checkout, without going into the folders above."""
     for folder, subfolders, files in os.walk(ROOT):
-        subfolders[:] = [name for name in subfolders if name not in UNSEARCHED_FOLDERS]
+        subfolders[:] = [name for name in subfolders if name not in UNSEARCHED_FOLDERS and not name.startswith(".")]
         yield from (os.path.join(folder, name) for name in files if name.endswith(".md"))
 
 

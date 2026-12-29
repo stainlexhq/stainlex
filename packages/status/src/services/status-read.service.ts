@@ -1,6 +1,6 @@
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
-import { findWrittenTable } from './find-written-table.function.js';
+import { isQuery } from './find-written-table.function.js';
 
 /**
  * Reads the status database and nothing else (F50, design part 1 §4.2).
@@ -19,9 +19,8 @@ export class StatusReadService implements IStatusReader {
    * Rejects with a plain error, a fault in stainlex, when the statement is not a query.
    */
   async readAll<TRow>(statement: IStatusStatement): Promise<TRow[]> {
-    const isQuery =
-      /^\s*(?:SELECT|WITH)\b/i.test(statement.sql) && findWrittenTable(statement.sql) === null;
-    if (!isQuery) throw new Error(`Not a query, so it is not read: ${statement.sql}`);
+    if (!isQuery(statement.sql))
+      throw new Error(`Not a query, so it is not read: ${statement.sql}`);
     return this.database.readAll<TRow>(statement);
   }
 }

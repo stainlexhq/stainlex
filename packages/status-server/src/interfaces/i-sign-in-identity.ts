@@ -6,6 +6,10 @@ export interface ISignInIdentity {
   subject: string;
   /** The person's name as the provider gives it. */
   name: string;
-  /** The person's email address; `null` when the provider gives none, or none that may be kept. */
+  /**
+   * The person's email address, only if this provider vouches that it is theirs; `null` when it gives none, does not say so,
+   * or is not to be believed. `MemberMatchService` finds an added person by it, so an address that is not sure is a way into
+   * somebody else's account.
+   */
   email: string | null;
 }

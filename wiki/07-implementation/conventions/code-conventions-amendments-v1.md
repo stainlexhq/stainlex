@@ -144,3 +144,22 @@ package's spec imports a file of it as `@stainlex/status/test-support/<name>`.
 
 ESLint refuses a `node:` import, `import()` included, in `packages/status/src` and `packages/status-server/src`, specs and
 their support excepted, and any import of `status-server` in `packages/status/src`.
+
+## Amendment, 2026-12-29 (F50 task 1737)
+
+`packages/status/src/browser/` holds the script of the public status page. It runs in a reader's browser, so it has its own
+`tsconfig.json` (DOM types, no Node types) and browser globals in ESLint, and reads the browser's clocks and `Math.random`
+instead of `IClock` and `IRandom`. The placement checker lets it import only `browser/` and `interfaces/` of its package.
+After a change run `pnpm --filter @stainlex/status page-script`; `pnpm harness` fails when the committed text is stale.
+
+## Amendment, 2026-12-29 (F50 task 1746)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`: `*.secret-source.ts`
+(the status page's `ISecretSource`, e.g. `web-crypto.secret-source.ts`, which makes every secret of the admin; `IRandom`
+never does). The placement checker has the row.
+
+## Amendment, 2026-12-29 (F50 task 1755)
+
+A line of the status page's log is a `LogLine`, which only the tag `logLine` of `@stainlex/status` makes, and which takes
+every address out of its values. ESLint also refuses a value named like an address (`email`, `clientAddress`, `to`) in
+`logLine` and `reportFailure`, in the three status packages, specs and their support excepted. Name a person by their id.

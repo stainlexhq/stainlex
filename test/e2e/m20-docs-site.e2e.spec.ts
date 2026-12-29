@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DiagnosticSeverity } from '../../packages/diagnostics/src/index.js';
 import { replaceOnce } from '../support/replace-once.mjs';
-import { DocsBrowser, findBrowser } from './docs-browser.ts';
+import { DocsBrowser } from './docs-browser.ts';
 import {
   countInternalLinks,
   findBrokenLinks,
@@ -24,6 +24,7 @@ import {
   runFile,
   storeDirectory,
 } from './docs-site-e2e-support.ts';
+import { findBrowser } from './headless-browser.ts';
 import {
   addSeedLockfile,
   buildDocsModel,

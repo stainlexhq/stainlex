@@ -4,12 +4,14 @@ import { slackNotRunColor } from '../constants/slack-message.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
+import type { IMailSendOutcome } from '../interfaces/i-mail-send-outcome.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { FakeClock } from '../test-support/fake-time.spec-support.js';
 import { CheckTransitionService } from './check-transition.service.js';
+import { EmailAlertChannel } from './email.alert-channel.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { JunitReportService } from './junit-report.service.js';
 import { MonitorExplainService } from './monitor-explain.service.js';
@@ -189,6 +191,70 @@ describe('a check the run did not reach (F50 task 1704)', () => {
     const html = [...new HtmlRunReportService().render(report, [], links)].join('');
     expect(html).toContain('0 passed, 0 failed, 0 skipped, 1 not run of 1');
     expect(html).toContain('Not run');
+  });
+
+  it('heads the run incomplete, with how many, in HTML, Slack and email, and failed once a check failed', async () => {
+    const passed = { ...resultOf(MonitorCheckStatus.passed, MonitorStepStatus.passed), name: 'b' };
+    const failed = { ...resultOf(MonitorCheckStatus.failed, MonitorStepStatus.failed), name: 'b' };
+    const headingsOf = async (
+      checks: IMonitorCheckResult[],
+      isFailing: boolean,
+    ): Promise<string[]> => {
+      const run = { ...report, checks, isFailing };
+      const html = [...new HtmlRunReportService().render(run, [], links)].join('');
+      const notifyModes = checks.map(() => MonitorNotifyMode.everyRun);
+      const checkNames = checks.map(({ name }) => name);
+      const route = { webhookReference: '{{env.HOOK}}', checkNames, notifyModes };
+      const sent: string[] = [];
+      const email = new EmailAlertChannel(
+        { smtp: '{{env.SMTP_URL}}', from: 'monitor@example.com', to: ['oncall@example.com'] },
+        () => ({
+          send: (message): Promise<IMailSendOutcome> => {
+            sent.push(message.subject);
+            return Promise.resolve({
+              isDelivered: true,
+              replyCode: null,
+              isPermanent: false,
+              reason: null,
+            });
+          },
+        }),
+      );
+      const [event] = email.planEvents({
+        report: run,
+        transitions: [],
+        checkNames,
+        notifyModes,
+        links,
+        previous: { schemaVersion: 1, checks: [] },
+        environment: { SMTP_URL: 'smtp://relay.example.com:587' },
+      });
+      if (event !== undefined) {
+        await email.deliver(event);
+      }
+      const [message] = new SlackMessageService().render(run, [], [route], links);
+      return [
+        /<h1.*<\/h1>/u.exec(html)?.[0] ?? '',
+        message?.body.text.split('\n')[0] ?? '',
+        ...sent,
+      ];
+    };
+
+    expect(await headingsOf([notRun, passed], false)).toEqual([
+      '<h1>Run incomplete</h1>',
+      'Monitor run incomplete. 1 of 2 checks not run.',
+      'Monitor run incomplete. 1 of 2 checks not run.',
+    ]);
+    expect(await headingsOf([notRun, failed], true)).toEqual([
+      '<h1 class="failing">Run failed</h1>',
+      'Monitor run failed. 1 of 2 checks not run.',
+      'Monitor run failed. 1 of 2 checks not run.',
+    ]);
+    expect(await headingsOf([passed], false)).toEqual([
+      '<h1>Run passed</h1>',
+      'Monitor run completed.',
+      'Monitor run completed.',
+    ]);
   });
 
   it('is stored in the run record and leaves the newest results and the uptime as they were', () => {
