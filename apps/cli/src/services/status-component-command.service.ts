@@ -49,14 +49,12 @@ export class StatusComponentCommandService {
       );
     this.emergencyService.addStoreOptions(command).action(async () => {
       const options = command.optsWithGlobals<IStatusWriteCommandOptions & ICliOptions>();
-      const { diagnostics, publisher, storeAddress } = await this.emergencyService.openStore(
-        options,
-        commandRun,
-      );
-      diagnostics.forEach((diagnostic) =>
+      const store = await this.emergencyService.openStore(options, commandRun);
+      store.diagnostics.forEach((diagnostic) =>
         this.reporter.writeErr(`${this.reporter.renderDiagnostic(diagnostic, options.debug)}\n`),
       );
-      this.reportList(await publisher.readPage(), storeAddress, options.format);
+      const page = await this.emergencyService.readPage(store);
+      this.reportList(page, store.storeAddress, options.format);
     });
   }
 
@@ -67,7 +65,10 @@ export class StatusComponentCommandService {
       .description(
         'Set the status of a component on your status page without an incident. Readers get no text with it, so use `status incident open` to tell them what is wrong.',
       )
-      .argument('<name>', 'its name in any case, such as payments-api for "Payments API", or its id')
+      .argument(
+        '<name>',
+        'its name in any case, such as payments-api for "Payments API", or its id',
+      )
       .argument(
         '<status>',
         'operational, under_maintenance, degraded_performance, partial_outage or major_outage; the beginning is enough',
@@ -106,8 +107,6 @@ export class StatusComponentCommandService {
     const lines = components.map(
       ({ name, shownStatus }) => `${name}: ${pageWords.statuses[shownStatus].label}`,
     );
-    this.reporter.writeOut(
-      `${[...lines, statusCommandWords.overall(overallStatus)].join('\n')}\n`,
-    );
+    this.reporter.writeOut(`${[...lines, statusCommandWords.overall(overallStatus)].join('\n')}\n`);
   }
 }

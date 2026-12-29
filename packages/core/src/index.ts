@@ -92,6 +92,11 @@ export type { ISkippedMember } from './interfaces/i-skipped-member.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
+export type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
+export type {
+  IStatusEmergencyPublishRequest,
+  IStatusEmergencyRequest,
+} from './interfaces/i-status-emergency-request.js';
 export type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';
 export type { IRunnableStatusConfig } from './interfaces/i-runnable-status-config.js';

@@ -1,7 +1,9 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import {
+  createCommandTimeService,
   createStatusModule,
+  type EmergencyPublishService,
   type IStatusModuleParts,
   type IStorePublishOutcome,
 } from '@stainlex/status';
@@ -10,7 +12,9 @@ import type { IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
+import type { StatusEmergencyService } from './services/status-emergency.service.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
 import { createStatusConfigReader } from './status-config.wiring.js';
 
@@ -42,9 +46,18 @@ export function createStatusMethods(
     const { createStatusPublishService } = await import('./status-publish.wiring.js');
     return createStatusPublishService(options, httpRequester, statusModule);
   };
+  const loadEmergencyService = async (): Promise<StatusEmergencyService> => {
+    const { createStatusEmergencyService } = await import('./status-emergency.wiring.js');
+    return createStatusEmergencyService(options, httpRequester, statusModule);
+  };
   return {
     status: {
       statusModule,
+      commandTimeService: createCommandTimeService(options.clock),
+      openEmergencyPublisher: async (request): Promise<EmergencyPublishService> =>
+        (await loadEmergencyService()).open(request),
+      publishWithoutAdmin: async (request): Promise<IStatusEmergencyPublishOutcome> =>
+        (await loadEmergencyService()).publish(request),
       statusConfigService: createStatusConfigReader(yamlSourceService),
       openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
         const { createStatusRunnersModule } = await import('@stainlex/status-runners');

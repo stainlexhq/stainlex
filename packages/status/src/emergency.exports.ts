@@ -14,6 +14,7 @@ export type { IEmergencySettings } from './interfaces/i-emergency-settings.js';
 export type * from './interfaces/i-page-move.js';
 export { emergencyFileSchema } from './schemas/emergency-file.schema.js';
 export { createCommandTimeService } from './command-time.module.js';
+export { DryRunPublishTarget } from './services/dry-run.publish-target.js';
 export type { EmergencyPublishService } from './services/emergency-publish.service.js';
 export { toShellLine } from './services/npx-line.function.js';
 export { PageMoveService } from './services/page-move.service.js';

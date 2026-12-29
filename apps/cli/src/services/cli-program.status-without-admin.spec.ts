@@ -1,12 +1,19 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { cliResultSchemaVersion } from '@stainlex/core';
 import type { ISiteModel } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IStatusChangeJsonReport } from '../interfaces/i-status-change-json-report.js';
 import { AbandonedPage } from './status-without-admin.spec-support.js';
+
+/** What a host has set, and a laptop has not. */
+const otherSecrets = [
+  ...['STAINLEX_STATUS_TOKEN', 'STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID', 'AWS_ACCESS_KEY_ID'],
+  ...['GOOGLE_CLIENT_SECRET', 'GITHUB_CLIENT_SECRET', 'SMTP_URL', 'STATUS_SLACK_WEBHOOK_URL'],
+];
 
 let page: AbandonedPage;
 
@@ -33,9 +40,7 @@ afterEach(async () => {
 
 describe('stainlex status incident --without-admin (F50, task 1741)', () => {
   it('opens an incident with every other secret unset', async () => {
-    Object.keys(process.env)
-      .filter((name) => /^(STAINLEX|AWS|GOOGLE|GITHUB|SMTP)_/.test(name))
-      .forEach((name) => vi.stubEnv(name, undefined));
+    otherSecrets.forEach((name) => vi.stubEnv(name, undefined));
     // Nothing but publishTo is right.
     await writeFile(
       join(page.folder, 'status.yml'),
@@ -74,7 +79,12 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
       ...['--message', 'We found it.', '--started-at', '09:30'],
     );
     expect(opened).toMatchObject({
-      ...{ schemaVersion: 1, storeAddress: './page', isRecorded: true, isPublished: true },
+      ...{
+        schemaVersion: cliResultSchemaVersion,
+        storeAddress: './page',
+        isRecorded: true,
+        isPublished: true,
+      },
       ...{ result: 'published', error: null, plannedKeys: null, waitingFileIds: [] },
       event: { state: 'identified', startedAtMs: Date.parse('2026-12-29T14:30:00.000Z') },
       components: [{ shownStatus: 'major_outage' }, { shownStatus: 'partial_outage' }],
@@ -83,7 +93,7 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
       ...['major_outage', 'partial_outage', 'operational'],
     ]);
 
-    page.clock.advanceBy(60_000);
+    page.clock.advance(60_000);
     // Only one is open, so it need not be named.
     const [updateCode, { stdout }] = await page.runWithoutAdmin(
       ...['incident', 'update', '--component', 'webhooks=operational'],
@@ -92,10 +102,15 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     expect(stdout).toContain('Card payments fail: Identified\n  We know what is wrong.\n');
     expect(stdout).toContain('If somebody in your team had set it by hand, the page does not tell');
 
-    page.clock.advanceBy(60_000);
+    page.clock.advance(60_000);
     const resolved = await changeAsJson('incident', 'resolve', opened.publicAddress);
-    expect(resolved.event).toMatchObject({ state: 'resolved', resolvedAtMs: expect.any(Number) });
-    expect(listShown(await page.readModel())).toEqual(['operational', 'operational', 'operational']);
+    expect(resolved.event?.state).toBe('resolved');
+    expect(resolved.event?.resolvedAtMs).toBe(page.clock.now().getTime());
+    expect(listShown(await page.readModel())).toEqual([
+      'operational',
+      'operational',
+      'operational',
+    ]);
   });
 
   it('lists what is open when an id is missing or wrong', async () => {
@@ -105,7 +120,7 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
       'error: Name the incident by its id. Nothing is open. Nothing was written.\n',
     ]);
     const { event: first } = await changeAsJson('incident', 'open', 'Card payments fail');
-    page.clock.advanceBy(1000);
+    page.clock.advance(1000);
     const { event: second } = await changeAsJson('incident', 'open', 'Exports are late');
     const open = [second, first].map((event) => `${event?.id ?? ''} (${event?.name ?? ''})`);
     const before = await page.readFolder();
@@ -159,20 +174,23 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     expect(store.stderr).toContain('--store s3://acme-status');
   });
 
+  it('says that nothing was written when the store cannot be read', async () => {
+    const [exitCode, { stderr, stdout }] = await page.run(
+      ...['incident', 'open', 'Card payments fail', '--without-admin', '--store', './empty'],
+    );
+    expect([exitCode, stdout]).toEqual([ExitCode.failed, '']);
+    expect(stderr).toMatch(
+      /^error: Nothing was written, because the page in \.\/empty could not be/,
+    );
+    expect(await page.readFolder('empty')).toEqual(new Map());
+  });
+
   it('says that a change is on record when the store fails after it', async () => {
-    const { FolderPublishTarget } = await import('@stainlex/status-runners');
-    const real = FolderPublishTarget.prototype.write;
-    const broken = vi
-      .spyOn(FolderPublishTarget.prototype, 'write')
-      .mockImplementation(function (this: InstanceType<typeof FolderPublishTarget>, key, ...rest) {
-        return key.startsWith('emergency/')
-          ? real.call(this, key, ...rest)
-          : Promise.reject(new Error('The connection broke.'));
-      });
+    await page.blockFolder('passes');
     const [exitCode, { stderr, stdout }] = await page.runWithoutAdmin(
       ...['incident', 'open', 'Card payments fail'],
     );
-    broken.mockRestore();
+    await page.freeFolder('passes');
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(stderr).toContain('Do not run this command again, or it is made twice.');
@@ -216,21 +234,12 @@ describe('stainlex status downtime --without-admin (F50, task 1741)', () => {
   });
 
   it('prints the time before anything is written', async () => {
-    const { FolderPublishTarget } = await import('@stainlex/status-runners');
-    const printed: string[] = [];
-    const real = FolderPublishTarget.prototype.write;
-    const { CapturingReporter } = await import('./cli-program.spec-support.js');
-    const writeOut = vi.spyOn(CapturingReporter.prototype, 'writeOut');
-    const write = vi
-      .spyOn(FolderPublishTarget.prototype, 'write')
-      .mockImplementation(function (this: InstanceType<typeof FolderPublishTarget>, ...args) {
-        printed.push(writeOut.mock.calls.map(([text]) => text).join(''));
-        return real.apply(this, args);
-      });
-    await page.runWithoutAdmin(...add, '--start', '2027-01-10T22:00');
-    write.mockRestore();
-    writeOut.mockRestore();
-    expect(printed[0]).toMatch(/^On your clock .*\n$/);
+    await page.blockFolder('emergency');
+    const [exitCode, { stdout }] = await page.runWithoutAdmin(
+      ...[...add, '--start', '2027-01-10T22:00'],
+    );
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout).toMatch(/^On your clock .*\n$/);
   });
 
   it('refuses a date with two readings, and says how to write each', async () => {
@@ -297,7 +306,12 @@ describe('stainlex status component --without-admin (F50, task 1741)', () => {
 
   it('says so when an open incident still says something worse', async () => {
     await changeAsJson('incident', 'open', 'Hooks fail', '--component', 'webhooks=major');
-    const [, { stdout }] = await page.runWithoutAdmin('component', 'set', 'webhooks', 'operational');
+    const [, { stdout }] = await page.runWithoutAdmin(
+      'component',
+      'set',
+      'webhooks',
+      'operational',
+    );
     expect(stdout).toContain('Webhooks still shows Major outage, because something that is open');
   });
 

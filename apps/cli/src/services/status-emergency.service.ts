@@ -1,11 +1,9 @@
-import { cliResultSchemaVersion } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import {
   type EmergencyPublishService,
   type ICommandZones,
   type ISiteModel,
-  ModelTooNewException,
-  PublishResult,
+  PublishFailedException,
   toShellLine,
 } from '@stainlex/status';
 import type { Command } from 'commander';
@@ -14,37 +12,29 @@ import { statusCommandWords } from '../constants/status-command-words.constant.j
 import { ExitCode } from '../enums/exit-code.enum.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { StatusCommandRefusedException } from '../exceptions/status-command-refused.exception.js';
+import { StatusPageUnreadableException } from '../exceptions/status-page-unreadable.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
-import type { IStatusChangeJsonReport } from '../interfaces/i-status-change-json-report.js';
+import type {
+  IReportedStatusChange,
+  IReportedStatusStore,
+} from '../interfaces/i-reported-status-change.js';
 import type { IStatusChangePlan, StatusChangePlanner } from '../interfaces/i-status-change-plan.js';
 import type { IStatusChangeResult } from '../interfaces/i-status-change-result.js';
-import type { IStatusStoreChoice } from '../interfaces/i-status-store-choice.js';
 import type { IStatusWriteCommandOptions } from '../interfaces/i-status-write-command-options.js';
-import {
-  describeOnPage,
-  findChangeSubject,
-  listChangeNotes,
-  listNextCommands,
-} from './describe-status-change.function.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import {
+  describeShownChange,
+  describeUnshownChange,
+  isChangeShown,
+  toChangeJsonReport,
+} from './report-status-change.function.js';
 import { resolveStatusStore } from './resolve-status-store.function.js';
 
 /** The store of one command, opened without the admin. */
-interface IOpenedStore extends IStatusStoreChoice {
+interface IOpenedStore extends IReportedStatusStore {
   /** Writes to it. */
   publisher: EmergencyPublishService;
-  /** What a person should know of it. */
-  diagnostics: readonly IDiagnostic[];
-  /** The line that publishes what is on record already. */
-  publishLine: string;
-}
-
-/** A change, and what came of it. */
-interface IReportedChange {
-  plan: IStatusChangePlan;
-  result: IStatusChangeResult;
-  store: IOpenedStore;
 }
 
 /**
@@ -103,17 +93,14 @@ export class StatusEmergencyService {
       throw new StatusCommandRefusedException(statusCommandWords.refusals.tell);
     }
     const store = await this.openStore(options, commandRun);
-    const changePlan = plan(await store.publisher.readPage());
-    const isPretty = options.format !== OutputFormat.json;
-    if (isPretty) {
+    const changePlan = plan(await this.readPage(store));
+    if (options.format !== OutputFormat.json) {
       store.diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic, options.debug));
       changePlan.readBack.forEach((line) => this.reporter.writeOut(`${line}\n`));
     }
     const result = await this.write(store.publisher, changePlan, options);
-    commandRun.exitCode = isShown(result) ? ExitCode.success : ExitCode.failed;
-    const change = { plan: changePlan, result, store };
-    if (isPretty) this.reportText(change, options);
-    else this.reportJson(change);
+    commandRun.exitCode = isChangeShown(result) ? ExitCode.success : ExitCode.failed;
+    this.reportChange({ readBack: changePlan.readBack, result, store }, options);
   }
 
   /**
@@ -141,7 +128,23 @@ export class StatusEmergencyService {
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     });
     const publishLine = toShellLine('stainlex', ...publishArguments);
-    return { ...choice, publisher, diagnostics, publishLine };
+    return { storeAddress, storeArguments, publisher, diagnostics, publishLine };
+  }
+
+  /**
+   * Reads the page of a store that was opened.
+   *
+   * @param store - the store.
+   * @returns the page as it is now.
+   * @throws {StatusPageUnreadableException} when the store fails, or holds no page.
+   */
+  async readPage({ publisher, storeAddress }: IOpenedStore): Promise<ISiteModel> {
+    try {
+      return await publisher.readPage();
+    } catch (error) {
+      if (!(error instanceof PublishFailedException)) throw error;
+      throw new StatusPageUnreadableException(storeAddress, error.action, error.reason);
+    }
   }
 
   /** Writes the change, or finds out what it would do. */
@@ -164,56 +167,25 @@ export class StatusEmergencyService {
     this.reporter.writeErr(`${this.reporter.renderDiagnostic(diagnostic, isDebug)}\n`);
   }
 
-  private reportText(
-    { result, store }: IReportedChange,
-    { debug, drill = false }: IStatusWriteCommandOptions & ICliOptions,
+  /** Prints a change and what came of it. */
+  private reportChange(
+    change: IReportedStatusChange,
+    { debug, drill = false, format }: IStatusWriteCommandOptions & ICliOptions,
   ): void {
-    const { file, page, plannedKeys, publicAddress, publication, waitingFileIds } = result;
-    const words = statusCommandWords;
+    if (format === OutputFormat.json) {
+      const report = toChangeJsonReport(change);
+      this.reporter.writeOut(`${JSON.stringify(report, null, 2)}\n`);
+      return;
+    }
+    const { page, publicAddress, publication } = change.result;
     publication?.diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic, debug));
-    if (!isShown(result) || page === null) {
-      const lines = [words.onRecord, ...describeFailure(result, store.publishLine)];
-      this.reporter.writeErr(`${lines.join('\n')}\n`);
-      this.reporter.writeOut(`${words.willBeAt(publicAddress)}\n`);
+    if (page !== null && isChangeShown(change.result)) {
+      const lines = describeShownChange(change, page, drill);
+      this.reporter.writeOut(`${lines.join('\n')}\n`);
       return;
     }
-    const onPage = describeOnPage(file, page).map((line) => `  ${line.replaceAll('\n', '\n  ')}`);
-    if (plannedKeys !== null) {
-      const planned = plannedKeys.map((key) => `  ${key}`);
-      const drillLines = [words.drill, words.drillWould, ...planned, words.drillKey, words.drillPage];
-      this.printLines([...(drill ? drillLines : [words.dryRun]), ...onPage]);
-      return;
-    }
-    const next = listNextCommands(file, page, store.storeArguments);
-    this.printLines([
-      ...[words.published(publicAddress), ...onPage],
-      ...listChangeNotes(file, page, waitingFileIds),
-      ...(next.length === 0 ? [] : [words.next, ...next.map((line) => `  ${line}`)]),
-    ]);
-  }
-
-  private printLines(lines: readonly string[]): void {
-    this.reporter.writeOut(`${lines.join('\n')}\n`);
-  }
-
-  private reportJson({ plan, result, store }: IReportedChange): void {
-    const { file, page, plannedKeys, publicAddress, publication, waitingFileIds } = result;
-    const isPublished = plannedKeys === null && isShown(result);
-    const subject = page === null ? null : findChangeSubject(file, page);
-    const report: IStatusChangeJsonReport = {
-      schemaVersion: cliResultSchemaVersion,
-      storeAddress: store.storeAddress,
-      ...{ isRecorded: plannedKeys === null, isPublished },
-      ...{ result: publication?.result ?? null, publicAddress, change: file },
-      readBack: plan.readBack,
-      ...{ event: subject?.event ?? null, components: subject?.components ?? [] },
-      overallStatus: page?.overallStatus ?? null,
-      notes: page === null || !isPublished ? [] : listChangeNotes(file, page, waitingFileIds),
-      ...{ plannedKeys, waitingFileIds },
-      error: isShown(result) ? null : describeFailure(result, store.publishLine).join(' '),
-      diagnostics: [...store.diagnostics, ...(publication?.diagnostics ?? [])],
-    };
-    this.reporter.writeOut(`${JSON.stringify(report, null, 2)}\n`);
+    this.reporter.writeErr(`${describeUnshownChange(change).join('\n')}\n`);
+    this.reporter.writeOut(`${statusCommandWords.willBeAt(publicAddress)}\n`);
   }
 }
 
@@ -224,24 +196,4 @@ export class StatusEmergencyService {
 export function readCommandZones({ page }: ISiteModel): ICommandZones {
   const { timeZone: ownZoneId } = new Intl.DateTimeFormat().resolvedOptions();
   return { pageZoneId: page.timeZone, ownZoneId };
-}
-
-/** @returns whether readers see the change, or would. */
-function isShown({ file, plannedKeys, publication, waitingFileIds }: IStatusChangeResult): boolean {
-  if (plannedKeys !== null) return true;
-  const isPublished = publication !== null && publication.result !== PublishResult.overtaken;
-  return isPublished && !waitingFileIds.includes(file.id);
-}
-
-/** @returns why readers do not see a change that is on record, and what to do. */
-function describeFailure(
-  { failure, file, waitingFileIds }: IStatusChangeResult,
-  publishLine: string,
-): string[] {
-  const words = statusCommandWords;
-  if (waitingFileIds.includes(file.id)) return [words.notFitting];
-  const reason = failure?.message ?? words.overtaken;
-  // Then the reason names the line to run, with the other version.
-  const isTooOld = failure instanceof ModelTooNewException;
-  return [`${words.notShown} ${reason}`, ...(isTooOld ? [] : [words.toShow(publishLine)])];
 }

@@ -120,6 +120,17 @@ export class AbandonedPage {
     return new Map(await Promise.all(files));
   }
 
+  /** Puts a file where the store has a folder, so that every write into it fails. */
+  async blockFolder(name: string): Promise<void> {
+    await this.freeFolder(name);
+    await writeFile(join(this.folder, 'page', name), '');
+  }
+
+  /** Lets writes into a folder of the store through again. */
+  async freeFolder(name: string): Promise<void> {
+    await rm(join(this.folder, 'page', name), { recursive: true, force: true });
+  }
+
   /** Deletes the folder. */
   async close(): Promise<void> {
     await rm(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

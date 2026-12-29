@@ -99,7 +99,7 @@ export function listNextCommands(
   storeArguments: readonly string[],
 ): string[] {
   const { event } = findChangeSubject(file, page);
-  if (event === null || event.resolvedAtMs !== null) return [];
+  if (event?.resolvedAtMs !== null) return [];
   const toLine = (group: string, verb: string, ...options: readonly string[]): string =>
     toShellLine(
       ...['stainlex', 'status', group, verb, event.id, ...options],

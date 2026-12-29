@@ -8,7 +8,9 @@ const newYork = { pageZoneId: 'America/New_York', ownZoneId: 'Asia/Kolkata' };
 const london = { pageZoneId: 'Europe/London', ownZoneId: 'UTC' };
 
 /** Makes the reader; it is 10:00 in New York. */
-function createTimes(now = '2026-12-29T15:00:00.000Z'): ReturnType<typeof createCommandTimeService> {
+function createTimes(
+  now = '2026-12-29T15:00:00.000Z',
+): ReturnType<typeof createCommandTimeService> {
   return createCommandTimeService(new FakeClock(new Date(now)));
 }
 
@@ -24,7 +26,7 @@ describe('CommandTimeService (F50, task 1741)', () => {
     ['2027-01-10T22:00Z', '2027-01-10T22:00:00.000Z'],
     ['2027-01-10T22:00:00+01:00', '2027-01-10T21:00:00.000Z'],
     ['10 Jan 2027, 10 pm', '2027-01-11T03:00:00.000Z'],
-    ['10 Jan at 22:00', '2027-01-11T03:00:00.000Z'],
+    ['10 Jan 22:00', '2027-01-11T03:00:00.000Z'],
     ['tomorrow 22:00', '2026-12-31T03:00:00.000Z'],
     ['22:00', '2026-12-30T03:00:00.000Z'],
     ['now', '2026-12-29T15:00:00.000Z'],
@@ -49,9 +51,9 @@ describe('CommandTimeService (F50, task 1741)', () => {
   });
 
   it('refuses a length without a unit', () => {
-    expect(() =>
-      createTimes().readWindow({ startText: 'now', lengthText: '2' }, newYork),
-    ).toThrow('Nothing was written.');
+    expect(() => createTimes().readWindow({ startText: 'now', lengthText: '2' }, newYork)).toThrow(
+      'Nothing was written.',
+    );
   });
 
   it('takes the first of a time that comes twice, unless an offset decides', () => {
@@ -87,8 +89,9 @@ describe('CommandTimeService (F50, task 1741)', () => {
     const { readBack, startMs } = createTimes().readPastMoment('09:30', newYork);
     expect(new Date(startMs).toISOString()).toBe('2026-12-29T14:30:00.000Z');
     expect(readBack[0]).toContain("09:30 in New York, the page's time.");
-    expect(new Date(createTimes().readPastMoment('30 Dec 09:30', newYork).startMs).getUTCFullYear())
-      .toBe(2025);
+    expect(
+      new Date(createTimes().readPastMoment('30 Dec 09:30', newYork).startMs).getUTCFullYear(),
+    ).toBe(2025);
     expect(() => createTimes().readPastMoment('23:50', newYork)).toThrow('is still to come');
   });
 });

@@ -4,8 +4,11 @@ import {
   type EmergencyChange,
   EventKind,
   type IAddDowntimeFields,
+  type IChangeDowntimeFields,
   type ICommandTimes,
   type ICommandWindow,
+  type ICommandZones,
+  type IDowntimeStepFields,
   type ISiteEvent,
   type ISiteModel,
 } from '@stainlex/status';
@@ -30,27 +33,38 @@ const messageHelp = 'what readers should know, in Markdown (default: a usual sen
 const startHelp =
   'when it starts: 2027-01-10T22:00, "10 Jan 22:00", 22:00 for today, or now; on the page\'s clock unless it has an offset such as +01:00';
 
-/** The commands that move a downtime on, each with its action and its words. */
-const steps = [
+/** A command that moves a downtime on. */
+interface IDowntimeStepCommand {
+  verb: string;
+  summary: string;
+  description: string;
+  /** Makes the change from its text. */
+  toChange: (fields: IDowntimeStepFields) => EmergencyChange;
+}
+
+const steps: readonly IDowntimeStepCommand[] = [
   {
-    ...{ verb: 'start', action: EmergencyAction.startDowntime },
+    verb: 'start',
+    toChange: (fields) => ({ action: EmergencyAction.startDowntime, fields }),
     summary: 'Start a planned downtime now.',
     description:
       'Start a planned downtime now, whatever its planned start. Its components then show as under maintenance.',
   },
   {
-    ...{ verb: 'finish', action: EmergencyAction.finishDowntime },
+    verb: 'finish',
+    toChange: (fields) => ({ action: EmergencyAction.finishDowntime, fields }),
     summary: 'Finish a downtime that is running.',
     description:
       'Finish a downtime that is running. Its components then show as working again, unless something else that is open says otherwise.',
   },
   {
-    ...{ verb: 'cancel', action: EmergencyAction.cancelDowntime },
+    verb: 'cancel',
+    toChange: (fields) => ({ action: EmergencyAction.cancelDowntime, fields }),
     summary: 'Call a downtime off.',
     description:
       'Call a downtime off. It stays on the page as cancelled, and does not start any more, also when the admin is back.',
   },
-] as const;
+];
 
 /** Adds `stainlex status downtime` to the `status` group (F50, design appendix §C): plan downtime, move it and end it. */
 export class StatusDowntimeCommandService {
@@ -85,7 +99,12 @@ export class StatusDowntimeCommandService {
       .argument('<title>', 'what is done, such as "Database upgrade"')
       .requiredOption('--start <time>', startHelp)
       .requiredOption('--for <length>', 'how long it is, such as 1h or 30 min')
-      .option('--component <name>', 'a component it is about; repeat it for more', collectValues, [])
+      .option(
+        '--component <name>',
+        'a component it is about; repeat it for more',
+        collectValues,
+        [],
+      )
       .option('--message <text>', messageHelp);
     this.emergencyService
       .addWriteOptions(command)
@@ -127,7 +146,7 @@ export class StatusDowntimeCommandService {
   private registerStep(
     downtime: Command,
     commandRun: ICommandRun,
-    { action, description, summary, verb }: (typeof steps)[number],
+    { description, summary, toChange, verb }: IDowntimeStepCommand,
   ): void {
     const command = downtime
       .command(verb)
@@ -140,7 +159,7 @@ export class StatusDowntimeCommandService {
       .action(async (id: string | undefined, { message }: IStatusDowntimeStepOptions) => {
         const fields = message === undefined ? {} : { message };
         await this.emergencyService.change(command, commandRun, (page) => ({
-          change: { action, fields } satisfies EmergencyChange,
+          change: toChange(fields),
           incidentId: findDowntime(id, page).id,
           readBack: [],
         }));
@@ -177,36 +196,40 @@ function planDowntime(
 /** Works out how a downtime changes. */
 function planMove(
   id: string | undefined,
-  { extend: extraText, for: lengthText, message, start: startText }: IStatusDowntimeChangeOptions,
+  options: IStatusDowntimeChangeOptions,
   page: ISiteModel,
   times: ICommandTimes,
 ): IStatusChangePlan {
-  const isMoved = [startText, lengthText, extraText].some((typed) => typed !== undefined);
-  if (!isMoved && message === undefined) {
+  const { message, start } = options;
+  const downtime = findDowntime(id, page);
+  const window = readMovedWindow(options, downtime, readCommandZones(page), times);
+  if (window === null && message === undefined) {
     throw new StatusCommandRefusedException(statusCommandWords.refusals.nothingToChange);
   }
-  const { id: incidentId, scheduledForMs, scheduledUntilMs, startedAtMs } = findDowntime(id, page);
+  const fields = {
+    ...(window === null ? {} : toMovedFields(window, start !== undefined)),
+    ...(message === undefined ? {} : { message }),
+  };
+  return {
+    change: { action: EmergencyAction.changeDowntime, fields },
+    incidentId: downtime.id,
+    readBack: window?.readBack ?? [],
+  };
+}
+
+/** Reads the new window of a downtime; `null` when it stays as it is. */
+function readMovedWindow(
+  { extend: extraText, for: lengthText, start: startText }: IStatusDowntimeChangeOptions,
+  { scheduledForMs, scheduledUntilMs, startedAtMs }: ISiteEvent,
+  zones: ICommandZones,
+  times: ICommandTimes,
+): ICommandWindow | null {
+  if ([startText, lengthText, extraText].every((typed) => typed === undefined)) return null;
   const present = {
     scheduledFor: scheduledForMs ?? startedAtMs,
     scheduledUntil: scheduledUntilMs ?? startedAtMs,
   };
-  const window = isMoved
-    ? times.moveWindow({ startText, lengthText, extraText }, present, readCommandZones(page))
-    : null;
-  const { scheduledFor, scheduledUntil } = window === null ? {} : toWindowFields(window);
-  return {
-    change: {
-      action: EmergencyAction.changeDowntime,
-      fields: {
-        // The start of one that is running cannot change, so it is named only when it does.
-        ...(startText === undefined ? {} : { scheduledFor }),
-        ...(window === null ? {} : { scheduledUntil }),
-        ...(message === undefined ? {} : { message }),
-      },
-    },
-    incidentId,
-    readBack: window?.readBack ?? [],
-  };
+  return times.moveWindow({ startText, lengthText, extraText }, present, zones);
 }
 
 /** @returns the downtime a command is about. */
@@ -223,4 +246,13 @@ function toWindowFields({
     scheduledFor: new Date(startMs).toISOString(),
     scheduledUntil: new Date(endMs).toISOString(),
   };
+}
+
+/** @returns the times that change. The start of a downtime that is running cannot, so it is named only when it does. */
+function toMovedFields(
+  window: ICommandWindow,
+  isStartMoved: boolean,
+): Pick<IChangeDowntimeFields, 'scheduledFor' | 'scheduledUntil'> {
+  const { scheduledFor, scheduledUntil } = toWindowFields(window);
+  return isStartMoved ? { scheduledFor, scheduledUntil } : { scheduledUntil };
 }

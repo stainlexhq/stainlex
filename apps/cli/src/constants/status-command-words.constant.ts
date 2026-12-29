@@ -3,6 +3,7 @@ export const statusCommandWords = {
   refusals: {
     adminNeeded:
       'This version of stainlex changes the page only without the admin. Add --without-admin, or make the change in the admin.',
+    flagNeedsNoAdmin: '--store and --drill go with --without-admin.',
     tell: '--tell needs the admin, which has the list of your subscribers. Without the admin nobody is emailed. Leave --tell out.',
     nothingToChange: 'Say what to change: --start, --for, --extend or --message.',
     nothingToAdd: 'Say what is new: --message, --state or --component.',

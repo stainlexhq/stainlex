@@ -5,7 +5,9 @@ import { type IStorePublishOutcome, PublishResult } from '@stainlex/status';
 import type { Command } from 'commander';
 
 import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
+import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import { StatusCommandRefusedException } from '../exceptions/status-command-refused.exception.js';
 import { StatusFileUnusableException } from '../exceptions/status-file-unusable.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -14,6 +16,8 @@ import type { IStatusPublishJsonReport } from '../interfaces/i-status-publish-js
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { loadStatusFile } from './load-status-file.function.js';
+import { StatusEmergencyPublishService } from './status-emergency-publish.service.js';
+import type { StatusEmergencyService } from './status-emergency.service.js';
 
 /**
  * Adds `stainlex status publish` to the `status` group (F50, design appendix §C): one publish from the database, to the page's
@@ -26,10 +30,12 @@ export class StatusPublishCommandService {
   /**
    * @param diagnosticsReporterService - prints how it ended.
    * @param exitCodeService - maps the outcome to an exit code.
+   * @param emergencyService - adds the flags for publishing without the admin.
    */
   constructor(
     private readonly diagnosticsReporterService: DiagnosticsReporterService,
     private readonly exitCodeService: ExitCodeService,
+    private readonly emergencyService: StatusEmergencyService,
   ) {}
 
   /**
@@ -39,17 +45,31 @@ export class StatusPublishCommandService {
    * @param commandRun - the run the command calls the status page for, and whose exit code it sets.
    */
   register(status: Command, commandRun: ICommandRun): void {
-    status
+    const publish = status
       .command('publish')
       .summary('Publish the page once, also to another store.')
       .description(
-        'Publish your status page once from its database. The server does this by itself, so you need it only while the server is stopped, or to move the page: `--to` publishes the whole page to another store, with its old pages and images.',
+        'Publish your status page once from its database. The server does this by itself, so you need it only while the server is stopped, or to move the page: `--to` publishes the whole page to another store, with its old pages and images. With `--without-admin` it needs neither the database nor the host.',
       )
       .option('--to <store>', 'another store than publishTo: s3://bucket, gs://bucket or a folder')
       .option('--dry-run', 'list what would change in the store, and write nothing')
-      .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
+      .option('--state <file>', 'the database of the status page', statusDefaultStatePath);
+    this.emergencyService
+      .addStoreOptions(publish)
+      .option('--drill', 'rehearse --without-admin: the same as --dry-run')
       .action(async (options: IStatusPublishCommandOptions, command: Command) => {
-        const { config, debug, format } = command.optsWithGlobals<ICliOptions>();
+        const globalOptions = command.optsWithGlobals<ICliOptions>();
+        const { config, debug, format } = globalOptions;
+        if (options.withoutAdmin === true) {
+          await new StatusEmergencyPublishService(
+            this.diagnosticsReporterService,
+            this.exitCodeService,
+          ).publish({ ...globalOptions, ...options }, commandRun);
+          return;
+        }
+        if (options.store !== undefined || options.drill === true) {
+          throw new StatusCommandRefusedException(statusCommandWords.refusals.flagNeedsNoAdmin);
+        }
         const request = await this.buildRequest(options, config, commandRun);
         const outcome = await commandRun.stainlexCore.status.publish(request);
         commandRun.exitCode = this.exitCodeService.resolveStatusPublishExitCode(outcome);

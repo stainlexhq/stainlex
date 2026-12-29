@@ -110,8 +110,15 @@ export class StorePublishService {
   }
 }
 
-/** @returns the warning that the new store lacks files; nothing when it has all that is known of. */
-function buildMissingWarning(
+/**
+ * Builds the warning that the new store lacks files.
+ *
+ * @param missingKeys - the files.
+ * @param isListRead - whether the list of the published files could be read, without which there may be more.
+ * @param address - from where they were to be copied.
+ * @returns the warning; nothing when the store has all that is known of.
+ */
+export function buildMissingWarning(
   missingKeys: readonly string[],
   isListRead: boolean,
   address: string,

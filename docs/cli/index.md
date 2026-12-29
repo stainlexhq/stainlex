@@ -104,6 +104,19 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status init`](commands/status-init.md) | Set up a status page in this folder, never over a file. |
 | [`stainlex status schema`](commands/status-schema.md) | Print the JSON schema of status.yml. |
 | [`stainlex status serve`](commands/status-serve.md) | Run the admin and publish the page, until stopped. |
+| [`stainlex status incident`](commands/status-incident.md) | Put an incident on the page, update it and resolve it. |
+| [`stainlex status incident open`](commands/status-incident-open.md) | Put a new incident on the page. |
+| [`stainlex status incident update`](commands/status-incident-update.md) | Add an update to an incident. |
+| [`stainlex status incident resolve`](commands/status-incident-resolve.md) | Resolve an incident. |
+| [`stainlex status downtime`](commands/status-downtime.md) | Plan downtime, move it, start it and end it. |
+| [`stainlex status downtime add`](commands/status-downtime-add.md) | Plan downtime. |
+| [`stainlex status downtime change`](commands/status-downtime-change.md) | Move a downtime, or make it longer or shorter. |
+| [`stainlex status downtime start`](commands/status-downtime-start.md) | Start a planned downtime now. |
+| [`stainlex status downtime finish`](commands/status-downtime-finish.md) | Finish a downtime that is running. |
+| [`stainlex status downtime cancel`](commands/status-downtime-cancel.md) | Call a downtime off. |
+| [`stainlex status component`](commands/status-component.md) | List the components of the page, and set the status of one. |
+| [`stainlex status component list`](commands/status-component-list.md) | List the components with what they show. |
+| [`stainlex status component set`](commands/status-component-set.md) | Set the status of a component, without an incident. |
 | [`stainlex status publish`](commands/status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status export`](commands/status-export.md) | Print everything as JSON, without secrets. |

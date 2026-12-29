@@ -4,7 +4,6 @@ import type { IClock } from '@stainlex/writer-kit';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
 import type { IPageMoveOutcome, IPageMoveRequest } from '../interfaces/i-page-move.js';
-import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishedState } from '../interfaces/i-published-state.js';
 import type { IReadPageFiles } from '../interfaces/i-read-page-files.js';
@@ -93,33 +92,50 @@ export class PageMoveService {
     target: IPublishTarget,
     published: IPublishedPage,
   ): Promise<ICopiedFiles> {
-    const { manifest, model } = published;
     const writes = new PublishWriteService(target);
     const state = await new PublishManifestService(target, this.clock).readState();
-    const present = state.manifest;
-    if (present !== null) await this.assertSamePage(target, present, model);
-    const { files: stored } = await writes.listStore();
-    const isLacking = (key: string): boolean => !stored.has(key);
+    if (state.manifest !== null) {
+      await this.assertSamePage(target, state.manifest, published.model);
+    }
+    const storedKeys = new Set((await writes.listStore()).files.keys());
+    const pages = await this.readPages(source, published.manifest, state.manifest);
+    const others = await this.readOtherFiles(source, published, storedKeys);
 
-    // A page that is there already may be newer: only old pages are added to it.
-    const fileKeys = Object.keys(manifest.files).filter(
+    const copied = [...others.files, ...pages.files];
+    const entityTags = await writes.writeFiles(copied);
+    if (state.manifest === null || pages.files.length > 0) {
+      await this.commitList(target, state, published.manifest, listFiles(pages, entityTags));
+    }
+    const unreadKeys = [...others.unreadKeys, ...pages.unreadKeys];
+    return { copiedCount: copied.length, unreadKeys };
+  }
+
+  /** Reads the published files. For a page that is there already, which may be newer, only the old pages it lacks. */
+  private readPages(
+    source: IPageFileSource,
+    { files }: IPublishManifest,
+    present: IPublishManifest | null,
+  ): Promise<IReadPageFiles> {
+    const keys = Object.keys(files).filter(
       (key) => present === null || (isOldFileKey(key) && !(key in present.files)),
     );
-    const isPublished = ({ key, sha256 }: IPlannedFile): boolean =>
-      manifest.files[key]?.sha256 === sha256;
-    const files = await readPageFiles(source, fileKeys, isPublished);
-    const imageKeys = manifest.images.filter(isLacking);
-    const images = await readPageFiles(source, imageKeys, isNamedByHash);
+    return readPageFiles(source, keys, ({ key, sha256 }) => files[key]?.sha256 === sha256);
+  }
+
+  /** Reads what `publish.json` does not list with a hash: the team's images, and the changes the page holds. */
+  private async readOtherFiles(
+    source: IPageFileSource,
+    { manifest, model }: IPublishedPage,
+    storedKeys: ReadonlySet<string>,
+  ): Promise<IReadPageFiles> {
+    const isLacking = (key: string): boolean => !storedKeys.has(key);
+    const images = await readPageFiles(source, manifest.images.filter(isLacking), isNamedByHash);
     const changeKeys = model.emergencyIds.map((id) => `emergency/${id}.json`).filter(isLacking);
     const changes = await readPageFiles(source, changeKeys, () => true);
-
-    const copied = [...changes.files, ...images.files, ...files.files];
-    const entityTags = await writes.writeFiles(copied);
-    if (present === null || files.files.length > 0) {
-      await this.commitList(target, state, manifest, listFiles(files, entityTags));
-    }
-    const unreadKeys = [images, changes, files].flatMap((read) => read.unreadKeys);
-    return { copiedCount: copied.length, unreadKeys };
+    return {
+      files: [...changes.files, ...images.files],
+      unreadKeys: [...changes.unreadKeys, ...images.unreadKeys],
+    };
   }
 
   /** Writes the `publish.json` of the new store: the one of the page, or its own with more files. */
@@ -181,7 +197,10 @@ function listFiles(
 async function readText(source: IPageFileSource, key: string): Promise<string> {
   const bytes = await source.readBytes(key);
   if (bytes === null) {
-    throw new PublishFailedException(`read "${key}" at ${source.address}`, 'there is no such file.');
+    throw new PublishFailedException(
+      `read "${key}" at ${source.address}`,
+      'there is no such file.',
+    );
   }
   return new TextDecoder().decode(bytes);
 }

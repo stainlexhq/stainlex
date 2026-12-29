@@ -67,11 +67,14 @@ export class StatusIncidentCommandService {
       )
       .argument('<title>', 'what is wrong, such as "Card payments are failing"')
       .option(componentFlag, componentHelp, collectValues, [])
-      .option('--message <text>', 'what readers should know, in Markdown (default: a usual sentence)')
+      .option(
+        '--message <text>',
+        'what readers should know, in Markdown (default: a usual sentence)',
+      )
       .option('--state <state>', 'investigating, identified or monitoring', 'investigating')
       .option(
         '--started-at <time>',
-        'when it began, such as 14:05 or 2027-01-10T14:05, on the page\'s clock (default: now)',
+        "when it began, such as 14:05 or 2027-01-10T14:05, on the page's clock (default: now)",
       );
     this.emergencyService
       .addWriteOptions(command)
@@ -92,7 +95,10 @@ export class StatusIncidentCommandService {
       )
       .argument('[id]', idHelp)
       .option(componentFlag, componentHelp, collectValues, [])
-      .option('--message <text>', 'what readers should know, in Markdown (default: a usual sentence)')
+      .option(
+        '--message <text>',
+        'what readers should know, in Markdown (default: a usual sentence)',
+      )
       .option('--state <state>', 'investigating, identified or monitoring (default: as it is)');
     this.emergencyService
       .addWriteOptions(command)
@@ -161,15 +167,13 @@ function planUpdate(
     throw new StatusCommandRefusedException(statusCommandWords.refusals.nothingToAdd);
   }
   const incident = findStatusEvent(id, EventKind.incident, page.events);
-  const state = typedState === undefined ? null : readOpenState(typedState);
+  const change = typedState === undefined ? {} : { state: readOpenState(typedState) };
+  const usualText = usualTexts.get(change.state ?? incident.state) ?? '';
+  const claims = toClaims(component, page.components);
   return {
     change: {
       action: EmergencyAction.addUpdate,
-      fields: {
-        ...(state === null ? {} : { state }),
-        message: message ?? usualTexts.get(state ?? incident.state) ?? '',
-        ...toClaims(component, page.components),
-      },
+      fields: { ...change, message: message ?? usualText, ...claims },
     },
     incidentId: incident.id,
     readBack: [],

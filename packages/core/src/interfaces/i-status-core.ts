@@ -1,7 +1,18 @@
-import type { IStatusModule, IStorePublishOutcome, StatusConfigService } from '@stainlex/status';
+import type {
+  EmergencyPublishService,
+  ICommandTimes,
+  IStatusModule,
+  IStorePublishOutcome,
+  StatusConfigService,
+} from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
+import type { IStatusEmergencyPublishOutcome } from './i-status-emergency-publish-outcome.js';
+import type {
+  IStatusEmergencyPublishRequest,
+  IStatusEmergencyRequest,
+} from './i-status-emergency-request.js';
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
 import type { IStatusPreviewRequest } from './i-status-preview-request.js';
@@ -15,6 +26,29 @@ export interface IStatusCore {
 
   /** Reads `status.yml`: the whole of it, or `publishTo` alone for a command that writes without the admin. */
   readonly statusConfigService: Pick<StatusConfigService, 'load' | 'readPublishTo'>;
+
+  /** Reads the times a command is given: in the page's zone, and never with a question. */
+  readonly commandTimeService: ICommandTimes;
+
+  /**
+   * Opens the public store for a command that changes the page without the admin (design part 1 §5.4). It loads neither the
+   * admin nor a database, and reads no variable but the store's.
+   *
+   * @param request - which store, and the command.
+   * @returns what reads the page and writes to it; rejects when the key of the store cannot work.
+   */
+  openEmergencyPublisher(request: IStatusEmergencyRequest): Promise<EmergencyPublishService>;
+
+  /**
+   * Publishes what is on record, or moves the page to a new store, without the admin and its database
+   * (`status publish --without-admin`).
+   *
+   * @param request - which store, and from where the page moves.
+   * @returns how it ended; rejects when the store cannot be used or there is no page.
+   */
+  publishWithoutAdmin(
+    request: IStatusEmergencyPublishRequest,
+  ): Promise<IStatusEmergencyPublishOutcome>;
 
   /**
    * Opens the status database of the host, for the commands that work on it. It never makes one.

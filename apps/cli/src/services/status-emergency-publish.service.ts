@@ -99,7 +99,7 @@ export class StatusEmergencyPublishService {
 
   private reportJson(
     storeAddress: string,
-    { isSettled: _isSettled, page, ...outcome }: IStatusEmergencyPublishOutcome,
+    { page, ...outcome }: IStatusEmergencyPublishOutcome,
   ): void {
     const report: IStatusEmergencyPublishJsonReport = {
       ...{ schemaVersion: cliResultSchemaVersion, storeAddress },
@@ -111,11 +111,10 @@ export class StatusEmergencyPublishService {
 }
 
 /** @returns the lines that say how it ended. */
-function describeOutcome(
-  { movedFrom, storeAddress }: PublishPlace,
-  { copiedCount, page, plannedChanges, result, waitingFileIds }: IStatusEmergencyPublishOutcome,
-): string[] {
+function describeOutcome(place: PublishPlace, outcome: IStatusEmergencyPublishOutcome): string[] {
   const { overall, publish, waiting } = statusCommandWords;
+  const { movedFrom, storeAddress } = place;
+  const { page, plannedChanges, result, waitingFileIds } = outcome;
   if (plannedChanges !== null) {
     return [
       ...plannedChanges.writtenKeys.map((key) => publish.wouldWrite(key)),
@@ -124,12 +123,16 @@ function describeOutcome(
     ];
   }
   if (result === PublishResult.overtaken || page === null) return [publish.overtaken(storeAddress)];
-  return [
-    ...(result === PublishResult.unchanged && movedFrom === null
-      ? [publish.unchanged(page.page.url)]
-      : [publish.published(movedFrom === null ? page.page.url : storeAddress)]),
-    overall(page.overallStatus),
-    ...(waitingFileIds.length === 0 ? [] : [waiting(waitingFileIds.join(', '))]),
-    ...(movedFrom === null ? [] : publish.moved(copiedCount, movedFrom)),
-  ];
+  const news =
+    movedFrom === null
+      ? [describeOwnPage(result, page.page.url)]
+      : [publish.published(storeAddress), ...publish.moved(outcome.copiedCount, movedFrom)];
+  const waitingLines = waitingFileIds.length === 0 ? [] : [waiting(waitingFileIds.join(', '))];
+  return [...news, overall(page.overallStatus), ...waitingLines];
+}
+
+/** @returns whether the page had something new to show. */
+function describeOwnPage(result: PublishResult, address: string): string {
+  const { published, unchanged } = statusCommandWords.publish;
+  return result === PublishResult.unchanged ? unchanged(address) : published(address);
 }

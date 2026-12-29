@@ -69,9 +69,10 @@ describe('stainlex status publish --without-admin (F50, task 1741)', () => {
     expect(exitCode).toBe(ExitCode.success);
     expect(report).toMatchObject({ missingKeys: [], diagnostics: [], plannedChanges: null });
     const moved = await page.readFolder('new');
-    const withoutLive = (files: Map<string, string>): string[] =>
-      [...files.keys()].filter((key) => key !== 'live.json' && !key.startsWith('passes/')).sort();
-    expect(withoutLive(moved)).toEqual(withoutLive(before));
+    // An older model stays behind, and the marks of time differ.
+    const listPages = (files: Map<string, string>): string[] =>
+      [...files.keys()].filter((key) => !/^(live\.json|passes\/|site\/)/.test(key));
+    expect(listPages(moved)).toEqual(listPages(before));
     expect([...moved.keys()].filter((key) => key.startsWith('emergency/'))).toHaveLength(1);
     expect((await page.readModel('new')).events).toEqual((await page.readModel()).events);
     expect(await page.readFolder()).toEqual(before);

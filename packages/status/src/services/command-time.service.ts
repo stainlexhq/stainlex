@@ -28,12 +28,15 @@ const msPerMinute = 60_000;
 /** A length for when only the start is asked for. */
 const anyLength = '1 hour';
 
-/** `2027-01-10T22:00`, with what follows it. */
-const isoPattern = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})?$/i;
+/** `2027-01-10T22:00`, with or without seconds and an offset. */
+const isoPattern = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})?$/i;
+
+/** The offset of such a time. */
+const offsetPattern = /(?:Z|[+-]\d{2}:\d{2})$/i;
 
 /** A time with its date, if any, before it. Four digits alone are a year, and no time. */
 const dateTimePattern =
-  /^(?:(.*[^\s,])[\s,]+(?:at\s+)?)?(\d{1,2}[:.]\d{2}(?: ?[ap]m)?|\d{1,2} ?[ap]m)$/i;
+  /^(?:(?<date>.*[^\s,])[\s,]+)?(?<time>\d{1,2}[:.]\d{2}(?: ?[ap]m)?|\d{1,2} ?[ap]m)$/i;
 
 /** The start of a window as the reader takes it. */
 type TypedStart = Omit<ITypedDowntimeWindow, 'length'>;
@@ -129,7 +132,9 @@ export class CommandTimeService {
       ...{ zoneId: pageZoneId, language, yearlessDay: YearlessDay.latest },
     });
     if (reading.outcome === TypedWindowOutcome.problem) {
-      throw new TypedTimeRefusedException(reading.problems.map((problem) => problem.text).join(' '));
+      throw new TypedTimeRefusedException(
+        reading.problems.map((problem) => problem.text).join(' '),
+      );
     }
     if (reading.outcome === TypedWindowOutcome.question) throw refuseTwoDays(reading);
     const startMs = Date.parse(reading.at.moment);
@@ -150,22 +155,21 @@ export class CommandTimeService {
     if (plain.toLowerCase() === 'now') {
       return this.toFields(this.parts.clock.now().getTime(), zoneId);
     }
-    const [, isoDate, isoTime, offset] = isoPattern.exec(plain) ?? [];
-    if (offset !== undefined) {
-      const isoText = `${isoDate ?? ''}T${isoTime ?? ''}${offset.toUpperCase()}`;
-      const { moment } = this.parts.localTime.readTime(isoText, zoneId);
-      if (moment !== null) return this.toFields(Date.parse(moment), zoneId);
-    }
-    if (isoDate !== undefined && isoTime !== undefined) {
-      return { startDate: isoDate, startTime: isoTime, which: 'first' };
-    }
-    const match = dateTimePattern.exec(plain);
-    if (match === null) {
+    if (isoPattern.test(plain)) return this.readIsoStart(plain, zoneId);
+    const { date = 'today', time } = dateTimePattern.exec(plain)?.groups ?? {};
+    if (time === undefined) {
       throw new TypedTimeRefusedException(
         `"${text}" is not a date and a time. Write it like 2027-01-10T22:00, "10 Jan 22:00", 22:00 for today, or now.`,
       );
     }
-    return { startDate: match[1] ?? 'today', startTime: match[2] ?? '', which: 'first' };
+    return { startDate: date, startTime: time, which: 'first' };
+  }
+
+  /** Splits a start such as `2027-01-10T22:00`. An offset gives the moment, which is then written in the page's zone. */
+  private readIsoStart(text: string, zoneId: string): TypedStart {
+    const { moment } = this.parts.localTime.readTime(text.replace(' ', 'T').toUpperCase(), zoneId);
+    if (moment !== null && hasOffset(text)) return this.toFields(Date.parse(moment), zoneId);
+    return { startDate: text.slice(0, 10), startTime: text.slice(11, 16), which: 'first' };
   }
 
   /** Reads the fields; throws for a problem and for a question. */
@@ -188,7 +192,10 @@ export class CommandTimeService {
   }
 
   /** @returns a window on this computer's clock, in UTC and on the page's clock. */
-  private describeWindow([startMs, endMs]: readonly [number, number], zones: ICommandZones): string {
+  private describeWindow(
+    [startMs, endMs]: readonly [number, number],
+    zones: ICommandZones,
+  ): string {
     const window = this.parts.windows.toReadWindow(startMs, endMs, zones.ownZoneId);
     const readBack = this.parts.readBacks.buildReadBack(window, zones.pageZoneId, language);
     return toOwnTime(zones, readBack);
@@ -200,14 +207,22 @@ function toOwnTime({ ownZoneId }: ICommandZones, readBack: string): string {
   return `On your clock (${ownZoneId}): ${readBack}`;
 }
 
+/** @returns whether a time says how far it is from UTC. */
+function hasOffset(text: string): boolean {
+  return isoPattern.test(text) && offsetPattern.test(text);
+}
+
 /** @returns whether a start is a time without its date. */
 function isTimeAlone(text: string): boolean {
-  const match = dateTimePattern.exec(text.trim());
-  return match !== null && match[1] === undefined;
+  const groups = dateTimePattern.exec(text.trim())?.groups;
+  return groups !== undefined && groups.date === undefined;
 }
 
 /** @returns the refusal of a date with two readings, with both days as they can be written. */
-function refuseTwoDays({ days: [first, second], text }: IWindowQuestion): TypedTimeRefusedException {
+function refuseTwoDays({
+  days: [first, second],
+  text,
+}: IWindowQuestion): TypedTimeRefusedException {
   return new TypedTimeRefusedException(
     `${text} Write ${first.day} for ${first.label}, or ${second.day} for ${second.label}.`,
   );
@@ -219,9 +234,8 @@ function describeClockChange(
   startText: string,
 ): string[] {
   if (skipped !== null) return [`${skipped.title} ${skipped.text}`];
-  const hasOffset = isoPattern.exec(startText.trim())?.[3] !== undefined;
   const secondMoment = window?.start.secondMoment ?? null;
-  if (repeated === null || secondMoment === null || hasOffset) return [];
+  if (repeated === null || secondMoment === null || hasOffset(startText.trim())) return [];
   const secondText = secondMoment.replace(/\.\d{3}Z$/, 'Z');
   return [
     `The clocks go back that night, so this time comes twice. This is the first one; the second is ${secondText}.`,

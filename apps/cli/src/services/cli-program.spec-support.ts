@@ -123,6 +123,13 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       createEmergencyPublisher: failUncalled,
     },
     statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
+    commandTimeService: {
+      readWindow: failUncalled,
+      moveWindow: failUncalled,
+      readPastMoment: failUncalled,
+    },
+    openEmergencyPublisher: failUncalled,
+    publishWithoutAdmin: failUncalled,
     openDatabase: failUncalled,
     publish: failUncalled,
     preview: failUncalled,

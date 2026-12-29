@@ -20,8 +20,7 @@ export function findStatusEvent(
   const ofKind = events.filter((event) => event.kind === kind);
   const open = ofKind.filter(({ resolvedAtMs }) => resolvedAtMs === null);
   const id = typed?.split('/').at(-1);
-  const [only, ...others] =
-    typed === undefined ? open : ofKind.filter((event) => event.id === id);
+  const [only, ...others] = typed === undefined ? open : ofKind.filter((event) => event.id === id);
   if (only !== undefined && others.length === 0) return only;
   const { kinds, refusals } = statusCommandWords;
   const names = open.map((event) => `${event.id} (${event.name})`).join(', ');

@@ -4,7 +4,11 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
+import { StatusComponentCommandService } from './status-component-command.service.js';
+import { StatusDowntimeCommandService } from './status-downtime-command.service.js';
+import { StatusEmergencyService } from './status-emergency.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
+import { StatusIncidentCommandService } from './status-incident-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusPreviewCommandService } from './status-preview-command.service.js';
 import { StatusPublishCommandService } from './status-publish-command.service.js';
@@ -48,10 +52,18 @@ export class StatusCommandService {
     ).register(status, commandRun);
     new StatusSchemaCommandService(this.diagnosticsReporterService).register(status);
     new StatusServeCommandService(this.diagnosticsReporterService).register(status, commandRun);
-    new StatusPublishCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+    const emergencyService = new StatusEmergencyService(this.diagnosticsReporterService);
+    new StatusIncidentCommandService(emergencyService).register(status, commandRun);
+    new StatusDowntimeCommandService(emergencyService).register(status, commandRun);
+    new StatusComponentCommandService(this.diagnosticsReporterService, emergencyService).register(
       status,
       commandRun,
     );
+    new StatusPublishCommandService(
+      this.diagnosticsReporterService,
+      this.exitCodeService,
+      emergencyService,
+    ).register(status, commandRun);
     new StatusPreviewCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       status,
       commandRun,

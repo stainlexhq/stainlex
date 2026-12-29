@@ -16,7 +16,10 @@ export class PublishFailedException extends DomainException {
    * @param action - what was tried, such as `write "index.html"`.
    * @param reason - the store's own words.
    */
-  constructor(action: string, reason: string) {
+  constructor(
+    readonly action: string,
+    readonly reason: string,
+  ) {
     super(
       `The status page could not be published: could not ${action}. Readers keep the last good page, and the next pass tries again. If it goes on, check the store of publishTo and its key. The store said: ${reason}`,
     );
