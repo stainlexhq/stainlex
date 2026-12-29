@@ -147,6 +147,7 @@ export class MonitorRunService {
     const scope: IPartialRunScope = {
       request,
       selected,
+      loadedCheckNames: load.checks.map(({ file }) => file.name),
       previous: stateRead.state,
       previousRevision: stateRead.revision,
       isStateUnreadable: stateRead.isAccessFailure === true,
@@ -244,11 +245,8 @@ export class MonitorRunService {
     scope: IRunCompletionScope,
     signal: AbortSignal,
   ): Promise<IMonitorRunReport> {
-    const {
-      input: settled,
-      transitions,
-      intervals,
-    } = this.comparisons.compareWithPrevious(input, scope);
+    const comparison = this.comparisons.compareWithPrevious(input, scope);
+    const { input: settled, transitions, intervals } = comparison;
     const quorum = await this.quorum.settle(settled, scope, intervals, signal);
     const transitioned = {
       ...settled,
@@ -271,11 +269,7 @@ export class MonitorRunService {
     const persisted = await this.persistence.persist(
       notified,
       this.quorum.applyClaimsToState(
-        this.foldIncidents(
-          this.transitions.toNextState(scope.previous, report.checks, input.startedAt, intervals),
-          delivered,
-          quorum,
-        ),
+        this.foldIncidents(this.comparisons.buildNextState(comparison, scope), delivered, quorum),
         quorum,
       ),
       transitions,

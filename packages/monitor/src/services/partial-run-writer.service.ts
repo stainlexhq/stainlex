@@ -118,9 +118,10 @@ export class PartialRunWriterService {
     scope: IPartialRunScope,
     signal: AbortSignal,
   ): Promise<PartialWriteOutcome> {
-    const { input, transitions, intervals } = this.comparisons.compareWithPrevious(finished, scope);
+    const comparison = this.comparisons.compareWithPrevious(finished, scope);
+    const { input, transitions } = comparison;
     const next = this.transitions.holdUntold(
-      this.transitions.toNextState(scope.previous, input.results, input.startedAt, intervals),
+      this.comparisons.buildNextState(comparison, scope),
       scope.previous,
       transitions,
     );

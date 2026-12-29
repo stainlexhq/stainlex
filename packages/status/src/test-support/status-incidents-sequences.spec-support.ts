@@ -19,8 +19,8 @@ const openStates = [
 /** How long before now a time may lie: nothing, a moment, an hour, and longer than any component has existed. */
 const agesMs = [0, 1, 4000, 3_600_000, 90_000_000, 40 * 86_400_000];
 
-/** What the incidents need from the sequence they are part of. */
-interface ISequenceTools {
+/** What the incidents and the downtime need from the sequence they are part of. */
+export interface ISequenceTools {
   pick<TItem>(items: readonly TItem[]): TItem;
   note(...words: string[]): string;
 }

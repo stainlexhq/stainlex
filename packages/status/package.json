@@ -26,9 +26,12 @@
     "@stainlex/monitor": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "fast-xml-parser": "5.12.0"
   }
 }

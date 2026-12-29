@@ -112,3 +112,13 @@ export function toClaimPrefix(check: string): string {
 export function toClaimKey(claim: IAlertClaim): string {
   return `${toClaimPrefix(claim.check)}${String(claim.seq).padStart(alertClaimSeqDigits, '0')}.json`;
 }
+
+/**
+ * The key of one location's status feed (F50, appendix 2 §G).
+ *
+ * @param location - the location.
+ * @returns `history/feed/<location>.json`.
+ */
+export function toStatusFeedKey(location: string): string {
+  return `${historyKeyRoot}/feed/${location}.json`;
+}

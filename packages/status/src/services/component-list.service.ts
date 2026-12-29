@@ -1,21 +1,17 @@
 import { stateByStatus, troubleStatuses } from '../constants/page-states.constant.js';
 import { pageWords } from '../constants/page-words.constant.js';
-import type { IPartSection } from '../interfaces/i-part-section.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteDays } from '../interfaces/i-site-days.js';
-import type { ISiteGroup } from '../interfaces/i-site-group.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { renderPageIcon, renderPageState } from './page-icon.function.js';
 import type { PageTimeService } from './page-time.service.js';
+import { renderDescription, renderPartSections } from './part-sections.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import type { TroubleDaysService } from './trouble-days.service.js';
 import type { UptimeBarService } from './uptime-bar.service.js';
 import { listVisibleComponents } from './visible-components.function.js';
 
 const words = pageWords.parts;
-
-/** With more parts than this, groups start closed (F50, design part 3 §11). */
-const mostPartsShownOpen = 100;
 
 /** The parts of the page in their groups, with their uptime (F50 look §6). */
 export class ComponentListService {
@@ -42,47 +38,7 @@ export class ComponentListService {
     const note = hasUptime ? safeHtml` <span class="small muted">${words.uptimeTitle}</span>` : '';
     return safeHtml`<section class="panel" data-status-key="parts" aria-labelledby="parts">
 <div class="panel-header"><h2 class="panel-title" id="parts">${words.title}</h2>${note}</div>
-${hasUptime ? this.renderAxis(model.days) : ''}${this.renderEntries(model, components)}${hasUptime ? this.renderLegend(model, withUptime) : ''}</section>
-`;
-  }
-
-  /** @returns the groups and the parts without one, in the order the team gave them. */
-  private renderEntries(
-    { groups, days }: ISiteModel,
-    components: readonly ISiteComponent[],
-  ): SafeHtml {
-    const areGroupsOpen = components.length <= mostPartsShownOpen;
-    return safeHtml`${arrangeSections(groups, components).map(
-      ({ group, before, components: own }) =>
-        group === null
-          ? this.renderAlone(own, before, days)
-          : this.renderGroup(group, own, days, areGroupsOpen),
-    )}`;
-  }
-
-  /** @returns a group, which is open when it has trouble. */
-  private renderGroup(
-    { id, name, description }: ISiteGroup,
-    components: readonly ISiteComponent[],
-    days: ISiteDays,
-    isOpenAnyway: boolean,
-  ): SafeHtml {
-    const isOpen =
-      isOpenAnyway || components.some(({ shownStatus }) => troubleStatuses.includes(shownStatus));
-    return safeHtml`<details class="part-group" data-status-key="group:${id}"${isOpen ? ' open' : ''}><summary>${renderPageIcon('chevron')}<h3>${name}${renderDescription(description)}</h3></summary>
-<ul data-status-key="parts-of:${id}">
-${components.map((component) => this.renderComponent(component, days, 'h4'))}</ul></details>
-`;
-  }
-
-  /** @returns the parts between two groups. The list's key names the group before it, which outlives any one part. */
-  private renderAlone(
-    components: readonly ISiteComponent[],
-    before: string,
-    days: ISiteDays,
-  ): SafeHtml {
-    return safeHtml`<ul class="part-list" data-status-key="alone-after:${before}">
-${components.map((component) => this.renderComponent(component, days, 'h3'))}</ul>
+${hasUptime ? this.renderAxis(model.days) : ''}${renderPartSections(model.groups, components, (component, heading) => this.renderComponent(component, model.days, heading))}${hasUptime ? this.renderLegend(model, withUptime) : ''}</section>
 `;
   }
 
@@ -127,32 +83,4 @@ ${lines}</ul></details>
 ${inWords}</div>
 `;
   }
-}
-
-/** @returns what a part or a group is, as a muted line under its name; nothing when nobody wrote it. */
-function renderDescription(description: string | null): SafeHtml | string {
-  return description === null ? '' : safeHtml` <small>${description}</small>`;
-}
-
-/** @returns the groups with a part to show, and the parts without a group, by their position on the page. */
-function arrangeSections(
-  groups: readonly ISiteGroup[],
-  components: readonly ISiteComponent[],
-): IPartSection[] {
-  const drawnGroups = groups.map((group) => ({
-    group,
-    position: group.position,
-    components: components.filter(({ groupId }) => groupId === group.id),
-  }));
-  const alone = components
-    .filter(({ groupId }) => groupId === null)
-    .map((component) => ({ group: null, position: component.position, components: [component] }));
-  const sections: IPartSection[] = [];
-  const entries = [...drawnGroups.filter((entry) => entry.components.length > 0), ...alone];
-  for (const { group, components: own } of entries.sort((a, b) => a.position - b.position)) {
-    const last = sections.at(-1);
-    if (group === null && last?.group === null) last.components.push(...own);
-    else sections.push({ group, before: last?.group?.id ?? 'start', components: own });
-  }
-  return sections;
 }
