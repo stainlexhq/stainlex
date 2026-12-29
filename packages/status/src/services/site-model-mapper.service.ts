@@ -50,9 +50,14 @@ export class SiteModelMapperService {
       days: { firstDay: days.firstDay, lastDay: days.lastDay },
       overallStatus: figures.overallStatus,
       page: this.mapPage(rows.page, edition.publicUrl),
-      groups: rows.groups.map(({ id, name, description, position }) => {
-        return { id, name, description, position };
-      }),
+      groups: rows.groups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        description: group.description,
+        position: group.position,
+        createdAtMs: group.createdAtMs,
+        updatedAtMs: group.updatedAtMs,
+      })),
       components: rows.components
         .filter(({ archivedAtMs }) => archivedAtMs === null)
         .map((component) => this.mapComponent(component, rows, figures.components)),

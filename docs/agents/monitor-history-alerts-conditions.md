@@ -97,7 +97,9 @@ location alerts alone. The dashboard's check page has "Incidents across location
 or `gs://<bucket>[/<prefix>]` (on Workers an R2 binding or D1). Any other value exits 2. Without it nothing is kept.
 `--location <id>` (or `STAINLEX_MONITOR_LOCATION`, default `default`; 1 to 32 lower-case letters, digits or hyphens)
 names where the run ran, and each location keeps its own summary. A run writes a redacted record, a detail for each
-failed check, and the location's summary; a run longer than 15 seconds replaces its own every 15 seconds. History fails open: `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict`
+failed check, the location's summary and its status feed `history/feed/<location>.json` (each check's state, since when, its
+newest ten runs, and the newest 500 outages; private, as it names checks and hosts; D1 keeps none and says so once a UTC day); a run longer than 15 seconds
+replaces its own every 15 seconds. History fails open: `Monitor/HistoryUnwritable`, `Monitor/HistoryConflict`
 and `Monitor/HistoryUnreadable` are Warnings and never fail a run or hold back an alert. `monitors/config.yml` may set
 `history: { keepDays: 1..400, failureDetailKept: 0..1000 }`. The first run of each UTC day at a location prunes that
 location's run records older than `keepDays - 1` days before today and failure details beyond the newest

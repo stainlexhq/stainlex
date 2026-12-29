@@ -12,6 +12,7 @@ export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 export * from './status-config.exports.js';
 export * from './status-init.exports.js';
 export * from './site-model.exports.js';
+export * from './publish.exports.js';
 export * from './page.exports.js';
 export type { IPublishTarget } from './ports/publish-target.port.js';
 export type { IListedFile } from './interfaces/i-listed-file.js';

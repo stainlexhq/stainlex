@@ -6,7 +6,8 @@ import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.
 import type { IOpenIdConnectRule } from '../interfaces/i-open-id-connect-rule.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
-import type { ISignInMethod } from '../ports/sign-in-method.port.js';
+import type { IProviderSignInMethod } from '../ports/provider-sign-in-method.port.js';
+import { limitAnswerSize } from './limit-answer-size.function.js';
 import { toSignInRefusal } from './sign-in-refusal.function.js';
 
 /** How long one call to the provider may take. A request of ours makes three at most, and has 20 seconds. */
@@ -41,8 +42,12 @@ function authenticateClient(clientSecret: string): openid.ClientAuth {
  *
  * The times in a token are checked against the machine's own clock, because the library reads no other.
  */
-export class OpenIdConnectSignInMethod implements ISignInMethod {
+export class OpenIdConnectSignInMethod implements IProviderSignInMethod {
   readonly name: string;
+
+  readonly issuer: string;
+
+  private readonly fetchFromProvider: openid.CustomFetch;
 
   /**
    * @param rule - which provider, and who may come in.
@@ -54,9 +59,11 @@ export class OpenIdConnectSignInMethod implements ISignInMethod {
     private readonly rule: IOpenIdConnectRule,
     private readonly clientId: string,
     private readonly clientSecret: string,
-    private readonly fetchFromProvider: openid.CustomFetch,
+    fetchFromProvider: openid.CustomFetch,
   ) {
+    this.fetchFromProvider = limitAnswerSize(fetchFromProvider);
     this.name = rule.methodName;
+    this.issuer = rule.issuer;
   }
 
   /** @inheritdoc */
@@ -95,10 +102,10 @@ export class OpenIdConnectSignInMethod implements ISignInMethod {
     answer.search = new URL(answerAddress).search;
     try {
       const tokens = await openid.authorizationCodeGrant(provider, answer, {
+        // A nonce that is expected also makes the library insist on an ID token.
         expectedState: attempt.token,
         expectedNonce: attempt.nonce,
         pkceCodeVerifier: attempt.codeVerifier,
-        idTokenExpected: true,
       });
       const claims = tokens.claims();
       if (claims !== undefined) return claims;
@@ -121,7 +128,10 @@ export class OpenIdConnectSignInMethod implements ISignInMethod {
           [openid.customFetch]: this.fetchFromProvider,
           timeout: callTimeoutSeconds,
           // Without this the library trusts the connection and does not check the signature of the ID token.
-          execute: [openid.enableNonRepudiationChecks],
+          execute: [
+            openid.enableNonRepudiationChecks,
+            ...(issuer.protocol === 'http:' ? [openid.allowInsecureRequests] : []),
+          ],
         },
       );
       // The library makes an exception for Microsoft: there it takes another issuer, and any tenant's token with it.

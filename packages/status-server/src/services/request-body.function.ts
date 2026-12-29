@@ -1,29 +1,7 @@
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRequestLimits } from '../interfaces/i-request-limits.js';
+import { collectBytes } from './collect-bytes.function.js';
 import { withinTime } from './within-time.function.js';
-
-/** Collects a body, and stops at the first piece that takes it over the limit. */
-async function collectBytes(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  maxBodyBytes: number,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const pieces: Uint8Array[] = [];
-  let size = 0;
-  for (let read = await reader.read(); !read.done; read = await reader.read()) {
-    size += read.value.byteLength;
-    if (size > maxBodyBytes) {
-      throw new RequestRefusedException(413);
-    }
-    pieces.push(read.value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const piece of pieces) {
-    bytes.set(piece, offset);
-    offset += piece.byteLength;
-  }
-  return bytes;
-}
 
 /**
  * Reads the body of a request into memory, within the limits (F50, design part 3 §15).
@@ -44,7 +22,7 @@ export async function readRequestBody(request: Request, limits: IRequestLimits):
   const reader = request.body.getReader();
   try {
     const body = await withinTime(
-      collectBytes(reader, limits.maxBodyBytes),
+      collectBytes(reader, limits.maxBodyBytes, () => new RequestRefusedException(413)),
       limits.bodyTimeoutMs,
       () => new RequestRefusedException(408),
     );

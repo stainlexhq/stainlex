@@ -655,12 +655,13 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
       request: { history },
     });
     const files = listRelativeFiles(history);
-    expect(files).toHaveLength(2);
-    expect(files[0]?.startsWith(`history/runs/default/${report.startedAt.slice(0, 10)}/`)).toBe(
+    expect(files).toHaveLength(3);
+    expect(files[0]).toBe('history/feed/default.json');
+    expect(files[1]?.startsWith(`history/runs/default/${report.startedAt.slice(0, 10)}/`)).toBe(
       true,
     );
-    expect(files[0]?.endsWith(`-${report.runId ?? 'no-run-id'}.json`)).toBe(true);
-    expect(files[1]).toBe('history/summary/default.json');
+    expect(files[1]?.endsWith(`-${report.runId ?? 'no-run-id'}.json`)).toBe(true);
+    expect(files[2]).toBe('history/summary/default.json');
     const summary = await new FileRunHistoryStore(history).readSummary('default');
     expect(summary.summary?.checks.map((check) => check.name)).toEqual(['open']);
     expect(report.diagnostics).toEqual([]);

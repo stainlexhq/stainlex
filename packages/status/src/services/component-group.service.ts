@@ -66,15 +66,16 @@ export class ComponentGroupService {
         target: { kind: ChangeTargetKind.componentGroup, id, isNew: true },
         writtenTexts: toChangeTexts(fields),
       },
-      plan: async ({ reader }) => {
+      plan: async ({ reader, atMs }) => {
         const created = mergeFields({ ...newGroupFields, name: fields.name }, fields);
         assertNamed(created);
         const position = await readNextPosition(reader, pageId, null);
         return {
           statements: [
             {
-              sql: 'INSERT INTO componentGroup (id, pageId, name, description, position) VALUES (?1, ?2, ?3, ?4, ?5)',
-              values: [id, pageId, created.name, created.description, position],
+              sql: `INSERT INTO componentGroup (id, pageId, name, description, position, createdAt, updatedAt)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)`,
+              values: [id, pageId, created.name, created.description, position, atMs],
             },
             ...(await planMembers(reader, pageId, id, created.componentIds)),
           ],
@@ -108,15 +109,15 @@ export class ComponentGroupService {
         target: { kind: ChangeTargetKind.componentGroup, id: groupId },
         writtenTexts: toChangeTexts(fields),
       },
-      plan: async ({ reader }) => {
+      plan: async ({ reader, atMs }) => {
         const present = await requireGroupFields(reader, pageId, groupId);
         const changed = mergeFields(present, fields);
         assertNamed(changed);
         return {
           statements: [
             {
-              sql: 'UPDATE componentGroup SET name = ?2, description = ?3 WHERE id = ?1',
-              values: [groupId, changed.name, changed.description],
+              sql: 'UPDATE componentGroup SET name = ?2, description = ?3, updatedAt = ?4 WHERE id = ?1',
+              values: [groupId, changed.name, changed.description, atMs],
             },
             ...(await planMembers(reader, pageId, groupId, changed.componentIds)),
           ],
