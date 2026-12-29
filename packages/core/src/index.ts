@@ -94,6 +94,8 @@ export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
 export type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';
+export type { IRunnableStatusConfig } from './interfaces/i-runnable-status-config.js';
+export type { IStatusServeRequest } from './interfaces/i-status-serve-request.js';
 export type { IStoreKey } from './interfaces/i-store-key.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWorkspaceStatus } from './interfaces/i-workspace-status.js';

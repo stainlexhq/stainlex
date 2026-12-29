@@ -1,5 +1,6 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
 
 import { createComponentRoutes } from './component-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
@@ -16,6 +17,7 @@ import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
+import { AdminHealthService } from './services/admin-health.service.js';
 import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
 import { ChangeFormService } from './services/change-form.service.js';
@@ -38,6 +40,7 @@ import { TeamAlertService } from './services/team-alert.service.js';
 import { TeamImageService } from './services/team-image.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
+import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
 function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions): ITeamAlerter[] {
@@ -48,6 +51,16 @@ function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions
       : [new SlackTeamAlerter(new WebhookSlackNotifier(httpRequester), slackWebhook)]),
     ...(mailer === null || email.length === 0 ? [] : [new EmailTeamAlerter(mailer, email)]),
   ];
+}
+
+/** @returns what tells the team over those channels, and remembers what it told. */
+function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): TeamAlertService {
+  return new TeamAlertService(
+    createTeamAlerters(options),
+    new StoppedPartService(options.store, clock),
+    options.config.adminUrl ?? null,
+    options.reportFailure,
+  );
 }
 
 /** @returns what the screens of the components work with. */
@@ -100,6 +113,7 @@ function createContentRoutes(
  */
 export function createStatusServerModule(parts: IStatusServerModuleParts): IStatusServerModule {
   const { clock, random, secretSource } = parts;
+  const health = new AdminHealthService(clock);
   const createMembers = ({ reader }: IStatusStore): MemberService =>
     new MemberService(reader, random);
   const createSignInLinkService = (store: IStatusStore): SignInLinkService =>
@@ -134,6 +148,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       );
       const table = new RouteTableService([
         ...assets.buildRoutes(new TeamImageService(publishTarget), brands),
+        ...health.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
@@ -145,12 +160,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       });
       return new RequestHandlerService(table, guard, refusals, options);
     },
-    createTeamAlertService: (options) =>
-      new TeamAlertService(
-        createTeamAlerters(options),
-        new StoppedPartService(options.store, parts.clock),
-        options.config.adminUrl ?? null,
-        options.reportFailure,
-      ),
+    createTeamAlertService: (options) => createTeamAlertService(options, clock),
+    createTickLoop: (options) => createTickLoop(options, health, parts),
   };
 }

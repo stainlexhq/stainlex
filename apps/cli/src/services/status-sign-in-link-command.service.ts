@@ -1,13 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
-import { cliResultSchemaVersion, EnvService, type ISignInLink } from '@stainlex/core';
+import { cliResultSchemaVersion, type ISignInLink } from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
-import {
-  statusDefaultConfigPath,
-  statusDefaultStatePath,
-} from '../constants/status-command-defaults.constant.js';
+import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { StatusFileUnusableException } from '../exceptions/status-file-unusable.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
@@ -15,6 +11,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IStatusSignInLinkCommandOptions } from '../interfaces/i-status-sign-in-link-command-options.js';
 import type { IStatusSignInLinkJsonReport } from '../interfaces/i-status-sign-in-link-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { loadStatusFile } from './load-status-file.function.js';
 
 /**
  * Adds `stainlex status sign-in-link` to the `status` group (F50, design part 2 §9.5): the first owner's way in, and
@@ -25,8 +22,6 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
  * fault of that file. It calls nothing over the network.
  */
 export class StatusSignInLinkCommandService {
-  private readonly envService = new EnvService();
-
   /**
    * @param diagnosticsReporterService - prints the link.
    */
@@ -55,7 +50,7 @@ export class StatusSignInLinkCommandService {
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
       .action(async (options: IStatusSignInLinkCommandOptions, command: Command) => {
         const { config, format } = command.optsWithGlobals<ICliOptions>();
-        const adminUrl = await this.readAdminUrl(config ?? statusDefaultConfigPath, commandRun);
+        const adminUrl = await this.readAdminUrl(config, commandRun);
         this.reportLink(await this.createLink(options, adminUrl, commandRun), format);
       });
   }
@@ -63,26 +58,16 @@ export class StatusSignInLinkCommandService {
   /**
    * Reads where the admin is.
    *
-   * @param configPath - `status.yml`, as typed.
+   * @param configPath - `--config`, as typed.
    * @param commandRun - the run, whose directory a relative path is resolved against.
    * @returns `adminUrl`.
    * @throws {StatusFileUnusableException} when the file cannot be read, or has no `adminUrl` that is right.
    */
-  private async readAdminUrl(configPath: string, commandRun: ICommandRun): Promise<string> {
-    const path = resolve(commandRun.startDirectory, configPath);
-    const bytes = await readFile(path).catch(() => null);
-    if (bytes === null) {
-      throw new StatusFileUnusableException(
-        path,
-        'There is no file that can be read there. Name your status.yml with --config.',
-      );
-    }
-    const { config, diagnostics } = commandRun.stainlexCore.status.statusConfigService.load({
-      path,
-      bytes,
-      directory: dirname(path),
-      environment: this.envService.resolveProcessEnvironment(),
-    });
+  private async readAdminUrl(
+    configPath: string | undefined,
+    commandRun: ICommandRun,
+  ): Promise<string> {
+    const { config, diagnostics, path } = await loadStatusFile(configPath, commandRun);
     if (config.adminUrl === undefined) {
       throw new StatusFileUnusableException(
         path,

@@ -203,15 +203,17 @@ function toHeaders({ method, cookie, headers, address }: ITestRequest): Headers 
   );
 }
 
-/** @returns the web request, as the server of the platform builds it. */
-function toRequest(request: ITestRequest): Request {
+/** @returns the web request, as the server of the platform builds it: a form with files is bytes there, too. */
+async function toRequest(request: ITestRequest): Promise<Request> {
   const { method = 'GET', path, form } = request;
-  return new Request(`http://admin.invalid${path}`, {
-    method,
-    headers: toHeaders(request),
-    body:
-      form === undefined || form instanceof FormData ? (form ?? null) : new URLSearchParams(form),
-  });
+  const address = `http://admin.invalid${path}`;
+  const headers = toHeaders(request);
+  if (form === undefined) {
+    return new Request(address, { method, headers });
+  }
+  const sent = new Response(form instanceof FormData ? form : new URLSearchParams(form));
+  headers.set('Content-Type', sent.headers.get('Content-Type') ?? '');
+  return new Request(address, { method, headers, body: await sent.arrayBuffer() });
 }
 
 /**
@@ -293,8 +295,8 @@ export class AdminAccess {
         },
       },
     );
-    const send = (request: ITestRequest): Promise<Response> =>
-      handler.handle(toRequest(request), '10.0.0.2');
+    const send = async (request: ITestRequest): Promise<Response> =>
+      handler.handle(await toRequest(request), '10.0.0.2');
     const server: ITestServer = { database, store, sessions, rateLimits, send };
     this.servers.push(server);
     return server;
@@ -335,7 +337,7 @@ export class AdminAccess {
    */
   async openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<ITestServer['send']> {
     const handler = await this.buildAdminHandler(options);
-    return (request) => handler.handle(toRequest(request), '10.0.0.2');
+    return async (request) => handler.handle(await toRequest(request), '10.0.0.2');
   }
 
   /**
