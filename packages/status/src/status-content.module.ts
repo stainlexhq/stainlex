@@ -7,6 +7,8 @@ import { ComponentHistoryService } from './services/component-history.service.js
 import { ComponentOrderService } from './services/component-order.service.js';
 import { ComponentStartDateService } from './services/component-start-date.service.js';
 import { ComponentStatusService } from './services/component-status.service.js';
+import { DowntimeService } from './services/downtime.service.js';
+import { DowntimeOverlapService } from './services/downtime-overlap.service.js';
 import { IncidentService } from './services/incident.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
@@ -17,7 +19,7 @@ import { LocalTimeService } from './services/local-time.service.js';
  *
  * @param store - the open store.
  * @param parts - the clock and the randomness.
- * @returns the services; later tasks add the downtime, which shares the `ComponentStatusService`.
+ * @returns the services.
  */
 export function createStatusContentServices(
   store: IStatusStore,
@@ -32,5 +34,7 @@ export function createStatusContentServices(
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, statuses, random),
+    downtimes: new DowntimeService(store, records, random),
+    downtimeOverlaps: new DowntimeOverlapService(store),
   };
 }

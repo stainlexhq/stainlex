@@ -25,6 +25,10 @@ const reasonTexts: Record<ChangeRefusal, string> = {
   [ChangeRefusal.timeInFuture]: 'the time is still to come. Choose one that has passed.',
   [ChangeRefusal.timeOutOfOrder]:
     'the time does not fit the other times of the incident. An incident starts before its first update, and a changed update keeps its place among the others.',
+  [ChangeRefusal.windowBackwards]:
+    'the downtime ends before it starts, or at the same moment. Choose a later end.',
+  [ChangeRefusal.downtimeBegun]:
+    'the downtime has begun. Its start, its components and what happens at its start cannot change any more; its title and its end can.',
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
 };
 
