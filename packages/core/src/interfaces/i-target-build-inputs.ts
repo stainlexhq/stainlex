@@ -18,6 +18,11 @@ export interface ITargetBuildInputs {
   config: IStainlessConfig;
   /** The loaded spec, whose raw bytes become the SDK's bundled mock spec. */
   spec: ISpecDocument;
+  /**
+   * The broken references of the spec that nothing generated reads (D240), which the bundled mock spec
+   * leaves out, so Prism starts.
+   */
+  unusedBrokenReferences: readonly string[];
   /** The targets this run writes: the config's enabled targets, narrowed by `build --target`. */
   enabledTargets: readonly string[];
   /**

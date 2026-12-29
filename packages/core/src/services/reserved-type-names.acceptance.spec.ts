@@ -134,6 +134,7 @@ describe('BuildSourceService reserved type names', () => {
       loaded: null,
       model: null,
       skippedMembers: [],
+      unusedBrokenReferences: [],
     };
     const sources = await buildSourceService.loadSources(
       {

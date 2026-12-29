@@ -15,6 +15,7 @@ const processSpecs = [
   'packages/core/src/services/child-process.driver-runner.spec.ts',
   'packages/core/src/services/driver-compile.acceptance.spec.ts',
   'packages/core/src/services/prism-launch.acceptance.spec.ts',
+  'packages/core/src/services/unused-broken-reference.process.spec.ts',
   'packages/core/src/services/conformance-runner.acceptance.spec.ts',
   'packages/core/src/services/integrated-tree-check.pyright.spec.ts',
   'packages/core/src/services/integrated-tree-check.go.spec.ts',

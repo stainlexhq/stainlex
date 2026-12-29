@@ -376,7 +376,9 @@ export class TargetBuildService {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =
-      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
+      artefactsModule === null
+        ? null
+        : artefactsModule.mockSpecFileService.build(inputs.spec, inputs.unusedBrokenReferences);
     const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
     const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
     const prepared = await this.parts.outputFileWriterService.prepare(

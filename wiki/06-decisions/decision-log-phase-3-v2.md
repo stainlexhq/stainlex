@@ -57,6 +57,8 @@ Hotfix 0.4.3 (2026-12-28), on the maintainer's brief; the number and wording wai
   as an Error only, so the Warning is stainlex's own, UNCONFIRMED against Stainless, as [D28](decision-log-phase-1.md) did
   for `OAS/NotValid`.
 - Each broken reference is reported once, at its first `$ref`. No remote reference is fetched for the check.
+- The mock spec (`scripts/mock-spec.json`, [F35](../02-spec/f35-tests-and-mock-server.md)) leaves out the `$ref`s this Warning names, because
+  Prism does not start on a spec with any broken one (hotfix 0.4.4). One a method uses stays, so the mock refuses it.
 
 **Why.** The reference was checked only when the SDK model read it, so a broken one elsewhere was silent. An Error would
 fail the build of a spec that builds today.
