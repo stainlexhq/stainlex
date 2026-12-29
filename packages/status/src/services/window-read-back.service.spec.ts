@@ -1,6 +1,7 @@
 import type { IClock } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 import { TypedWindowOutcome } from '../enums/typed-window-outcome.enum.js';
+import { YearlessDay } from '../enums/yearless-day.enum.js';
 import type { ITypedWindow } from '../interfaces/i-typed-window.js';
 import { LocalTimeService } from './local-time.service.js';
 import { TypedWindowService } from './typed-window.service.js';
@@ -93,6 +94,20 @@ describe('WindowReadBackService', () => {
       readBack(['10. Januar 2025', '22:00', '1 Stunde'], 'Europe/London', pageZoneId, 'de'),
     ).toBe(
       "Friday 10 January 2025, 22:00 to 23:00. 22:00 UTC. 17:00 in New York, the page's time.",
+    );
+  });
+
+  it('says one moment, in UTC and in the zone of the page', () => {
+    const typed = { dateText: '28 Dec', timeText: '14:12', isSecond: false };
+    const context = { zoneId: 'Europe/London', language: 'en', yearlessDay: YearlessDay.latest };
+    const reading = windows.readMoment(typed, context);
+    if (reading.outcome !== TypedWindowOutcome.moment) throw new Error(JSON.stringify(reading));
+
+    expect(readBacks.buildMomentReadBack(reading, 'Europe/London', 'en')).toBe(
+      'Saturday 28 December 2024, 14:12. 14:12 UTC.',
+    );
+    expect(readBacks.buildMomentReadBack(reading, pageZoneId, 'en')).toBe(
+      "Saturday 28 December 2024, 14:12. 14:12 UTC. 09:12 in New York, the page's time.",
     );
   });
 });

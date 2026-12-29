@@ -1,4 +1,5 @@
-import type { PageIconName, PageState } from '../constants/page-icons.constant.js';
+import type { PageIconName } from '../constants/page-icons.constant.js';
+import type { PageState } from '../interfaces/i-page-state.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /**

@@ -11,6 +11,7 @@ import type { IRouteGuard } from '../ports/route-guard.port.js';
 import { AdminAssetService } from './admin-asset.service.js';
 import { AdminFormService } from './admin-form.service.js';
 import { AdminShellService } from './admin-shell.service.js';
+import { RefusalPageService } from './refusal-page.service.js';
 import { RequestHandlerService } from './request-handler.service.js';
 import { RouteTableService } from './route-table.service.js';
 
@@ -18,7 +19,14 @@ const origin = 'https://admin.example.com';
 const nobody: IRouteCaller = { member: null, apiKey: null };
 const ada = { id: 'ada', name: 'Ada', formToken: 'token', hasRecentSignIn: true };
 const assets = await AdminAssetService.create();
-const shell = new AdminShellService(assets, new AdminFormService());
+const forms = new AdminFormService();
+const refusals = new RefusalPageService({
+  shell: new AdminShellService(assets, forms),
+  forms,
+  sessions: { readSession: (): Promise<null> => Promise.resolve(null) },
+  reader: { readAll: (): Promise<never[]> => Promise.resolve([]) },
+  publicUrl: null,
+});
 const quickLimits: IRequestLimits = {
   maxBodyBytes: 256 * 1024,
   bodyTimeoutMs: 20,
@@ -65,7 +73,7 @@ function createHandler(
   limits?: IRequestLimits,
   reportFailure: (line: string) => void = () => undefined,
 ): RequestHandlerService {
-  return new RequestHandlerService(new RouteTableService(routes), guard, shell, {
+  return new RequestHandlerService(new RouteTableService(routes), guard, refusals, {
     trustedProxies: 1,
     reportFailure,
     limits,

@@ -31,6 +31,24 @@ export const signInRefusalWords: Readonly<Record<SignInRefusal, ISignInRefusalWo
     title: closed,
     text: 'This account may not sign in here. Use the account of your company, or ask an owner of this status page.',
   },
+  [SignInRefusal.membershipHidden]: {
+    status: 403,
+    title: failed,
+    text: 'GitHub was not allowed to tell us which organisations you are in, so nobody was signed in. Start again, and allow access to your organisations and teams.',
+  },
+  [SignInRefusal.emailHidden]: {
+    status: 403,
+    title: failed,
+    text: 'GitHub was not allowed to tell us your email address, so nobody was signed in. Start again, and allow access to your email addresses.',
+  },
+  // UNCONFIRMED until it is tried by hand (task 1757): that GitHub answers 404 for an OAuth app the organisation has not
+  // allowed. It documents a 403 for GitHub Apps only. How an owner allows one, read on 2026-12-29:
+  // https://docs.github.com/en/organizations/managing-oauth-access-to-your-organizations-data/approving-oauth-apps-for-your-organization
+  [SignInRefusal.membershipNotShown]: {
+    status: 403,
+    title: closed,
+    text: 'GitHub does not show you as a member. Either you are not in the organisation or the team that may sign in here, or it has not allowed this app. An owner of the organisation can add you, or allow the app on GitHub: Settings, Third-party Access, OAuth app policy, then Review and Grant access.',
+  },
   [SignInRefusal.knownByAnotherMethod]: {
     status: 403,
     title: 'You already have an account',

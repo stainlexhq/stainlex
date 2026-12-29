@@ -18,6 +18,7 @@ import type { IScreenBody } from '../interfaces/i-screen-body.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderMessage } from './admin-message.function.js';
+import { isKeyAlive } from './api-key.service.js';
 import { readKeyForm, readMemberForm, readRole } from './people-form.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -143,8 +144,14 @@ export class PeopleScreenService {
   private async switchOff({ form, view, request }: IPeopleRequest): Promise<Response> {
     const person = this.requirePerson(view, readText(form, 'memberId'));
     return this.changeWithOwnerLeft(view, person, async () => {
-      await this.tools.memberChanges.switchOff(request, person.id);
-      return this.toDonePerson(person, 'switchOff');
+      const endedKeyIds =
+        readText(form, 'endKeys') === 'on'
+          ? view.keys
+              .filter((key) => key.makerId === person.id && isKeyAlive(key, view.nowMs))
+              .map(({ id }) => id)
+          : [];
+      await this.tools.memberChanges.switchOff(request, person.id, endedKeyIds);
+      return this.toDonePerson(person, endedKeyIds.length > 0 ? 'switchOffWithKeys' : 'switchOff');
     });
   }
 

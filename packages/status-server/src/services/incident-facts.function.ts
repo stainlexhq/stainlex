@@ -1,0 +1,126 @@
+import {
+  type IIncident,
+  type IIncidentListEntry,
+  type IIncidentUpdate,
+  IncidentState,
+  type PageState,
+  pageWords,
+  resolveIncidentState,
+} from '@stainlex/status';
+
+import { formatLength } from '../browser/format-length.js';
+import { openIncidentStates } from '../constants/incident-choices.constant.js';
+import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderMark } from './incident-preview.function.js';
+import {
+  formatClockBeside,
+  formatDayAndClock,
+  formatPlace,
+  renderElapsed,
+} from './incident-time.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderUpdateText } from './update-text.function.js';
+
+const { head: headWords, update: updateWords } = incidentWords;
+
+/** @returns the address of an incident's own screen. */
+export function toIncidentPath({ id }: Pick<IIncident, 'id'>): string {
+  return `/incidents/${id}`;
+}
+
+/** @returns whether readers see an incident, and it is not over. */
+export function isOpenIncident({ state }: Pick<IIncident, 'state'>): boolean {
+  return openIncidentStates.includes(state);
+}
+
+/** @returns whether readers see an incident. */
+export function isPublicIncident(incident: Pick<IIncident, 'state'>): boolean {
+  return isOpenIncident(incident) || incident.state === IncidentState.resolved;
+}
+
+/** @returns the mark of an incident with the word for its state. */
+export function renderIncidentState(incident: Omit<IIncidentListEntry, 'lastUpdateAt'>): SafeHtml {
+  const { state, components, impact, impactOverride } = incident;
+  const openMark = resolveIncidentState({ components, impact: impactOverride ?? impact });
+  const endMark: PageState = state === IncidentState.resolved ? 'ok' : 'unknown';
+  const mark = isOpenIncident(incident) ? openMark : endMark;
+  return renderMark(mark, incidentWords.states[state] ?? '');
+}
+
+/**
+ * Draws what stands under the name of an incident: when it started, how bad it is, and how long it lasted.
+ *
+ * @param view - who looks, and the page.
+ * @param incident - the incident.
+ * @returns the lines. Only somebody who may change them gets the link that does.
+ */
+export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): SafeHtml {
+  const { impact, impactOverride, startedAt, resolvedAt, state } = incident;
+  const { timeZone } = view.page;
+  const started = headWords.started(formatDayAndClock(startedAt, view.nowMs, timeZone));
+  const ago = isOpenIncident(incident) ? safeHtml`, ${renderAgo(startedAt, view)}` : '';
+  const impactText =
+    impactOverride === null
+      ? headWords.impactWorkedOut(pageWords.impacts[impact])
+      : headWords.impactByHand(pageWords.impacts[impactOverride]);
+  const change =
+    view.isEditor && isPublicIncident(incident)
+      ? safeHtml` <a href="${toIncidentPath(incident)}?edit=details">${headWords.change}</a>`
+      : '';
+  const lasted =
+    state === IncidentState.resolved && resolvedAt !== null
+      ? safeHtml`<p class="big">${headWords.lasted(formatLength(resolvedAt - startedAt))}</p>`
+      : '';
+  return safeHtml`<p class="muted">${started}${ago}. ${impactText} ${incidentWords.describeZone(formatPlace(timeZone))}${change}</p>${lasted}`;
+}
+
+/** @returns how long ago something was, such as `12 minutes ago`. */
+function renderAgo(atMs: number, { nowMs }: IIncidentScreenView): SafeHtml {
+  return safeHtml`${renderElapsed(atMs, nowMs)} ${headWords.ago}`;
+}
+
+/** @returns a panel with a heading. */
+export function renderPanel(title: string, content: SafeHtml): SafeHtml {
+  return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${title}</h2></div>
+${content}
+</section>`;
+}
+
+/**
+ * Draws what readers see of an incident now, the newest first.
+ *
+ * @param view - who looks, and the page.
+ * @param incident - the incident.
+ * @returns the panel.
+ */
+export function renderOnPage(view: IIncidentScreenView, incident: IIncident): SafeHtml {
+  const updates = incident.updates.filter(({ isPublic }) => isPublic).toReversed();
+  return renderPanel(
+    incidentWords.onPage,
+    safeHtml`<ol class="timeline">
+${updates.map((update, place) => renderUpdate(view, incident, update, place === 0))}</ol>`,
+  );
+}
+
+/** @returns one update, the last one of an open incident with how long ago it was, and with a link that corrects it for somebody who may. */
+function renderUpdate(
+  view: IIncidentScreenView,
+  incident: IIncident,
+  { id, state, body, displayAt, editedAt }: IIncidentUpdate,
+  isLast: boolean,
+): SafeHtml {
+  const { isEditor, page } = view;
+  const ago =
+    isLast && isOpenIncident(incident)
+      ? safeHtml`<span class="timeline-ago">${renderAgo(displayAt, view)}</span>`
+      : '';
+  const time = formatClockBeside(displayAt, incident.startedAt, page.timeZone);
+  const edited =
+    editedAt === null ? '' : safeHtml` <span class="muted">${pageWords.events.edited}</span>`;
+  const edit = isEditor
+    ? safeHtml`<a class="timeline-edit" href="${`${toIncidentPath(incident)}?edit=${id}`}">${updateWords.edit}<span class="hidden-text">${updateWords.editOf(time)}</span></a>`
+    : '';
+  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}${ago}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div></li>
+`;
+}

@@ -1,4 +1,4 @@
-import { NewMemberRole } from '@stainlex/status';
+import { type IStatusStatement, NewMemberRole } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { sessionRules } from '../constants/session-rules.constant.js';
@@ -182,6 +182,48 @@ describe('PeopleScreenService (F50, task 1759)', () => {
       'owner switchOffMember member editor',
       'owner letMemberBackIn member editor',
     ]);
+  });
+
+  it('offers to end the keys of a person who is switched off, ticked, with their number', async () => {
+    expect(await browser.open('/people?person=editor')).not.toContain('endKeys');
+    const addKey = (
+      id: string,
+      createdBy: string,
+      expiresAt: number,
+      revokedAt: number | null,
+    ): IStatusStatement => ({
+      sql: `INSERT INTO apiToken (id, name, tokenHash, scope, createdBy, createdAt, expiresAt, revokedAt)
+        VALUES (?1, ?1, ?1, 'read', ?2, 0, ?3, ?4)`,
+      values: [id, createdBy, expiresAt, revokedAt],
+    });
+    const nowMs = access.clock.now().getTime();
+    await access.server.database.writeBatch([
+      addKey('first', 'editor', nowMs + 1000, null),
+      addKey('second', 'editor', nowMs + 1000, null),
+      addKey('over', 'editor', nowMs - 1, null),
+      addKey('ended', 'editor', nowMs + 1000, 5),
+      addKey('mine', 'owner', nowMs + 1000, null),
+    ]);
+    const listEnded = async (): Promise<unknown[]> =>
+      (await read('SELECT id FROM apiToken WHERE revokedAt IS NOT NULL ORDER BY id')).map(
+        ({ id }) => id,
+      );
+
+    const html = await browser.open('/people?person=editor');
+    expect(html).toMatch(/name="endKeys" checked>Also end the 2 API keys they made/);
+
+    // Whoever takes the tick away keeps the keys.
+    await browser.submit('/people', { action: 'switchOff', memberId: 'editor' });
+    expect(await listEnded()).toEqual(['ended']);
+    await act('editor', 'letBackIn');
+
+    await browser.open('/people?person=editor');
+    const form = { action: 'switchOff', memberId: 'editor', endKeys: 'on' };
+    const answer = await browser.submit('/people', form);
+    expect(await listEnded()).toEqual(['ended', 'first', 'second']);
+    expect(await browser.open(answer.headers.get('Location') ?? '')).toContain('keys they made');
+    const [change] = await read('SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1');
+    expect(String(change?.detailJson)).toContain('first, second');
   });
 
   it('signs a person out everywhere, and writes it into the log', async () => {

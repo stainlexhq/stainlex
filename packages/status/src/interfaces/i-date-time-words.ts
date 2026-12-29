@@ -19,6 +19,8 @@ export interface IDateTimeWords {
   timeWithOffset(time: string, offset: string): string;
   /** @returns a time on another day, such as `21:30 on Saturday`. */
   timeOnDay(time: string, day: string): string;
+  /** @returns one moment in the reader's zone. */
+  moment(day: string, time: string): string;
   /** @returns the window in the reader's zone. */
   window(day: string, start: string, end: string): string;
   /** @returns the start in UTC; `weekday` is `null` when the day is the reader's. */

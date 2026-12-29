@@ -16,6 +16,11 @@ const cookiePattern = new RegExp(
   String.raw`(?:^|;\s*)${signInAttemptRules.cookieName}=([\w-]{43})(?:;|$)`,
 );
 
+/** @returns the secret of the browser; `undefined` for one that started no sign-in lately. */
+function readBrowserSecret(request: Request): string | undefined {
+  return cookiePattern.exec(request.headers.get('Cookie') ?? '')?.[1];
+}
+
 /** `Lax` and not `Strict`: the way back from the provider is a visit from another site, and must bring the cookie. */
 const cookieRules = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 
@@ -44,18 +49,20 @@ export class SignInAttemptService {
   /**
    * Starts a sign-in at a provider.
    *
+   * @param request - the request of the browser. It keeps the secret it has, so that a sign-in in another tab goes on working.
    * @param methodName - the `name` of the sign-in method.
    * @param memberId - who adds a way to sign in, as their session says; `null` for a plain sign-in.
    * @param returnPath - the page to go on to, as `resolveReturnPath` gave it; `null` for Home.
    * @returns the attempt, already kept, and the cookie the answer must set.
    */
   async start(
+    request: Request,
     methodName: string,
     memberId: string | null,
     returnPath: string | null = null,
   ): Promise<IStartedSignIn> {
-    const [token, codeVerifier, nonce, browserSecret] = [
-      this.secrets.createSecret(),
+    const browserSecret = readBrowserSecret(request) ?? this.secrets.createSecret();
+    const [token, codeVerifier, nonce] = [
       this.secrets.createSecret(),
       this.secrets.createSecret(),
       this.secrets.createSecret(),
@@ -89,7 +96,7 @@ export class SignInAttemptService {
    */
   async take(request: Request, methodName: string): Promise<IReturnedSignIn> {
     const [token, ...otherTokens] = new URL(request.url).searchParams.getAll('state');
-    const browserSecret = cookiePattern.exec(request.headers.get('Cookie') ?? '')?.[1];
+    const browserSecret = readBrowserSecret(request);
     if (token === undefined || otherTokens.length > 0 || browserSecret === undefined) {
       throw new SignInRefusedException(SignInRefusal.attemptOver);
     }

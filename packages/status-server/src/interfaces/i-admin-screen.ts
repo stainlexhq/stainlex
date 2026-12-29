@@ -27,6 +27,8 @@ export interface IAdminScreen {
   back?: IAdminBackLink;
   /** The mark and the word beside the heading. */
   state?: SafeHtml;
+  /** What stands under the heading, such as when an incident started. */
+  note?: SafeHtml;
   /** The buttons beside the heading; `null` for none. */
   actions: SafeHtml | null;
   /** Everything under the heading. */
