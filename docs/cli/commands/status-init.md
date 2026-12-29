@@ -93,7 +93,7 @@ It prints a link. Open it, name your page and its parts, and press Publish. The 
 The same with Docker alone, when the server has no Node:
 
 ```sh
-docker run --rm -it -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init   --page status.example.com --admin status-admin.example.net --store s3://acme-status
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init   --page status.example.com --admin status-admin.example.net --store s3://acme-status
 ```
 
 Try it on a laptop. The admin is at `http://localhost:8480` and the page at `http://localhost:8490`:
