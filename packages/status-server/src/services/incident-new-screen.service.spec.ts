@@ -184,8 +184,7 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
   });
 
   it('says beside the start that its year cannot be', async () => {
-    const asked = await send({ startDate: '27 Dec 0999', startTime: '22:00' });
-    const answer = await screens.submit(await asked.text(), marker, {});
+    const answer = await send({ startDate: '27 Dec 0999', startTime: '22:00' });
 
     expect(answer.status).toBe(422);
     expect(readWords(await answer.text())).toContain('Write a year from 2000 to 2100.');
