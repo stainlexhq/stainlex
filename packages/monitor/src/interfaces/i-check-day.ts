@@ -13,6 +13,11 @@ export interface ICheckDay {
    * was answered by nobody, sees here whether and how far it is counted.
    */
   countedRuns: ICountedRun[];
+  /**
+   * Which summary's figures of this day were moved in here, by when that summary's days were last changed: they are not
+   * added again. Absent when none were.
+   */
+  movedFromSummaryAt?: string;
   /** Each check's figures by its name, sorted by name. */
   checks: Record<string, ICheckDayFigures>;
 }

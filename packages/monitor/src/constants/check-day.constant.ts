@@ -12,5 +12,11 @@ export const checkDayCountedRunsKept = 20;
 /** How often a run tries to write a daily file that another run keeps changing, before it gives up. */
 export const checkDayWriteAttempts = 5;
 
+/**
+ * How many of the days a summary still holds a run moves into daily files beside its own (F50, appendix 2 §G): each is a
+ * read and a write, and a Worker may make only so many calls a run.
+ */
+export const summaryDaysMovedPerRun = 10;
+
 /** A day that has counted nothing. */
 export const emptyCheckDay: ICheckDay = { schemaVersion: 1, countedRuns: [], checks: {} };

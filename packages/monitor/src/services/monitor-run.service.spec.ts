@@ -776,7 +776,7 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
     expect(existsSync(noHistory)).toBe(false);
   });
 
-  it('keeps the summary days config.yml history.keepDays names', async () => {
+  it('moves the days of an old summary into daily files, and tells the dashboard config.yml history.keepDays', async () => {
     const handle = await startServer([routeOf('/ok', 200, 1)]);
     const directory = writeMonitorDirectory({
       'config.yml': 'history: { keepDays: 1 }\n',
@@ -813,9 +813,10 @@ describe('MonitorRunService run history (F48 M17, task 1210)', () => {
       request: { history },
     });
     const summary = await store.readSummary('default');
-    expect(summary.summary?.checks[0]?.days.map(({ date }) => date)).toEqual([
-      report.startedAt.slice(0, 10),
-    ]);
+    expect(summary.summary).toMatchObject({ keepDays: 1, checks: [{ name: 'open', days: [] }] });
+    const days = await store.readDays('default', '2025-01-01', '9999-12-31');
+    expect(days.map(({ date }) => date)).toEqual(['2025-12-30', report.startedAt.slice(0, 10)]);
+    expect(days[0]?.day?.checks.open).toMatchObject({ passed: 0, failed: 0, skipped: 1 });
   });
 
   it('warns and keeps the run when the record cannot be written', async () => {

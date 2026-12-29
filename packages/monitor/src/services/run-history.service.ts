@@ -11,16 +11,17 @@ import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
+import type { IRunDaysOutcome } from '../interfaces/i-run-days-outcome.js';
 import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
 import type { IRunHistoryCheckFailure } from '../interfaces/i-run-history-check-failure.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
+import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
 import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
-import { CheckDayWriteService } from './check-day-write.service.js';
 import { RunHistoryPruneService } from './run-history-prune.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
 import { RunHistoryWarningService } from './run-history-warning.service.js';
@@ -29,6 +30,7 @@ import { RunReportService } from './run-report.service.js';
 import { createRunHistoryProgress } from './run-write-progress.function.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { describeStepFailure } from './step-failure-text.function.js';
+import { SummaryDaysConversionService } from './summary-days-conversion.service.js';
 
 /**
  * Keeps a run in its history (F48 M17, design §4.4 and §4.5, G-3 (a), G-4 (c)): builds the compact run record and the
@@ -54,7 +56,7 @@ export class RunHistoryService {
 
   private readonly writes = new RunHistoryWriteService();
 
-  private readonly days = new CheckDayWriteService();
+  private readonly days = new SummaryDaysConversionService();
 
   private readonly prunes = new RunHistoryPruneService();
 
@@ -167,22 +169,18 @@ export class RunHistoryService {
     if (this.isGivenUp(scope)) {
       return detailWarnings;
     }
-    const { warnings: dayWarnings } = await this.days.countRun(record, scope);
+    const days = await this.days.recordDays(record, summaryRead.summary, scope);
     if (this.isGivenUp(scope)) {
-      return [...detailWarnings, ...dayWarnings];
+      return [...detailWarnings, ...days.warnings];
     }
-    const summaryWarnings = await this.writeSummary(
-      record,
-      summaryRead,
-      scope,
-      source.lastClaimSeqs,
-    );
-    const pruneWarnings = await this.prunes.pruneOnFirstRunOfDay(
-      record.location,
-      summaryRead,
-      scope,
-    );
-    return [...detailWarnings, ...dayWarnings, ...summaryWarnings, ...pruneWarnings];
+    const summary = this.foldRun(record, days, scope, source.lastClaimSeqs);
+    const summaryWarnings = await this.writeSummary(summary, summaryRead, scope);
+    return [
+      ...detailWarnings,
+      ...days.warnings,
+      ...summaryWarnings,
+      ...(await this.prunes.pruneOnFirstRunOfDay(record.location, summaryRead, scope)),
+    ];
   }
 
   /** Writes the detail of each failed check that has none stored yet, and gives the Warning of those that failed. */
@@ -219,15 +217,31 @@ export class RunHistoryService {
         };
   }
 
+  /** The summary with the run folded in: its day too, when the store has no place for daily files yet. */
+  private foldRun(
+    record: IRunHistoryRecord,
+    { summary, isCountedInSummary }: IRunDaysOutcome,
+    { keepDays }: IRunHistoryWriteScope,
+    lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
+  ): IRunHistorySummary {
+    const foldedDays = isCountedInSummary ? keepDays : null;
+    const { checks, ...header } = this.summaries.foldRecordIntoSummary(
+      summary,
+      record,
+      foldedDays,
+      lastClaimSeqs,
+    );
+    return { ...header, keepDays, checks };
+  }
+
   /**
-   * Folds the record into the summary read and writes it. A summary the store could not reach is left alone; one
-   * whose content is unreadable starts afresh, which heals it.
+   * Writes the folded summary. A summary the store could not reach is left alone; one whose content is unreadable has
+   * started afresh, which heals it.
    */
   private async writeSummary(
-    record: IRunHistoryRecord,
+    summary: IRunHistorySummary,
     read: IRunHistorySummaryRead,
     scope: IRunHistoryWriteScope,
-    lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
   ): Promise<IDiagnostic[]> {
     const cause = read.problem ?? 'the store gave no reason';
     if (read.isAccessFailure) {
@@ -244,12 +258,6 @@ export class RunHistoryService {
               scope,
             ),
           ];
-    const summary = this.summaries.foldRecordIntoSummary(
-      read.summary,
-      record,
-      scope.keepDays,
-      lastClaimSeqs,
-    );
     const outcome = await this.writes.writeSummary(summary, scope);
     return [...readWarnings, ...this.toSummaryWarnings(outcome, scope)];
   }

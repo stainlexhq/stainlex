@@ -35,9 +35,11 @@ function isCheckDay(document: unknown): document is ICheckDay {
   }
   const countedRuns: unknown = Reflect.get(document, 'countedRuns');
   const checks: unknown = Reflect.get(document, 'checks');
+  const movedFrom: unknown = Reflect.get(document, 'movedFromSummaryAt');
   return (
     Array.isArray(countedRuns) &&
     countedRuns.every(isCountedRun) &&
+    (movedFrom === undefined || typeof movedFrom === 'string') &&
     isObject(checks) &&
     Object.values(checks).every(isCheckDayFigures)
   );

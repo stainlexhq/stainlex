@@ -100,6 +100,8 @@ design weighs it against, **not a quote**: prices differ by region and change.
   minute of up to 15 seconds that is 44,640 reads and 44,640 writes a month: about $0.24 at Cloud Storage's price.
 - **The daily files** add as much again: one read a run and one write each time the run writes, about $0.24. A run reads once
   more when another run of its location wrote in between.
+- **The first runs after 0.4** move the days the summary holds into daily files: at most 10 reads and 10 writes more a run,
+  three runs for 30 days.
 - **The state grows with outages.** It keeps the newest 500, about 180 bytes each: about 90 KB, on top of about 210 bytes a
   check. D1 keeps it as one bound value, and a value may be 2 MB. That D1's limit of 100 KB a statement does not count bound
   values follows from its page and is UNCONFIRMED on a real database.

@@ -1,6 +1,7 @@
 import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import type { ICheckDay } from '../interfaces/i-check-day.js';
+import type { ICheckDayFigures } from '../interfaces/i-check-day-figures.js';
 import type { ICheckDayRead } from '../interfaces/i-check-day-read.js';
 import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
@@ -269,6 +270,11 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
     return [...this.days]
       .sort(([left], [right]) => (left < right ? -1 : 1))
       .map(([date, { text }]) => [date, JSON.parse(text ?? '') as ICheckDay]);
+  }
+
+  /** What the newest daily file counts of a check; `undefined` when it has none. */
+  figuresOf(check: string): ICheckDayFigures | undefined {
+    return this.dayValues.at(-1)?.[1].checks[check];
   }
 
   readDay(_location: string, date: string): Promise<ICheckDayRead> {

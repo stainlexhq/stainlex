@@ -10,6 +10,7 @@ import type { ICheckDay } from '../interfaces/i-check-day.js';
 import type { ICheckDayRead } from '../interfaces/i-check-day-read.js';
 import type { ICheckDayTarget } from '../interfaces/i-check-day-target.js';
 import type { ICheckDayUpdate } from '../interfaces/i-check-day-update.js';
+import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import { CheckDayService } from './check-day.service.js';
@@ -41,11 +42,13 @@ export class CheckDayWriteService {
    *
    * @param record - the run's record as it is now.
    * @param scope - the history store, and what the run has counted so far, which is brought up to date.
+   * @param prepare - what is to be done to the stored day in the same write, before the run is counted.
    * @returns what it came to.
    */
   async countRun(
     record: IRunHistoryRecord,
     scope: IRunHistoryWriteScope,
+    prepare: (day: ICheckDay | null) => ICheckDay | null = (day) => day,
   ): Promise<ICheckDayUpdate> {
     const progress = scope.progress.day;
     progress.checksByWrite.push(record.checks);
@@ -56,7 +59,7 @@ export class CheckDayWriteService {
         location: record.location,
         date: record.startedAt.slice(0, utcDayLength),
         known,
-        change: (day) => this.days.countRun(day, record.runId, progress.checksByWrite),
+        change: (day) => this.days.countRun(prepare(day), record.runId, progress.checksByWrite),
       },
       scope,
     );
@@ -65,7 +68,8 @@ export class CheckDayWriteService {
   }
 
   /**
-   * Changes one daily file, on the day as it is stored when the write lands.
+   * Changes one daily file, on the day as it is stored when the write lands. A change that gives the stored day back is
+   * there already, and nothing is written.
    *
    * @param target - the day and the change.
    * @param scope - the history store.
@@ -82,7 +86,7 @@ export class CheckDayWriteService {
         return refusal;
       }
       const day = change(read.day);
-      const outcome = await scope.store.writeDay(location, date, day, read.revision);
+      const outcome = await this.writeChangedDay(location, day, read, scope);
       if (outcome.isWritten) {
         return this.mapToWritten(read, day, outcome.revision ?? null, scope);
       }
@@ -92,6 +96,18 @@ export class CheckDayWriteService {
       }
     }
     return { ...unchanged, warnings: [this.warnUnwritten(date, problem, scope)] };
+  }
+
+  /** Writes the day over the one read, unless the change left it as it was. */
+  private async writeChangedDay(
+    location: string,
+    day: ICheckDay,
+    read: ICheckDayRead,
+    { store }: IRunHistoryWriteScope,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return day === read.day
+      ? { isWritten: true, problem: null, isConflict: false }
+      : store.writeDay(location, read.date, day, read.revision);
   }
 
   /** What an update comes to when the day must not be written; `null` when it may. */

@@ -12,7 +12,12 @@ export interface IRunHistoryCheckSummary extends IRunHistoryCheckFacts {
   name: string;
   /** The newest `historyRecentKept` results, oldest first. */
   recent: IRunHistoryResult[];
-  /** The newest `keepDays` UTC days with a result, oldest first. */
+  /**
+   * The UTC days not in daily files yet, oldest first (F50, appendix 2 §G): empty but for a summary written before F50
+   * whose days are still being moved, and in a D1 database with no table for daily files, which keeps the newest
+   * `keepDays` here. The dashboard's model holds every day it shows here. Never absent, as a stainlex before F50 refuses
+   * a summary without it.
+   */
   days: IRunHistoryDay[];
   /** The newest failure; `null` when none is recorded. */
   lastFailure: IRunHistoryLastFailure | null;

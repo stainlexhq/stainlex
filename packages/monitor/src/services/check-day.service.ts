@@ -1,8 +1,4 @@
-import {
-  checkDayCountedRunsKept,
-  checkDaySchemaVersion,
-  emptyCheckDay,
-} from '../constants/check-day.constant.js';
+import { checkDayCountedRunsKept, emptyCheckDay } from '../constants/check-day.constant.js';
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { ICheckDay } from '../interfaces/i-check-day.js';
@@ -42,14 +38,14 @@ export class CheckDayService {
     runId: string,
     checksByWrite: ReadonlyArray<readonly IRunHistoryCheck[]>,
   ): ICheckDay {
-    const { countedRuns, checks } = day ?? emptyCheckDay;
+    const { countedRuns, checks, ...header } = day ?? emptyCheckDay;
     const countedWrite = countedRuns.find((run) => run.runId === runId)?.write ?? 0;
     const figures = new Map(Object.entries(checks));
     this.countChecks(figures, checksByWrite[countedWrite - 1] ?? [], -1);
     this.countChecks(figures, checksByWrite.at(-1) ?? [], 1);
     const counted: ICountedRun = { runId, write: checksByWrite.length };
     return {
-      schemaVersion: checkDaySchemaVersion,
+      ...header,
       countedRuns: [...countedRuns.filter((run) => run.runId !== runId), counted].slice(
         -checkDayCountedRunsKept,
       ),
@@ -99,6 +95,21 @@ export class CheckDayService {
         (count, index) => count + sign * (right.latencyBuckets[index] ?? 0),
       ),
     };
+  }
+
+  /**
+   * Adds the figures of two sets of checks.
+   *
+   * @param left - each check's figures by its name.
+   * @param right - the same, of the figures to add.
+   * @returns a new set, sorted by name.
+   */
+  mergeChecks(left: ICheckDay['checks'], right: ICheckDay['checks']): ICheckDay['checks'] {
+    const figures = new Map(Object.entries(left));
+    for (const [name, added] of Object.entries(right)) {
+      figures.set(name, this.addFigures(figures.get(name) ?? noFigures, added));
+    }
+    return this.sortByName(figures);
   }
 
   /**
