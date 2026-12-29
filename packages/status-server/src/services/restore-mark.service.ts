@@ -15,6 +15,8 @@ import { buildPageChange } from './build-page-change.function.js';
 interface IRestoreMarkRow {
   restoredAt: number;
   takenInAt: number | null;
+  /** How often it was restored since an owner last confirmed. */
+  restoreCount: number;
 }
 
 /**
@@ -69,12 +71,14 @@ export class RestoreMarkService {
    */
   async readMark(pageId: string): Promise<IRestoreMark | null> {
     const [row] = await this.store.reader.readAll<IRestoreMarkRow>({
-      sql: 'SELECT restoredAt, takenInAt FROM publication WHERE pageId = ?1 AND restoredAt IS NOT NULL',
-      values: [pageId],
+      sql: `SELECT restoredAt, takenInAt, (SELECT count(*) FROM change WHERE pageId = ?1 AND action = ?2 AND at >
+    COALESCE((SELECT max(at) FROM change WHERE pageId = ?1 AND action = ?3), 0)) AS restoreCount
+  FROM publication WHERE pageId = ?1 AND restoredAt IS NOT NULL`,
+      values: [pageId, restoreActions.restore, restoreActions.confirm],
     });
-    return row === undefined
-      ? null
-      : { restoredAt: row.restoredAt, isCaughtUp: row.takenInAt !== null };
+    if (row === undefined) return null;
+    const { restoreCount, restoredAt, takenInAt } = row;
+    return { restoredAt, isCaughtUp: takenInAt !== null, isRepeated: restoreCount > 1 };
   }
 
   /**

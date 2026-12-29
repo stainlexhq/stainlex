@@ -28,7 +28,7 @@ import { toAdminCall } from './to-admin-call.function.js';
 type ChangeAnswer = (IApiIncident | IApiComponent) & IApiChangeResult;
 
 /** What became of a change. */
-type ChangeOutcome = Pick<IAdminStatusChange, 'change' | 'isPublishing' | 'page' | 'updateId'>;
+type ChangeOutcome = Pick<IAdminStatusChange, 'change' | 'page' | 'publishingProblem' | 'updateId'>;
 
 /**
  * Runs the commands that change the status page through its admin (F50, design part 3 §12): it reads the page, lets the
@@ -79,7 +79,7 @@ export class StatusAdminChangeService {
         isBackfilled ? rehearsals.rehearsePast(change, model) : rehearsals.rehearse(change, model);
       const outcome = isSaved
         ? await this.send(session.client, change, { isBackfilled, isTold }, model)
-        : { change, isPublishing: true, page: rehearse(), updateId: change.id };
+        : { change, publishingProblem: null, page: rehearse(), updateId: change.id };
       this.report(
         { ...outcome, isSaved, readBack, ...describePlace(session, outcome, model) },
         isJson,
@@ -103,7 +103,7 @@ export class StatusAdminChangeService {
     const knownIds = new Set(before.events.flatMap(({ updates }) => updates.map(({ id }) => id)));
     const event = page?.events.find(({ id }) => id === change.incidentId);
     const updateId = event?.updates.find(({ id }) => !knownIds.has(id))?.id ?? null;
-    return { change, isPublishing: answer.publishing_problem === null, page, updateId };
+    return { change, publishingProblem: answer.publishing_problem, page, updateId };
   }
 
   private report(change: IAdminStatusChange, isJson: boolean): void {

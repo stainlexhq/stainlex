@@ -4,4 +4,6 @@ export interface IRestoreMark {
   restoredAt: number;
   /** Whether what the public page had and the backup did not is taken back. */
   isCaughtUp: boolean;
+  /** Whether the page in it was restored before, and no owner had confirmed that either. */
+  isRepeated: boolean;
 }

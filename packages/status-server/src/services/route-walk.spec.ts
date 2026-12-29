@@ -369,6 +369,18 @@ describe('every route of the admin (F50, task 1775)', () => {
     }
   });
 
+  it('shows the text of a file planted in emergency/ on the change log as text, and lets no reader decide', async () => {
+    for (const { name, role, sent } of await signInEach('the')) {
+      const html = await (await send({ path: '/log', ...sent })).text();
+      for (const part of ['name', 'message', 'reason', 'unreadable']) {
+        expect(html, name).toContain(`&lt;script&gt;window.ran=&#39;emergency.${part}`);
+        expect(html, name).not.toContain(`<script>window.ran='emergency.${part}`);
+      }
+      expect(html).not.toContain('<img src=x');
+      expect(html.includes('value="planted00000"'), name).toBe(role !== MemberRole.reader);
+    }
+  });
+
   it('goes by adminUrl, and not by the host that a request names', async () => {
     replaceWork();
     const [owner] = await signInEach('the');

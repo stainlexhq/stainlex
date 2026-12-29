@@ -19,8 +19,8 @@ export const statusAdminWords = {
     `warning: The API key goes to ${address} over plain http, where others on the way can read it. Use an https address.`,
   saved: (address: string): string =>
     `Saved. The admin publishes it now, and readers see it at ${address}`,
-  savedOnly:
-    'Saved, but readers do not see it: the server runs on an old copy of the database, and publishes nothing. On the server, stop it and run "stainlex status restore" on that database file. Do not make the change again.',
+  savedOnly: (problem: string): string =>
+    `Saved, but readers do not see it yet. Do not make the change again. ${problem.replace(/\p{Cc}+/gu, ' ')}`,
   savedUnseen:
     'The change is saved, but the admin did not answer when it was asked how the page looks now. Do not make the change again.',
   notTold: 'Nobody was emailed: this version of stainlex does not email subscribers yet.',

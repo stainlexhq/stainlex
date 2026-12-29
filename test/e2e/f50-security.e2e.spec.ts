@@ -99,6 +99,10 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
       expect(adminText).toContain(`<script>window.ran='${name}'</script>`);
     }
 
+    // Those of `emergency/` that wait for a person, on the change log.
+    expect(adminText).toContain(toHostileText('emergency.name'));
+    expect(adminText).toContain(toHostileText('emergency.reason'));
+
     const feeds = [...stage.full.access.publishTarget.files].filter(([, { contentType }]) =>
       /rss|atom/.test(contentType),
     );
@@ -198,6 +202,9 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
     const options = { contentType: 'application/json', cacheControl: 'no-store' };
     const bytes = new TextEncoder().encode(JSON.stringify(file));
     await access.publishTarget.write(`emergency/${file.id}.json`, bytes, options);
+    // The clock of this store stands still, and a file dated a day after the store got it does not count.
+    const stored = access.publishTarget.files.get(`emergency/${file.id}.json`);
+    if (stored !== undefined) stored.modifiedAt = access.clock.now();
     await createStatusModule(access.parts)
       .createEmergencyPublisher({
         ...{ target: access.publishTarget, validators: emergencyValidators },

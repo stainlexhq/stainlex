@@ -47,7 +47,12 @@ export class HomeRestoredService {
     const rows =
       findings === null
         ? [...lines, words.waiting].map(renderLine)
-        : [...lines.map(renderLine), ...listFindings(findings)];
+        : [
+            ...lines.map(renderLine),
+            ...listFindings(findings),
+            ...(mark.isRepeated ? [renderLine(words.repeated)] : []),
+            ...(mark.isRepeated || findings.ownChanges.length > 0 ? [logRow] : []),
+          ];
     const button = findings === null ? '' : this.renderButton(view);
     const panel = renderPanel(words.title, safeHtml`<ul class="rows">${rows}</ul>${button}`);
     return safeHtml`${panel}
@@ -113,6 +118,10 @@ ${renderPanel(words.keys, safeHtml`<ul class="rows">${keyRows}</ul>`)}`;
   }
 }
 
+/** The way to all that was ever changed here. */
+const logRow = safeHtml`<li><a class="row-title" href="/log">${words.changeLog}</a></li>
+`;
+
 function renderLine(text: string): SafeHtml {
   return safeHtml`<li><p>${text}</p></li>
 `;
@@ -157,7 +166,5 @@ function listOwnChanges(ownChanges: IRestoreFindings['ownChanges']): readonly Sa
   return [
     renderLine(words.ownChanges(ownChanges.length)),
     ...ownChanges.flatMap(({ texts }) => texts).map((text) => renderLine(`“${text}”`)),
-    safeHtml`<li><a class="row-title" href="/log">${words.changeLog}</a></li>
-`,
   ];
 }

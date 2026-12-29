@@ -320,7 +320,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 7 | Own ways to sign in: each person their own | `GET, POST /me` | reader | Preview |
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
 | 9 | Change log | `GET /log` | reader | Preview |
-| 9 | Deciding a conflict | `POST /log` | editor | Preview, not built yet: task 1742 |
+| 9 | Deciding a conflict | `POST /log` | editor | Preview |
 | 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | reader; editor to post | Core |
 

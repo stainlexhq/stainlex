@@ -1,3 +1,4 @@
+import { RestoredGateService } from '@stainlex/status';
 import { findPrivateStrings, privateTextMark } from '@stainlex/status/test-support/private-strings';
 import { fullDatabasePageId } from '@stainlex/status/test-support/full-database';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -200,6 +201,34 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
 
     await run('UPDATE publication SET restoredAt = NULL');
     expect((await signIn('editor')).status).toBe(303);
+  });
+
+  it('opens the keys, the sign-in and the clock with one press of an owner', async () => {
+    await restore();
+    const { access } = full;
+    const { reader } = access.server.store;
+    const gate = new RestoredGateService(reader, {
+      isCaughtUp: (): Promise<boolean> => Promise.resolve(true),
+    });
+    const cookie = await access.signIn('owner');
+    const press = async (): Promise<unknown[]> => {
+      const html = await (await send({ path: '/', cookie })).text();
+      const names = ['formToken', 'changeId', 'seenRevision'];
+      const read = (name: string): string =>
+        new RegExp(`name="${name}" value="([^"]*)"`).exec(html)?.[1] ?? '';
+      const form = Object.fromEntries(names.map((name) => [name, read(name)]));
+      await send({ method: 'POST', path: '/', cookie, form });
+      const isEditorIn = await access.signIn('editor').then(
+        () => true,
+        () => false,
+      );
+      const { status } = await call('read', 'GET', '/components');
+      return [await gate.isCaughtUp(fullDatabasePageId), isEditorIn, status];
+    };
+    // Nothing opens before what is public was taken back, whoever presses.
+    expect(await press()).toEqual([false, false, 403]);
+    await run('UPDATE publication SET takenInAt = 1');
+    expect(await press()).toEqual([true, true, 200]);
   });
 
   it('never lets a key do more than the role of who made it', async () => {

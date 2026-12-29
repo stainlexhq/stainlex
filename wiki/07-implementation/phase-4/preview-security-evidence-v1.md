@@ -138,7 +138,7 @@ the test fail (§7).
 | **A forgotten check** | `V/route-table.service.spec.ts`: `fails the build for a route with no role`, `fails the build for a route with no limit or scope`. `V/route-walk.spec.ts`: `has every route of the design with its role, limit and scope, and no other`, `answers no other method at any address`, `asks for a new sign-in before everything only an owner may change, but for the first set-up` | yes, for the walk; the first two compile a wrong route themselves |
 | **A second account through another provider** | `V/member-match.service.spec.ts`: `makes no second person for a known email from a second provider`, `links nobody who got a method, or was disabled, in between`. `V/openid-connect.sign-in-method.spec.ts`: `believes no address of a Microsoft tenant here either`, `refuses a token with a wrong signature or none, or that is not for this sign-in`, `builds the return address from adminUrl, not from Host`. `V/own-account-screen.service.spec.ts`: `adds a second method only while signed in` | yes, for the first and for the token and the address |
 | **A leaked store key** | `packages/status/src/test-support/publish-pass-cleaning.spec-support.ts`: `puts a foreign change back and reports ForeignFile`. That the key shows nothing private: `finds no private string in any published file or log line` | yes |
-| **Files planted in `emergency/`** | `test/e2e/f50-security.e2e.spec.ts`: `shows the text of a file that a stranger planted in emergency/ as text`. `S/emergency-publish.service.spec.ts`: `leaves a file it cannot read, names it, and shows the others`. Taking them into the admin and showing them to the team: task 1742, §8 | yes, for the first |
+| **Files planted in `emergency/`** | `test/e2e/f50-security.e2e.spec.ts`: `shows the text of a file that a stranger planted in emergency/ as text`. `S/emergency-publish.service.spec.ts`: `leaves a file it cannot read, names it, and shows the others`. Taking them into the admin (task 1742): `packages/status-runners/src/services/node-sqlite.emergency-intake.spec.ts`: `takes nothing in that is about another page`, `does not read a file that is too large, and leaves the largest valid one enough room`, `lets a file that is dated far ahead stop nobody`, `never emails for a file taken in`. Showing them to the team and deciding on `/log`: `V/route-walk.spec.ts`: `shows the text of a file planted in emergency/ on the change log as text, and lets no reader decide`; `V/conflict-screen.service.spec.ts`: `shows a conflict until a person adds or discards it`, `lets a reader look and not decide` | yes, for the first |
 | **Somebody with the disk or a backup** | §7.1. `V/where-parts-meet.spec.ts`: `gives whoever steals a backup no session, no link and no key that opens something`, `opens nothing for a session or a sign-in link from before a restore`. `S/status-config.service.spec.ts`: `refuses a backup inside the public store`. `N/backup-store.spec.ts`: `lets nobody else read a backup in a folder` (not on Windows). `V/api-key.service.spec.ts`: `shows a key once and stores its hash`. `V/sign-in-link.service.spec.ts`: `keeps the token and the address out of the database and the log`. `apps/cli/src/services/cli-program.status-export.spec.ts`: `exports every table but holds no secret or hash` | yes, but for the folder, the link and the export |
 | **Dependencies** | `test/e2e/f50-security.e2e.spec.ts`: `takes one exact version of each package it brings, at least seven days old` | no |
 
@@ -203,7 +203,6 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 
 | What | Task | What it means for you |
 |---|---|---|
-| Taking emergency files into the admin, showing planted ones to the team, and deciding conflicts on `/log` | 1742, being repaired after its review | `POST /log` is in appendix §D as "not built yet". It also decides how long a file in `emergency/` stays public, see §9 |
 | Subscribers, email to them, the import and its two outside addresses | Core | They get their own review |
 
 ## 9. Known and accepted
@@ -214,7 +213,7 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
   restores should sign in first, with the link of the host, and look at the list of people on Home before pressing.
 - **Files in `emergency/` are public until the admin takes them in** (task 1742), also when the incident was corrected or
   deleted meanwhile. The page of `status incident open` says so.
-- **After a restore the public store is believed** for what the backup lacks: incidents, components and, if newer, settings.
+- **After a restore the public store is believed** for what the backup lacks: incidents, components and, when the page went on without the backup, settings.
   Who had the store's key then gets their text into the database, where it stays after the key was replaced. So replace a
   leaked key first, and look at the page before the restore.
 - **`GET P/doctor` writes.** Each call puts a small test file into the page's store and the backups' store and deletes it

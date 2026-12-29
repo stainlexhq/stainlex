@@ -1,9 +1,16 @@
-import type { IDowntimeSteps, IStatusDatabase } from '@stainlex/status';
+import {
+  EmergencyAction,
+  type EmergencyFile,
+  type IDowntimeSteps,
+  IncidentState,
+  type IStatusDatabase,
+} from '@stainlex/status';
 import {
   fillFullDatabase,
   fullDatabasePageId,
   fullDatabaseTimes,
 } from '@stainlex/status/test-support/full-database';
+import { toHostileText } from '@stainlex/status/test-support/hostile-rows';
 import { readTables } from '@stainlex/status/test-support/private-strings';
 
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -89,6 +96,7 @@ export class FullAdmin {
         values: [JSON.stringify(plannedSteps)],
       },
     ]);
+    await plantEmergencyFiles(database, access.clock.now());
     await addImages(access);
     await database.writeBatch(
       Object.values(MemberRole).map((role) => ({
@@ -190,6 +198,32 @@ function toAddresses({ path }: Route, ids: readonly string[]): string[] {
   return address.includes('<id>')
     ? ids.map((id) => address.replace('<id>', encodeURIComponent(id)))
     : [address.replace(/<[^>]*>/g, 'x')];
+}
+
+/**
+ * Lets two changes wait for a person that a stranger with the store's key has planted in `emergency/`: one that can be read and
+ * one that cannot. Every text in them would run a script if it were not escaped.
+ */
+async function plantEmergencyFiles(database: IStatusDatabase, now: Date): Promise<void> {
+  const file: EmergencyFile = {
+    ...{ schemaVersion: 1, id: 'planted00001', at: now.toISOString(), pageId: fullDatabasePageId },
+    ...{ generator: toHostileText('emergency.generator'), incidentId: 'planted00002' },
+    action: EmergencyAction.openIncident,
+    fields: {
+      ...{ name: toHostileText('emergency.name'), state: IncidentState.investigating },
+      ...{ message: toHostileText('emergency.message'), components: [] },
+    },
+  };
+  const documents = [file, toHostileText('emergency.unreadable')];
+  await database.writeBatch(
+    documents.map((document, place) => ({
+      sql: `INSERT INTO emergencyEntry (id, state, reason, documentJson, seenAt) VALUES (?1, 'conflict', ?2, ?3, ?4)`,
+      values: [
+        ...[`planted0000${String(place)}`, toHostileText('emergency.reason')],
+        ...[JSON.stringify(document), now.getTime()],
+      ],
+    })),
+  );
 }
 
 /** Puts the team's images into the store and into the settings. */

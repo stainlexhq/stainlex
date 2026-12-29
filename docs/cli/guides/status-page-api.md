@@ -1048,7 +1048,7 @@ A component of the page, or a group of components.
 - `only_show_if_degraded` (boolean): Whether the page hides it while it works.
 - `automation_email` (string or null): Not used here: always `null`.
 - `start_date` (string or null, date): The first day that counts for its uptime.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### ComponentGroup
 
@@ -1062,7 +1062,7 @@ A group of components.
 - `position` (string): Its place on the page, as a text.
 - `created_at` (string, date-time): When it was made.
 - `updated_at` (string, date-time): When its texts or its components were last set.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### DeletedComponentGroup
 
@@ -1076,7 +1076,7 @@ A group as it was. For a repeated `Idempotency-Key` only the keys that are alway
 - `position` (string, not always there): Its place on the page, as a text.
 - `created_at` (string, date-time, not always there): When it was made.
 - `updated_at` (string, date-time, not always there): When its texts or its components were last set.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### Incident
 
@@ -1115,7 +1115,7 @@ An incident, planned downtime or a draft.
 - `postmortem_published_at` (string or null, date-time): Not used here: always `null`.
 - `incident_impacts` (list of object): Not used here: always empty.
 - `reminder_intervals` (string or null): Not used here: always `null`.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### IncidentUpdate
 
@@ -1134,7 +1134,7 @@ One update of an incident or of planned downtime.
 - `twitter_updated_at` (string or null): Not used here: always `null`.
 - `updated_at` (string, date-time): When it was last corrected, else when it was written.
 - `wants_twitter_update` (boolean): Not used here: always `false`.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### AffectedComponent
 
@@ -1182,7 +1182,7 @@ An incident as it was. For a repeated `Idempotency-Key` only the keys that are a
 - `postmortem_published_at` (string or null, date-time, not always there): Not used here: always `null`.
 - `incident_impacts` (list of object, not always there): Not used here: always empty.
 - `reminder_intervals` (string or null, not always there): Not used here: always `null`.
-- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 
 ### IncidentPreview
 

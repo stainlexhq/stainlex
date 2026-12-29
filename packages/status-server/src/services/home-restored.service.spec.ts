@@ -192,6 +192,24 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(words).toContain('Write. Made by The editor');
   });
 
+  it('leads to the change log when the page was restored again before an owner had looked', async () => {
+    const { clock } = screens.access;
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    expect((await openHome(MemberRole.owner))[0]).not.toContain('href="/log">Open');
+    clock.advance(hourMs);
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    const [html, cookie] = await openHome(MemberRole.owner);
+    expect(readWords(html)).toContain('It was restored before that too');
+    expect(html).toContain('href="/log">Open the change log</a>');
+    await press(html, cookie);
+    clock.advance(hourMs);
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain('restored before that');
+  });
+
   it('says nothing about a page that was not restored', async () => {
     expect((await openHome(MemberRole.owner))[0]).not.toContain('restored from a backup');
   });

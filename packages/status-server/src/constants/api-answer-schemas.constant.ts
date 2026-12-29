@@ -272,7 +272,7 @@ const doctorReport = describeWhole('What the server found out about itself.', {
 function withProblem(schema: IOpenApiSchema): IOpenApiSchema {
   const { properties } = schema;
   const publishing_problem = optionalText(
-    'Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.',
+    'Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.',
     null,
   );
   return { ...schema, properties: { ...properties, publishing_problem } };
