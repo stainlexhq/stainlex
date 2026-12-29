@@ -315,8 +315,13 @@ page that says no. Without a logo the name stands alone, and without a favicon t
 the "Powered by" line only. A logo is 28 px high. For one that shows the name already, a switch
 hides the name beside it, and the name becomes the text of the image. The admin follows the page's theme.
 
-**The accent colour** is refused when links in it could not be read, with the nearest shade that can. With the theme `auto`, each
-look gets its own readable shade, since no one colour is readable on both.
+**The accent colour** colours the links, the focus ring, and the light and the dots behind the headline. It never colours a state
+or the highlighted words of the headline, because there a colour is news. It is refused when links in it could not be read, with
+the nearest shade that can. With the theme `auto`, each look gets its own readable shade, since no one colour is readable on both.
+
+The light in the accent changes the brightness of the page as much as the green one, and never more: the server works out how
+strong it may be. Contrast depends on brightness alone, so the texts on it can be read as well with a yellow, a dark blue or a
+grey. Without an accent colour the light is green.
 
 **The twelve colours** set properties, for both themes at once. Their Statuspage names are UNCONFIRMED until task 1798
 reads them from the API: body background → `surface`; font → `text`; light font → `text-muted`; border → `line`; link →

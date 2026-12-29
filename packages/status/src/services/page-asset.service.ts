@@ -7,8 +7,9 @@ import type { IPageAssetKeys } from '../interfaces/i-page-asset-keys.js';
 import type { IPageAssets } from '../interfaces/i-page-assets.js';
 import type { IPageFile } from '../interfaces/i-page-file.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
-import { isColourText, resolveReadableAccent } from './accent-colour.function.js';
+import { isColourText, resolveReadableAccent, toChannels } from './accent-colour.function.js';
 import { renderLetterIcon } from './brand.function.js';
+import { resolveAccentLight } from './page-light.function.js';
 import { assetFolder, toAssetKey } from './to-asset-key.function.js';
 import { toDataAddress } from './to-data-address.function.js';
 
@@ -75,15 +76,26 @@ function writeStyle(fontAddresses: readonly string[], accentColour: string | nul
 }
 
 /**
- * @returns the rule for the team's own accent colour: links and the focus ring (F50 look §11); nothing for ours. Each theme
- *   gets the shade of it that can be read there, since no one colour is readable on a light and on a dark page.
+ * @returns the rules for the team's own accent colour: links, the focus ring, and the light behind the headline (F50 look
+ *   §11); nothing for ours. The colours of the states stay, because they mean something. Each theme gets the shade of the
+ *   accent that can be read there, since no one colour is readable on a light and on a dark page.
  */
 function describeAccent(accentColour: string | null): string {
   if (accentColour === null || !isColourText(accentColour)) return '';
   const light = resolveReadableAccent(accentColour, PageTheme.light);
   const dark = resolveReadableAccent(accentColour, PageTheme.dark);
   const accent = `light-dark(${light}, ${dark})`;
-  return `\n:root { --status-accent: ${accent}; --status-focus: ${accent}; }\n`;
+  const writeLight = (name: Parameters<typeof resolveAccentLight>[2]): string => {
+    const [onLight, onDark] = ([PageTheme.light, PageTheme.dark] as const).map((theme) => {
+      const { colour, alpha } = resolveAccentLight(accentColour, theme, name);
+      return `rgb(${toChannels(colour).join(' ')} / ${alpha})`;
+    });
+    return `light-dark(${onLight ?? ''}, ${onDark ?? ''})`;
+  };
+  return `
+:root { --status-accent: ${accent}; --status-focus: ${accent}; --status-glow: ${writeLight('glow')}; --status-dots: ${writeLight('dots')}; }
+.is-degraded, .is-partial, .is-major { --status-glow: ${writeLight('glowInTrouble')}; }
+`;
 }
 
 /** @returns a file at the key of its own hash. */
