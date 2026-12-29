@@ -18,8 +18,8 @@ import { findUpdatedColumns, findWrittenTable } from './find-written-table.funct
  *
  * @remarks
  * It neither reads nor moves the page's revision, so nothing written here can make an incident post fail or retry. It
- * refuses a statement that writes anything else, with a plain error, because that is a fault in stainlex. Of the page's
- * own tables it may update only the columns that note who was already told.
+ * refuses a statement that writes anything else, the change log included, with a plain error, because that is a fault in
+ * stainlex. Of the page's own tables it may update only the columns that note who was already told.
  */
 export class OutsideWriteService {
   /**
@@ -58,9 +58,10 @@ export class OutsideWriteService {
     statements: readonly IStatusStatement[],
   ): Promise<IChangeRecord> {
     const atMs = this.clock.now().getTime();
-    const record: IChangeRecord = { ...change, atMs, revision: null, replacedTexts: [] };
+    const record = this.changeLog.toRecord(change, { atMs, revision: null, replacedTexts: [] });
+    statements.forEach(assertOutsideContent);
     try {
-      await this.write([this.changeLog.toUnguardedInsert(record), ...statements]);
+      await this.database.writeBatch([this.changeLog.toUnguardedInsert(record), ...statements]);
       return record;
     } catch (error) {
       if (error instanceof DatabaseUnusableException) throw error;
@@ -71,7 +72,7 @@ export class OutsideWriteService {
   }
 }
 
-/** Refuses a statement that writes page content, or of which nobody can say what it writes. */
+/** Refuses a statement that writes page content or the change log, or of which nobody can say what it writes. */
 function assertOutsideContent({ sql }: IStatusStatement): void {
   const table = findWrittenTable(sql) ?? '';
   const allowedColumns = outsideContentColumns.get(table);
@@ -80,6 +81,8 @@ function assertOutsideContent({ sql }: IStatusStatement): void {
       ? outsideContentTables.has(table)
       : findUpdatedColumns(sql)?.every((column) => allowedColumns.has(column)) === true;
   if (!isOutside) {
-    throw new Error(`Page content is written through ContentWriteService only: ${sql}`);
+    throw new Error(
+      `Only ContentWriteService writes page content, and nothing else the change log: ${sql}`,
+    );
   }
 }

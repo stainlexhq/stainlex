@@ -63,7 +63,7 @@ export class ComponentGroupService {
       change: {
         ...request.change,
         action: 'create',
-        target: { kind: ChangeTargetKind.componentGroup, id },
+        target: { kind: ChangeTargetKind.componentGroup, id, isNew: true },
         writtenTexts: toChangeTexts(fields),
       },
       plan: async ({ reader }) => {

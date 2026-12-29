@@ -6,6 +6,7 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import { SchemaStepService } from '../services/schema-step.service.js';
+import { holdToD1Limits } from './d1-limits.spec-support.js';
 
 /** How a database's spec gives the contract its databases; the spec closes and deletes them itself. */
 export interface IStatusDatabaseFactory {
@@ -31,7 +32,7 @@ const previewTables = [
   ...['apiToken', 'change', 'component', 'componentCheck', 'componentDay', 'componentGroup'],
   ...['componentStatusSpan', 'emergencyEntry', 'feedSource', 'incident', 'incidentComponent'],
   ...['incidentUpdate', 'lease', 'member', 'memberIdentity', 'page', 'publication', 'rateCount'],
-  ...['schemaStep', 'session', 'signInAttempt', 'signal'],
+  ...['schemaStep', 'session', 'signInAttempt', 'signal', 'stoppedPart'],
 ];
 
 /** The indexes appendix §A names on those tables. */
@@ -92,7 +93,7 @@ async function backUpWhileWriting(database: IStatusDatabase): Promise<[Uint8Arra
 
 /** @returns a new database with this release's schema. */
 async function openWithSchema(factory: IStatusDatabaseFactory): Promise<IStatusDatabase> {
-  const database = await factory.openEmpty();
+  const database = holdToD1Limits(await factory.openEmpty());
   await new SchemaStepService(database, fixedClock).applyPendingSteps();
   return database;
 }
@@ -195,6 +196,22 @@ function defineBatchTests(factory: IStatusDatabaseFactory): void {
 
     expect(await database.readAll({ sql: 'SELECT * FROM rateCount', values: [] })).toEqual([]);
     expect(await database.writeBatch([insertCount('a', 3, 3)])).toEqual([1]);
+  });
+
+  it('refuses a text of two statements, and writes neither', async () => {
+    const database = await openWithSchema(factory);
+    const twoWrites = `INSERT INTO rateCount (bucket, windowStart, count) VALUES ('b', 1, 1);
+  DELETE FROM rateCount`;
+
+    await expect(
+      database.writeBatch([insertCount('a', 1, 1), { sql: twoWrites, values: [] }]),
+    ).rejects.toThrow('One statement at a time');
+    await expect(database.readAll({ sql: 'SELECT 1; SELECT 2', values: [] })).rejects.toThrow(
+      'One statement at a time',
+    );
+
+    const rows = await database.readAll({ sql: 'SELECT bucket FROM rateCount;', values: [] });
+    expect(rows).toEqual([]);
   });
 
   it('refuses a row whose parent does not exist', async () => {

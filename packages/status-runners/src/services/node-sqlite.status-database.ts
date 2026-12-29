@@ -25,7 +25,7 @@ const busyTimeoutMs = 5_000;
  * `node:sqlite` is a release candidate since Node 24.15.0 and not yet stable, so only this file touches it, and it is
  * loaded when a database is opened and not before: the rest of the CLI runs on an older Node 24. Used here, all in
  * https://nodejs.org/docs/v24.15.0/api/sqlite.html (retrieved 2026-12-29): `DatabaseSync` with `timeout`, `readOnly` and
- * `enableForeignKeyConstraints`, `exec`, `prepare`, `isTransaction`, `close`, `StatementSync` `all` and `run`, and
+ * `enableForeignKeyConstraints`, `exec`, `prepare`, `isTransaction`, `close`, `StatementSync` `all`, `run` and `sourceSQL`, and
  * `backup`, the online backup (added in 23.8.0).
  *
  * The file is in WAL mode with `synchronous = FULL`, so a committed batch survives a killed process and a power cut
@@ -73,9 +73,7 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
 
   /** @inheritdoc */
   readAll<TRow>(statement: IStatusStatement): Promise<TRow[]> {
-    return this.attempt(
-      () => this.connection.prepare(statement.sql).all(...statement.values) as TRow[],
-    );
+    return this.attempt(() => this.prepareOne(statement.sql).all(...statement.values) as TRow[]);
   }
 
   /**
@@ -90,7 +88,7 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
       this.connection.exec('BEGIN IMMEDIATE');
       try {
         const changedRows = statements.map(({ sql, values }) =>
-          Number(this.connection.prepare(sql).run(...values).changes),
+          Number(this.prepareOne(sql).run(...values).changes),
         );
         this.connection.exec('COMMIT');
         return changedRows;
@@ -125,6 +123,22 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
   /** @inheritdoc */
   close(): void {
     this.connection.close();
+  }
+
+  /**
+   * Prepares a text that is one statement.
+   *
+   * @param sql - the text.
+   * @returns the prepared statement.
+   * @throws {Error} when more follows the statement: SQLite prepares the first one and drops the rest without a word. It
+   *   keeps the part it took as the statement's source, so it is SQLite that says where a statement ends.
+   */
+  private prepareOne(sql: string): NodeSqlite.StatementSync {
+    const statement = this.connection.prepare(sql);
+    if (sql.slice(statement.sourceSQL.length).trim() !== '') {
+      throw new Error(`One statement at a time, and this is more: ${sql}`);
+    }
+    return statement;
   }
 
   /**

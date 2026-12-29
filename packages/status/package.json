@@ -16,8 +16,9 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run --root ../.. --project unit --project unit-process packages/status/"
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/browser/tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/status/",
+    "page-script": "node tools/generate-page-script.mjs"
   },
   "dependencies": {
     "@stainlex/config": "workspace:*",
@@ -26,5 +27,8 @@
     "@stainlex/source-positions": "workspace:*",
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

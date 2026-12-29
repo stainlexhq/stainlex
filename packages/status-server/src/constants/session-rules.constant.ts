@@ -9,4 +9,6 @@ export const sessionRules = {
   lifetimeMs: 7 * 24 * 60 * 60 * 1000,
   /** How long after the sign-in a dangerous action needs no new one: an hour. */
   recentSignInMs: 60 * 60 * 1000,
+  /** How far the clocks of two servers may differ: a session that ends later than now allows by more is not believed. */
+  clockToleranceMs: 60 * 1000,
 } as const;

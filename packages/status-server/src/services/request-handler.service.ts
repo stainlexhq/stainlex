@@ -1,4 +1,5 @@
 import { DomainException } from '@stainlex/diagnostics';
+import { logLine } from '@stainlex/status';
 
 import { requestLimits } from '../constants/request-limits.constant.js';
 import { securityHeaders } from '../constants/security-headers.constant.js';
@@ -157,7 +158,7 @@ export class RequestHandlerService {
       error instanceof RequestRefusedException ? error : new RequestRefusedException(500);
     if (refusal !== error) {
       const routeName = route === undefined ? 'A request' : `${route.method} ${route.path}`;
-      this.options.reportFailure(`${routeName} failed: ${this.describeFailure(error)}`);
+      this.options.reportFailure(logLine`${routeName} failed: ${this.describeFailure(error)}`);
     }
     const { words } = refusal;
     const headers = new Headers([...refusal.headers]);

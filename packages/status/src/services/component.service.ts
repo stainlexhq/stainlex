@@ -91,7 +91,7 @@ export class ComponentService {
       change: {
         ...request.change,
         action: 'create',
-        target: { kind: ChangeTargetKind.component, id },
+        target: { kind: ChangeTargetKind.component, id, isNew: true },
         writtenTexts: toChangeTexts(fields),
       },
       plan: async (context) => {
