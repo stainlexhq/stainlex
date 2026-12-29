@@ -20,6 +20,16 @@ export const statusCommandGroup: ICliCommandGroup = {
   commands: [
     { path: 'status', effect: null, optionEffects: [] },
     {
+      path: 'status init',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it asks for the key of your store. Run it in a terminal',
+      optionEffects: ['--store', '--page', '--admin'].map((long) => ({
+        long,
+        effect: CommandEffect.read,
+        omittedEffect: null,
+      })),
+    },
+    {
       path: 'status schema',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
