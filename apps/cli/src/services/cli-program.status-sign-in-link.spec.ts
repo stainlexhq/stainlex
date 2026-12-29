@@ -83,6 +83,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
       ).createAdminHandler({
         store: core.status.statusModule.createStore(database),
         adminUrl,
+        publicUrl: null,
         trustedProxies: 0,
         reportFailure: () => undefined,
       });
