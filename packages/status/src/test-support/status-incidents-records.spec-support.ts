@@ -243,6 +243,28 @@ function defineImpactTests(databases: IStatusStoreDatabases): void {
     expect((await requireRead(firstContent, target.id)).impact).toBe('critical');
   });
 
+  it('has the present impact while it is open, and the worst one once it is over', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
+    const failing = [say(api, 'major_outage'), say(web, 'major_outage')];
+    const opening = describeOpening('investigating', { components: failing });
+    const { target } = await incidents.open(describeRequest('i'), opening);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('critical');
+
+    firstClock.nowMs += 1000;
+    const recovering = [say(api, 'operational'), say(web, 'degraded_performance')];
+    const easing = { state: 'monitoring' as IncidentState, message: 'It is better.' };
+    const better = { ...easing, components: recovering };
+    await incidents.update(describeRequest('u1'), target.id, better);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('minor');
+
+    firstClock.nowMs += 1000;
+    const resolving = { state: 'resolved' as IncidentState, message: 'It is over.' };
+    await incidents.update(describeRequest('u2'), target.id, resolving);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('critical');
+  });
+
   it('keeps the impact a person chose beside the one it works out', async () => {
     const { firstContent } = await openComponentServers(databases);
     const { incidents } = firstContent;
