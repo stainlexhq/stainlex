@@ -144,3 +144,10 @@ package's spec imports a file of it as `@stainlex/status/test-support/<name>`.
 
 ESLint refuses a `node:` import, `import()` included, in `packages/status/src` and `packages/status-server/src`, specs and
 their support excepted, and any import of `status-server` in `packages/status/src`.
+
+## Amendment, 2026-12-29 (F50 task 1737)
+
+`packages/status/src/browser/` holds the script of the public status page. It runs in a reader's browser, so it has its own
+`tsconfig.json` (DOM types, no Node types) and browser globals in ESLint, and reads the browser's clocks and `Math.random`
+instead of `IClock` and `IRandom`. The placement checker lets it import only `browser/` and `interfaces/` of its package.
+After a change run `pnpm --filter @stainlex/status page-script`; `pnpm harness` fails when the committed text is stale.

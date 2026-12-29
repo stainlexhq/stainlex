@@ -426,6 +426,18 @@ export default tseslint.config(
     rules: importRestrictionRules([nodeImportRestriction, statusDatabaseNameRestriction]),
   },
 
+  // The status page's script runs in a reader's browser (F50, task 1737): its globals are the browser's, and Node's are
+  // not there. `src/browser/tsconfig.json` says the same to the type checker.
+  {
+    files: ['packages/status/src/browser/**/*.ts'],
+    languageOptions: {
+      globals: {
+        ...Object.fromEntries(Object.keys(globals.node).map((name) => [name, 'off'])),
+        ...globals.browser,
+      },
+    },
+  },
+
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and
   // follow the shape of Stainless's published SDKs, so renaming `ClientOptions` to `IClientOptions`
   // or splitting `core/` to meet a file cap would break a public surface. Correctness stays on:
@@ -525,6 +537,8 @@ export default tseslint.config(
       'apps/cli/tools/*.mjs',
       // The monitor runners' runtime build, run by its `pnpm build`.
       'packages/monitor-runners/tools/*.mjs',
+      // The status page's script, made into a constant by `pnpm --filter @stainlex/status page-script`.
+      'packages/status/tools/*.mjs',
       'eslint.config.mjs',
     ],
     languageOptions: { globals: { ...globals.node } },
