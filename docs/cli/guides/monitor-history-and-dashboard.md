@@ -19,7 +19,7 @@ With a history set, each run writes five kinds of object, all redacted the way t
 |---|---|---|
 | Run record | every run; no other run can rewrite it | the run's id, location, label, times, result, the alert deliveries, the codes of its diagnostics, and per check its status, attempts, duration and, for a failed check, the failing step and a one-line summary of at most 300 characters. No response excerpt. |
 | Failure detail | for each failed check, create-only | the check's full redacted result: every step, assertion and response excerpt, as `--format json` prints it. |
-| Summary | every run, replaced | one per location: per check the newest 50 results, the last failure, and the newest 10 alert deliveries. It does not grow with the days kept: about 680 KB for 100 checks, where 30 days of figures made it 1.9 MB. |
+| Summary | every run, replaced | one per location: per check the newest 50 results, the last failure, and the newest 10 alert deliveries. It does not grow with the days kept: about 680 KB for 100 checks. |
 | Daily file | every run, replaced | one per location and UTC day: per check how many runs passed, failed, were skipped and were missed, and a latency histogram. A run counts on the day it started, once, however often it writes. About 12 KB for 100 checks. |
 | Status feed | every run, replaced | one per location, for a status page to read: per check whether it is passing, failing, slow, skipped or not run, since when, and one letter for each of its newest 10 runs; the newest 500 outages with their start and end; and the names of the hosts the checks called. |
 
@@ -49,13 +49,7 @@ Notes by store:
 - **S3** needs the credentials your environment already gives the AWS SDK. The summary is replaced with a conditional write (`If-Match`), so two writers never overwrite each other silently. The Lambda template keeps history under `history/` in its own bucket when you uncomment `STAINLEX_MONITOR_HISTORY`, and offers a commented statement for a bucket of its own that allows read, write, list and delete under one prefix and nothing more. On Lambda only an `s3://` value is accepted.
 - **Cloud Storage** replaces the summary with a generation precondition. The Cloud Run template offers the commented `STAINLEX_MONITOR_HISTORY` value and a grant for a bucket of its own.
 - **R2 and D1** are the two stores a Worker can reach. Set one, not both: a Worker with the R2 binding and `STAINLEX_MONITOR_HISTORY` fails at start naming the variables. The wrangler template has both commented out. D1 keeps the same content in tables named `_stainlex_monitor_run`, `_stainlex_monitor_failure`, `_stainlex_monitor_summary`, `_stainlex_monitor_summary_chunk` and `_stainlex_monitor_day`, created by the history part of `monitor-d1-schema.sql`. The summary is stored in chunks of at most 90,000 bytes and committed by one conditional update, so a write that fails midway is never read.
-- **A D1 database made before the daily files needs their table once.** Until it has it, the daily figures stay in the summary, for `keepDays` days as before, nothing is lost, and the first run of each UTC day at a location says so with the Note `Monitor/UpgradeStepNeeded`. It changes neither the exit code nor the [heartbeat](monitor-heartbeat.md). Create it with this command, where `stainlex-monitor` is the `database_name` in `wrangler.toml`:
-
-  ```sh
-  npx wrangler d1 execute stainlex-monitor --remote --command "CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (location TEXT NOT NULL, day TEXT NOT NULL, groupIndex INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY (location, day, groupIndex));"
-  ```
-
-- **D1 keeps no status feed.** Everything else in this guide works with D1, the dashboard and the quorum included, but a status page cannot follow the monitor. The first run of each UTC day says so with the Note `Monitor/UpgradeStepNeeded`, which changes neither the exit code nor the heartbeat. To have the feed, remove `STAINLEX_MONITOR_HISTORY` and bind an R2 bucket as `STAINLEX_MONITOR_HISTORY_BUCKET`. Runs recorded in D1 stay there and are not copied.
+- **D1 needs one table made by hand if the database is older than the daily files, and keeps no status feed.** Both are in [What changes when you upgrade](#what-changes-when-you-upgrade). Everything else in this guide works with D1, the dashboard and the quorum included.
 
 The keys, the same in a folder and an object store (D1 holds the same content in rows, without the feed), are:
 
@@ -102,11 +96,33 @@ history:
 
 `stainlex monitor schema --settings` prints the schema of the whole file for your editor. `keepDays` is also how many days the dashboard shows, so it bounds what 30 d uptime and the daily bars can show. The daily files are kept 400 days whatever it says, so a larger value shows older days again.
 
-## After an update from stainlex 0.4
+## What changes when you upgrade
 
-Stainlex 0.4 kept the daily figures in the summary. The first runs of a newer stainlex move them into daily files: the day of the run, and at most 10 older days a run, so 30 days take three runs. Each day is moved once. A run that stops halfway leaves nothing counted twice or lost, the next one goes on, and the dashboard shows the same figures all the while.
+From stainlex 0.4.3 you change nothing in your checks, your channels or your history. The upgrade alarms nobody: exit codes, alerts and the [heartbeat](monitor-heartbeat.md) stay as they were. What a D1 history still lacks is a Note, `Monitor/UpgradeStepNeeded`, once a UTC day.
 
-**If you go back to 0.4.x, its dashboard shows no uptime until you update again.** An older stainlex still reads the new history and alerts as before, and it neither changes nor deletes the daily files. It does not know them, so its dashboard has no uptime, latency or daily bars but those of the runs it adds itself. Nothing is lost: when you update again, the older days are back and those runs are counted with them.
+**What is new**
+
+- A run executes 16 checks at once, not 4. On Workers it stays 4. `--concurrency <n>` sets it on `run`, `daemon` and `serve`.
+- A run on Lambda or Cloud Run stops starting checks after 185 seconds, and on Workers after 13 minutes and 5 seconds. A check it did not reach is `notRun`: no failure, no recovery, no alert.
+- A run longer than 15 seconds stores its finished checks every 15 seconds, so a run that dies keeps what it had learned.
+- The state keeps the start and end of each check's newest 500 outages.
+- Daily figures are in files of their own, and the status feed is a new file, as described above.
+
+**What to do**
+
+- Folder, S3, Cloud Storage and R2: nothing. The first runs move the days the summary held into daily files, the day of the run and at most 10 older days a run, so 30 days take three runs. A run that stops halfway leaves nothing counted twice or lost, and the dashboard shows the same figures all the while.
+- D1: create the table of the daily files once, where `stainlex-monitor` is the `database_name` in `wrangler.toml`. Until you do, the daily figures stay in the summary, as before, and nothing is lost.
+
+  ```sh
+  npx wrangler d1 execute stainlex-monitor --remote --command "CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (location TEXT NOT NULL, day TEXT NOT NULL, groupIndex INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY (location, day, groupIndex));"
+  ```
+
+- D1 keeps no status feed. To have one, remove `STAINLEX_MONITOR_HISTORY` and bind an R2 bucket as `STAINLEX_MONITOR_HISTORY_BUCKET`. Runs recorded in D1 stay there and are not copied.
+- On a small runner, such as a 1 vCPU CI job, lower the sockets with `--concurrency 4`, the old limit.
+
+**What costs more.** Each write of a run now also writes the daily file and the status feed, and a run longer than 15 seconds writes up to 12 times. The sums are in the [costs section of the off-production guide](../../agents/monitor-off-production-cloud.md#3-costs). The first three runs add at most 10 reads and 10 writes each.
+
+**If you go back to 0.4.x, its dashboard shows no uptime until you upgrade again.** An older stainlex still reads the new history and alerts as before, and it neither changes nor deletes the daily files. It does not know them, so its dashboard has no uptime, latency or daily bars but those of the runs it adds itself. Nothing is lost: when you upgrade again, the older days are back and those runs are counted with them.
 
 ## Write the dashboard
 
