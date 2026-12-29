@@ -1,4 +1,4 @@
-import type { IStatusDatabase } from '@stainlex/status';
+import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { sessionRules } from '../constants/session-rules.constant.js';
@@ -27,12 +27,12 @@ const cookieRules = 'Path=/; Secure; HttpOnly; SameSite=Lax';
  */
 export class SessionService {
   /**
-   * @param database - where the sessions are.
+   * @param store - where the sessions are.
    * @param secrets - makes the secrets.
    * @param clock - the only source of now.
    */
   constructor(
-    private readonly database: IStatusDatabase,
+    private readonly store: IStatusStore,
     private readonly secrets: ISecretSource,
     private readonly clock: IClock,
   ) {}
@@ -50,7 +50,7 @@ export class SessionService {
   async startSession(request: Request, memberId: string, method: string): Promise<string> {
     const token = this.secrets.createSecret();
     const nowMs = this.clock.now().getTime();
-    const [startedSessions] = await this.database.writeBatch([
+    const [startedSessions] = await this.store.outsideWrites.write([
       {
         sql: `INSERT INTO session (tokenHash, memberId, method, createdAt, freshAt, expiresAt, formToken)
           SELECT ?1, id, ?2, ?3, ?3, ?4, ?5 FROM member WHERE id = ?6 AND disabledAt IS NULL`,
@@ -90,7 +90,7 @@ export class SessionService {
       return null;
     }
     const nowMs = this.clock.now().getTime();
-    const [row] = await this.database.readAll<ISessionRow>({
+    const [row] = await this.store.reader.readAll<ISessionRow>({
       sql: `SELECT member.id, member.name, member.role, session.formToken, session.freshAt
         FROM session JOIN member ON member.id = session.memberId
         WHERE session.tokenHash = ?1 AND session.expiresAt > ?2 AND member.disabledAt IS NULL`,
@@ -111,7 +111,7 @@ export class SessionService {
    * @returns the value of the header `Set-Cookie` that takes the cookie away.
    */
   async endSession(request: Request): Promise<string> {
-    await this.database.writeBatch([
+    await this.store.outsideWrites.write([
       {
         sql: 'DELETE FROM session WHERE tokenHash = ?1',
         values: [await this.readTokenHash(request)],
@@ -128,7 +128,7 @@ export class SessionService {
    * It does not ask who calls: its route has the role owner and needs a recent sign-in.
    */
   async endMemberSessions(memberId: string): Promise<void> {
-    await this.database.writeBatch([
+    await this.store.outsideWrites.write([
       { sql: 'DELETE FROM session WHERE memberId = ?1', values: [memberId] },
     ]);
   }

@@ -2,10 +2,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createStatusModule, type IStatusModuleParts, SchemaStepService } from '@stainlex/status';
+import {
+  createStatusModule,
+  type IStatusModuleParts,
+  type IStatusStore,
+  SchemaStepService,
+} from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
+import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import { sessionRules } from '../constants/session-rules.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -62,6 +68,8 @@ export interface ITestRequest {
 export interface ITestServer {
   /** The connection. */
   database: NodeSqliteStatusDatabase;
+  /** The store over it. */
+  store: IStatusStore;
   /** The sessions. */
   sessions: SessionService;
   /** The limits. */
@@ -207,6 +215,9 @@ export class AdminAccess {
   /** The time of every server. */
   readonly clock = new HandClock();
 
+  /** What the packages of the status page are built from. */
+  readonly parts: IStatusModuleParts = { clock: this.clock, random: new CountingRandom() };
+
   private readonly servers: ITestServer[] = [];
 
   private signInCount = 0;
@@ -240,8 +251,9 @@ export class AdminAccess {
   async openServer(): Promise<ITestServer> {
     const filePath = join(this.folder, 'status.sqlite');
     const database = await NodeSqliteStatusDatabase.open(filePath, 'create');
-    const sessions = new SessionService(database, new WebCryptoSecretSource(), this.clock);
-    const rateLimits = new RateLimitService(database, this.clock);
+    const store = createStatusModule(this.parts).createStore(database);
+    const sessions = new SessionService(store, new WebCryptoSecretSource(), this.clock);
+    const rateLimits = new RateLimitService(store, this.clock);
     const forgeryGuard = new RequestForgeryGuardService(`${adminOrigin}/`);
     const handler = new RequestHandlerService(
       new RouteTableService(createRoutes(sessions)),
@@ -256,21 +268,20 @@ export class AdminAccess {
     );
     const send = (request: ITestRequest): Promise<Response> =>
       handler.handle(toRequest(request), '10.0.0.2');
-    const server: ITestServer = { database, sessions, rateLimits, send };
+    const server: ITestServer = { database, store, sessions, rateLimits, send };
     this.servers.push(server);
     return server;
   }
 
   /** @returns the handler of the admin as the module builds it, over the first server's database. */
   async buildAdminHandler(): Promise<RequestHandlerService> {
-    const parts: IStatusModuleParts = { clock: this.clock, random: { nextFloat: () => 0.5 } };
     const serverModule = createStatusServerModule({
-      ...parts,
-      statusModule: createStatusModule(parts),
+      ...this.parts,
+      statusModule: createStatusModule(this.parts),
       secretSource: new WebCryptoSecretSource(),
     });
     return serverModule.createAdminHandler({
-      database: this.server.database,
+      store: this.server.store,
       adminUrl: adminOrigin,
       trustedProxies: 0,
       reportFailure: () => undefined,
