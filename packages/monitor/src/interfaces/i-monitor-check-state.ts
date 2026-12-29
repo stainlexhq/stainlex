@@ -1,4 +1,5 @@
 import type { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IOutageRecord } from './i-outage-record.js';
 
 /**
  * What the state file keeps of one check between runs (F48, appendix C.1): enough to report a recovery and
@@ -31,4 +32,10 @@ export interface IMonitorCheckState {
    * before M17.
    */
   lastClaimSeq?: number;
+  /**
+   * The check's outages, oldest first, the one under way last with no end (F50, appendix 2 §G): among the newest
+   * `outagesKept` of every check together. Absent when there is none, so a state with no outage is written as before
+   * M22.
+   */
+  outages?: IOutageRecord[];
 }

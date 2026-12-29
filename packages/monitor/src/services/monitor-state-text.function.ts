@@ -21,6 +21,14 @@ function orderCheckKeys(check: IMonitorCheckState): IMonitorCheckState {
   if (check.lastClaimSeq !== undefined) {
     ordered.lastClaimSeq = check.lastClaimSeq;
   }
+  if (check.outages !== undefined) {
+    ordered.outages = check.outages.map(({ startedAt, endedAt, failedRuns, isSlowOnly }) => ({
+      startedAt,
+      endedAt,
+      failedRuns,
+      isSlowOnly,
+    }));
+  }
   return ordered;
 }
 
