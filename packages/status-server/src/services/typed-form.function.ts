@@ -18,3 +18,12 @@ export function toFieldState(
   const error = errors.get(name);
   return error === undefined ? { name } : { name, error };
 }
+
+/** @returns a form in which one field does not fit. */
+export function toFaultyForm(
+  values: ITypedForm['values'],
+  name: string,
+  error: string,
+): ITypedForm {
+  return { values, errors: new Map([[name, error]]) };
+}

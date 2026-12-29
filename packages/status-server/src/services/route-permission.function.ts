@@ -1,4 +1,5 @@
 import { recentSignInWords } from '../constants/refusal-words.constant.js';
+import type { ApiKeyScope } from '../enums/api-key-scope.enum.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
@@ -15,6 +16,13 @@ const keyScopeOrder: ReadonlyArray<IApiKeyCaller['scope']> = [
   RouteScope.admin,
 ];
 
+/** The most that the API key of somebody with each role may do. */
+const highestScopes: Readonly<Record<MemberRole, IApiKeyCaller['scope']>> = {
+  [MemberRole.reader]: RouteScope.read,
+  [MemberRole.editor]: RouteScope.write,
+  [MemberRole.owner]: RouteScope.admin,
+};
+
 /** @returns whether a person's role holds the role that is needed. */
 export function isRoleEnough(role: MemberRole, neededRole: MemberRole): boolean {
   return roleOrder.indexOf(role) >= roleOrder.indexOf(neededRole);
@@ -26,6 +34,20 @@ export function isKeyScopeEnough(
   neededScope: IApiKeyCaller['scope'],
 ): boolean {
   return keyScopeOrder.indexOf(scope) >= keyScopeOrder.indexOf(neededScope);
+}
+
+/** @returns whether an API key was made for more than a role may do. */
+export function isScopeBeyondRole(scope: ApiKeyScope, role: MemberRole): boolean {
+  return !isKeyScopeEnough(highestScopes[role], RouteScope[`${scope}`]);
+}
+
+/** @returns what an API key may do: what it was made for, and never more than the role that its maker has now. */
+export function limitKeyScope(
+  scope: IApiKeyCaller['scope'],
+  makerRole: MemberRole,
+): IApiKeyCaller['scope'] {
+  const highest = highestScopes[makerRole];
+  return isKeyScopeEnough(highest, scope) ? scope : highest;
 }
 
 /**

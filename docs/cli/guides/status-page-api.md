@@ -34,7 +34,7 @@ A key goes into the header `Authorization: Bearer YOUR_KEY`. `Authorization: OAu
 |---|---|
 | `400` | The call could not be read. |
 | `401` | There is no key, or it has ended. |
-| `403` | The scope of the key does not allow this call. |
+| `403` | The key may not make this call, or the page was restored from a backup and no owner has confirmed it yet. |
 | `404` | The page, or what the address names, is not there. |
 | `408` | The body did not arrive in time. |
 | `413` | The body is too large. |

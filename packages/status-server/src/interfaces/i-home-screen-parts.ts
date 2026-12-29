@@ -1,5 +1,6 @@
 import type { IStatusReader, RestoreCatchUpService, StatusConfigPart } from '@stainlex/status';
 
+import type { ApiKeyService } from '../services/api-key.service.js';
 import type { DowntimeDueService } from '../services/downtime-due.service.js';
 import type { LastBackupService } from '../services/last-backup.service.js';
 import type { MonitorViewService } from '../services/monitor-view.service.js';
@@ -25,6 +26,8 @@ export interface IHomeScreenParts extends Pick<
   hasBackups: boolean;
   /** Knows when the last backup was made. */
   lastBackup: Pick<LastBackupService, 'madeAtMs'>;
+  /** Lists the API keys, for an owner who looks at a restored page. */
+  keys: Pick<ApiKeyService, 'listKeys'>;
   /** Knows whether the page was restored, and that an owner has looked. */
   restoreMarks: RestoreMarkService;
   /** Finds what the public page no longer shows; `null` without a public store. */

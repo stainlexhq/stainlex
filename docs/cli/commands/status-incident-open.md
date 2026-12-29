@@ -78,6 +78,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It works through your admin: `--admin`, or `adminUrl` of `status.yml`. The key is an API key with the scope `write`, in `STAINLEX_STATUS_TOKEN` and never in an argument. An owner makes one in the admin, under People. Use an `https` address, because the key goes with every call; over `http` to another computer a warning on stderr says so.
 - **When the admin does not answer,** the command prints the same line with `--without-admin`, ready to paste into a Unix shell or PowerShell. It tries three times, for about 20 seconds at most. A change has one id, however often it is sent, so a retry never makes it twice.
 - With `--without-admin` it writes to the page's store directly, and needs only the store's address and key. No server, database, sign-in or other setting is used.
+- What you write with `--without-admin` is also a file of its own in the store, `emergency/<id>.json`. Everybody can read it until the admin has taken it in, even when the incident was corrected or deleted meanwhile, so write nothing there that readers must not see.
 - That store is `--store`, or `publishTo` of `status.yml`. The command reads nothing else in that file, so no other fault in it can stop you. The key is in the [`STAINLEX_STATUS_S3_*` variables](status-init.md) or the standard AWS ones.
 - `gs://` opens only on Google's own machines, so not from a laptop.
 - Without the admin everything it writes is public, nobody is emailed, and `--tell` is refused.

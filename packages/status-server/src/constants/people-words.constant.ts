@@ -73,6 +73,7 @@ export const peopleWords = {
     switchOffText: 'Signs them out at once, and they cannot sign in until you let them back in.',
     endOneKey: 'Also end the API key they made',
     endKeys: (count: number): string => `Also end the ${String(count)} API keys they made`,
+    endKeysBeyondRole: 'Also end the API keys they made that can do more than the new role',
     letBackIn: 'Let back in',
     letBackInText: 'They get their role back, and sign in anew.',
   },
@@ -98,6 +99,11 @@ export const peopleWords = {
     againText:
       'It was shown once, and nobody can show it again. If you did not copy it, end it and make another one.',
     end: 'End this key',
+    limited: {
+      [MemberRole.reader]: 'Does no more than a reader may: who made it is one now.',
+      [MemberRole.editor]: 'Does no more than an editor may: who made it is one now.',
+      [MemberRole.owner]: '',
+    },
     endText: 'What uses it stops working at once. It cannot be brought back.',
     endButton: 'End it',
     endedTitle: 'The key was ended.',
@@ -136,6 +142,10 @@ export const peopleDoneWords: ReadonlyMap<string, string> = new Map([
   ['add', 'was added.'],
   ['rename', 'is the name now.'],
   ['changeRole', 'has a new role.'],
+  [
+    'changeRoleWithKeys',
+    'has this role now, and the API keys they made that could do more than that have ended.',
+  ],
   ['switchOff', 'was switched off, and is signed out everywhere.'],
   [
     'switchOffWithKeys',

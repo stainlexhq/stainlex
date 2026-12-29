@@ -4,10 +4,14 @@ import { peopleWords } from '../constants/people-words.constant.js';
 import { ApiKeyScope } from '../enums/api-key-scope.enum.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IFormReading } from '../interfaces/i-form-reading.js';
+import type { IListedMember } from '../interfaces/i-listed-member.js';
 import type { INewApiKey } from '../interfaces/i-new-api-key.js';
 import type { INewMember } from '../interfaces/i-new-member.js';
+import type { IPeopleView } from '../interfaces/i-people-view.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
+import { listLiveKeys } from './api-key.service.js';
 import { toEmailAddress } from './email-address.function.js';
+import { isScopeBeyondRole } from './route-permission.function.js';
 import { readText } from './sent-form.function.js';
 
 const { errors: words } = peopleWords;
@@ -97,4 +101,26 @@ export function readKeyForm(form: FormData): IFormReading<INewApiKey> {
   const typed = { values: readTexts(form, ['keyName', 'scope', 'lifetimeDays']), errors };
   const isWhole = name !== null && scope !== null && lifetimeDays !== null;
   return { typed, value: isWhole ? { name, scope, lifetimeDays } : null };
+}
+
+/**
+ * Finds the keys that end with a change to who made them.
+ *
+ * @param form - the sent form.
+ * @param view - the keys, and the time.
+ * @param person - the person.
+ * @param newRole - the role they get, which ends only the keys that can do more; `null` to end them all.
+ * @returns the ids of those that still work; none without the tick.
+ */
+export function listTickedKeyIds(
+  form: FormData,
+  view: IPeopleView,
+  { id: makerId }: IListedMember,
+  newRole: MemberRole | null,
+): string[] {
+  return readText(form, 'endKeys') === 'on'
+    ? listLiveKeys(view, makerId)
+        .filter(({ scope }) => newRole === null || isScopeBeyondRole(scope, newRole))
+        .map(({ id }) => id)
+    : [];
 }
