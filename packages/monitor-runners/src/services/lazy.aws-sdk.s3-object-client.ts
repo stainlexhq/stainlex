@@ -1,11 +1,30 @@
+import type { S3ClientConfig } from '@aws-sdk/client-s3';
+
 import { monitorS3StoreVariables } from '../constants/s3-store-variables.constant.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IS3CallLimits } from '../interfaces/i-s3-call-limits.js';
 import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
 import type { IS3StoreVariables } from '../interfaces/i-s3-store-variables.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
 import { readS3ClientConfig } from './s3-client-config.function.js';
+
+/** @returns the SDK's settings for the limits. Without the last one the SDK only logs that a call takes too long. */
+function toLimitConfig(limits: IS3CallLimits | undefined): S3ClientConfig {
+  if (limits === undefined) {
+    return {};
+  }
+  const { maxAttempts, requestTimeoutMs } = limits;
+  return {
+    maxAttempts,
+    requestHandler: {
+      connectionTimeout: requestTimeoutMs,
+      requestTimeout: requestTimeoutMs,
+      throwOnRequestTimeout: true,
+    },
+  };
+}
 
 /**
  * The S3 object client that loads `@aws-sdk/client-s3` on its first call (F48 M17, R39), so the CLI parses the SDK
@@ -25,10 +44,12 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   /**
    * @param environment - where the client reads the store's variables from, when the SDK first loads.
    * @param storeVariables - the names of the store's variables; the monitor's when not given.
+   * @param limits - how long a call may take; the SDK's own patience, which has no end, when not given.
    */
   constructor(
     private readonly environment: IRunnerEnvironment,
     private readonly storeVariables: IS3StoreVariables = monitorS3StoreVariables,
+    private readonly limits?: IS3CallLimits,
   ) {}
 
   /** @inheritdoc */
@@ -97,7 +118,9 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
       import('./aws-sdk.s3-object-client.js'),
     ]).then(([sdk, adapter]) => {
       const config = readS3ClientConfig(this.environment.read(), this.storeVariables);
-      return new adapter.AwsSdkS3ObjectClient(new sdk.S3Client(config));
+      return new adapter.AwsSdkS3ObjectClient(
+        new sdk.S3Client({ ...config, ...toLimitConfig(this.limits) }),
+      );
     });
     return this.loaded;
   }

@@ -32,5 +32,6 @@ export type { IObjectRead } from './interfaces/i-object-read.js';
 export type { IS3ListedObject } from './interfaces/i-s3-listed-object.js';
 export type { IS3ObjectClient } from './interfaces/i-s3-object-client.js';
 export type { IS3PutOptions } from './interfaces/i-s3-put-options.js';
+export type { IS3CallLimits } from './interfaces/i-s3-call-limits.js';
 export type { IS3StoreVariables } from './interfaces/i-s3-store-variables.js';
 export type { IRunHistoryStoreSources } from './interfaces/i-run-history-store-sources.js';

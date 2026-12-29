@@ -1,6 +1,7 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import {
   type IRunnerEnvironment,
+  type IS3CallLimits,
   type IS3ObjectClient,
   type IS3StoreVariables,
   LazyAwsSdkS3ObjectClient,
@@ -29,11 +30,12 @@ export class StoreCredentialsService {
 
   /**
    * @param role - what the store is for.
+   * @param limits - how long a call may take, where somebody waits for it.
    * @returns the store's S3 client; it reads the variables and loads the SDK at its first call, and rejects each call
    *   while the store has only half a key pair.
    */
-  createS3Client(role: StoreRole): IS3ObjectClient {
-    return new LazyAwsSdkS3ObjectClient(this.environment, s3StoreVariables[role]);
+  createS3Client(role: StoreRole, limits?: IS3CallLimits): IS3ObjectClient {
+    return new LazyAwsSdkS3ObjectClient(this.environment, s3StoreVariables[role], limits);
   }
 
   /**

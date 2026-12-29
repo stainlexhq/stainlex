@@ -1,7 +1,8 @@
 import type { IStatusModule, IStorePublishOutcome, StatusConfigService } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IStatusServerModule } from '@stainlex/status-server';
+import type { IDoctorReport, IStatusServerModule } from '@stainlex/status-server';
 
+import type { IStatusDoctorRequest } from './i-status-doctor-request.js';
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
 import type { IStatusPreviewRequest } from './i-status-preview-request.js';
@@ -56,6 +57,15 @@ export interface IStatusCore {
    * @returns how it ended; rejects when the folder is not one for a preview, or the database cannot be used.
    */
   preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Finds out what is wrong with the page, its stores, its admin and this host, and what to do (`status doctor`). It works
+   * without a running server too.
+   *
+   * @param request - the settings, and where the database is.
+   * @returns what every check found. What cannot be opened is a finding, never a rejection.
+   */
+  doctor(request: IStatusDoctorRequest): Promise<IDoctorReport>;
 
   /**
    * Writes the files of a new status page into the start directory (`status init`), after it has tried the store and the

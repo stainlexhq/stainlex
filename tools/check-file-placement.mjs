@@ -72,6 +72,7 @@ const projectRoot = resolveProjectRoot();
  * `slack.alert-channel.ts` (an `IAlertChannel` adapter of the monitor's alert fan-out, M17 task 1204).
  * `node-sqlite.status-database.ts`, `folder.publish-target.ts`, `smtp.status-mailer.ts`, `github.sign-in-method.ts`,
  * `slack.team-alerter.ts` and `node.dns-lookup.ts` (the status page's adapters behind its ports, F50 task 1720).
+ * `node.host-disk.ts` (the `IHostDisk` of `status doctor`, F50 task 1774).
  * `web-crypto.secret-source.ts` (the `ISecretSource` of the status page, F50 task 1746).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
@@ -117,6 +118,7 @@ const folderBySuffix = [
   { suffix: '.sign-in-method.ts', folder: 'services' },
   { suffix: '.team-alerter.ts', folder: 'services' },
   { suffix: '.dns-lookup.ts', folder: 'services' },
+  { suffix: '.host-disk.ts', folder: 'services' },
   { suffix: '.secret-source.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
