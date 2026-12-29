@@ -1,5 +1,3 @@
-import type { IStatusReader } from '@stainlex/status';
-
 import type { AdminShellService } from '../services/admin-shell.service.js';
 import type { EmailLinkService } from '../services/email-link.service.js';
 import type { SessionService } from '../services/session.service.js';
@@ -15,6 +13,4 @@ export interface ISignInRoutesParts {
   sessions: SessionService;
   /** Draws the pages. */
   shell: AdminShellService;
-  /** Reads the name of the page. */
-  reader: IStatusReader;
 }

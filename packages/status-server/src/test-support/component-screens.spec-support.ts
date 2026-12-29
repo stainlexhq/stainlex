@@ -122,8 +122,12 @@ export class ComponentScreens {
   }
 
   /** Opens a screen and gives the answer. */
-  request(path: string, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ path, cookie: this.cookies.get(role) ?? '' });
+  request(
+    path: string,
+    role: string = MemberRole.editor,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    return this.sendRequest({ path, headers, cookie: this.cookies.get(role) ?? '' });
   }
 
   /** Opens a screen and gives its HTML. */
@@ -132,7 +136,11 @@ export class ComponentScreens {
   }
 
   /** Sends a form as it is. */
-  send(path: string, form: URLSearchParams, role: string = MemberRole.editor): Promise<Response> {
+  send(
+    path: string,
+    form: URLSearchParams | FormData,
+    role: string = MemberRole.editor,
+  ): Promise<Response> {
     return this.sendRequest({ method: 'POST', path, form, cookie: this.cookies.get(role) ?? '' });
   }
 

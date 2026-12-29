@@ -1,6 +1,6 @@
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
-import type { PageState } from './page-icons.constant.js';
+import type { PageState } from '../interfaces/i-page-state.js';
 
 /** The mark of each status of a component (F50 look §7). */
 export const stateByStatus: Record<ComponentStatus, PageState> = {

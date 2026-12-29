@@ -1,25 +1,52 @@
+/** @returns a text as it was before it was put into markup. */
+function readEscaped(text: string): string {
+  return text
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
 /** @returns the text of an attribute, unescaped. */
 function readAttribute(tag: string, name: string): string | null {
   const value = new RegExp(String.raw`\s${name}="([^"]*)"`).exec(tag)?.[1];
-  return value?.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&') ?? null;
+  return value === undefined ? null : readEscaped(value);
 }
 
-/** @returns the name and the value of a field. */
-function toEntry(tag: string, value: string): [string, string] {
-  return [readAttribute(tag, 'name') ?? '', value];
+/** @returns the boxes and the lines of text; a box without a tick is not sent. */
+function readInputs(markup: string): Array<[string, string]> {
+  return [...markup.matchAll(/<input[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => !/ type="(?:file|color)"/.test(tag))
+    .filter((tag) => !/type="(?:checkbox|radio)"/.test(tag) || / checked[ >]/.test(tag))
+    .map((tag) => [readAttribute(tag, 'name') ?? '', readAttribute(tag, 'value') ?? 'on']);
+}
+
+/** @returns the chosen value of each list, which is the first one when none is marked. */
+function readLists(markup: string): Array<[string, string]> {
+  return [...markup.matchAll(/(<select[^>]*>).*?<\/select>/gs)].map(([list, tag = '']) => {
+    const chosen = / value="([^"]*)" selected/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
+    return [readAttribute(tag, 'name') ?? '', chosen?.[1] ?? ''];
+  });
+}
+
+/** @returns the fields for several lines. The line break after the tag is not part of the text. */
+function readTextAreas(markup: string): Array<[string, string]> {
+  const areas = markup.matchAll(/(<textarea[^>]*>)\n?(.*?)<\/textarea>/gs);
+  return [...areas].map(([, tag = '', text = '']) => [
+    readAttribute(tag, 'name') ?? '',
+    readEscaped(text),
+  ]);
 }
 
 /** Puts the value of each field into the form, as a browser does when it sends one. */
 function readFields(markup: string): URLSearchParams {
-  const inputs = [...markup.matchAll(/<input[^>]*>/g)]
-    .map(([tag]) => tag)
-    .filter((tag) => !tag.includes('type="checkbox"') || / checked[ >]/.test(tag))
-    .map((tag) => toEntry(tag, readAttribute(tag, 'value') ?? 'on'));
-  const lists = [...markup.matchAll(/<select[^>]*>.*?<\/select>/gs)].map(([list]) => {
-    const chosen = / value="([^"]*)" selected>/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
-    return toEntry(list, chosen?.[1] ?? '');
-  });
-  return new URLSearchParams([...inputs, ...lists]);
+  return new URLSearchParams([
+    ...readInputs(markup),
+    ...readLists(markup),
+    ...readTextAreas(markup),
+  ]);
 }
 
 /**

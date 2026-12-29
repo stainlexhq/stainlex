@@ -10,6 +10,7 @@ import {
 } from '@stainlex/core';
 import { FakeClock } from '@stainlex/monitor/test-support';
 import { SchemaStepService } from '@stainlex/status';
+import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -82,6 +83,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
         await core.status.loadServerModule()
       ).createAdminHandler({
         store: core.status.statusModule.createStore(database),
+        publishTarget: new InMemoryPublishTarget(),
         adminUrl,
         publicUrl: null,
         trustedProxies: 0,

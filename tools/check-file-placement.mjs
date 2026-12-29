@@ -183,6 +183,14 @@ const shippedTreePathPattern =
   /^(packages\/(?:targets\/[^/]+\/(?:runtime|conformance)|monitor\/sandbox))\//;
 // Scripts a status package sends to a reader's browser (F50, task 1737): each file stands in `browser/`.
 const browserSourcePathPattern = /^(packages\/status(?:-server)?\/src)\/browser\//;
+/**
+ * What the admin's script takes from another package: the rules by which the public page draws an incident, so that the
+ * preview and the page cannot differ. Only the admin's, because readers of the public page never load it.
+ */
+const sharedPreviewRules = {
+  sourcePath: 'packages/status-server/src',
+  specifier: '@stainlex/status/preview',
+};
 // `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
 // output, not generator source.
 const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
@@ -394,7 +402,8 @@ async function findShippedTreeViolations(absolutePath, path, treeMatch) {
  * Returns every import violation in one file of a status package's `src/browser/`; a spec is exempt.
  *
  * Such a file is bundled into a script that every reader loads, so whatever it imports is sent along, and nothing of a
- * server exists there. It may import its own folder and the package's `interfaces/`, which leave no code behind.
+ * server exists there. It may import its own folder and the package's `interfaces/`, which leave no code behind; the admin's
+ * also {@link sharedPreviewRules}.
  *
  * @param {string} absolutePath the file to check
  * @param {string} path its repo-relative path
@@ -404,8 +413,11 @@ async function findShippedTreeViolations(absolutePath, path, treeMatch) {
 async function findBrowserViolations(absolutePath, path, sourcePath) {
   const allowedPaths = [`${sourcePath}/browser/`, `${sourcePath}/interfaces/`];
   const source = await readFile(absolutePath, 'utf8');
+  const isSharedPreview = (specifier) =>
+    sourcePath === sharedPreviewRules.sourcePath && specifier === sharedPreviewRules.specifier;
 
   return findImportSpecifiers(source)
+    .filter((specifier) => !isSharedPreview(specifier))
     .filter((specifier) => {
       const resolved = posix.normalize(posix.join(posix.dirname(path), specifier));
       return !specifier.startsWith('.') || !allowedPaths.some((it) => resolved.startsWith(it));

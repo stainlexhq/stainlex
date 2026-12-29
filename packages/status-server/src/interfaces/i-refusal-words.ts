@@ -1,5 +1,13 @@
 import type { HeldFormReason } from '../constants/held-form-words.constant.js';
 
+/** The way on from a page that says no. */
+export interface IRefusalNext {
+  /** Where its button leads. */
+  path: string;
+  /** What the button says. */
+  label: string;
+}
+
 /** What a page that says no tells the person. */
 export interface IRefusalWords {
   /** The heading. */
@@ -14,4 +22,6 @@ export interface IRefusalWords {
   isWithoutSignIn?: boolean;
   /** Why the form that was sent is kept on the page, when it was one; see `RefusalPageService`. */
   heldForm?: HeldFormReason;
+  /** Another way on, as a button. */
+  next?: IRefusalNext;
 }

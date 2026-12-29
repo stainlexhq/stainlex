@@ -1,0 +1,153 @@
+const soon = 'It is on the page in about a minute.';
+
+/** Every fixed word of the downtime screens that does not follow the typing (F50, design appendix §D, screens 4 and 5). */
+export const downtimeWords = {
+  onPage: 'On the page',
+  components: 'Components',
+  fields: {
+    name: 'What are you doing?',
+    parts: 'Which components are affected?',
+    everything: 'Everything',
+    moreParts: (count: number): string =>
+      `Show ${count} more ${count === 1 ? 'component' : 'components'}`,
+    when: 'When?',
+    date: 'Date, like 10 Jan 2027',
+    time: 'Start, like 22:00',
+    length: 'For',
+    more: 'Message and other options',
+    message: 'Message',
+    messageHint: 'Markdown works. No HTML. Leave it empty for the usual text.',
+    newMessageHint: 'Markdown works. No HTML. Another text reaches readers as an update.',
+    isReleasing: 'Set the components back to working when it ends',
+    isReleasingHint: 'If not, they stay "Under maintenance" until somebody sets them back.',
+  },
+  errors: {
+    partMissing: 'Tick at least one component.',
+    partGone: 'A component was archived in the meantime. Look at the components again.',
+    over: 'This has started and ended already. Write a time that is still to come.',
+    startPassed: 'This time has passed. Write a later one, or press "Start now" on its screen.',
+    endPassed:
+      'It would be over already. Choose a longer time, or press "Finish now" on its screen.',
+    windowBackwards: 'The end is not after the start.',
+  },
+  confirm: {
+    title: (readBack: string): string => `We read this as ${readBack}`,
+    text: 'Is that right?',
+    above: 'Look at the question above the button, then press it again.',
+    schedule: 'Yes, schedule it',
+    save: 'Yes, save it',
+  },
+  passed: {
+    text: 'It then says "In progress" on the page, and its components show "Under maintenance".',
+    start: 'Yes, start it now',
+    change: 'No, change the time',
+  },
+  add: {
+    title: 'Add downtime',
+    will: `${soon} You start and finish it yourself, with one press each.`,
+    schedule: 'Schedule downtime',
+    draftTitle: 'What you typed before is back.',
+    draftClear: 'Start again',
+    deleted: 'This downtime was deleted while you were writing.',
+    deletedText: 'Nothing is saved. Your text is kept below, as new downtime.',
+  },
+  change: {
+    link: 'Change',
+    title: (name: string): string => `Change ${name}`,
+    will: 'Readers see it as you leave it here in about a minute.',
+    save: 'Save',
+    saveAnyway: 'Save it anyway',
+    keepAsItIs: 'Keep it as it is',
+    leaveMineOut: 'Discard my change',
+    begun: 'It has begun, so its start and its components stay as they are.',
+  },
+  steps: {
+    title: 'What happens next',
+    now: 'Now',
+    nowText: 'It goes on the page',
+    start: 'Press "Start now". The components then show "Under maintenance".',
+    released: 'Press "Finish now". The components go back to working.',
+    kept: 'Press "Finish now". The components stay "Under maintenance" until somebody sets them back.',
+  },
+  list: {
+    title: 'Downtime',
+    zone: (zone: string): string => `Times are ${zone}.`,
+    planned: 'Planned',
+    nothingPlanned: 'Nothing is planned.',
+    past: 'Past',
+    nothingPast: 'There is no past downtime.',
+    older: 'Older downtime',
+    until: (time: string): string => `Planned to end ${time}`,
+  },
+  head: {
+    zone: (zone: string): string => `${zone.charAt(0).toUpperCase()}${zone.slice(1)}.`,
+    endsIn: (time: string, length: string): string => `Planned to end at ${time}, in ${length}`,
+    wasToEnd: (time: string): string => `Was to end at ${time}`,
+    started: (time: string): string => `Started ${time}`,
+    itIs: (time: string): string => `It is ${time}`,
+    lasted: (length: string): string => `It lasted ${length}`,
+    wasPlanned: (window: string): string => `Was planned for ${window}`,
+  },
+  due: {
+    startTitle: 'The planned start has passed.',
+    startText: 'Press "Start now" when the work begins, or change the time.',
+    overTitle: 'The planned time is over, and nobody has started it.',
+    overText: 'Change the time, or cancel it. Start it only if the work is going on now.',
+    endTitle: 'The planned time is over.',
+    endText: 'Press "Finish now" when the work is done, or give it more time.',
+  },
+  facts: {
+    message: 'Message',
+    readersSee: 'Readers see',
+    then: 'At the end',
+    released: 'The components go back to working.',
+    kept: 'The components stay "Under maintenance" until somebody sets them back.',
+  },
+  taps: {
+    title: 'Finish or extend',
+    start: 'Start now',
+    finish: 'Finish now',
+    halfHour: '+30 min',
+    hour: '+1 h',
+    will: (half: string, hour: string): string =>
+      `+30 min makes it end at ${half}, +1 h at ${hour}. Each press is on the page in about a minute.`,
+    outdatedTitle: 'That end has passed in the meantime.',
+    outdatedText: 'Nothing was done. The buttons now count from this minute.',
+  },
+  update: {
+    title: 'Write an update',
+    post: 'Post update',
+    postAnyway: 'Post it anyway',
+    leaveMineOut: 'Discard my update',
+    yourText: 'Your text',
+  },
+  cancel: {
+    summary: 'Cancel this downtime',
+    question: (name: string): string => `Cancel ${name}?`,
+    textPlanned: 'The page then says that it was cancelled. It cannot be brought back.',
+    textRunning:
+      'The page then says that it was cancelled, and its components go back to working. It cannot be brought back.',
+    button: 'Cancel it',
+  },
+  conflict: {
+    subject: 'this downtime',
+    notDone: 'Nothing was done. Look at it as it is now, then decide.',
+    mineKept: 'Yours is not saved. Your text is kept below.',
+    notPossible: 'That is not possible any more.',
+    begunTitle: 'It has begun in the meantime.',
+  },
+  done: {
+    scheduled: ['Scheduled.', soon],
+    started: ['Started.', 'The page says "In progress" in about a minute.'],
+    /** Said of new downtime that was running already. */
+    running: ['Started.', 'The page says "In progress" in about a minute.'],
+    finished: ['Finished.', 'The page says "Completed" in about a minute.'],
+    extended: ['Extended.', 'The new end is on the page in about a minute.'],
+    cancelled: ['Cancelled.', 'The page says so in about a minute.'],
+    saved: ['Saved.', soon],
+    posted: ['Posted.', soon],
+  },
+} as const;
+
+/** What a screen can say that the last action did, by the word in its address. */
+export type DowntimeDeed = keyof typeof downtimeWords.done;

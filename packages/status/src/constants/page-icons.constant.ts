@@ -1,4 +1,5 @@
-import { safeHtml } from '../services/safe-html.function.js';
+import type { PageState } from '../interfaces/i-page-state.js';
+import { safeHtml, type SafeHtml } from '../services/safe-html.function.js';
 
 /**
  * The drawing of each icon the public page and the admin share (F50, look guide §7): one line set on a 16 pixel grid, taken
@@ -13,10 +14,7 @@ export const pageIcons = {
   scheduled: safeHtml`<circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/>`,
   unknown: safeHtml`<circle cx="8" cy="8" r="6"/><path d="M5.75 8h4.5"/>`,
   chevron: safeHtml`<path d="m6 4 4 4-4 4"/>`,
-};
+} satisfies Record<PageState | 'chevron', SafeHtml>;
 
 /** The name of an icon of {@link pageIcons}. */
 export type PageIconName = keyof typeof pageIcons;
-
-/** The states that have a mark, as the class names `state-<name>` spell them. */
-export type PageState = Exclude<PageIconName, 'chevron'>;

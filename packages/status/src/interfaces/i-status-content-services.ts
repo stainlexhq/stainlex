@@ -1,12 +1,16 @@
+import type { ChangeLogService } from '../services/change-log.service.js';
 import type { ComponentService } from '../services/component.service.js';
 import type { ComponentGroupService } from '../services/component-group.service.js';
 import type { ComponentOrderService } from '../services/component-order.service.js';
 import type { DowntimeService } from '../services/downtime.service.js';
 import type { DowntimeOverlapService } from '../services/downtime-overlap.service.js';
 import type { IncidentService } from '../services/incident.service.js';
+import type { PageSettingsService } from '../services/page-settings.service.js';
 
 /** The services that read and change what the page shows (F50, design part 1 §3). Later tasks add theirs. */
 export interface IStatusContentServices {
+  /** The page itself: making it, and its name, look and links. */
+  readonly pageSettings: PageSettingsService;
   /** The components. */
   readonly components: ComponentService;
   /** Their groups. */
@@ -15,6 +19,8 @@ export interface IStatusContentServices {
   readonly componentOrder: ComponentOrderService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
+  /** What was done to each of them. */
+  readonly changeLog: Pick<ChangeLogService, 'readChangesSince'>;
   /** The planned downtime. */
   readonly downtimes: DowntimeService;
   /** What a planned downtime would overlap with. */

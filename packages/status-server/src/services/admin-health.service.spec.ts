@@ -14,10 +14,12 @@ afterEach(() => world.access.close());
 /** @returns a way to ask a server's admin for `/healthz`. */
 async function openHealth({
   server,
+  target,
   serverModule,
 }: IWorkingServer): Promise<() => Promise<number>> {
   const handler = await serverModule.createAdminHandler({
     store: server.store,
+    publishTarget: target,
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
     trustedProxies: 0,

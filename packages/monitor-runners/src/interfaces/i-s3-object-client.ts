@@ -37,6 +37,15 @@ export interface IS3ObjectClient {
   readObject(bucket: string, key: string): Promise<IObjectRead | null>;
 
   /**
+   * Reads one object that is no text (F50, task 1753).
+   *
+   * @param bucket - the bucket's name.
+   * @param key - the object's key.
+   * @returns the object's bytes, or `null` when the key does not exist; every other failure rejects.
+   */
+  readObjectBytes(bucket: string, key: string): Promise<Uint8Array<ArrayBuffer> | null>;
+
+  /**
    * Writes one object whole when a precondition holds (F48 M17, design §1.3 S3-COND).
    *
    * @param bucket - the bucket's name.

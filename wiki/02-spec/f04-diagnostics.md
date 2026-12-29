@@ -279,6 +279,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Monitor/HistoryUnwritable` | Warning | a run record or failure detail cannot be written to the history store | [F48](f48-stainlex-monitor.md) |
 | `Monitor/HistoryConflict` | Warning | the history summary changed since the run read it | [F48](f48-stainlex-monitor.md) |
 | `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum cannot read a history summary | [F48](f48-stainlex-monitor.md) |
+| `Monitor/UpgradeStepNeeded` | Note | all works as before an upgrade, and something new needs a step from the user, which the message gives; once a UTC day and location, never an impairment | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DashboardUnwritable` | Warning | the dashboard cannot be written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/AlertChannelUnknown` | Error | a check's `alerts:` names a channel `monitors/config.yml` lacks | [F48](f48-stainlex-monitor.md) |
 | `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` secret is unset, so nothing was sent | [F48](f48-stainlex-monitor.md) |

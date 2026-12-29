@@ -49,6 +49,11 @@ export class RoutingPublishTarget implements IPublishTarget {
   }
 
   /** @inheritdoc */
+  readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    return this.target.readBytes(key);
+  }
+
+  /** @inheritdoc */
   write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     return this.target.write(key, body, options);
   }

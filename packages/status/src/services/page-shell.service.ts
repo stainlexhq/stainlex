@@ -2,8 +2,10 @@ import { brandMark } from '../constants/brand-mark.constant.js';
 import { type PageIconName, pageIcons } from '../constants/page-icons.constant.js';
 import { pageWords } from '../constants/page-words.constant.js';
 import { PageTheme } from '../enums/page-theme.enum.js';
+import type { IPageAssetKeys } from '../interfaces/i-page-asset-keys.js';
 import type { IPageFrame } from '../interfaces/i-page-frame.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
+import { renderBrand } from './brand.function.js';
 import { isSafeLink, toPageAddress } from './page-address.function.js';
 import { renderPageIcon } from './page-icon.function.js';
 import { toPageTitle } from './page-name.function.js';
@@ -21,6 +23,10 @@ const words = pageWords.shell;
 const contentPolicy =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'";
+
+/** The same for a preview, which has its files in itself and loads none. */
+const inlineContentPolicy =
+  "default-src 'none'; style-src data:; font-src data:; img-src data:; base-uri 'none'; form-action 'none'";
 
 /** Where the feeds and "Get updates" are: on the front page. */
 const updatesAnchor = '#get-updates';
@@ -57,12 +63,12 @@ ${this.renderFooter(frame)}`;
 <html ${this.renderRootAttributes(frame)}>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${contentPolicy}">
+<meta http-equiv="Content-Security-Policy" content="${assets.isInline === true ? inlineContentPolicy : contentPolicy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | ${toPageTitle(page.name)}</title>
-${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toPageAddress(page, assets.iconKey)}">
-<link rel="stylesheet" href="${toPageAddress(page, assets.styleKey)}">
-${script}</head>
+${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toFileAddress(frame, assets.iconKey)}">
+<link rel="stylesheet" href="${toFileAddress(frame, assets.styleKey)}">
+${script}${renderLinkTarget(assets)}</head>
 <body>
 ${renderIconSprite(body)}
 ${body}
@@ -102,7 +108,8 @@ ${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div c
 }
 
 /** @returns the header: the page's name, the three pages and the way to the feeds. */
-function renderHeader({ model, navigationPath }: IPageFrame): SafeHtml {
+function renderHeader(frame: IPageFrame): SafeHtml {
+  const { model, navigationPath } = frame;
   const { page } = model;
   const entries = [
     ['', words.now],
@@ -115,17 +122,23 @@ function renderHeader({ model, navigationPath }: IPageFrame): SafeHtml {
   });
   const updates = navigationPath === '' ? updatesAnchor : toPageAddress(page, updatesAnchor);
   return safeHtml`<header class="status-header"><div class="container">
-<a class="status-brand" href="${toPageAddress(page, '')}">${renderLogo(page)}${toPageTitle(page.name)}</a>
+<a class="status-brand" href="${toPageAddress(page, '')}">${renderBrand(page, toPageTitle(page.name), (key) => toFileAddress(frame, key))}</a>
 <nav class="status-nav" aria-label="${words.navigation}">${links}</nav>
 <a class="button button-secondary button-small" href="${updates}">${words.getUpdates}</a>
 </div></header>`;
 }
 
-/** @returns the team's logo, as high as the mark in the mockups; the name beside it says what it is. */
-function renderLogo(page: ISitePage): SafeHtml | string {
-  return page.logoKey === null
-    ? ''
-    : safeHtml`<img src="${toPageAddress(page, page.logoKey)}" alt="" height="22">`;
+/** @returns the address of a file the page loads; a preview has the file itself there already. */
+function toFileAddress({ assets, model }: IPageFrame, key: string): string {
+  return assets.isInline === true ? key : toPageAddress(model.page, key);
+}
+
+/**
+ * @returns for a preview, what sends every link to a new window. Its frame may open none, so a link does nothing there, and
+ *   does not put another page in place of the preview.
+ */
+function renderLinkTarget({ isInline }: IPageAssetKeys): SafeHtml | string {
+  return isInline === true ? safeHtml`<base target="_blank">\n` : '';
 }
 
 /** @returns the notices the page's script shows when it cannot tell whether the page is current, both hidden until then. */

@@ -47,6 +47,8 @@ async function buildConstantFile({ title, packagePath, entryPoint, constantName 
     entryPoints: [entryPoint],
     bundle: true,
     minify: true,
+    // The admin's script shares rules with the page, from their source, because it is made before anything is built.
+    conditions: ['source'],
     // Every browser that knows the page's `light-dark()` colours (look guide §10) knows this.
     target: 'es2022',
     // ESLint takes a `${` inside the constant's plain string for a forgotten template.

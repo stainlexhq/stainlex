@@ -92,6 +92,7 @@ export class StatusServeService {
     const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
+      publishTarget: target,
       adminUrl,
       publicUrl,
       trustedProxies,

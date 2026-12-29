@@ -17,7 +17,6 @@ import type { ISignInProvider } from '../interfaces/i-sign-in-provider.js';
 import type { ISignInScreenParts } from '../interfaces/i-sign-in-screen-parts.js';
 import { renderIcon } from './admin-icon.function.js';
 import { findProviderByIssuer, nameIssuer } from './find-provider.function.js';
-import { readPage } from './read-page.function.js';
 import {
   buildReturnCookie,
   buildSignedInAnswer,
@@ -277,8 +276,7 @@ ${this.renderNo(`Get a link by email first. Then add ${used.label} under "Ways t
     content: SafeHtml,
     options: IDoorOptions = {},
   ): Promise<Response> {
-    const page = await readPage(this.parts.reader);
-    const door = this.parts.shell.renderDoor(title, content, { ...options, pageName: page?.name });
+    const door = await this.parts.shell.renderDoor(title, content, options);
     return new Response(door.toString(), {
       status,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },

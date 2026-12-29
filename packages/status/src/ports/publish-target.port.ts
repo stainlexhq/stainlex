@@ -20,6 +20,14 @@ export interface IPublishTarget {
   read(key: string): Promise<IPublishedFile | null>;
 
   /**
+   * Reads one file that is no text, such as the team's logo.
+   *
+   * @param key - the file's key.
+   * @returns the bytes as they were written, or `null` when there is no such file; every other failure rejects.
+   */
+  readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null>;
+
+  /**
    * Writes one file whole.
    *
    * @param key - the file's key.

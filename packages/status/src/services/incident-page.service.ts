@@ -1,4 +1,4 @@
-import type { PageState } from '../constants/page-icons.constant.js';
+import type { PageState } from '../interfaces/i-page-state.js';
 import { pageWords } from '../constants/page-words.constant.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';

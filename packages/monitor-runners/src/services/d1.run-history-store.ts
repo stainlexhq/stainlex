@@ -6,6 +6,8 @@ import {
   toRunHistoryText,
   type IAlertClaim,
   type IAlertClaimStore,
+  type ICheckDay,
+  type ICheckDayRead,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
@@ -21,6 +23,7 @@ import type { ID1DocumentRow } from '../interfaces/i-d1-document-row.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
+import { D1CheckDayTableService } from './d1-check-day-table.service.js';
 import { splitSummaryText } from './d1-summary-chunk.function.js';
 
 /** Why a history in D1 has no status feed, and what to do about it (F50, part 3 §20). */
@@ -48,12 +51,18 @@ function describeError(error: unknown): string {
  * A quorum claim (design 2 §7.5, appendix §C.2) is one create-only row of `_stainlex_monitor_claim`, keyed by
  * `(checkName, seq)`: `INSERT OR IGNORE`'s zero changes mean another location claimed that `seq` first.
  *
+ * The daily files (F50, appendix 2 §G) are rows of `_stainlex_monitor_day`, see `D1CheckDayTableService`.
+ *
  * It keeps no status feed (F50, part 3 §20): a status page reads the feed from an object store, with a key that may only
  * read.
  */
 export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
+  private readonly dayTable: D1CheckDayTableService;
+
   /** @param database - the Worker's D1 binding. */
-  constructor(private readonly database: ID1Database) {}
+  constructor(private readonly database: ID1Database) {
+    this.dayTable = new D1CheckDayTableService(database);
+  }
 
   /** {@inheritDoc IRunHistoryStore.writeRecord} */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
@@ -184,6 +193,26 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
     return { isWritten: true, problem: null, isConflict: false, revision: String(read + 1) };
   }
 
+  /** {@inheritDoc IRunHistoryStore.readDay} */
+  readDay(location: string, date: string): Promise<ICheckDayRead> {
+    return this.dayTable.readDay(location, date);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readDays} */
+  readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    return this.dayTable.readDays(location, firstDate, lastDate);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeDay} */
+  writeDay(
+    location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.dayTable.writeDay(location, date, day, revision);
+  }
+
   /** Answers `isUnsupported` with no query: D1 keeps no status feed. */
   readFeed(_location: string): Promise<IStatusFeedRead> {
     return Promise.resolve({
@@ -219,13 +248,19 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   /** {@inheritDoc IRunHistoryStore.prune} */
-  async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
+  async prune(
+    location: string,
+    before: string,
+    failureDetailKept: number,
+    daysBefore: string,
+  ): Promise<void> {
     await this.database.prepare(d1HistoryStatements.deleteRunsBefore).bind(location, before).run();
     await this.database
       .prepare(d1HistoryStatements.deleteFailuresBeyond)
       .bind(location, failureDetailKept)
       .run();
     await this.database.prepare(d1HistoryStatements.deleteSummaryChunksStale).bind(location).run();
+    await this.dayTable.deleteDaysBefore(location, daysBefore);
   }
 
   /** {@inheritDoc IAlertClaimStore.latestClaim} */

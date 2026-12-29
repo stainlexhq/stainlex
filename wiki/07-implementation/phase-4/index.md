@@ -30,6 +30,7 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 plan, tasks 7](f50-status-page-plan-tasks-7-v1.md) | M26, the move from Statuspage, load and the Core gate (1800–1814). |
 | [F50 plan, tasks 8](f50-status-page-plan-tasks-8-v1.md) | R2 to R5 in outline (1820–1904). |
 | [F50 plan, checks](f50-status-page-plan-checks-v1.md) | Which task covers each Statuspage row, creates each table, code, command and route, and tests each failure. |
+| [M22 proof v1](m22-proof-v1.md) | The monitor groundwork (M22): each promise, the test that proves it, and what only a real cloud account can show. |
 
 The decisions are in [decision log, phase 4, F50](../../06-decisions/decision-log-phase-4-f50-v1.md), and the move from
 Atlassian in [from Atlassian Statuspage](../../04-migration/from-atlassian-statuspage-v1.md).

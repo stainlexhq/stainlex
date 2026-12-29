@@ -1,17 +1,20 @@
 import { DomainException } from '@stainlex/diagnostics';
 import { logLine } from '@stainlex/status';
 
+import { signedOutUploadWords } from '../constants/refusal-words.constant.js';
 import { requestLimits } from '../constants/request-limits.constant.js';
 import { securityHeaders } from '../constants/security-headers.constant.js';
 import { AnswerTimedOutException } from '../exceptions/answer-timed-out.exception.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiKeyCaller } from '../interfaces/i-api-key-caller.js';
 import type { IRequestHandlerOptions } from '../interfaces/i-request-handler-options.js';
+import type { IRequestLimits } from '../interfaces/i-request-limits.js';
 import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IRouteMatch } from '../interfaces/i-route-match.js';
 import type { IApiRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
+import { toApiError } from './api-refusal.function.js';
 import { resolveClientAddress } from './client-address.function.js';
 import type { RefusalPageService } from './refusal-page.service.js';
 import { readRequestBody } from './request-body.function.js';
@@ -55,28 +58,37 @@ export class RequestHandlerService {
    */
   async handle(request: Request, connectionAddress: string): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const response = await this.answer(request, pathname, connectionAddress);
+    const match = this.table.findRoutes(pathname);
+    // A GET route also answers HEAD, which monitors and link checkers send.
+    const method = request.method === 'HEAD' ? 'GET' : request.method;
+    const route = match?.routes.find((candidate) => candidate.method === method);
+    const response = await this.answer(request, match, route, connectionAddress);
+    const headers = this.buildHeaders(response, route);
+    const body = request.method === 'HEAD' ? null : response.body;
+    return new Response(body, { status: response.status, headers });
+  }
+
+  /** @returns the headers of an answer, with those for security over what the route says. */
+  private buildHeaders(response: Response, route: Route | undefined): Headers {
     const headers = new Headers(response.headers);
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'no-store');
     }
-    for (const [name, value] of securityHeaders) {
+    const isFramed = response.ok && route !== undefined && 'frameHeaders' in route;
+    const frameHeaders = isFramed ? (route.frameHeaders ?? []) : [];
+    for (const [name, value] of [...securityHeaders, ...frameHeaders]) {
       headers.set(name, value);
     }
-    const body = request.method === 'HEAD' ? null : response.body;
-    return new Response(body, { status: response.status, headers });
+    return headers;
   }
 
   /** @returns what the route answers, or what the refusal or the failure looks like. */
   private async answer(
     request: Request,
-    pathname: string,
+    match: IRouteMatch | null,
+    route: Route | undefined,
     connectionAddress: string,
   ): Promise<Response> {
-    const match = this.table.findRoutes(pathname);
-    // A GET route also answers HEAD, which monitors and link checkers send.
-    const method = request.method === 'HEAD' ? 'GET' : request.method;
-    const route = match?.routes.find((candidate) => candidate.method === method);
     const { limits = requestLimits } = this.options;
     const toTimeout = (): AnswerTimedOutException => new AnswerTimedOutException();
     let received = request;
@@ -88,7 +100,7 @@ export class RequestHandlerService {
       if (route === undefined) {
         throw new RequestRefusedException(405, new Map([['Allow', this.listMethods(match)]]));
       }
-      received = await readRequestBody(request, limits);
+      received = await this.readBody(request, route, limits);
       return await withinTime(
         // A copy: the page of a refusal may have to keep the form that the route has read already.
         this.answerRoute(
@@ -102,6 +114,24 @@ export class RequestHandlerService {
     } catch (error) {
       return this.toErrorResponse(error, route, received);
     }
+  }
+
+  /**
+   * @returns the request with its body whole. A form with files may send more, but only from somebody who is signed in. The
+   *   texts of anybody else still come through, for the page that keeps them over a sign-in.
+   */
+  private async readBody(request: Request, route: Route, limits: IRequestLimits): Promise<Request> {
+    const uploadLimits = 'uploadLimits' in route ? route.uploadLimits : undefined;
+    if (uploadLimits === undefined) {
+      return readRequestBody(request, limits);
+    }
+    const isSignedIn = await withinTime(
+      this.guard.isSignedIn(request),
+      limits.answerTimeoutMs,
+      () => new AnswerTimedOutException(),
+    );
+    const strangerLimits = { ...limits, tooLargeWords: signedOutUploadWords };
+    return readRequestBody(request, isSignedIn ? uploadLimits : strangerLimits);
   }
 
   private buildContext(
@@ -182,12 +212,11 @@ export class RequestHandlerService {
       const routeName = route === undefined ? 'A request' : `${route.method} ${route.path}`;
       this.options.reportFailure(logLine`${routeName} failed: ${this.describeFailure(error)}`);
     }
-    const { words } = refusal;
     const headers = new Headers([...refusal.headers]);
     const isApi = new URL(request.url).pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
-      ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
+      ? JSON.stringify(toApiError(refusal))
       : await this.renderRefusal(refusal, request);
     return new Response(body, { status: refusal.status, headers });
   }
