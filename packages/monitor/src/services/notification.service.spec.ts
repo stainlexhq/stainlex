@@ -21,6 +21,7 @@ import {
   type IScriptedServerHandle,
 } from '../test-support/monitor.spec-support.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckTransitionService } from './check-transition.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { NotificationService } from './notification.service.js';
 import { SlackMessageService } from './slack-message.service.js';
@@ -160,7 +161,15 @@ function deliverRun(
   isNotifying = true,
 ): Promise<IRunDeliveries> {
   const scope = scopeOf(files, environment, isNotifying);
-  return service.deliver(draftOf(scope.selected.map(({ file }) => file.name)), [], scope, signal);
+  const draft = draftOf(scope.selected.map(({ file }) => file.name));
+  const transitions = new CheckTransitionService().computeTransitions({
+    previous: scope.previous,
+    results: draft.checks,
+    now: new Date(draft.startedAt),
+    runnerIntervalMs: null,
+    intervals: [],
+  });
+  return service.deliver(draft, transitions, scope, signal);
 }
 
 describe('NotificationService (F48, task 940)', () => {
