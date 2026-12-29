@@ -8,11 +8,14 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IStatusFeed } from '../interfaces/i-status-feed.js';
+import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { parseMonitorStateText, toMonitorStateText } from './monitor-state-text.function.js';
+import { parseStatusFeedText, toStatusFeedText } from './status-feed-text.function.js';
 
 const written: IMonitorStateWriteOutcome = { isWritten: true, problem: null, isConflict: false };
 const conflicted: IMonitorStateWriteOutcome = {
@@ -154,15 +157,27 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
 
   readonly summary = new VersionedText();
 
+  /** The stored text of the status feed; `null` before the first write. */
+  feedText: string | null = null;
+
+  /** How often the feed was read. */
+  feedReads = 0;
+
+  /** What the store says instead of reading the feed; `null` when it can be read. */
+  feedReadFailure: string | null = null;
+
   readonly recordScript: WriteScript;
 
   readonly summaryScript: WriteScript;
+
+  readonly feedScript: WriteScript;
 
   prunes = 0;
 
   constructor(host: SpecHost) {
     this.recordScript = new WriteScript(host);
     this.summaryScript = new WriteScript(host);
+    this.feedScript = new WriteScript(host);
   }
 
   /** The stored summary. */
@@ -235,6 +250,30 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
     revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
     return this.summaryScript.run(() => this.summary.replace(JSON.stringify(summary), revision));
+  }
+
+  /** The stored feed, read by the reader a status page uses. */
+  get feed(): IStatusFeed | null {
+    return this.feedText === null ? null : parseStatusFeedText(this.feedText, 'default').feed;
+  }
+
+  readFeed(location: string): Promise<IStatusFeedRead> {
+    this.feedReads += 1;
+    if (this.feedReadFailure !== null) {
+      return Promise.resolve({ feed: null, problem: this.feedReadFailure, isAccessFailure: true });
+    }
+    return Promise.resolve(
+      this.feedText === null
+        ? { feed: null, problem: null, isAccessFailure: false }
+        : parseStatusFeedText(this.feedText, location),
+    );
+  }
+
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.feedScript.run(() => {
+      this.feedText = toStatusFeedText(feed);
+      return written;
+    });
   }
 
   readFailureDetails(): Promise<IRunFailureDetail[]> {

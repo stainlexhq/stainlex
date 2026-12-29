@@ -146,6 +146,7 @@ function scopeOf(
   return {
     request,
     selected: load.checks,
+    loadedCheckNames: load.checks.map(({ file }) => file.name),
     previous: { schemaVersion: 1, checks: [] },
     previousRevision: null,
     isStateUnreadable: false,
