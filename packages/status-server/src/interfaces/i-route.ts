@@ -20,6 +20,8 @@ export interface IOpenRoute {
   role: 'none';
   /** Which limit counts the request. */
   limit: RouteLimit.open | RouteLimit.signIn | RouteLimit.signUp;
+  /** Whether nobody's requests are counted, because the answer comes from memory and counting it would cost more. */
+  isUncounted?: boolean;
   /** Nothing has to come with the request. */
   scope: RouteScope.none;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */

@@ -55,7 +55,9 @@ export class AccessGuardService implements IRouteGuard {
       this.parts.forgeryGuard.assertFromOwnPage(request);
     }
     if (route.role === 'none') {
-      await this.parts.rateLimits.countAddress(route.limit, clientAddress);
+      if (route.isUncounted !== true) {
+        await this.parts.rateLimits.countAddress(route.limit, clientAddress);
+      }
       return nobody;
     }
     return this.identifyMember(request, route);
