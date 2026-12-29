@@ -71,8 +71,13 @@ export class CheckRunService {
    * from step 1 with fresh variables, up to `retries` times, 1 000 ms apart on the timer; the check passes when any
    * attempt passes. The 10-minute limit is a deadline fixed when the check starts: no attempt starts within
    * 1 000 ms of it, each request's timeout and each pause are cut to the time left, and a step that would start
-   * past it, a pause it cuts or a request that times out at it fails as `checkTimeout`. `recovered` and `missedRuns` stay `false` and
-   * `0`: the run's transitions set them (appendix 2 §K.4).
+   * past it, a pause it cuts or a request that times out at it fails as `checkTimeout`.
+   *
+   * The run's own deadline (F50, appendix 2 §G) ends the attempt under way and starts no other. An attempt cut short
+   * says nothing about the service and is dropped: the check is `failed` when a whole attempt before it failed, else
+   * `notRun`. So a check that always outlasts the run still alerts once one attempt has failed.
+   *
+   * `recovered` and `missedRuns` stay `false` and `0`: the run's transitions set them (appendix 2 §K.4).
    *
    * @param check - the loaded check.
    * @param context - the check's pre-flight, environment, SDK model and the run's Ajv and schema cache.
@@ -85,56 +90,74 @@ export class CheckRunService {
     signal: AbortSignal,
   ): Promise<ICheckExecution> {
     const startedMs = this.monotonicClock.nowMs();
-    const maxAttempts = (check.file.retries ?? 0) + 1;
     const diagnostics = [...context.preflight.diagnostics, ...describeUnconvertedSteps(check)];
     if (
       diagnostics.some(({ severity }) => severity === DiagnosticSeverity.error) ||
       check.steps.every(({ config }) => config.unconverted !== undefined)
     ) {
-      const steps = check.steps.map((step) => toStepResult(step, MonitorStepStatus.skipped));
-      return {
-        result: this.toCheckResult(check, {
-          status: MonitorCheckStatus.skipped,
-          attempts: 0,
-          maxAttempts,
-          durationMs: this.monotonicClock.nowMs() - startedMs,
-          steps,
-        }),
-        diagnostics,
-      };
+      const { skipped } = MonitorCheckStatus;
+      const result = this.toUnrunResult(check, skipped, MonitorStepStatus.skipped, startedMs);
+      return { result, diagnostics };
     }
-    const deadlineMs = startedMs + checkTimeLimitMs;
-    let attempt = await this.runAttempt(check, context, { attempt: 1, deadlineMs }, signal);
-    let attempts = 1;
-    while (this.shouldRetry(attempt, attempts, maxAttempts, deadlineMs) && !signal.aborted) {
-      await this.timer.wait(retryDelayMs, signal);
-      attempts += 1;
-      attempt = await this.runAttempt(check, context, { attempt: attempts, deadlineMs }, signal);
+    const attempts = await this.runAttempts(check, context, startedMs + checkTimeLimitMs, signal);
+    const last = attempts.at(-1);
+    if (last === undefined) {
+      const { notRun } = MonitorCheckStatus;
+      const result = this.toUnrunResult(check, notRun, MonitorStepStatus.notRun, startedMs);
+      return { result, diagnostics };
     }
     return {
       result: this.toCheckResult(check, {
-        status: this.isPassing(attempt) ? MonitorCheckStatus.passed : MonitorCheckStatus.failed,
-        attempts,
-        maxAttempts,
+        status: this.isPassing(last) ? MonitorCheckStatus.passed : MonitorCheckStatus.failed,
+        attempts: attempts.length,
         durationMs: this.monotonicClock.nowMs() - startedMs,
-        steps: attempt.steps,
+        steps: last.steps,
       }),
-      diagnostics: [...diagnostics, ...attempt.diagnostics],
+      diagnostics: [...diagnostics, ...last.diagnostics],
     };
   }
 
-  /** Whether another attempt may start: the last one failed, attempts remain and the limit is not near. */
-  private shouldRetry(
-    attempt: ICheckAttempt,
-    attempts: number,
-    maxAttempts: number,
+  /**
+   * Runs the attempts until one passes, none is left or the time is up.
+   *
+   * @returns the whole attempts in order; none when the run's deadline came before the end of the first.
+   */
+  private async runAttempts(
+    check: ILoadedCheck,
+    context: ICheckRunContext,
     deadlineMs: number,
-  ): boolean {
-    return (
-      !this.isPassing(attempt) &&
-      attempts < maxAttempts &&
-      this.remainingMs(deadlineMs) > retryDelayMs
-    );
+    signal: AbortSignal,
+  ): Promise<ICheckAttempt[]> {
+    const attempts: ICheckAttempt[] = [];
+    let attempt = await this.runAttemptInTime(check, context, { attempt: 1, deadlineMs }, signal);
+    while (attempt !== null) {
+      attempts.push(attempt);
+      const isLast = attempts.length > (check.file.retries ?? 0);
+      if (isLast || signal.aborted || !this.shouldRetry(attempt, deadlineMs)) {
+        break;
+      }
+      await this.timer.wait(retryDelayMs, signal);
+      const plan = { attempt: attempts.length + 1, deadlineMs };
+      attempt = await this.runAttemptInTime(check, context, plan, signal);
+    }
+    return attempts;
+  }
+
+  /** One attempt, or `null` when the run's deadline came before its end. */
+  private runAttemptInTime(
+    check: ILoadedCheck,
+    context: ICheckRunContext,
+    plan: ICheckAttemptPlan,
+    signal: AbortSignal,
+  ): Promise<ICheckAttempt | null> {
+    const run = (bounded: AbortSignal): Promise<ICheckAttempt> =>
+      this.runAttempt(check, context, plan, bounded);
+    return context.deadline?.settleCheckWork(run, signal) ?? run(signal);
+  }
+
+  /** Whether the attempt calls for another: it failed and the check's limit is not near. */
+  private shouldRetry(attempt: ICheckAttempt, deadlineMs: number): boolean {
+    return !this.isPassing(attempt) && this.remainingMs(deadlineMs) > retryDelayMs;
   }
 
   /**
@@ -339,21 +362,34 @@ export class CheckRunService {
     };
   }
 
+  /** The result of a check with no whole attempt: every step ends as `stepStatus`. */
+  private toUnrunResult(
+    check: ILoadedCheck,
+    status: MonitorCheckStatus,
+    stepStatus: MonitorStepStatus,
+    startedMs: number,
+  ): IMonitorCheckResult {
+    return this.toCheckResult(check, {
+      status,
+      attempts: 0,
+      durationMs: this.monotonicClock.nowMs() - startedMs,
+      steps: check.steps.map((step) => toStepResult(step, stepStatus)),
+    });
+  }
+
   /**
    * The check's result; the transition fields keep their defaults. The check file's `description`, schedule and
    * `alerts:` names are copied when it has them (ruling R35), so the run history can show them.
    */
   private toCheckResult(
     check: ILoadedCheck,
-    fields: Pick<
-      IMonitorCheckResult,
-      'status' | 'attempts' | 'maxAttempts' | 'durationMs' | 'steps'
-    >,
+    fields: Pick<IMonitorCheckResult, 'status' | 'attempts' | 'durationMs' | 'steps'>,
   ): IMonitorCheckResult {
     return {
       name: check.file.name,
       file: check.path,
       ...fields,
+      maxAttempts: (check.file.retries ?? 0) + 1,
       recovered: false,
       missedRuns: 0,
       overlapSkipped: 0,

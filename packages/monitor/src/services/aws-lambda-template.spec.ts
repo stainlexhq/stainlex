@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse, parseDocument } from 'yaml';
 
+import { serverlessHostTimeLimitMs } from '../constants/run-deadline.constant.js';
 import { MonitorRunnerTarget } from '../enums/monitor-runner-target.enum.js';
 import type { IAwsLambdaTemplate } from '../interfaces/i-aws-lambda-template.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
@@ -67,6 +68,15 @@ const parseTemplate = (text: string): IAwsLambdaTemplate => {
 };
 
 describe('the AWS SAM template', () => {
+  it('gives a run the time the deadline counts on (F50 task 1704)', () => {
+    const template = readFileSync(
+      fileURLToPath(new URL('../../templates/aws-lambda-template.yaml', import.meta.url)),
+      'utf8',
+    );
+    expect(template).toContain(`Timeout: ${serverlessHostTimeLimitMs / 1000}
+`);
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });

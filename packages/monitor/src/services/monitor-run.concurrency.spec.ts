@@ -118,6 +118,7 @@ function runHangingChecks(requester: IHttpRequester, onEnd: () => void): Promise
         repositoryRoot: directory,
         reportPath: null,
         overlapSkippedByName: new Map(),
+        hostTimeLimitMs: null,
         location: 'default',
         history: null,
         dashboard: null,

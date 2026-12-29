@@ -46,12 +46,15 @@ export class MonitorExplainService {
    * A report whose checks all passed explains nothing.
    *
    * @param report - a `--format json` run report.
-   * @returns one explanation per check that did not pass, in the report's order, and the deliveries that failed.
+   * @returns one explanation per check that failed or was skipped, in the report's order, and the deliveries that failed.
    */
   explain(report: IMonitorRunReport): IMonitorExplanation {
     return {
       checks: report.checks
-        .filter(({ status }) => status !== MonitorCheckStatus.passed)
+        .filter(
+          ({ status }) =>
+            status === MonitorCheckStatus.failed || status === MonitorCheckStatus.skipped,
+        )
         .map((check) =>
           check.status === MonitorCheckStatus.skipped
             ? this.explainSkipped(check, report.diagnostics)

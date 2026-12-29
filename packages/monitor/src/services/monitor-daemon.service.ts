@@ -288,7 +288,14 @@ export class MonitorDaemonService {
     const reportDirectory = join(dirname(request.statePath), daemonReportDirectoryName);
     const reportPath = join(reportDirectory, toRunReportName(this.parts.clock.now()));
     const report = await this.runService.run(
-      { ...request, names: dueNames, isDueOnly: false, reportPath, overlapSkippedByName },
+      {
+        ...request,
+        names: dueNames,
+        isDueOnly: false,
+        reportPath,
+        overlapSkippedByName,
+        hostTimeLimitMs: null,
+      },
       signal,
     );
     if (signal.aborted && !(await this.isStateWritten(report, request.statePath))) {

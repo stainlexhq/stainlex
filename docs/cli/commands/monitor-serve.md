@@ -74,6 +74,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Listens on `0.0.0.0` and has no authentication of its own. Cloud Run IAM and Cloud Scheduler provide it.
 - Answers `POST /run` only. Any other method or path gets 404 with an empty body.
 - Runs one run at a time. A second call while one runs gets 429 and `{"error":"A run is already in flight."}`.
+- Each run ends inside Cloud Run's 300 seconds: it stops its checks after 185 seconds and its alerts after 245. A check it did not reach is `notRun` in the report, which is neither a failure nor a recovery, and the answer counts it as `notRun`.
 - A failed run gets 500 and `{"error":"The run failed."}`, and the reason goes to stderr.
 - Reads the environment name from `STAINLEX_MONITOR_ENVIRONMENT`. It takes no environment flag.
 - Sends alerts through a check's `slack.webhook` and the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook). There is no opt-out. Email cannot be sent from Cloudflare Workers. A failed delivery writes one line to stderr and is counted in `deliveriesFailed`. It prints nothing at startup.

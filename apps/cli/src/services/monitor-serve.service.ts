@@ -6,6 +6,7 @@ import {
   type IMonitorRunReport,
   type IMonitorRunOnceRequest,
   type IRunOnceSummary,
+  serverlessHostTimeLimitMs,
   summariseRunOnce,
 } from '@stainlex/monitor';
 
@@ -23,7 +24,7 @@ import type { IMonitorServeError } from '../interfaces/i-monitor-serve-error.js'
  * @remarks
  * No authentication here: Cloud Run's IAM and the Cloud Scheduler's OIDC token guard the endpoint, and the deploy
  * makes the service private. One run at a time (single flight): a call while one runs gets `429` and runs nothing.
- * No response carries a check's body, a secret or an error's text.
+ * Each run has a deadline under Cloud Run's 300 s request limit (F50, appendix 2 §G). No response carries a check's body, a secret or an error's text.
  */
 export class MonitorServeService {
   private inFlight: Promise<void> | null = null;
@@ -38,7 +39,7 @@ export class MonitorServeService {
    */
   constructor(
     private readonly monitor: Pick<IMonitorCore, 'runOnce'>,
-    private readonly request: IMonitorRunOnceRequest,
+    private readonly request: Omit<IMonitorRunOnceRequest, 'hostTimeLimitMs'>,
     private readonly onRunFailed: (line: string) => void,
     private readonly onRunCompleted: (report: IMonitorRunReport) => void,
   ) {}
@@ -95,7 +96,8 @@ export class MonitorServeService {
       this.answer(response, 429, { error: monitorServeSingleFlightMessage });
       return;
     }
-    this.inFlight = this.monitor.runOnce(this.request, signal).then(
+    const runRequest = { ...this.request, hostTimeLimitMs: serverlessHostTimeLimitMs };
+    this.inFlight = this.monitor.runOnce(runRequest, signal).then(
       (report) => {
         this.onRunCompleted(report);
         this.answer(response, 200, summariseRunOnce(report));

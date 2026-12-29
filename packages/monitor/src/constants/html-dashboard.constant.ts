@@ -97,6 +97,7 @@ export const htmlDashboardStatusMarks: Readonly<Record<MonitorCheckStatus, IHtml
   [MonitorCheckStatus.passed]: { text: 'Passed', markClass: 'pass' },
   [MonitorCheckStatus.failed]: { text: 'Failing', markClass: 'fail' },
   [MonitorCheckStatus.skipped]: { text: 'Skipped', markClass: 'muted' },
+  [MonitorCheckStatus.notRun]: { text: 'Not run', markClass: 'muted' },
 };
 
 /** How a delivery's status reads in "Alerts sent" (the approved mockup: Sent, Failed, Deduplicated). */

@@ -5,6 +5,7 @@ import { SpecPointerService } from '@stainlex/openapi';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createAlertChannel } from '../alert-channel.wiring.js';
+import { defaultMonitorConcurrency } from '../constants/monitor-defaults.constant.js';
 import type { IDeliveryResult } from '../interfaces/i-delivery-result.js';
 import type { IMailMessage } from '../interfaces/i-mail-message.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
@@ -210,9 +211,11 @@ async function recordRun(
       runnerIntervalMs: null,
       runnerLabel: 'spec runner',
       isNotifying: true,
+      concurrency: defaultMonitorConcurrency,
       repositoryRoot: place.directory,
       reportPath: null,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       location: place.location,
       history: place.history,
       dashboard: null,
