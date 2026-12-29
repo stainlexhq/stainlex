@@ -18,6 +18,7 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 look v1](f50-status-page-look-v1.md) | The approved look (2026-12-29), for whoever builds a screen: tokens in both themes, type, page shells, components, marks and bars, typed dates, words, accessibility, what a customer may override; with the [mockups](f50-status-page-mockups-v1/index.html). |
 | [F50 design appendix v1](f50-status-page-design-appendix-v1.md) | The shapes: SQL tables, `status.yml`, commands, routes, public files, documents, the changes to the monitor (M22). |
 | [F50 design appendix 2 v1](f50-status-page-design-appendix-2-v1.md) | Diagnostic codes, state tables, releases and milestones, sources, what is not confirmed, names to confirm. |
+| [F50 design appendix 3 v1](f50-status-page-design-appendix-3-v1.md) | Public files (§E, with the contract of the page's script) and documents (§F), moved out of appendix 1. |
 | [F50 coverage v1](f50-status-page-coverage-v1.md) | Every one of Statuspage's 174 features: which release covers it, how, and where ours does better. |
 | [F50 plan v1](f50-status-page-plan-v1.md) | The build plan: what each release proves, milestones M22 to M31, order and lanes, the dependency table, rules for every task, gates, open points X-1 to X-11, risks, size. |
 | [F50 plan, tasks 1](f50-status-page-plan-tasks-1-v1.md) | M22, monitor groundwork (1700–1711). |

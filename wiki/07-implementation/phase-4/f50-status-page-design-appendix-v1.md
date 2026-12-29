@@ -345,76 +345,8 @@ many calls answers 429 with `Retry-After`.
 
 ## E. Public files
 
-`Cache-Control: public, max-age=30, stale-if-error=86400`, but `assets/` for a year. HTML files have no ending on object
-stores; a folder target writes `<name>/index.html`.
-
-| Key | Holds |
-|---|---|
-| `index.html`, `404.html` | The front page; not found |
-| `incidents/<id>` | One incident or downtime, with its postmortem |
-| `history`, `history/<yyyy-mm>`, `uptime` | Latest three months; one month; uptime by month |
-| `history.rss`, `history.atom` | 25 newest events |
-| `maintenance.ics` (R2) | Upcoming and last 90 days of downtime |
-| `api/v2/summary.json`, `status.json`, `components.json` | As Statuspage |
-| `api/v2/incidents.json`, `incidents/unresolved.json`, `incidents/<id>.json` | As Statuspage |
-| `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
-| `embed.js`, `badge.svg` (R2) | For the team's own site |
-| `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
-
-**What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
-since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
-
-| Attribute | On | Says |
-|---|---|---|
-| `data-status-serial` | `<html>`, every HTML file | The serial number; `final` on a page that never asks (a past event, a past month, `404.html`) |
-| `data-status-changed`, `data-status-live`, `data-status-zone` | `<html>` | When the data last changed (never the time of the pass: the same data gives the same bytes); the address of `live.json`; the page's time zone |
-| `data-status-key` | Every child of `<main>`'s grid, each event, update, group, part, tickable part and "Get updates", **and any plain wrapper of these**; the box of the notices | A name unique in the page and the same in every version, such as `part:<id>`. By it an element is kept, with its focus, text and open lists |
-| `data-status-notice="old"`, `"by-hand"` | The two notices, both always there and `hidden`, in a `role="status"` box | Shown by removing `hidden`, so the style must respect `hidden` (and dim the headline by it, not by `:target`). `data-status-time` inside is an empty `<span>` for the time |
-| `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
-| `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
-
-The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
-`'self'`, and no `require-trusted-types-for`. There is one `<main>` and one `<h1>`, and no `style` attribute.
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.
 
 ## F. Documents
 
-```text
-live.json       { serial, checkedAt, writer: admin | cli }
-publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
-                  adminRevision,            the page revision an admin last published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
-                  files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
-                  committed only if its own entity tag has not changed
-site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
-                  page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
-                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
-                  groups: [{ id, name, description, position }],
-                  components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
-                          shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],
-                          uptime: { uptimePercent, runs: [{ firstDay, dayCount, status }],
-                                    spans: [{ status, startedAtMs, endedAtMs }],
-                                    importedDays: [{ day, majorSeconds, partialSeconds }] }, null if not shown
-                  events: [{ id, kind, state, name, impact, publishedAtMs, updatedAtMs, startedAtMs,
-                          monitoringAtMs, resolvedAtMs, scheduledForMs, scheduledUntilMs,
-                          postmortem: { text, publishedAtMs }, components: [{ componentId, name, status }],
-                          updates: [{ id, state, text, displayAtMs, createdAtMs, editedAtMs,
-                                      components: [{ componentId, name, oldStatus, newStatus }] }] }],
-                          open, planned, last 90 days, and at least the 50 newest
-                  emergencyIds[] (the files of emergency/ this model holds, or a person has decided about; one that
-                          waits in conflict is not in it; an id leaves when its file is deleted) }
-emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
-                  incidentId (made by the CLI for the two actions that open something), action, fields }
-```
-
-| Action | Fields it may hold, and no other |
-|---|---|
-| `openIncident` | `name`, `state`, `message`, `components: [{ id, status }]`, `startedAt` |
-| `addUpdate`, `resolve` | `state` (not for `resolve`), `message`, `components` |
-| `addDowntime` | `name`, `message`, `componentIds`, `scheduledFor`, `scheduledUntil` |
-| `startDowntime`, `finishDowntime`, `cancelDowntime` | `message` |
-| `changeDowntime` | `scheduledFor`, `scheduledUntil`, `message` |
-| `setComponent` | `componentId`, `status` |
-
-An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
-is made from the file's id, so it is the same in the CLI's page and in the admin.
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md).
