@@ -166,7 +166,7 @@ export class ApiIncidentService {
       return opening;
     }
     const components = await this.tools.content.components.listWithArchived(pageId);
-    const parts = opening.componentIds.join(' ');
+    const parts = (opening.componentIds ?? []).join(' ');
     return { ...opening, message: buildUsualMessage(listChosenNames(components, { parts })) };
   }
 
