@@ -284,8 +284,8 @@ not animate. With reduced motion there are no transitions.
 
 | | Raw | Compressed |
 |---|---|---|
-| Front page, 7 parts | 11 KB | 3 KB |
-| Front page, 1,100 parts, estimated from the mockup's rows | 431 KB | not measured; task 1733 does |
+| Front page, 7 parts | 14 KB | 4 KB |
+| Front page, 1,100 parts, measured in task 1733 | 467 KB; 518 KB when each part also has a description of 29 characters | 16 KB |
 | `status.css` | 29 KB | 7 KB |
 | Two fonts, cached for a year | 44 KB | 44 KB |
 

@@ -1,0 +1,40 @@
+import type { PageState } from '../constants/page-icons.constant.js';
+import {
+  stateByImpact,
+  stateByStatus,
+  troubleStatuses,
+} from '../constants/page-states.constant.js';
+import { EventKind } from '../enums/event-kind.enum.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
+import type { ISiteEvent } from '../interfaces/i-site-event.js';
+
+/** The marks of the states that do not depend on what is affected (F50 look §7). */
+const stateByEventState: Partial<Record<PublicEventState, PageState>> = {
+  [PublicEventState.resolved]: 'ok',
+  [PublicEventState.completed]: 'ok',
+  [PublicEventState.cancelled]: 'unknown',
+  [PublicEventState.scheduled]: 'scheduled',
+};
+
+/**
+ * Chooses the mark of an open incident: that of its worst part, or of its impact when it names no failing part.
+ *
+ * @param incident - the incident.
+ * @returns the mark.
+ */
+export function resolveIncidentState({ components, impact }: ISiteEvent): PageState {
+  const worst = troubleStatuses.find((status) => components.some((one) => one.status === status));
+  return worst === undefined ? stateByImpact[impact] : stateByStatus[worst];
+}
+
+/**
+ * Chooses the mark of any event.
+ *
+ * @param event - the event.
+ * @returns the mark.
+ */
+export function resolveEventState(event: ISiteEvent): PageState {
+  const settled = stateByEventState[event.state];
+  if (settled !== undefined) return settled;
+  return event.kind === EventKind.maintenance ? 'maintenance' : resolveIncidentState(event);
+}
