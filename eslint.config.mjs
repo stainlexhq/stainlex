@@ -169,6 +169,13 @@ const statusDatabasePortRestriction = {
   regex: String.raw`\bstatus-database\.port\b`,
   message: statusDatabaseMessage,
 };
+/** Text from outside becomes markup in one place, where a reviewer sees it (F50, design part 3 §15). */
+const markdownRenderer = 'packages/status/src/services/incident-markdown.service.ts';
+const trustedMarkupRestriction = {
+  regex: String.raw`\bsafe-html\.function\b`,
+  importNames: ['trustRenderedMarkup'],
+  message: `Only ${markdownRenderer} may call its own output safe. Use safeHtml, which escapes.`,
+};
 const statusDatabaseNameRestriction = {
   regex: '^@stainlex/status$',
   importNames: ['IStatusDatabase'],
@@ -433,11 +440,24 @@ export default tseslint.config(
       nodeImportRestriction,
       statusServerImportRestriction,
       statusDatabasePortRestriction,
+      trustedMarkupRestriction,
     ]),
   },
   {
     files: statusDatabaseHolders,
-    rules: importRestrictionRules([nodeImportRestriction, statusServerImportRestriction]),
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      trustedMarkupRestriction,
+    ]),
+  },
+  {
+    files: [markdownRenderer],
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      statusDatabasePortRestriction,
+    ]),
   },
   {
     files: ['packages/status/src/**/*.{spec,spec-support}.ts'],
@@ -454,10 +474,10 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', addressLogRestriction] },
   },
 
-  // The status page's script runs in a reader's browser (F50, task 1737): its globals are the browser's, and Node's are
-  // not there. `src/browser/tsconfig.json` says the same to the type checker.
+  // The scripts of the status page and of its admin run in a browser (F50, tasks 1737 and 1750): their globals are the
+  // browser's, and Node's are not there. `src/browser/tsconfig.json` says the same to the type checker.
   {
-    files: ['packages/status/src/browser/**/*.ts'],
+    files: ['packages/status/src/browser/**/*.ts', 'packages/status-server/src/browser/**/*.ts'],
     languageOptions: {
       globals: {
         ...Object.fromEntries(Object.keys(globals.node).map((name) => [name, 'off'])),
@@ -565,7 +585,7 @@ export default tseslint.config(
       'apps/cli/tools/*.mjs',
       // The monitor runners' runtime build, run by its `pnpm build`.
       'packages/monitor-runners/tools/*.mjs',
-      // The status page's script, made into a constant by `pnpm --filter @stainlex/status page-script`.
+      // The scripts of the status page and its admin, made into constants by `pnpm --filter @stainlex/status page-script`.
       'packages/status/tools/*.mjs',
       'eslint.config.mjs',
     ],

@@ -13,7 +13,6 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 import { memberActions } from '../constants/member-actions.constant.js';
 import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
-import type { IIssuerRow } from '../interfaces/i-issuer-row.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 import { buildPageChange } from './build-page-change.function.js';
@@ -101,7 +100,7 @@ export class MemberMatchService {
       return this.addMember(identity, newMemberRole);
     }
     const memberId = this.requireEnabled(added);
-    const issuers = await this.listIssuers(memberId);
+    const issuers = await this.members.listIssuers(memberId);
     if (issuers.length > 0) {
       throw new SignInRefusedException(SignInRefusal.knownByAnotherMethod, null, issuers);
     }
@@ -137,14 +136,6 @@ export class MemberMatchService {
       values: [memberId],
     });
     return row ?? null;
-  }
-
-  private async listIssuers(memberId: string): Promise<string[]> {
-    const rows = await this.store.reader.readAll<IIssuerRow>({
-      sql: 'SELECT DISTINCT issuer FROM memberIdentity WHERE memberId = ?1 ORDER BY issuer',
-      values: [memberId],
-    });
-    return rows.map(({ issuer }) => issuer);
   }
 
   /**

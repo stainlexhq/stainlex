@@ -33,7 +33,7 @@ export class PageEventsService {
    * @returns its events by place; older ones are only in the history.
    */
   sortEvents({ events, days, page }: ISiteModel): IPageEvents {
-    const open = events.filter(({ state }) => !endedStates.includes(state));
+    const open = events.filter((event) => !isEnded(event));
     const downtime = open.filter(({ kind }) => kind === EventKind.maintenance);
     const planned = downtime
       .filter(({ state }) => state === PublicEventState.scheduled)
@@ -48,7 +48,7 @@ export class PageEventsService {
       soonDowntime: planned.filter(isSoon),
       laterDowntime: planned.filter((event) => !isSoon(event)),
       pastEvents: events
-        .filter(({ state }) => endedStates.includes(state))
+        .filter(isEnded)
         .filter((event) => this.time.toDay(readEnd(event), page.timeZone) >= firstPastDay)
         .sort((one, other) => readEnd(other) - readEnd(one)),
     };
@@ -69,4 +69,28 @@ export function readPlannedStart(event: ISiteEvent): number {
  */
 export function readEnd(event: ISiteEvent): number {
   return event.resolvedAtMs ?? event.updatedAtMs;
+}
+
+/**
+ * @param event - an event that has begun, or was cancelled.
+ * @returns the moment a list shows for it: its beginning, or when it was cancelled.
+ */
+export function readListedMoment(event: ISiteEvent): number {
+  return event.state === PublicEventState.cancelled ? readEnd(event) : event.startedAtMs;
+}
+
+/**
+ * @param event - an event.
+ * @returns whether it is over, so that nothing on its page changes by itself.
+ */
+export function isEnded({ state }: ISiteEvent): boolean {
+  return endedStates.includes(state);
+}
+
+/**
+ * @param event - an event.
+ * @returns when it or its postmortem was last changed, which is all its page depends on once it is over.
+ */
+export function readLastChange({ postmortem, updatedAtMs }: ISiteEvent): number {
+  return Math.max(updatedAtMs, postmortem?.publishedAtMs ?? 0);
 }

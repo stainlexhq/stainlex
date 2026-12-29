@@ -10,6 +10,7 @@ export type { IStatusServerModule } from './interfaces/i-status-server-module.js
 export type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 export { RequestHandlerService } from './services/request-handler.service.js';
 export type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
+export type { IAdminMailOptions } from './interfaces/i-admin-mail-options.js';
 export type { IRequestHandlerOptions } from './interfaces/i-request-handler-options.js';
 export type { IRequestLimits } from './interfaces/i-request-limits.js';
 export { securityHeaders } from './constants/security-headers.constant.js';

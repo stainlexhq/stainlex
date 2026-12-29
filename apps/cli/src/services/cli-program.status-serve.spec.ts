@@ -205,6 +205,43 @@ email: { smtpUrl: "{{env.F50_NOT_SET}}", from: "status@example.com" }
     expect(`${reporter.stdout}${reporter.stderr}`).not.toContain('sentinel');
   });
 
+  it('gives the admin its mailer and the address of the page', async () => {
+    // Nothing listens on port 1, so a mail that is tried is a line in the log.
+    vi.stubEnv('F50_SMTP', 'smtp://127.0.0.1:1');
+    await writeFile(
+      join(folder, 'status.yml'),
+      `${smallestFile}signIn: { emailLink: true }
+email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
+`,
+    );
+    await setUpPage();
+    const { exitCode, hostProcess, port, reporter } = await serve();
+    const link = start(['sign-in-link', '--email', 'ada@example.com']);
+    await link.exitCode;
+    const { pathname } = new URL(link.reporter.stdout.trim().split('\n').at(-1) ?? '');
+    const post = (path: string, form = ''): Promise<Response> =>
+      fetch(`http://127.0.0.1:${String(port)}${path}`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          Origin: 'https://admin.example.net',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form,
+      });
+    const cookie = (await post(pathname)).headers.get('Set-Cookie')?.split(';')[0] ?? '';
+    const screen = await fetch(`http://127.0.0.1:${String(port)}/components`, {
+      headers: { Cookie: cookie },
+    });
+    expect(await screen.text()).toContain('https://status.example.com');
+
+    expect((await post('/sign-in/emailLink', 'email=ada%40example.com')).status).toBe(200);
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    expect(reporter.stderr).toContain('A sign-in mail was not sent');
+    expect(reporter.stderr).not.toContain('ada@example.com');
+  });
+
   it.each([
     ['a file without publishTo', 'publicUrl: https://status.example.com\n', 'publishTo', 2],
     [

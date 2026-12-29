@@ -19,6 +19,7 @@ async function openHealth({
   const handler = await serverModule.createAdminHandler({
     store: server.store,
     adminUrl: 'https://admin.example.com',
+    publicUrl: null,
     trustedProxies: 0,
     reportFailure: () => undefined,
   });

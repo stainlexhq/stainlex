@@ -1,6 +1,6 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { type IPublishTarget, type IStatusStore, SchemaStepService } from '@stainlex/status';
-import { NodeHttpServerService } from '@stainlex/status-runners';
+import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
 
 import { StatusStoreRefusedException } from '../exceptions/status-store-refused.exception.js';
 import type { IStatusServeParts } from '../interfaces/i-status-serve-parts.js';
@@ -88,14 +88,18 @@ export class StatusServeService {
   ): Promise<void> {
     const { serverModule, runnersModule, httpRequester, generator } = this.parts;
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email } = config;
+    const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
+    const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
       adminUrl,
+      publicUrl,
       trustedProxies,
       signIn,
+      mail:
+        mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       reportFailure,
     });
-    const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
     const loop = serverModule.createTickLoop({
       store,
       target,
@@ -112,7 +116,10 @@ export class StatusServeService {
       httpRequester,
       reportFailure,
     });
-    const server = await new NodeHttpServerService(handler).listen(adminPort, everyAddress);
+    const server = await new NodeHttpServerService(handler, afterAnswer).listen(
+      adminPort,
+      everyAddress,
+    );
     loop.start();
     onListening(server.port);
     await this.waitForStop(signal);

@@ -5,15 +5,12 @@ import { MemberRole } from '../enums/member-role.enum.js';
 import { SignInLinkRefusal } from '../enums/sign-in-link-refusal.enum.js';
 import { SignInLinkRefusedException } from '../exceptions/sign-in-link-refused.exception.js';
 import type { IFoundRow } from '../interfaces/i-found-row.js';
+import type { IIssuerRow } from '../interfaces/i-issuer-row.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
+import type { IListedMember } from '../interfaces/i-listed-member.js';
 import type { IMemberGrant } from '../interfaces/i-member-grant.js';
 import type { ISignInLinkRequest } from '../interfaces/i-sign-in-link-request.js';
-
-/** One name, one `@`, one host, and no space. Whether the mailbox exists only a mail would show. */
-const emailPattern = /^[^\s@]+@[^\s@]+$/;
-
-/** The longest address that mail can be sent to (RFC 5321). */
-const maxEmailLength = 254;
+import { toEmailAddress } from './email-address.function.js';
 
 /** Knows the people of the team, and whether one of them is an owner (F50, design part 2 §9.3 and §9.5). */
 export class MemberService {
@@ -57,6 +54,33 @@ export class MemberService {
       values: [email],
     });
     return row ?? null;
+  }
+
+  /**
+   * Lists everybody: first those who may come in, the owners before the editors and the readers, each by name.
+   *
+   * @returns the people of the team.
+   */
+  async listMembers(): Promise<IListedMember[]> {
+    return this.reader.readAll<IListedMember>({
+      sql: `SELECT id, name, email, role, createdAt, lastSignInAt, disabledAt FROM member
+        ORDER BY disabledAt IS NOT NULL, CASE role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END, lower(name), id`,
+      values: [],
+    });
+  }
+
+  /**
+   * Finds out where a person signs in.
+   *
+   * @param memberId - the person, `member.id`.
+   * @returns the issuers of their ways to sign in, each once.
+   */
+  async listIssuers(memberId: string): Promise<string[]> {
+    const rows = await this.reader.readAll<IIssuerRow>({
+      sql: 'SELECT DISTINCT issuer FROM memberIdentity WHERE memberId = ?1 ORDER BY issuer',
+      values: [memberId],
+    });
+    return rows.map(({ issuer }) => issuer);
   }
 
   /**
@@ -116,10 +140,10 @@ export class MemberService {
     return row?.isFound === 1;
   }
 
-  /** @returns the address in the one spelling the database has: without spaces around it, in lower case. */
+  /** @returns the address in the one spelling the database has. */
   private requireEmail(typedEmail: string): string {
-    const email = typedEmail.trim().toLowerCase();
-    if (email.length > maxEmailLength || !emailPattern.test(email)) {
+    const email = toEmailAddress(typedEmail);
+    if (email === null) {
       throw new SignInLinkRefusedException(SignInLinkRefusal.emailUnreadable);
     }
     return email;
