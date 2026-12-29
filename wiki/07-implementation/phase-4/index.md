@@ -15,6 +15,7 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 design v1, part 1](f50-status-page-design-v1.md) | The design in one minute, five steps to a live page, the architecture, what breaks at 3 a.m., packages, the store, publishing, writing without the admin. |
 | [F50 design v1, part 2](f50-status-page-design-2-v1.md) | The monitor link, incidents, planned downtime and uptime, the admin and signing in, subscribers and the queue. |
 | [F50 design v1, part 3](f50-status-page-design-3-v1.md) | The public page, CLI and API, import, later releases, security, operation, privacy, load, tests, Cloudflare, risks, and a table of what the first review changed. |
+| [F50 look v1](f50-status-page-look-v1.md) | The approved look (2026-12-29), for whoever builds a screen: tokens in both themes, type, page shells, components, marks and bars, typed dates, words, accessibility, what a customer may override; with the [mockups](f50-status-page-mockups-v1/index.html). |
 | [F50 design appendix v1](f50-status-page-design-appendix-v1.md) | The shapes: SQL tables, `status.yml`, commands, routes, public files, documents, the changes to the monitor (M22). |
 | [F50 design appendix 2 v1](f50-status-page-design-appendix-2-v1.md) | Diagnostic codes, state tables, releases and milestones, sources, what is not confirmed, names to confirm. |
 | [F50 coverage v1](f50-status-page-coverage-v1.md) | Every one of Statuspage's 174 features: which release covers it, how, and where ours does better. |

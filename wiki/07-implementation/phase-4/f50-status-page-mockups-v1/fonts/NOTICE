@@ -1,0 +1,3 @@
+Host Grotesk (2023 The Host Grotesk Project Authors) and Martian Mono (2021 The Martian Mono Project Authors), under the
+SIL Open Font License 1.1. These are the same two files the monitor embeds. Their sources, hashes and licence texts are
+in packages/monitor/fonts/: NOTICE, OFL-HostGrotesk.txt and OFL-MartianMono.txt.
