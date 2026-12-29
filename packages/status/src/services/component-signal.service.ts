@@ -20,7 +20,8 @@ const openStates = [IncidentState.draft, ...claimingStates];
 
 /** The components of page `?1` that a check watches, or that have a signal from when one did. */
 const signalRowsSql = `SELECT component.id AS componentId, component.confirmMs, component.clearMs, signal.state,
-    signal.failingSince, signal.passingSince, incident.id IS NOT NULL AS isIncidentOpen
+    signal.failingSince, signal.passingSince, signal.dismissedSince IS NOT NULL AS isDismissed,
+    incident.id IS NOT NULL OR signal.dismissedSince IS NOT NULL AS isIncidentOpen
   FROM component
   LEFT JOIN signal ON signal.componentId = component.id
   LEFT JOIN incident ON incident.id = signal.incidentId
@@ -67,7 +68,11 @@ export class ComponentSignalService {
     const signals = rows.map((row) => {
       const checks = componentChecks.filter(({ componentId }) => componentId === row.componentId);
       const signal = this.resolveSignal(row, checks, feeds, nowMs);
-      if (this.isChanged(row, signal)) statements.push(this.toUpsert(row.componentId, signal));
+      // What a person waved away is over with the all-clear, and when no check watches the component any more.
+      const isDismissalOver = signal.state === SignalState.passing || checks.length === 0;
+      if (this.isChanged(row, signal) || (row.isDismissed === 1 && isDismissalOver)) {
+        statements.push(this.toUpsert(row.componentId, signal, isDismissalOver));
+      }
       return signal;
     });
     if (statements.length > 0) await this.store.outsideWrites.write(statements);
@@ -106,12 +111,14 @@ export class ComponentSignalService {
   private toUpsert(
     componentId: string,
     { state, failingSince, passingSince }: ISignal,
+    isDismissalOver: boolean,
   ): IStatusStatement {
     return {
       sql: `INSERT INTO signal (componentId, state, failingSince, passingSince) VALUES (?1, ?2, ?3, ?4)
   ON CONFLICT (componentId) DO UPDATE SET
-    state = excluded.state, failingSince = excluded.failingSince, passingSince = excluded.passingSince`,
-      values: [componentId, state, failingSince, passingSince],
+    state = excluded.state, failingSince = excluded.failingSince, passingSince = excluded.passingSince,
+    dismissedSince = CASE WHEN ?5 THEN NULL ELSE dismissedSince END`,
+      values: [componentId, state, failingSince, passingSince, Number(isDismissalOver)],
     };
   }
 }

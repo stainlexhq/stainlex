@@ -97,6 +97,22 @@ be told, and presses **Publish**.
 | Someone dismisses it | Nothing more for this outage. A later one starts fresh |
 | It recovers after publishing | The incident shows "all checks pass since 03:40" to the team, with a one-click "resolved" text. A person decides |
 
+**As built (task 1764, 2026-12-29).**
+
+- **"Within 10 minutes" is counted between the first failures,** not between the moments they were confirmed. A minute that
+  the server missed then changes nothing.
+- **Downtime covers a component from its start to its end,** or to its planned end when nobody has ended it. So downtime that
+  goes on because checks fail (§8.2) still gets its draft, five minutes after the planned end. A window that has begun counts
+  even when nobody pressed "Start now".
+- **A draft says how bad it was at its worst,** and says of a component that has recovered that it works. It is withdrawn when
+  none is left. The end is then the first pass after the failure, which a past incident needs.
+- **Dismissing lasts until the checks are clear,** also over a silence of the monitor. Publishing after all, or opening the
+  incident again, takes it back. Resolving counts as dismissing only while a check fails in that minute.
+- **A new draft never begins before the incident ended that came before it.**
+- **The monitor leaves a draft alone that a person has changed,** and so does not withdraw it.
+- **The suggestion to resolve** goes only to incidents of components whose checks failed while the incident was open. That
+  other checks pass says nothing about a problem they never saw.
+
 ### 6.6 Automatic, per component
 
 One switch: "Publish without asking". A second one, off by default: "and email subscribers". Telling 10,000 people on a

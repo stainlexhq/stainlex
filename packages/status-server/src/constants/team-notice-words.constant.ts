@@ -6,7 +6,7 @@ const steps: Record<DowntimeStep, string> = {
   [DowntimeStep.end]: 'End',
 };
 
-/** What the team is told as time goes by (F50, design part 2 §7 and §8.2). */
+/** What the team is told of incidents and downtime (F50, design part 2 §6.5, §7 and §8.2). */
 export const teamNoticeWords = {
   steps,
   waiting: {
@@ -36,6 +36,27 @@ export const teamNoticeWords = {
     neverStartedTitle: (name: string): string => `Ended, not confirmed: ${name}`,
     neverStarted: (end: string): string =>
       `Nobody started it, and its planned time was over at ${end}. The page says "Completed", and that the planned time is over.`,
+  },
+  draft: {
+    title: (name: string): string => `A draft waits for you: ${name}`,
+    repeatedTitle: (name: string): string => `A draft still waits for you: ${name}`,
+    check: (component: string, check: string, time: string): string =>
+      `${component}: the check ${check} has failed since ${time}.`,
+    checks: (component: string, checks: string, time: string): string =>
+      `${component}: the checks ${checks} have failed since ${time}.`,
+    noCheck: (component: string, time: string): string => `${component}: failing since ${time}.`,
+    choice: 'Nothing is public yet. Open the draft to publish or dismiss it.',
+  },
+  withdrawn: {
+    title: (name: string): string => `Recovered before it was published: ${name}`,
+    text: (start: string, end: string): string => `It failed from ${start} to ${end}.`,
+    choice:
+      'The draft is withdrawn, and nothing was public. Open it to publish it as a past incident, or leave it.',
+  },
+  passing: {
+    title: (name: string): string => `All checks pass: ${name}`,
+    since: (time: string): string => `They have passed since ${time}.`,
+    choice: 'Readers still see the incident. Resolve it when it is over.',
   },
   open: {
     title: (length: string, name: string): string => `Open for ${length}: ${name}`,

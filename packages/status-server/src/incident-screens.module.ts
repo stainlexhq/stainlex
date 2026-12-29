@@ -15,6 +15,7 @@ import { IncidentLogService } from './services/incident-log.service.js';
 import { IncidentNewScreenService } from './services/incident-new-screen.service.js';
 import { IncidentPageService } from './services/incident-page.service.js';
 import { IncidentPanelService } from './services/incident-panel.service.js';
+import { IncidentRecoveryService } from './services/incident-recovery.service.js';
 import { IncidentReportFormService } from './services/incident-report-form.service.js';
 import { IncidentScreenService } from './services/incident-screen.service.js';
 import { IncidentSetbackService } from './services/incident-setback.service.js';
@@ -36,7 +37,10 @@ function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
   return {
     ...{ content, changeForms, fields, times, reports, panels },
     pages: new IncidentPageService(pages, content, clock),
-    contents: new IncidentContentService(panels, reports, log, deletions),
+    contents: new IncidentContentService({
+      ...{ panels, reports, log, deletions, checks: content.incidentChecks },
+      recoveries: new IncidentRecoveryService(fields),
+    }),
     setbacks: new IncidentSetbackService(members, setbacks),
   };
 }
