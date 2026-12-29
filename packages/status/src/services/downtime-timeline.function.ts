@@ -16,6 +16,8 @@ interface ITurningPoints {
   end: IIncidentUpdate | null;
   begunAt: number | null;
   endedAt: number | null;
+  /** Whether the end changes what the components show. */
+  isReleasing: boolean;
 }
 
 /**
@@ -58,7 +60,7 @@ export function resolveDowntimeTimeline(downtime: IDowntime): IDowntimeTimeline 
 }
 
 /** Finds the updates that began and ended a downtime, and when that was. */
-function findTurningPoints({ updates, scheduledFor }: IDowntime): ITurningPoints {
+function findTurningPoints({ updates, scheduledFor, steps }: IDowntime): ITurningPoints {
   const start = updates.find(({ state }) => claimingStates.includes(state)) ?? null;
   const end = updates.find(({ state }) => finalDowntimeStates.includes(state)) ?? null;
   return {
@@ -66,6 +68,7 @@ function findTurningPoints({ updates, scheduledFor }: IDowntime): ITurningPoints
     end,
     begunAt: findBegunTime(updates[0], start, scheduledFor),
     endedAt: end?.displayAt ?? null,
+    isReleasing: steps.release.isOn || end?.state === IncidentState.cancelled,
   };
 }
 
@@ -85,7 +88,7 @@ function findBegunTime(
 /** @returns what an update changed for the components: only the one that begins a downtime and the one that ends it do. */
 function listComponentChanges(
   update: IIncidentUpdate,
-  { start, end, begunAt }: ITurningPoints,
+  { start, end, begunAt, isReleasing }: ITurningPoints,
   claimedIds: readonly string[],
 ): IIncidentUpdateComponent[] {
   const toChanges = (
@@ -94,13 +97,14 @@ function listComponentChanges(
   ): IIncidentUpdateComponent[] =>
     claimedIds.map((id) => ({ id, oldStatus, newStatus, isSaid: false }));
   if (update === start) return toChanges(operational, underMaintenance);
-  if (update === end && begunAt !== null) return toChanges(underMaintenance, operational);
+  if (update === end && begunAt !== null && isReleasing)
+    return toChanges(underMaintenance, operational);
   return [];
 }
 
 /** @returns the steps with when each was done. */
 function resolveDoneSteps(
-  { start, claim, end }: IDowntimeSteps,
+  { start, claim, end, release }: IDowntimeSteps,
   begunAt: number | null,
   completedAt: number | null,
 ): IDowntimeSteps {
@@ -108,6 +112,7 @@ function resolveDoneSteps(
     start: { ...start, doneAt: begunAt },
     claim: { ...claim, doneAt: claim.isOn ? begunAt : null },
     end: { ...end, doneAt: completedAt },
+    release: { ...release, doneAt: release.isOn ? completedAt : null },
   };
 }
 

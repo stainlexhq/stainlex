@@ -55,6 +55,67 @@ function defineReleaseTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The tests of components that a person sets back. */
+function defineKeepTests(databases: IStatusStoreDatabases): void {
+  it('leaves its components under maintenance by hand when they are not to be released', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { downtimes, components } = firstContent;
+    const componentIds = await createComponents(firstContent, 'API', 'Mail');
+    const [, mail = ''] = componentIds;
+    const ownStatus = ComponentStatus.degradedPerformance;
+    await components.change(describeRequest('h'), mail, { ownStatus });
+    const id = await planDowntime(firstContent, { componentIds, isReleasingComponents: false });
+    await downtimes.update(describeRequest('s'), id, goTo('in_progress'));
+    firstClock.nowMs = hour(3);
+    await downtimes.update(describeRequest('e'), id, goTo('completed'));
+
+    // What a person had said of a component is worse, and stays.
+    const kept = ['under_maintenance', 'degraded_performance'];
+    expect(await readShown(firstContent, componentIds)).toEqual(kept);
+    const { steps, updates } = await requireDowntimeRead(firstContent, id);
+    expect([steps.release, updates.at(-1)?.components]).toEqual([
+      { dueAt: hour(3), isOn: false, doneAt: null },
+      [],
+    ]);
+  });
+
+  it('does not put a component back under maintenance when the end is corrected', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { downtimes, components } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const parts = { componentIds: [api], isReleasingComponents: false };
+    const id = await planDowntime(firstContent, parts);
+    await downtimes.update(describeRequest('s'), id, goTo('in_progress'));
+    const updateId = 'theendtheend';
+    await downtimes.update(describeRequest('e'), id, goTo('completed', { updateId }));
+    expect((await readComponent(firstContent, api)).ownStatus).toBe('under_maintenance');
+    const ownStatus = ComponentStatus.operational;
+    await components.change(describeRequest('b'), api, { ownStatus });
+
+    const edit = { message: 'All done.' };
+    await downtimes.editUpdate(describeRequest('c'), id, updateId, edit);
+    expect((await readComponent(firstContent, api)).shownStatus).toBe('operational');
+  });
+
+  it('keeps nothing under maintenance that never was, or whose downtime was cancelled', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { downtimes } = firstContent;
+    const componentIds = await createComponents(firstContent, 'API');
+    const parts = { componentIds, isReleasingComponents: false };
+    const silent = { ...parts, name: 'silent', isClaimingComponents: false };
+    const unclaimed = await planDowntime(firstContent, silent);
+    await downtimes.update(describeRequest('s1'), unclaimed, goTo('in_progress'));
+    await downtimes.update(describeRequest('e1'), unclaimed, goTo('completed'));
+    const cancelled = await planDowntime(firstContent, { ...parts, name: 'cancelled' });
+    await downtimes.update(describeRequest('s2'), cancelled, goTo('in_progress'));
+    await downtimes.update(describeRequest('e2'), cancelled, goTo('cancelled'));
+    const over = { ...parts, name: 'over', state: 'completed' as IncidentState };
+    await downtimes.open(requestAs('import', 'i'), describeDowntime(over));
+
+    expect(await readShown(firstContent, componentIds)).toEqual(['operational']);
+  });
+}
+
 /** The tests of what stays on record. */
 function defineRecordTests(databases: IStatusStoreDatabases): void {
   it('records what its components showed, and when', async () => {
@@ -165,6 +226,7 @@ function definePastTests(databases: IStatusStoreDatabases): void {
  */
 export function defineDowntimeClaimTests(databases: IStatusStoreDatabases): void {
   defineReleaseTests(databases);
+  defineKeepTests(databases);
   defineRecordTests(databases);
   defineNoClaimTests(databases);
   definePastTests(databases);

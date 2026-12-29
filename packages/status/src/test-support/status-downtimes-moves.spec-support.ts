@@ -175,6 +175,26 @@ function defineLateTests(databases: IStatusStoreDatabases): void {
       ['timeOutOfOrder', end('completed', hour(-1))],
     ]);
   });
+
+  it('gives a late step of the clock the time of the last update, and nobody else', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { downtimes } = firstContent;
+    const id = await bringTo(firstContent, 'scheduled', 'd');
+    firstClock.nowMs = hour(3);
+    await downtimes.update(describeRequest('m'), id, { message: 'We begin late.' });
+    firstClock.nowMs = hour(4);
+    const start = goTo('in_progress', { displayAt: hour(2) });
+    await expectRefused([
+      ['moveNotAllowed', downtimes.update(requestAs('emergency', 'x'), id, start)],
+    ]);
+
+    await downtimes.update(requestAs('clock', 's'), id, start);
+
+    const { state, startedAt, updates } = await requireDowntimeRead(firstContent, id);
+    expect([state, startedAt, updates.at(-1)?.state]).toEqual([
+      ...['in_progress', hour(3), 'in_progress'],
+    ]);
+  });
 }
 
 /**

@@ -34,7 +34,7 @@ export function createStatusContentServices(
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, statuses, random),
-    downtimes: new DowntimeService(store, records, random),
+    downtimes: new DowntimeService(store, records, statuses, random),
     downtimeOverlaps: new DowntimeOverlapService(store),
   };
 }

@@ -13,13 +13,15 @@ import { originOfMaker } from './incident-opening.function.js';
 /** @returns all the fields of a new downtime: what its maker left out is on, as in design part 2 §8.2. */
 export function resolveOpeningFields(opening: IDowntimeOpening): IDowntimeFields {
   const { name, scheduledFor, scheduledUntil, componentIds } = opening;
-  const { isStartAutomatic, isClaimingComponents, isEndAutomatic } = opening;
+  const { isStartAutomatic, isClaimingComponents, isEndAutomatic, isReleasingComponents } = opening;
   const usual: IDowntimeFields = {
     ...{ name, scheduledFor, scheduledUntil, componentIds: [] },
-    ...{ isStartAutomatic: true, isClaimingComponents: true, isEndAutomatic: true },
+    ...{ isStartAutomatic: true, isClaimingComponents: true },
+    ...{ isEndAutomatic: true, isReleasingComponents: true },
   };
   return mergeFields(usual, {
-    ...{ componentIds, isStartAutomatic, isClaimingComponents, isEndAutomatic },
+    ...{ componentIds, isStartAutomatic, isClaimingComponents },
+    ...{ isEndAutomatic, isReleasingComponents },
   });
 }
 

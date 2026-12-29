@@ -12,4 +12,9 @@ export interface IDowntimeFields extends IDowntimeWindow {
   isClaimingComponents: boolean;
   /** Whether it ends by itself at its planned end. */
   isEndAutomatic: boolean;
+  /**
+   * Whether its components are released when it is completed. If not, their own status is set to "under maintenance" by hand,
+   * as in Statuspage, until a person sets it back.
+   */
+  isReleasingComponents: boolean;
 }
