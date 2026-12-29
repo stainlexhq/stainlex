@@ -20,20 +20,20 @@ import { missedRunGapFactor } from '../constants/monitor-defaults.constant.js';
  */
 export class CheckTransitionService {
   /**
-   * Finds each check that recovered or missed runs.
+   * Finds each check that started failing, recovered or missed runs: the one place that decides either change.
    *
    * @param input - the previous state, this run's results, its time, the runner's interval and each check's interval.
-   * @returns one transition per such check, sorted by name; a check with no state entry has none. A result's
-   *   `overlapSkipped` fires are not counted again as missed runs.
+   * @returns one transition per such check, sorted by name; a check with no state entry has one only when it fails. A
+   *   result's `overlapSkipped` fires are not counted again as missed runs.
    */
   computeTransitions(input: ITransitionInput): ICheckTransition[] {
     const previousByName = this.indexByName(input.previous.checks);
     return input.results
-      .flatMap((result) => {
-        const previous = previousByName.get(result.name);
-        return previous === undefined ? [] : [this.transitionOf(result, previous, input)];
-      })
-      .filter((transition) => transition.isRecovered || transition.missedRuns > 0)
+      .map((result) => this.transitionOf(result, previousByName.get(result.name), input))
+      .filter(
+        ({ isNewlyFailing, isRecovered, missedRuns }) =>
+          isNewlyFailing || isRecovered || missedRuns > 0,
+      )
       .sort((left, right) => this.compareNames(left.checkName, right.checkName));
   }
 
@@ -175,29 +175,48 @@ export class CheckTransitionService {
 
   private transitionOf(
     result: IMonitorCheckResult,
-    previous: IMonitorCheckState,
+    previous: IMonitorCheckState | undefined,
     input: ITransitionInput,
   ): ICheckTransition {
-    const lastRunAt = new Date(previous.lastRunAt);
-    const gapMs = input.now.getTime() - lastRunAt.getTime();
+    const lastRunAt = previous === undefined ? null : new Date(previous.lastRunAt);
+    const gapMs = lastRunAt === null ? null : input.now.getTime() - lastRunAt.getTime();
     const interval = input.intervals.find((candidate) => candidate.checkName === result.name);
     const intervalMs =
       interval === undefined ? null : Math.max(interval.intervalMs, input.runnerIntervalMs ?? 0);
-    const isRecovered =
-      result.status === MonitorCheckStatus.passed && previous.consecutiveFailures > 0;
     return {
       checkName: result.name,
-      isRecovered,
-      failedRuns: isRecovered ? previous.consecutiveFailures : 0,
-      failingSince:
-        isRecovered && previous.failingSince !== null ? new Date(previous.failingSince) : null,
+      ...this.compareFailures(result, previous, input.now),
       missedRuns:
-        intervalMs === null
+        gapMs === null || intervalMs === null
           ? 0
           : Math.max(0, this.countMissedRuns(gapMs, intervalMs) - result.overlapSkipped),
       lastRunAt,
       gapMs,
       intervalMs,
+    };
+  }
+
+  /** Whether an outage starts or ends with this result, and when it began. */
+  private compareFailures(
+    result: IMonitorCheckResult,
+    previous: IMonitorCheckState | undefined,
+    now: Date,
+  ): Pick<ICheckTransition, 'isRecovered' | 'isNewlyFailing' | 'failedRuns' | 'failingSince'> {
+    const isPassing = result.status === MonitorCheckStatus.passed;
+    const previousFailures = previous?.consecutiveFailures ?? 0;
+    const isUnchanged = isPassing === (previousFailures === 0);
+    if (isUnchanged) {
+      return { isRecovered: false, isNewlyFailing: false, failedRuns: 0, failingSince: null };
+    }
+    if (!isPassing) {
+      return { isRecovered: false, isNewlyFailing: true, failedRuns: 0, failingSince: now };
+    }
+    const since = previous?.failingSince ?? null;
+    return {
+      isRecovered: true,
+      isNewlyFailing: false,
+      failedRuns: previousFailures,
+      failingSince: since === null ? null : new Date(since),
     };
   }
 

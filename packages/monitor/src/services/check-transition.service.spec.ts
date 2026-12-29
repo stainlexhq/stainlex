@@ -97,6 +97,49 @@ describe('CheckTransitionService (F48, task 937)', () => {
     expect(transition?.failingSince?.toISOString()).toBe('2026-12-10T08:50:00.000Z');
   });
 
+  it('gives one failed transition with failingSince on the first failure', () => {
+    const failed = input([entry('b')], minuteMs, {
+      results: [result('a', MonitorCheckStatus.skipped), result('b', MonitorCheckStatus.failed)],
+    });
+    const quiet = { isRecovered: false, isNewlyFailing: true, failedRuns: 0, missedRuns: 0 };
+    expect(service.computeTransitions(failed)).toEqual([
+      // `a` has no state entry: its first run ever failed.
+      {
+        ...quiet,
+        checkName: 'a',
+        failingSince: failed.now,
+        lastRunAt: null,
+        gapMs: null,
+        intervalMs: null,
+      },
+      {
+        ...quiet,
+        checkName: 'b',
+        failingSince: failed.now,
+        lastRunAt: new Date(lastRunAt),
+        gapMs: minuteMs,
+        intervalMs: 5 * minuteMs,
+      },
+    ]);
+    const next = service.toNextState(failed.previous, failed.results, failed.now);
+    expect(next.checks.map(({ failingSince }) => failingSince)).toEqual([
+      failed.now.toISOString(),
+      failed.now.toISOString(),
+    ]);
+  });
+
+  it('gives none on the second failure', () => {
+    const failing = entry('a', {
+      lastStatus: MonitorCheckStatus.failed,
+      consecutiveFailures: 1,
+      failingSince: lastRunAt,
+    });
+    const results = [result('a', MonitorCheckStatus.failed)];
+    expect(service.computeTransitions(input([failing], minuteMs, { results }))).toEqual([]);
+    const [missed] = service.computeTransitions(input([failing], 21 * minuteMs, { results }));
+    expect(missed).toMatchObject({ isNewlyFailing: false, failingSince: null, missedRuns: 3 });
+  });
+
   it('counts failures and keeps failingSince while a check keeps failing', () => {
     const failing = entry('a', {
       lastStatus: MonitorCheckStatus.failed,

@@ -144,6 +144,7 @@ function transitionOf(overrides: Partial<ICheckTransition>): ICheckTransition {
   return {
     checkName: 'alpha',
     isRecovered: false,
+    isNewlyFailing: false,
     failedRuns: 0,
     failingSince: null,
     missedRuns: 0,

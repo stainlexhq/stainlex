@@ -90,17 +90,16 @@ export class WebhookEventBodyService {
   }
 
   /**
-   * When the current run of failures began: this run's start for the change to failing (the state records the same
-   * instant), the transition's for a recovery, none otherwise.
+   * When the outage began: the transition's, for a check that started failing or recovered. A `check.missedRuns` event
+   * reports the runs before this one, so it has none when the check only started failing now.
    */
   private resolveFailingSince(
     event: IAlertEvent,
     transition: ICheckTransition | undefined,
   ): string | null {
-    if (event.kind === AlertEventKind.failed) {
-      return event.scope.report.startedAt;
-    }
-    return transition?.failingSince?.toISOString() ?? null;
+    const isBeforeOutage =
+      event.kind === AlertEventKind.missedRuns && transition?.isNewlyFailing === true;
+    return isBeforeOutage ? null : (transition?.failingSince?.toISOString() ?? null);
   }
 
   /** The first failure of a step in one line: why it failed, else its first failed assertion. */

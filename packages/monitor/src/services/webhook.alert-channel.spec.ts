@@ -10,7 +10,7 @@ import { WebhookEventType } from '../enums/webhook-event-type.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
-import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
+import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IWebhookEventBody } from '../interfaces/i-webhook-event-body.js';
 import {
@@ -104,6 +104,19 @@ function buildCheck(name: string, status: MonitorCheckStatus): IMonitorCheckResu
   };
 }
 
+/** The transition of check `a` on its first failing run. */
+const firstFailure: ICheckTransition = {
+  checkName: 'a',
+  isRecovered: false,
+  isNewlyFailing: true,
+  failedRuns: 0,
+  failingSince: new Date('2026-12-19T09:59:00.000Z'),
+  missedRuns: 0,
+  lastRunAt: null,
+  gapMs: null,
+  intervalMs: null,
+};
+
 /** A scope over checks `a` (failed), `b` (recovered), `c` (missed runs) and `d` (passed, every-run). */
 function buildScope(
   environment: Readonly<Record<string, string>>,
@@ -113,7 +126,7 @@ function buildScope(
     MonitorNotifyMode.failures,
     MonitorNotifyMode.failures,
   ],
-  previousChecks: IMonitorCheckState[] = [],
+  transitionsOfA: readonly ICheckTransition[] = [firstFailure],
 ): IAlertScope {
   const report: IMonitorRunReport = {
     schemaVersion: 1,
@@ -133,6 +146,7 @@ function buildScope(
     diagnostics: [],
   };
   const quiet = {
+    isNewlyFailing: false,
     failedRuns: 0,
     failingSince: null,
     lastRunAt: null,
@@ -142,6 +156,7 @@ function buildScope(
   return {
     report,
     transitions: [
+      ...transitionsOfA,
       {
         ...quiet,
         checkName: 'b',
@@ -152,7 +167,7 @@ function buildScope(
       },
       { ...quiet, checkName: 'c', isRecovered: false, missedRuns: 2 },
     ],
-    previous: { schemaVersion: 1, checks: previousChecks },
+    previous: { schemaVersion: 1, checks: [] },
     checkNames: ['a', 'b', 'c', 'd'],
     notifyModes: modes,
     links: {
@@ -204,17 +219,7 @@ describe('WebhookAlertChannel (F48, M17 task 1222)', () => {
 
   it('sends check.failed on the change to failing only, not on a repeat failing run', () => {
     const channel = buildChannel();
-    const failingBefore = [
-      {
-        name: 'a',
-        lastRunAt: '2026-12-19T08:59:00.000Z',
-        lastStatus: MonitorCheckStatus.failed,
-        consecutiveFailures: 2,
-        failingSince: '2026-12-19T07:59:00.000Z',
-        scheduleIntervalMs: null,
-      },
-    ];
-    const repeat = channel.planEvents(buildScope({}, undefined, failingBefore));
+    const repeat = channel.planEvents(buildScope({}, undefined, []));
     expect(repeat.map(({ kind }) => kind)).toEqual([
       AlertEventKind.recovered,
       AlertEventKind.missedRuns,

@@ -1,0 +1,1898 @@
+[
+  {
+    "at": "2026-12-29T10:00:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "36c51646fafcb0660c115c3b91154549904df06d1d59d48c87a30437b61fa252",
+          "webhook-timestamp": "1798538400",
+          "webhook-signature": "v1,5AOzzJR106lFix67levfsyscTYCgGN4kO8B42Ncw5ew="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"36c51646fafcb0660c115c3b91154549904df06d1d59d48c87a30437b61fa252\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/flapping\",\"attempts\":1,\"failingSince\":\"2026-12-29T10:00:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "36c51646fafcb0660c115c3b91154549904df06d1d59d48c87a30437b61fa252",
+          "webhook-timestamp": "1798538430",
+          "webhook-signature": "v1,dbnXbxdmS0VloJt/qtOTz6fy/mnGrmOUM8arzAu/FSE="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"36c51646fafcb0660c115c3b91154549904df06d1d59d48c87a30437b61fa252\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/flapping\",\"attempts\":1,\"failingSince\":\"2026-12-29T10:00:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "dbeeaea44f122e111d72d2d1165ab83414a221082abffe935966fc5c11c11411",
+          "webhook-timestamp": "1798538430",
+          "webhook-signature": "v1,wEUexTTA4vIdoN63IafeULwdHMdNr4UXMXD+9+U6yFY="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"dbeeaea44f122e111d72d2d1165ab83414a221082abffe935966fc5c11c11411\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"unset\",\"status\":\"skipped\",\"failureSummary\":null,\"step\":null,\"attempts\":0,\"failingSince\":\"2026-12-29T10:00:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557",
+          "webhook-timestamp": "1798538430",
+          "webhook-signature": "v1,1nmin4Fq0Rf9Ds9/nNnfU5/WGEKmC2J3/zWZ4B4jFDg="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557",
+          "webhook-timestamp": "1798538460",
+          "webhook-signature": "v1,EE5kSktx6RxII1zdcpiC51SdI+serGOhFKMVBIxDla8="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557",
+          "webhook-timestamp": "1798538490",
+          "webhook-signature": "v1,/xseP68FuiGFSkQGxjgg6x89yHA3DBpxKP4WDGb4KPw="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"b99e32d6eea4e5222e730be793655032df82494c3b60bc2a00b156a70a58b557\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"data\":{\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/unset\",\"payload\":{\"summary\":\"unset skipped\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:00:00.000Z\",\"component\":\"unset\",\"custom_details\":{\"stepLabel\":null,\"failure\":null,\"runId\":\"01MB0KW480GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 2,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "failed",
+        "attempts": 3,
+        "httpStatus": 503,
+        "reason": "The webhook answered HTTP 503",
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "flapping"
+        ],
+        "status": "failed",
+        "attempts": 3,
+        "httpStatus": 500,
+        "reason": "PagerDuty answered HTTP 500",
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "unset"
+        ],
+        "status": "failed",
+        "attempts": 1,
+        "httpStatus": 500,
+        "reason": "PagerDuty answered HTTP 500",
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 2,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:00:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:00:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:00:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": null
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:00:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:00:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T10:05:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "a50b21d085c50d154ae50c38b3e229da4c0b5f5705dd8143dde10e546f2a5988",
+          "webhook-timestamp": "1798538700",
+          "webhook-signature": "v1,EyNGW77AaxeImaSlO3BdqZ2+3xiwxsJiT4kXCO8mLYs="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"a50b21d085c50d154ae50c38b3e229da4c0b5f5705dd8143dde10e546f2a5988\",\"timestamp\":\"2026-12-29T10:05:00.000Z\",\"data\":{\"runId\":\"01MB0M5970GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"late\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/late\",\"attempts\":1,\"failingSince\":\"2026-12-29T10:05:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "b38e57f4903531af3dc85e5b1b956d983e2141164f6da6f7c621cb5e2b2281c8",
+          "webhook-timestamp": "1798538700",
+          "webhook-signature": "v1,/Q2gyKWd43dNjy+cBQDC5jfwXDzhRrVtmBkKw6n5Xbo="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"b38e57f4903531af3dc85e5b1b956d983e2141164f6da6f7c621cb5e2b2281c8\",\"timestamp\":\"2026-12-29T10:05:00.000Z\",\"data\":{\"runId\":\"01MB0M5970GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:05:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0M5970GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/late\",\"payload\":{\"summary\":\"late failed at step GET http://svc.monitor.invalid/late\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:05:00.000Z\",\"component\":\"late\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/late\",\"failure\":null,\"runId\":\"01MB0M5970GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/unset\",\"payload\":{\"summary\":\"unset skipped\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:05:00.000Z\",\"component\":\"unset\",\"custom_details\":{\"stepLabel\":null,\"failure\":null,\"runId\":\"01MB0M5970GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      },
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "late"
+        ],
+        "status": "failed",
+        "attempts": 1,
+        "httpStatus": 400,
+        "reason": "The webhook answered HTTP 400",
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 2,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "late"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "failed",
+        "attempts": 1,
+        "httpStatus": 500,
+        "reason": "Slack answered HTTP 500",
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:05:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:05:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:05:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T10:05:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:05:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:05:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T10:10:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "cf8445bed2a95a257fdc09ba70ccfac1e6ee80f793f396882499072b3c9d6797",
+          "webhook-timestamp": "1798539000",
+          "webhook-signature": "v1,Mf2T6ldgbxltAlOsRI/ldVorIIu0AnSYEutwju4xKXQ="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"cf8445bed2a95a257fdc09ba70ccfac1e6ee80f793f396882499072b3c9d6797\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"data\":{\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"chatty\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/chatty\",\"attempts\":1,\"failingSince\":\"2026-12-29T10:10:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "d313c819fb00c450599fd799a88501fada98e452bc6339c39985821cff248585",
+          "webhook-timestamp": "1798539000",
+          "webhook-signature": "v1,USB3GDrt2Nc9fLraFkBOmo8Ga3q2um9KGIYLajSHIFk="
+        },
+        "body": "{\"type\":\"check.recovered\",\"id\":\"d313c819fb00c450599fd799a88501fada98e452bc6339c39985821cff248585\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"data\":{\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:00:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "f3e2012e5db3f2d63cbbb8e3d12f3aa4f501aba4236d6d826123e3103ad62abd",
+          "webhook-timestamp": "1798539000",
+          "webhook-signature": "v1,UsbVYbvTlYgNF5rwhqEjFh8pUKzvT3kMNinguLW3kDQ="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"f3e2012e5db3f2d63cbbb8e3d12f3aa4f501aba4236d6d826123e3103ad62abd\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"data\":{\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/chatty\",\"payload\":{\"summary\":\"chatty failed at step GET http://svc.monitor.invalid/chatty\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"component\":\"chatty\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/chatty\",\"failure\":null,\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/chatty\",\"payload\":{\"summary\":\"chatty failed at step GET http://svc.monitor.invalid/chatty\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"component\":\"chatty\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/chatty\",\"failure\":null,\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/chatty\",\"payload\":{\"summary\":\"chatty failed at step GET http://svc.monitor.invalid/chatty\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:10:00.000Z\",\"component\":\"chatty\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/chatty\",\"failure\":null,\"runId\":\"01MB0MEE60GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"resolve\",\"dedup_key\":\"stx/flapping\"}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: chatty\",\"text\":\"*chatty* failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: flapping\",\"fields\":[{\"title\":\"Status\",\"value\":\"Recovered (after 2 failed runs)\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: chatty\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nchatty failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: flapping\nStatus: Recovered (after 2 failed runs)\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "recovered",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "chatty"
+        ],
+        "status": "failed",
+        "attempts": 3,
+        "httpStatus": 500,
+        "reason": "PagerDuty answered HTTP 500",
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "resolve",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:10:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T10:10:00.000Z",
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:10:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:10:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T10:05:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:10:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:10:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 3,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T10:15:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "37d27da7e43aa4c8b74a3675de752cf2c50863b17e6df4cff5e5a7fe535db6d2",
+          "webhook-timestamp": "1798539300",
+          "webhook-signature": "v1,o5FmTr0UI6IhCGBOzvCbCPIvniAezryg0OZ4oASEvkc="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"37d27da7e43aa4c8b74a3675de752cf2c50863b17e6df4cff5e5a7fe535db6d2\",\"timestamp\":\"2026-12-29T10:15:00.000Z\",\"data\":{\"runId\":\"01MB0MQK50GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/chatty\",\"payload\":{\"summary\":\"chatty failed at step GET http://svc.monitor.invalid/chatty\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:15:00.000Z\",\"component\":\"chatty\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/chatty\",\"failure\":null,\"runId\":\"01MB0MQK50GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: chatty\",\"text\":\"*chatty* failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: chatty\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nchatty failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "chatty"
+        ],
+        "status": "failed",
+        "attempts": 1,
+        "httpStatus": 400,
+        "reason": "PagerDuty answered HTTP 400",
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:15:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T10:10:00.000Z",
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:15:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:15:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 3,
+          "failingSince": "2026-12-29T10:05:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:15:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:15:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 4,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T10:41:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "2fba5341fee2b976a84df18b0daccac9a923d099e372bdc2b0d9382edca9a4a9",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,qymf+5rMmbQ6j6+0GPE1BqHyyjLjNL0vG4NMxc/YWMw="
+        },
+        "body": "{\"type\":\"check.recovered\",\"id\":\"2fba5341fee2b976a84df18b0daccac9a923d099e372bdc2b0d9382edca9a4a9\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"chatty\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:10:00.000Z\",\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "56d4aac2244bbc3473ca89b5af44f37e0a7c909e48b6457ff69ebd035cb2b449",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,n7LkBkj8sf4L+R+4fe7bycMbU9JOGVIfQj4boG/fuL4="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"56d4aac2244bbc3473ca89b5af44f37e0a7c909e48b6457ff69ebd035cb2b449\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"chatty\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:10:00.000Z\",\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "4fa90f2be297b2820e56fd7b79348913c87d9c06a0b1511a106575d43a286eca",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,dzKkhOCrw0rkS7kMrhnXeknldeaS0/EmcFqitFerjwI="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"4fa90f2be297b2820e56fd7b79348913c87d9c06a0b1511a106575d43a286eca\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/flapping\",\"attempts\":1,\"failingSince\":\"2026-12-29T10:41:00.000Z\",\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "094e3ceefcf564791c894484c5279ca8c845764a19ff699621e7f1a6457d13f7",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,eAGMqMR/jC+8eyYMk9MU7LSv0eIO15L3M+egAuWSU0E="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"094e3ceefcf564791c894484c5279ca8c845764a19ff699621e7f1a6457d13f7\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/flapping\",\"attempts\":1,\"failingSince\":null,\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "e3c8984020d4b1b8f224caf318ac01c8d92ef51da1ab6626dbbd229c95d013f0",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,qUpRu9w8F7NlmNS14sP0K5MmT/To+3lxJIT/IQJA6pA="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"e3c8984020d4b1b8f224caf318ac01c8d92ef51da1ab6626dbbd229c95d013f0\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"steady\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":null,\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "555bdb42abd95bc9aa6db2becd4ddcc95816247867566910a55fc4d365394c55",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,BuBV2au87qyewVE29AbWb44ofcXQy61p3+8Sxlsl41Y="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"555bdb42abd95bc9aa6db2becd4ddcc95816247867566910a55fc4d365394c55\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"unset\",\"status\":\"skipped\",\"failureSummary\":null,\"step\":null,\"attempts\":0,\"failingSince\":null,\"missedRuns\":4},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "5f89297d590f0fc50c1377e8b701793a205e37adeea0786a65f5b74512085346",
+          "webhook-timestamp": "1798540860",
+          "webhook-signature": "v1,UVJOTxYCxFjRt0CXPUMae6ayonkNqIidw8w8Vi8QqVM="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"5f89297d590f0fc50c1377e8b701793a205e37adeea0786a65f5b74512085346\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"data\":{\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T10:41:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0P76K0GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\\n⚠️ Missed runs: *flapping* last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\\n⚠️ Missed runs: *unset* last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\\n⚠️ Missed runs: *chatty* last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\\n⚠️ Missed runs: *steady* last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Recovered (after 2 failed runs)\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]},{\"color\":\"#2EB67D\",\"title\":\"nightly: steady\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n⚠️ Missed runs: flapping last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\n⚠️ Missed runs: unset last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\n⚠️ Missed runs: chatty last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\n⚠️ Missed runs: steady last ran 2026-12-29 10:15 UTC, 26 min ago; about 4 runs missed (every 5m)\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Recovered (after 2 failed runs)\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\n\nnightly: steady\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "recovered",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "steady"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:41:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:41:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T10:41:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:41:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 4,
+          "failingSince": "2026-12-29T10:05:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:41:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:41:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 5,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T10:46:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "881b1b44fe46445197f1a4a29319d6a5e3e3d1baf9a71db5ecdea593ef4d217c",
+          "webhook-timestamp": "1798541160",
+          "webhook-signature": "v1,YO4p1f7hWutQqYL8o/aR2xKDhaEuovgziBLOwsH21FU="
+        },
+        "body": "{\"type\":\"check.recovered\",\"id\":\"881b1b44fe46445197f1a4a29319d6a5e3e3d1baf9a71db5ecdea593ef4d217c\",\"timestamp\":\"2026-12-29T10:46:00.000Z\",\"data\":{\"runId\":\"01MB0PGBJ0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"late\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:05:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "fded321c5db8bc729f41c514767684239b3ce40454225aec8f412646b2044da3",
+          "webhook-timestamp": "1798541160",
+          "webhook-signature": "v1,/mVs/RPVW1XYdyx3Y53cl23+SoShFoY6EAQjrSMw5gA="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"fded321c5db8bc729f41c514767684239b3ce40454225aec8f412646b2044da3\",\"timestamp\":\"2026-12-29T10:46:00.000Z\",\"data\":{\"runId\":\"01MB0PGBJ0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"resolve\",\"dedup_key\":\"stx/late\"}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"resolve\",\"dedup_key\":\"stx/late\"}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"resolve\",\"dedup_key\":\"stx/late\"}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]},{\"color\":\"#2EB67D\",\"title\":\"nightly: late\",\"fields\":[{\"title\":\"Status\",\"value\":\"Recovered (after 4 failed runs)\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\n\nnightly: late\nStatus: Recovered (after 4 failed runs)\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "recovered",
+        "checks": [
+          "late"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "resolve",
+        "checks": [
+          "late"
+        ],
+        "status": "failed",
+        "attempts": 3,
+        "httpStatus": 500,
+        "reason": "PagerDuty answered HTTP 500",
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T10:46:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T10:46:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T10:41:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T10:46:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T10:46:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T10:46:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 6,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T11:17:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "10bfe014e63121d269430fe183f9acd605b0bd723a63ee349bd0b93949fc7885",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,YSHRzZxwudPphGW9nRqKoopTQp4TeWlWUeiviE8wxeA="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"10bfe014e63121d269430fe183f9acd605b0bd723a63ee349bd0b93949fc7885\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"chatty\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":null,\"missedRuns\":5},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "5a20b63fe936225b2726b73ab5487ccfcb7c3605671e338bf48b2cd29443cb93",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,2hHtfXarnb6YKOJGCR5DPnZPOLAYDahcjhmw7JaStss="
+        },
+        "body": "{\"type\":\"check.recovered\",\"id\":\"5a20b63fe936225b2726b73ab5487ccfcb7c3605671e338bf48b2cd29443cb93\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:41:00.000Z\",\"missedRuns\":5},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "6037c79d6abee553fb653ba68a6259c29ee9f3177f66b37d68caf4d02cbc2962",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,0wRFkpsudpjiEgVGylHPswHwXGSCulYcsyHYB5dh1zM="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"6037c79d6abee553fb653ba68a6259c29ee9f3177f66b37d68caf4d02cbc2962\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":\"2026-12-29T10:41:00.000Z\",\"missedRuns\":5},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "9d926447e1901f2743f75b22ecd3a88ac5bd2e8bf550edc469af5dddd25e933c",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,oPAbXRRHVlGv/hvwcwt81Tp9UiNhctMN6bfGCHCRwQs="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"9d926447e1901f2743f75b22ecd3a88ac5bd2e8bf550edc469af5dddd25e933c\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"late\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/late\",\"attempts\":1,\"failingSince\":\"2026-12-29T11:17:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "0acbda489a500fd68da303f3fb535fe6cbd8e5a1c66b57792a455224eace4b1a",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,tthQRCY281yRZzS+7abf9Opw6DAXy5PKWbvXi7cXKvY="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"0acbda489a500fd68da303f3fb535fe6cbd8e5a1c66b57792a455224eace4b1a\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"steady\",\"status\":\"passed\",\"failureSummary\":null,\"step\":null,\"attempts\":1,\"failingSince\":null,\"missedRuns\":5},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "eaaf22a1473c73d7b4e5e848216723ee73050a8c9a4034f75d85f269f4d58e78",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,98OsyuZ6gcLH5bseFygAtPRC7FBdKcOKZZOPJHPCIBo="
+        },
+        "body": "{\"type\":\"check.missedRuns\",\"id\":\"eaaf22a1473c73d7b4e5e848216723ee73050a8c9a4034f75d85f269f4d58e78\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"unset\",\"status\":\"skipped\",\"failureSummary\":null,\"step\":null,\"attempts\":0,\"failingSince\":null,\"missedRuns\":5},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "2971b6e0076f28f18d45b1c03569ff4091522ef922379977837a8200f35e2cfe",
+          "webhook-timestamp": "1798543020",
+          "webhook-signature": "v1,JiT+DUZMnRFyk+KSXSx9v0SAfGrfP2IO427srG5UeTw="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"2971b6e0076f28f18d45b1c03569ff4091522ef922379977837a8200f35e2cfe\",\"timestamp\":\"2026-12-29T11:17:00.000Z\",\"data\":{\"runId\":\"01MB0R93Z0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"resolve\",\"dedup_key\":\"stx/flapping\"}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\\n⚠️ Missed runs: *unset* last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\\n⚠️ Missed runs: *chatty* last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\\n⚠️ Missed runs: *flapping* last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\\n⚠️ Missed runs: *steady* last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#2EB67D\",\"title\":\"nightly: chatty\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]},{\"color\":\"#2EB67D\",\"title\":\"nightly: flapping\",\"fields\":[{\"title\":\"Status\",\"value\":\"Recovered (after 2 failed runs)\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]},{\"color\":\"#2EB67D\",\"title\":\"nightly: steady\",\"fields\":[{\"title\":\"Status\",\"value\":\"Passed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"1 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n⚠️ Missed runs: unset last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\n⚠️ Missed runs: chatty last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\n⚠️ Missed runs: flapping last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\n⚠️ Missed runs: steady last ran 2026-12-29 10:46 UTC, 31 min ago; about 5 runs missed (every 5m)\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped\n\nnightly: chatty\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\n\nnightly: flapping\nStatus: Recovered (after 2 failed runs)\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\n\nnightly: steady\nStatus: Passed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 1 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "recovered",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "late"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "steady"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "missedRuns",
+        "checks": [
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "resolve",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T11:17:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T11:17:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T11:17:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T11:17:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T11:17:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T11:17:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 7,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "at": "2026-12-29T11:22:00.000Z",
+    "location": "default",
+    "posts": [
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "be2fbe1ee5150f511272ffa63fb554e211e7446c5e956aadd13d26056093831d",
+          "webhook-timestamp": "1798543320",
+          "webhook-signature": "v1,S/UvoTXeR/BYBrVeHqoy5KDKYYm+0uO8BHOopDlTsc4="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"be2fbe1ee5150f511272ffa63fb554e211e7446c5e956aadd13d26056093831d\",\"timestamp\":\"2026-12-29T11:22:00.000Z\",\"data\":{\"runId\":\"01MB0RJ8Y0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"chatty\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/chatty\",\"attempts\":1,\"failingSince\":\"2026-12-29T11:22:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "fec27b2c09d3aea54649780b24b20c445668e97d2de63d62ea002130c11725a1",
+          "webhook-timestamp": "1798543320",
+          "webhook-signature": "v1,JrW2d0KcB+EXnE434FVpiUP/2ivshsjBaOtgIEpuprQ="
+        },
+        "body": "{\"type\":\"check.failed\",\"id\":\"fec27b2c09d3aea54649780b24b20c445668e97d2de63d62ea002130c11725a1\",\"timestamp\":\"2026-12-29T11:22:00.000Z\",\"data\":{\"runId\":\"01MB0RJ8Y0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":{\"name\":\"flapping\",\"status\":\"failed\",\"failureSummary\":\"status equals 200: expected equals 200, got 500\",\"step\":\"GET http://svc.monitor.invalid/flapping\",\"attempts\":1,\"failingSince\":\"2026-12-29T11:22:00.000Z\",\"missedRuns\":0},\"reportLocation\":null}}"
+      },
+      {
+        "path": "/audit",
+        "headers": {
+          "content-type": "application/json",
+          "webhook-id": "7066842724f36a76c97bf184fa51592963df359809761c8f07a7f53b8b2ec6bf",
+          "webhook-timestamp": "1798543320",
+          "webhook-signature": "v1,JC5FguXMHvEJ4hnp6g2QneztpPXHCvgnkCbFbYTFWQs="
+        },
+        "body": "{\"type\":\"run.completed\",\"id\":\"7066842724f36a76c97bf184fa51592963df359809761c8f07a7f53b8b2ec6bf\",\"timestamp\":\"2026-12-29T11:22:00.000Z\",\"data\":{\"runId\":\"01MB0RJ8Y0GGGGGGGGGGGGGGGG\",\"location\":\"default\",\"label\":\"nightly\",\"check\":null,\"reportLocation\":null}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/chatty\",\"payload\":{\"summary\":\"chatty failed at step GET http://svc.monitor.invalid/chatty\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T11:22:00.000Z\",\"component\":\"chatty\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/chatty\",\"failure\":null,\"runId\":\"01MB0RJ8Y0GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/v2/enqueue",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"routing_key\":\"spec-routing-key\",\"event_action\":\"trigger\",\"dedup_key\":\"stx/flapping\",\"payload\":{\"summary\":\"flapping failed at step GET http://svc.monitor.invalid/flapping\",\"source\":\"default · nightly\",\"severity\":\"error\",\"timestamp\":\"2026-12-29T11:22:00.000Z\",\"component\":\"flapping\",\"custom_details\":{\"stepLabel\":\"GET http://svc.monitor.invalid/flapping\",\"failure\":null,\"runId\":\"01MB0RJ8Y0GGGGGGGGGGGGGGGG\",\"location\":\"default\"}}}"
+      },
+      {
+        "path": "/hooks/team",
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"text\":\"Monitor run completed.\",\"attachments\":[{\"color\":\"#D93F0B\",\"title\":\"nightly: chatty\",\"text\":\"*chatty* failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: flapping\",\"text\":\"*flapping* failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: late\",\"text\":\"*late* failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\\n• `status equals 200`: expected `equals 200`, got `500`\\n• Response: 500 in 0 ms\\n```\\n{}\\n```\",\"fields\":[{\"title\":\"Status\",\"value\":\"Failed\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"1\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 1\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]},{\"color\":\"#D93F0B\",\"title\":\"nightly: unset\",\"text\":\"*unset* was skipped\",\"fields\":[{\"title\":\"Status\",\"value\":\"Skipped\",\"short\":true},{\"title\":\"Requests executed\",\"value\":\"0\",\"short\":true},{\"title\":\"Environment\",\"value\":\"n/a\",\"short\":true},{\"title\":\"Assertions passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Runner\",\"value\":\"spec runner\",\"short\":true},{\"title\":\"Scripts passed\",\"value\":\"0 of 0\",\"short\":true},{\"title\":\"Total response time (ms)\",\"value\":\"0\",\"short\":true},{\"title\":\"Schema checks\",\"value\":\"0 of 0\",\"short\":true}],\"mrkdwn_in\":[\"text\"]}]}"
+      }
+    ],
+    "mails": [
+      {
+        "from": "monitor@example.com",
+        "to": [
+          "team@example.com"
+        ],
+        "subject": "Monitor run completed.",
+        "text": "Monitor run completed.\n\nnightly: chatty\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nchatty failed at step 1 of 1: GET http://svc.monitor.invalid/chatty (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: flapping\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nflapping failed at step 1 of 1: GET http://svc.monitor.invalid/flapping (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: late\nStatus: Failed\nRequests executed: 1\nEnvironment: n/a\nAssertions passed: 0 of 1\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nlate failed at step 1 of 1: GET http://svc.monitor.invalid/late (attempt 1 of 1)\n• status equals 200: expected equals 200, got 500\n• Response: 500 in 0 ms\n{}\n\nnightly: unset\nStatus: Skipped\nRequests executed: 0\nEnvironment: n/a\nAssertions passed: 0 of 0\nRunner: spec runner\nScripts passed: 0 of 0\nTotal response time (ms): 0\nSchema checks: 0 of 0\nunset was skipped"
+      }
+    ],
+    "deliveries": [
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "failed",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "audit",
+        "kind": "webhook",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "steady",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "mail",
+        "kind": "email",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": null,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "chatty"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "oncall",
+        "kind": "pagerduty",
+        "event": "trigger",
+        "checks": [
+          "flapping"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      },
+      {
+        "channel": "team",
+        "kind": "slack",
+        "event": "run",
+        "checks": [
+          "chatty",
+          "flapping",
+          "late",
+          "unset"
+        ],
+        "status": "sent",
+        "attempts": 1,
+        "httpStatus": 202,
+        "reason": null,
+        "claimedBy": null
+      }
+    ],
+    "state": {
+      "schemaVersion": 1,
+      "checks": [
+        {
+          "name": "chatty",
+          "lastRunAt": "2026-12-29T11:22:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T11:22:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "flapping",
+          "lastRunAt": "2026-12-29T11:22:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 1,
+          "failingSince": "2026-12-29T11:22:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "late",
+          "lastRunAt": "2026-12-29T11:22:00.000Z",
+          "lastStatus": "failed",
+          "consecutiveFailures": 2,
+          "failingSince": "2026-12-29T11:17:00.000Z",
+          "scheduleIntervalMs": null,
+          "openIncidents": [
+            "oncall"
+          ]
+        },
+        {
+          "name": "steady",
+          "lastRunAt": "2026-12-29T11:22:00.000Z",
+          "lastStatus": "passed",
+          "consecutiveFailures": 0,
+          "failingSince": null,
+          "scheduleIntervalMs": 300000
+        },
+        {
+          "name": "unset",
+          "lastRunAt": "2026-12-29T11:22:00.000Z",
+          "lastStatus": "skipped",
+          "consecutiveFailures": 8,
+          "failingSince": "2026-12-29T10:00:00.000Z",
+          "scheduleIntervalMs": 300000,
+          "openIncidents": [
+            "oncall"
+          ]
+        }
+      ]
+    }
+  }
+]

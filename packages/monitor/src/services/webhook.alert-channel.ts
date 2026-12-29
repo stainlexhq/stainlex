@@ -9,10 +9,8 @@ import {
 } from '../constants/webhook-alert.constant.js';
 import { AlertChannelKind } from '../enums/alert-channel-kind.enum.js';
 import { AlertEventKind } from '../enums/alert-event-kind.enum.js';
-import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorNotifyMode } from '../enums/monitor-notify-mode.enum.js';
 import type { IAlertEvent } from '../interfaces/i-alert-event.js';
-import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IAlertScope } from '../interfaces/i-alert-scope.js';
 import type { IDeliveryOutcome } from '../interfaces/i-delivery-outcome.js';
 import type { IWebhookCredentials } from '../interfaces/i-webhook-credentials.js';
@@ -85,22 +83,12 @@ export class WebhookAlertChannel implements IAlertChannel {
 
   /** The kinds of event one check calls for, in send order. */
   private planCheckKinds(scope: IAlertScope, name: string): AlertEventKind[] {
-    const check = scope.report.checks.find((candidate) => candidate.name === name);
     const transition = scope.transitions.find(({ checkName }) => checkName === name);
     return [
-      ...(this.isNewlyFailing(scope, check) ? [AlertEventKind.failed] : []),
+      ...(transition?.isNewlyFailing === true ? [AlertEventKind.failed] : []),
       ...(transition?.isRecovered === true ? [AlertEventKind.recovered] : []),
       ...((transition?.missedRuns ?? 0) > 0 ? [AlertEventKind.missedRuns] : []),
     ];
-  }
-
-  /** Whether the check fails now after a run that did not: no state entry, or none failing in it. */
-  private isNewlyFailing(scope: IAlertScope, check: IMonitorCheckResult | undefined): boolean {
-    if (check === undefined || check.status === MonitorCheckStatus.passed) {
-      return false;
-    }
-    const previous = scope.previous.checks.find((entry) => entry.name === check.name);
-    return (previous?.consecutiveFailures ?? 0) === 0;
   }
 
   /**
