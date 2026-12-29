@@ -1,7 +1,7 @@
 import { runnerLabels } from '@stainlex/monitor';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
-import type { EnvService } from '@stainlex/core';
+import { type EnvService, loadForLongRun } from '@stainlex/core';
 
 import {
   monitorDefaultCheckDirectory,
@@ -73,18 +73,22 @@ export class MonitorServeCommandService {
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const history = inputs.resolveHistory(options.history);
+        const dashboard = inputs.resolveDashboard(options.dashboard, history);
+        const reportDirectory = options.reportPrefix ?? null;
+        const locations = [history, dashboard, options.state, reportDirectory];
+        await loadForLongRun(locations);
         await new MonitorServeService(
           commandRun.stainlexCore.monitor,
           {
             checkDirectory: options.dir,
             statePath: options.state,
-            reportDirectory: options.reportPrefix ?? null,
+            reportDirectory,
             environment: inputs.resolveEnvironment(),
             runnerLabel: runnerLabels.gcpCloudRun,
             environmentName: this.envService.resolveMonitorEnvironmentName(),
             location: inputs.resolveLocation(options.location),
             history,
-            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            dashboard,
             includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),

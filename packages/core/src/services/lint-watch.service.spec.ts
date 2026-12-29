@@ -267,6 +267,8 @@ describe('watchLint through the composition root', () => {
       createWatchedCore(fileWatcher),
       request,
     );
+    // The core imports the generator on this first call, and the watch opens once it is loaded.
+    await vi.dynamicImportSettled();
     expect(fileWatcher.watchedPathSets[0]).toEqual(
       expect.arrayContaining([
         posixPathIn(request, 'stainlex.yml'),

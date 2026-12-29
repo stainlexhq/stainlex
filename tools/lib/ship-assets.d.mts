@@ -27,8 +27,14 @@ export const monitorFontLicenceFiles: readonly string[];
 /** The bundle banner's lines, defining `require`, `__filename` and `__dirname` for CommonJS dependencies. */
 export const commonJsShim: readonly string[];
 
-/** An esbuild plugin that points each workspace module's `import.meta.url` at its place under `dist/tree/`. */
-export function createAssetTreePlugin(repositoryRoot: string): import('esbuild').Plugin;
+/**
+ * An esbuild plugin that points each workspace module's `import.meta.url` at its place under `dist/tree/`, and with
+ * `hasDirectImports` each workspace import at the file that declares it.
+ */
+export function createAssetTreePlugin(
+  repositoryRoot: string,
+  options?: { readonly hasDirectImports?: boolean },
+): import('esbuild').Plugin;
 
 /** Copies the AST merge's grammar files into `<outDirectory>/tree/merge-grammars/`. */
 export function copyGrammarFiles(repositoryRoot: string, outDirectory: string): Promise<void>;

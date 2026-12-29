@@ -18,13 +18,13 @@ export interface IBuildParts {
   /** Runs the stages before the SDK model: workspace, config, editions, spec and key reports. */
   buildSourceService: BuildSourceService;
   /** Builds each target in a scratch directory and commits it onto `generated` (`build --integrate`). */
-  integrationService: IntegrationService;
+  integrationService: Pick<IntegrationService, 'integrate'>;
   /** Builds the SDK model. */
   sdkModelBuilderService: SdkModelBuilderService;
   /** Reports the broken references nothing generated reads (F1, D240). */
   referenceResolverService: ReferenceResolverService;
   /** Writes and checks each target. */
-  targetBuildService: TargetBuildService;
+  targetBuildService: Pick<TargetBuildService, 'buildTargets' | 'reportUnwritableShapes'>;
   /** Builds the path scope of a run and rewrites a thrown failure's paths. */
   workspaceRelativePathService: WorkspaceRelativePathService;
   /** Turns a run's state into its outcome: suppression, `--fail-on` and relative paths. */

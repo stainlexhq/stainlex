@@ -4,8 +4,9 @@ import {
   ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
+  S3Client,
+  type S3ClientConfig,
   S3ServiceException,
-  type S3Client,
 } from '@aws-sdk/client-s3';
 
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
@@ -117,4 +118,14 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
   async deleteObject(bucket: string, key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   }
+}
+
+/**
+ * Builds the SDK's client and the adapter over it.
+ *
+ * @param config - the client's settings, from `readS3ClientConfig`.
+ * @returns the adapter.
+ */
+export function createAwsSdkS3ObjectClient(config: S3ClientConfig): AwsSdkS3ObjectClient {
+  return new AwsSdkS3ObjectClient(new S3Client(config));
 }
