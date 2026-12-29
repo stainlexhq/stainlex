@@ -132,6 +132,22 @@ export class ScheduleService {
   }
 
   /**
+   * The order a run starts its checks in: the check that has waited longest since its last run first, so a deadline
+   * that cuts one run after another short never cuts off the same checks each time (F50, appendix 2 §G).
+   *
+   * @param checks - the run's selected checks.
+   * @param state - the state the previous run left; a check the deadline cut off kept its `lastRunAt` there.
+   * @returns the checks that never ran, then the others by their last run, oldest first; equal ones by name.
+   */
+  orderByOldestRun(checks: readonly ILoadedCheck[], state: IMonitorState): ILoadedCheck[] {
+    const lastRunByName = new Map(state.checks.map((entry) => [entry.name, entry.lastRunAt]));
+    // An ISO 8601 UTC instant sorts as text, and the empty text of a check that never ran sorts first.
+    const sortKeyOf = ({ file }: ILoadedCheck): string =>
+      `${lastRunByName.get(file.name) ?? ''} ${file.name}`;
+    return checks.toSorted((left, right) => (sortKeyOf(left) < sortKeyOf(right) ? -1 : 1));
+  }
+
+  /**
    * Each scheduled check's interval, measured from its `lastRunAt`, else from now (design §8.2).
    *
    * @param checks - the run's selected checks.

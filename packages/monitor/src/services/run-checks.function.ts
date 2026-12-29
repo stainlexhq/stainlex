@@ -1,30 +1,31 @@
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
-import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
+import type { ICheckRunPlan } from '../interfaces/i-check-run-plan.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { CheckRunService } from './check-run.service.js';
 
 /**
- * Runs the checks, at most `concurrency` at once; an aborted signal ends the steps in flight.
+ * Runs the checks in their start order, at most `concurrency` at once; an aborted signal ends the steps in flight.
  *
  * @param checkRunner - runs each check, or gives it as not run once the run's deadline has passed.
- * @param contexts - each check with its context.
- * @param concurrency - a whole number from 1.
+ * @param plan - each check with its context, the order they start in and how many run at once.
  * @param signal - the run's.
- * @returns one execution per check, in the order given.
+ * @returns one execution per check, in the order of the plan's contexts, whatever order they started or ended in.
  */
 export async function runChecks(
   checkRunner: CheckRunService,
-  contexts: ReadonlyMap<ILoadedCheck, ICheckRunContext>,
-  concurrency: number,
+  { contexts, startOrder, concurrency }: ICheckRunPlan,
   signal: AbortSignal,
 ): Promise<ICheckExecution[]> {
-  const executions: ICheckExecution[] = [];
-  const queue = [...contexts].entries();
+  const executions = new Map<ILoadedCheck, ICheckExecution>();
+  const queue = startOrder.values();
   const runQueued = async (): Promise<void> => {
-    for (const [index, [check, context]] of queue) {
-      executions[index] = await checkRunner.runCheck(check, context, signal);
+    for (const check of queue) {
+      const context = contexts.get(check);
+      if (context !== undefined) {
+        executions.set(check, await checkRunner.runCheck(check, context, signal));
+      }
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, contexts.size) }, runQueued));
-  return executions;
+  return [...contexts.keys()].flatMap((check) => executions.get(check) ?? []);
 }

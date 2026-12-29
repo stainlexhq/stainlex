@@ -5,8 +5,7 @@ import { defaultRunLabel } from '../constants/monitor-defaults.constant.js';
 import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
-import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
-import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
+import type { ICheckExecution } from '../interfaces/i-check-execution.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
@@ -16,14 +15,15 @@ import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
-import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
 import type { IQuorumOutcome } from '../interfaces/i-quorum-outcome.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
+import type { IRunFacts } from '../interfaces/i-run-facts.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { CheckFileLoaderService } from './check-file-loader.service.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { CheckPreflightService } from './check-preflight.service.js';
+import { CheckRunContextService } from './check-run-context.service.js';
 import type { CheckRunService } from './check-run.service.js';
 import { CheckTransitionService } from './check-transition.service.js';
 import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
@@ -42,8 +42,8 @@ import { SlackRunContextService } from './slack-run-context.service.js';
 
 /**
  * Runs the selected checks once (F48, design §5): load, read the state, select by `names…` and `--due`, the SDK
- * model once and only if needed, pre-flight, at most `concurrency` checks at once until the host's deadline is near (F50,
- * appendix 2 §G), transitions, the alerts on every channel (M17 design §5.4), the state write, the redacted report and the HTML report file.
+ * model once and only if needed, pre-flight, at most `concurrency` checks at once, the one that ran longest ago first, until
+ * the host's deadline is near (F50, appendix 2 §G), transitions, the alerts on every channel (M17 design §5.4), the state write, the redacted report and the HTML report file.
  *
  * @remarks
  * An interrupted run (its signal aborted) before a channel accepts a message sends nothing and writes neither the state
@@ -54,8 +54,6 @@ import { SlackRunContextService } from './slack-run-context.service.js';
 export class MonitorRunService {
   private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
 
-  private readonly preflights = new CheckPreflightService(this.diagnostics);
-
   private readonly transitions = new CheckTransitionService();
 
   private readonly schedules = new ScheduleService();
@@ -65,6 +63,8 @@ export class MonitorRunService {
   private readonly reports = new RunReportService();
 
   private readonly redaction = new SecretRedactionService();
+
+  private readonly contexts: CheckRunContextService;
 
   private readonly persistence: RunPersistenceService;
 
@@ -96,6 +96,11 @@ export class MonitorRunService {
     > &
       Pick<IMonitorRunnerParts, 'random'>,
   ) {
+    this.contexts = new CheckRunContextService(
+      new CheckPreflightService(this.diagnostics),
+      parts.loadApiModel,
+      parts.validatorSource,
+    );
     this.persistence = new RunPersistenceService(parts);
     this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock, parts.timer);
     this.heartbeats = new HeartbeatService(parts.httpRequester);
@@ -115,7 +120,6 @@ export class MonitorRunService {
   async run(request: IMonitorRunRequest, signal: AbortSignal): Promise<IMonitorRunReport> {
     requireMonitorLocation(request.location);
     const startedAt = this.parts.clock.now();
-    const runId = createRunId(startedAt, this.parts.random);
     const load = this.loader.load(request.checkDirectory);
     const named = this.selectNamed(load.checks, request.names);
     const stateRead = await this.parts.stateStore.read(request.statePath);
@@ -123,33 +127,34 @@ export class MonitorRunService {
       ? this.schedules.selectDue(named, stateRead.state, request.names, startedAt)
       : named;
     const deadline = this.createDeadline(startedAt, request.hostTimeLimitMs);
-    const contexts = await this.buildCheckRunContexts(selected, load, request, deadline);
+    const contexts = await this.contexts.buildContexts(selected, load, request, deadline);
     const redactionSet = this.redaction.buildRedactionSet(
       request.environment,
       [...contexts.values()].flatMap(({ preflight }) =>
         preflight.redactionSet.secrets.map(({ name }) => name),
       ),
     );
-    const executions = await runChecks(this.checkRunner, contexts, request.concurrency, signal);
-    const input = this.reports.redact(
+    const executions = await runChecks(
+      this.checkRunner,
       {
-        runId,
-        location: request.location,
-        label: request.label ?? defaultRunLabel,
+        contexts,
+        startOrder: this.schedules.orderByOldestRun(selected, stateRead.state),
+        concurrency: request.concurrency,
+      },
+      signal,
+    );
+    const input = this.mapToReportInput(
+      {
+        runId: createRunId(startedAt, this.parts.random),
         startedAt,
-        finishedAt: this.parts.clock.now(),
-        results: executions.map(({ result }) => ({
-          ...result,
-          overlapSkipped: request.overlapSkippedByName.get(result.name) ?? 0,
-        })),
-        notifications: [],
+        request,
+        redactionSet,
         diagnostics: [
           ...load.diagnostics,
           ...this.buildStateDiagnostics(stateRead, request.statePath),
-          ...executions.flatMap(({ diagnostics }) => diagnostics),
         ],
       },
-      redactionSet,
+      executions,
     );
     if (signal.aborted) {
       return this.reports.buildReport(input);
@@ -168,6 +173,34 @@ export class MonitorRunService {
         deadline,
       },
       signal,
+    );
+  }
+
+  /**
+   * The report input of the checks that ended, redacted, before the transitions and the alerts.
+   *
+   * @param facts - what the run knew before its checks started.
+   * @param executions - how each check ended.
+   * @returns the input, finished now.
+   */
+  private mapToReportInput(
+    { request, redactionSet, diagnostics, ...identity }: IRunFacts,
+    executions: readonly ICheckExecution[],
+  ): IRunReportInput {
+    return this.reports.redact(
+      {
+        ...identity,
+        location: request.location,
+        label: request.label ?? defaultRunLabel,
+        finishedAt: this.parts.clock.now(),
+        results: executions.map(({ result }) => ({
+          ...result,
+          overlapSkipped: request.overlapSkippedByName.get(result.name) ?? 0,
+        })),
+        notifications: [],
+        diagnostics: [...diagnostics, ...executions.flatMap((execution) => execution.diagnostics)],
+      },
+      redactionSet,
     );
   }
 
@@ -321,24 +354,6 @@ export class MonitorRunService {
     ];
   }
 
-  /** The pre-flight's inputs, with the SDK model loaded once when a selected check needs it (design §5 step 2). */
-  private async buildPreflightScope(
-    selected: readonly ILoadedCheck[],
-    load: ICheckFileLoad,
-    request: IMonitorRunRequest,
-  ): Promise<IPreflightScope> {
-    const scope: IPreflightScope = {
-      environment: request.environment,
-      environmentName: request.environmentName,
-      environmentsFile: load.environments,
-      apiModel: null,
-    };
-    if (!selected.some((check) => this.preflights.requiresApiModel(check, scope))) {
-      return scope;
-    }
-    return { ...scope, apiModel: await this.parts.loadApiModel.load(request.buildSource) };
-  }
-
   /** When the run must stop its checks and its alerts; `undefined` when its host sets no time limit. */
   private createDeadline(
     startedAt: Date,
@@ -348,35 +363,5 @@ export class MonitorRunService {
     return hostTimeLimitMs === null
       ? undefined
       : new RunDeadlineService(clock, timer, startedAt, hostTimeLimitMs);
-  }
-
-  /**
-   * Pre-flights each check and builds its run context; every check shares the validator source and the run's one
-   * lookup cache.
-   *
-   * @returns each check's context, in the order given.
-   */
-  private async buildCheckRunContexts(
-    selected: readonly ILoadedCheck[],
-    load: ICheckFileLoad,
-    request: IMonitorRunRequest,
-    deadline: RunDeadlineService | undefined,
-  ): Promise<Map<ILoadedCheck, ICheckRunContext>> {
-    const scope = await this.buildPreflightScope(selected, load, request);
-    const schemaCache: ICheckRunContext['schemaCache'] = new Map();
-    return new Map(
-      selected.map((check) => [
-        check,
-        {
-          preflight: this.preflights.preflight(check, scope),
-          environment: scope.environment,
-          environmentConfig: this.preflights.resolveEnvironmentConfig(check, scope),
-          apiModel: scope.apiModel,
-          validatorSource: this.parts.validatorSource,
-          schemaCache,
-          deadline,
-        },
-      ]),
-    );
   }
 }
