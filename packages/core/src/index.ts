@@ -91,6 +91,7 @@ export type { IAppliedPatch } from './interfaces/i-applied-patch.js';
 export type { ISkippedMember } from './interfaces/i-skipped-member.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+export type { IStatusCore } from './interfaces/i-status-core.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWorkspaceStatus } from './interfaces/i-workspace-status.js';
 export type { IWrittenTarget } from './interfaces/i-written-target.js';

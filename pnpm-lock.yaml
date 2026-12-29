@@ -349,6 +349,15 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:../source-positions
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:../status
+      '@stainlex/status-runners':
+        specifier: workspace:*
+        version: link:../status-runners
+      '@stainlex/status-server':
+        specifier: workspace:*
+        version: link:../status-server
       '@stainlex/surface':
         specifier: workspace:*
         version: link:../surface
