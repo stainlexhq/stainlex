@@ -1,0 +1,11 @@
+/**
+ * What the monitor says to readers (F50, design part 2 §6.5). It names the components, and never a check, an address or an
+ * error.
+ */
+export const draftWords = {
+  title: (names: string): string => `Problem with ${names}`,
+  message: (names: string): string => `We are looking into a problem with ${names}.`,
+  /** The text that is offered to resolve an incident once all checks pass. */
+  resolved: (names: string, isOne: boolean, time: string): string =>
+    `This is resolved. ${names} ${isOne ? 'has' : 'have'} worked normally since ${time}.`,
+} as const;

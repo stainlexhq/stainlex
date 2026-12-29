@@ -21,6 +21,7 @@ const incidentDeeds = {
   publishedPast: { before: 'published', after: 'as a past incident' },
   withdrawn: { before: 'withdrew the draft', after: ', because the checks pass' },
   dismissed: { before: 'dismissed the draft' },
+  draftChanged: { before: 'changed the draft' },
   resolved: { before: 'resolved' },
   ...{ posted, corrected, deleted },
 } satisfies Record<string, IChangeDeed>;

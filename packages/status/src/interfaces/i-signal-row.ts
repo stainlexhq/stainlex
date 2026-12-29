@@ -8,6 +8,8 @@ export interface ISignalRow
   componentId: string;
   /** Its state a minute ago; `null` before its first. */
   state: ISignal['state'] | null;
-  /** Whether a draft or an incident of the signal is open. */
+  /** Whether a person waved its failure away. */
+  isDismissed: 0 | 1;
+  /** Whether a draft or an incident of the signal is open, or its failure was waved away and is not over yet. */
   isIncidentOpen: 0 | 1;
 }

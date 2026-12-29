@@ -4,7 +4,7 @@ import { ServerJob } from '../enums/server-job.enum.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { ITimePartParts } from '../interfaces/i-time-part-parts.js';
 import { readPage } from './read-page.function.js';
-import { toTeamAlert } from './team-notice-text.function.js';
+import { tellNotice } from './tell-notice.function.js';
 
 /**
  * Does once a minute what only the time asks for (F50, design part 2 §7 and §8.2): it starts and ends downtime, and tells the
@@ -56,18 +56,13 @@ export class TimePartService implements ITickPart {
     }
   }
 
-  /** Tells one thing, unless another server does. What nobody could be told is told again in a minute. */
+  /** Tells one thing. That steps wait is a line in the log too. */
   private async tell(notice: TeamNotice): Promise<void> {
-    const { alerts, adminUrl, clockServices, reportFailure } = this.parts;
-    const { teamReminders } = clockServices;
-    if (!(await teamReminders.claim(notice))) return;
-    const alert = toTeamAlert(notice, adminUrl);
-    if (notice.kind === TeamNoticeKind.stepsWaiting) {
-      reportFailure(
+    const alert = await tellNotice(notice, this.parts);
+    if (alert !== null && notice.kind === TeamNoticeKind.stepsWaiting) {
+      this.parts.reportFailure(
         logLine`Status/NotCaughtUp: ${toSafeText(`${alert.title}. ${alert.text}`.replace(/\s+/g, ' '))}`,
       );
     }
-    const isHeard = await alerts.tell(alert);
-    if (!isHeard && alerts.hasChannels) await teamReminders.giveBack(notice);
   }
 }
