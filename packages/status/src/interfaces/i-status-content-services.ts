@@ -26,7 +26,7 @@ export interface IStatusContentServices {
   /** Incidents and planned downtime together, to read. */
   readonly events: EventReadService;
   /** What was done to each of them, and to everything else. */
-  readonly changeLog: Pick<ChangeLogService, 'readChangesSince' | 'list'>;
+  readonly changeLog: Pick<ChangeLogService, 'readChangesSince' | 'hasChange' | 'list'>;
   /** The planned downtime. */
   readonly downtimes: DowntimeService;
   /** What a planned downtime would overlap with. */

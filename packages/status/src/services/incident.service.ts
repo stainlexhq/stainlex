@@ -34,6 +34,7 @@ import { describeNewIncident } from './incident-opening.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
 import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { toIncidentTexts } from './incident-texts.function.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 import { readIncident } from './read-incident.function.js';
 import { readIncidentList } from './read-incident-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
@@ -190,6 +191,7 @@ export class IncidentService {
     const change = toIncidentChange(incidentId, 'change', toIncidentTexts(fields));
     return this.write(request, change, async (context) => {
       const present = await requireIncident(context.reader, request.change.pageId, incidentId);
+      assertMomentsInRange({ startedAt });
       const presentFields = toIncidentFields(present);
       const changed = { ...present, ...mergeFields(presentFields, newFields) };
       assertIncidentName(changed.name);
@@ -232,6 +234,7 @@ export class IncidentService {
     return this.write(request, change, async (context) => {
       const { reader, atMs } = context;
       const present = await requireIncident(reader, request.change.pageId, incidentId);
+      assertMomentsInRange({ displayAt: edit.displayAt });
       const { updates, replaced } = applyUpdateEdit(present.updates, updateId, edit, atMs);
       updates.forEach(assertUpdateText);
       orderIncidentUpdates({ ...present, updates }, atMs, [edit.displayAt]);
@@ -290,6 +293,7 @@ async function describeOpened(
   { change: { pageId, actor } }: IContentRequest,
   opening: NewOpening,
 ): Promise<IIncident> {
+  assertMomentsInRange(opening);
   await assertIdsFree(reader, [opening.id, opening.updateId]);
   assertMoveAllowed(actor.kind, null, [null, opening.state], atMs);
   assertIncidentName(opening.name);
@@ -307,6 +311,7 @@ async function addUpdate(
   incident: IIncident,
   fields: NewUpdate,
 ): Promise<IIncidentUpdate[]> {
+  assertMomentsInRange({ displayAt: fields.displayAt });
   await assertIdsFree(reader, [fields.updateId]);
   const { usualMessage = '', ...said } = fields;
   const { update: described, from } = describeNextUpdate(incident, said, atMs);

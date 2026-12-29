@@ -4,6 +4,8 @@ export interface IStatusPublishCommandOptions {
   to?: string;
   /** `--dry-run`: only list what would change. */
   dryRun?: boolean;
+  /** `--plain`: leave out the team's own CSS, header and footer. */
+  plain?: boolean;
   /** `--state`: the status database. */
   state: string;
 }

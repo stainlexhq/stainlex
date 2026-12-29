@@ -176,7 +176,7 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `.part-group`, `.part`, `.part-name` | Components in groups that fold. A description is one muted line under the name, of a component and of a group alike, 13 px | A group with trouble is open |
 | `.uptime-bars`, `.uptime-axis`, `.uptime-legend`, `.uptime-words` | §7 | |
 | `.past`, `.past-head` | One past event: name, date, text, state | |
-| `.subscribe`, `.feeds` | Sign-up and feeds | The components appear when "Only these components" is chosen, by CSS |
+| `.subscribe`, `.feeds` | Sign-up and feeds. Each feed has its logo before its words | The components appear when "Only these components" is chosen, by CSS |
 | `.rows`, `.row-title`, `.details`, `.steps` | Admin lists: rows; label and value; time and what happens | |
 | `.preview`, `.preview-title`, `.preview-parts` | The exact public text before it is published | Always the same words the page will show |
 
@@ -202,6 +202,10 @@ An open incident's state (Investigating, Identified, Monitoring) takes the mark 
 mockups' `<symbol>` elements. A page carries only the ones it uses, in one sprite at its top. A new icon follows the same
 grid. No icon font, no emoji, no pictures of people or things. Beside a word an icon is `aria-hidden`; alone it does not
 appear.
+
+The logos `icon-feed` (RSS, and Atom too, as every reader shows it) and `icon-json` are the exception to the line set (added
+2026-12-29): the marks of Simple Icons 16.40.0 (CC0-1.0), unchanged, filled with `currentcolor`, 13 px in the same 16 by 16
+grid. "Atom" in Simple Icons is a text editor and is not used.
 
 **Uptime bars.** 90 days, the newest on the right, in whole pixels so that every bar is equal.
 

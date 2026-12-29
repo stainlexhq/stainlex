@@ -122,7 +122,7 @@ async function tryMove(
   const key = `${from} ${to} ${maker} ${ways === waysTo ? '' : 'draft'}`;
   const request = requestAs(maker, key);
   const id = from === 'new' ? '' : await bringTo(content, from, key, ways);
-  const opening = describeOpening(to, { startedAt: 0, displayAt: startMs });
+  const opening = describeOpening(to, { startedAt: startMs - 1000, displayAt: startMs });
   const update = { state: to as IncidentState, message: 'Now.' };
   const [result] = await Promise.allSettled([
     from === 'new'

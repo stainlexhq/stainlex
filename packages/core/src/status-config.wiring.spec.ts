@@ -1,5 +1,6 @@
+import { s3StoreVariables } from '@stainlex/monitor-runners';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { StatusConfigPart } from '@stainlex/status';
+import { StatusConfigPart, statusConfigSchema } from '@stainlex/status';
 import { describe, expect, it } from 'vitest';
 
 import { createStainlexCore } from './core.module.js';
@@ -28,6 +29,19 @@ describe('createStatusConfigReader (F50, task 1739)', () => {
       'adminUrl is missing',
       'nope is not a setting of status',
     ]);
+  });
+
+  it('names the variables of each store in the schema, as the S3 clients read them', () => {
+    const { properties } = statusConfigSchema as {
+      properties: Record<string, { title?: string }>;
+    };
+    const stores = { publishTo: 'page', backupTo: 'backup', monitorHistory: 'monitorHistory' };
+    for (const [key, role] of Object.entries(stores)) {
+      const set = s3StoreVariables[role as keyof typeof s3StoreVariables];
+      for (const name of [set.endpoint, set.accessKeyId, set.secretAccessKey, set.region]) {
+        expect(properties[key]?.title).toMatch(new RegExp(`${name}(?:,|$)`));
+      }
+    }
   });
 
   it('tells two providers apart by the variables the S3 clients read', () => {

@@ -131,6 +131,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     serve: failUncalled,
     backUp: failUncalled,
     restore: failUncalled,
+    doctor: failUncalled,
     init: failUncalled,
   },
 };

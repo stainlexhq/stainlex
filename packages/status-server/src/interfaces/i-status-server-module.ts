@@ -1,6 +1,7 @@
 import type { IStatusStore } from '@stainlex/status';
 
 import type { BackupService } from '../services/backup.service.js';
+import type { DoctorService } from '../services/doctor.service.js';
 import type { ExportService } from '../services/export.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import type { RestoreMarkService } from '../services/restore-mark.service.js';
@@ -8,6 +9,7 @@ import type { SignInLinkService } from '../services/sign-in-link.service.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
 import type { IBackupOptions } from './i-backup-options.js';
+import type { IDoctorOptions } from './i-doctor-options.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
 import type { ITickLoopOptions } from './i-tick-loop-options.js';
@@ -69,4 +71,12 @@ export interface IStatusServerModule {
    * @returns the service. It needs no running admin.
    */
   createRestoreMarkService(store: IStatusStore): RestoreMarkService;
+
+  /**
+   * Builds the checks of `status doctor`, for the command on the host. The handler of the admin port builds its own.
+   *
+   * @param options - the settings, the stores, the database and what the checks ask with.
+   * @returns the doctor, for one run. It needs no running admin.
+   */
+  createDoctor(options: IDoctorOptions): DoctorService;
 }

@@ -230,7 +230,8 @@ describe('HomeScreenService (F50, task 1768)', () => {
   it('says which part of the server does not work or is switched off', async () => {
     await screens.access.server.store.outsideWrites.write([
       {
-        sql: "INSERT INTO stoppedPart (part, stoppedAt) VALUES ('slackAlerts', ?1), ('publishing', ?1)",
+        sql: `INSERT INTO stoppedPart (part, stoppedAt) VALUES ('slackAlerts', ?1), ('publishing', ?1), ('clock', ?1),
+          ('monitorHistory: the feed in /monitor', ?1)`,
         values: [Date.parse('2026-12-29T03:12:00Z')],
       },
     ]);
@@ -238,6 +239,8 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const cookie = await screens.access.signIn(MemberRole.editor);
     const words = readWords(await (await send({ path: '/', cookie })).text());
     expect(words).toContain('Team alerts by Slack It has not worked since 03:12. Tell an owner.');
+    expect(words).toContain('Reading the monitor: the feed in /monitor It has not worked');
+    expect(words).toContain('Starting and ending downtime It has not worked');
     expect(words).toContain('Sign-in with Google');
     expect(words).not.toContain('Publishing');
   });

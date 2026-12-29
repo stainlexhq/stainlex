@@ -108,6 +108,10 @@ export class StatusServeService {
       reportFailure,
       catchUpGate,
       restoreCatchUp,
+      doctor: {
+        ...this.parts.createDoctorSources(request),
+        openReader: () => Promise.resolve(store.reader),
+      },
     });
     const loop = serverModule.createTickLoop({
       store,

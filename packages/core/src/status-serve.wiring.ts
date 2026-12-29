@@ -11,6 +11,7 @@ import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusServeService } from './services/status-serve.service.js';
+import { createDoctorSourcesFactory } from './status-doctor.wiring.js';
 import { compileSiteModelSchema } from './status-schemas.wiring.js';
 import {
   createBackupStoreOpener,
@@ -47,6 +48,7 @@ export function createStatusServeService(
       }),
     openBackupStore: createBackupStoreOpener(options, storeVariables, httpRequester),
     isSiteModel: compileSiteModelSchema(),
+    createDoctorSources: createDoctorSourcesFactory(options, httpRequester),
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,

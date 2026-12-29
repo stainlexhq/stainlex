@@ -5,6 +5,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { createApiRoutes } from './api.module.js';
 import { createBackupService } from './backup.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDoctor, createDoctorRoutes } from './doctor.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createHomeRoutes } from './home-screens.module.js';
@@ -162,6 +163,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
+    createDoctor: (options) => createDoctor(options, parts),
     createExportService: ({ reader }) => new ExportService(reader),
     createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
@@ -200,11 +202,9 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
         ...createApiRoutes(store, tools, publicUrl, random),
+        ...createDoctorRoutes(store, options.doctor, parts),
       ]);
-      const refusals = new RefusalPageService({
-        ...{ shell, forms, sessions, publicUrl },
-        brands,
-      });
+      const refusals = new RefusalPageService({ shell, forms, sessions, publicUrl, brands });
       return new RequestHandlerService(table, guard, refusals, options);
     },
     createTeamAlertService: (options) => createTeamAlertService(options, clock),

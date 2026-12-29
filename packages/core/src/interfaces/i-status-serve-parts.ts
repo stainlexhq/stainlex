@@ -4,6 +4,7 @@ import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/st
 import type { IBackupOptions, IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
 
+import type { CreateDoctorSources } from './i-status-doctor-parts.js';
 import type { PageStoreService } from '../services/page-store.service.js';
 
 /** What the server of the status page is built from. */
@@ -34,6 +35,8 @@ export interface IStatusServeParts {
   openBackupStore: (address: string, directory: string) => IBackupOptions['files'];
   /** The compiled schema of the public model. */
   isSiteModel: IDocumentValidator<ISiteModel>;
+  /** Makes what `GET P/doctor` looks at. */
+  createDoctorSources: CreateDoctorSources;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */
