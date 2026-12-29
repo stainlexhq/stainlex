@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -95,6 +95,7 @@ describe('stainlex status publish --without-admin (F50, task 1741)', () => {
     await writeFile(join(page.folder, 'page', 'old.txt'), '');
     manifest.files[oldKey] = { sha256: front?.sha256 ?? '', entityTag: 'any' };
     await writeFile(manifestPath, JSON.stringify(manifest));
+    await rename(join(page.folder, 'page', 'index.html'), join(page.folder, 'index.html'));
     brokenKeys = new Set(['index.html']);
     const [exitCode, report] = await move();
 
@@ -104,23 +105,76 @@ describe('stainlex status publish --without-admin (F50, task 1741)', () => {
     expect((await page.readFolder('new')).get('index.html')).toContain('Acme');
   });
 
-  it('writes nothing with --dry-run, and says what is missing without publicUrl', async () => {
+  it('writes nothing with --dry-run, and says what is missing without publicUrl and publishTo', async () => {
     const [exitCode, report] = await move('--dry-run');
     expect(exitCode).toBe(ExitCode.success);
     expect(report.plannedChanges?.writtenKeys).toContain('index.html');
     expect(await page.readFolder('new')).toEqual(new Map());
 
-    await writeFile(join(page.folder, 'status.yml'), 'publishTo: ./page\n');
+    await writeFile(join(page.folder, 'status.yml'), 'adminUrl: 7\n');
     const [refusedCode, { stderr }] = await page.run('publish', '--without-admin', '--to', './new');
     expect(refusedCode).toBe(ExitCode.usage);
     expect(stderr).toContain('publicUrl');
   });
 
-  it('says so when the public address does not answer', async () => {
+  it('moves the page from its old store when the public address does not answer', async () => {
+    // The connection broke after the change was on record: no reader sees it yet.
+    await page.blockFolder('passes');
+    const [openCode] = await page.runWithoutAdmin('incident', 'open', 'Card payments fail');
+    await page.freeFolder('passes');
+    expect(openCode).toBe(ExitCode.failed);
     brokenKeys = new Set(['publish.json']);
-    const [exitCode, { stderr }] = await page.run('publish', '--without-admin', '--to', './new');
-    expect(exitCode).toBe(ExitCode.failed);
-    expect(stderr).toContain('publish.json');
+    const [exitCode, report] = await move();
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(report.diagnostics).toMatchObject([{ code: 'Status/OldPagesMissing' }]);
+    expect(report.diagnostics[0]?.message).toContain(
+      'was not checked whether readers have a newer',
+    );
+    expect((await page.readModel('new')).events).toMatchObject([{ name: 'Card payments fail' }]);
+    const changeKeys = [...(await page.readFolder('new')).keys()].filter((key) =>
+      key.startsWith('emergency/'),
+    );
+    expect(changeKeys).toHaveLength(1);
+  });
+
+  it('moves the page from its public address when the old store cannot be read, and says what is left behind', async () => {
+    const { publicUrl } = page;
+    await writeFile(
+      join(page.folder, 'status.yml'),
+      `publicUrl: ${publicUrl}\npublishTo: ./gone\n`,
+    );
+    const [exitCode, { stderr, stdout }] = await page.run(
+      ...['publish', '--without-admin', '--to', './new'],
+    );
+
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toContain(`files were copied from ${publicUrl}.`);
+    expect(stderr).toContain('The old store ./gone could not be read');
+    expect(stderr).toContain('were not taken along');
+    expect(stderr).toContain('"stainlex status publish --without-admin --store ./gone"');
+    expect((await page.readFolder('new')).get('index.html')).toContain('Acme');
+  });
+
+  it('fails with the next step when neither place gives the page, unless the new store has it', async () => {
+    const toNew = ['publish', '--without-admin', '--to', './new'];
+    await move();
+    await rm(join(page.folder, 'page'), { recursive: true });
+    const [secondCode, second] = await page.run(...toNew);
+    expect(secondCode).toBe(ExitCode.success);
+    expect(second.stderr).toContain('The old store ./page could not be read');
+
+    await rm(join(page.folder, 'new'), { recursive: true });
+    const [exitCode, { stderr, stdout }] = await page.run(...toNew);
+    expect([exitCode, stdout]).toEqual([ExitCode.failed, '']);
+    expect(stderr).toContain('stainlex status publish --to ./new --state');
     expect(await page.readFolder('new')).toEqual(new Map());
+  });
+
+  it('leaves the record of a drill in the new store', async () => {
+    const [exitCode, report] = await move('--drill');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(report.plannedChanges?.writtenKeys).toContain('index.html');
+    expect([...(await page.readFolder('new')).keys()]).toEqual(['drill.json']);
   });
 });

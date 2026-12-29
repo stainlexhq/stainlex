@@ -1,5 +1,9 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import { GcpMetadataTokenProvider, JsonApiGcsObjectClient } from '@stainlex/monitor-runners';
+import {
+  GcpMetadataTokenProvider,
+  type IS3CallLimits,
+  JsonApiGcsObjectClient,
+} from '@stainlex/monitor-runners';
 import { StoreConditionCheckService } from '@stainlex/status';
 import {
   type IPublishTargetSources,
@@ -42,19 +46,25 @@ export function createStatusStoreClients(
  *
  * @param options - the front end's clock and randomness.
  * @param httpRequester - calls Cloud Storage.
+ * @param limits - how long a call of S3 may take, where somebody waits for it.
  * @returns the service.
  */
 export function createPageStoreService(
   { clock, random }: Pick<ICoreOptions, 'clock' | 'random'>,
   httpRequester: IHttpRequester,
+  limits?: IS3CallLimits,
 ): PageStoreService {
   const storeVariables = new EnvService().resolveStatusStoreVariables();
+  const credentials = new StoreCredentialsService({
+    read: (): typeof storeVariables => storeVariables,
+  });
   return new PageStoreService(
-    new StoreCredentialsService({ read: () => storeVariables }),
+    credentials,
     new StoreConditionCheckService(random),
     (address, startDirectory) =>
       new RoutingPublishTarget(address, {
         ...createStatusStoreClients('page', storeVariables, httpRequester, clock),
+        s3Client: credentials.createS3Client('page', limits),
         startDirectory,
       }),
   );

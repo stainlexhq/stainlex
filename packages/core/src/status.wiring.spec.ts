@@ -46,7 +46,12 @@ describe('createStatusMethods (F50, task 1720)', () => {
     const publisher = await status.openEmergencyPublisher(emergency);
     await expect(publisher.readPage()).rejects.toThrow('publish.json');
     await expect(
-      status.publishWithoutAdmin({ ...emergency, movedFrom: null, isDryRun: false }),
+      status.publishWithoutAdmin({
+        ...emergency,
+        movedFrom: null,
+        isDryRun: false,
+        isDrill: false,
+      }),
     ).rejects.toThrow('publish.json');
     expect(serverLoads.count).toBe(0);
 

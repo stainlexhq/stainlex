@@ -1,5 +1,10 @@
 import type { DomainException } from '@stainlex/diagnostics';
-import type { EmergencyFile, IEmergencyPublication, ISiteModel } from '@stainlex/status';
+import type {
+  EmergencyFile,
+  IDrillRecord,
+  IEmergencyPublication,
+  ISiteModel,
+} from '@stainlex/status';
 
 /** What came of a command that changes the page, whether it wrote or not (F50, design part 1 §5.4). */
 export interface IStatusChangeResult {
@@ -17,4 +22,6 @@ export interface IStatusChangeResult {
   waitingFileIds: readonly string[];
   /** The files that would be written; `null` when they were. */
   plannedKeys: readonly string[] | null;
+  /** What a drill left in the store; `null` when it was none. */
+  drill: IDrillRecord | null;
 }

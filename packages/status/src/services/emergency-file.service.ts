@@ -1,10 +1,13 @@
 import type { IDocumentValidator } from '@stainlex/monitor';
 import type { IRandom } from '@stainlex/writer-kit';
 
+import { drillRecordKey } from '../constants/drill-record-key.constant.js';
 import { emergencyFileVersion } from '../constants/emergency-file-version.constant.js';
 import type { EmergencyAction } from '../enums/emergency-action.enum.js';
+import { DrillFailedException } from '../exceptions/drill-failed.exception.js';
 import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-refused.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IDrillRecord } from '../interfaces/i-drill-record.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IEmergencyView } from '../interfaces/i-emergency-view.js';
@@ -99,6 +102,24 @@ export class EmergencyFileService {
       );
     }
     throw new PublishFailedException(`write "${key}"`, 'another file has its name.');
+  }
+
+  /**
+   * Leaves the record of a drill in the store. That it can be written also shows that the key may write.
+   *
+   * @param nowMs - the present moment.
+   * @returns the record.
+   * @throws {DrillFailedException} when the store refuses it, or fails.
+   */
+  async recordDrill(nowMs: number): Promise<IDrillRecord> {
+    const record = { at: new Date(nowMs).toISOString(), generator: this.generator };
+    const body = new TextEncoder().encode(`${JSON.stringify(record)}\n`);
+    try {
+      await this.target.write(drillRecordKey, body, resolvePublishHeaders(drillRecordKey));
+    } catch (error) {
+      throw new DrillFailedException(error instanceof Error ? error.message : String(error));
+    }
+    return record;
   }
 
   /**

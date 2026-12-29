@@ -1,6 +1,7 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import type {
   EmergencyFile,
+  IDrillRecord,
   ISiteComponent,
   ISiteEvent,
   OverallStatus,
@@ -35,6 +36,8 @@ export interface IStatusChangeJsonReport {
   notes: readonly string[];
   /** The files that would be written; `null` when they were. */
   plannedKeys: readonly string[] | null;
+  /** What `--drill` left in the store; `null` without it. */
+  drill: IDrillRecord | null;
   /** The changes on record that are not on the page. */
   waitingFileIds: readonly string[];
   /** Why the page does not show the change; `null` when it does. */

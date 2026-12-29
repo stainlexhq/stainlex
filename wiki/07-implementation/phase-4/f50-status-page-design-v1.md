@@ -356,6 +356,7 @@ Nothing is dropped silently, and nothing blocks the files after it.
   that does not need the company's sign-in.
 - **Not with Cloud Storage from a laptop.** `gs://` opens only where Google's own credentials are present, which is on
   Google's machines. `init` and `doctor` say so (`Status/StoreOnlyFromGoogle`) and advise S3 or the R2 store.
-- **Rehearsal.** `--drill` does all of it except the public writes. `doctor` reminds the team after 90 days without one.
+- **Rehearsal.** `--drill` does all of it except the change. It leaves only its time, in `drill.json` (appendix §F), which
+  shows that the key may write. `doctor` reminds the team after 90 days without one.
 
 Next: [part 2](f50-status-page-design-2-v1.md).

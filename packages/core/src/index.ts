@@ -97,6 +97,7 @@ export type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emerg
 export type {
   IStatusEmergencyPublishRequest,
   IStatusEmergencyRequest,
+  IStatusPagePlaces,
 } from './interfaces/i-status-emergency-request.js';
 export type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';

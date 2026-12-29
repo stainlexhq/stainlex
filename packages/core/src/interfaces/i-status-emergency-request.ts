@@ -16,8 +16,20 @@ export interface IStatusEmergencyRequest {
 
 /** What `status publish --without-admin` is asked to do (F50, design appendix §C). */
 export interface IStatusEmergencyPublishRequest extends IStatusEmergencyRequest {
-  /** Where readers open the page, when it moves to a new store, which `storeAddress` then is; else `null`. */
-  movedFrom: string | null;
+  /** Where the page is, when it moves to a new store, which `storeAddress` then is; else `null`. */
+  movedFrom: IStatusPagePlaces | null;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
+  /** Whether that is a drill, which leaves its time in the store. */
+  isDrill: boolean;
+}
+
+/** Where a page is that moves to a new store without the admin. Either place may be down. */
+export interface IStatusPagePlaces {
+  /** Where readers open it: `publicUrl` of `status.yml`; `null` when that is not set. */
+  publicUrl: string | null;
+  /** Its old store: `publishTo` of `status.yml`; `null` when that is not set. */
+  storeAddress: string | null;
+  /** The absolute folder that an old store such as `./page` is in. */
+  directory: string;
 }
