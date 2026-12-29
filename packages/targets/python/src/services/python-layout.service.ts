@@ -233,7 +233,9 @@ export class PythonLayoutService {
    * sent under its wire name through the params type's `PropertyInfo(alias=...)` as O's query is
    * (task 520-P-init: no pinned SDK shows a renamed body field, so this composition is UNCONFIRMED).
    * A path parameter and a body field of one Python name are both renamed, `path_<name>` and
-   * `body_<name>` (`renameClashingPathAndBodyNames`, task 1323). A header or cookie keeps its name.
+   * `body_<name>` (`renameClashingPathAndBodyNames`, task 1323). A header takes its Python name too, unless
+   * `x-stainless-param` renames it, and is sent under its wire name (UNCONFIRMED, U-51). A cookie keeps
+   * its name.
    * An array body sent whole that the SDK model keeps positional is a keyword argument
    * (`isKeywordArrayBody`, task 1435, UNCONFIRMED, U-53).
    * This is the one place a parameter's Python name is
@@ -254,7 +256,9 @@ export class PythonLayoutService {
         const isCasedLocation =
           parameter.location === ParameterLocation.path ||
           parameter.location === ParameterLocation.query ||
-          parameter.location === ParameterLocation.body;
+          parameter.location === ParameterLocation.body ||
+          (parameter.location === ParameterLocation.header &&
+            parameter.name === parameter.wireName);
         const written = isKeywordArrayBody(method, parameter)
           ? { ...parameter, isPositional: false }
           : parameter;
