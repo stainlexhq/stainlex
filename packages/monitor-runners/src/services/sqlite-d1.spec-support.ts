@@ -114,7 +114,10 @@ export class SqliteD1Database implements ID1Database {
         }
         return this.statement(sql, bound);
       },
-      first: () => Promise.reject(new Error('SqliteD1Database has no first()')),
+      first: async <T>(column: string): Promise<T | null> => {
+        const row = attempt(() => this.database.prepare(sql).get(...values));
+        return Promise.resolve((row?.[column] ?? null) as T | null);
+      },
       all: async <T>(): Promise<ID1AllResult<T>> =>
         Promise.resolve(
           attempt(() => ({ results: this.database.prepare(sql).all(...values) as T[] })),

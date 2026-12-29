@@ -49,13 +49,13 @@ Notes by store:
 - **S3** needs the credentials your environment already gives the AWS SDK. The summary is replaced with a conditional write (`If-Match`), so two writers never overwrite each other silently. The Lambda template keeps history under `history/` in its own bucket when you uncomment `STAINLEX_MONITOR_HISTORY`, and offers a commented statement for a bucket of its own that allows read, write, list and delete under one prefix and nothing more. On Lambda only an `s3://` value is accepted.
 - **Cloud Storage** replaces the summary with a generation precondition. The Cloud Run template offers the commented `STAINLEX_MONITOR_HISTORY` value and a grant for a bucket of its own.
 - **R2 and D1** are the two stores a Worker can reach. Set one, not both: a Worker with the R2 binding and `STAINLEX_MONITOR_HISTORY` fails at start naming the variables. The wrangler template has both commented out. D1 keeps the same content in tables named `_stainlex_monitor_run`, `_stainlex_monitor_failure`, `_stainlex_monitor_summary`, `_stainlex_monitor_summary_chunk` and `_stainlex_monitor_day`, created by the history part of `monitor-d1-schema.sql`. The summary is stored in chunks of at most 90,000 bytes and committed by one conditional update, so a write that fails midway is never read.
-- **A D1 database made before the daily files needs their table once.** Until it has it, the daily figures stay in the summary, for `keepDays` days as before, nothing is lost, and each run says so with `Monitor/HistoryUnwritable`. That counts as an impaired monitor, so a [heartbeat](monitor-heartbeat.md) is pinged at `failUrl`, or not at all without one, until the table is there. Create it with this command, where `stainlex-monitor` is the `database_name` in `wrangler.toml`:
+- **A D1 database made before the daily files needs their table once.** Until it has it, the daily figures stay in the summary, for `keepDays` days as before, nothing is lost, and the first run of each UTC day at a location says so with the Note `Monitor/UpgradeStepNeeded`. It changes neither the exit code nor the [heartbeat](monitor-heartbeat.md). Create it with this command, where `stainlex-monitor` is the `database_name` in `wrangler.toml`:
 
   ```sh
   npx wrangler d1 execute stainlex-monitor --remote --command "CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (location TEXT NOT NULL, day TEXT NOT NULL, groupIndex INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY (location, day, groupIndex));"
   ```
 
-- **D1 keeps no status feed.** Everything else in this guide works with D1, the dashboard and the quorum included, but a status page cannot follow the monitor. The first run of each UTC day says so with `Monitor/HistoryUnwritable`, a Warning that fails nothing. To have the feed, remove `STAINLEX_MONITOR_HISTORY` and bind an R2 bucket as `STAINLEX_MONITOR_HISTORY_BUCKET`. Runs recorded in D1 stay there and are not copied.
+- **D1 keeps no status feed.** Everything else in this guide works with D1, the dashboard and the quorum included, but a status page cannot follow the monitor. The first run of each UTC day says so with the Note `Monitor/UpgradeStepNeeded`, which changes neither the exit code nor the heartbeat. To have the feed, remove `STAINLEX_MONITOR_HISTORY` and bind an R2 bucket as `STAINLEX_MONITOR_HISTORY_BUCKET`. Runs recorded in D1 stay there and are not copied.
 
 The keys, the same in a folder and an object store (D1 holds the same content in rows, without the feed), are:
 
@@ -106,7 +106,7 @@ history:
 
 Stainlex 0.4 kept the daily figures in the summary. The first runs of a newer stainlex move them into daily files: the day of the run, and at most 10 older days a run, so 30 days take three runs. Each day is moved once. A run that stops halfway leaves nothing counted twice or lost, the next one goes on, and the dashboard shows the same figures all the while.
 
-An older stainlex can still read the new history and neither changes nor deletes the daily files. It does not know them, so its dashboard shows no uptime, latency or daily bars but those of the runs it adds itself. A newer stainlex counts those runs in the daily files when it runs again.
+**If you go back to 0.4.x, its dashboard shows no uptime until you update again.** An older stainlex still reads the new history and alerts as before, and it neither changes nor deletes the daily files. It does not know them, so its dashboard has no uptime, latency or daily bars but those of the runs it adds itself. Nothing is lost: when you update again, the older days are back and those runs are counted with them.
 
 ## Write the dashboard
 

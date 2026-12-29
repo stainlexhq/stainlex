@@ -4,6 +4,7 @@ import { checkDaysKept } from '../constants/check-day.constant.js';
 import { historyUnwritableCode, utcDayLength } from '../constants/run-history.constant.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import { isFirstRunOfDay } from './first-run-of-day.function.js';
 import { RunHistoryWarningService } from './run-history-warning.service.js';
 
 /** The oldest of `kept` whole UTC days that end with the day of `now`, `yyyy-mm-dd`. */
@@ -36,12 +37,10 @@ export class RunHistoryPruneService {
     read: IRunHistorySummaryRead,
     scope: IRunHistoryScope,
   ): Promise<IDiagnostic[]> {
-    const now = scope.clock.now();
-    const today = now.toISOString().slice(0, utcDayLength);
-    const isPrunedToday = read.summary?.updatedAt.slice(0, utcDayLength) === today;
-    if (scope.partialSignal !== undefined || read.isAccessFailure || isPrunedToday) {
+    if (!isFirstRunOfDay(read, scope)) {
       return [];
     }
+    const now = scope.clock.now();
     try {
       await scope.store.prune(
         location,

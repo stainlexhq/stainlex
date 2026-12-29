@@ -138,16 +138,15 @@ describe('the days of a history in D1 (F50 task 1709)', () => {
   it('keeps the days in the summary while the D1 table is missing and says so', async () => {
     const database = new SqliteD1Database(readOldD1Schema());
     const store = new D1RunHistoryStore(database);
-    await store.writeSummary(buildOldSummary(['a']), null);
-    for (const index of [0, 1]) {
-      const [warning, ...rest] = await recordRun(store, index, ['a']);
-      expect(rest).toEqual([]);
-      expect(warning).toBe(
-        'Monitor/HistoryUnwritable The daily figures stay in the run history summary: this D1 database has no table ' +
-          `for the daily files. Create it once with wrangler d1 execute <database> --remote --command "${d1DayTableSql}" ` +
-          'where <database> is the database_name in wrangler.toml.',
-      );
-    }
+    const old = { ...buildOldSummary(['a']), updatedAt: '2026-11-29T23:59:00.000Z' };
+    await store.writeSummary(old, null);
+    // The first run of the UTC day says it, and no other.
+    expect(await recordRun(store, 0, ['a'])).toEqual([
+      'Monitor/UpgradeStepNeeded The daily figures stay in the run history summary, and none is lost: this D1 database ' +
+        'has no table for the daily files. Create it once with wrangler d1 execute <database> --remote --command ' +
+        `"${d1DayTableSql}" where <database> is the database_name in wrangler.toml.`,
+    ]);
+    expect(await recordRun(store, 1, ['a'])).toEqual([]);
     const held = (await store.readSummary(specLocation)).summary?.checks[0]?.days;
     expect(held).toHaveLength(30);
     expect(held?.at(-1)).toMatchObject({ date: today, runs: 1442, failures: 5 });

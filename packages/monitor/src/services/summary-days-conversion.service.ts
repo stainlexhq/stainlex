@@ -5,7 +5,7 @@ import {
   emptyCheckDay,
   summaryDaysMovedPerRun,
 } from '../constants/check-day.constant.js';
-import { historyUnwritableCode, utcDayLength } from '../constants/run-history.constant.js';
+import { utcDayLength } from '../constants/run-history.constant.js';
 import type { ICheckDay } from '../interfaces/i-check-day.js';
 import type { ICheckDayFigures } from '../interfaces/i-check-day-figures.js';
 import type { IRunDaysOutcome } from '../interfaces/i-run-days-outcome.js';
@@ -15,6 +15,7 @@ import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-sc
 import type { ISummaryDays } from '../interfaces/i-summary-days.js';
 import { CheckDayService } from './check-day.service.js';
 import { CheckDayWriteService } from './check-day-write.service.js';
+import { isFirstRunOfDay } from './first-run-of-day.function.js';
 import { RunHistoryWarningService } from './run-history-warning.service.js';
 import { readDaysUpdatedAt } from './summary-days-mark.function.js';
 
@@ -57,16 +58,17 @@ export class SummaryDaysConversionService {
     const run = await this.dayWrites.countRun(record, scope, (day) =>
       this.addSummaryDay(day, date, held),
     );
-    const isLastWrite = scope.partialSignal === undefined;
     if (run.unsupportedProblem !== null) {
-      const message = `The daily figures stay in the run history summary: ${run.unsupportedProblem}.`;
-      const warning = this.warnings.build(historyUnwritableCode, message, scope);
-      return { summary, isCountedInSummary: true, warnings: isLastWrite ? [warning] : [] };
+      const message = `The daily figures stay in the run history summary, and none is lost: ${run.unsupportedProblem}.`;
+      const isSaidNow = isFirstRunOfDay(scope.progress.summaryBefore, scope);
+      const notes = isSaidNow ? [this.warnings.buildUpgradeNote(message, scope)] : [];
+      return { summary, isCountedInSummary: true, warnings: notes };
     }
     if (!run.isWritten) {
       return { summary, isCountedInSummary: false, warnings: run.warnings };
     }
     const movedDates = new Set([date]);
+    const isLastWrite = scope.partialSignal === undefined;
     const moveWarnings = isLastWrite
       ? await this.moveOlderDays(location, held, movedDates, scope)
       : [];

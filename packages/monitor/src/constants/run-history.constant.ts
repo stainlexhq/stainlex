@@ -35,5 +35,11 @@ export const historyConflictCode = 'Monitor/HistoryConflict';
 /** Raised (Warning) when a summary or daily file cannot be read (appendix §E). */
 export const historyUnreadableCode = 'Monitor/HistoryUnreadable';
 
+/**
+ * Raised (Note) when all works as before an upgrade, and something new needs a step from the user (F50, appendix 2 §G):
+ * never an impairment, so an upgrade alarms nobody.
+ */
+export const upgradeStepNeededCode = 'Monitor/UpgradeStepNeeded';
+
 /** The length of a UTC day, `yyyy-mm-dd`, at the start of an ISO 8601 UTC string. */
 export const utcDayLength = 10;

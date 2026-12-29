@@ -79,7 +79,7 @@ describe.each(Object.entries(historyStoreBuilders))(
     });
 
     // The R2 binding has no confirmed create-only write, so there the day exists before the runs race for it.
-    it('counts each run once when two runs and two locations write at the same time', async () => {
+    it('counts each run once when five runs and two locations write at the same time', async () => {
       const store = await build();
       const startedAt = '2026-12-29T10:00:00.000Z';
       const writeRun = async (runId: string, location: string): Promise<void> => {
@@ -121,15 +121,14 @@ describe.each(Object.entries(historyStoreBuilders))(
         await writeRun('r0', specLocation);
       }
       await Promise.all([
-        writeRun('r1', specLocation),
-        writeRun('r2', specLocation),
-        writeRun('r3', 'us-east'),
+        ...['r1', 'r2', 'r3', 'r4', 'r5'].map((runId) => writeRun(runId, specLocation)),
+        writeRun('r6', 'us-east'),
       ]);
       const failedOf = async (location: string): Promise<number[]> =>
         Object.values((await store.readDay(location, '2026-12-29')).day?.checks ?? {}).map(
           ({ failed }) => failed,
         );
-      const runs = isRacingFromStart ? 2 : 3;
+      const runs = isRacingFromStart ? 5 : 6;
       expect(await failedOf(specLocation)).toEqual([runs, runs, runs]);
       expect(await failedOf('us-east')).toEqual([1, 1, 1]);
     });

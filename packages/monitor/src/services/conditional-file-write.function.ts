@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
@@ -7,11 +7,16 @@ import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-wr
 /** How many hex digits of a text's SHA-256 name its revision. */
 const revisionLength = 32;
 
-/** The new text's file inside the folder that claims a write. */
-const claimedFileName = 'next';
-
 /** Stands for the revision of a missing file in the name of a claim. */
 const missingRevision = 'missing';
+
+/** The errors Windows gives for a file or folder that another process has open. */
+const heldOpenCodes: readonly unknown[] = ['EPERM', 'EACCES', 'EBUSY'];
+
+/** Whether a file system error may pass by itself. */
+function isHeldOpen(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && heldOpenCodes.includes(error.code);
+}
 
 /** Whether a file system error is the one a missing file or folder gives. */
 function isMissing(error: unknown): boolean {
@@ -51,15 +56,17 @@ async function readRevision(path: string): Promise<string | null> {
 }
 
 /**
- * Claims a write: makes a folder that holds the new text, whole, unless another writer has made it.
+ * Claims a write: makes a folder that holds the new text, whole, in a file named by its revision, unless another writer
+ * has made it.
  *
  * @returns whether this writer made it; rejects when no writer could.
  */
 async function claimWrite(claimPath: string, text: string): Promise<boolean> {
-  const temporaryPath = `${claimPath}.${toFileRevision(text)}.tmp`;
+  const newRevision = toFileRevision(text);
+  const temporaryPath = `${claimPath}.${newRevision}.tmp`;
   try {
     await mkdir(temporaryPath, { recursive: true });
-    await writeFile(join(temporaryPath, claimedFileName), text, 'utf8');
+    await writeFile(join(temporaryPath, newRevision), text, 'utf8');
     await rename(temporaryPath, claimPath);
     return true;
   } catch (error) {
@@ -86,9 +93,12 @@ async function finishClaimedWrite(
   claimPath: string,
   revision: string | null,
 ): Promise<boolean> {
-  const isUnchanged = (await readRevision(path)) === revision;
+  // Read before the file is looked at: a claim that a late writer makes after this holds another name, so the rename
+  // below fails rather than put that writer's text over a newer one.
+  const [claimedRevision] = await readdir(claimPath);
+  const isUnchanged = claimedRevision !== undefined && (await readRevision(path)) === revision;
   if (isUnchanged) {
-    await rename(join(claimPath, claimedFileName), path);
+    await rename(join(claimPath, claimedRevision), path);
   }
   await rm(claimPath, { recursive: true, force: true }).catch(() => undefined);
   return isUnchanged;
@@ -102,7 +112,8 @@ async function finishClaimedWrite(
  * A file system has no conditional write. So the right to follow a revision is a folder of its own beside the file,
  * `<path>.<revision>.claim`, that holds the new text: renaming a folder into place fails while another holds that name.
  * The text is then renamed over the file. When a process dies between the two, the next writer of that revision finds the
- * folder and finishes the write, so what the dead one counted is kept and no lock is left behind. A hard link would do on
+ * folder and finishes the write, so what the dead one counted is kept and no lock is left behind. The text's file is named
+ * by its revision, so however many processes write at once, one never moves a text it did not mean to. A hard link would do on
  * Linux; on Windows a file made by one cannot always be replaced again.
  *
  * @param path - the file; its folder is created when missing.
@@ -122,9 +133,10 @@ export async function replaceFileAtRevision(
     await mkdir(dirname(path), { recursive: true });
     isOwnClaim = await claimWrite(claimPath, text);
   } catch (error) {
-    // The other writer finished between the two looks at its claim: that is a conflict, and anything else a problem.
+    // The other writer finished between the two looks at its claim, or Windows holds a file open for a moment, as a virus
+    // scanner does: both are worth another try, and anything else is a problem.
     const isChanged = (await readRevision(path).catch(() => revision)) !== revision;
-    return refuse(describeError(error), isChanged);
+    return refuse(describeError(error), isChanged || isHeldOpen(error));
   }
   try {
     const isUnchanged = await finishClaimedWrite(path, claimPath, revision);
