@@ -1,4 +1,5 @@
-import type { IStatusStore } from '@stainlex/status';
+import type { IStatusSignInConfig, IStatusStore } from '@stainlex/status';
+import type { CustomFetch } from 'openid-client';
 
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
 
@@ -8,4 +9,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   store: IStatusStore;
   /** `adminUrl` of `status.yml`: the only address whose pages may change anything. */
   adminUrl: string;
+  /** `signIn` of `status.yml`, the parts that are on; without it only the link of the host signs in. */
+  signIn?: IStatusSignInConfig | undefined;
+  /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
+  fetchFromProvider?: CustomFetch;
 }

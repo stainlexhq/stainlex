@@ -2,7 +2,7 @@
 export enum SignInRefusal {
   /** The attempt is unknown, used, too old, or was started in another browser. */
   attemptOver = 'attemptOver',
-  /** The person said no at the provider. */
+  /** The person said no at the provider, or the provider did not let them into the app: it says the same for both. */
   cancelled = 'cancelled',
   /** The provider could not be reached, or did not answer as a provider does. */
   providerUnavailable = 'providerUnavailable',
