@@ -1,4 +1,4 @@
-import type { PageState } from '../constants/page-icons.constant.js';
+import type { PageState } from '../interfaces/i-page-state.js';
 import type { IPageFact } from '../interfaces/i-page-fact.js';
 import type { IPageHero } from '../interfaces/i-page-hero.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';

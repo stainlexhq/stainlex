@@ -8,7 +8,6 @@ import { UptimeDayService } from '../services/uptime-day.service.js';
 import {
   createComponents,
   describeRequest,
-  type IShownSpan,
   openComponentServers,
   readSpans,
 } from './status-components-fixture.spec-support.js';
@@ -16,25 +15,13 @@ import {
   countRows,
   describeOpening,
   expectRefused,
+  hour,
   requestAs,
   requireRead,
   say,
+  span,
 } from './status-incidents-fixture.spec-support.js';
-import { type IStatusStoreDatabases, startMs } from './status-store-fixture.spec-support.js';
-
-/** @returns the moment some hours after the clocks' start. */
-function hour(number: number): number {
-  return startMs + number * 3_600_000;
-}
-
-/** @returns a span from one hour to another. */
-function span(status: `${ComponentStatus}`, from: number, to: number | null): IShownSpan {
-  return {
-    status: status as ComponentStatus,
-    startedAt: hour(from),
-    endedAt: to === null ? null : hour(to),
-  };
-}
+import type { IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
 
 /** The tests of past incidents. */
 function defineBackfillTests(databases: IStatusStoreDatabases): void {

@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./preview": {
+      "source": "./src/preview.exports.ts",
+      "types": "./dist/preview.exports.d.ts",
+      "default": "./dist/preview.exports.js"
+    },
     "./test-support/*": {
       "source": "./src/test-support/*.spec-support.ts"
     }

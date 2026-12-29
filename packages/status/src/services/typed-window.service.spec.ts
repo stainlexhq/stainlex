@@ -2,6 +2,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 import { TypedWindowOutcome } from '../enums/typed-window-outcome.enum.js';
 import { WindowField } from '../enums/window-field.enum.js';
+import { YearlessDay } from '../enums/yearless-day.enum.js';
 import type { IReadWindow } from '../interfaces/i-read-window.js';
 import type { ITypedMoment } from '../interfaces/i-typed-moment.js';
 import type { ITypedWindow } from '../interfaces/i-typed-window.js';
@@ -58,6 +59,50 @@ describe('TypedWindowService', () => {
         isSecond: false,
         isPast: false,
       },
+    });
+  });
+
+  it('reads a day without a year as the latest one for what has happened', () => {
+    const typed = typedWindow(typedMoment('28 Dec', '22:00'), typedMoment('2 Jan', '1:30'));
+    const window = requireWindow(service.read({ ...typed, yearlessDay: YearlessDay.latest }));
+
+    expect([window.start.moment, window.end.moment]).toEqual([
+      '2024-12-28T22:00:00.000Z',
+      '2025-01-02T01:30:00.000Z',
+    ]);
+  });
+
+  it('reads one date and time where no window is asked for', () => {
+    const context = {
+      ...{ zoneId: 'America/New_York', language: 'en' },
+      yearlessDay: YearlessDay.latest,
+    };
+
+    expect(service.readMoment(typedMoment('28 Dec', '14:12'), context)).toEqual({
+      outcome: TypedWindowOutcome.moment,
+      zoneId: 'America/New_York',
+      at: {
+        ...{ moment: '2024-12-28T19:12:00.000Z', offsetMinutes: -300, movedForwardMinutes: 0 },
+        ...{ secondMoment: null, isSecond: false, isPast: true },
+      },
+    });
+    expect(service.readMoment(typedMoment('next week', ''), context)).toEqual({
+      outcome: TypedWindowOutcome.problem,
+      problems: [
+        {
+          field: WindowField.date,
+          text: '"next week" is not a date we can read. Write it like 10 Jan 2027.',
+        },
+        { field: WindowField.time, text: 'Write it like 22:00.' },
+      ],
+    });
+    expect(service.readMoment(typedMoment('10/01/2024', '14:12'), context)).toMatchObject({
+      outcome: TypedWindowOutcome.question,
+      text: 'Which day is 10/01/2024?',
+    });
+    const elsewhere = { ...context, zoneId: 'Mars/Olympus' };
+    expect(service.readMoment(typedMoment('28 Dec', '14:12'), elsewhere)).toMatchObject({
+      problems: [{ field: WindowField.zone }],
     });
   });
 

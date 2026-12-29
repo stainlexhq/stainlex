@@ -9,7 +9,8 @@ import type { IIncident } from '../interfaces/i-incident.js';
 import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
-import { describeRequest } from './status-components-fixture.spec-support.js';
+import { describeRequest, type IShownSpan } from './status-components-fixture.spec-support.js';
+import { startMs } from './status-store-fixture.spec-support.js';
 
 /** What the tests read of a refusal. */
 interface IRefusal {
@@ -83,4 +84,18 @@ export async function expectRefused(
     return refusal ?? code;
   });
   expect(reasons).toEqual(attempts.map(([reason]) => reason));
+}
+
+/** @returns the moment some hours after the clocks' start. */
+export function hour(number: number): number {
+  return startMs + number * 3_600_000;
+}
+
+/** @returns a span from one hour to another. */
+export function span(status: `${ComponentStatus}`, from: number, to: number | null): IShownSpan {
+  return {
+    status: status as ComponentStatus,
+    startedAt: hour(from),
+    endedAt: to === null ? null : hour(to),
+  };
 }

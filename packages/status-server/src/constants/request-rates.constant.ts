@@ -22,5 +22,14 @@ export const requestRates: Readonly<Record<RouteLimit, IRequestRate>> = {
   [RouteLimit.api]: { maxRequests: 60, windowMs: minuteMs },
 };
 
-/** Tries to sign in to one account (F50, design appendix §D). */
-export const accountSignInRate: IRequestRate = { maxRequests: 5, windowMs: 15 * minuteMs };
+/** Tries to sign in to one account from one address, which for a link by email is also the most mails they can cause (F50, design appendix §D). */
+export const accountSignInRate: IRequestRate = { maxRequests: 5, windowMs: 60 * minuteMs };
+
+/**
+ * Sign-in links by email to one mailbox, wherever they are asked for, so that nobody can flood it (F50, design part 2 §9.4).
+ * It is well over {@link accountSignInRate}, or one stranger could use it up and shut the person out.
+ */
+export const signInMailRate: IRequestRate = { maxRequests: 20, windowMs: 60 * minuteMs };
+
+/** Lines in the host's log about one mailbox that has had all of {@link signInMailRate}. */
+export const fullMailboxReportRate: IRequestRate = { maxRequests: 1, windowMs: 60 * minuteMs };

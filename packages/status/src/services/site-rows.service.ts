@@ -197,7 +197,7 @@ export class SiteRowsService {
     });
   }
 
-  /** Reads the events' updates, the team's private notes left where they are. */
+  /** Reads the events' updates, the team's private notes left where they are. Of two with one time, the later written is newer. */
   private readUpdates(eventIdsJson: string): Promise<ISiteUpdateRow[]> {
     return this.reader.readAll<ISiteUpdateRow>({
       sql: `SELECT id, incidentId AS eventId, state, body AS text, displayAt AS displayAtMs, createdAt AS createdAtMs,
@@ -205,7 +205,7 @@ export class SiteRowsService {
   FROM incidentUpdate
   WHERE incidentId IN (SELECT value FROM json_each(?1)) AND isPublic = 1
     AND state IN (SELECT value FROM json_each(?2))
-  ORDER BY incidentId, displayAt DESC, createdAt DESC, id`,
+  ORDER BY incidentId, displayAt DESC, rowid DESC`,
       values: [eventIdsJson, publicStatesJson],
     });
   }
