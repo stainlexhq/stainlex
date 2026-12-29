@@ -2,18 +2,15 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { CheckFileWriterService, type IHttpRequester } from '@stainlex/monitor';
-import {
-  GcpMetadataTokenProvider,
-  JsonApiGcsObjectClient,
-  s3StoreVariables,
-} from '@stainlex/monitor-runners';
+import { s3StoreVariables } from '@stainlex/monitor-runners';
 import { createInitStoreCheckService, InitPlanService } from '@stainlex/status';
-import { RoutingPublishTarget, StoreCredentialsService } from '@stainlex/status-runners';
+import { RoutingPublishTarget } from '@stainlex/status-runners';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusInitService } from './services/status-init.service.js';
+import { createPageStoreClients } from './status-store-clients.wiring.js';
 
 /**
  * Binds `status init` (F50, design part 1 §0.1) with the writer rooted at the start directory, as `monitor init` has it.
@@ -44,11 +41,7 @@ export function createStatusInitService(
     storeVariables: new EnvService().resolveStatusStoreVariables(),
     openStore: (address, variables) =>
       new RoutingPublishTarget(address, {
-        s3Client: new StoreCredentialsService({ read: () => variables }).createS3Client('page'),
-        gcsClient: new JsonApiGcsObjectClient(
-          httpRequester,
-          new GcpMetadataTokenProvider(httpRequester, options.clock),
-        ),
+        ...createPageStoreClients(variables, httpRequester, options.clock),
         startDirectory,
       }),
   });

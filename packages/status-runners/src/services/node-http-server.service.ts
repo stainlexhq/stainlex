@@ -4,6 +4,7 @@ import type { Socket } from 'node:net';
 import { type RequestHandlerService, securityHeaders } from '@stainlex/status-server';
 
 import type { IRunningHttpServer } from '../interfaces/i-running-http-server.js';
+import { AfterAnswerService } from './after-answer.service.js';
 
 /** The limits of Node's own parser, before a request reaches the handler (F50, design part 3 §15). */
 const connectionLimits = {
@@ -45,8 +46,14 @@ export class NodeHttpServerService {
   /** The connections with an answer under way, into which nothing else may be written. */
   private readonly answering = new WeakSet<Socket>();
 
-  /** @param handler - answers every request. */
-  constructor(private readonly handler: Pick<RequestHandlerService, 'handle'>) {}
+  /**
+   * @param handler - answers every request.
+   * @param afterAnswer - does the work that a request leaves for after its answer.
+   */
+  constructor(
+    private readonly handler: Pick<RequestHandlerService, 'handle'>,
+    private readonly afterAnswer = new AfterAnswerService(),
+  ) {}
 
   /**
    * Starts to listen.
@@ -88,7 +95,7 @@ export class NodeHttpServerService {
         response.writeHead(400, Object.fromEntries(securityHeaders)).end();
         return;
       }
-      const answer = await this.handler.handle(webRequest, socket.remoteAddress ?? '');
+      const answer = await this.handle(webRequest, socket.remoteAddress ?? '', response);
       const body = new Uint8Array(await answer.arrayBuffer());
       response.statusCode = answer.status;
       answer.headers.forEach((value, name) => response.appendHeader(name, value));
@@ -98,6 +105,20 @@ export class NodeHttpServerService {
     } catch {
       response.destroy();
     }
+  }
+
+  /** Has a request handled, and what it leaves for later done once its answer has left or its client has hung up. */
+  private handle(
+    webRequest: Request,
+    connectionAddress: string,
+    response: ServerResponse,
+  ): Promise<Response> {
+    const answered = new Promise<void>((resolve) => {
+      response.once('close', resolve);
+    });
+    return this.afterAnswer.track(answered, () =>
+      this.handler.handle(webRequest, connectionAddress),
+    );
   }
 
   /** @returns the request as the web knows it; `null` for a method or an address that no web request can have. */
@@ -157,7 +178,7 @@ export class NodeHttpServerService {
     );
   }
 
-  /** Takes no more requests, and waits for the ones in flight, though not for ever. */
+  /** Takes no more requests, and waits for the ones in flight, though not for ever, and for the work they left. */
   private async close(server: Server): Promise<void> {
     const timer = setTimeout(() => server.closeAllConnections(), closeGraceMs);
     try {
@@ -167,5 +188,6 @@ export class NodeHttpServerService {
     } finally {
       clearTimeout(timer);
     }
+    await this.afterAnswer.finish();
   }
 }

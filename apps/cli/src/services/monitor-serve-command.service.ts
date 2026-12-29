@@ -1,5 +1,5 @@
 import { defaultMonitorConcurrency, runnerLabels } from '@stainlex/monitor';
-import { type Command, InvalidArgumentError, Option } from 'commander';
+import { type Command, Option } from 'commander';
 
 import type { EnvService } from '@stainlex/core';
 
@@ -19,6 +19,7 @@ import type { IMonitorServeCommandOptions } from '../interfaces/i-monitor-serve-
 import { parseMonitorConcurrency } from './monitor-concurrency.function.js';
 import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorServeService } from './monitor-serve.service.js';
+import { parsePort } from './parse-port.function.js';
 
 /**
  * Adds `stainlex monitor serve` to the `monitor` group (F48, M16 design §8): the Cloud Run entry.
@@ -64,7 +65,7 @@ export class MonitorServeCommandService {
       )
       .addOption(
         new Option('--port <n>', 'the port to listen on (default: PORT, else 8080)').argParser(
-          (text: string) => this.parsePort(text),
+          parsePort,
         ),
       )
       .option('--label <text>', 'the label the report and the Slack header carry')
@@ -104,20 +105,5 @@ export class MonitorServeCommandService {
           },
         ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
       });
-  }
-
-  /**
-   * Reads one `--port`.
-   *
-   * @param text - the flag's value.
-   * @returns the port.
-   * @throws InvalidArgumentError, a usage error (exit `2`), when it is not a whole number from 0 to 65535.
-   */
-  private parsePort(text: string): number {
-    const port = Number(text);
-    if (text === '' || !Number.isInteger(port) || port < 0 || port > 65_535) {
-      throw new InvalidArgumentError('Expected a whole number from 0 to 65535.');
-    }
-    return port;
   }
 }

@@ -121,6 +121,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
     openDatabase: failUncalled,
     loadServerModule: failUncalled,
+    serve: failUncalled,
     init: failUncalled,
   },
 };

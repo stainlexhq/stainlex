@@ -36,6 +36,12 @@ export const statusCommandGroup: ICliCommandGroup = {
       optionEffects: [],
     },
     {
+      path: 'status serve',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it runs until it is stopped',
+      optionEffects: readOptions('--admin-port', '--state'),
+    },
+    {
       path: 'status sign-in-link',
       effect: CommandEffect.unservable,
       unservedReason:
