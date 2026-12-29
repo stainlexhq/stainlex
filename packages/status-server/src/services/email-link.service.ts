@@ -3,7 +3,6 @@ import { logLine } from '@stainlex/status';
 import { emailLinkRules } from '../constants/email-link-rules.constant.js';
 import { signInMailRate } from '../constants/request-rates.constant.js';
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
-import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import { SignInMailNotSentException } from '../exceptions/sign-in-mail-not-sent.exception.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
 import type { IEmailLinkParts } from '../interfaces/i-email-link-parts.js';
@@ -127,12 +126,25 @@ export class EmailLinkService {
       if (member === null) {
         return;
       }
-      await rateLimits.countSignInMail(member.id);
+      if (!(await rateLimits.countSignInMail(member.id))) {
+        await this.reportFullMailbox(member.id);
+        return;
+      }
       const token = secretSource.createSecret();
       await this.keepAttempt(token, browserSecret, member);
       await method.start(this.toAttempt(token, member.email));
     } catch (error) {
       reportFailure(logLine`A sign-in mail was not sent: ${this.describeFailure(error)}`);
+    }
+  }
+
+  /** Tells the host, once an hour, that somebody seems to flood a mailbox. */
+  private async reportFullMailbox(memberId: string): Promise<void> {
+    if (await this.parts.rateLimits.countFullMailboxReport(memberId)) {
+      const { maxRequests } = signInMailRate;
+      this.parts.reportFailure(
+        logLine`A sign-in mail was not sent: one mailbox gets ${maxRequests} an hour`,
+      );
     }
   }
 
@@ -170,9 +182,6 @@ export class EmailLinkService {
   private describeFailure(error: unknown): string {
     if (error instanceof SignInMailNotSentException) {
       return error.reason;
-    }
-    if (error instanceof RequestRefusedException) {
-      return `one mailbox gets ${String(signInMailRate.maxRequests)} an hour`;
     }
     return error instanceof Error ? error.name : typeof error;
   }
