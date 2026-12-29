@@ -1,6 +1,7 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
+import { createEmailLinks } from './email-link.module.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -9,6 +10,7 @@ import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
+import { EmailLinkScreenService } from './services/email-link-screen.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -61,8 +63,18 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         new RateLimitService(store, clock),
         createMembers(store),
       );
-      const signInRoutes = new SignInRoutesService(createSignInLinkService(store), sessions, shell);
-      const table = new RouteTableService([...assets.buildRoutes(), ...signInRoutes.buildRoutes()]);
+      const emailLinks = createEmailLinks(options, sessions, createMembers(store), parts);
+      const signInRoutes = new SignInRoutesService(
+        createSignInLinkService(store),
+        emailLinks,
+        sessions,
+        shell,
+      );
+      const table = new RouteTableService([
+        ...assets.buildRoutes(),
+        ...signInRoutes.buildRoutes(),
+        ...(emailLinks === null ? [] : new EmailLinkScreenService(emailLinks, shell).buildRoutes()),
+      ]);
       return new RequestHandlerService(table, guard, shell, options);
     },
     createTeamAlertService: (options) =>
