@@ -116,5 +116,9 @@ export const schemaStep1: ISchemaStep = {
   createdBy TEXT NOT NULL, createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, lastUsedAt INTEGER, revokedAt INTEGER
 )`,
     `CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL)`,
+    `CREATE TABLE stoppedPart (               -- a part that does not work, so that the team hears of it once
+  part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
+  claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
+)`,
   ],
 };

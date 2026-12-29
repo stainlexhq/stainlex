@@ -170,6 +170,10 @@ CREATE TABLE importedRow (               -- what an import wrote, to tell an edi
   kind TEXT NOT NULL, externalId TEXT NOT NULL, writtenHash TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, externalId)
 );
 CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL);
+CREATE TABLE stoppedPart (               -- a part that does not work, so that the team hears of it once
+  part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
+  claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
+);
 ```
 
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
