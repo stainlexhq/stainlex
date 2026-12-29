@@ -1,23 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createStatusModule, type IStatusModuleParts } from '@stainlex/status';
-
-import { createStatusServerModule } from '../status-server.module.js';
+import { AdminAccess } from '../test-support/admin-access.spec-support.js';
 import { AdminAssetService } from './admin-asset.service.js';
 
 const origin = 'https://admin.example.com';
 
+let access: AdminAccess;
+
+beforeEach(async () => {
+  access = await AdminAccess.open();
+});
+
+afterEach(async () => {
+  await access.close();
+});
+
 describe('AdminAssetService (F50, task 1745)', () => {
   it('serves its own assets by hash and nothing else from disk', async () => {
     const assets = await AdminAssetService.create();
-    const parts: IStatusModuleParts = {
-      clock: { now: () => new Date(0) },
-      random: { nextFloat: () => 0.5 },
-    };
-    const handler = await createStatusServerModule({
-      ...parts,
-      statusModule: createStatusModule(parts),
-    }).createAdminHandler({ trustedProxies: 0, reportFailure: () => undefined });
+    const handler = await access.buildAdminHandler();
     const get = async (path: string): Promise<Response> =>
       handler.handle(new Request(`${origin}${path}`), '10.0.0.2');
 

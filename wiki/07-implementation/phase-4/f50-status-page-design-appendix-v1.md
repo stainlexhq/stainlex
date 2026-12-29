@@ -280,7 +280,7 @@ scope is the session: no API key opens it.
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
 | `open` | 300 a minute for an IP address |
-| `signIn` | 10 in 10 minutes for an IP address, and 5 in 15 minutes for an account |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 in 15 minutes for an account from one address |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 

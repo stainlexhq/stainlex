@@ -1,3 +1,5 @@
+import { expect } from 'vitest';
+
 import type { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import type { ComponentStatus } from '../enums/component-status.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
@@ -8,6 +10,12 @@ import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import { describeRequest } from './status-components-fixture.spec-support.js';
+
+/** What the tests read of a refusal. */
+interface IRefusal {
+  refusal?: string;
+  code: string;
+}
 
 /** A number a query gives. */
 interface ICountRow {
@@ -58,4 +66,21 @@ export async function countRows(
     values: [],
   });
   return row?.count ?? 0;
+}
+
+/**
+ * Checks that each attempt is refused, and for its own reason.
+ *
+ * @param attempts - for each attempt, the refusal, or the exception's code when it has none.
+ */
+export async function expectRefused(
+  attempts: ReadonlyArray<readonly [string, Promise<unknown>]>,
+): Promise<void> {
+  const results = await Promise.allSettled(attempts.map(([, attempt]) => attempt));
+  const reasons = results.map((result) => {
+    if (result.status === 'fulfilled') return 'made';
+    const { refusal, code } = result.reason as IRefusal;
+    return refusal ?? code;
+  });
+  expect(reasons).toEqual(attempts.map(([reason]) => reason));
 }

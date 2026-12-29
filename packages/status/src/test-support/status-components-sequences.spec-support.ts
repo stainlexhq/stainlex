@@ -67,8 +67,8 @@ class RandomSequence {
     this.store = servers.first;
     this.content = servers.firstContent;
     this.incidents = new RandomIncidents(this.model, {
-      pick: (items) => this.pick(items),
-      note: (...words) => this.note(...words),
+      pick: <TItem>(items: readonly TItem[]): TItem => this.pick(items),
+      note: (...words: string[]): string => this.note(...words),
     });
   }
 

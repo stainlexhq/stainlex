@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
+import { UptimeService } from '../services/uptime.service.js';
+import { UptimeDayService } from '../services/uptime-day.service.js';
 import {
   createComponents,
   describeRequest,
@@ -12,6 +14,7 @@ import {
 import {
   countRows,
   describeOpening,
+  expectRefused,
   requestAs,
   requireRead,
   say,
@@ -56,6 +59,11 @@ function defineBackfillTests(databases: IStatusStoreDatabases): void {
       updates: [{ components: [{ oldStatus: 'partial_outage', newStatus: 'operational' }] }],
     });
     expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(0);
+    // Three of the day's 24 hours at 30%.
+    const history = { startDate: null, spans: await readSpans(first, api), storedDays: [] };
+    const day = { date: '2026-12-29', startsAt: hour(0), endsAt: hour(24) };
+    const days = new UptimeDayService().workOutDays(history, [day]);
+    expect(new UptimeService().workOutPercent(days)).toBe(96.25);
 
     const reopening = { state: 'investigating' as IncidentState, message: 'It is back.' };
     await firstContent.incidents.update(describeRequest('again'), target.id, reopening);
@@ -172,7 +180,7 @@ function defineDraftTests(databases: IStatusStoreDatabases): void {
   });
 }
 
-/** The tests of times that are corrected or come late. */
+/** The test of times that are corrected. */
 function defineCorrectionTests(databases: IStatusStoreDatabases): void {
   it('moves the downtime with the start and the end of an incident', async () => {
     const { first, firstClock, firstContent } = await openComponentServers(databases);
@@ -197,7 +205,10 @@ function defineCorrectionTests(databases: IStatusStoreDatabases): void {
     ]);
     expect((await requireRead(firstContent, id)).resolvedAt).toBe(hour(6));
   });
+}
 
+/** The tests of updates that come late. */
+function defineLateTests(databases: IStatusStoreDatabases): void {
   it('puts a late update in its place, and works out the state from the whole timeline', async () => {
     const { first, firstClock, firstContent } = await openComponentServers(databases);
     const { incidents } = firstContent;
@@ -260,24 +271,21 @@ function defineRefusedTimeTests(databases: IStatusStoreDatabases): void {
     const request = describeRequest('x');
     const edit = (updateId: string, displayAt: number): Promise<unknown> =>
       incidents.editUpdate(request, id, updateId, { displayAt });
-    const cases: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-      ['timeInFuture', () => incidents.update(request, id, { message, displayAt: hour(10) })],
-      ['timeInFuture', () => incidents.change(request, id, { startedAt: hour(10) })],
+    const tomorrow = hour(24);
+    await expectRefused([
+      ['timeInFuture', incidents.update(request, id, { message, displayAt: tomorrow })],
+      ['timeInFuture', incidents.change(request, id, { startedAt: tomorrow })],
       [
         'timeInFuture',
-        () => incidents.open(request, describeOpening('identified', { displayAt: hour(10) })),
+        incidents.open(request, describeOpening('identified', { displayAt: tomorrow })),
       ],
-      ['timeInFuture', () => edit('secondupdate', hour(10))],
-      ['timeOutOfOrder', () => incidents.update(request, id, { message, displayAt: hour(3) })],
-      ['timeOutOfOrder', () => incidents.change(request, id, { startedAt: hour(5) })],
-      ['timeOutOfOrder', () => edit('firstupdate1', hour(-1))],
-      ['timeOutOfOrder', () => edit('firstupdate1', hour(9))],
-      ['timeOutOfOrder', () => edit('secondupdate', hour(4))],
-    ];
-
-    for (const [number, [refusal, attempt]] of cases.entries()) {
-      await expect(attempt(), `case ${String(number)}`).rejects.toMatchObject({ refusal });
-    }
+      ['timeInFuture', edit('secondupdate', tomorrow)],
+      ['timeOutOfOrder', incidents.update(request, id, { message, displayAt: hour(3) })],
+      ['timeOutOfOrder', incidents.change(request, id, { startedAt: hour(5) })],
+      ['timeOutOfOrder', edit('firstupdate1', hour(-1))],
+      ['timeOutOfOrder', edit('firstupdate1', hour(9))],
+      ['timeOutOfOrder', edit('secondupdate', hour(4))],
+    ]);
   });
 }
 
@@ -292,5 +300,6 @@ export function defineIncidentPastTests(databases: IStatusStoreDatabases): void 
   defineMeetingTests(databases);
   defineDraftTests(databases);
   defineCorrectionTests(databases);
+  defineLateTests(databases);
   defineRefusedTimeTests(databases);
 }

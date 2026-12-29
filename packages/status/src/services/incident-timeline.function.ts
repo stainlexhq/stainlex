@@ -14,6 +14,14 @@ interface IClaimedSince {
   statuses: Statuses;
 }
 
+/** What a run through the updates finds. */
+interface IReplay {
+  /** What was claimed from the start of the trouble, and from each update on. */
+  steps: readonly IClaimedSince[];
+  /** The last word on each component. */
+  statuses: Statuses;
+}
+
 const nothingClaimed: Statuses = new Map();
 
 /**
@@ -35,34 +43,43 @@ export function resolveIncidentTimeline(
   const publicUpdates = updates.filter(({ isPublic }) => isPublic);
   // Until it is public it claims nothing, but it already says which components it is about.
   const deciding = publicUpdates.length > 0 ? publicUpdates : updates;
-  const [firstUpdate] = publicUpdates;
-  const statuses = new Map<string, ComponentStatus>();
-  const steps: IClaimedSince[] = [];
-  if (firstUpdate !== undefined && !isClaiming(firstUpdate)) {
-    // A past incident: its one update says what it claimed until then.
-    for (const { id, oldStatus } of firstUpdate.components) statuses.set(id, oldStatus);
-    steps.push({ sinceMs: startedAt, statuses: new Map(statuses) });
-  }
-
-  const resolvedUpdates = new Map<string, IIncidentUpdate>();
-  for (const update of deciding) {
-    const before = steps.at(-1)?.statuses ?? nothingClaimed;
-    if (isClaiming(update) || !update.isPublic) {
-      for (const { id, newStatus } of listSaid(update)) statuses.set(id, newStatus);
-    }
-    const after = isClaiming(update) ? new Map(statuses) : nothingClaimed;
-    if (update.isPublic) {
-      const sinceMs = steps.length === 0 ? startedAt : update.displayAt;
-      steps.push({ sinceMs, statuses: after });
-      resolvedUpdates.set(update.id, withOldStatuses(update, before, after));
-    }
-  }
+  const { steps, statuses } = replayUpdates(startedAt, deciding);
+  const corrected = new Map(
+    publicUpdates.map((update, place) => {
+      const [before, after] = [steps[place], steps[place + 1]];
+      return [update.id, withOldStatuses(update, before?.statuses, after?.statuses)];
+    }),
+  );
   return {
     ...resolveStanding(deciding),
     components: [...statuses].map(([id, status]) => ({ id, status })),
-    updates: updates.map((update) => resolvedUpdates.get(update.id) ?? update),
+    updates: updates.map((update) => corrected.get(update.id) ?? update),
     claims: [...statuses.keys()].flatMap((componentId) => toClaims(componentId, steps)),
   };
+}
+
+/** Goes through the updates that decide, and notes what was claimed before the first one and after each. */
+function replayUpdates(startedAt: number, updates: readonly IIncidentUpdate[]): IReplay {
+  const [first] = updates;
+  // A past incident: its first update resolves it, and says what it claimed until then.
+  const isPast = first?.state === IncidentState.resolved;
+  const pastStatuses = isPast ? first.components : [];
+  const statuses = new Map(pastStatuses.map(({ id, oldStatus }) => [id, oldStatus]));
+  const steps: IClaimedSince[] = [{ sinceMs: startedAt, statuses: new Map(statuses) }];
+  for (const update of updates) {
+    const isFromStart = update === first && !isPast;
+    if (update.state !== IncidentState.resolved) applySaid(statuses, update);
+    steps.push({
+      sinceMs: isFromStart ? startedAt : update.displayAt,
+      statuses: isClaiming(update) ? new Map(statuses) : nothingClaimed,
+    });
+  }
+  return { steps, statuses };
+}
+
+/** Puts what an update says over what was said before. */
+function applySaid(statuses: Map<string, ComponentStatus>, update: IIncidentUpdate): void {
+  for (const { id, newStatus } of listSaid(update)) statuses.set(id, newStatus);
 }
 
 /** @returns whether the incident claims something from this update on. */
@@ -78,8 +95,8 @@ function listSaid({ components }: IIncidentUpdate): IIncidentUpdateComponent[] {
 /** @returns the update with the components it speaks of, and what was claimed for each before and after it. */
 function withOldStatuses(
   update: IIncidentUpdate,
-  before: Statuses,
-  after: Statuses,
+  before: Statuses = nothingClaimed,
+  after: Statuses = nothingClaimed,
 ): IIncidentUpdate {
   // One that resolves the incident speaks of all it claimed, and one that reopens it of all it claims again.
   const isWholeChange = (before.size === 0) !== (after.size === 0);

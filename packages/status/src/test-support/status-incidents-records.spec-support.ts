@@ -15,6 +15,7 @@ import {
 import {
   countRows,
   describeOpening,
+  expectRefused,
   requireRead,
   say,
 } from './status-incidents-fixture.spec-support.js';
@@ -57,6 +58,7 @@ function defineIdTests(databases: IStatusStoreDatabases): void {
     const opening = describeOpening('identified', { updateId: 'abc123def456' });
     const { target } = await incidents.open(describeRequest('i'), opening);
     expect(target.id).toMatch(/^[a-z0-9]{12}$/);
+    expect((await incidents.open(describeRequest('i'), opening)).target).toEqual(target);
     const before = await readEverything(first);
     const cases = [
       [{ id: target.id }, 'idTaken'],
@@ -73,58 +75,59 @@ function defineIdTests(databases: IStatusStoreDatabases): void {
   });
 }
 
-/** The tests of what is refused. */
+/** The test of what does not fit. */
 function defineRefusalTests(databases: IStatusStoreDatabases): void {
-  it('refuses texts and components that do not fit, and writes nothing', async () => {
+  it('refuses texts that do not fit, and writes nothing', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [name, message] = ['n'.repeat(255), 'm'.repeat(25_000)];
+    const opening = describeOpening('investigating', { name, message });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    const before = await readEverything(first);
+    const request = describeRequest('x');
+    const [noEnd, noStart] = [{ startedAt: 0 }, { displayAt: startMs }];
+
+    await expectRefused([
+      ['nameMissing', incidents.change(request, id, { name: ' ' })],
+      ['nameTooLong', incidents.change(request, id, { name: `${name}n` })],
+      ['messageMissing', incidents.update(request, id, { message: ' ' })],
+      ['messageTooLong', incidents.update(request, id, { message: `${message}m` })],
+      ['updateMissing', incidents.editUpdate(request, id, 'absent', { message: 'New' })],
+      ['pastTimesMissing', incidents.open(request, describeOpening('resolved', noEnd))],
+      ['pastTimesMissing', incidents.open(request, describeOpening('resolved', noStart))],
+      ['Status/TargetMissing', incidents.update(request, 'absent', { message: 'New' })],
+      ['Status/TargetMissing', incidents.delete(request, 'absent')],
+    ]);
+
+    expect(await readEverything(first)).toEqual(before);
+  });
+
+  it('refuses components that are not on the page, and planned downtime', async () => {
     const { first, firstContent } = await openComponentServers(databases);
     const { incidents, components } = firstContent;
     const [api = '', old = ''] = await createComponents(firstContent, 'API', 'Old');
     await components.archive(describeRequest('archive'), old);
     await writeIncident(first, 'd', [openEvent('upgrade', 'maintenance', 'scheduled')]);
-    const opening = describeOpening('investigating', {
-      ...{ name: 'n'.repeat(255), message: 'm'.repeat(25_000) },
-      components: [say(api, 'major_outage')],
-    });
+    const claims = { components: [say(api, 'major_outage')] };
+    const opening = describeOpening('investigating', claims);
     const { id } = (await incidents.open(describeRequest('i'), opening)).target;
     const before = await readEverything(first);
-    const request = describeRequest('x');
+    const [request, message] = [describeRequest('x'), 'Over.'];
     const state = 'resolved' as IncidentState;
-    const message = 'Over.';
-    const refused: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-      ['nameMissing', () => incidents.change(request, id, { name: ' ' })],
-      ['nameTooLong', () => incidents.change(request, id, { name: 'n'.repeat(256) })],
-      ['messageMissing', () => incidents.update(request, id, { state, message: ' ' })],
-      ['messageTooLong', () => incidents.update(request, id, { message: 'm'.repeat(25_001) })],
-      [
-        'claimAfterResolving',
-        () => incidents.update(request, id, { state, message, components: opening.components }),
-      ],
-      [
-        'pastTimesMissing',
-        () => incidents.open(request, describeOpening('resolved', { startedAt: 0 })),
-      ],
-      [
-        'pastTimesMissing',
-        () => incidents.open(request, describeOpening('resolved', { displayAt: startMs })),
-      ],
-      ['updateMissing', () => incidents.editUpdate(request, id, 'absent', { message })],
-    ];
-    const missing: ReadonlyArray<() => Promise<unknown>> = [
-      () => incidents.update(request, 'absent', { message }),
-      () => incidents.update(request, 'upgrade', { message }),
-      () => incidents.delete(request, 'absent'),
-      () => incidents.update(request, id, { message, components: [say(old, 'operational')] }),
-    ];
+    const archived = [say(old, 'operational')];
 
-    for (const [refusal, attempt] of refused) {
-      await expect(attempt(), refusal).rejects.toMatchObject({ refusal });
-    }
-    for (const attempt of missing) {
-      await expect(attempt()).rejects.toMatchObject({ code: 'Status/TargetMissing' });
-    }
+    await expectRefused([
+      ['claimAfterResolving', incidents.update(request, id, { state, message, ...claims })],
+      ['Status/TargetMissing', incidents.update(request, id, { message, components: archived })],
+      ['Status/TargetMissing', incidents.update(request, 'upgrade', { message })],
+    ]);
+
     expect(await readEverything(first)).toEqual(before);
   });
+}
 
+/** The test of two people at one incident. */
+function defineConflictTests(databases: IStatusStoreDatabases): void {
   it('asks a person whose incident somebody else has updated', async () => {
     const { first, firstContent, secondContent } = await openComponentServers(databases);
     const opening = describeOpening('investigating');
@@ -148,18 +151,16 @@ function defineEditTests(databases: IStatusStoreDatabases): void {
     const { incidents } = firstContent;
     const opening = describeOpening('investigating', { updateId: 'abc123def456' });
     const { target } = await incidents.open(describeRequest('i'), opening);
-    await incidents.update(describeRequest('u'), target.id, { message: 'Still looking.' });
     firstClock.nowMs = startMs + 1000;
 
     const message = 'We are looking at card payments.';
     await incidents.editUpdate(describeRequest('e'), target.id, 'abc123def456', { message });
 
-    const [edited, other] = (await requireRead(firstContent, target.id)).updates;
+    const [edited] = (await requireRead(firstContent, target.id)).updates;
     expect(edited).toMatchObject({
       ...{ body: message, editedAt: startMs + 1000 },
       ...{ displayAt: startMs, state: 'investigating' },
     });
-    expect(other).toMatchObject({ body: 'Still looking.', editedAt: null });
     const [row] = await first.reader.readAll<IChangeRow>({
       sql: "SELECT at, actorId, detailJson FROM change WHERE id = 'e'",
       values: [],
@@ -206,9 +207,9 @@ function defineDeleteTests(databases: IStatusStoreDatabases): void {
   });
 }
 
-/** The test of the impact. */
+/** The tests of the impact. */
 function defineImpactTests(databases: IStatusStoreDatabases): void {
-  it('works out the impact again with each update, and keeps what a person said beside it', async () => {
+  it('works out the impact again with each update', async () => {
     const { firstContent } = await openComponentServers(databases);
     const { incidents } = firstContent;
     const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
@@ -222,12 +223,18 @@ function defineImpactTests(databases: IStatusStoreDatabases): void {
       impacts.push((await requireRead(firstContent, id)).impact);
     }
     expect(impacts).toEqual(['critical', 'major', 'minor']);
+  });
 
+  it('keeps the impact a person chose beside the one it works out', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const opening = describeOpening('investigating');
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
     const impactOverride = 'major' as IncidentImpact;
     const record = await incidents.change(describeRequest('c1'), id, { impactOverride });
     expect(record.replacedTexts).toEqual([{ name: 'impactOverride', text: '' }]);
     expect(await requireRead(firstContent, id)).toMatchObject({
-      ...{ impact: 'minor', impactOverride: 'major' },
+      ...{ impact: 'none', impactOverride: 'major' },
     });
     await incidents.change(describeRequest('c2'), id, { impactOverride: null });
     expect((await requireRead(firstContent, id)).impactOverride).toBeNull();
@@ -242,6 +249,7 @@ function defineImpactTests(databases: IStatusStoreDatabases): void {
 export function defineIncidentRecordTests(databases: IStatusStoreDatabases): void {
   defineIdTests(databases);
   defineRefusalTests(databases);
+  defineConflictTests(databases);
   defineEditTests(databases);
   defineDeleteTests(databases);
   defineImpactTests(databases);

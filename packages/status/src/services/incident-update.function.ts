@@ -60,24 +60,41 @@ export function describeNextUpdate(
   const isPublic = publicIncidentStates.includes(fields.state ?? incident.state);
   const earlier = incident.updates.filter((update) => update.isPublic === isPublic);
   const displayAt = fields.displayAt ?? resolveUsualTime(incident, earlier, atMs);
-  const isFirst = earlier.length === 0;
-  const from = isFirst
-    ? incident.state
-    : earlier.findLast((update) => update.displayAt <= displayAt)?.state;
-  if (from === undefined) throw new ChangeRefusedException(ChangeRefusal.timeOutOfOrder);
-
+  const from = findStateBefore(incident, earlier, displayAt);
   const state = fields.state ?? from;
-  const said = fields.components ?? [];
-  if (!isFirst) assertNoClaimWhenResolved(state, said);
-  // What a draft said is said to readers when it is published.
-  const components = isFirst ? [...incident.components, ...said] : said;
+  const said = describeWhatIsSaid(incident, earlier.length === 0, { ...fields, state });
+  const { updateId: id } = fields;
+  return { update: { id, displayAt, createdAt: atMs, editedAt: null, isPublic, ...said }, from };
+}
+
+/** @returns the state just before a moment; throws when the incident already had updates, and none before it. */
+function findStateBefore(
+  { state }: IIncident,
+  earlier: readonly IIncidentUpdate[],
+  displayAt: number,
+): IncidentState {
+  if (earlier.length === 0) return state;
+  const previous = earlier.findLast((update) => update.displayAt <= displayAt);
+  if (previous === undefined) throw new ChangeRefusedException(ChangeRefusal.timeOutOfOrder);
+  return previous.state;
+}
+
+/** @returns the state, the text and the components of an update; when a draft is published, what it said is said too. */
+function describeWhatIsSaid(
+  incident: IIncident,
+  isFirst: boolean,
+  { state, message, components = [] }: IIncidentUpdateFields & Pick<IIncidentUpdate, 'state'>,
+): Pick<IIncidentUpdate, 'state' | 'body' | 'components'> {
+  if (!isFirst) {
+    assertNoClaimWhenResolved(state, components);
+    return { state, body: message ?? '', components: toUpdateComponents(components, state) };
+  }
   const draftText = incident.updates.findLast(({ body }) => body !== '')?.body;
-  const update: IIncidentUpdate = {
-    ...{ id: fields.updateId, state, displayAt, createdAt: atMs, editedAt: null, isPublic },
-    body: fields.message ?? (isFirst ? draftText : undefined) ?? '',
-    components: toUpdateComponents(components, state),
+  return {
+    state,
+    body: message ?? draftText ?? '',
+    components: toUpdateComponents([...incident.components, ...components], state),
   };
-  return { update, from };
 }
 
 /**
@@ -106,10 +123,18 @@ export function applyUpdateEdit(
     updates: updates.map((update) =>
       update === present ? { ...present, body, displayAt, editedAt } : update,
     ),
-    replaced: {
-      ...(edit.message === undefined ? {} : { message: present.body }),
-      ...(edit.displayAt === undefined ? {} : { displayAt: present.displayAt }),
-    },
+    replaced: listReplaced(present, edit),
+  };
+}
+
+/** @returns the old values of what an edit sets. */
+function listReplaced(
+  { body, displayAt }: IIncidentUpdate,
+  edit: Partial<IIncidentUpdateEdit>,
+): Partial<IIncidentUpdateEdit> {
+  return {
+    message: edit.message === undefined ? undefined : body,
+    displayAt: edit.displayAt === undefined ? undefined : displayAt,
   };
 }
 

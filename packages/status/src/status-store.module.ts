@@ -23,7 +23,7 @@ export function createStatusStore(
   const outsideWrites = new OutsideWriteService(database, changeLog, clock);
   return {
     reader,
-    contentWrites: new ContentWriteService(database, reader, changeLog, clock),
+    contentWrites: new ContentWriteService(database, reader, changeLog, { clock, random }),
     outsideWrites,
     leases: new LeaseService(outsideWrites, clock, random),
   };

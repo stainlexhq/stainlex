@@ -171,7 +171,7 @@ export class ComponentModel {
 
 /** @returns the moments at which what an incident claims for a component changed. */
 function listChanges(incident: IModelIncident, componentId: string): number[] {
-  const deletedAt = incident.deletedAt?.get(componentId) ?? Infinity;
+  const deletedAt = findDeletedTime(incident, componentId);
   const times = [incident.startedAt, ...incident.updates.map(({ atMs }) => atMs), deletedAt];
   const changes: number[] = [];
   let present: ComponentStatus | undefined;
@@ -183,24 +183,25 @@ function listChanges(incident: IModelIncident, componentId: string): number[] {
   return changes;
 }
 
-/** @returns what an incident claimed for a component at a moment, by reading its updates from the first to that moment. */
+/** @returns when an incident's claims for a component ended because it was deleted; never, while it is there. */
+function findDeletedTime({ deletedAt }: IModelIncident, componentId: string): number {
+  return deletedAt?.get(componentId) ?? Infinity;
+}
+
+/** @returns what an incident claimed for a component at a moment, by reading its updates up to that moment. */
 function findClaimAt(
-  { startedAt, updates, deletedAt }: IModelIncident,
+  incident: IModelIncident,
   componentId: string,
   atMs: number,
 ): ComponentStatus | undefined {
-  if (atMs < startedAt || atMs >= (deletedAt?.get(componentId) ?? Infinity)) return undefined;
-  const [first] = updates;
-  if (first === undefined) return undefined;
+  const { startedAt, updates } = incident;
+  if (atMs < startedAt || atMs >= findDeletedTime(incident, componentId)) return undefined;
+  const passed = updates.filter((update) => update.atMs <= atMs);
+  const present = passed.at(-1);
   // Before the first update it claims what that one says, and so does a past incident until its end.
-  if (atMs < first.atMs) return first.said.get(componentId);
-  let isOpen = false;
-  let status: ComponentStatus | undefined;
-  for (const update of updates.filter((candidate) => candidate.atMs <= atMs)) {
-    isOpen = update.isOpen;
-    status = update.said.get(componentId) ?? status;
-  }
-  return isOpen ? status : undefined;
+  if (present === undefined) return updates[0]?.said.get(componentId);
+  if (!present.isOpen) return undefined;
+  return passed.findLast(({ said }) => said.has(componentId))?.said.get(componentId);
 }
 
 /** Leaves out the spans that took no time, and makes one of two neighbours with the same status. */

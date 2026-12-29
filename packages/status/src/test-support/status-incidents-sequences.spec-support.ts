@@ -49,15 +49,15 @@ export class RandomIncidents {
   /** @returns the steps to choose from, for one of the servers at its present time. */
   listSteps(service: IncidentService, nowMs: number): Array<() => Promise<void>> {
     return [
-      () => this.open(service, nowMs),
-      () => this.open(service, nowMs),
-      () => this.draft(service, nowMs),
-      () => this.update(service, nowMs),
-      () => this.update(service, nowMs),
-      () => this.update(service, nowMs),
-      () => this.editTime(service, nowMs),
-      () => this.editStart(service, nowMs),
-      () => this.delete(service, nowMs),
+      (): Promise<void> => this.open(service, nowMs),
+      (): Promise<void> => this.open(service, nowMs),
+      (): Promise<void> => this.draft(service, nowMs),
+      (): Promise<void> => this.update(service, nowMs),
+      (): Promise<void> => this.update(service, nowMs),
+      (): Promise<void> => this.update(service, nowMs),
+      (): Promise<void> => this.editTime(service, nowMs),
+      (): Promise<void> => this.editStart(service, nowMs),
+      (): Promise<void> => this.delete(service, nowMs),
     ];
   }
 
@@ -101,37 +101,36 @@ export class RandomIncidents {
   private async update(service: IncidentService, nowMs: number): Promise<void> {
     const [id, incident] = this.pickKnown() ?? [];
     if (id === undefined || incident === undefined) return;
-    const { updates, startedAt } = incident.model;
+    const { updates } = incident.model;
     const state = this.tools.pick([...openStates, IncidentState.resolved]);
-    const lateMs = nowMs - this.tools.pick(agesMs);
-    const isLate = updates[0] !== undefined && lateMs >= updates[0].atMs;
-    const usualMs = Math.max(nowMs, updates.at(-1)?.atMs ?? startedAt);
-    const isFirst = updates.length === 0;
-    const components = state === IncidentState.resolved && !isFirst ? [] : this.chooseClaims();
-    const words = ['update', id, state, isLate ? String(lateMs) : 'now'];
-    const { updateId } = this.makeIds(...words);
+    const isEnd = state === IncidentState.resolved && updates.length > 0;
+    const components = isEnd ? [] : this.chooseClaims();
+    const lateMs = this.chooseLateTime(updates, nowMs);
+    const { updateId } = this.makeIds('update', id, state, String(lateMs ?? 'now'));
     await service.update(describeRequest(`update ${updateId}`), id, {
-      ...{ state, updateId, components, message: 'More is known.' },
-      displayAt: isLate ? lateMs : undefined,
+      ...{ state, updateId, components, message: 'More is known.', displayAt: lateMs },
     });
-    const update = toModelUpdate(state, components, isLate ? lateMs : usualMs);
-    if (incident.draft !== null) update.said = new Map([...incident.draft, ...update.said]);
-    incident.draft = null;
-    const place = updates.findLastIndex(({ atMs }) => atMs <= update.atMs) + 1;
-    updates.splice(place, 0, update);
-    incident.updateIds.splice(place, 0, updateId);
+    addToModel(
+      incident,
+      toModelUpdate(state, components, lateMs ?? findNextTime(incident.model, nowMs)),
+      updateId,
+    );
+  }
+
+  /** @returns a time after the first update; `undefined` for now. */
+  private chooseLateTime(updates: readonly IModelUpdate[], nowMs: number): number | undefined {
+    const lateMs = nowMs - this.tools.pick(agesMs);
+    return lateMs >= (updates[0]?.atMs ?? Infinity) ? lateMs : undefined;
   }
 
   /** Moves an update to another time between its neighbours, such as the end of an incident. */
   private async editTime(service: IncidentService, nowMs: number): Promise<void> {
     const [id, incident] = this.pickKnown() ?? [];
     if (id === undefined || incident === undefined) return;
-    const { updates, startedAt } = incident.model;
-    const place = updates.indexOf(this.tools.pick(updates));
-    const update = updates[place];
+    const update = this.tools.pick(incident.model.updates) as IModelUpdate | undefined;
     if (update === undefined) return;
-    const fromMs = place === 0 ? startedAt : (updates[place - 1]?.atMs ?? 0) + 1;
-    const toMs = Math.min(nowMs, (updates[place + 1]?.atMs ?? Infinity) - 1);
+    const place = incident.model.updates.indexOf(update);
+    const [fromMs, toMs] = findRoom(incident.model, place, nowMs);
     if (toMs < fromMs) return;
     const displayAt = this.tools.pick([fromMs, toMs, Math.floor((fromMs + toMs) / 2)]);
     const updateId = incident.updateIds[place] ?? '';
@@ -179,6 +178,32 @@ export class RandomIncidents {
     const number = this.tools.note(...words).replace('step ', '');
     return { id: `i${number.padStart(11, '0')}`, updateId: `u${number.padStart(11, '0')}` };
   }
+}
+
+/** @returns the time of an update that names none: now, or the last one's when that comes from a faster clock. */
+function findNextTime({ startedAt, updates }: IModelIncident, nowMs: number): number {
+  return Math.max(nowMs, updates.at(-1)?.atMs ?? startedAt);
+}
+
+/** @returns the first and the last moment to which an update can be moved. */
+function findRoom(
+  { startedAt, updates }: IModelIncident,
+  place: number,
+  nowMs: number,
+): [number, number] {
+  const times = [startedAt - 1, ...updates.map(({ atMs }) => atMs), Infinity];
+  const [previousMs = 0, , nextMs = 0] = times.slice(place);
+  return [previousMs + 1, Math.min(nextMs - 1, nowMs)];
+}
+
+/** Puts an update in its place in the model. The first one also says what the draft said. */
+function addToModel(incident: IKnownIncident, update: IModelUpdate, updateId: string): void {
+  const { updates } = incident.model;
+  update.said = new Map([...(incident.draft ?? []), ...update.said]);
+  incident.draft = null;
+  const place = updates.findLastIndex(({ atMs }) => atMs <= update.atMs) + 1;
+  updates.splice(place, 0, update);
+  incident.updateIds.splice(place, 0, updateId);
 }
 
 /** @returns what was said, the last word on a component winning. */
