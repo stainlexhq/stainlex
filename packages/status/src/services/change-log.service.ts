@@ -1,0 +1,141 @@
+import { ChangeIdReusedException } from '../exceptions/change-id-reused.exception.js';
+import type { IChange } from '../interfaces/i-change.js';
+import type { IChangeDetail } from '../interfaces/i-change-detail.js';
+import type { IChangeRecord } from '../interfaces/i-change-record.js';
+import type { IChangeRow } from '../interfaces/i-change-row.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusReader } from '../ports/status-reader.port.js';
+
+/** The columns of an {@link IChangeRow}, in the order an insert numbers its values. */
+const rowColumns = 'id, pageId, at, actorKind, actorId, action, targetKind, targetId, detailJson';
+
+/**
+ * Reads the change log, and makes the statements that write it (F50, design part 1 §4.2, appendix §A, table `change`).
+ *
+ * @remarks
+ * It writes nothing itself: a log row only means something in the batch of the change it records, which
+ * `ContentWriteService` and `OutsideWriteService` run.
+ */
+export class ChangeLogService {
+  /** @param reader - reads the log. */
+  constructor(private readonly reader: IStatusReader) {}
+
+  /**
+   * Finds the first request of a change that was sent again.
+   *
+   * @param change - the change as it was sent now.
+   * @returns the record of the first one; `null` when no change has the id.
+   * @throws {ChangeIdReusedException} when the id belongs to another maker's change, or to a different one.
+   */
+  async findEarlier(change: IChange): Promise<IChangeRecord | null> {
+    const [row] = await this.reader.readAll<IChangeRow>({
+      sql: `SELECT ${rowColumns} FROM change WHERE id = ?1`,
+      values: [change.id],
+    });
+    if (row === undefined) return null;
+    // The target's id is not compared: whoever makes something new may make its id anew for each request.
+    const isSameChange =
+      row.pageId === change.pageId &&
+      row.actorKind === change.actor.kind &&
+      row.actorId === change.actor.id &&
+      row.action === change.action &&
+      row.targetKind === change.target.kind;
+    if (!isSameChange) throw new ChangeIdReusedException();
+    return this.toRecord(row);
+  }
+
+  /**
+   * Lists what was done to one thing after a revision of its page.
+   *
+   * @param change - a change to the same thing, which names the page and the target.
+   * @param revision - the page's revision the maker of that change saw.
+   * @returns the content changes after it, oldest first.
+   */
+  async readChangesSince(change: IChange, revision: number): Promise<IChangeRecord[]> {
+    const rows = await this.reader.readAll<IChangeRow>({
+      sql: `SELECT ${rowColumns} FROM change
+  WHERE pageId = ?1 AND targetKind = ?2 AND targetId = ?3 AND json_extract(detailJson, '$.revision') > ?4
+  ORDER BY json_extract(detailJson, '$.revision')`,
+      values: [change.pageId, change.target.kind, change.target.id, revision],
+    });
+    return rows.map((row) => this.toRecord(row));
+  }
+
+  /**
+   * Makes the first statement of a content write: the log row that lets the rest of the batch through.
+   *
+   * @param record - the change, with the revision it makes.
+   * @returns an insert whose `guard` is NULL, which the column refuses, unless the page is one revision before that. A page
+   *   that does not exist counts as revision 0, so the write that creates it goes the same way.
+   */
+  toGuardedInsert(record: IChangeRecord): IStatusStatement {
+    return this.toInsert(
+      record,
+      'CASE WHEN COALESCE((SELECT revision FROM page WHERE id = ?2), 0) = ?10 - 1 THEN 1 END',
+      [record.revision],
+    );
+  }
+
+  /**
+   * Makes the last statement of a content write, which fails the batch unless the page now has the change's revision: else
+   * the page is missing, or the work in between touched the revision.
+   *
+   * @param record - the change, with the revision it makes.
+   * @returns an update that writes NULL to `guard` when the revision is another.
+   */
+  toRevisionCheck(record: IChangeRecord): IStatusStatement {
+    return {
+      sql: 'UPDATE change SET guard = (SELECT 1 FROM page WHERE id = ?2 AND revision = ?3) WHERE id = ?1',
+      values: [record.id, record.pageId, record.revision],
+    };
+  }
+
+  /**
+   * Makes the log row of a change outside the page content.
+   *
+   * @param record - the change; its revision is `null`.
+   * @returns an insert that only a repeated id refuses.
+   */
+  toUnguardedInsert(record: IChangeRecord): IStatusStatement {
+    return this.toInsert(record, '1', []);
+  }
+
+  /**
+   * Makes the insert of a change's row.
+   *
+   * @param record - the change to log.
+   * @param guardSql - the expression for `guard`; it may use `?2`, the page's id, and `?10` on.
+   * @param guardValues - the values from `?10` on.
+   * @returns the statement.
+   */
+  private toInsert(
+    record: IChangeRecord,
+    guardSql: string,
+    guardValues: IStatusStatement['values'],
+  ): IStatusStatement {
+    const { revision, writtenTexts, replacedTexts } = record;
+    const detail: IChangeDetail = { revision, writtenTexts, replacedTexts };
+    return {
+      sql: `INSERT INTO change (${rowColumns}, guard) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ${guardSql})`,
+      values: [
+        ...[record.id, record.pageId, record.atMs, record.actor.kind, record.actor.id],
+        ...[record.action, record.target.kind, record.target.id, JSON.stringify(detail)],
+        ...guardValues,
+      ],
+    };
+  }
+
+  /** @returns a row as the record it was written from. */
+  private toRecord(row: IChangeRow): IChangeRecord {
+    const detail = JSON.parse(row.detailJson) as IChangeDetail;
+    return {
+      id: row.id,
+      pageId: row.pageId,
+      actor: { kind: row.actorKind, id: row.actorId },
+      action: row.action,
+      target: { kind: row.targetKind, id: row.targetId },
+      atMs: row.at,
+      ...detail,
+    };
+  }
+}

@@ -222,6 +222,8 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Status/NodeTooOld', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Node is older than 24.15' },
   { code: 'Status/DatabaseUnusable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex' },
   { code: 'Status/SchemaStepFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'An upgrade step was rolled back; names the version to return to' },
+  { code: 'Status/EditedMeanwhile', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept' },
+  { code: 'Status/ChangeIdReused', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'A change carries the id of an earlier, different one; nothing was saved' },
   { code: 'Status/StoreWithoutConditions', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'The public store ignored a conditional write' },
   { code: 'Status/StoreOnlyFromGoogle', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'A store is `gs://`: it opens only on Google\'s machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store' },
   { code: 'Status/PublishFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'A file could not be written; the last good page stays' },

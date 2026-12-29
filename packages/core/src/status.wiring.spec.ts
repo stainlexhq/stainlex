@@ -17,7 +17,7 @@ describe('createStatusMethods (F50, task 1720)', () => {
       random: { nextFloat: () => 0.5 },
     });
 
-    expect(status.statusModule.services).toEqual([]);
+    expect(status.statusModule).toHaveProperty('createStore');
     expect(serverLoads.count).toBe(0);
 
     await expect(status.loadServerModule()).resolves.toHaveProperty('createAdminHandler');

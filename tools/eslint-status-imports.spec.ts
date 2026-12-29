@@ -67,6 +67,21 @@ describe('what the status packages may import (F50, task 1720)', () => {
     }
   });
 
+  it('refuses the status database to every service that does not keep the rule for writes', async () => {
+    const portImport = "import type { IStatusDatabase } from '../ports/status-database.port.js';";
+    const packageImport = "import type { IStatusDatabase } from '@stainlex/status';";
+    const refusal = [expect.stringContaining('IStatusStore')];
+
+    expect(await lintImportAt(statusService, portImport)).toEqual(refusal);
+    expect(await lintImportAt(serverService, packageImport)).toEqual(refusal);
+
+    const holder = 'packages/status/src/services/content-write.service.ts';
+    expect(await lintImportAt(holder, portImport)).toEqual([]);
+    expect(await lintImportAt(holder, staticNodeImport)).toHaveLength(1);
+    const storeImport = "import type { IStatusStore } from '@stainlex/status';";
+    expect(await lintImportAt(serverService, storeImport)).toEqual([]);
+  });
+
   it('allows node imports in the adapters and in specs', async () => {
     const allowed = [
       'packages/status-runners/src/services/node.dns-lookup.ts',
