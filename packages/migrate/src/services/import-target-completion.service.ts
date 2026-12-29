@@ -111,6 +111,7 @@ export class ImportTargetCompletionService {
       ...this.guessTypescriptName(config, collector),
       ...this.guessNames(config, collector),
       ...this.guessGoModule(config, collector),
+      ...this.guessCliModule(config, collector),
       ...this.guessEnvironment(config, collector),
     ]);
   }
@@ -186,6 +187,27 @@ export class ImportTargetCompletionService {
       ['targets', 'go', 'options', 'go_module_path_override'],
       `github.com/${name}/${name}-go`,
       'the path Go code imports, so set it to your repository before you publish',
+      collector,
+    );
+  }
+
+  /**
+   * The CLI's Go module path of a new project: the override, for the reason `guessGoModule` gives. A
+   * guessed `production_repo` could name somebody else's repository.
+   */
+  private guessCliModule(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const { cli } = this.readObject(config, 'targets');
+    if (!isJsonObject(cli) || this.readGoModule(cli) !== null) {
+      return [];
+    }
+    const name = this.toPackageName('go', this.readOrganization(config), '-');
+    return this.guess(
+      ['targets', 'cli', 'options', 'go_module_path_override'],
+      `github.com/${name}/${name}-cli`,
+      'the path `go install` gets the CLI by, so set it to your repository before you publish',
       collector,
     );
   }
@@ -311,7 +333,7 @@ export class ImportTargetCompletionService {
     }
   }
 
-  /** The module path a Go target's keys give, as the Go writer resolves it, or `null`. */
+  /** The module path the keys of a Go or CLI target give, as its writer resolves it, or `null`. */
   private readGoModule(go: IJsonObject): string | null {
     return (
       this.readString(go, 'module_path') ??
