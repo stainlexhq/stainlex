@@ -106,6 +106,9 @@ function describeOpening(state: string): string {
 
 /** @returns what an update did. */
 function describeSaid(before: string, after: string): string {
+  if (before === String(IncidentState.withdrawn) && after === String(IncidentState.draft)) {
+    return words.returned;
+  }
   return isPublicState(before) ? describeUpdate(before, after) : describeDraftUpdate(after);
 }
 
