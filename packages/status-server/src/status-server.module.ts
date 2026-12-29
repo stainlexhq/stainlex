@@ -3,6 +3,9 @@ import type { IStatusStore } from '@stainlex/status';
 
 import { createEmailLinks } from './email-link.module.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
+import { createComponentRoutes } from './component-screens.module.js';
+import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -13,6 +16,9 @@ import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
 import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
+import { ChangeFormService } from './services/change-form.service.js';
+import { ChangeSetbackService } from './services/change-setback.service.js';
+import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -36,6 +42,25 @@ function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions
       : [new SlackTeamAlerter(new WebhookSlackNotifier(httpRequester), slackWebhook)]),
     ...(mailer === null || email.length === 0 ? [] : [new EmailTeamAlerter(mailer, email)]),
   ];
+}
+
+/** @returns what the screens of the components work with. */
+function createComponentTools(
+  { statusModule, clock, random }: IStatusServerModuleParts,
+  { store, publicUrl }: IAdminHandlerOptions,
+  shell: AdminShellService,
+): IComponentScreenTools {
+  const content = statusModule.createContentServices(store);
+  const pages = new AdminPageService(store.reader, shell, publicUrl);
+  return {
+    pages,
+    views: new ComponentViewService(pages, content),
+    content,
+    forms: new AdminFormService(),
+    changeForms: new ChangeFormService(random),
+    setbacks: new ChangeSetbackService(store.reader),
+    clock,
+  };
 }
 
 /**
@@ -86,6 +111,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
+        ...createComponentRoutes(createComponentTools(parts, options, shell)),
       ]);
       return new RequestHandlerService(table, guard, shell, options);
     },

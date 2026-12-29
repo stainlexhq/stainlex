@@ -8,6 +8,7 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
@@ -54,6 +55,14 @@ class SummaryOnlyStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   writeSummary(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readFeed(): Promise<IStatusFeedRead> {
+    return Promise.resolve({ feed: null, problem: null, isAccessFailure: false });
+  }
+
+  writeFeed(): Promise<IMonitorStateWriteOutcome> {
     return Promise.resolve(written);
   }
 

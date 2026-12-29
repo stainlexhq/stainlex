@@ -11,6 +11,8 @@ import {
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeed,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import type { IRunHistoryStoreSources } from '../interfaces/i-run-history-store-sources.js';
@@ -90,6 +92,16 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
     revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
     return this.target.writeSummary(summary, revision);
+  }
+
+  /** @inheritdoc */
+  readFeed(location: string): Promise<IStatusFeedRead> {
+    return this.target.readFeed(location);
+  }
+
+  /** @inheritdoc */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.target.writeFeed(feed);
   }
 
   /** @inheritdoc */

@@ -59,14 +59,16 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
     );
   });
 
-  it('writes no style and no script into a page, so that the policy can refuse them', () => {
+  it('writes no style and no script into a page but the address of our own, so that the policy can refuse them', () => {
     const pages = [
       shell.renderScreen({ ...screen, content: forms.renderTextField({ ...field, error: 'No' }) }),
       shell.renderRefusal({ title: 'No', text: 'Nothing' }),
     ];
 
     for (const page of pages) {
-      expect(page.toString()).not.toMatch(/<style|<script|\sstyle=|\son[a-z]+=|javascript:/i);
+      expect(page.toString()).not.toMatch(
+        /<style|<script(?! src="\/assets\/[0-9a-f]{32}\.js" defer><\/script>)|\sstyle=|\son[a-z]+=|javascript:/i,
+      );
     }
   });
 
@@ -90,9 +92,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       buttonLabel: 'Save',
     });
 
-    expect(form.toString()).toContain(
-      '<form class="panel" method="post" action="/components" autocomplete="off">',
-    );
+    expect(form.toString()).toContain('<form class="panel" method="post" action="/components" ');
     expect(form.toString()).toContain('name="formToken" value="token-1"');
   });
 

@@ -28,6 +28,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
   handler = await access.buildServerModule().createAdminHandler({
     store: access.server.store,
     adminUrl: adminOrigin,
+    publicUrl: null,
     trustedProxies: 0,
     signIn: { emailLink: true },
     mail: {

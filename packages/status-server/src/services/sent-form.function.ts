@@ -13,6 +13,18 @@ export function readText(form: FormData, name: string): string {
 }
 
 /**
+ * Reads the text of a field that may stay empty.
+ *
+ * @param form - the form.
+ * @param name - the field.
+ * @returns its text; `null` when there is none.
+ */
+export function readOptionalText(form: FormData, name: string): string | null {
+  const text = readText(form, name);
+  return text === '' ? null : text;
+}
+
+/**
  * Reads a field that every form of ours sends.
  *
  * @param form - the form.
@@ -27,4 +39,17 @@ export function requireText(form: FormData, name: string, pattern: RegExp): stri
     throw new RequestRefusedException(400);
   }
   return text;
+}
+
+/**
+ * Reads a field with a list, such as the ids of components.
+ *
+ * @param form - the form.
+ * @param name - the field: sent several times, or once with a space between the values.
+ * @returns the values, each once, in their order.
+ */
+export function readList(form: FormData, name: string): string[] {
+  const texts = form.getAll(name).filter((value) => typeof value === 'string');
+  const values = texts.join(' ').split(' ');
+  return [...new Set(values.filter((value) => value !== ''))];
 }

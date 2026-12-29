@@ -1,7 +1,7 @@
-import { peopleWords } from '../constants/people-words.constant.js';
 import type { IConfirmForm } from '../interfaces/i-confirm-form.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
+import { componentWords } from '../constants/component-words.constant.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /**
@@ -9,11 +9,16 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
  *
  * @param forms - draws the hidden fields.
  * @param form - the act.
- * @returns the question.
+ * @returns the question. Somebody who signed in more than an hour ago reads what to do first instead of a button that
+ *   would refuse them.
  */
 export function renderConfirm(forms: AdminFormService, form: IConfirmForm): SafeHtml {
   const { path, member, summary, question, text, buttonLabel, isOpen } = form;
+  const keep = safeHtml`<a class="button button-secondary" href="${path}" data-keep>${componentWords.keepIt}</a>`;
+  const actions = member.hasRecentSignIn
+    ? safeHtml`<div class="actions"><button class="button button-destructive">${buttonLabel}</button>${keep}</div>`
+    : safeHtml`<p>${componentWords.signInFirst}</p>`;
   return safeHtml`<details class="confirm"${isOpen ? ' open' : ''}><summary>${renderIcon('chevron')}${summary}</summary>
 <form class="message message-bad" method="post" action="${path}" autocomplete="off">${renderIcon('major')}<div class="message-body">${forms.renderToken(member)}${forms.renderHiddenFields(form.hiddenFields)}<p><b>${question}</b> ${text}</p>
-<div class="actions"><button class="button button-destructive">${buttonLabel}</button><a class="button button-secondary" href="${path}">${peopleWords.key.keep}</a></div></div></form></details>`;
+${actions}</div></form></details>`;
 }

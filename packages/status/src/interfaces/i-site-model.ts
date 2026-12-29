@@ -18,7 +18,7 @@ import type { ISitePage } from './i-site-page.js';
 export interface ISiteModel {
   /** The shape's version. A reader refuses a newer one than it knows. */
   schemaVersion: number;
-  /** The number of the pass that made it, one more than the last; a page compares it with `live.json`. */
+  /** The number of the pass that made it, higher than any before; a page compares it with `live.json`. */
   serial: number;
   /** When the page last changed. */
   changedAtMs: number;

@@ -19,4 +19,6 @@ export interface IAdminForm {
   buttonLabel: string;
   /** Whether another form of the screen matters more, so that this one's button is only an outline. */
   isSecondary?: boolean;
+  /** The way out beside the button, where the form is a question. */
+  wayOut?: SafeHtml;
 }

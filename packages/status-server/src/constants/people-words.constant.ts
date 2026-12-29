@@ -97,7 +97,6 @@ export const peopleWords = {
     end: 'End this key',
     endText: 'What uses it stops working at once. It cannot be brought back.',
     endButton: 'End it',
-    keep: 'Keep it',
     endedTitle: 'The key was ended.',
   },
   own: {

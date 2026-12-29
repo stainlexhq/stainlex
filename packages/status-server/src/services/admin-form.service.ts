@@ -1,5 +1,10 @@
 import type { IAdminForm } from '../interfaces/i-admin-form.js';
-import type { IChoiceField, IFormField, ITextField } from '../interfaces/i-form-field.js';
+import type {
+  IChoiceField,
+  IFormField,
+  ISwitchField,
+  ITextField,
+} from '../interfaces/i-form-field.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -29,9 +34,14 @@ export class AdminFormService {
         : safeHtml`<div class="panel-header"><h2 class="panel-title">${form.title}</h2></div>
 `;
     const buttonClass = form.isSecondary === true ? 'button button-secondary' : 'button';
+    const button = safeHtml`<button class="${buttonClass}">${form.buttonLabel}</button>`;
+    const buttons =
+      form.wayOut === undefined
+        ? button
+        : safeHtml`<div class="actions">${form.wayOut}${button}</div>`;
     return safeHtml`<form class="panel" method="post" action="${form.path}" autocomplete="off">
 ${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
-${sections}<div class="form-send"><p>${form.consequence}</p><button class="${buttonClass}">${form.buttonLabel}</button></div>
+${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
 </form>`;
   }
 
@@ -106,6 +116,16 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
         safeHtml`<label class="choice"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
+  }
+
+  /**
+   * Draws a box to tick that stands by itself.
+   *
+   * @param field - the field; it is sent with the value `on`.
+   * @returns the box with its text.
+   */
+  renderSwitch({ name, label, isOn }: ISwitchField): SafeHtml {
+    return safeHtml`<label class="choice"><input type="checkbox" name="${name}"${isOn ? ' checked' : ''}>${label}</label>`;
   }
 
   /**
