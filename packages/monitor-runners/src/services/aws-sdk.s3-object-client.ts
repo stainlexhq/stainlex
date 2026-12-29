@@ -140,6 +140,19 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async readObjectBytes(bucket: string, key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    try {
+      const response = await this.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+      return Uint8Array.from((await response.Body?.transformToByteArray()) ?? []);
+    } catch (error) {
+      if (error instanceof NoSuchKey) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** @inheritdoc */
   async putObjectIf(
     bucket: string,
     key: string,

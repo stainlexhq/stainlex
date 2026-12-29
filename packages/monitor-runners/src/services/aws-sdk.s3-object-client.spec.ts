@@ -120,6 +120,22 @@ describe('AwsSdkS3ObjectClient', () => {
     expect(await client.readObject('bucket', 'k')).toBeNull();
   });
 
+  it('reads the bytes of an object and a missing key as null', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi.spyOn(sdk, 'send');
+    const client = new AwsSdkS3ObjectClient(sdk);
+    const bytes = Uint8Array.from([0x89, 0x50, 0xff]);
+
+    send.mockResolvedValueOnce({
+      $metadata: {},
+      Body: { transformToByteArray: () => Promise.resolve(bytes) },
+    } as never);
+    expect(await client.readObjectBytes('bucket', 'k')).toEqual(bytes);
+
+    send.mockRejectedValueOnce(new NoSuchKey({ message: 'missing', $metadata: {} }));
+    expect(await client.readObjectBytes('bucket', 'k')).toBeNull();
+  });
+
   it('writes bytes with a cache header and a condition', async () => {
     const sdk = new S3Client({ region: 'eu-west-2' });
     const send = vi.spyOn(sdk, 'send').mockResolvedValue({ $metadata: {}, ETag: '"new"' } as never);

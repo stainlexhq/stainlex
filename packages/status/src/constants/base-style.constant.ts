@@ -170,7 +170,8 @@ details[open] > summary .icon-chevron { rotate: 90deg; }
 .panel-footer { padding: var(--status-space-3) var(--status-space-5); border-top: 1px solid var(--status-line); font-size: var(--status-size-small); color: var(--status-text-muted); }
 
 .status-brand { display: inline-flex; align-items: center; min-height: var(--status-target); gap: var(--status-space-2); margin-right: auto; color: var(--status-text); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.03em; text-decoration: none; white-space: nowrap; }
-.status-brand svg { width: 1.375rem; height: 1.375rem; }
+.status-brand img { display: block; flex: none; width: auto; height: 1.75rem; max-width: 10rem; object-fit: contain; object-position: left; }
+.status-name { display: -webkit-box; overflow: hidden; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .columns { display: grid; gap: var(--status-space-6); align-items: start; }
 .columns > * { min-width: 0; }
 .stack { display: grid; gap: var(--status-space-6); }
@@ -187,6 +188,23 @@ details[open] > summary .icon-chevron { rotate: 90deg; }
 .timeline-item time { color: var(--status-text-muted); line-height: 1.5rem; }
 .timeline-text { grid-column: 1 / -1; display: grid; gap: var(--status-space-2); max-width: 42rem; color: var(--status-text-muted); }
 .timeline-item:first-child .timeline-text { color: var(--status-text); }
+
+/* What the team wrote, in Markdown. Its parts look like the rest of the page, whatever is around them. */
+.written { display: grid; gap: var(--status-space-2); min-width: 0; overflow-wrap: anywhere; }
+.written > * { min-width: 0; max-width: 42rem; }
+.written ul, .written ol { display: grid; gap: var(--status-space-1); padding-left: 1.375rem; }
+.written ul { list-style: disc; }
+.written ol { list-style: decimal; }
+.written li::marker { color: var(--status-text-muted); }
+.written :is(h3, h4, h5, h6) { margin-top: var(--status-space-2); color: var(--status-text); font-size: var(--status-size-body); }
+.written > :first-child { margin-top: 0; }
+.written blockquote { padding-left: var(--status-space-4); border-left: 1px solid var(--status-line-strong); color: var(--status-text-muted); }
+.written code { font-family: var(--status-font-mono); font-size: var(--status-size-label); }
+.written pre { padding: var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); white-space: pre-wrap; }
+.written table { justify-self: start; border-collapse: collapse; font-size: var(--status-size-small); }
+.written :is(th, td) { padding: var(--status-space-2) var(--status-space-4) var(--status-space-2) 0; border-bottom: 1px solid var(--status-line); font-weight: 400; text-align: left; vertical-align: top; }
+.written th { font-weight: 500; }
+.written hr { width: 100%; margin: var(--status-space-2) 0; border: 0; border-top: 1px solid var(--status-line); }
 
 /* Fingers need 44 pixels */
 @media (max-width: 47.99rem), (pointer: coarse) {

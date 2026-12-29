@@ -24,6 +24,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 /* Header */
 .status-header { position: relative; z-index: 2; border-bottom: 1px solid var(--status-line); }
 .status-header .container { display: flex; align-items: center; gap: var(--status-space-6); min-height: 3.5rem; }
+.status-header .status-brand { padding-block: var(--status-space-2); }
 .status-nav { display: flex; gap: var(--status-space-1); }
 .status-nav a { display: inline-flex; align-items: center; min-height: var(--status-target); padding: 0 var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease); }
 .status-nav a:hover, .status-nav a[aria-current] { color: var(--status-text); }
@@ -124,22 +125,6 @@ ${dayClasses}
 .past .state { margin-top: var(--status-space-1); }
 .past time { flex: none; color: var(--status-text-muted); }
 
-/* What the team wrote, in Markdown. Its parts look like the rest of the page, whatever is around them. */
-.written { display: grid; gap: var(--status-space-2); min-width: 0; overflow-wrap: anywhere; }
-.written > * { min-width: 0; max-width: 42rem; }
-.written ul, .written ol { display: grid; gap: var(--status-space-1); padding-left: 1.375rem; }
-.written ul { list-style: disc; }
-.written ol { list-style: decimal; }
-.written li::marker { color: var(--status-text-muted); }
-.written :is(h3, h4, h5, h6) { margin-top: var(--status-space-2); color: var(--status-text); font-size: var(--status-size-body); }
-.written > :first-child { margin-top: 0; }
-.written blockquote { padding-left: var(--status-space-4); border-left: 1px solid var(--status-line-strong); color: var(--status-text-muted); }
-.written code { font-family: var(--status-font-mono); font-size: var(--status-size-label); }
-.written pre { padding: var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); white-space: pre-wrap; }
-.written table { justify-self: start; border-collapse: collapse; font-size: var(--status-size-small); }
-.written :is(th, td) { padding: var(--status-space-2) var(--status-space-4) var(--status-space-2) 0; border-bottom: 1px solid var(--status-line); font-weight: 400; text-align: left; vertical-align: top; }
-.written th { font-weight: 500; }
-.written hr { width: 100%; margin: var(--status-space-2) 0; border: 0; border-top: 1px solid var(--status-line); }
 .past .written :is(ul, ol, blockquote, table) { color: var(--status-text-muted); font-size: var(--status-size-small); }
 
 /* Uptime by month: the figures of a month stand under its name */

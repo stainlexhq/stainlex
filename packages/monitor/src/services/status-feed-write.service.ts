@@ -1,11 +1,6 @@
-import { KeyPathService } from '@stainlex/config';
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import type { IDiagnostic } from '@stainlex/diagnostics';
 
-import {
-  historyUnreadableCode,
-  historyUnwritableCode,
-  utcDayLength,
-} from '../constants/run-history.constant.js';
+import { historyUnreadableCode, historyUnwritableCode } from '../constants/run-history.constant.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
@@ -13,8 +8,8 @@ import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-sc
 import type { IStatusFeed } from '../interfaces/i-status-feed.js';
 import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 import type { IStatusFeedSource } from '../interfaces/i-status-feed-source.js';
-import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
-import { SecretRedactionService } from './secret-redaction.service.js';
+import { isFirstRunOfDay } from './first-run-of-day.function.js';
+import { RunHistoryWarningService } from './run-history-warning.service.js';
 import { StatusFeedService } from './status-feed.service.js';
 
 /**
@@ -27,9 +22,7 @@ import { StatusFeedService } from './status-feed.service.js';
  * another has written the summary does not come here.
  */
 export class StatusFeedWriteService {
-  private readonly diagnostics = new CheckFileDiagnosticService(new KeyPathService());
-
-  private readonly redaction = new SecretRedactionService();
+  private readonly warnings = new RunHistoryWarningService();
 
   private readonly feeds = new StatusFeedService();
 
@@ -40,7 +33,7 @@ export class StatusFeedWriteService {
    * @param nextState - the state the run leaves, whose outages the feed repeats.
    * @param run - the run's settings, loaded checks and secrets.
    * @param scope - the history store and what the run has written, which keeps the feed read.
-   * @returns the Warnings raised, redacted; a store that keeps no feed says so once a day, and a write of a run whose
+   * @returns the Warnings raised, redacted; a store that keeps no feed says so once a day, in a Note, and a write of a run whose
    *   checks still go says nothing once it was given up.
    */
   async writeFeed(
@@ -87,20 +80,12 @@ export class StatusFeedWriteService {
     scope: IRunHistoryWriteScope,
   ): IDiagnostic[] | null {
     if (read.isUnsupported === true) {
-      return this.isFirstRunOfDay(scope) ? [this.warnUnwritten(read.problem, scope)] : [];
+      const message = `No status feed is kept, and all else works as before: ${read.problem ?? 'the store has none'}.`;
+      return isFirstRunOfDay(scope.progress.summaryBefore, scope)
+        ? [this.warnings.buildUpgradeNote(message, scope)]
+        : [];
     }
     return read.isAccessFailure ? [this.warnUnread(read.problem, 'was not updated', scope)] : null;
-  }
-
-  /**
-   * Whether this is the last write of the location's first run of the UTC day, the one that prunes: a store that keeps no
-   * feed says so then, and not on every run of the day.
-   */
-  private isFirstRunOfDay({ partialSignal, progress, clock }: IRunHistoryWriteScope): boolean {
-    const lastDay = progress.summaryBefore?.summary?.updatedAt.slice(0, utcDayLength);
-    return (
-      partialSignal === undefined && lastDay !== clock.now().toISOString().slice(0, utcDayLength)
-    );
   }
 
   /** What the feed is built from; a write with a partial signal is one of a run whose checks still go. */
@@ -158,21 +143,15 @@ export class StatusFeedWriteService {
   ): IDiagnostic {
     const cause = problem ?? 'the store gave no reason';
     const message = `The status feed cannot be read, so it ${consequence}: ${cause}.`;
-    return this.warn(historyUnreadableCode, message, scope);
+    return this.warnings.build(historyUnreadableCode, message, scope);
   }
 
   private warnUnwritten(problem: string | null, scope: IRunHistoryWriteScope): IDiagnostic {
     const cause = problem ?? 'the store gave no reason';
-    return this.warn(historyUnwritableCode, `The status feed cannot be written: ${cause}.`, scope);
-  }
-
-  /** A redacted Warning located at the `--history` value. */
-  private warn(code: string, message: string, scope: IRunHistoryWriteScope): IDiagnostic {
-    return this.diagnostics.build(
-      code,
-      DiagnosticSeverity.warning,
-      this.redaction.redact(message, scope.redactionSet),
-      { file: scope.history, line: 1, column: 1, keyPath: '' },
+    return this.warnings.build(
+      historyUnwritableCode,
+      `The status feed cannot be written: ${cause}.`,
+      scope,
     );
   }
 }

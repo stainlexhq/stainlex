@@ -18,6 +18,18 @@ export interface ITextField extends IFormField {
   maxLength: number;
   /** Whether it may not stay empty. */
   isRequired: boolean;
+  /** How many lines a field for several lines shows; three when left out. */
+  rowCount?: number;
+}
+
+/** A box to tick that stands by itself. */
+export interface ISwitchField {
+  /** The name it is sent by; nothing is sent while it is off. */
+  name: string;
+  /** What it does when it is on. */
+  label: string;
+  /** Whether it is on. */
+  isOn: boolean;
 }
 
 /** A box to tick that stands by itself. */
@@ -44,4 +56,16 @@ export interface IChoiceField extends IFormField {
   options: readonly IFormOption[];
   /** The value or values chosen. */
   chosen: readonly string[];
+  /** Whether a list may not stay at its empty value. */
+  isRequired?: boolean;
+}
+
+/** A field for a file from the person's device. */
+export interface IFileField extends IFormField {
+  /** The kinds the browser offers, such as `image/png,image/jpeg`. What is sent is checked again by its bytes. */
+  accept: string;
+  /** The most bytes of the file. */
+  maxBytes: number;
+  /** What the script says about a larger one before it is sent. */
+  tooLargeText: string;
 }

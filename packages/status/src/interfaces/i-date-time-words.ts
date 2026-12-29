@@ -15,10 +15,14 @@ export interface IDateTimeWords {
   weekdayAndDay(names: IDayNames): string;
   /** @returns a day of the year already named, such as `Monday 11 January`. */
   weekdayAndDayOfSameYear(names: IDayNames): string;
+  /** @returns a day whose year is plain, such as `28 March`. */
+  dayOfSameYear(names: IDayNames): string;
   /** @returns a time with its offset, such as `01:30 (UTC+1)`. */
   timeWithOffset(time: string, offset: string): string;
   /** @returns a time on another day, such as `21:30 on Saturday`. */
   timeOnDay(time: string, day: string): string;
+  /** @returns one moment in the reader's zone. */
+  moment(day: string, time: string): string;
   /** @returns the window in the reader's zone. */
   window(day: string, start: string, end: string): string;
   /** @returns the start in UTC; `weekday` is `null` when the day is the reader's. */
@@ -37,6 +41,16 @@ export interface IDateTimeWords {
   whichDay(text: string): string;
   /** What to say under a date with two readings. */
   readonly twoReadings: string;
+  /** @returns that a time does not exist on a day, because the clocks go forward over it. */
+  skippedTime(time: string, day: string): string;
+  /** @returns between which times the clocks go forward, and where the start is now. */
+  movedStart(from: string, to: string, start: string): string;
+  /** @returns the question about a time that happens twice on a day, because the clocks go back over it. */
+  repeatedTime(time: string, day: string): string;
+  /** @returns the first of a time that happens twice. */
+  firstOfTwo(time: string): string;
+  /** @returns the second of a time that happens twice, some minutes after the first. */
+  secondOfTwo(time: string, minutesLater: number): string;
   /** What to say when the end is before or at the start. */
   readonly endNotAfterStart: string;
   /** @returns what to say about a zone the runtime does not know. */

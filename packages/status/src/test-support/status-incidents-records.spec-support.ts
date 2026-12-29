@@ -207,6 +207,33 @@ function defineDeleteTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The test of the impact from the start of an incident to its end. */
+function defineImpactCourseTests(databases: IStatusStoreDatabases): void {
+  it('has the present impact while it is open, and the worst one once it is over', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
+    const opening = describeOpening('investigating', {
+      components: [say(api, 'major_outage'), say(web, 'major_outage')],
+    });
+    const { target } = await incidents.open(describeRequest('i'), opening);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('critical');
+
+    firstClock.nowMs += 1000;
+    const better = {
+      ...{ state: 'monitoring' as IncidentState, message: 'It is better.' },
+      components: [say(api, 'operational'), say(web, 'degraded_performance')],
+    };
+    await incidents.update(describeRequest('u1'), target.id, better);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('minor');
+
+    firstClock.nowMs += 1000;
+    const resolving = { state: 'resolved' as IncidentState, message: 'It is over.' };
+    await incidents.update(describeRequest('u2'), target.id, resolving);
+    expect((await requireRead(firstContent, target.id)).impact).toBe('critical');
+  });
+}
+
 /** The tests of the impact. */
 function defineImpactTests(databases: IStatusStoreDatabases): void {
   it('works out the impact again with each update', async () => {
@@ -271,4 +298,5 @@ export function defineIncidentRecordTests(databases: IStatusStoreDatabases): voi
   defineEditTests(databases);
   defineDeleteTests(databases);
   defineImpactTests(databases);
+  defineImpactCourseTests(databases);
 }

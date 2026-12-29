@@ -48,6 +48,8 @@ The ping goes to `url` when the monitor is working, and to `failUrl` when the mo
 - a run raised a `Monitor/*` Error, such as an unreadable state, `Monitor/StateUnwritable` or `Monitor/AlertDeliveryFailed`;
 - the run history could not be written (`Monitor/HistoryUnwritable`).
 
+`Monitor/UpgradeStepNeeded`, which says that something new needs a step from you after an update, is a Note and **not** an impairment.
+
 A failing API check is **not** an impairment. It is a result, and your alert channels are what report it, so a monitor that is catching failures keeps pinging `url`. Without `failUrl`, an impaired run pings nothing, and the missing ping is the alarm. With `failUrl`, point it at the service's failure endpoint if it has one, so the service alerts at once instead of after the grace period.
 
 ## When the ping fails

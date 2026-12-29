@@ -2,10 +2,17 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
+import { createHomeRoutes } from './home-screens.module.js';
+import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import type { Route } from './interfaces/i-route.js';
+import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -18,6 +25,7 @@ import { AdminFormService } from './services/admin-form.service.js';
 import { AdminHealthService } from './services/admin-health.service.js';
 import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
+import { ApiKeyService } from './services/api-key.service.js';
 import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
@@ -25,17 +33,21 @@ import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { MemberService } from './services/member.service.js';
 import { MonitorViewService } from './services/monitor-view.service.js';
+import { PageBrandService } from './services/page-brand.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
+import { SetUpScreenService } from './services/set-up-screen.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
+import { TeamImageService } from './services/team-image.service.js';
+import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createTickLoop } from './tick.module.js';
 
@@ -85,6 +97,34 @@ function createComponentTools(
   };
 }
 
+/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+function createContentRoutes(
+  { statusModule, random, secretSource }: IStatusServerModuleParts,
+  { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
+  tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
+): readonly Route[] {
+  const { pageSettings } = tools.content;
+  const setUpScreen = new SetUpScreenService({
+    ...tools,
+    ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
+  });
+  const { offParts = [], hasTeamAlerts = false } = host;
+  return [
+    ...createHomeRoutes({ ...tools, reader: store.reader, offParts, hasTeamAlerts }),
+    ...setUpScreen.buildRoutes(),
+    ...createComponentRoutes(tools),
+    ...createIncidentRoutes(tools),
+    ...createDowntimeRoutes(tools),
+    ...createSettingsRoutes({
+      ...tools,
+      settings: pageSettings,
+      previews: statusModule.createPagePreview(store),
+      images: new TeamImageService(publishTarget),
+      reportFailure,
+    }),
+  ];
+}
+
 /**
  * Builds the admin of the status page from its parts (F50, design part 1 §3).
  *
@@ -105,41 +145,43 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
+      const { store, adminUrl, publicUrl, publishTarget } = options;
       const forms = new AdminFormService();
-      const shell = new AdminShellService(assets, forms);
-      const { store, adminUrl, publicUrl } = options;
+      const brands = new PageBrandService(store.reader);
+      const shell = new AdminShellService(assets, forms, brands);
       const members = createMembers(store);
       const sessions = new SessionService(store, secretSource, clock);
-      const guard = new AccessGuardService(
+      const guard = new AccessGuardService({
         sessions,
-        new RequestForgeryGuardService(adminUrl),
-        new RateLimitService(store, clock),
+        keys: new ApiKeyService(store, parts),
+        forgeryGuard: new RequestForgeryGuardService(adminUrl),
+        rateLimits: new RateLimitService(store, clock),
         members,
-      );
+      });
       const signInParts: ISignInRoutesParts = {
         links: createSignInLinkService(store),
         emailLinks: createEmailLinks(options, sessions, members, parts),
         sessions,
         shell,
-        reader: store.reader,
       };
       const signInScreen = createSignInScreen(options, signInParts, members, parts);
-      const pages = new AdminPageService(store.reader, shell, publicUrl);
+      const tools = createComponentTools(parts, options, shell);
       const peopleRoutes = createPeopleRoutes(
-        { store, adminUrl, sessions, pages, members, forms, signInScreen },
+        { store, adminUrl, sessions, pages: tools.pages, members, forms, signInScreen },
         parts,
       );
       const table = new RouteTableService([
-        ...assets.buildRoutes(),
+        ...assets.buildRoutes(new TeamImageService(publishTarget), brands),
         ...health.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createComponentRoutes(createComponentTools(parts, options, shell)),
+        ...createContentRoutes(parts, options, { ...tools, members, shell }),
+        ...createApiRoutes(store, tools.content, random),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },
-        reader: store.reader,
+        brands,
       });
       return new RequestHandlerService(table, guard, refusals, options);
     },

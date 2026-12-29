@@ -314,8 +314,8 @@ Screens have `read` for a GET and `write` for a POST.
 
 | Route | Does | Role | Limit | Scope |
 |---|---|---|---|---|
-| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style, scripts and icon; nothing else is served from a file | none | `open` | none |
-| `GET, POST /set-up` | The first screen; 404 once there is a page | owner | `read`, `write` | session |
+| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style and scripts, and the team's logos and icon out of the public store; nothing else is served from a file | none | `open` | none |
+| `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
 | `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
@@ -337,7 +337,7 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
-| Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
 | + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
@@ -348,6 +348,11 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`.
+
+As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
+form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
+if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
 
 ## E. Public files
 

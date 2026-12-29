@@ -92,14 +92,22 @@ export class StatusServeService {
     target: IPublishTarget,
     signal: AbortSignal,
   ): Promise<void> {
-    const { config, adminPort, onListening, reportFailure } = request;
+    const { config, offParts, adminPort, onListening, reportFailure } = request;
     const { serverModule, runnersModule, httpRequester, generator } = this.parts;
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
       config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
     const afterAnswer = new AfterAnswerService();
+    const alerts = serverModule.createTeamAlertService({
+      store,
+      config,
+      httpRequester,
+      mailer,
+      reportFailure,
+    });
     const handler = await serverModule.createAdminHandler({
       store,
+      publishTarget: target,
       adminUrl,
       publicUrl,
       trustedProxies,
@@ -107,6 +115,8 @@ export class StatusServeService {
       monitorHistory,
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
+      offParts,
+      hasTeamAlerts: alerts.hasChannels,
       reportFailure,
     });
     const loop = serverModule.createTickLoop({
@@ -116,13 +126,7 @@ export class StatusServeService {
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      alerts: serverModule.createTeamAlertService({
-        store,
-        config,
-        httpRequester,
-        mailer,
-        reportFailure,
-      }),
+      alerts,
       httpRequester,
       reportFailure,
     });

@@ -1,6 +1,7 @@
 import type { IStatusContentServices } from './interfaces/i-status-content-services.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
+import { ChangeLogService } from './services/change-log.service.js';
 import { ComponentService } from './services/component.service.js';
 import { ComponentCheckService } from './services/component-check.service.js';
 import { ComponentGroupService } from './services/component-group.service.js';
@@ -14,6 +15,7 @@ import { IncidentService } from './services/incident.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
+import { PageSettingsService } from './services/page-settings.service.js';
 
 /**
  * Builds the services that read and change what the page shows (F50, design part 1 §3).
@@ -31,11 +33,13 @@ export function createStatusContentServices(
   const startDates = new ComponentStartDateService(new LocalTimeService(clock), history);
   const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
   return {
+    pageSettings: new PageSettingsService(store, statuses, random),
     components: new ComponentService(store, statuses, startDates, random),
     componentChecks: new ComponentCheckService(store),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, random),
+    changeLog: new ChangeLogService(store.reader),
     downtimes: new DowntimeService(store, records, random),
     downtimeOverlaps: new DowntimeOverlapService(store),
   };

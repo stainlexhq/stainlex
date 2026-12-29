@@ -25,7 +25,7 @@ stores; a folder target writes `<name>/index.html`.
 | `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
 | `embed.js`, `badge.svg` (R2) | For the team's own site |
 | `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
+| `live.json`, `publish.json`, `site/<hash>.json`, `passes/<serial>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
 
 **What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
 since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
@@ -50,12 +50,18 @@ live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
                   changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
                   adminRevision,            the page revision an admin last published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
-                  files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
+                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day,
+                                             or at once when an incident was deleted: they still hold it
+                  files: { "<key>": { sha256, entityTag } },
+                  images: ["<key>"],         the team's logo and icon, which the admin stores itself; not in files
+                  dropped: { "<key>": <ms> } } what left files or images and is still stored, and when it left (1736)
                   committed only if its own entity tag has not changed
+passes/<serial> { serial, startedAt }        create-only, before a pass writes its first page; deleted when it has
+                                             ended, so one that is there is under way or was stopped (1736)
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
-                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
+                          accentColour, logoKey, darkLogoKey, isNameInLogo, faviconKey,
+                          isHiddenFromSearch },
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

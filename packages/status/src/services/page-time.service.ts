@@ -53,6 +53,15 @@ export class PageTimeService {
     ]);
   }
 
+  /** @returns `Sun 10 Jan`. */
+  formatShortWeekday(day: string): string {
+    return this.formatDay(day, { weekday: 'short', day: 'numeric', month: 'short' }, [
+      'weekday',
+      'day',
+      'month',
+    ]);
+  }
+
   /** @returns `10 January 2027`. */
   formatDayWithYear(day: string): string {
     return this.formatDay(day, { day: 'numeric', month: 'long', year: 'numeric' }, [
@@ -122,6 +131,15 @@ export class PageTimeService {
     const day = this.toDay(moment, timeZone);
     const clock = this.formatClock(moment, timeZone);
     return day === startDay ? clock : `${this.formatWeekday(day)}, ${clock}`;
+  }
+
+  /** @returns a planned window, such as `Sunday 10 January, 17:00 to 18:00`; its start alone when it has no end. */
+  formatWindow(start: number, end: number | null, timeZone: string): string {
+    const startDay = this.toDay(start, timeZone);
+    const startText = `${this.formatWeekday(startDay)}, ${this.formatClock(start, timeZone)}`;
+    return end === null
+      ? startText
+      : pageWords.events.window(startText, this.formatEnd(end, timeZone, startDay));
   }
 
   /** @returns the parts of a formatted moment, by their type. */

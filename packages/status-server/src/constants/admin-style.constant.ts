@@ -10,6 +10,8 @@
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
 .admin-bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
+.admin-bar .status-brand { flex: 1; flex-wrap: wrap; min-width: 0; padding-block: var(--status-space-2); }
+.admin-bar .status-name { flex: 1 1 6rem; }
 .admin-main { min-width: 0; padding: var(--status-space-6) var(--status-space-4) var(--status-space-16); }
 .admin-nav { position: fixed; inset: 3.5rem 0 auto; width: auto; max-height: calc(100vh - 3.5rem); margin: 0; padding: var(--status-space-2); border: 0; border-bottom: 1px solid var(--status-line-strong); background: var(--status-panel); color: var(--status-text); overflow: auto; }
 .admin-nav :is(a, button) { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; padding: 0 var(--status-space-3); border-radius: var(--status-radius); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease), background-color var(--status-ease); }
@@ -20,6 +22,8 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .admin-nav ul + ul { margin-top: var(--status-space-3); padding-top: var(--status-space-3); border-top: 1px solid var(--status-line); }
 
 .admin h1 { font-size: clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem); font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
+/* A long name or address breaks anywhere rather than widen the screen. */
+.admin h1, .rows > li > div, .preview, .admin .timeline-text { min-width: 0; overflow-wrap: anywhere; }
 .admin .muted { font-size: var(--status-size-small); }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-6); margin-bottom: var(--status-space-6); }
 .page-head-text { display: grid; gap: var(--status-space-2); }
@@ -38,6 +42,9 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .message .actions { margin-top: var(--status-space-1); }
 .message-ask { --message-color: var(--status-degraded); }
 .message-bad { --message-color: var(--status-major); }
+
+/* What the script or the server has nothing to say with yet */
+.admin [hidden] { display: none; }
 
 /* Rows in a panel */
 .rows > li { display: flex; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-4); padding: var(--status-space-3) var(--status-space-5); font-size: var(--status-size-small); line-height: 1.375rem; }
@@ -108,11 +115,22 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .part-choices .choice:hover, .part-choices .choice:has(:checked) { background: color-mix(in srgb, var(--status-text) 4%, transparent); }
 .part-choices .choice:has(:focus-visible) { outline: 2px solid var(--status-focus); outline-offset: -2px; }
 .part-choices input:focus-visible { outline: none; }
+/* An incident that is over has an end, and an open one a state. A browser without :has() asks for both. */
+form:has([name='isOver']:checked) .when-open { display: none; }
+/* What the form shows depends on the state that is chosen, without a script. A browser without :has() shows both. */
+form:has([name='state'][value='resolved']:checked) .when-unresolved { display: none; }
+form:has([name='state']:not([value='resolved']):checked) .when-resolved { display: none; }
+.when-none { display: none; }
+form:has(select[data-part]):not(:has(select[data-part] option:checked:not([value='']))) .when-none { display: inline; }
+.when-open + * { margin-top: var(--status-space-4); }
+form:has([name='isOver']:checked) .when-open + * { margin-top: 0; }
+.form-more-body:has([name='isOver']:not(:checked)) > .when-over { display: none; }
 .form-more > summary { font-size: var(--status-size-small); font-weight: 500; }
 .form-more-body { display: grid; gap: var(--status-space-5); margin-top: var(--status-space-5); }
 .field-error { display: flex; gap: var(--status-space-2); margin-top: var(--status-space-2); color: var(--status-major); font-size: var(--status-size-label); line-height: 1.25rem; }
 .field-error[hidden] { display: none; }
 .field-error .icon { margin-top: 0.125rem; }
+.form-section .field-error + .message { margin-top: var(--status-space-3); }
 .input[aria-invalid='true'] { border-color: var(--status-major); }
 .switches { display: grid; gap: var(--status-space-4); }
 .form-send { display: grid; gap: var(--status-space-4); padding: var(--status-space-4) var(--status-space-5); border-top: 1px solid var(--status-line); }
@@ -131,6 +149,9 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.zone-choice { margin-bottom: var(--status-space-3); }
+.tap { display: contents; }
+.draft-note { align-items: center; justify-content: space-between; }
 .segments:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
@@ -145,6 +166,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 /* What readers will see */
 .preview { padding: var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); font-size: var(--status-size-small); line-height: 1.375rem; }
 .preview > * + * { margin-top: var(--status-space-2); }
+.preview-button { margin-top: var(--status-space-3); }
 .preview-title { font-size: 1.125rem; line-height: 1.5rem; letter-spacing: -0.01em; }
 .preview-parts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--status-space-1) var(--status-space-4); margin-top: var(--status-space-3); padding-top: var(--status-space-3); border-top: 1px solid var(--status-line); }
 
@@ -164,6 +186,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .admin .timeline-item:last-child { padding-bottom: 0; }
 .timeline-meta { display: flex; align-items: baseline; gap: var(--status-space-4); }
 .timeline-edit { display: inline-flex; align-items: center; min-height: max(1.5rem, var(--status-target)); margin-block: calc((1.5rem - max(1.5rem, var(--status-target))) / 2); color: var(--status-text-muted); font-size: var(--status-size-label); }
+.timeline-ago { color: var(--status-text-muted); font-size: var(--status-size-label); }
 .quiet-end-block { margin-top: var(--status-space-6); }
 .confirm { max-width: 36rem; margin-top: var(--status-space-6); }
 .confirm > summary { width: fit-content; color: var(--status-major); font-size: var(--status-size-small); font-weight: 500; }
@@ -179,14 +202,55 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
+/* The change log: what to show, and what stood there before */
+.log-filter { display: flex; align-items: flex-end; gap: var(--status-space-2); }
+.log-filter > div { flex: 0 1 17rem; min-width: 0; }
+.log > li > div { min-width: 0; overflow-wrap: anywhere; }
+.log p { color: var(--status-text-muted); }
+.old-text { margin-top: var(--status-space-1); }
+.old-text .preview { margin: var(--status-space-1) 0 var(--status-space-2); }
+.old-text dt { color: var(--status-text-muted); font-size: var(--status-size-label); }
+.old-text dd { margin: 0; white-space: pre-wrap; }
+
+/* Look and settings: files, the accent colour and links */
+.input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }
+.input[type='file']::file-selector-button { min-height: calc(var(--status-control) - 0.625rem); margin: 0 var(--status-space-3) 0 0; padding: 0 var(--status-space-3); border: 1px solid var(--status-line-strong); border-radius: 4px; background: transparent; color: var(--status-text); font: 500 var(--status-size-small) / 1 var(--status-font); cursor: pointer; }
+.chosen-image { display: flex; flex-wrap: wrap; align-items: center; gap: var(--status-space-2) var(--status-space-4); margin-top: var(--status-space-3); }
+.chosen-image + .choice { margin-top: var(--status-space-2); }
+.chosen-image .brand-sample { min-height: 2.75rem; padding: var(--status-space-2) var(--status-space-3); }
+.chosen-image img { display: block; width: auto; height: 1.75rem; max-width: 10rem; object-fit: contain; }
+.colour-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.input[type='color'] { width: var(--status-control); margin: calc(1.6em + var(--status-space-2)) 0 0 var(--status-space-2); padding: 0.25rem; font-size: var(--status-size-small); cursor: pointer; }
+.input[type='color'][hidden] { display: none; }
+.link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--status-space-2); }
+.link-row + .link-row { margin-top: var(--status-space-2); }
+.link-row:has(.sub-label) + .link-row { margin-top: 0; }
+
+/* The preview: the page in a frame, and the logo on both grounds */
+[data-theme='dark'] { color-scheme: dark; }
+.page-frame { display: block; width: 100%; height: 34rem; border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.brand-samples { display: grid; gap: var(--status-space-4); margin-top: var(--status-space-5); }
+figure { min-width: 0; margin: 0; }
+.brand-sample { display: flex; align-items: center; min-height: 3.5rem; padding: var(--status-space-2) var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-surface); color: var(--status-text); }
+.tab-sample { display: flex; align-items: center; gap: var(--status-space-2); width: fit-content; max-width: min(100%, 15rem); padding: var(--status-space-2) var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius) var(--status-radius) 0 0; background: var(--status-inset); font-size: var(--status-size-label); line-height: 1.25rem; }
+.tab-sample span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-facts > div { grid-template-columns: 8rem minmax(0, 1fr); }
+.settings-facts dd { overflow-wrap: anywhere; }
+
 /* The script shows this line, and only a mouse can do what it says. */
 @media (pointer: coarse) {
   .drag-hint { display: none; }
+}
+/* On a phone a sentence needs the whole width, so its state stands under it. */
+@media (max-width: 39.99rem) {
+  .rows > .row-long { flex-wrap: wrap; }
+  .rows > .row-long > div { flex: 1 0 100%; }
 }
 @media (max-width: 63.99rem) {
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
+  .form-send > .actions > .button { flex: 1; }
   .form-section, .form-send, .rows > li, .details > div, .check-note, .check-others > summary { padding-inline: var(--status-space-4); }
 }
 @media (min-width: 40rem) {
@@ -215,9 +279,27 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .admin .panel-header { min-height: 2.75rem; }
   .admin .panel-title { font-size: 0.9375rem; }
   .admin .input { font-size: 0.9375rem; }
+  /* The fields and the button are one panel, with the preview beside them. In the page the preview stands between the two. */
+  .admin .report { grid-template-rows: auto 1fr; row-gap: 0; }
+  .report-fields { border-bottom: 0; border-radius: var(--status-radius-panel) var(--status-radius-panel) 0 0; }
+  .report-preview { grid-row: span 2; }
+  .report-send { grid-column: 1; border-radius: 0 0 var(--status-radius-panel) var(--status-radius-panel); }
   .form-send { grid-template-columns: 1fr auto; align-items: center; gap: var(--status-space-6); }
   .form-send > .message { grid-column: 1 / -1; }
+  /* Three buttons leave no room for the sentence beside them. */
+  .form-send:has(.actions > :nth-child(3)) { grid-template-columns: 1fr; }
+  /* The panel stands beside the form, so the button that leads to it need not scroll past the message. */
+  .settings-preview { scroll-margin-top: 12rem; }
 }
+
+/* A wide screen has room for the components that a phone folds away. */
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .form-more-narrow::details-content { content-visibility: visible; }
+    .form-more-narrow > summary { display: none; }
+  }
+}
+.report-send > .form-send { border-top: 0; }
 
 /* A page that says no, and what it keeps */
 .refusal { max-width: 36rem; }
@@ -238,5 +320,10 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .door details { margin-top: var(--status-space-6); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door details p { margin-top: var(--status-space-3); }
 .door pre { margin: var(--status-space-3) 0 0; padding: var(--status-space-3) var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-panel); color: var(--status-text); font: var(--status-size-figure) / 1.6 var(--status-font-mono); white-space: pre-wrap; }
+.door .set-up-form { gap: var(--status-space-5); }
+.set-up-form textarea.input { min-height: 10rem; }
+.set-up-form details { margin: 0; }
+.set-up-form details > div { margin-top: var(--status-space-2); color: var(--status-text); }
+.set-up-form > .button + .hint { margin-top: calc(-1 * var(--status-space-3)); }
 .door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
 `;

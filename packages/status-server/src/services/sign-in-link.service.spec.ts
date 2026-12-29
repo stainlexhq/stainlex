@@ -172,7 +172,7 @@ describe('SignInLinkService (F50, task 1747)', () => {
     const call = await send({ path: '/v1/pages/p/components' });
     expect(call.status).toBe(401);
     expect(await call.json()).toEqual({
-      error: expect.stringContaining('stainlex status sign-in-link') as string,
+      message: expect.stringContaining('stainlex status sign-in-link') as string,
     });
     const { stylePath } = await AdminAssetService.create();
     expect((await send({ path: stylePath })).status).toBe(200);

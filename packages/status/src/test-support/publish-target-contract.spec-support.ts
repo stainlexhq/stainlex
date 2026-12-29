@@ -266,6 +266,20 @@ function registerDeleteRules(writers: IContractWriters): void {
   });
 }
 
+/** Tests that a file which is no text comes back as it was. */
+function registerByteRules(writers: IContractWriters): void {
+  it('gives the bytes of an image back as they were written', async () => {
+    const { target, otherWriter } = writers;
+    const image = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff, 0xfe, 0x0d, 0x0a]);
+    await target.write('assets/0f3a.png', image, { ...jsonOptions, contentType: 'image/png' });
+
+    const bytes = await otherWriter.readBytes('assets/0f3a.png');
+
+    expect([...(bytes ?? [])]).toEqual([...image]);
+    expect(await target.readBytes('assets/0f3b.png')).toBeNull();
+  });
+}
+
 /** Tests what a listing gives. */
 function registerListRules(writers: IContractWriters): void {
   it('gives each file the tag of its last write, when that was, and its size', async () => {
@@ -332,6 +346,7 @@ export function describePublishTargetContract(
     registerConditionRules(writers);
     registerRaceRules(writers);
     registerDeleteRules(writers);
+    registerByteRules(writers);
     registerListRules(writers);
   });
 }

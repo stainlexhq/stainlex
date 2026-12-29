@@ -54,6 +54,30 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
   }
 
   /**
+   * Reads one object that is no text.
+   *
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @returns the bytes; `null` when the object is missing; rejects when it cannot be read.
+   */
+  async readBytes(bucket: string, name: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const exchange = await this.send(
+      'GET',
+      `${this.origin}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}?alt=media`,
+      {},
+      null,
+    );
+    if (exchange.failure === null && exchange.status === notFoundStatus) {
+      return null;
+    }
+    const problem = this.describeProblem(exchange, 'read');
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+    return Uint8Array.from(exchange.body);
+  }
+
+  /**
    * Writes one object, only while its generation is the one given.
    *
    * @param object - the object, with the generation it must still have.

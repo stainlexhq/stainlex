@@ -1,6 +1,8 @@
 import type { IDateTimeWords } from '../interfaces/i-date-time-words.js';
 import type { ILocalDayTime } from '../interfaces/i-local-day-time.js';
+import type { IReadMoment } from '../interfaces/i-read-moment.js';
 import type { IReadWindow } from '../interfaces/i-read-window.js';
+import type { IWindowMoment } from '../interfaces/i-window-moment.js';
 import { buildDayNames } from './calendar-names.function.js';
 import { resolveDateTimeWords } from './resolve-date-time-words.function.js';
 import { toLocalDayTime } from './to-local-day-time.function.js';
@@ -30,8 +32,49 @@ export class WindowReadBackService {
     const start = toLocalDayTime(new Date(window.start.moment), window.zoneId);
     return [
       this.buildWindow(window, start, words),
-      ...this.buildOtherZones(window, start, pageZoneId, words),
+      ...this.buildOtherZones(window.start, window.zoneId, pageZoneId, words),
     ].join(' ');
+  }
+
+  /**
+   * Builds the text for one moment, such as `Tuesday 29 December 2026, 14:12. 14:12 UTC.`
+   *
+   * @param reading - the moment, with the zone it was typed in.
+   * @param pageZoneId - the zone of the page, a valid IANA name.
+   * @param language - the admin's language, a well-formed BCP 47 tag.
+   * @returns the text, with the offset when the time was moved forward because it does not exist.
+   */
+  buildMomentReadBack({ at, zoneId }: IReadMoment, pageZoneId: string, language: string): string {
+    const words = resolveDateTimeWords(language);
+    const { day, time } = toLocalDayTime(new Date(at.moment), zoneId);
+    const timeText =
+      at.movedForwardMinutes > 0
+        ? words.timeWithOffset(time, this.toOffsetText(at.offsetMinutes))
+        : time;
+    return [
+      words.moment(words.weekdayAndDay(buildDayNames(day, words.language)), timeText),
+      ...this.buildOtherZones(at, zoneId, pageZoneId, words),
+    ].join(' ');
+  }
+
+  /**
+   * Builds the text for a start whose own zone is said already, such as `22:00 UTC. 17:00 in New York, the page's time.`
+   *
+   * @param start - the start.
+   * @param zoneId - the zone of the person.
+   * @param pageZoneId - the zone of the page, a valid IANA name. It is left out when it is the person's.
+   * @param language - the admin's language, a well-formed BCP 47 tag.
+   * @returns the text.
+   */
+  buildOtherZonesText(
+    start: IWindowMoment,
+    zoneId: string,
+    pageZoneId: string,
+    language: string,
+  ): string {
+    return this.buildOtherZones(start, zoneId, pageZoneId, resolveDateTimeWords(language)).join(
+      ' ',
+    );
   }
 
   /** Builds the first sentence: the window in the zone it was typed in. */
@@ -54,16 +97,17 @@ export class WindowReadBackService {
 
   /** Builds the sentences on the start in UTC and in the page's zone, which can be one and the same. */
   private buildOtherZones(
-    window: IReadWindow,
-    start: ILocalDayTime,
+    { moment }: IWindowMoment,
+    typedZoneId: string,
     pageZoneId: string,
     words: IDateTimeWords,
   ): readonly string[] {
-    const startAt = new Date(window.start.moment);
+    const startAt = new Date(moment);
+    const start = toLocalDayTime(startAt, typedZoneId);
     const utc = toLocalDayTime(startAt, 'UTC');
     const utcWeekday = this.findOtherWeekday(utc.day, start.day, words);
     const pageZone = this.toCanonicalZone(pageZoneId);
-    const isTypedInPageZone = pageZone === this.toCanonicalZone(window.zoneId);
+    const isTypedInPageZone = pageZone === this.toCanonicalZone(typedZoneId);
     if (isTypedInPageZone) return [words.startInUtc(utc.time, utcWeekday)];
     if (pageZone === 'UTC') return [words.startInUtcOfPage(utc.time, utcWeekday)];
     const page = toLocalDayTime(startAt, pageZoneId);

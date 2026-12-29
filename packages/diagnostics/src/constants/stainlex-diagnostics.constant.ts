@@ -188,6 +188,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Monitor/HistoryUnwritable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48', meaning: 'a run record or failure detail cannot be written to the history store' },
   { code: 'Monitor/HistoryConflict', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48', meaning: 'the history summary changed since the run read it' },
   { code: 'Monitor/HistoryUnreadable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48', meaning: '`monitor dashboard` or the quorum cannot read a history summary' },
+  { code: 'Monitor/UpgradeStepNeeded', allowedSeverities: [DiagnosticSeverity.note], owner: 'F48', meaning: 'all works as before an upgrade, and something new needs a step from the user, which the message gives; once a UTC day and location, never an impairment' },
   { code: 'Monitor/DashboardUnwritable', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F48', meaning: 'the dashboard cannot be written' },
   { code: 'Monitor/AlertChannelUnknown', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48', meaning: 'a check\'s `alerts:` names a channel `monitors/config.yml` lacks' },
   { code: 'Monitor/AlertSecretMissing', allowedSeverities: [DiagnosticSeverity.error], owner: 'F48', meaning: 'a channel\'s `{{env.NAME}}` secret is unset, so nothing was sent' },

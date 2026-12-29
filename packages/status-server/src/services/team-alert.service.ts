@@ -44,6 +44,11 @@ export class TeamAlertService {
     private readonly reportFailure: ITeamAlertOptions['reportFailure'],
   ) {}
 
+  /** Whether there is any channel at all to tell the team on. */
+  get hasChannels(): boolean {
+    return this.alerters.length > 0;
+  }
+
   /**
    * Sends one message on every channel, one attempt each.
    *

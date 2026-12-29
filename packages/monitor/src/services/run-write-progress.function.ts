@@ -12,6 +12,7 @@ export function createRunHistoryProgress(): IRunHistoryProgress {
     isDetailStoredByName: new Map(),
     summaryBefore: null,
     summary: { revision: null, lastText: null },
+    day: { checksByWrite: [], stored: null },
     feedBefore: null,
   };
 }

@@ -33,10 +33,10 @@ export class PublicationNoteService {
    */
   async readNote(pageId: string): Promise<IPublishNote> {
     const [note] = await this.reader.readAll<IPublishNote>({
-      sql: 'SELECT serial, passStartedAt FROM publication WHERE pageId = ?1',
+      sql: 'SELECT serial, publishedRevision, passStartedAt FROM publication WHERE pageId = ?1',
       values: [pageId],
     });
-    return note ?? { serial: 0, passStartedAt: null };
+    return note ?? { serial: 0, publishedRevision: 0, passStartedAt: null };
   }
 
   /**
@@ -57,7 +57,7 @@ export class PublicationNoteService {
   }
 
   /**
-   * Notes that the pass's files are all in the store and committed.
+   * Notes that a revision is public: a pass's files are all in the store and committed, or nothing a reader sees has changed.
    *
    * @param pageId - the page.
    * @param revision - the page's revision that is now public.

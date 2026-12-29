@@ -49,6 +49,8 @@ const pageSchema = buildObjectSchema({
   theme: { enum: Object.values(PageTheme) },
   accentColour: optionalTextSchema,
   logoKey: optionalTextSchema,
+  darkLogoKey: optionalTextSchema,
+  isNameInLogo: switchSchema,
   faviconKey: optionalTextSchema,
   isHiddenFromSearch: switchSchema,
 });
