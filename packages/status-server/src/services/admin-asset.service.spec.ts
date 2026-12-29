@@ -9,7 +9,11 @@ describe('AdminAssetService (F50, task 1745)', () => {
   it('serves its own assets by hash and nothing else from disk', async () => {
     const assets = await AdminAssetService.create();
     const handler = await createStatusServerModule({
-      statusModule: { services: [] },
+      statusModule: {
+        createStore: () => {
+          throw new Error('the assets need no store');
+        },
+      },
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
     }).createAdminHandler({ trustedProxies: 0, reportFailure: () => undefined });
