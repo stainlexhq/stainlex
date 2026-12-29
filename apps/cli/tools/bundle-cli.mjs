@@ -122,7 +122,7 @@ async function buildPrismBundle(distDirectory) {
  *
  * @param {string} outDirectory the package directory the bundle's `dist/` is written under
  * @param {readonly string[]} externals the packages left out of the bundle and installed beside it
- * @returns {Promise<void>}
+ * @returns {Promise<import('esbuild').Metafile>} which file of the CLI's bundle loads which
  * @throws {Error} when esbuild fails (either bundle), or an asset is missing (a side asset's module is
  *   not in the bundle, a workspace path or a grammar file does not exist): the bundle would fail at
  *   run time.
@@ -148,6 +148,7 @@ export async function buildCliBundle(outDirectory, externals) {
   await copyWorkspaceAssets(repositoryRoot, distDirectory, cliWorkspacePaths, isShippedAsset);
   await copyGrammarFiles(repositoryRoot, distDirectory);
   await buildPrismBundle(distDirectory);
+  return metafile;
 }
 
 if (import.meta.main) {

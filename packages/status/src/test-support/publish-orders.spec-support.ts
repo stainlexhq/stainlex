@@ -14,6 +14,7 @@ import {
   SteppedPublisher,
 } from './publish-orders-world.spec-support.js';
 import { SettableClock, startMs } from './status-store-fixture.spec-support.js';
+import { type SteppedWriter, toTextKey } from './stepped-writer.spec-support.js';
 
 /** The pages of one search. */
 export interface IOrderScene {
@@ -40,8 +41,27 @@ export interface IOrderCount {
   deaths: number;
 }
 
-/** One thing that can happen next: a step of a publisher, or the person's write. */
-type Move = 'first' | 'second' | 'person';
+/** One thing that can happen next: a step of a writer, or the person's write. */
+export type Move = 'first' | 'second' | 'person';
+
+/** Two writers at one moment, whom a search takes from move to move. */
+export interface IOrderWorld {
+  /** Lets both begin. */
+  begin(): Promise<void>;
+  /** @returns all that can happen next. */
+  listMoves(): Move[];
+  /** Makes a move, and looks at what readers see. */
+  move(move: Move): Promise<void>;
+  /**
+   * Describes the moment. From two moments with the same description everything goes on in the same way, whatever happened
+   * before, so only one of them is followed.
+   */
+  describe(): string;
+  /** Expects that both left the page right. */
+  expectGoodEnd(): void;
+  /** Lets every writer that is not at its end die now, and expects that the next one puts the page right. */
+  expectMendedAfterDeath(knownDeaths: Set<string>): Promise<void>;
+}
 
 /** A way to a moment that has not been looked at. */
 interface IOpenWay {
@@ -51,24 +71,48 @@ interface IOpenWay {
 }
 
 /** @returns a store of its own with the same files. */
-function copyStore(store: InMemoryPublishTarget, clock: SettableClock): InMemoryPublishTarget {
+export function copyStore(
+  store: InMemoryPublishTarget,
+  clock: SettableClock,
+): InMemoryPublishTarget {
   const copy = new InMemoryPublishTarget(clock);
   for (const [key, file] of store.files) copy.files.set(key, { ...file });
   return copy;
 }
 
-/** A store right after the first page was published, to copy for each way. */
-type Beginning = Pick<IBelief, 'note'> & { store: InMemoryPublishTarget };
+/**
+ * Describes all of a store that can matter to whoever comes next.
+ *
+ * @param store - the store.
+ * @param isAdminThere - whether an admin may delete models. Without one they are left out: each is there before `publish.json`
+ *   names it, and one that is not named was written in a round that was overtaken, or by a writer that died, and is never
+ *   read.
+ * @returns the keys with their tags.
+ */
+export function describeStore(store: InMemoryPublishTarget, isAdminThere = true): string[] {
+  return [...store.files]
+    .filter(([key]) => isAdminThere || !key.startsWith('site/'))
+    .map(([key, { entityTag }]) => `${key} ${entityTag}`)
+    .sort();
+}
 
-const publishedAtMs = startMs;
+/** A store right after the first page was published, to copy for each way. */
+export type Beginning = Pick<IBelief, 'note'> & { store: InMemoryPublishTarget };
+
+/** When the page both writers begin from was published. */
+export const publishedAtMs = startMs;
 const minuteMs = 60_000;
 
 /** Publishes the page both publishers begin from. */
-async function publishBeginning(truth: IPageTruth): Promise<Beginning> {
+export async function publishBeginning(truth: IPageTruth): Promise<Beginning> {
   const clock = new SettableClock();
   clock.nowMs = publishedAtMs;
   const store = new InMemoryPublishTarget(clock);
-  const belief = { truth, note: { serial: 0, publishedRevision: 0, passStartedAt: null } };
+  const belief = {
+    truth,
+    note: { serial: 0, publishedRevision: 0, passStartedAt: null },
+    taken: new Map(),
+  };
   const publisher = new SteppedPublisher(store, belief, clock);
   await publisher.begin();
   while (publisher.canStep) await publisher.step();
@@ -76,7 +120,7 @@ async function publishBeginning(truth: IPageTruth): Promise<Beginning> {
 }
 
 /** A store as its readers see it, move after move. */
-class ReaderView {
+export class ReaderView {
   /** The front page seen under each serial number. */
   private readonly seenPages = new Map<number, string>();
 
@@ -147,19 +191,14 @@ class ReaderView {
     expect([model.serial, this.liveSerial]).toEqual([serial, serial]);
     expect(serial).toBe(this.highestSerial);
     const otherKeys = [...this.store.files.keys()].filter(
-      (key) => !(key in files) && !/^(?:site|passes)\//.test(key),
+      (key) => !(key in files) && !/^(?:site|passes|emergency)\//.test(key),
     );
     expect(otherKeys.sort()).toEqual(['live.json', 'publish.json']);
   }
 }
 
 /** Runs one pass from its beginning to its end, with nobody in between, and expects that it has nothing to report. */
-async function runPass(
-  view: ReaderView,
-  belief: IBelief,
-  clock: SettableClock,
-): Promise<PublishResult> {
-  const publisher = new SteppedPublisher(view.store, belief, clock);
+export async function runToEnd(view: ReaderView, publisher: SteppedWriter): Promise<PublishResult> {
   await publisher.begin();
   while (publisher.canStep) {
     await publisher.step();
@@ -170,7 +209,7 @@ async function runPass(
 }
 
 /** One run of two publishers, on a copy of the beginning. */
-class OrderWorld {
+class OrderWorld implements IOrderWorld {
   private readonly clock = new SettableClock();
 
   private readonly view: ReaderView;
@@ -189,9 +228,10 @@ class OrderWorld {
     this.clock.nowMs = publishedAtMs + minuteMs;
     const store = copyStore(beginning.store, this.clock);
     this.view = new ReaderView(store);
-    const first = { truth: scene.first, note: beginning.note };
+    const first = { truth: scene.first, note: beginning.note, taken: new Map() };
     const noNote = { serial: 0, publishedRevision: 0, passStartedAt: null };
-    const second = scene.second === null ? first : { truth: scene.second, note: noNote };
+    const second =
+      scene.second === null ? first : { truth: scene.second, note: noNote, taken: new Map() };
     this.beliefs = [first, second];
     this.publishers = [
       new SteppedPublisher(store, first, this.clock),
@@ -228,11 +268,16 @@ class OrderWorld {
    * before, so only one of them is followed.
    */
   describe(): string {
-    const publishers = this.publishers.map(({ historyNumber }) => String(historyNumber));
+    const publishers = this.publishers.map(({ historyKey }) => String(historyKey));
     // Two servers on one database are alike: it does not matter which of them is where.
     if (this.scene.second === null) publishers.sort();
     const beliefs = this.beliefs.map(describeBelief);
-    return JSON.stringify([this.describeFiles(), publishers, beliefs, this.hasPersonWritten]);
+    return JSON.stringify([
+      describeStore(this.view.store),
+      publishers,
+      beliefs,
+      this.hasPersonWritten,
+    ]);
   }
 
   /** Expects that both publishers left the page right, and had nothing to report. */
@@ -257,24 +302,25 @@ class OrderWorld {
   async expectMendedAfterDeath(knownDeaths: Set<string>): Promise<void> {
     for (const { note, truth } of new Set(this.beliefs)) {
       const death = JSON.stringify([
-        ...[this.describeFiles(), describeBelief({ note, truth }), this.view.highestSerial],
+        ...[
+          describeStore(this.view.store),
+          describeBelief({ note, truth }),
+          this.view.highestSerial,
+        ],
       ]);
       if (knownDeaths.has(death)) continue;
       knownDeaths.add(death);
       const clock = new SettableClock();
       clock.nowMs = this.clock.nowMs + 2 * minuteMs;
       const view = this.view.copyTo(copyStore(this.view.store, clock));
-      const belief = { note, truth };
-      await runPass(view, belief, clock);
+      const belief = { note, truth, taken: new Map() };
+      await runToEnd(view, new SteppedPublisher(view.store, belief, clock));
       view.expectWhole([truth]);
       view.expectNothingDeleted();
       clock.nowMs += minuteMs;
-      expect(await runPass(view, belief, clock)).toBe(PublishResult.unchanged);
+      const next = new SteppedPublisher(view.store, belief, clock);
+      expect(await runToEnd(view, next)).toBe(PublishResult.unchanged);
     }
-  }
-
-  private describeFiles(): string[] {
-    return [...this.view.store.files].map(([key, { entityTag }]) => `${key} ${entityTag}`).sort();
   }
 
   private writeAsPerson(): void {
@@ -285,14 +331,14 @@ class OrderWorld {
 }
 
 /** @returns all of a belief that decides what a pass does. */
-function describeBelief({ note, truth }: IBelief): string {
+function describeBelief({ note, truth }: Pick<IBelief, 'note' | 'truth'>): string {
   return `${truth.mark} ${JSON.stringify(note)}`;
 }
 
 /** Follows every order of one scene. */
-class OrderSearch {
-  /** What each move leads to, by the moment before it. */
-  private readonly nextMoments = new Map<string, Map<Move, string>>();
+export class OrderSearch {
+  /** What the moves from a moment lead to. A moment is kept as a key, since there are a hundred thousand of them. */
+  private readonly nextMoments = new Map<string, string[]>();
 
   private readonly knownDeaths = new Set<string>();
 
@@ -302,15 +348,13 @@ class OrderSearch {
 
   private firstMoment = '';
 
-  constructor(
-    private readonly beginning: Beginning,
-    private readonly scene: IOrderScene,
-  ) {}
+  /** @param createWorld - makes the two writers anew, on a copy of the beginning. */
+  constructor(private readonly createWorld: () => IOrderWorld) {}
 
   /** Runs until no way is left. */
   async run(): Promise<IOrderCount> {
     for (let way = this.openWays.pop(); way !== undefined; way = this.openWays.pop()) {
-      const world = new OrderWorld(this.beginning, this.scene);
+      const world = this.createWorld();
       const moves = [...way.moves];
       try {
         await world.begin();
@@ -328,10 +372,10 @@ class OrderSearch {
   }
 
   /** Goes on until an end, or a moment that was looked at before, and leaves the other ways for later. */
-  private async follow(world: OrderWorld, moves: Move[], from: string | null): Promise<void> {
-    let moment = this.arrive(world, moves, from);
+  private async follow(world: IOrderWorld, moves: Move[], from: string | null): Promise<void> {
+    let moment = this.arrive(world, from);
     while (!this.nextMoments.has(moment)) {
-      this.nextMoments.set(moment, new Map());
+      this.nextMoments.set(moment, []);
       await world.expectMendedAfterDeath(this.knownDeaths);
       const [next, ...others] = world.listMoves();
       if (next === undefined) {
@@ -341,16 +385,15 @@ class OrderSearch {
       for (const move of others) this.openWays.push({ moves: [...moves, move], from: moment });
       moves.push(next);
       await world.move(next);
-      moment = this.arrive(world, moves, moment);
+      moment = this.arrive(world, moment);
     }
   }
 
   /** Notes where the last move led. */
-  private arrive(world: OrderWorld, moves: readonly Move[], from: string | null): string {
-    const moment = world.describe();
-    const lastMove = moves.at(-1);
-    if (from === null || lastMove === undefined) this.firstMoment = moment;
-    else this.nextMoments.get(from)?.set(lastMove, moment);
+  private arrive(world: IOrderWorld, from: string | null): string {
+    const moment = toTextKey(world.describe());
+    if (from === null) this.firstMoment = moment;
+    else this.nextMoments.get(from)?.push(moment);
     return moment;
   }
 
@@ -358,7 +401,7 @@ class OrderSearch {
   private countOrders(moment: string): number {
     const known = this.knownCounts.get(moment);
     if (known !== undefined) return known;
-    const nexts = [...(this.nextMoments.get(moment)?.values() ?? [])];
+    const nexts = this.nextMoments.get(moment) ?? [];
     const count = nexts.reduce((sum, next) => sum + this.countOrders(next), 0);
     this.knownCounts.set(moment, Math.max(count, 1));
     return Math.max(count, 1);
@@ -376,5 +419,6 @@ class OrderSearch {
  * @returns how much there was to run.
  */
 export async function tryEveryOrder(scene: IOrderScene): Promise<IOrderCount> {
-  return new OrderSearch(await publishBeginning(scene.published), scene).run();
+  const beginning = await publishBeginning(scene.published);
+  return new OrderSearch(() => new OrderWorld(beginning, scene)).run();
 }

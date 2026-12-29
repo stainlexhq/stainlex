@@ -1,4 +1,3 @@
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { PublishResult } from '../enums/publish-result.enum.js';
@@ -6,16 +5,12 @@ import type { IOldFiles } from '../interfaces/i-old-files.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishOutcome } from '../interfaces/i-publish-outcome.js';
 import type { IPublishPassServices } from '../interfaces/i-publish-pass-services.js';
-import type { IPublishPlan } from '../interfaces/i-publish-plan.js';
 import type { IPublishRoundOutcome } from '../interfaces/i-publish-round-outcome.js';
 import type { IPublishSettings } from '../interfaces/i-publish-settings.js';
 import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
-import { listImageKeys } from './list-image-keys.function.js';
-
-/** How many files an alert names. */
-const namedFileCount = 5;
+import { findForeignFiles, isStoreRight } from './store-standing.function.js';
 
 /**
  * Publishes the page once (F50, design part 1 §5.1): right after a change, and once a minute.
@@ -93,13 +88,9 @@ export class PublishPassService {
     old: IOldFiles,
     ownSerials: Set<number>,
   ): Promise<IPublishRoundOutcome> {
-    const { manifests, numbers, writes } = this.services;
-    const serial = await numbers.claim(start.lastSerial);
-    ownSerials.add(serial);
-    // Without this, the number may be one that a pass used and gave back since the start was read.
-    const { entityTag } = await manifests.readState();
-    const manifest =
-      entityTag === start.state.entityTag ? await this.commit(start, old, serial) : null;
+    const { editions, writes } = this.services;
+    const { isCurrent, serial } = await editions.claimNumber(start, ownSerials);
+    const manifest = isCurrent ? await this.commit(start, old, serial) : null;
     if (manifest === null) {
       return { result: PublishResult.overtaken, serial, isSettled: false, diagnostics: [] };
     }
@@ -116,51 +107,16 @@ export class PublishPassService {
     old: IOldFiles,
     serial: number,
   ): Promise<IPublishManifest | null> {
-    const { manifests, notes, plans } = this.services;
-    const { pageId } = this.settings;
+    const { editions, notes, plans } = this.services;
+    const { generator, pageId } = this.settings;
+    const { revision } = start.content.rows.page;
     const model = this.mapModel(start, { serial, changedAtMs: this.resolveChangedAt(start) });
     const plan = await plans.drawPlan(model, old);
     await notes.noteStart(pageId, serial);
-    const manifest = await this.writeFiles(start, plan, model);
-    if (!(await manifests.commit(manifest, start.state.entityTag))) return null;
-    await notes.noteEnd(pageId, start.content.rows.page.revision);
+    const maker = { writer: 'admin', generator, adminRevision: revision } as const;
+    const manifest = await editions.writeEdition(start, plan, { ...maker, model });
+    if (manifest !== null) await notes.noteEnd(pageId, revision);
     return manifest;
-  }
-
-  /** Writes the files that differ, and lists them all for `publish.json`. */
-  private async writeFiles(
-    start: IPublishStart,
-    plan: IPublishPlan,
-    { changedAtMs, page, serial }: ISiteModel,
-  ): Promise<IPublishManifest> {
-    const { deletes, manifests, plans, writes } = this.services;
-    const { content, listing, state } = start;
-    const images = listImageKeys(page);
-    const nextKeys = Object.fromEntries(
-      plan.files.map(({ key, sha256 }) => {
-        const entityTag = state.manifest?.files[key]?.entityTag ?? '';
-        return [key, { sha256, entityTag }];
-      }),
-    );
-    const next = { images, files: { ...plan.keptFiles, ...nextKeys } };
-    // Before the first write: a page written now loads none of the files that are dropped.
-    const dropped = deletes.noteDropped(state.manifest, next, listing);
-    const writtenTags = await writes.writeFiles(plans.selectWrites(plan, state.manifest, listing));
-    const files = Object.entries(next.files).map(
-      ([key, { entityTag, sha256 }]) =>
-        [key, { sha256, entityTag: writtenTags.get(key) ?? entityTag }] as const,
-    );
-    return manifests.createManifest({
-      serial,
-      changedAtMs,
-      writer: 'admin',
-      generator: this.settings.generator,
-      adminRevision: content.rows.page.revision,
-      site: plan.site,
-      files: Object.fromEntries(files.sort(([first], [second]) => (first < second ? -1 : 1))),
-      images,
-      dropped,
-    });
   }
 
   /** Does what follows when it is settled what is published: steps 6 and 7. */
@@ -169,15 +125,8 @@ export class PublishPassService {
     manifest: IPublishManifest,
     ownSerials: ReadonlySet<number>,
   ): Promise<void> {
-    const { deletes, manifests, numbers } = this.services;
-    await deletes.deleteUnpublished(manifest, start);
-    const seenTag = start.listing.files.get('live.json')?.entityTag ?? null;
-    await manifests.confirm(manifest.serial, 'admin', seenTag);
-    // A higher number, which a reader may have seen, must stay known until the published one has passed it.
-    const passed = [...start.endedSerials, ...ownSerials].filter(
-      (serial) => serial <= manifest.serial,
-    );
-    await numbers.release(new Set(passed));
+    await this.services.deletes.deleteUnpublished(manifest, start);
+    await this.services.editions.announceEdition(manifest.serial, 'admin', start, ownSerials);
   }
 
   /** Makes the public model of the page as it is now for one edition of it. */
@@ -202,42 +151,4 @@ export class PublishPassService {
     const writtenMs = content.lastWrittenAtMs ?? publishedMs ?? nowMs;
     return Math.min(Math.max(writtenMs, publishedMs ?? 0), nowMs);
   }
-}
-
-/**
- * Tells whether the store needs no writing: it holds what `publish.json` lists, and no reader can have seen a higher number.
- * While another writer is at work it need not, as that one commits, or starts again and puts it right.
- */
-function isStoreRight(
-  { changedKeys, isLastPassEnded, isOtherAtWork, lastSerial }: IPublishStart,
-  manifest: IPublishManifest,
-  ownSerials: ReadonlySet<number>,
-): boolean {
-  const isAsListed = changedKeys.length === 0 && lastSerial <= manifest.serial;
-  return isLastPassEnded && (isAsListed || (isOtherAtWork && ownSerials.size === 0));
-}
-
-/**
- * Reports files that were changed and that no pass can have changed: each leaves its file in `passes/` until it has ended.
- *
- * @returns one warning, or nothing.
- */
-function findForeignFiles({
-  changedKeys,
-  isLastPassEnded,
-  listing,
-}: IPublishStart): readonly IDiagnostic[] {
-  if (changedKeys.length === 0 || listing.openPasses.length > 0 || !isLastPassEnded) return [];
-  const named = changedKeys.slice(0, namedFileCount).join(', ');
-  const others = changedKeys.length - namedFileCount;
-  return [
-    {
-      code: 'Status/ForeignFile',
-      severity: DiagnosticSeverity.warning,
-      message: `Somebody else changed or deleted published files of the status page: ${named}${others > 0 ? ` and ${String(others)} more` : ''}. They were put back. If nobody of your team did it, give the store of publishTo a new key.`,
-      location: { spec: null, config: null, surface: null },
-      target: null,
-      fix: null,
-    },
-  ];
 }

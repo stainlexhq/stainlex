@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { stainlexVersion } from '@stainlex/core';
+import type { Metafile } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCliBundle } from '../../tools/bundle-cli.mjs';
@@ -36,6 +37,24 @@ function runBundle(
     cwd: workingDirectory,
     encoding: 'utf8',
   });
+}
+
+/**
+ * Lists the files a bundle runs as soon as it starts: those that are reached without an `import()`.
+ *
+ * @param metafile - what esbuild says of the bundle.
+ * @param entry - the file it starts with.
+ * @returns the paths of the files.
+ */
+function listLoadedAtStart({ inputs }: Metafile, entry: string): string[] {
+  const loaded = new Set([entry]);
+  for (const path of loaded) {
+    const imports = inputs[path]?.imports ?? [];
+    imports
+      .filter(({ kind }) => kind !== 'dynamic-import')
+      .forEach((imported) => loaded.add(imported.path));
+  }
+  return [...loaded];
 }
 
 /**
@@ -91,12 +110,13 @@ async function serveOnce(prismEntry: string, specPath: string): Promise<number> 
 describe('bundle-cli', () => {
   let outDirectory: string;
   let bundle: string;
+  let metafile: Metafile;
 
   beforeAll(async () => {
     mkdirSync(releaseDirectory, { recursive: true });
     outDirectory = mkdtempSync(join(releaseDirectory, '.spec-'));
     bundle = join(outDirectory, 'dist', 'stainlex.mjs');
-    await buildCliBundle(outDirectory, releaseDependencyNames);
+    metafile = await buildCliBundle(outDirectory, releaseDependencyNames);
   }, 120_000);
 
   afterAll(() => {
@@ -110,6 +130,19 @@ describe('bundle-cli', () => {
 
     expect(scripts).toEqual(['stainlex.mjs']);
     expect(readFileSync(bundle, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
+  });
+
+  it('starts with what writes to the status page without the admin, and without the admin', () => {
+    // An `import()` of the admin is inlined too, but runs only for a command that asks for it (F50, task 1738).
+    const loaded = listLoadedAtStart(metafile, 'src/main.ts');
+    expect(loaded.filter((path) => path.includes('packages/status-server/'))).toEqual([]);
+    expect(loaded.some((path) => path.endsWith('emergency-publish.service.ts'))).toBe(true);
+    const writer = Object.keys(metafile.inputs).find((path) =>
+      path.endsWith('packages/status/src/index.ts'),
+    );
+    const reached = listLoadedAtStart(metafile, writer ?? '');
+    expect(reached.length).toBeGreaterThan(100);
+    expect(reached.filter((path) => path.includes('packages/status-'))).toEqual([]);
   });
 
   it('ships every asset path the CLI reads', () => {
