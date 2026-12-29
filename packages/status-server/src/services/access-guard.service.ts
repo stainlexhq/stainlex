@@ -1,6 +1,10 @@
+import { noOwnerWords } from '../constants/refusal-words.constant.js';
+import { RouteLimit } from '../enums/route-limit.enum.js';
+import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRouteCaller } from '../interfaces/i-route-caller.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
+import type { MemberService } from './member.service.js';
 import type { RateLimitService } from './rate-limit.service.js';
 import type { RequestForgeryGuardService } from './request-forgery-guard.service.js';
 import type { SessionService } from './session.service.js';
@@ -21,12 +25,21 @@ export class AccessGuardService implements IRouteGuard {
    * @param sessions - reads the session.
    * @param forgeryGuard - refuses what does not come from our own pages.
    * @param rateLimits - counts the requests.
+   * @param members - knows whether there is an owner.
    */
   constructor(
     private readonly sessions: SessionService,
     private readonly forgeryGuard: RequestForgeryGuardService,
     private readonly rateLimits: RateLimitService,
+    private readonly members: MemberService,
   ) {}
+
+  /** @inheritdoc */
+  async assertHasOwner(route: Route | undefined): Promise<void> {
+    if (route?.limit !== RouteLimit.open && !(await this.members.hasOwner())) {
+      throw new RequestRefusedException(401, new Map(), noOwnerWords);
+    }
+  }
 
   /** @inheritdoc */
   async identifyCaller(

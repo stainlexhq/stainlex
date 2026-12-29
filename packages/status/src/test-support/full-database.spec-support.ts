@@ -167,6 +167,7 @@ const contentRows: readonly ITestRow[] = [
   },
   { table: 'componentDay', values: { componentId: 'sandbox00001', day: '2026-10-04' } },
   { table: 'componentCheck', values: { componentId: 'paymentsapi1' } },
+  { table: 'componentClaim', values: { componentId: 'paymentsapi1' } },
 ];
 
 const eventRows: readonly ITestRow[] = [

@@ -1,4 +1,5 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
+import type { IStatusStore } from '@stainlex/status';
 
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -9,11 +10,14 @@ import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
+import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
+import { SignInLinkService } from './services/sign-in-link.service.js';
+import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
@@ -39,18 +43,26 @@ function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions
  * to 1758) are given the one `SessionService`: its `startSession` is the only way to a session.
  */
 export function createStatusServerModule(parts: IStatusServerModuleParts): IStatusServerModule {
-  const { clock, secretSource } = parts;
+  const { clock, random, secretSource } = parts;
+  const createMembers = ({ reader }: IStatusStore): MemberService =>
+    new MemberService(reader, random);
+  const createSignInLinkService = (store: IStatusStore): SignInLinkService =>
+    new SignInLinkService(store, createMembers(store), parts);
   return {
+    createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const shell = new AdminShellService(assets, new AdminFormService());
       const { store, adminUrl } = options;
+      const sessions = new SessionService(store, secretSource, clock);
       const guard = new AccessGuardService(
-        new SessionService(store, secretSource, clock),
+        sessions,
         new RequestForgeryGuardService(adminUrl),
         new RateLimitService(store, clock),
+        createMembers(store),
       );
-      const table = new RouteTableService([...assets.buildRoutes()]);
+      const signInRoutes = new SignInRoutesService(createSignInLinkService(store), sessions, shell);
+      const table = new RouteTableService([...assets.buildRoutes(), ...signInRoutes.buildRoutes()]);
       return new RequestHandlerService(table, guard, shell, options);
     },
     createTeamAlertService: (options) =>

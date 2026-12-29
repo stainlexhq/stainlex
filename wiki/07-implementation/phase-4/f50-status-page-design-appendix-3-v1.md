@@ -1,3 +1,9 @@
+---
+title: F50 status page design appendix 3 (v1): public files and documents
+version: 1
+status: approved by the user 2026-12-29
+---
+
 # F50 status page: design appendix 3, public files and documents
 
 Sections E and F of [appendix 1](f50-status-page-design-appendix-v1.md), moved here unchanged on 2026-12-29. A link to appendix 1 §E or §F means this page.

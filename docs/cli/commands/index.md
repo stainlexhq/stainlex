@@ -77,6 +77,7 @@ order: 1
 |---|---|
 | [`stainlex status`](status.md) | Run a status page on your own host. |
 | [`stainlex status schema`](status-schema.md) | Print the JSON schema of status.yml. |
+| [`stainlex status sign-in-link`](status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 
 ### Agents
 

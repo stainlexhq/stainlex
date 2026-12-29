@@ -17,6 +17,7 @@ import {
 } from '../test-support/sign-in-world.spec-support.js';
 import { GoogleRuleService } from './google-rule.service.js';
 import { MemberMatchService } from './member-match.service.js';
+import { MemberService } from './member.service.js';
 import { MicrosoftRuleService } from './microsoft-rule.service.js';
 import { OpenIdConnectSignInMethod } from './openid-connect.sign-in-method.js';
 import { OtherProviderRuleService } from './other-provider-rule.service.js';
@@ -154,7 +155,12 @@ describe('OpenIdConnectSignInMethod with Microsoft (F50, task 1756)', () => {
       await world.addMember({ id: 'boss', email: 'boss@example.com', role: 'owner' });
       const claims = { ...microsoftClaims, email: 'boss@example.com', email_verified: true };
       const identity = await signIn(microsoftRule, { claims });
-      const matches = new MemberMatchService(world.store, world.clock, random);
+      const matches = new MemberMatchService(
+        world.store,
+        new MemberService(world.store.reader, random),
+        world.clock,
+        random,
+      );
       const memberId = await matches.match(identity, NewMemberRole.reader);
 
       expect(identity).toEqual({
