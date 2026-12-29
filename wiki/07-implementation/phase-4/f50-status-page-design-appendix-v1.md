@@ -308,7 +308,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
-| 1 | Home | `GET /` | reader | Preview |
+| 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | reader; owner to post | Preview |
 | 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
 | 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | reader; editor to post | Preview |
 | 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |
@@ -319,8 +319,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
 | 9 | Change log | `GET /log` | reader | Preview |
 | 9 | Deciding a conflict | `POST /log` | editor | Preview, not built yet: task 1742 |
-| 10 | Subscribers, the queue, the test email | `GET, POST /subscribers` | owner | Core |
-| 11 | Import | `GET, POST /import` | owner | Core |
+| 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | reader; editor to post | Core |
 
 **The other routes of the admin port**
@@ -330,8 +329,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style and scripts, and the team's logos and icon out of the public store; nothing else is served from a file | none | `open` | none |
 | `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
-| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
-| `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
+| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return`, `GET, POST /sign-in/link/<token>` | Signing in; the last is the link of the host or of the email | none | `signIn` | none |
 | `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
 | `POST /sign-out` | Ends the session | reader | `write` | session |
 | `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | reader | `read` | session |
@@ -342,8 +340,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | Route | Limit | From |
 |---|---|---|
 | `POST /subscribe`, `POST /manage` | `signUp` | Core |
-| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>` | `open` | Core |
-| `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
 and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's
@@ -354,9 +351,8 @@ scope: `read`, `write` or `admin`, each holding the one before.
 | Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE P/components/{id}`, `GET, POST P/component-groups`, `GET, PATCH, PUT, DELETE P/component-groups/{id}` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, PUT, DELETE P/incidents/{id}`, `PATCH, PUT P/incidents/{id}/incident_updates/{id}`; lists: `GET P/incidents/unresolved`, `GET P/incidents/scheduled`, `GET P/incidents/upcoming`, `GET P/incidents/active_maintenance` | read, write | Preview |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
-| + An incident as it would be; it writes nothing | `POST P/incidents/preview` | read | Preview |
-| + For the CLI: every file as it would be published | `GET P/preview` | read | Preview, not built yet: task 1762 |
-| + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview, not built yet: task 1774 |
+| + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
+| + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
 | Subscribers | list, get, create, change, delete, `count` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
@@ -392,8 +388,7 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
   a decision, not the dismissed and the withdrawn ones.
 - **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
   a `read` key may ask. It does not preview downtime.
-
-As built (task 1762, 2026-12-29): the shapes of `GET P/preview` are in the API's document. `-` stands for the page's id.
+- **`GET P/preview`** (task 1762): its shapes are in the API's document. `-` stands for the page's id.
 
 ## E. Public files
 

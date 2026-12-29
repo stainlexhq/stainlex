@@ -141,7 +141,7 @@ let clientCount = 0;
 
 beforeEach(async () => {
   admin = await FullAdmin.open();
-  handler = await admin.access.buildAdminHandler({ trustedProxies: 1 });
+  handler = await admin.buildHandler({ trustedProxies: 1 });
   send = createSender(handler);
 });
 
@@ -230,7 +230,14 @@ describe('every route of the admin (F50, task 1775)', () => {
         )
         .toSorted();
 
-    expect(toLines(handler.routes)).toEqual(toLines(await readDesignRoutes()));
+    // The admin's own files each have a route, at the address of its hash. The design has one line for all of them.
+    const [ownFiles, others] = [true, false].map((isUncounted) =>
+      handler.routes.filter((route) => isUncounted === 'isUncounted' in route),
+    );
+    expect(
+      ownFiles?.map(({ path }) => /^\/assets\/[\da-f]{32}\.(?:css|js|woff2)$/.test(path)),
+    ).toEqual(ownFiles?.map(() => true));
+    expect(toLines(others ?? [])).toEqual(toLines(await readDesignRoutes()));
   });
 
   it('calls every route as every role, with no session and from another origin', async () => {
@@ -291,7 +298,7 @@ describe('every route of the admin (F50, task 1775)', () => {
     const callers = await gatherCallers();
     const owner = callers.find(({ name }) => name === 'the owner');
     const key = callers.find(({ keyScope }) => keyScope === 'admin');
-    for (const route of handler.routes) {
+    for (const route of handler.routes.filter((one) => !('isUncounted' in one))) {
       await admin.clearLimits();
       const caller = route.role === 'apiKey' ? key : owner;
       const askAgain = async (): Promise<Response> =>
@@ -308,13 +315,14 @@ describe('every route of the admin (F50, task 1775)', () => {
     }
   });
 
-  it('asks for a new sign-in before everything only an owner may change, but for the first set-up', () => {
+  it('asks for a new sign-in before everything only an owner may change, but for the first set-up and a restore', () => {
     const open = handler.routes.filter(
       (route) =>
         route.role === MemberRole.owner && route.method === 'POST' && !route.isRecentSignInNeeded,
     );
 
-    expect(open.map(({ path }) => path)).toEqual(['/set-up']);
+    // `POST /` says that an owner has looked at a restored page. The restore signed everybody out.
+    expect(open.map(({ path }) => path)).toEqual(['/', '/set-up']);
   });
 
   it('changes nothing with a GET, and opens every screen with a policy that runs no script of a page', async () => {

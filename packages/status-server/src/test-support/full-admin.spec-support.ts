@@ -7,10 +7,13 @@ import {
 import { readTables } from '@stainlex/status/test-support/private-strings';
 
 import { MemberRole } from '../enums/member-role.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { Route } from '../interfaces/i-route.js';
 import { hashText } from '../services/hash-text.function.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { AdminAccess, createSender, type ITestRequest } from './admin-access.spec-support.js';
+import { createDoctorSources } from './doctor-world.spec-support.js';
+import { FakeHttpRequester } from './tick-world.spec-support.js';
 
 const dayMs = 86_400_000;
 
@@ -106,6 +109,17 @@ export class FullAdmin {
       ]);
     }
     return new FullAdmin(access, marks);
+  }
+
+  /**
+   * Builds the admin with everything a host can give it, so that no route is missing.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  buildHandler(options: Partial<IAdminHandlerOptions> = {}): Promise<RequestHandlerService> {
+    const { access } = this;
+    const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
+    return access.buildAdminHandler({ doctor, hasBackups: true, ...options });
   }
 
   /** Forgets every count, so that a walk of any length stays within the limits. */

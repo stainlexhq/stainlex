@@ -4,6 +4,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { EmergencyAction } from '../../packages/status/src/enums/emergency-action.enum.js';
+import { createStatusModule } from '../../packages/status/src/status.module.js';
+import { emergencyValidators } from '../../packages/status/src/test-support/emergency-page.spec-support.js';
 import {
   innerAddress,
   makeRowsHostile,
@@ -179,6 +182,37 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
 
     expect(new Set(echoes).size).toBeGreaterThan(3);
   });
+
+  it('shows the text of a file that a stranger planted in emergency/ as text', async () => {
+    const { access } = stage.full;
+    const hostile = toHostileText('emergency');
+    // A title has a limit, and a file over it is not shown at all.
+    const title = `"><script>window.ran='title'</script><img src=x onerror="window.ran='title'">`;
+    const file = {
+      ...{ schemaVersion: 1, id: 'planted00001', at: access.clock.now().toISOString() },
+      ...{ generator: hostile, seen: [hostile], incidentId: 'planted00002' },
+      action: EmergencyAction.openIncident,
+      fields: { name: title, state: 'investigating', message: hostile },
+    };
+    const options = { contentType: 'application/json', cacheControl: 'no-store' };
+    const bytes = new TextEncoder().encode(JSON.stringify(file));
+    await access.publishTarget.write(`emergency/${file.id}.json`, bytes, options);
+    await createStatusModule(access.parts)
+      .createEmergencyPublisher({
+        ...{ target: access.publishTarget, validators: emergencyValidators },
+        settings: { generator: '1', commandArguments: [], publishArguments: [] },
+      })
+      .publish();
+
+    for (const path of ['/', '/incidents/planted00002', '/history']) {
+      const { markup, ran, refused, text } = await stage.visit(
+        browser,
+        `${stage.publicUrl}${path}`,
+      );
+      expect({ path, markup, ran, refused }).toEqual({ path, markup: [], ran: null, refused: [] });
+      expect(text).toContain(title);
+    }
+  });
 });
 
 /** What the server of a test may call. */
@@ -230,7 +264,7 @@ describe('what leaves the server (F50, task 1775)', { timeout: 120_000 }, () => 
       loop.start();
       await until(() => world.httpRequester.count(calledAddresses.heartbeatUrl) > 0);
       await loop.stop();
-      await full.openEveryScreen(await full.access.buildAdminHandler());
+      await full.openEveryScreen(await full.buildHandler());
 
       const addresses = world.httpRequester.requests.map(({ url }) => url);
       expect(new Set(addresses)).toEqual(new Set([calledAddresses.heartbeatUrl]));
@@ -267,7 +301,7 @@ describe('what leaves the server (F50, task 1775)', { timeout: 120_000 }, () => 
 async function collectLogLines(world: TickWorld, full: FullAdmin): Promise<string[]> {
   const lines: string[] = [];
   const reportFailure = (line: string): void => void lines.push(line);
-  const handler = await full.access.buildAdminHandler({ reportFailure });
+  const handler = await full.buildHandler({ reportFailure });
   await full.openEveryScreen(handler);
   for (const route of handler.routes) {
     route.handle = (): Promise<Response> => Promise.reject(new Error(secretText));
@@ -281,12 +315,12 @@ async function collectLogLines(world: TickWorld, full: FullAdmin): Promise<strin
     address: 's3://user:sentinel@monitor/history',
     files: Object.assign(world.access.publishTarget, failing),
   };
-  const { loop, target } = await world.buildServer(calledAddresses, [feedStore]);
+  const { loop, target } = await world.buildServer(calledAddresses, [feedStore], feedStore.files);
   Object.assign(target, failing);
   world.httpRequester.status = 500;
   await world.renameComponent('Another name');
   loop.start();
-  await until(() => world.logLines.length > 2);
+  await until(() => world.logLines.some((line) => line.includes('the part backup failed')));
   await loop.stop();
   return [...lines, ...world.logLines];
 }

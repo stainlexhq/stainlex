@@ -79,6 +79,26 @@ function summarize({ diagnostics }: Pick<IStatusConfigLoad, 'diagnostics'>): str
   );
 }
 
+/** Every setting of the full file, each with a way to put another value in its place. */
+function listPlaces(): Array<readonly [string, (value: string) => string]> {
+  const lines = fullFile.trimEnd().split('\n');
+  return lines.flatMap((line, index) => {
+    const put = (changed: string): string => lines.with(index, changed).join('\n');
+    const whole = /^(\s*\w+:) /.exec(line)?.[1] ?? '';
+    const inner = [...line.matchAll(/(\w+: )("[^"]*"|[^,{}[\] ]+)(?=[,\]} ])/g)];
+    return [
+      [whole, (value: string): string => put(`${whole} ${value}`)] as const,
+      ...inner.map(
+        ([text, name = '']) =>
+          [
+            `${whole} ${name}`,
+            (value: string): string => put(line.replace(text, () => `${name}${value}`)),
+          ] as const,
+      ),
+    ];
+  });
+}
+
 describe('StatusConfigService.load (F50, task 1739)', () => {
   it('loads the smallest file', () => {
     expect(load(smallestFile, {})).toEqual({
@@ -150,6 +170,34 @@ email: { smtpUrl: "${secrets[3]}", from: status@example.com }
     ]);
     const printed = JSON.stringify(loaded);
     expect(secrets.filter((secret) => printed.includes(secret))).toEqual([]);
+  });
+
+  it('repeats no value of a setting, whichever a secret was typed into by mistake', () => {
+    const values = [
+      ...['https://ada:sentinel@example.com/x', 's3://ada:sentinel@acme', 'ada:sentinel@acme'],
+      ...['"sen tinel"', '["sen tinel"]', '{ secret: sentinel }'],
+    ];
+    const texts = listPlaces().flatMap(([name, put]) =>
+      values.map((value) => [`${name} ${value}`, load(put(value))] as const),
+    );
+    const variables = Object.keys(fullEnvironment).map(
+      (name) => [name, load(fullFile, { ...fullEnvironment, [name]: 'x sentinel' })] as const,
+    );
+    const repeated = [...texts, ...variables].flatMap(([name, { diagnostics }]) =>
+      diagnostics
+        .filter((diagnostic) => /sen ?tinel/.test(JSON.stringify(diagnostic)))
+        .map(({ message }) => [name, message]),
+    );
+
+    expect(texts.length).toBeGreaterThan(150);
+    expect(repeated).toEqual([]);
+    // An address with a name and a password in it would be on the page, in alerts and in the log.
+    const kept = texts.filter(([, { config }]) =>
+      ['publicUrl', 'adminUrl', 'publishTo', 'backupTo', 'monitorHistory'].some((key) =>
+        JSON.stringify(config[key as keyof IStatusConfig] ?? null).includes('ada:'),
+      ),
+    );
+    expect(kept.map(([name]) => name)).toEqual([]);
   });
 
   it('switches off only the part whose secret is missing', () => {
