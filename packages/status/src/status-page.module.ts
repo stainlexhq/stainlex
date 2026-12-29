@@ -4,9 +4,11 @@ import type { IStatusPageServices } from './interfaces/i-status-page-services.js
 import { ApiV2ComponentService } from './services/api-v2-component.service.js';
 import { ApiV2IncidentService } from './services/api-v2-incident.service.js';
 import { ApiV2SummaryService } from './services/api-v2-summary.service.js';
+import { AtomFeedService } from './services/atom-feed.service.js';
 import { ComponentListService } from './services/component-list.service.js';
 import { EventBlockService } from './services/event-block.service.js';
 import { EventListService } from './services/event-list.service.js';
+import { FeedDocumentService } from './services/feed-document.service.js';
 import { FrontPageService } from './services/front-page.service.js';
 import { HistoryPageService } from './services/history-page.service.js';
 import { IncidentMarkdownService } from './services/incident-markdown.service.js';
@@ -18,6 +20,7 @@ import { PageEventsService } from './services/page-events.service.js';
 import { PageHeadlineService } from './services/page-headline.service.js';
 import { PageShellService } from './services/page-shell.service.js';
 import { PageTimeService } from './services/page-time.service.js';
+import { RssFeedService } from './services/rss-feed.service.js';
 import { TroubleDaysService } from './services/trouble-days.service.js';
 import { UptimeService } from './services/uptime.service.js';
 import { UptimeBarService } from './services/uptime-bar.service.js';
@@ -63,5 +66,6 @@ export function createStatusPageServices(): IStatusPageServices {
     incidentPage: new IncidentPageService(shell, time, blocks, markdown),
     notFoundPage: new NotFoundPageService(shell),
     apiV2: new ApiV2SummaryService(new ApiV2ComponentService(), new ApiV2IncidentService()),
+    feeds: new FeedDocumentService(time, markdown, new RssFeedService(), new AtomFeedService()),
   };
 }
