@@ -716,6 +716,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      fast-xml-parser:
+        specifier: 5.12.0
+        version: 5.12.0
 
   packages/status-runners:
     dependencies:

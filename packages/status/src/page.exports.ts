@@ -6,6 +6,7 @@ export { type HtmlValue, safeHtml, type SafeHtml } from './services/safe-html.fu
 export { brandIcon, brandMark } from './constants/brand-mark.constant.js';
 export { pageIcons } from './constants/page-icons.constant.js';
 export type { ApiV2SummaryService } from './services/api-v2-summary.service.js';
+export type { FeedDocumentService } from './services/feed-document.service.js';
 export type { FrontPageService } from './services/front-page.service.js';
 export type { HistoryPageService } from './services/history-page.service.js';
 export type { IncidentPageService } from './services/incident-page.service.js';
