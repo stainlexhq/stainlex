@@ -8,14 +8,13 @@ import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import type { IDoorOptions } from '../interfaces/i-door-options.js';
 import type { IDocumentOptions } from '../interfaces/i-document-options.js';
-import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
 import type { AdminAssetService } from './admin-asset.service.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { isRoleEnough } from './route-permission.function.js';
 
-/** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page that says no. */
+/** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page without the menu. */
 export class AdminShellService {
   /**
    * @param assets - where the style and the icon are served.
@@ -47,26 +46,6 @@ ${screen.content}
 </div></main>
 </div>`,
       { scriptPath: this.assets.scriptPath },
-    );
-  }
-
-  /**
-   * Draws the page that says no. It has no menu, because it is also for people who are not signed in.
-   *
-   * @param words - what to say.
-   * @param returnPath - the page to come back to after a sign-in; `null` for Home.
-   * @returns the whole page.
-   */
-  renderRefusal(words: IRefusalWords, returnPath: string | null = null): SafeHtml {
-    const command =
-      words.command === undefined ? '' : safeHtml`<pre tabindex="0">${words.command}</pre>`;
-    const signIn =
-      words.isSignInNext === true
-        ? safeHtml`<form action="/sign-in">${this.renderReturnField(returnPath)}<button class="button">Sign in</button></form>`
-        : '';
-    return this.renderDoor(
-      words.title,
-      safeHtml`<p class="lead">${words.text}</p>${command}${signIn}`,
     );
   }
 

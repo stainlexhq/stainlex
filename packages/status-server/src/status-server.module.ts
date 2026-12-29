@@ -24,6 +24,7 @@ import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
+import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
@@ -128,7 +129,11 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...peopleRoutes,
         ...createComponentRoutes(createComponentTools(parts, options, shell)),
       ]);
-      return new RequestHandlerService(table, guard, shell, options);
+      const refusals = new RefusalPageService({
+        ...{ shell, forms, sessions, publicUrl },
+        reader: store.reader,
+      });
+      return new RequestHandlerService(table, guard, refusals, options);
     },
     createTeamAlertService: (options) => createTeamAlertService(options, clock),
     createTickLoop: (options) => createTickLoop(options, health, parts),

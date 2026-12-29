@@ -1,5 +1,6 @@
 import { logLine } from '@stainlex/status';
 
+import { emailLinkRules } from '../constants/email-link-rules.constant.js';
 import { noOwnerWords } from '../constants/refusal-words.constant.js';
 import { signInRefusalWords } from '../constants/sign-in-refusal-words.constant.js';
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
@@ -15,7 +16,7 @@ import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignInProvider } from '../interfaces/i-sign-in-provider.js';
 import type { ISignInScreenParts } from '../interfaces/i-sign-in-screen-parts.js';
 import { renderIcon } from './admin-icon.function.js';
-import { findProviderByIssuer } from './find-provider.function.js';
+import { findProviderByIssuer, nameIssuer } from './find-provider.function.js';
 import { readPage } from './read-page.function.js';
 import {
   buildReturnCookie,
@@ -84,7 +85,7 @@ export class SignInScreenService {
         path,
         handle: (request: Request, { parameters }: IRouteContext) =>
           this.answerSignIn(parameters.get('method'), async (provider) =>
-            this.leave(provider, null, await readSentReturnPath(request)),
+            this.leave(request, provider, null, await readSentReturnPath(request)),
           ),
       },
       {
@@ -106,13 +107,14 @@ export class SignInScreenService {
   /**
    * Starts to add one more way to sign in, for somebody who is signed in.
    *
+   * @param request - the request of the form.
    * @param name - the `name` of the provider's method, as the form sent it.
    * @param memberId - the person, as their session says.
    * @returns the page that leads on to the provider, or says why not.
    * @throws {RequestRefusedException} 404 when no provider with this name is on.
    */
-  startAdding(name: string, memberId: string): Promise<Response> {
-    return this.answerSignIn(name, (provider) => this.leave(provider, memberId, null));
+  startAdding(request: Request, name: string, memberId: string): Promise<Response> {
+    return this.answerSignIn(name, (provider) => this.leave(request, provider, memberId, null));
   }
 
   /**
@@ -156,11 +158,17 @@ ${emailLink?.renderForm() ?? ''}
    * A redirect would not work: with our `form-action 'self'`, Chrome and Safari block the redirect of a form too.
    */
   private async leave(
+    request: Request,
     provider: ISignInProvider,
     memberId: string | null,
     returnPath: string | null,
   ): Promise<Response> {
-    const { address, cookie } = await this.parts.signIns.start(provider, memberId, returnPath);
+    const { address, cookie } = await this.parts.signIns.start(
+      request,
+      provider,
+      memberId,
+      returnPath,
+    );
     const answer = await this.drawDoor(
       200,
       memberId === null ? 'Sign in' : 'Add a way to sign in',
@@ -220,6 +228,10 @@ ${emailLink?.renderForm() ?? ''}
     if (known !== undefined) {
       return this.drawDoor(status, title, this.renderKnownElsewhere(provider, known));
     }
+    const [knownIssuer] = knownIssuers;
+    if (knownIssuer !== undefined) {
+      return this.drawDoor(status, title, this.renderKnownWithoutButton(provider, knownIssuer));
+    }
     // Only somebody who is signed in, and wanted to add a way, ever reads this one.
     const isAdding = refusal === SignInRefusal.usedByAnotherMember;
     return this.drawDoor(
@@ -239,6 +251,20 @@ ${emailLink?.renderForm() ?? ''}
     return safeHtml`<p class="lead">You came in with ${used.label}. The email of that account is already used here, with ${known.label}.</p>
 <p class="lead">Sign in with ${known.label} first. Then add ${used.label} under "Ways to sign in".</p>
 <form method="post" action="/sign-in/${known.method.name}"><button class="button">${this.renderButtonText(known)}</button><a class="button button-quiet" href="/sign-in">Other ways</a></form>`;
+  }
+
+  /** The same for a way that has no button here: the link by email, or one that `status.yml` has switched off since. */
+  private renderKnownWithoutButton(used: ISignInProvider, issuer: string): SafeHtml {
+    const isEmailLink = issuer === emailLinkRules.method;
+    const way = isEmailLink ? 'a link by email' : nameIssuer(this.parts.providers, issuer);
+    const start = safeHtml`You came in with ${used.label}. The email of that account is already used here, with ${way}`;
+    if (isEmailLink && this.hasEmailLink) {
+      return safeHtml`<p class="lead">${start}.</p>
+${this.renderNo(`Get a link by email first. Then add ${used.label} under "Ways to sign in".`)}`;
+    }
+    return safeHtml`<p class="lead">${start}, and that is switched off here now.</p>
+<p class="lead">${noOwnerWords.text}</p><pre tabindex="0">${noOwnerWords.command ?? ''}</pre>
+<p class="lead">Then add ${used.label} under "Ways to sign in".</p>`;
   }
 
   private renderButtonText({ logo, label }: ISignInProvider): SafeHtml {

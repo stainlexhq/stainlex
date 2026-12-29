@@ -50,9 +50,11 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .rows .done .icon { color: var(--status-ok); }
 
 /* People, keys and one's own account */
-.person-row > div, .act-row > p, .key-row > div { flex: 1; min-width: 0; }
+.person-row > div, .act-row > div, .key-row > div { flex: 1; min-width: 0; }
 .person-row p, .key-row p { overflow-wrap: anywhere; }
-.act-row > form { flex: none; }
+.act-row { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-4); }
+.act-row > .button { flex: none; }
+.act-row .choice { margin-top: var(--status-space-2); }
 .way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
 .way svg { flex: none; width: 1rem; height: 1rem; }
 .key-row .confirm { margin-top: var(--status-space-2); }
@@ -205,6 +207,12 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .form-send > .message { grid-column: 1 / -1; }
 }
 
+/* A page that says no, and what it keeps */
+.refusal { max-width: 36rem; }
+.refusal .panel-body > * + * { margin-top: var(--status-space-4); }
+.held-texts .preview { margin-top: var(--status-space-3); color: var(--status-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.held-texts .preview > p:first-child { margin-top: 0; }
+
 /* Sign in */
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
 .door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
@@ -212,6 +220,8 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }
+.door .door-next > form { margin: 0; }
+.door .door-next > form > .button { justify-content: center; }
 .door .button svg { width: 1rem; height: 1rem; }
 .door details { margin-top: var(--status-space-6); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door details p { margin-top: var(--status-space-3); }

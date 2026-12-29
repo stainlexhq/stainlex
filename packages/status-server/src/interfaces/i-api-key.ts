@@ -8,6 +8,8 @@ export interface IApiKey {
   name: string;
   /** What it may do. */
   scope: ApiKeyScope;
+  /** Who made it, `member.id`. */
+  makerId: string;
   /** Who made it, by name; `null` when nobody knows any more. */
   makerName: string | null;
   /** When it was made, in milliseconds since 1970. */

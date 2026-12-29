@@ -32,13 +32,16 @@ export class EmailLinkSignInMethod implements ISignInMethod {
   /**
    * Sends the link of an attempt.
    *
-   * @param attempt - the attempt; its return address is the link.
+   * @param attempt - the attempt of a person whom {@link findInvited} found, with their address as the database has it. Its
+   *   return address is the link.
    * @returns `null`: the person goes on from their mailbox.
    * @throws {SignInMailNotSentException} when the mail provider did not take the mail.
    */
   async start({ emailAddress, returnAddress }: ISignInAttempt): Promise<null> {
-    const { email } = await this.requireInvited(emailAddress);
-    const { verdict, reason } = await this.mails.sendLink(email, returnAddress);
+    if (emailAddress === null) {
+      throw new SignInRefusedException(SignInRefusal.notAllowed);
+    }
+    const { verdict, reason } = await this.mails.sendLink(emailAddress, returnAddress);
     if (verdict !== StatusMailVerdict.accepted) {
       throw new SignInMailNotSentException(reason ?? verdict);
     }

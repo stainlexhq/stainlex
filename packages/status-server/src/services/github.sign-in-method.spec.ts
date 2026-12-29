@@ -78,16 +78,27 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
 
   it('refuses a member of another team', async () => {
     // An active member of the organisation, whom GitHub does not find in this team.
-    await expect(signIn(teamConfig)).rejects.toMatchObject(notAllowed);
+    await expect(signIn(teamConfig)).rejects.toMatchObject({ refusal: 'membershipNotShown' });
 
     github.answers.set(teamPath, { body: activeMember });
     await expect(signIn(teamConfig)).resolves.toMatchObject({ subject: '1001' });
   });
 
-  it('refuses a stranger, a billing manager and an answer that does not say', async () => {
+  it('tells whom GitHub does not show as a member what the reasons can be', async () => {
     github.answers.delete(organisationPath);
-    await expect(signIn()).rejects.toMatchObject(notAllowed);
 
+    for (const config of [organisationConfig, teamConfig]) {
+      await expect(signIn(config)).rejects.toMatchObject({
+        code: 'signInRefused',
+        refusal: 'membershipNotShown',
+        message: expect.stringMatching(
+          /not in .*, or it has not allowed this app.*owner/,
+        ) as string,
+      });
+    }
+  });
+
+  it('refuses a billing manager and an answer that does not say', async () => {
     for (const body of [{ state: 'active', role: 'billing_manager' }, {}, [], 'null']) {
       github.answers.set(organisationPath, { body });
       await expect(signIn(), JSON.stringify(body)).rejects.toMatchObject(notAllowed);
@@ -296,10 +307,19 @@ describe('GithubSignInMethod and the calls to GitHub (F50, task 1757)', () => {
     });
   });
 
-  it('refuses a token that cannot show a membership', async () => {
-    github.grantedScope = '';
-
-    await expect(signIn()).rejects.toMatchObject({ ...notAllowed, detail: 'missing_read_org' });
+  it('says which permission a person did not give', async () => {
+    for (const [scope, refusal, detail] of [
+      ['', 'membershipHidden', 'missing_read_org'],
+      ['user:email', 'membershipHidden', 'missing_read_org'],
+      ['read:org', 'emailHidden', 'missing_user_email'],
+      ['read:org,user:follow,read:user', 'emailHidden', 'missing_user_email'],
+    ] as const) {
+      github.grantedScope = scope;
+      await expect(signIn(), scope).rejects.toMatchObject({ refusal, detail });
+    }
+    // GitHub leaves out a scope that another one includes.
+    github.grantedScope = 'read:org,user';
+    await expect(signIn()).resolves.toMatchObject({ email: 'anna@example.com' });
   });
 
   it('says that GitHub is unavailable when it is down, slow, busy or sends too much', async () => {

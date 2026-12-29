@@ -49,6 +49,7 @@ export class OwnAccountScreenService {
         isRecentSignInNeeded: true,
         handle: async (request, { member }) =>
           this.parts.signInScreen.startAdding(
+            request,
             readText(await request.formData(), 'method'),
             member.id,
           ),

@@ -123,7 +123,7 @@ describe('SessionService (F50, task 1746)', () => {
     access.clock.advance(1);
     const refused = await post('/people');
     expect(refused.status).toBe(401);
-    expect(await refused.text()).toContain('Sign in again first');
+    expect(await refused.text()).toContain('Sign in again to go on');
     expect((await post('/incidents/new')).status).toBe(201);
 
     const fresh = await access.signIn('owner', cookie);

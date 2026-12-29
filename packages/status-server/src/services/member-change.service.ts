@@ -106,14 +106,25 @@ export class MemberChangeService {
    *
    * @param request - who does it.
    * @param memberId - the person, who exists.
+   * @param endedKeyIds - the API keys to end with it, for the change log; empty to leave all of theirs alone.
    * @throws {MemberChangeRefusedException} `lastOwner`.
    */
-  async switchOff(request: IContentRequest, memberId: string): Promise<void> {
-    await this.writeWithOwnerLeft(request, { action: memberActions.switchOff, id: memberId }, [
+  async switchOff(
+    request: IContentRequest,
+    memberId: string,
+    endedKeyIds: readonly string[],
+  ): Promise<void> {
+    const nowMs = this.sources.clock.now().getTime();
+    const step = { action: memberActions.switchOff, id: memberId, endedKeyIds };
+    await this.writeWithOwnerLeft(request, step, [
       {
         sql: `UPDATE member SET disabledAt = ?2, role = CASE WHEN ${hasOtherOwner} THEN role END WHERE id = ?1`,
-        values: [memberId, this.sources.clock.now().getTime()],
+        values: [memberId, nowMs],
       },
+      ...endedKeyIds.map((keyId) => ({
+        sql: 'UPDATE apiToken SET revokedAt = ?1 WHERE id = ?2 AND revokedAt IS NULL',
+        values: [nowMs, keyId],
+      })),
       this.sessions.buildMemberSessionsEnd(memberId),
     ]);
   }
@@ -159,14 +170,17 @@ export class MemberChangeService {
 
   private write(
     { change }: IContentRequest,
-    { action, id, isNew = false, role }: IMemberStep,
+    { action, id, isNew = false, role, endedKeyIds = [] }: IMemberStep,
     statements: readonly IStatusStatement[],
   ): Promise<IChangeRecord> {
     const logged: IChange = {
       ...change,
       action,
       target: { kind: ChangeTargetKind.member, id, isNew },
-      writtenTexts: role === undefined ? [] : [{ name: 'role', text: role }],
+      writtenTexts: [
+        ...(role === undefined ? [] : [{ name: 'role', text: role }]),
+        ...(endedKeyIds.length === 0 ? [] : [{ name: 'endedKeys', text: endedKeyIds.join(', ') }]),
+      ],
     };
     return this.store.outsideWrites.writeLogged(logged, statements);
   }

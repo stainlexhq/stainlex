@@ -23,6 +23,7 @@ export class ProviderSignInService {
   /**
    * Starts a sign-in.
    *
+   * @param request - the request of the browser that leaves.
    * @param provider - where to.
    * @param memberId - the person whose session asks to add this way to sign in; `null` for a plain sign-in.
    * @param returnPath - the page to go on to, as `resolveReturnPath` gave it; `null` for Home.
@@ -30,11 +31,17 @@ export class ProviderSignInService {
    * @throws {SignInRefusedException} when the provider does not answer.
    */
   async start(
+    request: Request,
     { method }: ISignInProvider,
     memberId: string | null,
     returnPath: string | null = null,
   ): Promise<IProviderVisit> {
-    const { attempt, cookie } = await this.attempts.start(method.name, memberId, returnPath);
+    const { attempt, cookie } = await this.attempts.start(
+      request,
+      method.name,
+      memberId,
+      returnPath,
+    );
     return { address: await method.start(attempt), cookie };
   }
 

@@ -150,13 +150,14 @@ describe('the page a person wanted before the sign-in (F50, task 1759)', () => {
     expect((await useLink('__Host-return-to=//evil.example')).headers.get('Location')).toBe('/');
   });
 
-  it('comes back to the screen of a form that needed a new sign-in', async () => {
+  it('leaves a form that needed a new sign-in where it is, and leads the new tab back to it', async () => {
     const browser = new ScreenBrowser(send, await access.signIn('owner'));
     await browser.open('/people');
     access.clock.advance(sessionRules.recentSignInMs);
     const refusal = await (await browser.submit('/people', { action: 'add' })).text();
 
-    expect(readReturnTo(refusal)).toBe('/people');
+    expect(refusal).toContain('href="/sign-in?returnTo=%2Fsigned-in"');
+    expect(refusal).toContain('action="/people"');
     // Nobody can open the address that signs out, so there is nothing to come back to.
     expect(readReturnTo(await (await send({ method: 'POST', path: '/sign-out' })).text())).toBe('');
   });

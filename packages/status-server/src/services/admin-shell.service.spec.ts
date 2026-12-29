@@ -62,7 +62,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
   it('writes no style and no script into a page but the address of our own, so that the policy can refuse them', () => {
     const pages = [
       shell.renderScreen({ ...screen, content: forms.renderTextField({ ...field, error: 'No' }) }),
-      shell.renderRefusal({ title: 'No', text: 'Nothing' }),
+      shell.renderDoor('No', safeHtml`<p>Nothing</p>`),
     ];
 
     for (const page of pages) {
@@ -73,7 +73,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
   });
 
   it('draws only the icons a page uses', () => {
-    const page = shell.renderRefusal({ title: 'No', text: 'Nothing' }).toString();
+    const page = shell.renderDoor('No', safeHtml`<p>Nothing</p>`).toString();
     const screenPage = shell.renderScreen(screen).toString();
 
     expect(page).not.toContain('<symbol');
