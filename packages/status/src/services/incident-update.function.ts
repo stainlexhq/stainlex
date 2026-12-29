@@ -60,7 +60,10 @@ export function describeNextUpdate(
   const isPublic = publicEventStates.includes(fields.state ?? incident.state);
   const earlier = incident.updates.filter((update) => update.isPublic === isPublic);
   const displayAt = fields.displayAt ?? resolveUsualTime(incident, earlier, atMs);
-  const from = findStateBefore(incident, earlier, displayAt);
+  const isPublished = publicEventStates.includes(incident.state);
+  // What is public never goes back to the team alone, so there is no earlier update to look at.
+  const from =
+    isPublished && !isPublic ? incident.state : findStateBefore(incident, earlier, displayAt);
   const state = fields.state ?? from;
   const said = describeWhatIsSaid(incident, earlier.length === 0, { ...fields, state });
   const { updateId: id } = fields;
@@ -89,7 +92,10 @@ function describeWhatIsSaid(
     assertNoClaimWhenResolved(state, components);
     return { state, body: message ?? '', components: toUpdateComponents(components, state) };
   }
-  const draftText = incident.updates.findLast(({ body }) => body !== '')?.body;
+  // Not the text of a withdrawal, which was written for the team.
+  const draftText = incident.updates.findLast(
+    (update) => update.state === IncidentState.draft && update.body !== '',
+  )?.body;
   return {
     state,
     body: message ?? draftText ?? '',

@@ -136,6 +136,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `resolved` | any public state | person, API; signal within 30 minutes if automatic | Reopened |
 
 `draft`, `withdrawn` and `dismissed` are never in a public file. Withdrawn and dismissed ones are deleted after 30 days.
+Deleting a backfilled incident takes its hours out of the uptime; deleting any other leaves them in.
 In `/api/v2`, a resolved incident with a published postmortem has the state `postmortem`, as Statuspage's.
 
 **Planned downtime**

@@ -45,6 +45,12 @@ async function readSentReturnPath(request: Request): Promise<string | null> {
   return readReturnPath(request);
 }
 
+/** @returns the wanted page of the screen's own address, or the one the browser remembers; `null` for Home. */
+function findReturnPath(request: Request): string | null {
+  const sentPath = new URL(request.url).searchParams.get(returnPathRules.fieldName);
+  return resolveReturnPath(sentPath) ?? readReturnPath(request);
+}
+
 /** The sign-in screen, and the way to a provider and back (F50, design part 2 §9.2, appendix §D, look guide §4). */
 export class SignInScreenService {
   /** @param parts - the providers, and what the screen works with. */
@@ -119,8 +125,7 @@ export class SignInScreenService {
   private async showProviders(request: Request): Promise<Response> {
     const { providers, emailLink } = this.parts;
     const isHostLinkOnlyWay = providers.length === 0 && emailLink === null;
-    const sentPath = new URL(request.url).searchParams.get(returnPathRules.fieldName);
-    const returnPath = resolveReturnPath(sentPath) ?? readReturnPath(request);
+    const returnPath = findReturnPath(request);
     const buttons = providers.map(
       (provider) =>
         safeHtml`<button class="button button-secondary" formaction="/sign-in/${provider.method.name}">${this.renderButtonText(provider)}</button>

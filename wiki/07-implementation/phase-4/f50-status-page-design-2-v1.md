@@ -116,7 +116,7 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 - **Backfill** never notifies, and may name components, which changes uptime for those hours.
 - **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
 - **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
-  log.
+  log. What the page showed still counts in uptime. Only a backfilled incident takes its hours back out (ruled 2026-12-29).
 - **What the team was told is kept on the incident,** in `teamRemindersJson`: the repeats of a draft's alert, the
   reminders below, the one suggestion to resolve. So a restart repeats nothing.
 - **Reminders to the team** about an open incident: after 3, 6, 12 and 24 hours, then **every 24 hours**. Statuspage
