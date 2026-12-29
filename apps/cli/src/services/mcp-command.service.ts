@@ -13,7 +13,6 @@ import type { IMcpCommandOptions } from '../interfaces/i-mcp-command-options.js'
 import type { IMcpToolSession } from '../interfaces/i-mcp-tool-session.js';
 import { CliCommandDocService } from './cli-command-doc.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
-import { McpServerService } from './mcp-server.service.js';
 import { McpToolCallService } from './mcp-tool-call.service.js';
 import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 
@@ -35,8 +34,6 @@ export class McpCommandService {
   private readonly cliCommandDocService = new CliCommandDocService();
 
   private readonly mcpToolCatalogueService = new McpToolCatalogueService();
-
-  private readonly mcpServerService = new McpServerService();
 
   /**
    * @param diagnosticsReporterService - writes the crash report to stderr.
@@ -77,7 +74,8 @@ export class McpCommandService {
   }
 
   /**
-   * Serves until the session ends; a crash meanwhile kills every live pipeline and exits `3`.
+   * Serves until the session ends; a crash meanwhile kills every live pipeline and exits `3`. The MCP SDK is loaded
+   * here, so no other command loads it.
    */
   private async serve(session: IMcpToolSession): Promise<void> {
     const { access, commandRun, tools, toolsets } = session;
@@ -95,9 +93,11 @@ export class McpCommandService {
     hostProcess.on('uncaughtException', onCrash);
     hostProcess.on('unhandledRejection', onCrash);
     try {
-      await this.mcpServerService.serve({
+      const { McpServerService } = await import('./mcp-server.service.js');
+      const mcpServerService = new McpServerService();
+      await mcpServerService.serve({
         version: stainlexCore.version,
-        instructions: this.mcpServerService.renderInstructions(toolsets, tools, access),
+        instructions: mcpServerService.renderInstructions(toolsets, tools, access),
         tools,
         callTool: (name, input, context) => mcpToolCallService.call(name, input, context),
         onClosed: () => {

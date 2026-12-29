@@ -59,7 +59,8 @@ const fixedOptions: ICoreOptions = {
  * @returns the parts `monitor.wiring.ts` passed to `createMonitorModule`.
  */
 function buildMonitorParts(options: ICoreOptions): IMonitorModuleParts {
-  createStainlexCore(options);
+  // The monitor is made when it is first read.
+  expect(createStainlexCore(options).monitor).toBeDefined();
   const parts = capturedParts.at(-1);
   if (parts === undefined) {
     throw new Error('createStainlexCore did not build the monitor');

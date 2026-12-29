@@ -141,6 +141,10 @@ There is no DI framework.
   - `ITargetWriter` → the registered writers;
   - `IMockServer` → Prism;
   - `IClock` and `IRandom` → system implementations.
+- A command makes and loads only what it uses. `createStainlexCore` makes the config, spec, monitor and Postman modules
+  on first use, and imports `generator.wiring.ts`, with every target writer, on the first call that builds. The monitor
+  reads the SDK model through `model-inspector.wiring.ts`, which loads no writer. A process that stays up calls
+  `loadForLongRun` before its first work, so replacing the installed files under it breaks nothing.
 - Tests call the same functions with fakes. This plays the role of Amethyst's Nest DI: one place decides
   what is wired to what.
 

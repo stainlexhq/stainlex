@@ -102,6 +102,7 @@ export { DiagnosticsDeltaService } from './services/diagnostics-delta.service.js
 export { PreviewBaseNotFoundException } from './exceptions/preview-base-not-found.exception.js';
 export { DiffReportService } from './services/diff-report.service.js';
 export { EnvService } from './services/env.service.js';
+export { loadForLongRun } from './services/load-for-long-run.function.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';

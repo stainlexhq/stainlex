@@ -10,10 +10,10 @@ import {
 import { NodeFileSystem } from '@stainlex/writer-kit';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
-import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IModelInspector } from './interfaces/i-model-inspector.js';
+import type { ISharedParts } from './interfaces/i-shared-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import { toBuildRequest } from './monitor.wiring.js';
-import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
@@ -32,8 +32,8 @@ import { ToolchainService } from './services/toolchain.service.js';
  * over the bound parts, so a spec's part wins.
  */
 export function createPostmanMethods(
-  pipelineParts: IPipelineParts,
-  buildService: BuildService,
+  pipelineParts: ISharedParts,
+  buildService: IModelInspector,
   options: ICoreOptions,
 ): Pick<IStainlexCore, 'postman'> {
   const envService = new EnvService();
@@ -67,7 +67,7 @@ export function createPostmanMethods(
  * @throws DomainException the run's deliberate failure, such as a missing config, as `lint` reports it.
  */
 export async function loadPostmanApiModel(
-  buildService: BuildService,
+  buildService: IModelInspector,
   source: IMonitorBuildSource,
 ): Promise<IPostmanApiModelLoad> {
   const { loaded, model, diagnostics, error, enabledTargets } = await buildService.inspectModel(
