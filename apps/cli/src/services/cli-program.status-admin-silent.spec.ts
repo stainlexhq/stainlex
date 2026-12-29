@@ -121,6 +121,38 @@ describe('an admin that does not answer (F50, task 1762)', () => {
     expect((await page.countRows()).incidents).toBe(0);
   });
 
+  it('warns on stderr that the key can be read on the way to another computer over http', async () => {
+    const { status } = page.core;
+    const request = { commandArguments: [], signal: new AbortController().signal };
+    const client = await status.openAdminClient({ ...request, adminAddress: page.adminAddress });
+    // The page comes from the server of the test; only the address is another one.
+    vi.spyOn(client, 'readPage').mockResolvedValue(await client.readPage());
+    vi.spyOn(status, 'openAdminClient').mockResolvedValue(client);
+    for (const [address, isWarned] of [
+      ['http://status-admin.internal:8080', true],
+      ['http://127.example.com', true],
+      ['http://192.168.0.7', true],
+      ['https://status-admin.example.com', false],
+      ['http://localhost:8080', false],
+      ['http://127.8.0.1', false],
+      ['http://[::1]:8080', false],
+    ] as const) {
+      Object.defineProperty(client, 'adminAddress', { value: address, configurable: true });
+      const { exitCode, stderr, stdout } = await page.run([
+        ...['component', 'list', '--format', 'json'],
+      ]);
+      expect(exitCode).toBe(ExitCode.success);
+      expect(JSON.parse(stdout)).toMatchObject({ adminAddress: address });
+      expect([address, stderr]).toEqual([
+        address,
+        isWarned
+          ? `warning: The API key goes to ${address} over plain http, where others on the way can read it. Use an https address.
+`
+          : '',
+      ]);
+    }
+  });
+
   it('never shows the key, and says what is wrong with it', async () => {
     page.faults.set('GET', ['echoKey']);
     const echoed = await page.run(['component', 'list']);

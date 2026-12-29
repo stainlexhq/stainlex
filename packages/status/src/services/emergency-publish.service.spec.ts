@@ -6,6 +6,7 @@ import { IncidentState } from '../enums/incident-state.enum.js';
 import { PublishResult } from '../enums/publish-result.enum.js';
 import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-refused.exception.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
+import { MomentOutOfRangeException } from '../exceptions/moment-out-of-range.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
@@ -274,6 +275,41 @@ describe('writing without the admin (F50, task 1738)', () => {
       await expect(store.createPublisher(5).write(request)).rejects.toMatchObject({ code });
     }
     expect(await store.target.list('')).toHaveLength(count);
+  });
+
+  it('refuses to open something in a year outside 2000 to 2100 before anything is written', async () => {
+    const store = await EmergencyStore.open();
+    const before = await readFiles(store.target);
+    const incident = { name: 'Old', state: IncidentState.investigating, message: 'x' };
+    const downtime = { name: 'Upgrade', message: 'x' };
+    const requests: Array<IEmergencyRequest['change']> = [
+      {
+        action: EmergencyAction.openIncident,
+        fields: { ...incident, startedAt: '0206-12-29T10:00:00.000Z' },
+      },
+      {
+        action: EmergencyAction.addDowntime,
+        fields: {
+          ...downtime,
+          scheduledFor: '2101-01-01T00:00:00.000Z',
+          scheduledUntil: '2101-01-01T01:00:00.000Z',
+        },
+      },
+      {
+        action: EmergencyAction.addDowntime,
+        fields: {
+          ...downtime,
+          scheduledFor: '2027-01-10T22:00:00.000Z',
+          scheduledUntil: '2207-01-10T23:00:00.000Z',
+        },
+      },
+    ];
+    for (const change of requests) {
+      await expect(
+        store.createPublisher().write({ incidentId: null, change }),
+      ).rejects.toBeInstanceOf(MomentOutOfRangeException);
+    }
+    expect(await readFiles(store.target)).toEqual(before);
   });
 
   it('calls a downtime off, so that nothing starts in the evening', async () => {

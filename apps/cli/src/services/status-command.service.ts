@@ -72,7 +72,7 @@ export class StatusCommandService {
     new StatusPreviewCommandService(
       this.diagnosticsReporterService,
       this.exitCodeService,
-      new StatusAdminService(),
+      new StatusAdminService(this.diagnosticsReporterService),
     ).register(status, commandRun);
     new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
@@ -88,7 +88,7 @@ export class StatusCommandService {
     emergencyService: StatusEmergencyService,
   ): void {
     const reporter = this.diagnosticsReporterService;
-    const adminService = new StatusAdminService();
+    const adminService = new StatusAdminService(reporter);
     const adminChanges = new StatusAdminChangeService(reporter, adminService);
     const changes = new StatusChangeService(reporter, adminService, adminChanges, emergencyService);
     const reads = new StatusIncidentReadCommandService(reporter, adminService);

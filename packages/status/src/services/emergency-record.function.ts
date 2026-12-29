@@ -31,6 +31,7 @@ import {
 import { assertMoveAllowed } from './incident-move.function.js';
 import { describeNewIncident } from './incident-opening.function.js';
 import { describeNextUpdate } from './incident-update.function.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 import { type EventRecord, isDowntimeRecord } from './site-event-record.function.js';
 
 const maker = ChangeActorKind.emergency;
@@ -63,6 +64,7 @@ function openIncident(
 ): IIncident {
   const atMs = readFileTime(head);
   const opening = toIncidentOpening(head, fields);
+  assertMomentsInRange(opening);
   assertMoveAllowed(maker, null, [null, opening.state], atMs);
   assertIncidentName(opening.name);
   assertClaimsKnown(opening.components ?? [], componentIds);
@@ -79,6 +81,7 @@ function openDowntime(
   componentIds: ReadonlySet<string>,
 ): IDowntime {
   const opening = toDowntimeOpening(head, fields);
+  assertMomentsInRange(opening);
   const downtime = describeNewDowntime(opening, maker, readFileTime(head));
   assertDowntimeMoveAllowed(maker, null, [null, downtime.state]);
   assertDowntimeFields(resolveOpeningFields(opening));

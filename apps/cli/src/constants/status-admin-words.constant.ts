@@ -15,6 +15,8 @@ export const statusAdminWords = {
     draftsWaiting: (drafts: string): string => `Waiting now: ${drafts}.`,
     noDrafts: 'No draft is waiting.',
   },
+  plainAddress: (address: string): string =>
+    `warning: The API key goes to ${address} over plain http, where others on the way can read it. Use an https address.`,
   saved: (address: string): string =>
     `Saved. The admin publishes it now, and readers see it at ${address}`,
   savedUnseen:
