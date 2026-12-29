@@ -272,7 +272,8 @@ not animate. With reduced motion there are no transitions.
 - Sentence case. Short, plain sentences. No exclamation marks, no apology, no "oops".
 - A button says what happens: "Schedule downtime", "Publish", "Post update". The message after it uses the same verb.
 - 24-hour times. A day in a sentence has its weekday and full month; in a list it is `10 Jan`. Each screen says once whose
-  time it shows.
+  time it shows. In the admin that is the person's own, with the page's time named beside it where readers see the same times. A
+  preview has the page's time.
 - Every fixed word comes from the one table of design part 3 §11.
 
 ## 10. Accessibility and weight

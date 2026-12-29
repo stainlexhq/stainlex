@@ -27,8 +27,8 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { renderTextSlot } from './incident-preview.function.js';
-import { formatPlace } from './incident-time.function.js';
 import { isComponentStatus, toPartField, toSeenFields } from './incident-values.function.js';
+import { describeZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = incidentWords;
@@ -60,13 +60,13 @@ export class IncidentFormService {
    * @returns the fields.
    */
   renderHidden(
-    { page, member }: IIncidentScreenView,
+    { page, member, zone }: IIncidentScreenView,
     { seen, notes, seenRevision }: IIncidentFormState,
     others: Readonly<Record<string, string>>,
   ): SafeHtml {
     const fields = this.changeForms.createFields(
       { ...page, revision: seenRevision },
-      { ...toSeenFields(seen), readBack: notes.readBack, ...others },
+      { ...toSeenFields(seen), zone: zone.zoneId, readBack: notes.readBack, ...others },
     );
     return safeHtml`${this.forms.renderToken(member)}${this.forms.renderHiddenFields(fields)}`;
   }
@@ -259,9 +259,9 @@ ${pairs}</details>`;
     return safeHtml`<div class="message message-ask">${renderIcon('degraded')}<fieldset class="message-body"><legend><b>${text}</b></legend><div>${choices}</div></fieldset></div>`;
   }
 
-  /** @returns whose time the fields take. */
-  renderZone({ page }: IIncidentScreenView): SafeHtml {
-    return safeHtml`<p class="hint">${incidentWords.describeZone(formatPlace(page.timeZone))}</p>`;
+  /** @returns whose time the fields take, and room for what the script understood while somebody types. */
+  renderZone({ zone }: IIncidentScreenView): SafeHtml {
+    return safeHtml`<p class="hint">${describeZone(zone)}. <span data-read-back aria-live="polite"></span></p>`;
   }
 
   /** @returns the text of the message as readers will see it, inside the form. */

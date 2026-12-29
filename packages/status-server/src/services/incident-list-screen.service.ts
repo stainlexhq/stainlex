@@ -16,7 +16,8 @@ import type { Route } from '../interfaces/i-route.js';
 import { renderIncidentRow, renderOpenTime, renderPanel } from './incident-facts.function.js';
 import { renderDone } from './incident-form-state.function.js';
 import { renderMark } from './incident-preview.function.js';
-import { formatClockBeside, formatDayAndClock, formatPlace } from './incident-time.function.js';
+import { formatClockBeside, formatDayAndClock } from './incident-time.function.js';
+import { describeTimes, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { list: words } = incidentWords;
@@ -45,7 +46,7 @@ export class IncidentListScreenService {
 
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const { pages, content } = this.tools;
-    const view = await pages.readView(member);
+    const view = await pages.readView(request, member);
     const after = readCursor(new URL(request.url).searchParams.get('after'));
     // One more than is shown, which tells whether there are older ones.
     const query = { states: pastStates, limit: incidentsInList + 1 };
@@ -57,9 +58,9 @@ export class IncidentListScreenService {
     return pages.toResponse(view, {
       title: words.title,
       message: renderDone(request),
-      note: safeHtml`<p class="muted">${incidentWords.describeZone(formatPlace(view.page.timeZone))}</p>`,
+      note: safeHtml`<p class="muted">${describeTimes(view.zone)}</p>`,
       actions: view.isEditor ? reportLink : null,
-      content: safeHtml`<div class="stack">
+      content: safeHtml`${renderZoneMarker()}<div class="stack">
 ${after === undefined ? await this.renderNow(view) : ''}
 ${this.renderPast(view, past)}
 </div>`,
@@ -68,14 +69,18 @@ ${this.renderPast(view, past)}
 
   /** @returns the drafts somebody has to decide about, and what is wrong now. */
   private async renderNow(view: IIncidentScreenView): Promise<SafeHtml> {
-    const { nowMs, page } = view;
+    const {
+      nowMs,
+      page,
+      zone: { zoneId },
+    } = view;
     const { incidents } = this.tools.content;
     const limit = incidentsInList;
     const open = await incidents.list(page.id, { states: openIncidentStates, limit });
     const drafts = await incidents.list(page.id, { states: [IncidentState.draft], limit });
-    const toClock = (atMs: number): string => formatClockBeside(atMs, nowMs, page.timeZone);
+    const toClock = (atMs: number): string => formatClockBeside(atMs, nowMs, zoneId);
     const openRows = open.map((entry) =>
-      renderIncidentRow(entry, renderOpenTime(entry, nowMs, page.timeZone)),
+      renderIncidentRow(entry, renderOpenTime(entry, nowMs, zoneId)),
     );
     const draftRows = drafts.map((entry) =>
       renderIncidentRow(entry, words.failingSince(toClock(entry.startedAt))),
@@ -103,14 +108,14 @@ ${renderRows(words.wrongNow, openRows, nothingWrong)}`;
 
   /** @returns when it was and what it was about, such as `17 Dec, 11:00 to 11:20. Checkout page.` */
   private describePast(
-    { nowMs, page: { timeZone }, components }: IIncidentScreenView,
+    { nowMs, zone: { zoneId }, components }: IIncidentScreenView,
     { startedAt, resolvedAt, components: claimed }: IIncidentListEntry,
   ): string {
-    const start = formatDayAndClock(startedAt, nowMs, timeZone);
+    const start = formatDayAndClock(startedAt, nowMs, zoneId);
     const time =
       resolvedAt === null
         ? start
-        : words.span(start, formatClockBeside(resolvedAt, startedAt, timeZone));
+        : words.span(start, formatClockBeside(resolvedAt, startedAt, zoneId));
     const names = components
       .filter(({ id }) => claimed.some((one) => one.id === id))
       .map(({ name }) => name);

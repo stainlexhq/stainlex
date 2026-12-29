@@ -15,6 +15,7 @@ import type { IPeopleView } from '../interfaces/i-people-view.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { IScreenBody } from '../interfaces/i-screen-body.js';
+import type { IPersonZone } from '../interfaces/i-person-zone.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderMessage } from './admin-message.function.js';
@@ -23,6 +24,7 @@ import { readKeyForm, readMemberForm, readRole } from './people-form.function.js
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
+import { renderZoneMarker, resolvePersonZone } from './person-zone.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
 import { emptyForm } from './typed-form.function.js';
 
@@ -76,16 +78,17 @@ export class PeopleScreenService {
 
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const query = new URL(request.url).searchParams;
-    const view = await this.readView(member);
+    const view = await this.readView(request, member);
     const personId = query.get('person');
     const done = query.get('done') ?? '';
     if (personId === null) {
       return this.toListResponse(view, {
-        message: this.renderDone(view, done, query.get('about') ?? ''),
+        message: safeHtml`${renderZoneMarker()}${this.renderDone(view, done, query.get('about') ?? '')}`,
       });
     }
     const person = this.requirePerson(view, personId);
-    return this.toPersonResponse(view, person, { message: this.renderDone(view, done, personId) });
+    const message = safeHtml`${renderZoneMarker()}${this.renderDone(view, done, personId)}`;
+    return this.toPersonResponse(view, person, { message });
   }
 
   private async change(request: Request, { member }: IMemberRouteContext): Promise<Response> {
@@ -94,7 +97,7 @@ export class PeopleScreenService {
     if (act === undefined) {
       throw new RequestRefusedException(400);
     }
-    const view = await this.readView(member);
+    const view = await this.readView(request, member);
     try {
       return await act({
         form,
@@ -119,7 +122,7 @@ export class PeopleScreenService {
     } catch (error) {
       if (!(error instanceof MemberChangeRefusedException)) throw error;
       const faulty = toFaultyForm(typed.values, 'email', error.message);
-      return this.toListResponse(await this.readView(view.member), { status: 422 }, faulty);
+      return this.toListResponse(await this.refreshView(view), { status: 422 }, faulty);
     }
   }
 
@@ -176,7 +179,7 @@ export class PeopleScreenService {
       return this.toListResponse(view, { status: 422 }, typed);
     }
     const secret = await this.tools.keys.makeKey(request, value);
-    const viewNow = await this.readView(view.member);
+    const viewNow = await this.refreshView(view);
     if (secret === null) {
       const message = renderMessage({
         tone: 'ask',
@@ -212,7 +215,7 @@ export class PeopleScreenService {
         error instanceof MemberChangeRefusedException &&
         error.refusal === MemberChangeRefusal.lastOwner;
       if (!isLastOwner) throw error;
-      const viewNow = await this.readView(view.member);
+      const viewNow = await this.refreshView(view);
       const message = renderMessage({
         tone: 'bad',
         title: peopleWords.notChanged,
@@ -225,11 +228,24 @@ export class PeopleScreenService {
     }
   }
 
-  private async readView(member: ISignedInMember): Promise<IPeopleView> {
-    const { pages, members, keys, clock } = this.tools;
-    const page = await pages.requirePage();
+  private async readView(request: Request, member: ISignedInMember): Promise<IPeopleView> {
+    const page = await this.tools.pages.requirePage();
+    return this.buildView(page, member, resolvePersonZone(request, page.timeZone));
+  }
+
+  /** @returns what the screen shows after a change, or after one that was not made. */
+  private async refreshView({ member, zone }: IPeopleView): Promise<IPeopleView> {
+    return this.buildView(await this.tools.pages.requirePage(), member, zone);
+  }
+
+  private async buildView(
+    page: IPeopleView['page'],
+    member: ISignedInMember,
+    zone: IPersonZone,
+  ): Promise<IPeopleView> {
+    const { members, keys, clock } = this.tools;
     const [people, apiKeys] = await Promise.all([members.listMembers(), keys.listKeys()]);
-    return { page, member, members: people, keys: apiKeys, nowMs: clock.now().getTime() };
+    return { page, member, zone, members: people, keys: apiKeys, nowMs: clock.now().getTime() };
   }
 
   private requirePerson({ members }: IPeopleView, id: string): IListedMember {

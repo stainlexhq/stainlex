@@ -1,4 +1,5 @@
 import { incidentWords } from '../constants/incident-words.constant.js';
+import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentReport } from '../interfaces/i-incident-report.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
@@ -9,6 +10,8 @@ import type { IncidentFormService } from './incident-form.service.js';
 import { describeValues, renderMarkTemplates, renderPreview } from './incident-preview.function.js';
 import type { IncidentTimesService } from './incident-times.service.js';
 import { checkMessage, checkName } from './incident-values.function.js';
+import { formatPlace } from './incident-time.function.js';
+import { renderZoneData } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { report: words, fields: labels } = incidentWords;
@@ -43,7 +46,7 @@ export class IncidentReportFormService {
       confirmLabel: incidentWords.confirm.publish,
       ...(wayOut === undefined ? {} : { wayOut }),
     };
-    return safeHtml`<form class="columns report" method="post" action="${path}" autocomplete="off" data-incident>
+    return safeHtml`<form class="columns report" method="post" action="${path}" autocomplete="off" data-incident${renderZoneData(view)}>
 <div class="panel report-fields">
 ${this.fields.renderHidden(view, state, { action })}
 <div class="form-section">
@@ -56,8 +59,8 @@ ${this.fields.renderMessage(state)}
 </div>
 ${this.renderWhen(view, state)}
 </div>
-<section class="panel report-preview"><div class="panel-header"><h2 class="panel-title">${incidentWords.readersSee}</h2></div>
-<div class="panel-body"><div class="preview" data-preview>${renderPreview(describeValues(view, state.values))}</div>${renderMarkTemplates()}${this.fields.renderPreviewButton()}</div>
+<section class="panel report-preview"><div class="panel-header"><h2 class="panel-title">${incidentWords.readersSee}</h2><span class="small muted">${personZoneWords.short(formatPlace(view.page.timeZone))}</span></div>
+<div class="panel-body"><div class="preview" data-preview>${renderPreview(describeValues(view, state.values, this.times.readStart(state.values, view)))}</div>${renderMarkTemplates()}${this.fields.renderPreviewButton()}</div>
 </section>
 <div class="panel report-send">
 ${this.fields.renderEnd(state.notes, end)}
@@ -69,11 +72,11 @@ ${this.fields.renderEnd(state.notes, end)}
    * Checks what a report needs.
    *
    * @param sent - the form.
-   * @param timeZone - the page's zone, in which times are typed.
+   * @param view - the person's zone, in which times are typed, and the page's.
    * @returns the times, and everything that is wrong or asked.
    */
-  checkReport(sent: ISentIncidentForm, timeZone: string): IIncidentTimesReading {
-    const reading = this.times.readTimes(sent, timeZone);
+  checkReport(sent: ISentIncidentForm, view: IIncidentScreenView): IIncidentTimesReading {
+    const reading = this.times.readTimes(sent, view);
     const errors = new Map([
       ...checkName(sent.values),
       ...checkMessage(sent.values),

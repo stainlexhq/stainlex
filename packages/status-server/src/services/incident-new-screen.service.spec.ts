@@ -49,6 +49,28 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     words.forEach((word) => expect(readWords(publicPage)).toContain(word));
   });
 
+  it('takes times in the zone of the person, and shows readers the time of the page', async () => {
+    screens.zoneCookie = 'Asia/Kolkata';
+    const past = { startDate: '29 Dec 2026', startTime: '16:12' };
+
+    const asked = await (await send(past)).text();
+
+    expect(readWords(asked)).toContain(
+      'We read this as Tuesday 29 December 2026, 16:12. 10:42 UTC. 10:42 in London',
+    );
+    expect(readWords(asked)).toContain('Readers will see London time');
+    expect(readWords(asked)).toContain('Started 29 Dec, 10:42');
+    // The person moved meanwhile: the times of the form stay those of its own zone.
+    screens.zoneCookie = 'America/New_York';
+    const answer = await screens.submit(asked, marker, {});
+
+    const { startedAt } = await screens.read(answer.headers.get('Location') ?? '');
+    expect(new Date(startedAt).toISOString()).toBe('2026-12-29T10:42:00.000Z');
+    const shown = readWords(await screens.follow(answer));
+    expect(shown).toContain('Started 29 Dec, 05:42');
+    expect(shown).toContain('Times are your time (New York). Readers see them in London time.');
+  });
+
   it('publishes a report with its parts, and shows its screen', async () => {
     const api = await screens.findPart('Payments API');
 
@@ -60,7 +82,7 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     expect(words).toContain('Published. It is on the page in about a minute.');
     expect(words).toContain('Card payments fail Identified');
     expect(words).toContain(
-      'Major impact, based on the affected components. Times are in London time.',
+      "Major impact, based on the affected components. Times are the page's time (London).",
     );
     expect(words).toContain('The editor reported this incident.');
   });

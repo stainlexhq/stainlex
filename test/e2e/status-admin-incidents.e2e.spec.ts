@@ -66,6 +66,33 @@ describe("the incidents' screens in a browser (F50, task 1751)", options, () => 
     expect(await browser.evaluate('document.title')).toContain('Report a problem');
   });
 
+  it('reads a typed time as the server will, so that nobody is asked about it', async () => {
+    await browser.goTo(`${stage.address}/incidents/new`);
+    const [readBack, shown] = await browser.evaluate<[string, string]>(`(() => {
+      const form = document.querySelector('form[data-incident]');
+      const type = (name, text) => {
+        const field = form.querySelector('[name="' + name + '"]');
+        field.value = text;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      form.dataset.zone = form.querySelector('[name="zone"]').value = 'Asia/Kolkata';
+      type('name', 'Read once');
+      type('message', 'It is over.');
+      type('startDate', '28 Dec 2025');
+      type('startTime', '16:12');
+      return ['[data-read-back]', '[data-slot="started"]'].map(
+        (selector) => document.querySelector(selector).textContent,
+      );
+    })()`);
+
+    expect(readBack).toContain('Sunday 28 December 2025, 16:12. 10:42 UTC. 10:42 in London');
+    expect(shown).toContain('Started 28 Dec 2025, 10:42');
+    await browser.evaluate(
+      `document.querySelector('form[data-incident] .form-send .button').click()`,
+    );
+    await browser.waitFor(`document.querySelector('h1')?.textContent === 'Read once'`);
+  });
+
   it('asks for no component once Resolved is chosen, and says what the button does', async () => {
     const { content } = stage.screens;
     const [component] = await content.components.list('page');

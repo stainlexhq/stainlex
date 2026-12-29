@@ -17,6 +17,7 @@ import { isPublicIncident } from './incident-facts.function.js';
 import { renderDone, renderSetback } from './incident-form-state.function.js';
 import { readIncidentForm } from './incident-values.function.js';
 import { assertRecentSignIn } from './route-permission.function.js';
+import { readFormZone, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 
@@ -58,14 +59,14 @@ export class IncidentScreenService {
     { member, parameters }: IMemberRouteContext,
   ): Promise<Response> {
     const { pages, contents } = this.tools;
-    const view = await pages.readView(member);
+    const view = await pages.readView(request, member);
     const incident = await pages.requireIncident(view, parameters.get('id') ?? '');
     const edit = new URL(request.url).searchParams.get('edit');
     if (edit !== null && view.isEditor) {
       return this.showForm({ view, incident }, edit);
     }
     return pages.toIncidentResponse(view, incident, {
-      content: await contents.renderIncident(view, incident),
+      content: safeHtml`${renderZoneMarker()}${await contents.renderIncident(view, incident)}`,
       message: renderDone(request),
     });
   }
@@ -90,7 +91,8 @@ export class IncidentScreenService {
   ): Promise<Response> {
     const form = await request.formData();
     const { pages, content } = this.tools;
-    const view = await pages.readView(member);
+    const pageView = await pages.readView(request, member);
+    const view = { ...pageView, zone: readFormZone(form, pageView.zone) };
     const incident = await content.incidents.read(view.page.id, parameters.get('id') ?? '');
     return incident === null
       ? this.answerGone(form, view)
@@ -149,7 +151,7 @@ export class IncidentScreenService {
       return pages.toRedirect('/incidents', 'deleted');
     } catch (error) {
       const setback = await setbacks.describe(error, view.member, false);
-      const viewNow = await pages.readView(view.member);
+      const viewNow = await pages.refreshView(view);
       const incidentNow = await pages.requireIncident(viewNow, incident.id);
       return this.askAgain(incidentNow, viewNow, { typedName }, setback);
     }

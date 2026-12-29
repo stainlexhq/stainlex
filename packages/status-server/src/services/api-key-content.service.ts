@@ -116,8 +116,8 @@ ${secret}</textarea><p class="hint" id="newKey-hint">${words.keyHint}</p></div><
   }
 
   /** @returns the row of a key that works, with the question that ends it. */
-  private renderKey({ page, member }: IPeopleView, key: IApiKey): SafeHtml {
-    const day = (atMs: number): string => formatDay(atMs, page.timeZone);
+  private renderKey({ page, member, zone }: IPeopleView, key: IApiKey): SafeHtml {
+    const day = (atMs: number): string => formatDay(atMs, zone.zoneId);
     const lastUse = key.lastUsedAt === null ? 'Not used yet' : `Last used ${day(key.lastUsedAt)}`;
     const end = member.hasRecentSignIn
       ? renderConfirm(this.forms, {
@@ -136,11 +136,11 @@ ${secret}</textarea><p class="hint" id="newKey-hint">${words.keyHint}</p></div><
   }
 
   /** @returns the line of a key that is over. */
-  private renderOver({ page }: IPeopleView, key: IApiKey): SafeHtml {
+  private renderOver({ zone }: IPeopleView, key: IApiKey): SafeHtml {
     const { revokedAt, expiresAt } = key;
     const endedAtMs = revokedAt ?? expiresAt;
     const end = revokedAt === null ? 'Its time was over' : 'Ended by an owner';
-    return safeHtml`<li><b>${key.name}</b> ${end} on ${formatDay(endedAtMs, page.timeZone)}.</li>
+    return safeHtml`<li><b>${key.name}</b> ${end} on ${formatDay(endedAtMs, zone.zoneId)}.</li>
 `;
   }
 

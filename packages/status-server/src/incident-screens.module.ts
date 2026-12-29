@@ -1,5 +1,6 @@
 import { LocalTimeService, TypedWindowService, WindowReadBackService } from '@stainlex/status';
 
+import { IncidentTimeReader } from './browser/incident-time-reader.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
 import type { IIncidentScreenTools } from './interfaces/i-incident-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
@@ -24,9 +25,9 @@ import { IncidentUpdateService } from './services/incident-update.service.js';
 function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
   const { pages, content, forms, changeForms, setbacks, members, clock } = parts;
   const fields = new IncidentFormService(forms, changeForms);
+  const windows = new TypedWindowService(clock, new LocalTimeService(clock));
   const times = new IncidentTimesService(
-    new TypedWindowService(clock, new LocalTimeService(clock)),
-    new WindowReadBackService(),
+    new IncidentTimeReader(windows, new WindowReadBackService()),
   );
   const reports = new IncidentReportFormService(fields, times);
   const panels = new IncidentPanelService(fields);

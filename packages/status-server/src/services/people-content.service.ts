@@ -10,10 +10,11 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { nameIssuer } from './find-provider.function.js';
-import { formatDay, toZonePlace } from './format-day.function.js';
+import { formatDay } from './format-day.function.js';
 import { isKeyAlive } from './api-key.service.js';
 import { isOnlyOwner } from './only-owner.function.js';
 import { toPersonPath } from './person-path.function.js';
+import { describeZoneInSentence } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { toFieldState } from './typed-form.function.js';
 
@@ -125,12 +126,12 @@ ${this.renderZone(view)}</section>`;
   }
 
   /** @returns a person's row, with a word beside the name of the one who looks at it. */
-  private renderRow({ page, member }: IPeopleView, person: IListedMember): SafeHtml {
+  private renderRow({ zone, member }: IPeopleView, person: IListedMember): SafeHtml {
     const { id, name, email, role, lastSignInAt, disabledAt } = person;
     const lastSignIn =
       lastSignInAt === null
         ? 'Has not signed in yet'
-        : `Signed in ${formatDay(lastSignInAt, page.timeZone)}`;
+        : `Signed in ${formatDay(lastSignInAt, zone.zoneId)}`;
     const state =
       disabledAt === null
         ? safeHtml`<span class="muted">${roleLabels[role]}</span>`
@@ -211,8 +212,8 @@ ${this.renderZone(view)}</section>`;
   }
 
   /** @returns whose days the screen shows, once on it. */
-  private renderZone({ page }: IPeopleView): SafeHtml {
-    return safeHtml`<p class="panel-footer">${peopleWords.daysAreIn} ${toZonePlace(page.timeZone)}.</p>`;
+  private renderZone({ zone }: IPeopleView): SafeHtml {
+    return safeHtml`<p class="panel-footer">${peopleWords.daysAreIn(describeZoneInSentence(zone))}</p>`;
   }
 
   private renderAccount(
@@ -221,7 +222,7 @@ ${this.renderZone(view)}</section>`;
     issuers: readonly string[],
   ): SafeHtml {
     const { email, role, createdAt, lastSignInAt } = person;
-    const day = (atMs: number): string => formatDay(atMs, view.page.timeZone);
+    const day = (atMs: number): string => formatDay(atMs, view.zone.zoneId);
     const labels = issuers.map((issuer) => nameIssuer(this.providers, issuer));
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${words.account}</h2></div>
 <dl class="details account-details"><div><dt>${words.email}</dt><dd>${email ?? words.noEmail}</dd></div>

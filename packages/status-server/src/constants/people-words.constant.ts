@@ -29,7 +29,7 @@ export const peopleWords = {
   people: 'People',
   you: '(you)',
   switchedOff: 'Switched off',
-  daysAreIn: "Days are in the page's time:",
+  daysAreIn: (zone: string): string => `Days are in ${zone}.`,
   signInAgain: {
     title: 'You signed in more than an hour ago.',
     link: 'Sign in again',

@@ -257,7 +257,7 @@ describe('the screen of a draft (F50, task 1751)', () => {
     const path = await screens.openDraft();
     const html = await screens.open(path);
     expect(readWords(html)).toContain(
-      'This is what readers will see Investigating Problem with Payments API',
+      'This is what readers will see, in London time Investigating Problem with Payments API',
     );
 
     const answer = await screens.submit(html, forms.draft, { action: 'publish' });

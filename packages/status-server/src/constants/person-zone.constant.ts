@@ -21,6 +21,10 @@ export const personZoneWords = {
   page: (place: string): string => `The page's time: ${place}`,
   ownInSentence: (place: string): string => `your time (${place})`,
   pageInSentence: (place: string): string => `the page's time (${place})`,
+  /** Said once on a screen, under its heading. */
+  times: (zone: string): string => `Times are ${zone}.`,
+  /** Said beside that where the page shows readers another time. */
+  readersSee: (zone: string): string => ` Readers see them in ${zone}.`,
   /** Said beside a heading, where there is little room. */
   short: (place: string): string => (place === 'UTC' ? place : `${place} time`),
   choose: 'You type times in the time of',

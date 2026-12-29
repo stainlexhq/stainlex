@@ -19,7 +19,7 @@ import {
   listOfferedComponents,
   toSeenFields,
 } from './downtime-values.function.js';
-import { renderZoneMarker } from './person-zone.function.js';
+import { renderZoneData, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = downtimeWords;
@@ -42,10 +42,9 @@ export class DowntimeFormService {
       downtime === null
         ? safeHtml` data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`
         : '';
-    const zones = safeHtml` data-zone="${view.zone.zoneId}" data-page-zone="${view.page.timeZone}"`;
     const isBegun = downtime !== null && isRunning(downtime);
     return safeHtml`${isFresh ? renderZoneMarker() : ''}<div class="columns">
-<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${zones}${draft}>
+<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${draft}>
 ${this.renderHidden(view, state)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}

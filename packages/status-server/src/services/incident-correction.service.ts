@@ -108,7 +108,7 @@ export class IncidentCorrectionService {
     sent: ISentIncidentForm,
     { view, update }: IIncidentCorrection,
   ): IIncidentTimesReading {
-    const reading = this.tools.times.readTimes(sent, view.page.timeZone);
+    const reading = this.tools.times.readTimes(sent, view);
     const texts = update === null ? checkName(sent.values) : checkMessage(sent.values);
     const errors = new Map([...texts, ...reading.errors]);
     return { ...reading, errors, isTimeAsked: reading.isTimeAsked && errors.size === 0 };
@@ -143,12 +143,12 @@ export class IncidentCorrectionService {
   /** Shows the form again: with the field that has to change, or over what somebody else made of it meanwhile. */
   private async showUnsaved(
     error: unknown,
-    { form, view: { member }, incident }: IIncidentRequest,
+    { form, view: viewBefore, incident }: IIncidentRequest,
     sent: ISentIncidentForm,
   ): Promise<Response> {
     const { pages, setbacks } = this.tools;
-    const setback = await setbacks.describe(error, member, true);
-    const view = await pages.readView(member);
+    const setback = await setbacks.describe(error, viewBefore.member, true);
+    const view = await pages.refreshView(viewBefore);
     const incidentNow = await pages.requireIncident(view, incident.id);
     const updateId = readOptionalText(form, 'updateId');
     const correction = this.describe({ view, incident: incidentNow }, updateId);
@@ -182,11 +182,11 @@ export class IncidentCorrectionService {
 
 /** @returns what the fields of a correction hold at first: what is on the page. */
 function toPresentValues({ view, incident, update }: IIncidentCorrection): IIncidentValues {
-  const { timeZone } = view.page;
-  const values = toIncidentValues(incident, timeZone);
+  const { zoneId } = view.zone;
+  const values = toIncidentValues(incident, zoneId);
   return update === null
     ? values
-    : { ...values, message: update.body, start: toTypedTime(update.displayAt, timeZone) };
+    : { ...values, message: update.body, start: toTypedTime(update.displayAt, zoneId) };
 }
 
 /** @returns the fields of the incident itself that the person changed. */
