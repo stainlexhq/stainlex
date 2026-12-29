@@ -49,6 +49,10 @@ A backup is the whole database: the names and email addresses of your team, draf
 - The key needs to list and to write. It may delete, so that old backups go. When it may not, whoever takes over the server cannot delete your backups either; the server then says so in the log after each backup, and a rule of the store has to delete the old ones.
 - Switch on encryption and block public access in the store.
 
+## Bring one back
+
+[`status restore`](status-restore.md) puts a backup in the place of the database. Try it once on another host, before you need it.
+
 ## Examples
 
 Make a backup before you change something on the host:
@@ -76,4 +80,5 @@ Backups of this page in the store: 36.
 
 - [`stainlex status`](status.md)
 - [`stainlex status export`](status-export.md)
+- [`stainlex status restore`](status-restore.md)
 - [`stainlex status serve`](status-serve.md)

@@ -60,6 +60,12 @@ export const statusCommandGroup: ICliCommandGroup = {
       optionEffects: readOptions('--state'),
     },
     {
+      path: 'status restore',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it replaces the database of your status page. Run it on the host',
+      optionEffects: readOptions('--state'),
+    },
+    {
       path: 'status export',
       effect: CommandEffect.unservable,
       unservedReason: 'it prints the names and email addresses of your team. Run it on the host',

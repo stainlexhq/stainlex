@@ -13,7 +13,7 @@ import { NodeTooOldException } from '../exceptions/node-too-old.exception.js';
 import type { IClosableStatusDatabase } from '../interfaces/i-closable-status-database.js';
 import { copyFolderMark, deleteLeftCopies } from './left-copy.function.js';
 import { readPieces } from './read-pieces.function.js';
-import { describeUnusableDatabase } from './describe-unusable-database.function.js';
+import { describeUnusableDatabase, readUseOfFile } from './describe-unusable-database.function.js';
 
 /** The first Node whose `node:sqlite` is a release candidate. */
 const minimumNodeVersion = '24.15.0';
@@ -71,6 +71,29 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
     } catch (error) {
       connection.close();
       throw toFailure(filePath, error);
+    }
+  }
+
+  /**
+   * Finds out whether a file is open anywhere, and if not, puts everything of it into the one file: only the last connection
+   * can take SQLite out of WAL mode (https://www.sqlite.org/pragma.html#pragma_journal_mode, retrieved 2026-12-29).
+   *
+   * @param filePath - the database file, which must be there.
+   * @returns `free` when nobody has it open; `inUse` when somebody does, and nothing was changed; `damaged` when it is no
+   *   database that can be read, so nobody can tell.
+   * @throws {DatabaseUnusableException} when the file cannot be written.
+   */
+  static async closeForAll(filePath: string): Promise<'free' | 'inUse' | 'damaged'> {
+    const connection = connect(await import('node:sqlite'), filePath);
+    try {
+      const { journal_mode: mode } = connection.prepare('PRAGMA journal_mode = DELETE').get() ?? {};
+      return mode === 'delete' ? 'free' : 'inUse';
+    } catch (error) {
+      const outcome = readUseOfFile(error);
+      if (outcome === null) throw toFailure(filePath, error);
+      return outcome;
+    } finally {
+      connection.close();
     }
   }
 

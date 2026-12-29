@@ -267,6 +267,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
       ...shared,
       ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
       publicUrl: 'https://status.example.com',
+      restoreCatchUp: { prepare: () => Promise.resolve(true) },
       backups: { files: new InMemoryPublishTarget(), useCopy: (use) => database.useCopy(use) },
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
       alerts: serverModule.createTeamAlertService({ ...shared, config: {}, mailer: null }),

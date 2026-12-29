@@ -2,6 +2,7 @@ import {
   type IPublishTarget,
   type IStatusStore,
   NothingToTakeInService,
+  RestoredGateService,
   SchemaStepService,
 } from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
@@ -80,14 +81,16 @@ export class StatusServeService {
     signal: AbortSignal,
   ): Promise<void> {
     const { config, offParts, adminPort, onListening, reportFailure } = request;
-    const { serverModule, runnersModule, httpRequester, generator } = this.parts;
+    const { serverModule, runnersModule, statusModule, httpRequester, generator, isSiteModel } =
+      this.parts;
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
       config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
     const alerts = serverModule.createTeamAlertService({
       ...{ store, config, httpRequester, mailer, reportFailure },
     });
-    const catchUpGate = new NothingToTakeInService();
+    const catchUpGate = new RestoredGateService(store.reader, new NothingToTakeInService());
+    const restoreCatchUp = statusModule.createRestoreCatchUp({ store, target, isSiteModel });
     const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
@@ -104,6 +107,7 @@ export class StatusServeService {
       hasBackups: config.backupTo !== undefined,
       reportFailure,
       catchUpGate,
+      restoreCatchUp,
     });
     const loop = serverModule.createTickLoop({
       store,
@@ -113,7 +117,7 @@ export class StatusServeService {
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      ...{ adminUrl, alerts, catchUpGate },
+      ...{ adminUrl, alerts, catchUpGate, restoreCatchUp },
       httpRequester,
       reportFailure,
     });

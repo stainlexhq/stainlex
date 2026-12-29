@@ -44,6 +44,7 @@ import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
+import { RestoreMarkService } from './services/restore-mark.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
 import { SetUpScreenService } from './services/set-up-screen.service.js';
@@ -105,7 +106,7 @@ function createComponentTools(
 
 /** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
-  { statusModule, random, secretSource }: IStatusServerModuleParts,
+  { statusModule, clock, random, secretSource }: IStatusServerModuleParts,
   { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
   tools: IIncidentScreenParts &
     Pick<ISetUpScreenParts, 'shell'> &
@@ -124,6 +125,8 @@ function createContentRoutes(
     ...createHomeRoutes({
       ...tools,
       ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups },
+      restoreMarks: new RestoreMarkService(store, clock, random),
+      restoreCatchUp: host.restoreCatchUp ?? null,
     }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
@@ -160,6 +163,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
   return {
     createSignInLinkService,
     createExportService: ({ reader }) => new ExportService(reader),
+    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();

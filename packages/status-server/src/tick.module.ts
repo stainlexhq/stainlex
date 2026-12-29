@@ -1,4 +1,4 @@
-import { ComponentSignalService } from '@stainlex/status';
+import { ComponentSignalService, type PublishPassService } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -40,8 +40,14 @@ export function createTickLoop(
   });
   const publishing = new PublishingPartService(
     store,
-    (pageId) =>
-      statusModule.createPublishPass({ store, target, settings: { pageId, publicUrl, generator } }),
+    {
+      catchUp: options.restoreCatchUp,
+      createPass: (pageId): PublishPassService =>
+        statusModule.createPublishPass({
+          ...{ store, target },
+          settings: { pageId, publicUrl, generator },
+        }),
+    },
     clock,
     random,
   );

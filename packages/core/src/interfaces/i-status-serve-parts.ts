@@ -1,5 +1,5 @@
-import type { IHttpRequester } from '@stainlex/monitor';
-import type { IPublishTarget, IStatusModule } from '@stainlex/status';
+import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
+import type { IPublishTarget, ISiteModel, IStatusModule } from '@stainlex/status';
 import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
 import type { IBackupOptions, IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
@@ -32,6 +32,8 @@ export interface IStatusServeParts {
    * @param directory - the folder that a relative one is in.
    */
   openBackupStore: (address: string, directory: string) => IBackupOptions['files'];
+  /** The compiled schema of the public model. */
+  isSiteModel: IDocumentValidator<ISiteModel>;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */

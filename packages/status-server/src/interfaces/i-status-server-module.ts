@@ -3,6 +3,7 @@ import type { IStatusStore } from '@stainlex/status';
 import type { BackupService } from '../services/backup.service.js';
 import type { ExportService } from '../services/export.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
+import type { RestoreMarkService } from '../services/restore-mark.service.js';
 import type { SignInLinkService } from '../services/sign-in-link.service.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
@@ -60,4 +61,12 @@ export interface IStatusServerModule {
    * @returns the service. It needs no running admin.
    */
   createBackupService(options: IBackupOptions): BackupService;
+
+  /**
+   * Builds what marks a database as restored, for the command on the host.
+   *
+   * @param store - the store of the open status database.
+   * @returns the service. It needs no running admin.
+   */
+  createRestoreMarkService(store: IStatusStore): RestoreMarkService;
 }

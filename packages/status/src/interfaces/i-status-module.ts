@@ -3,9 +3,11 @@ import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
 import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
+import type { RestoreCatchUpService } from '../services/restore-catch-up.service.js';
 import type { StorePublishService } from '../services/store-publish.service.js';
 import type { IEmergencyParts } from './i-emergency-parts.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
+import type { IRestoreCatchUpParts } from './i-restore-catch-up-parts.js';
 import type { IStatusClockServices } from './i-status-clock-services.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
 import type { IStatusPageServices } from './i-status-page-services.js';
@@ -66,6 +68,14 @@ export interface IStatusModule {
    * @returns the writer, for one command.
    */
   createEmergencyPublisher(emergency: IEmergencyParts): EmergencyPublishService;
+
+  /**
+   * Makes what catches a restored database up with the public page (F50, design part 3 §16.2).
+   *
+   * @param catchUp - the store of the open database, the public store and the compiled schema of its model.
+   * @returns the service. Ask it before each pass.
+   */
+  createRestoreCatchUp(catchUp: IRestoreCatchUpParts): RestoreCatchUpService;
 
   /**
    * Makes the services that draw the public page from its model (F50, design part 3 §11). They need no database, so the CLI

@@ -6,6 +6,7 @@ import type {
   IStatusConfig,
   IStatusStore,
   LogLine,
+  RestoreCatchUpService,
 } from '@stainlex/status';
 
 import type { IBackupOptions } from './i-backup-options.js';
@@ -25,6 +26,8 @@ export interface ITickLoopOptions
   feedStores: readonly IFeedStore[];
   /** What backups are made from, and the private store; `null` while `backupTo` is empty. */
   backups: IBackupOptions | null;
+  /** Catches a restored database up with the public page before it is published. */
+  restoreCatchUp: Pick<RestoreCatchUpService, 'prepare'>;
   /** Tells the team of a part that stops or is back. */
   alerts: TeamAlertService;
   /** Sends the heartbeat. */

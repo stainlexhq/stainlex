@@ -9,6 +9,7 @@ import {
 } from '@stainlex/status/test-support/full-database';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 
+import { emergencyValidators } from '../../../status/src/test-support/emergency-page.spec-support.js';
 import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
@@ -141,6 +142,10 @@ export class TickWorld {
           ? null
           : { files: backupFiles, useCopy: (use): Promise<void> => server.database.useCopy(use) },
       publicUrl,
+      restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
+        ...{ store: server.store, target },
+        isSiteModel: emergencyValidators.siteModel,
+      }),
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),
       catchUpGate: { isCaughtUp: () => Promise.resolve(this.isCaughtUp) },

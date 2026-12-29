@@ -119,6 +119,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       createPageServices: failUncalled,
       createPublishPass: failUncalled,
       createStorePublish: failUncalled,
+      createRestoreCatchUp: failUncalled,
       createPagePreview: failUncalled,
       createEmergencyPublisher: failUncalled,
     },
@@ -129,6 +130,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     loadServerModule: failUncalled,
     serve: failUncalled,
     backUp: failUncalled,
+    restore: failUncalled,
     init: failUncalled,
   },
 };

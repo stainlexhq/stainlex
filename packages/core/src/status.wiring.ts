@@ -11,6 +11,7 @@ import type { IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
+import type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
 import { createStatusConfigReader } from './status-config.wiring.js';
 
@@ -69,6 +70,11 @@ export function createStatusMethods(
         return createStatusBackupService(options, httpRequester, statusModule, serverModule).backUp(
           request,
         );
+      },
+      restore: async (request): Promise<IStatusRestoreOutcome> => {
+        const { createStatusRestoreService } = await import('./status-restore.wiring.js');
+        const serverModule = await loadServerModule();
+        return createStatusRestoreService(options, statusModule, serverModule).restore(request);
       },
       init: async (request): Promise<IStatusInitOutcome> => {
         const { createStatusInitService } = await import('./status-init.wiring.js');
