@@ -6,4 +6,6 @@ export interface IPublishSettings {
   publicUrl: string;
   /** The version of stainlex, for `publish.json`. */
   generator: string;
+  /** Whether to leave out the team's own CSS, header and footer, for the day when a style hides the news (D263). */
+  isPlain?: boolean;
 }

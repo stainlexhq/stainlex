@@ -100,12 +100,11 @@ export class TickWorld {
     access.clock.advance(fullDatabaseTimes.updateAt + 180_000 - access.clock.now().getTime());
     const { database } = access.server;
     await fillFullDatabase(database);
-    // The full database has a row in every table, also in those that say what servers did before.
+    // The full database has a row in every table, also in those that say what servers did before. Of a draft from the
+    // monitor the team would hear at once.
+    const leftOvers = ['publication', 'lease', 'stoppedPart', "incident WHERE origin = 'monitor'"];
     await database.writeBatch(
-      ['publication', 'lease', 'stoppedPart'].map((table) => ({
-        sql: `DELETE FROM ${table}`,
-        values: [],
-      })),
+      leftOvers.map((rows) => ({ sql: `DELETE FROM ${rows}`, values: [] })),
     );
     return new TickWorld(access);
   }

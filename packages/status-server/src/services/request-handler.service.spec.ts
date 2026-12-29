@@ -267,7 +267,9 @@ describe('RequestHandlerService (F50, task 1745)', () => {
     expect(response.status).toBe(500);
     expect(await response.text()).not.toMatch(/secret|TypeError/);
     expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
-      'POST /sign-in/<method> failed: TypeError',
+      expect.stringMatching(
+        /^POST \/sign-in\/<method> failed: TypeError at .*request-handler\.service\.spec\.ts:\d+\)?$/,
+      ),
     );
   });
 

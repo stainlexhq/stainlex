@@ -267,6 +267,7 @@ describe("a component's own screen (F50, task 1750)", () => {
     const errors = {
       'last week': '"last week" is not a date we can read. Write it like 10 Jan 2027.',
       '10/01/2025': 'This date can be read in two ways. Write it like 10 Jan 2027.',
+      '3 March 0999': 'Write a year from 2000 to 2100.',
       '3 March': '3 Mar 2026 is still to come. Write a day that has passed, with its year.',
       '2 Jan 2026': 'There is downtime on record before this day.',
     };

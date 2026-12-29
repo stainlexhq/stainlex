@@ -10,6 +10,7 @@ import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { LocalTimeService } from './local-time.service.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 
 const downtimeStatusesSql = downtimeStatuses.map((status) => `'${status}'`).join(', ');
 
@@ -37,7 +38,8 @@ export class ComponentStartDateService {
    * @param context - the write's reader and time.
    * @param change - the page, whose time zone counts, the component, and its new first day.
    * @returns the statements; none when there is no new day, or the record already reaches back to it.
-   * @throws {ChangeRefusedException} when it is not a day, or there is downtime before it.
+   * @throws {ChangeRefusedException} when it is not a day, not in the years 2000 to 2100, or there is downtime before
+   *   it.
    */
   async planStartDate(
     { reader, atMs }: IContentWriteContext,
@@ -69,7 +71,9 @@ export class ComponentStartDateService {
     });
     const { moment } = this.localTimes.readTime(`${startDate}T00:00`, page?.timeZone ?? '');
     if (moment === null) throw new ChangeRefusedException(ChangeRefusal.startDateUnreadable);
-    return Date.parse(moment);
+    const startMs = Date.parse(moment);
+    assertMomentsInRange({ startDate: startMs });
+    return startMs;
   }
 }
 

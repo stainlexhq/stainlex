@@ -94,6 +94,8 @@ export type { IClaimedStatus } from './interfaces/i-claimed-status.js';
 export { IncidentState } from './enums/incident-state.enum.js';
 export { IncidentImpact } from './enums/incident-impact.enum.js';
 export { IncidentOrigin } from './enums/incident-origin.enum.js';
+export { MomentField } from './enums/moment-field.enum.js';
+export { MomentOutOfRangeException } from './exceptions/moment-out-of-range.exception.js';
 export { MoveRefusedException } from './exceptions/move-refused.exception.js';
 export { ComponentStatus } from './enums/component-status.enum.js';
 export { componentStatusesFromWorst } from './constants/component-statuses.constant.js';

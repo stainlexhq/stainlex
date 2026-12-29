@@ -194,6 +194,27 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect((await api.send('/v1/pages/page/components.json', { headers })).status).toBe(200);
   });
 
+  it('reads a form with many names fast, and refuses one with more than a thousand', async () => {
+    const sendNames = (count: number): Promise<ITestAnswer> => {
+      const one = '&component[tags][]=x';
+      return api.send('/v1/pages/page/components', {
+        method: 'POST',
+        body: `component[name]=Search${one.repeat(count)}`,
+        headers: {
+          ...{ Authorization: `OAuth ${api.key}` },
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      });
+    };
+
+    expect((await sendNames(999)).status).toBe(201);
+    for (const count of [1000, 12_000]) {
+      const answer = await sendNames(count);
+      expect(answer.status).toBe(400);
+      expect(answer.body).toEqual({ message: expect.stringMatching(/1,000 names/) as string });
+    }
+  });
+
   it('takes the form that curl sends for the same as JSON', async () => {
     const send = (method: string, path: string, body: string): Promise<ITestAnswer> =>
       api.send(`/v1/pages/page${path}`, {

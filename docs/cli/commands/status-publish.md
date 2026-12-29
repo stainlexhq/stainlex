@@ -26,6 +26,10 @@ stainlex status publish [flags]
 
   list what would change in the store, and write nothing
 
+- `--plain`
+
+  leave out your own CSS, header and footer, when they hide the news
+
 - `--state <file>`
 
   the database of the status page (default: `/state/status.sqlite`)
@@ -55,6 +59,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It needs `publicUrl` and `publishTo` in `status.yml`, with `--to` only `publicUrl`. With `--without-admin --to` one of the two is enough. Other faults in the file do not stop it. `--config` names the file. A folder in `publishTo` is relative to the file, one in `--to` to where you run the command.
 - It never publishes beside `status serve`, which publishes every change by itself. When the server is publishing at that moment, the command writes nothing, says who holds the lease, and exits with 1. Try again in a minute.
 - `--dry-run` lists each file it would write or delete, and writes nothing, neither to the store nor to the database.
+- `--plain` publishes the page with our look, without your own CSS, header and footer. Use it when a style hides the news. It deletes nothing: while the server runs, its next publish within a minute brings them back, so clear the fields under Look and settings in the admin too. When you cannot sign in, stop the server first.
 - `--to` opens the new store with the `STAINLEX_STATUS_S3_*` variables. Set them to the new store's key for this one command. It tests first that the store keeps the conditions of a write.
 - `--to` draws all pages the database knows. It copies the rest from `publicUrl`, which needs no key: your logo and icon, and old pages of incidents that the database does not know. It never copies the page of an incident that was deleted.
 - When a file cannot be copied, the page is published all the same, and `Status/OldPagesMissing` says how many are missing. Run the command again when `publicUrl` answers.

@@ -85,9 +85,8 @@ export class ApiDraftService {
   }
 
   /** @returns whether this very call has published it: then it is answered as the first time. */
-  private async isRepeat(pageId: string, id: string, changeId: string): Promise<boolean> {
+  private isRepeat(pageId: string, id: string, changeId: string): Promise<boolean> {
     const target = { kind: ChangeTargetKind.incident, id };
-    const changes = await this.tools.content.changeLog.readChangesSince({ pageId, target }, 0);
-    return changes.some((change) => change.id === changeId);
+    return this.tools.content.changeLog.hasChange({ id: changeId, pageId, target });
   }
 }

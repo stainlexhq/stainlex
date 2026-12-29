@@ -43,7 +43,7 @@ export class StatusPublishService {
    * @throws {StatusPageMissingException} before the set-up.
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
-    const { directory, isDryRun, isOtherStore, publicUrl, storeAddress } = request;
+    const { directory, isDryRun, isOtherStore, isPlain, publicUrl, storeAddress } = request;
     const { generator, httpRequester, pageStoreService } = this.parts;
     const notes: IDiagnostic[] = [];
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
@@ -55,7 +55,7 @@ export class StatusPublishService {
       }
       return this.parts.statusModule
         .createStorePublish()
-        .publish({ store, target, settings: { publicUrl, generator }, source, isDryRun });
+        .publish({ store, target, settings: { publicUrl, generator, isPlain }, source, isDryRun });
     };
     const outcome = await this.withStore(request.databasePath, (store) =>
       isDryRun ? run(store) : this.runUnderLease(store, () => run(store)),

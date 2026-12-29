@@ -13,7 +13,7 @@ const openStates = [investigating, identified, monitoring];
 export const publicIncidentStates: readonly IncidentState[] = [...openStates, resolved];
 
 /** How long after the checks passed a new failure still belongs to the same draft or automatic incident. */
-const comingBackMs = 30 * 60_000;
+export const comingBackMs = 30 * 60_000;
 
 /**
  * Every move an incident may make (F50, appendix 2 §I). Whatever is not here is refused, and no other place names a move.

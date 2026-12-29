@@ -82,7 +82,7 @@ export class AbandonedPage {
     }
     await page.core.status.publish({
       ...{ databasePath, publicUrl, storeAddress: './page', directory: page.folder },
-      ...{ isOtherStore: false, isDryRun: false },
+      ...{ isOtherStore: false, isDryRun: false, isPlain: false },
     });
     await rm(databasePath);
     return page;
