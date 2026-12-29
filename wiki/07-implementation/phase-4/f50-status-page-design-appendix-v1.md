@@ -175,6 +175,10 @@ CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, c
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
 Statuspage's: an incident's name has 255 characters, an update 25,000.
 
+`change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
+page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
+finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
 ## B. `status.yml`
 
 Only what belongs to the host. A JSON schema validates it (`stainlex status schema`). Unknown keys are errors (P1). A

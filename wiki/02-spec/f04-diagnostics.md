@@ -313,6 +313,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Status/NodeTooOld` | Error | Node is older than 24.15 | [F50](f50-status-page.md) |
 | `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk | [F50](f50-status-page.md) |
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to | [F50](f50-status-page.md) |
+| `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept | [F50](f50-status-page.md) |
+| `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved | [F50](f50-status-page.md) |
 | `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write | [F50](f50-status-page.md) |
 | `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store | [F50](f50-status-page.md) |
 | `Status/PublishFailed` | Error | A file could not be written; the last good page stays | [F50](f50-status-page.md) |

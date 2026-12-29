@@ -1,4 +1,5 @@
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusReader } from './status-reader.port.js';
 
 /**
  * The one store of the status page's truth (F50, design part 1 §3 and §4.1): an SQLite database with the schema of
@@ -7,16 +8,11 @@ import type { IStatusStatement } from '../interfaces/i-status-statement.js';
  * @remarks
  * There is no `BEGIN`, because D1 has none: every write is one batch. The admin binds `node:sqlite`, Workers D1. The same
  * contract tests run on both.
+ *
+ * Only the services that keep the rule of design part 1 §4.2 hold one, and ESLint refuses this file to every other: they
+ * get an `IStatusStore`.
  */
-export interface IStatusDatabase {
-  /**
-   * Reads every row a statement matches.
-   *
-   * @param statement - the query and its values.
-   * @returns the rows, in the statement's order; `TRow` names the columns the query selects.
-   */
-  readAll<TRow>(statement: IStatusStatement): Promise<TRow[]>;
-
+export interface IStatusDatabase extends IStatusReader {
   /**
    * Runs several statements in order in one transaction: all of them take effect, or none does.
    *
