@@ -228,6 +228,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
           '--history',
           '--dashboard',
           '--no-excerpts',
+          '--concurrency',
           '--runner-interval',
           '--no-notify',
           '--report-file',
@@ -247,6 +248,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
           '--history',
           '--dashboard',
           '--no-excerpts',
+          '--concurrency',
         ),
       },
       {
@@ -263,6 +265,7 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
           '--history',
           '--dashboard',
           '--no-excerpts',
+          '--concurrency',
         ),
       },
       {

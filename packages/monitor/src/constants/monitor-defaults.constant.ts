@@ -13,8 +13,11 @@ export const checkTimeLimitMs = 600_000;
 /** The wait between two attempts of a check (design §5 step 5). */
 export const retryDelayMs = 1_000;
 
-/** The most checks a run executes at once (design §5 step 5). */
-export const maxConcurrentChecks = 4;
+/**
+ * The most checks one run executes at once when `--concurrency` is not given (design §5 step 5, F50 task 1701). It is
+ * per run, so a daemon or a serve call opens up to this many sockets at a time: a small runner lowers it.
+ */
+export const defaultMonitorConcurrency = 16;
 
 /** The description of a `matchesSchema` assertion result: what the schema assertion records and the Slack card counts (appendix A.6). */
 export const matchesSchemaDescription = 'matchesSchema';

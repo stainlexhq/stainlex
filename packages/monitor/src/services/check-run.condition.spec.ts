@@ -73,6 +73,7 @@ async function runChecks(
     history: null,
     dashboard: null,
     includesDashboardExcerpts: true,
+    concurrency: 4,
     reportDirectory: null,
     environment: {},
     environmentName: null,

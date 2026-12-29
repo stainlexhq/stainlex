@@ -185,6 +185,7 @@ const request: IMonitorRunOnceRequest = {
   history: null,
   dashboard: null,
   includesDashboardExcerpts: true,
+  concurrency: 4,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

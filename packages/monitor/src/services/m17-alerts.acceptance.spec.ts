@@ -154,6 +154,7 @@ async function runOnce(
     isDueOnly: false,
     environmentName: null,
     label: null,
+    concurrency: 4,
     runnerIntervalMs: null,
     runnerLabel: null,
     isNotifying: true,

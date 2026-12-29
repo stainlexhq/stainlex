@@ -1,6 +1,8 @@
-import type { Command } from 'commander';
+import { defaultMonitorConcurrency } from '@stainlex/monitor';
+import { type Command, Option } from 'commander';
 
 import {
+  monitorConcurrencyHelp,
   monitorDefaultCheckDirectory,
   monitorDashboardHelp,
   monitorNoExcerptsHelp,
@@ -12,6 +14,7 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorDaemonCommandOptions } from '../interfaces/i-monitor-daemon-command-options.js';
+import { parseMonitorConcurrency } from './monitor-concurrency.function.js';
 import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 
 /**
@@ -28,7 +31,7 @@ export class MonitorDaemonCommandService {
   constructor(private readonly monitorRunReporterService: MonitorRunReporterService) {}
 
   /**
-   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label`, `--location`, `--history` and `--dashboard`: runs every check when it is due, until the
+   * Adds `daemon` with `--dir`, `--state`, `--environment`, `--label`, `--location`, `--history`, `--dashboard` and `--concurrency`: runs every check when it is due, until the
    * first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -54,6 +57,11 @@ export class MonitorDaemonCommandService {
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
       .option('--no-excerpts', monitorNoExcerptsHelp)
+      .addOption(
+        new Option('--concurrency <n>', monitorConcurrencyHelp)
+          .default(defaultMonitorConcurrency)
+          .argParser(parseMonitorConcurrency),
+      )
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const history = inputs.resolveHistory(options.history);
@@ -67,6 +75,7 @@ export class MonitorDaemonCommandService {
             dashboard: inputs.resolveDashboard(options.dashboard, history),
             includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
+            concurrency: options.concurrency,
             runnerIntervalMs: null,
             runnerLabel: null,
             isNotifying: true,

@@ -16,6 +16,8 @@ export interface IMonitorDaemonCommandOptions {
   dashboard?: string;
   /** `--no-excerpts` sets this to `false`: the rebuilt dashboard leaves response excerpts out; `true` when not given. */
   excerpts: boolean;
+  /** `--concurrency <n>`: the most checks one run executes at once, a whole number from 1; `defaultMonitorConcurrency` when not given. */
+  concurrency: number;
   /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
   label?: string;
 }

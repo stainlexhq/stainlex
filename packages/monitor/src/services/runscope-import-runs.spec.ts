@@ -190,6 +190,7 @@ async function runImported(
       isDueOnly: false,
       environmentName: null,
       label: null,
+      concurrency: 4,
       runnerIntervalMs: null,
       runnerLabel: null,
       isNotifying: false,

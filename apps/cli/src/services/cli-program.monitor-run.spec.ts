@@ -370,6 +370,7 @@ describe('stainlex monitor run (F48, task 941)', () => {
           overlapSkippedByName: new Map(),
           environmentName: null,
           label: null,
+          concurrency: 4,
           runnerIntervalMs: null,
           runnerLabel: null,
           isNotifying: false,

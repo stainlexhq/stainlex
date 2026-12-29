@@ -34,6 +34,13 @@ export const monitorDashboardHelp =
 export const monitorNoExcerptsHelp =
   'leave response excerpts out of the dashboard that --dashboard rebuilds';
 
+/**
+ * The help of `--concurrency` on `monitor run`, `daemon` and `serve` (F50 task 1701): the limit is per run, so a daemon
+ * or a serve call opens that many sockets at once.
+ */
+export const monitorConcurrencyHelp =
+  'the most checks one run executes at once, a whole number from 1; each check holds a socket, so lower it on a small runner';
+
 /** The help of `--history` on `monitor run`, `daemon` and `serve` (F48 M17, appendix §C.1). */
 export const monitorHistoryHelp =
   'where the run history is kept: a directory, s3://bucket[/prefix] or gs://bucket[/prefix] (default: STAINLEX_MONITOR_HISTORY, else none)';
