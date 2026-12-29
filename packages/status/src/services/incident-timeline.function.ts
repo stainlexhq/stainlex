@@ -20,6 +20,8 @@ interface IReplay {
   steps: readonly IClaimedSince[];
   /** The last word on each component. */
   statuses: Statuses;
+  /** The last word on each while one of them did not work; the last word of all if none ever failed. */
+  troubled: Statuses;
 }
 
 const nothingClaimed: Statuses = new Map();
@@ -43,7 +45,7 @@ export function resolveIncidentTimeline(
   const publicUpdates = updates.filter(({ isPublic }) => isPublic);
   // Until it is public it claims nothing, but it already says which components it is about.
   const deciding = publicUpdates.length > 0 ? publicUpdates : updates;
-  const { steps, statuses } = replayUpdates(startedAt, deciding);
+  const { steps, statuses, troubled } = replayUpdates(startedAt, deciding);
   const corrected = new Map(
     publicUpdates.map((update, place) => {
       const [before, after] = [steps[place], steps[place + 1]];
@@ -55,6 +57,7 @@ export function resolveIncidentTimeline(
     components: [...statuses].map(([id, status]) => ({ id, status })),
     updates: updates.map((update) => corrected.get(update.id) ?? update),
     claims: [...statuses.keys()].flatMap((componentId) => toClaims(componentId, steps)),
+    troubledStatuses: [...troubled.values()],
   };
 }
 
@@ -66,15 +69,27 @@ function replayUpdates(startedAt: number, updates: readonly IIncidentUpdate[]): 
   const pastStatuses = isPast ? first.components : [];
   const statuses = new Map(pastStatuses.map(({ id, oldStatus }) => [id, oldStatus]));
   const steps: IClaimedSince[] = [{ sinceMs: startedAt, statuses: new Map(statuses) }];
+  let troubled: Statuses = new Map(statuses);
   for (const update of updates) {
     const isFromStart = update === first && !isPast;
     if (update.state !== IncidentState.resolved) applySaid(statuses, update);
+    troubled = resolveTroubled(troubled, statuses);
     steps.push({
       sinceMs: isFromStart ? startedAt : update.displayAt,
       statuses: isClaiming(update) ? new Map(statuses) : nothingClaimed,
     });
   }
-  return { steps, statuses };
+  return { steps, statuses, troubled };
+}
+
+/** @returns what was said last while a component did not work; what is said now, as long as none ever failed. */
+function resolveTroubled(before: Statuses, now: Statuses): Statuses {
+  return isTroubled(now) || !isTroubled(before) ? new Map(now) : before;
+}
+
+/** @returns whether a component is said not to work as it should. */
+function isTroubled(statuses: Statuses): boolean {
+  return [...statuses.values()].some((status) => status !== ComponentStatus.operational);
 }
 
 /** Puts what an update says over what was said before. */

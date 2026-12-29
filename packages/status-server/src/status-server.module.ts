@@ -2,9 +2,11 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
 import { createComponentRoutes } from './component-screens.module.js';
+import { createEmailLinks } from './email-link.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
-import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
+import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -18,22 +20,18 @@ import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
-import { MemberMatchService } from './services/member-match.service.js';
 import { MemberService } from './services/member.service.js';
-import { ProviderSignInService } from './services/provider-sign-in.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
-import { SignInAttemptService } from './services/sign-in-attempt.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
-import { SignInScreenService } from './services/sign-in-screen.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
-import { createSignInProviders } from './sign-in-providers.module.js';
+import { createSignInScreen } from './sign-in-screen.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
 function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions): ITeamAlerter[] {
@@ -80,49 +78,32 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new MemberService(reader, random);
   const createSignInLinkService = (store: IStatusStore): SignInLinkService =>
     new SignInLinkService(store, createMembers(store), parts);
-  const createSignInScreen = (
-    {
-      store,
-      adminUrl,
-      reportFailure,
-      signIn = {},
-      fetchFromProvider = fetch,
-    }: IAdminHandlerOptions,
-    sessions: SessionService,
-    shell: AdminShellService,
-  ): SignInScreenService =>
-    new SignInScreenService({
-      providers: createSignInProviders(signIn, fetchFromProvider, reportFailure),
-      signIns: new ProviderSignInService(
-        new SignInAttemptService(store, secretSource, clock, adminUrl),
-        new MemberMatchService(store, createMembers(store), clock, random),
-        sessions,
-      ),
-      reader: store.reader,
-      shell,
-      reportFailure,
-    });
   return {
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const shell = new AdminShellService(assets, new AdminFormService());
       const { store, adminUrl } = options;
-      const members = createMembers(store);
       const sessions = new SessionService(store, secretSource, clock);
+      const members = createMembers(store);
       const guard = new AccessGuardService(
         sessions,
         new RequestForgeryGuardService(adminUrl),
         new RateLimitService(store, clock),
         members,
       );
-      const signInRoutes = new SignInRoutesService(createSignInLinkService(store), sessions, shell);
-      const signInScreen = createSignInScreen(options, sessions, shell);
+      const signInParts: ISignInRoutesParts = {
+        links: createSignInLinkService(store),
+        emailLinks: createEmailLinks(options, sessions, members, parts),
+        sessions,
+        shell,
+        reader: store.reader,
+      };
       const tools = createComponentTools(parts, options, shell);
       const table = new RouteTableService([
         ...assets.buildRoutes(),
-        ...signInRoutes.buildRoutes(),
-        ...signInScreen.buildRoutes(),
+        ...new SignInRoutesService(signInParts).buildRoutes(),
+        ...createSignInScreen(options, signInParts, members, parts).buildRoutes(),
         ...createComponentRoutes(tools),
         ...createIncidentRoutes({ ...tools, members }),
       ]);

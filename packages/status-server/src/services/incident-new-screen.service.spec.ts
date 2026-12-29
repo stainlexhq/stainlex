@@ -26,12 +26,12 @@ async function send(values: Readonly<Record<string, string>>): Promise<Response>
 describe('the screen that reports a problem (F50, task 1751)', () => {
   it('shows the exact public text before it is published', async () => {
     const api = await screens.findPart('Payments API');
-    const message = 'One <b>line</b>.\r\n\r\nAnother & more.';
+    const message = 'One <b>line</b>.\r\n\r\n**Another** & more.';
     const values = { ...report, message, [api]: 'major_outage' };
 
     const previewed = await (await send({ ...values, isPreview: 'yes' })).text();
     const preview = previewed.slice(previewed.indexOf('data-preview>'));
-    const [text = ''] = /<p>One .*?more\.<\/p>/.exec(preview) ?? [];
+    const [text = ''] = /<p>One [^]*?more\.<\/p>/.exec(preview) ?? [];
     const words = ['Investigating', 'Card payments fail', 'Payments API Major outage'];
     words.forEach((word) => expect(readWords(preview)).toContain(word));
     expect(await screens.content.incidents.list('page', publicOnes)).toEqual([]);
@@ -42,7 +42,9 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
       screens.access.server.store.reader,
       screens.access.parts,
     );
-    expect(text).toBe('<p>One &lt;b&gt;line&lt;/b&gt;.</p><p>Another &amp; more.</p>');
+    expect(text).toBe(
+      '<p>One &lt;b&gt;line&lt;/b&gt;.</p>\n<p><strong>Another</strong> &amp; more.</p>',
+    );
     expect(publicPage).toContain(text);
     words.forEach((word) => expect(readWords(publicPage)).toContain(word));
   });

@@ -50,8 +50,9 @@ export const noOwnerWords: IRefusalWords = {
 /** Said for a sign-in link that is used, too old or was never made. Which one it is, the page does not say. */
 export const deadSignInLinkWords: IRefusalWords = {
   title: 'This link does not work any more',
-  text: 'A link works once, for 15 minutes. Someone who can open a terminal on the server can make you a new one:',
+  text: 'A link works once, for 15 minutes, and one from a mail only in the browser that asked for it. Someone who can open a terminal on the server can make you a new one:',
   command: signInLinkCommand,
+  isSignInNext: true,
 };
 
 /** The HTTP statuses the admin refuses with. */
