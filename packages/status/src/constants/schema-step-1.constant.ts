@@ -63,6 +63,7 @@ export const schemaStep1: ISchemaStep = {
 )`,
     `CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL`,
     `CREATE INDEX claimByTime ON componentClaim (componentId, startedAt)`,
+    `CREATE INDEX claimByMaker ON componentClaim (claimedBy)`,
     `CREATE TABLE componentDay (              -- an imported whole day; it wins over the spans of that day
   componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
   partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (componentId, day)
