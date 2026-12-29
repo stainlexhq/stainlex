@@ -44,11 +44,11 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const shell = new AdminShellService(assets, new AdminFormService());
-      const { database, adminUrl } = options;
+      const { store, adminUrl } = options;
       const guard = new AccessGuardService(
-        new SessionService(database, secretSource, clock),
+        new SessionService(store, secretSource, clock),
         new RequestForgeryGuardService(adminUrl),
-        new RateLimitService(database, clock),
+        new RateLimitService(store, clock),
       );
       const table = new RouteTableService([...assets.buildRoutes()]);
       return new RequestHandlerService(table, guard, shell, options);

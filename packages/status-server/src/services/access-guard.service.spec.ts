@@ -72,18 +72,36 @@ describe('AccessGuardService (F50, task 1746)', () => {
   });
 
   it('touches neither the page nor the change log', async () => {
+    const { database } = access.server;
+    const readPages = (): Promise<object[]> =>
+      database.readAll({ sql: 'SELECT * FROM page', values: [] });
+    await database.writeBatch([
+      {
+        sql: `INSERT INTO page (id, revision, name, timeZone, settingsJson, suppressionKey)
+          VALUES ('page', 7, 'Larkmoor', 'UTC', '{}', 'key')`,
+        values: [],
+      },
+    ]);
+    const pages = await readPages();
     const cookie = await access.signIn('owner');
     const { formToken } = await access.readMember(cookie);
-    await access.server.send({ method: 'POST', path: '/sign-out', cookie, form: { formToken } });
-    const { database } = access.server;
+    const form = { formToken, memberId: 'editor' };
+    await access.server.send({ method: 'POST', path: '/people', cookie, form });
+    await access.server.send({ method: 'POST', path: '/sign-out', cookie, form });
 
+    expect(pages).toMatchObject([{ id: 'page', revision: 7 }]);
+    expect(await readPages()).toEqual(pages);
     expect(await database.readAll({ sql: 'SELECT * FROM change', values: [] })).toEqual([]);
-    expect(await database.readAll({ sql: 'SELECT * FROM page', values: [] })).toEqual([]);
   });
 
   it('guards the admin that the module builds', async () => {
     const handler = await access.buildAdminHandler();
     const { stylePath } = await AdminAssetService.create();
+    const elsewhere = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'image' };
+    const hidden = new Request(`${adminOrigin}${stylePath}`, { headers: elsewhere });
+    expect((await handler.handle(hidden, '192.0.2.7')).status).toBe(403);
+    await expect(access.buildAdminHandler('no address')).rejects.toThrow('Invalid URL');
+
     const statuses: number[] = [];
     for (let sent = 0; sent < 301; sent += 1) {
       const request = new Request(`${adminOrigin}${stylePath}`);

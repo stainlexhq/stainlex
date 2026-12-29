@@ -1,4 +1,4 @@
-import type { IStatusDatabase } from '@stainlex/status';
+import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { accountSignInRate, requestRates } from '../constants/request-rates.constant.js';
@@ -34,11 +34,11 @@ const countStatement = `INSERT INTO rateCount (bucket, windowStart, count) VALUE
  */
 export class RateLimitService {
   /**
-   * @param database - where the counts are.
+   * @param store - where the counts are.
    * @param clock - the only source of now.
    */
   constructor(
-    private readonly database: IStatusDatabase,
+    private readonly store: IStatusStore,
     private readonly clock: IClock,
   ) {}
 
@@ -88,7 +88,7 @@ export class RateLimitService {
   ): Promise<void> {
     const bucket = await hashText(JSON.stringify(bucketParts));
     const nowMs = this.clock.now().getTime();
-    const [countedRequests] = await this.database.writeBatch([
+    const [countedRequests] = await this.store.outsideWrites.write([
       {
         sql: countStatement,
         values: [bucket, nowMs, nowMs - windowMs, nowMs + windowMs, maxRequests],
@@ -97,7 +97,7 @@ export class RateLimitService {
     if (countedRequests === 1) {
       return;
     }
-    const [row] = await this.database.readAll<IRateWindowRow>({
+    const [row] = await this.store.reader.readAll<IRateWindowRow>({
       sql: 'SELECT windowStart FROM rateCount WHERE bucket = ?1',
       values: [bucket],
     });
