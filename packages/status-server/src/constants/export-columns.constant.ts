@@ -81,18 +81,18 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
   incidentUpdate: {
     columns: [
       ...['incidentId', 'displayAt', 'id', 'state', 'body', 'createdAt', 'editedAt', 'isPublic'],
-      ...['isTold', 'componentsJson'],
+      ...['isTellingWanted', 'isTold', 'componentsJson'],
     ],
     leftOut: [],
   },
   signal: {
     columns: [
-      ...['componentId', 'state', 'failingSince', 'passingSince', 'dismissedSince', 'lastSeenAt'],
-      ...['incidentId', 'automaticDay', 'automaticCount'],
+      ...['componentId', 'state', 'failingSince', 'passingSince', 'dismissedSince', 'incidentId'],
+      ...['automaticDay', 'automaticCount'],
     ],
     leftOut: [],
   },
-  feedSource: { columns: ['location', 'writtenAt', 'readAt', 'isQuietTold'], leftOut: [] },
+  feedSource: { columns: ['store', 'location', 'writtenAt', 'readAt', 'feedJson'], leftOut: [] },
   emergencyEntry: {
     columns: ['id', 'state', 'reason', 'documentJson', 'seenAt', 'isTellingDecided'],
     leftOut: [],

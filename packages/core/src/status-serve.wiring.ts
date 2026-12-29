@@ -1,12 +1,17 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { IStatusModule } from '@stainlex/status';
-import { createStatusRunnersModule } from '@stainlex/status-runners';
+import {
+  createStatusRunnersModule,
+  RoutingPublishTarget,
+  StoreCredentialsService,
+} from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
+import { EnvService } from './services/env.service.js';
 import { StatusServeService } from './services/status-serve.service.js';
-import { createPageStoreService } from './status-store-clients.wiring.js';
+import { createPageStoreService, createStatusStoreClients } from './status-store-clients.wiring.js';
 
 /**
  * Binds `status serve` (F50, design part 1 §1).
@@ -23,11 +28,18 @@ export function createStatusServeService(
   statusModule: IStatusModule,
   serverModule: IStatusServerModule,
 ): StatusServeService {
+  const storeVariables = new EnvService().resolveStatusStoreVariables();
   return new StatusServeService({
     statusModule,
     serverModule,
     runnersModule: createStatusRunnersModule(),
     pageStoreService: createPageStoreService(options, httpRequester),
+    storeCredentialsService: new StoreCredentialsService({ read: () => storeVariables }),
+    openHistoryStore: (address, startDirectory) =>
+      new RoutingPublishTarget(address, {
+        ...createStatusStoreClients('monitorHistory', storeVariables, httpRequester, options.clock),
+        startDirectory,
+      }),
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,

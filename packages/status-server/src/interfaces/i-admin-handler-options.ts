@@ -21,6 +21,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   publicUrl: string | null;
   /** `signIn` of `status.yml`, the parts that are on; without it only the link of the host signs in. */
   signIn?: IStatusSignInConfig | undefined;
+  /** `monitorHistory` of `status.yml`, for what the screens say about the monitor; without it none is read. */
+  monitorHistory?: readonly string[] | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
   /** The parts of `status.yml` that a fault switches off, for Home to say so; none when left out. */

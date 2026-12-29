@@ -1,6 +1,6 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import type { IStatusModule } from '@stainlex/status';
-import type { IStatusRunnersModule } from '@stainlex/status-runners';
+import type { IPublishTarget, IStatusModule } from '@stainlex/status';
+import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -16,6 +16,15 @@ export interface IStatusServeParts {
   runnersModule: IStatusRunnersModule;
   /** Opens the public store, and refuses one that cannot be used. */
   pageStoreService: PageStoreService;
+  /** Finds a key of the monitor's history that cannot work. */
+  storeCredentialsService: Pick<StoreCredentialsService, 'checkCredentials'>;
+  /**
+   * Opens a store of the monitor's history, with the monitor's own variables. Nothing is ever written there.
+   *
+   * @param address - one of `monitorHistory` of `status.yml`.
+   * @param directory - the folder that a relative one is in.
+   */
+  openHistoryStore: (address: string, directory: string) => Pick<IPublishTarget, 'list' | 'read'>;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */

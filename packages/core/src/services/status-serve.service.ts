@@ -1,5 +1,6 @@
 import { type IPublishTarget, type IStatusStore, SchemaStepService } from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
+import type { IFeedStore } from '@stainlex/status-server';
 
 import type { IStatusServeParts } from '../interfaces/i-status-serve-parts.js';
 import type { IStatusServeRequest } from '../interfaces/i-status-serve-request.js';
@@ -29,6 +30,7 @@ export class StatusServeService {
     const { runnersModule, clock, statusModule, pageStoreService } = this.parts;
     const { config, configDirectory, databasePath, onDiagnostic } = request;
     const target = pageStoreService.open(config.publishTo, configDirectory, onDiagnostic);
+    this.checkHistoryCredentials(request);
     const database = await runnersModule.openStatusDatabase(databasePath, 'create');
     try {
       await new SchemaStepService(database, clock).applyPendingSteps();
@@ -40,15 +42,25 @@ export class StatusServeService {
     }
   }
 
+  /** Passes on what is wrong with a key of the monitor's history. The monitor is one part of many, so it stops nothing else. */
+  private checkHistoryCredentials({ config, onDiagnostic }: IStatusServeRequest): void {
+    for (const address of config.monitorHistory ?? []) {
+      const found = this.parts.storeCredentialsService.checkCredentials('monitorHistory', address);
+      if (found !== null) onDiagnostic(found);
+    }
+  }
+
   /** Answers requests and does the work of the tick until the signal comes. */
   private async run(
-    { config, offParts, adminPort, onListening, reportFailure }: IStatusServeRequest,
+    request: IStatusServeRequest,
     store: IStatusStore,
     target: IPublishTarget,
     signal: AbortSignal,
   ): Promise<void> {
+    const { config, offParts, adminPort, onListening, reportFailure } = request;
     const { serverModule, runnersModule, httpRequester, generator } = this.parts;
-    const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email } = config;
+    const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
+      config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
     const afterAnswer = new AfterAnswerService();
     const alerts = serverModule.createTeamAlertService({
@@ -65,6 +77,7 @@ export class StatusServeService {
       publicUrl,
       trustedProxies,
       signIn,
+      monitorHistory,
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
@@ -74,6 +87,7 @@ export class StatusServeService {
     const loop = serverModule.createTickLoop({
       store,
       target,
+      feedStores: this.openFeedStores(request),
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
@@ -89,6 +103,14 @@ export class StatusServeService {
     onListening(server.port);
     await this.waitForStop(signal);
     await Promise.all([server.close(), loop.stop()]);
+  }
+
+  /** @returns the stores of the monitor's history; none when `status.yml` names none. */
+  private openFeedStores({ config, configDirectory }: IStatusServeRequest): IFeedStore[] {
+    return (config.monitorHistory ?? []).map((address) => ({
+      address,
+      files: this.parts.openHistoryStore(address, configDirectory),
+    }));
   }
 
   /** @returns once the signal has come. */

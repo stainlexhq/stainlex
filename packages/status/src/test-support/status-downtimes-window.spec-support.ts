@@ -43,7 +43,7 @@ function defineOpeningTests(databases: IStatusStoreDatabases): void {
       ...{ impactOverride: null, origin: 'person', isAutomatic: false, isBackfilled: false },
       ...{ scheduledFor: hour(2), scheduledUntil: hour(3), startedAt: hour(2) },
       ...{ createdAt: startMs, updatedAt: startMs, publishedAt: startMs },
-      ...{ monitoringAt: null, resolvedAt: null },
+      ...{ monitoringAt: null, resolvedAt: null, metadataJson: null },
       components: [{ id: api, status: 'under_maintenance' }],
       steps: {
         start: { dueAt: hour(2), isOn: true, doneAt: null },
@@ -54,7 +54,13 @@ function defineOpeningTests(databases: IStatusStoreDatabases): void {
       updates: [
         {
           ...{ id: ids.updateId, state: 'scheduled', body: 'We are doing planned work.' },
-          ...{ displayAt: startMs, createdAt: startMs, editedAt: null, isPublic: true },
+          ...{
+            displayAt: startMs,
+            createdAt: startMs,
+            editedAt: null,
+            isPublic: true,
+            isTellingWanted: true,
+          },
           components: [],
         },
       ],

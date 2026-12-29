@@ -10,7 +10,7 @@ import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusInitService } from './services/status-init.service.js';
-import { createPageStoreClients } from './status-store-clients.wiring.js';
+import { createStatusStoreClients } from './status-store-clients.wiring.js';
 
 /**
  * Binds `status init` (F50, design part 1 §0.1) with the writer rooted at the start directory, as `monitor init` has it.
@@ -42,7 +42,7 @@ export function createStatusInitService(
     storeVariables: new EnvService().resolveStatusStoreVariables(),
     openStore: (address, variables) =>
       new RoutingPublishTarget(address, {
-        ...createPageStoreClients(variables, httpRequester, options.clock),
+        ...createStatusStoreClients('page', variables, httpRequester, options.clock),
         startDirectory,
       }),
   });

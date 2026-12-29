@@ -90,6 +90,7 @@ trustedProxies: 1
       ...this.renderStoreSet(storeKeyVariables.backup, {}),
       '',
       "# The store of the monitor's history: monitorHistory in status.yml. Give it a key that may only read.",
+      '# It is an S3 store, one like it, Cloud Storage or a folder. A history in Cloudflare D1 has no status feed to read.',
       ...this.renderStoreSet(storeKeyVariables.monitorHistory, {}),
       '',
     ].join('\n');

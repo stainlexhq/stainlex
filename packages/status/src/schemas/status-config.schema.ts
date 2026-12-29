@@ -110,7 +110,7 @@ export const statusConfigPartsSchema: SchemaObject = {
       minItems: 1,
       uniqueItems: true,
       items: storeAddressSchema,
-      description: `${storeAddressDescription}, or a list of them`,
+      description: `${storeAddressDescription}, or a list of them; a history in Cloudflare D1 has no status feed, so its monitor needs another --history`,
     },
     heartbeatUrl: secretSchema,
     trustedProxies: {

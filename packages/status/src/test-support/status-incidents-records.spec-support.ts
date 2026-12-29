@@ -41,11 +41,17 @@ function defineIdTests(databases: IStatusStoreDatabases): void {
       ...{ id: 'kctbh9vrtdwd', state: 'identified', name: 'Payments fail', impact: 'none' },
       ...{ impactOverride: null, origin: 'person', isAutomatic: false, isBackfilled: false },
       ...{ startedAt: startMs, createdAt: startMs, updatedAt: startMs, publishedAt: startMs },
-      ...{ monitoringAt: null, resolvedAt: null, components: [] },
+      ...{ monitoringAt: null, resolvedAt: null, metadataJson: null, components: [] },
       updates: [
         {
           ...{ id: 'abc123def456', state: 'identified', body: 'We are looking.' },
-          ...{ displayAt: startMs, createdAt: startMs, editedAt: null, isPublic: true },
+          ...{
+            displayAt: startMs,
+            createdAt: startMs,
+            editedAt: null,
+            isPublic: true,
+            isTellingWanted: true,
+          },
           components: [],
         },
       ],

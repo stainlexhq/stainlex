@@ -204,10 +204,12 @@ export class FakeGcsServer {
     const end = start + this.listPageSize;
     this.reply(response, 200, {
       items: names.slice(start, end).map((name) => {
-        const generation = this.objectOf(bucket, name)?.generation ?? 0;
+        const object = this.objectOf(bucket, name);
+        const generation = object?.generation ?? 0;
         return {
           name,
           generation: String(generation),
+          size: String(object?.bytes.length ?? 0),
           updated: new Date(firstWriteMs + generation * 1000).toISOString(),
           ...this.listedUpdatedOverride,
         };

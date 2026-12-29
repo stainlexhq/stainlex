@@ -124,6 +124,14 @@ export const pageWords = {
     wasCancelled: 'This maintenance was cancelled.',
   },
 
+  /** What an update of an incident says, by its state, when a script sends the state without a text. */
+  usualUpdates: {
+    investigating: 'We are looking into this.',
+    identified: 'We know what is wrong.',
+    monitoring: 'It is fixed, and we are watching it.',
+    resolved: 'This is resolved.',
+  },
+
   /** One event's own page. */
   event: {
     ended: 'Ended',

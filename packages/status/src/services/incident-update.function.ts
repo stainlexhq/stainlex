@@ -66,8 +66,12 @@ export function describeNextUpdate(
     isPublished && !isPublic ? incident.state : findStateBefore(incident, earlier, displayAt);
   const state = fields.state ?? from;
   const said = describeWhatIsSaid(incident, earlier.length === 0, { ...fields, state });
-  const { updateId: id } = fields;
-  return { update: { id, displayAt, createdAt: atMs, editedAt: null, isPublic, ...said }, from };
+  const { updateId: id, isTellingWanted = true } = fields;
+  const update = {
+    ...{ id, displayAt, createdAt: atMs, editedAt: null, isPublic, isTellingWanted },
+    ...said,
+  };
+  return { update, from };
 }
 
 /** @returns the state just before a moment; throws when the incident already had updates, and none before it. */
@@ -122,12 +126,13 @@ export function applyUpdateEdit(
   const present = updates.find(({ id }) => id === updateId);
   if (present === undefined) throw new ChangeRefusedException(ChangeRefusal.updateMissing);
   const { message: body = present.body, displayAt = present.displayAt } = edit;
+  const { isTellingWanted = present.isTellingWanted } = edit;
   const isMoved = displayAt !== present.displayAt;
   if (isMoved) assertKeepsPlace(updates, present, displayAt);
   const editedAt = isMoved || body !== present.body ? atMs : present.editedAt;
   return {
     updates: updates.map((update) =>
-      update === present ? { ...present, body, displayAt, editedAt } : update,
+      update === present ? { ...present, body, displayAt, editedAt, isTellingWanted } : update,
     ),
     replaced: listReplaced(present, edit),
   };
@@ -135,12 +140,13 @@ export function applyUpdateEdit(
 
 /** @returns the old values of what an edit sets. */
 function listReplaced(
-  { body, displayAt }: IIncidentUpdate,
+  { body, displayAt, isTellingWanted }: IIncidentUpdate,
   edit: Partial<IIncidentUpdateEdit>,
 ): Partial<IIncidentUpdateEdit> {
   return {
     message: edit.message === undefined ? undefined : body,
     displayAt: edit.displayAt === undefined ? undefined : displayAt,
+    isTellingWanted: edit.isTellingWanted === undefined ? undefined : isTellingWanted,
   };
 }
 

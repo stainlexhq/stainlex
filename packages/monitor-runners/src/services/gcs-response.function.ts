@@ -28,6 +28,13 @@ function resolveModifiedAt(resource: object): Date | null {
   return Number.isNaN(modifiedAt.getTime()) ? null : modifiedAt;
 }
 
+/** @returns the `size` of an object resource in bytes; `null` when it has none that is a number. */
+function resolveSize(resource: object): number | null {
+  return 'size' in resource && typeof resource.size === 'string' && /^\d+$/.test(resource.size)
+    ? Number(resource.size)
+    : null;
+}
+
 /**
  * Reads the generation from an object's metadata (objects.get).
  *
@@ -62,7 +69,7 @@ export function readWrittenGeneration(body: Uint8Array): string | null {
  * Reads one page of an object listing (objects.list).
  *
  * @param body - the response body.
- * @returns the page's object names, its objects with their generations and modification times, and the next page's token.
+ * @returns the page's object names, its objects with their generations, modification times and sizes, and the next page's token.
  * @throws when the body is not JSON; a fixed message that never carries the body.
  */
 export function readListingPage(body: Uint8Array): IGcsListingPage {
@@ -78,14 +85,17 @@ export function readListingPage(body: Uint8Array): IGcsListingPage {
             name: item.name,
             generation: resolveGeneration(item),
             modifiedAt: resolveModifiedAt(item),
+            sizeBytes: resolveSize(item),
           },
         ]
       : [],
   );
   return {
     names: named.map((item) => item.name),
-    objects: named.flatMap(({ name, generation, modifiedAt }) =>
-      generation === null || modifiedAt === null ? [] : [{ name, generation, modifiedAt }],
+    objects: named.flatMap(({ name, generation, modifiedAt, sizeBytes }) =>
+      generation === null || modifiedAt === null || sizeBytes === null
+        ? []
+        : [{ name, generation, modifiedAt, sizeBytes }],
     ),
     nextPageToken:
       'nextPageToken' in page && typeof page.nextPageToken === 'string' ? page.nextPageToken : null,

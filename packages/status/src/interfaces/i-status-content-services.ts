@@ -1,9 +1,11 @@
 import type { ChangeLogService } from '../services/change-log.service.js';
 import type { ComponentService } from '../services/component.service.js';
+import type { ComponentCheckService } from '../services/component-check.service.js';
 import type { ComponentGroupService } from '../services/component-group.service.js';
 import type { ComponentOrderService } from '../services/component-order.service.js';
 import type { DowntimeService } from '../services/downtime.service.js';
 import type { DowntimeOverlapService } from '../services/downtime-overlap.service.js';
+import type { EventReadService } from '../services/event-read.service.js';
 import type { IncidentService } from '../services/incident.service.js';
 import type { PageSettingsService } from '../services/page-settings.service.js';
 
@@ -13,12 +15,16 @@ export interface IStatusContentServices {
   readonly pageSettings: PageSettingsService;
   /** The components. */
   readonly components: ComponentService;
+  /** The checks that watch them. */
+  readonly componentChecks: ComponentCheckService;
   /** Their groups. */
   readonly componentGroups: ComponentGroupService;
   /** The order of both. */
   readonly componentOrder: ComponentOrderService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
+  /** Incidents and planned downtime together, to read. */
+  readonly events: EventReadService;
   /** What was done to each of them, and to everything else. */
   readonly changeLog: Pick<ChangeLogService, 'readChangesSince' | 'list'>;
   /** The planned downtime. */

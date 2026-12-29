@@ -103,6 +103,7 @@ export class StatusFeedWriteService {
       nextState,
       isStateUnreadable: run.isStateUnreadable,
       loadedCheckNames: run.loadedCheckNames,
+      schedulesByCheck: run.schedulesByCheck,
       minFailingLocations: run.isSettingsInvalid ? null : minFailingLocations,
       runnerIntervalMs: run.request.runnerIntervalMs,
       redactionSet,

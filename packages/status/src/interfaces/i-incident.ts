@@ -34,6 +34,8 @@ export interface IIncident {
   monitoringAt: number | null;
   /** When it was resolved, or a draft withdrawn; `null` while it is neither. */
   resolvedAt: number | null;
+  /** The team's own data about it, a JSON object; `null` for none. It must not reach a reader of the page. */
+  metadataJson: string | null;
   /** The components it is about. After it is resolved they are kept, and claim nothing. */
   components: readonly IClaimedStatus[];
   /** Its updates in the order of their times, those only the team sees included. */

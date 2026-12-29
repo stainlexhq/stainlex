@@ -22,7 +22,7 @@ import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
-import { mergeFields } from './change-texts.function.js';
+import { mergeFields, toChangeTexts } from './change-texts.function.js';
 import {
   assertDowntimeFields,
   assertSettledFieldsKept,
@@ -189,7 +189,10 @@ export class DowntimeService {
     downtimeId: string,
     fields: IDowntimeChange,
   ): Promise<IChangeRecord> {
-    const { message, displayAt, updateId = createStatusId(this.random), ...parts } = fields;
+    const { message, state, displayAt, isTellingWanted, updateId, ...others } = fields;
+    const { metadataJson, ...parts } = others;
+    const said = { message, state, displayAt, isTellingWanted };
+    const newUpdateId = updateId ?? createStatusId(this.random);
     const { pageId, actor } = request.change;
     const change = {
       ...{ action: 'change', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
@@ -202,15 +205,21 @@ export class DowntimeService {
       const changedFields = mergeFields(presentFields, parts);
       assertDowntimeFields(changedFields);
       assertSettledFieldsKept(present, presentFields, changedFields);
-      const changed = { ...present, ...describeDowntimeParts(changedFields) };
+      const changed = {
+        ...{ ...present, ...describeDowntimeParts(changedFields) },
+        metadataJson: metadataJson === undefined ? present.metadataJson : metadataJson,
+      };
       await assertComponentsKnown(context.reader, pageId, changed.components, present.components);
-      if (message !== undefined) {
-        const update = { message, displayAt, updateId };
+      if (message !== undefined || (state ?? present.state) !== present.state) {
+        const update = { ...said, updateId: newUpdateId };
         changed.updates = await addUpdate(context, request, present, update);
       }
       return {
         statements: await this.records.planDowntime(context, pageId, changed, present),
-        replacedTexts: toReplacedTexts(presentFields, parts),
+        replacedTexts: [
+          ...toReplacedTexts(presentFields, parts),
+          ...toChangeTexts(present, { metadataJson }),
+        ],
       };
     });
   }

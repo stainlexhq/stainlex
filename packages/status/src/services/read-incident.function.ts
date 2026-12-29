@@ -1,12 +1,16 @@
-import type { IClaimedStatus } from '../interfaces/i-claimed-status.js';
 import type { IIncident } from '../interfaces/i-incident.js';
-import type { IIncidentRow, IIncidentUpdateRow } from '../interfaces/i-incident-row.js';
+import type {
+  IIncidentComponentRow,
+  IIncidentParts,
+  IIncidentRow,
+  IIncidentUpdateRow,
+} from '../interfaces/i-incident-row.js';
 import type { IIncidentUpdateComponent } from '../interfaces/i-incident-update.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
 /** The columns every query of {@link IIncidentRow} names. */
 export const incidentColumnsSql = `id, state, name, impact, impactOverride, origin, isAutomatic, isBackfilled, startedAt,
-    createdAt, updatedAt, publishedAt, monitoringAt, resolvedAt`;
+    createdAt, updatedAt, publishedAt, monitoringAt, resolvedAt, metadataJson`;
 
 /**
  * Reads one incident with its components and its timeline (F50, appendix §A).
@@ -39,25 +43,58 @@ export async function completeIncident(
   reader: IStatusReader,
   row: IIncidentRow,
 ): Promise<IIncident> {
-  const components = await reader.readAll<IClaimedStatus>({
-    sql: 'SELECT componentId AS id, status FROM incidentComponent WHERE incidentId = ?1 ORDER BY rowid',
-    values: [row.id],
+  return toIncident(row, await readIncidentParts(reader, [row.id]));
+}
+
+/**
+ * Reads the components and the timelines of several incidents or downtimes, with two queries however many there are.
+ *
+ * @param reader - the store's reader, or a content write's own.
+ * @param ids - which ones.
+ * @returns what belongs to them, by their ids.
+ */
+export async function readIncidentParts(
+  reader: IStatusReader,
+  ids: readonly string[],
+): Promise<IIncidentParts> {
+  const idsJson = JSON.stringify(ids);
+  const components = await reader.readAll<IIncidentComponentRow>({
+    sql: `SELECT incidentId, componentId AS id, status FROM incidentComponent
+  WHERE incidentId IN (SELECT value FROM json_each(?1)) ORDER BY rowid`,
+    values: [idsJson],
   });
   // Of two updates with the same time, the one written later comes later.
   const updates = await reader.readAll<IIncidentUpdateRow>({
-    sql: `SELECT id, state, body, displayAt, createdAt, editedAt, isPublic, componentsJson
-  FROM incidentUpdate WHERE incidentId = ?1 ORDER BY displayAt, rowid`,
-    values: [row.id],
+    sql: `SELECT incidentId, id, state, body, displayAt, createdAt, editedAt, isPublic, isTellingWanted, componentsJson
+  FROM incidentUpdate WHERE incidentId IN (SELECT value FROM json_each(?1)) ORDER BY displayAt, rowid`,
+    values: [idsJson],
   });
+  return {
+    components: Map.groupBy(components, ({ incidentId }) => incidentId),
+    updates: Map.groupBy(updates, ({ incidentId }) => incidentId),
+  };
+}
+
+/**
+ * Puts an incident or a downtime together.
+ *
+ * @param row - its row, with no column but those of {@link incidentColumnsSql}.
+ * @param parts - what {@link readIncidentParts} read.
+ * @returns the whole incident.
+ */
+export function toIncident(row: IIncidentRow, { components, updates }: IIncidentParts): IIncident {
   return {
     ...row,
     isAutomatic: row.isAutomatic === 1,
     isBackfilled: row.isBackfilled === 1,
-    components,
-    updates: updates.map(({ componentsJson, isPublic, ...update }) => ({
-      ...update,
-      isPublic: isPublic === 1,
-      components: JSON.parse(componentsJson) as IIncidentUpdateComponent[],
-    })),
+    components: (components.get(row.id) ?? []).map(({ id, status }) => ({ id, status })),
+    updates: (updates.get(row.id) ?? []).map(
+      ({ incidentId: _, componentsJson, isPublic, isTellingWanted, ...update }) => ({
+        ...update,
+        isPublic: isPublic === 1,
+        isTellingWanted: isTellingWanted === 1,
+        components: JSON.parse(componentsJson) as IIncidentUpdateComponent[],
+      }),
+    ),
   };
 }

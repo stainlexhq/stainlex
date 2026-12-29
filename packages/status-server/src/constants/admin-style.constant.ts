@@ -1,3 +1,5 @@
+import { checkPanelStyle } from './check-panel-style.constant.js';
+
 /**
  * The admin's own style, loaded after `statusBaseStyle` (F50, look guide §4 and §6): the menu, page heads, rows, form
  * fields and the sign-in door.
@@ -83,6 +85,9 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .row-wide[draggable='true'] { cursor: grab; }
 .row-wide > .actions .button { flex: 1; }
 .button:disabled { opacity: 0.45; cursor: default; }
+
+/* The monitor's checks: what a failure means is asked once a check is ticked */
+${checkPanelStyle}
 
 /* Form */
 .form-section { padding: var(--status-space-5); }
@@ -239,7 +244,7 @@ figure { min-width: 0; margin: 0; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
   .form-send > .actions > .button { flex: 1; }
-  .form-section, .form-send, .rows > li, .details > div { padding-inline: var(--status-space-4); }
+  .form-section, .form-send, .rows > li, .details > div, .check-note, .check-others > summary { padding-inline: var(--status-space-4); }
 }
 @media (min-width: 40rem) {
   .field-row { grid-template-columns: 1.3fr 1fr 1fr; }

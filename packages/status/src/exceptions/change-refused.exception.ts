@@ -32,6 +32,8 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the downtime ends before it starts, or at the same moment. Choose a later end.',
   [ChangeRefusal.downtimeBegun]:
     'the downtime has begun. Its start, its components and what happens at its start cannot change any more; its title and its end can.',
+  [ChangeRefusal.checkStatusInvalid]:
+    'a check that fails can only mean degraded performance, a partial outage or a major outage.',
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
 };
 

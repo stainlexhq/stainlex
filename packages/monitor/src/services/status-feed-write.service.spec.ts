@@ -98,6 +98,9 @@ describe('StatusFeedWriteService (F50 task 1706)', () => {
     expect(feed).toMatchObject({ isRunFinished: true, minFailingLocations: 2 });
     expect(feed?.checks.a).toMatchObject({ runsInState: 2, recent: 'ff' });
     expect(feed?.outages).toMatchObject([{ failedRuns: 2 }]);
+    // From the schedule in the check's own file: five minutes after its second run.
+    expect(feed?.checks.a?.nextRunBy).toBe('2026-12-29T10:06:00.000Z');
+    expect(Date.parse(feed?.nextRunBy ?? '')).toBe(Date.parse(feed?.writtenAt ?? '') + 300_000);
   });
 
   it('warns and goes on when the feed cannot be written or read, and tries again', async () => {

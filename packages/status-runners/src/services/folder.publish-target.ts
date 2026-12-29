@@ -136,7 +136,13 @@ export class FolderPublishTarget implements IPublishTarget {
       const file = await accessWhenFree(() => open(this.resolvePath(key), 'r'));
       try {
         const { mtime } = await file.stat();
-        return { key, entityTag: toEntityTag(await file.readFile()), modifiedAt: mtime };
+        const bytes = await file.readFile();
+        return {
+          key,
+          entityTag: toEntityTag(bytes),
+          modifiedAt: mtime,
+          sizeBytes: bytes.byteLength,
+        };
       } finally {
         await file.close();
       }

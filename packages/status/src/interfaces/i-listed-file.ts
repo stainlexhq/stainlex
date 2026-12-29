@@ -6,4 +6,6 @@ export interface IListedFile {
   entityTag: string;
   /** When the file was last written; publishing deletes a file no page needs once it is over a day old. */
   modifiedAt: Date;
+  /** How many bytes it has, so that a reader can leave a file alone that is too large. */
+  sizeBytes: number;
 }

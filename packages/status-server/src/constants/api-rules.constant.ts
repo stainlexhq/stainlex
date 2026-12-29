@@ -12,6 +12,10 @@ export const apiRules = {
   idempotencyKeyPattern: /^[\x20-\x7e]{1,255}$/,
   /** The most levels of a name in a form-encoded body; `incident[metadata][<app>][<key>]` has four. */
   maxFormDepth: 5,
+  /** The most levels of `metadata`, its own object included. */
+  maxMetadataDepth: 5,
+  /** The most characters of `metadata`, written as JSON. */
+  maxMetadataLength: 10_000,
   /** How exact `apiToken.lastUsedAt` is, so that a busy key does not write it with every call. */
   lastUseExactnessMs: 60 * 60 * 1000,
 } as const;

@@ -69,7 +69,7 @@ export class DryRunPublishTarget implements IPublishTarget {
     const entityTag = `dry-run-${String(this.files.size)}-${key}`;
     this.deletedKeys.delete(key);
     this.files.set(key, {
-      ...{ key, entityTag, modifiedAt: this.clock.now() },
+      ...{ key, entityTag, modifiedAt: this.clock.now(), sizeBytes: body.byteLength },
       body: Uint8Array.from(body),
     });
     return entityTag;

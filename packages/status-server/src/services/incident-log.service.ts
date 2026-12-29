@@ -74,11 +74,14 @@ ${lines.map(({ change, deed }) => {
       case 'create':
         return describeOpening(after);
       case 'addUpdate':
-        return isPublicState(before) ? describeUpdate(before, after) : describeDraftUpdate(after);
+        return describeSaid(before, after);
       case 'editUpdate':
         return words.corrected;
       default:
-        return words.changed(describeFields(change));
+        // The API writes a change and what is said with it at once; what readers got is what counts.
+        return before !== after || readWritten(change, 'message') !== undefined
+          ? describeSaid(before, after)
+          : words.changed(describeFields(change));
     }
   }
 }
@@ -98,6 +101,11 @@ function describeOpening(state: string): string {
     return words.addedPast;
   }
   return isPublicState(state) ? words.reported : words.drafted;
+}
+
+/** @returns what an update did. */
+function describeSaid(before: string, after: string): string {
+  return isPublicState(before) ? describeUpdate(before, after) : describeDraftUpdate(after);
 }
 
 /** @returns what an update of an incident did that readers saw before it. */

@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ import {
   SystemClock,
 } from '@stainlex/core';
 import { ChangeActorKind, type IStatusStore, SchemaStepService } from '@stainlex/status';
+import { FeedRecorder } from '@stainlex/status/test-support/recorded-feeds';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -203,6 +204,33 @@ email: { smtpUrl: "{{env.F50_NOT_SET}}", from: "status@example.com" }
     expect(reporter.stderr).toContain('F50_NOT_SET');
     expect(reporter.stderr).toContain('The heartbeat was not delivered');
     expect(`${reporter.stdout}${reporter.stderr}`).not.toContain('sentinel');
+  });
+
+  it('reads the feed of the history that status.yml names, relative to its folder', async () => {
+    await writeFile(
+      join(folder, 'status.yml'),
+      `${smallestFile}monitorHistory: ./monitor
+`,
+    );
+    await setUpPage();
+    const [feed] = new FeedRecorder().runEach(Date.now(), 'p');
+    const feedFolder = join(folder, 'monitor', 'history', 'feed');
+    await mkdir(feedFolder, { recursive: true });
+    await writeFile(join(feedFolder, 'default.json'), JSON.stringify(feed));
+
+    const { exitCode, hostProcess, reporter } = await serve();
+    const readLocations = (): Promise<unknown[]> =>
+      withStore(({ reader }) =>
+        reader.readAll({ sql: 'SELECT store, location FROM feedSource', values: [] }),
+      );
+    await vi.waitFor(
+      async () =>
+        expect(await readLocations()).toEqual([{ store: './monitor', location: 'default' }]),
+      60_000,
+    );
+    hostProcess.emit('SIGTERM');
+    expect(await exitCode).toBe(ExitCode.terminated);
+    expect(reporter.stderr).toBe('');
   });
 
   it('gives the admin its mailer and the address of the page', async () => {

@@ -36,6 +36,8 @@ export enum ChangeRefusal {
   windowBackwards = 'windowBackwards',
   /** A downtime has begun, so its start, its components and what happens at the start are settled. */
   downtimeBegun = 'downtimeBegun',
+  /** The status a check's failure is to mean is not one of trouble. */
+  checkStatusInvalid = 'checkStatusInvalid',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
 }
