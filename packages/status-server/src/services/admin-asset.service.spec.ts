@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { createStatusModule, type IStatusModuleParts } from '@stainlex/status';
+
 import { createStatusServerModule } from '../status-server.module.js';
 import { AdminAssetService } from './admin-asset.service.js';
 
@@ -8,14 +10,13 @@ const origin = 'https://admin.example.com';
 describe('AdminAssetService (F50, task 1745)', () => {
   it('serves its own assets by hash and nothing else from disk', async () => {
     const assets = await AdminAssetService.create();
-    const handler = await createStatusServerModule({
-      statusModule: {
-        createStore: () => {
-          throw new Error('the assets need no store');
-        },
-      },
+    const parts: IStatusModuleParts = {
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
+    };
+    const handler = await createStatusServerModule({
+      ...parts,
+      statusModule: createStatusModule(parts),
     }).createAdminHandler({ trustedProxies: 0, reportFailure: () => undefined });
     const get = async (path: string): Promise<Response> =>
       handler.handle(new Request(`${origin}${path}`), '10.0.0.2');
