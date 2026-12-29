@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,6 +61,26 @@ describe('windows.yml', () => {
         expect.stringContaining("inputs.runner || 'ubuntu-latest'"),
       );
     }
+  });
+});
+
+describe('nightly.yml', () => {
+  const nightly = parse(
+    readFileSync(join(repositoryRoot, '.github/workflows/nightly.yml'), 'utf8'),
+  ) as IWorkflowTriggers;
+
+  it('runs every night on develop, and by hand, never on a PR or a push', () => {
+    expect(Object.keys(nightly.on)).toEqual(['schedule', 'workflow_dispatch']);
+    expect(nightly.jobs['status-restore']?.steps?.[0]?.with.ref).toContain(
+      "github.event_name == 'schedule' && 'develop' || github.ref",
+    );
+  });
+
+  it('runs specs that exist', () => {
+    const command = nightly.jobs['status-restore']?.steps?.at(-1)?.run ?? '';
+    const specs = command.split(' ').filter((word) => word.endsWith('.spec.ts'));
+    expect(specs).toHaveLength(2);
+    for (const spec of specs) expect(existsSync(join(repositoryRoot, spec)), spec).toBe(true);
   });
 });
 

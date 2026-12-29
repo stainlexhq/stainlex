@@ -1,6 +1,8 @@
 import type { RequestHandlerService } from '../services/request-handler.service.js';
+import { FakeHttpRequester } from './tick-world.spec-support.js';
 import { hashText } from '../services/hash-text.function.js';
 import { adminOrigin } from './admin-access.spec-support.js';
+import { createDoctorSources } from './doctor-world.spec-support.js';
 import { ComponentScreens } from './component-screens.spec-support.js';
 
 /** A key as a spec wants it; a write key that works for a day when nothing is said. */
@@ -42,16 +44,19 @@ export class ApiCalls {
   private constructor(
     /** The page, its components and the database under them. */
     readonly screens: ComponentScreens,
-    private readonly handler: RequestHandlerService,
+    /** Answers every request; its routes are those of the whole admin. */
+    readonly handler: RequestHandlerService,
     /** The key that every call has unless it says otherwise: one that may write. */
     readonly key: string,
   ) {}
 
-  /** Opens an admin with a page and a write key; close it after the test. */
+  /** Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test. */
   static async open(): Promise<ApiCalls> {
     const screens = await ComponentScreens.open();
     const key = await addKey(screens, {});
-    return new ApiCalls(screens, await screens.access.buildAdminHandler(), key);
+    const { access } = screens;
+    const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
+    return new ApiCalls(screens, await access.buildAdminHandler({ doctor }), key);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

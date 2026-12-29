@@ -12,6 +12,7 @@ import type { IIncidentTimesReading } from '../interfaces/i-incident-times-readi
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
+import { renderDraftData, renderDraftNote, toReportDraftName } from './form-draft.function.js';
 import {
   isFormHeld,
   renderHeldMessage,
@@ -25,6 +26,7 @@ import {
   readIncidentForm,
   requireStateOf,
 } from './incident-values.function.js';
+import { readFormZone, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const path = '/incidents/new';
@@ -42,9 +44,10 @@ export class IncidentNewScreenService {
         ...access,
         method: 'GET',
         limit: RouteLimit.read,
-        handle: async (_request, { member }): Promise<Response> => {
-          const view = await this.tools.pages.readView(member);
-          return this.toResponse(view, startForm(view, emptyValues));
+        handle: async (request, { member }): Promise<Response> => {
+          const view = await this.tools.pages.readView(request, member);
+          const message = safeHtml`${renderZoneMarker()}${renderDraftNote()}`;
+          return this.toResponse(view, startForm(view, emptyValues), message);
         },
       },
       {
@@ -79,12 +82,13 @@ export class IncidentNewScreenService {
   /** Publishes the incident; or shows the form again with what is wrong, or with what the person is asked. */
   private async report(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const form = await request.formData();
-    const view = await this.tools.pages.readView(member);
+    const pageView = await this.tools.pages.readView(request, member);
+    const view = { ...pageView, zone: readFormZone(form, pageView.zone) };
     const sent = readIncidentForm(form);
     if (form.has('isPreview')) {
       return this.toResponse(view, repeatForm(form, sent));
     }
-    const reading = this.tools.reports.checkReport(sent, view.page.timeZone);
+    const reading = this.tools.reports.checkReport(sent, view);
     if (isFormHeld(reading)) {
       const state = repeatForm(form, sent, reading);
       return this.toResponse(view, state, renderHeldMessage(reading), 422);
@@ -95,11 +99,12 @@ export class IncidentNewScreenService {
   /** Opens the incident, and goes on with its screen; or shows the form again, nothing in it lost. */
   private async publish(
     form: FormData,
-    { page, member }: IIncidentScreenView,
+    view: IIncidentScreenView,
     sent: ISentIncidentForm,
     reading: IIncidentTimesReading,
   ): Promise<Response> {
     const { pages, content, changeForms } = this.tools;
+    const { page, member } = view;
     try {
       const { target } = await content.incidents.open(
         changeForms.readRequest(form, page, member),
@@ -109,7 +114,7 @@ export class IncidentNewScreenService {
     } catch (error) {
       const setback = await this.tools.setbacks.describe(error, member, true);
       const state = repeatForm(form, sent, { ...reading, errors: setback.errors });
-      const viewNow = await pages.readView(member);
+      const viewNow = await pages.refreshView(view);
       const status = setback.errors.size > 0 ? 422 : 409;
       return this.toResponse(viewNow, state, renderSetback(setback), status);
     }
@@ -124,7 +129,11 @@ export class IncidentNewScreenService {
     const screen = {
       title: incidentWords.report.title,
       actions: null,
-      content: safeHtml`${message}${this.tools.reports.renderReport(view, { path, state })}`,
+      content: safeHtml`${message}${this.tools.reports.renderReport(view, {
+        path,
+        state,
+        draft: renderDraftData(toReportDraftName(view), status === 200),
+      })}`,
     };
     return this.tools.pages.toResponse(view, screen, status);
   }

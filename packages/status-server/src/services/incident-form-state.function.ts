@@ -68,7 +68,7 @@ export function rebaseForm(
   incident: IIncident,
   sent: ISentIncidentForm,
 ): IIncidentFormState {
-  const seen = toIncidentValues(incident, view.page.timeZone);
+  const seen = toIncidentValues(incident, view.zone.zoneId);
   const notes = { ...noNotes, readBack: sent.readBack };
   return { ...startForm(view, seen, rebaseValues(sent, seen)), notes, isConflict: true };
 }
@@ -108,13 +108,16 @@ export function isFormHeld({ errors, question, isTimeAsked }: IIncidentFormNotes
   return errors.size > 0 || question !== null || isTimeAsked;
 }
 
-/** @returns what stands above a form that was not done, because its fields and its button can be far down on a phone. */
+/**
+ * @returns what stands above a form that was not done, because its fields and its button can be far down on a phone. The
+ *   focus is on what has to be looked at: the first field with an error, or the button.
+ */
 export function renderHeldMessage({ errors, question }: IIncidentFormNotes): SafeHtml {
   const { title, text } = errorWords;
   const isAsked = errors.size === 0 && question === null;
   return isAsked
-    ? renderMessage({ tone: 'ask', title, text: confirm.above })
-    : renderMessage({ tone: errors.size === 0 ? 'ask' : 'bad', title, text });
+    ? renderMessage({ tone: 'ask', title, text: confirm.above, isQuiet: true })
+    : renderMessage({ tone: errors.size === 0 ? 'ask' : 'bad', title, text, isQuiet: true });
 }
 
 /** @returns why a change was not made. */

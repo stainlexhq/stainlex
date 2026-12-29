@@ -4,4 +4,6 @@ export interface IStoppedPartClaim {
   stoppedAtMs: number;
   /** When the claim was made, in milliseconds since 1970. */
   claimedAtMs: number;
+  /** Whether nobody claimed this change before, so that it is logged once however often the telling is tried. */
+  isFirst: boolean;
 }

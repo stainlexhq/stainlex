@@ -1,9 +1,15 @@
-import type { IStatusModule, StatusConfigService } from '@stainlex/status';
+import type { IStatusModule, IStorePublishOutcome, StatusConfigService } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IStatusServerModule } from '@stainlex/status-server';
+import type { IDoctorReport, IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 
+import type { IStatusBackupRequest } from './i-status-backup-request.js';
+import type { IStatusDoctorRequest } from './i-status-doctor-request.js';
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
+import type { IStatusPreviewRequest } from './i-status-preview-request.js';
+import type { IStatusPublishRequest } from './i-status-publish-request.js';
+import type { IStatusRestoreOutcome } from './i-status-restore-outcome.js';
+import type { IStatusRestoreRequest } from './i-status-restore-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
 
 /** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
@@ -38,6 +44,47 @@ export interface IStatusCore {
    *   is taken.
    */
   serve(request: IStatusServeRequest, signal: AbortSignal): Promise<void>;
+
+  /**
+   * Publishes the page once from the database (`status publish`). It does not load the admin.
+   *
+   * @param request - which page, and where to.
+   * @returns how it ended; rejects when somebody else publishes right now, or when the database or the store cannot be used.
+   */
+  publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Writes the whole page to a folder and publishes nothing (`status preview`). It does not load the admin.
+   *
+   * @param request - which page, and the folder.
+   * @returns how it ended; rejects when the folder is not one for a preview, or the database cannot be used.
+   */
+  preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Copies the database to the private store of `backupTo` now (`status backup`).
+   *
+   * @param request - which database, and where to.
+   * @returns the backup, which was checked; rejects when none could be made.
+   */
+  backUp(request: IStatusBackupRequest): Promise<IMadeBackup>;
+
+  /**
+   * Puts a backup in the place of the database, and marks it as restored (`status restore`).
+   *
+   * @param request - which backup, and which database it becomes.
+   * @returns what was restored; rejects, with nothing changed, while a server runs or when the backup cannot be used.
+   */
+  restore(request: IStatusRestoreRequest): Promise<IStatusRestoreOutcome>;
+
+  /**
+   * Finds out what is wrong with the page, its stores, its admin and this host, and what to do (`status doctor`). It works
+   * without a running server too.
+   *
+   * @param request - the settings, and where the database is.
+   * @returns what every check found. What cannot be opened is a finding, never a rejection.
+   */
+  doctor(request: IStatusDoctorRequest): Promise<IDoctorReport>;
 
   /**
    * Writes the files of a new status page into the start directory (`status init`), after it has tried the store and the

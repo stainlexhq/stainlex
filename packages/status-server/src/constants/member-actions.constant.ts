@@ -6,6 +6,8 @@ export const memberActions = {
   addSignInMethod: 'addSignInMethod',
   /** An owner added somebody. */
   add: 'addMember',
+  /** Somebody changed what they are called themselves, or an owner did it for them. */
+  rename: 'renameMember',
   /** An owner changed what somebody may do. */
   changeRole: 'changeRole',
   /** An owner switched somebody off, which ends their sessions too. */

@@ -16,7 +16,6 @@ import {
 } from './downtime-facts.function.js';
 import type { DowntimeHeadService } from './downtime-head.service.js';
 import type { IncidentPageService } from './incident-page.service.js';
-import { resolvePersonZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const menuPath = '/downtime';
@@ -31,7 +30,7 @@ export class DowntimePageService {
    */
   constructor(
     private readonly pages: AdminPageService,
-    private readonly views: Pick<IncidentPageService, 'readView'>,
+    private readonly views: Pick<IncidentPageService, 'readView' | 'refreshView'>,
     private readonly content: IStatusContentServices,
     private readonly heads: DowntimeHeadService,
   ) {}
@@ -44,9 +43,8 @@ export class DowntimePageService {
    * @returns the view.
    * @throws {RequestRefusedException} 404 before there is a status page.
    */
-  async readView(request: Request, member: ISignedInMember): Promise<IDowntimeScreenView> {
-    const view = await this.views.readView(member);
-    return { ...view, zone: resolvePersonZone(request, view.page.timeZone) };
+  readView(request: Request, member: ISignedInMember): Promise<IDowntimeScreenView> {
+    return this.views.readView(request, member);
   }
 
   /**
@@ -55,8 +53,8 @@ export class DowntimePageService {
    * @param view - the page as it was, and the person's zone.
    * @returns the page as it is now, for the same person in the same zone.
    */
-  async refreshView({ member, zone }: IDowntimeScreenView): Promise<IDowntimeScreenView> {
-    return { ...(await this.views.readView(member)), zone };
+  refreshView(view: IDowntimeScreenView): Promise<IDowntimeScreenView> {
+    return this.views.refreshView(view);
   }
 
   /**
@@ -114,6 +112,11 @@ export class DowntimePageService {
       ...(message === undefined ? {} : { message }),
     };
     return this.toResponse(view, screen, status);
+  }
+
+  /** @returns the answer to somebody who finished downtime to report a problem instead: the form for that. */
+  toReport(): Response {
+    return new Response(null, { status: 303, headers: { Location: '/incidents/new' } });
   }
 
   /** @returns the answer to a form that did its work: the browser goes on with a GET. */

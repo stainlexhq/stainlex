@@ -77,3 +77,11 @@ export function buildSignedInAnswer(
   }
   return new Response(null, { status: 303, headers });
 }
+
+/** @returns the address of the sign-in screen that leads back to a path of ours afterwards; to Home for `null`. */
+export function toSignInAddress(returnPath: string | null): string {
+  if (returnPath === null) {
+    return '/sign-in';
+  }
+  return `/sign-in?${new URLSearchParams({ [returnPathRules.fieldName]: returnPath }).toString()}`;
+}

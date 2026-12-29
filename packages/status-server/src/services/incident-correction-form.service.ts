@@ -4,6 +4,7 @@ import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js'
 import { renderPanel, toIncidentPath } from './incident-facts.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
 import { formatClockBeside } from './incident-time.function.js';
+import { renderZoneData } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels, update: words } = incidentWords;
@@ -33,7 +34,7 @@ export class IncidentCorrectionFormService {
     const hidden = { action: 'correct', updateId: update?.id ?? '' };
     return renderPanel(
       this.describeTitle(correction),
-      safeHtml`<form method="post" action="${path}" autocomplete="off" data-incident>
+      safeHtml`<form method="post" action="${path}" autocomplete="off" data-incident${renderZoneData(view)}>
 ${this.fields.renderHidden(view, state, hidden)}
 <div class="form-section">${isDetails ? this.renderDetails(correction, state) : this.renderUpdate(correction, state)}</div>
 ${this.fields.renderEnd(state.notes, end)}
@@ -44,9 +45,7 @@ ${this.fields.renderEnd(state.notes, end)}
   private describeTitle({ view, incident, update }: IIncidentCorrection): string {
     return update === null
       ? words.detailsTitle
-      : words.editTitle(
-          formatClockBeside(update.displayAt, incident.startedAt, view.page.timeZone),
-        );
+      : words.editTitle(formatClockBeside(update.displayAt, incident.startedAt, view.zone.zoneId));
   }
 
   /** @returns the fields of the incident itself. */

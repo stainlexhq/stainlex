@@ -795,6 +795,92 @@
     ]
   },
   {
+    "path": "status doctor",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status publish",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--to",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--plain",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status preview",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status backup",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status restore",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status export",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status sign-in-link",
     "effect": "unservable",
     "optionEffects": [

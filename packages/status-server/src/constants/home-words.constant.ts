@@ -5,6 +5,13 @@ export const homeWords = {
     title: 'Wrong now',
     nothing: 'Nothing is wrong',
     noIncidents: 'No open incidents',
+    checksFailing: 'Checks are failing',
+    failingChecks: (failing: number, count: number, time: string): string =>
+      count === 1
+        ? `Its check has failed since ${time}.`
+        : `${failing} of ${count} checks ${failing === 1 ? 'has' : 'have'} failed since ${time}.`,
+    failingOften: (time: string): string => `Its checks have failed again and again since ${time}.`,
+    pageStillSays: (status: string): string => `The page still says ${status}.`,
     byHand: 'Set by hand. It stays so until somebody sets it back.',
   },
   publishing: {
@@ -51,6 +58,15 @@ export const homeWords = {
     alertsText:
       'By Slack or email, when something here stops working. Write teamAlerts into status.yml on the server, then start it again.',
     alertsDone: 'Alerts to the team',
+    backups: 'Set up backups',
+    backupsText:
+      'There is no copy of your drafts, people and subscribers. Write backupTo into status.yml on the server, then start it again.',
+    backupsDone: 'Backups',
   },
-  system: { title: 'System', published: 'Page published', never: 'Not yet' },
+  system: {
+    title: 'System',
+    published: 'Page published',
+    backedUp: 'Backup made',
+    never: 'Not yet',
+  },
 } as const;

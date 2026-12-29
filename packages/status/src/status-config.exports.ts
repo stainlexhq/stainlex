@@ -6,6 +6,7 @@ export {
   statusConfigPartRules,
   statusConfigValidatorOptions,
 } from './constants/status-config-parts.constant.js';
+export { thisMachineHosts } from './constants/this-machine-hosts.constant.js';
 export { NewMemberRole } from './enums/new-member-role.enum.js';
 export { StatusConfigPart } from './enums/status-config-part.enum.js';
 export type { IGithubSignInConfig } from './interfaces/i-github-sign-in-config.js';

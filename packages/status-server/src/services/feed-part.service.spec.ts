@@ -32,14 +32,19 @@ afterEach(async () => {
   await world.close();
 });
 
+/** @returns the messages about the monitor itself, without those about a draft. */
+function takeTroubles(): string[] {
+  return world.takeMessages().filter((text) => text.includes('reading the monitor'));
+}
+
 describe('FeedPartService (F50, task 1763)', () => {
-  it('knows a failure two minutes after the first one, and tells nobody about it', async () => {
+  it('knows a failure two minutes after the first one, and changes nothing that readers see', async () => {
     await world.play(recordedFeeds.outage, 9, 12);
 
     expect(await world.readSignal()).toEqual({ state: SignalState.failing, failingSince: at(10) });
-    expect(world.takeMessages()).toEqual([]);
+    // The team hears of the draft (task 1764), and of no trouble with the monitor.
+    expect(world.takeMessages()).toEqual([expect.stringContaining('A draft waits') as string]);
     expect(world.logLines).toEqual([]);
-    // Nothing public follows here: that is for the drafts.
     expect((await world.screens.find('Payments API')).shownStatus).toBe(
       ComponentStatus.operational,
     );
@@ -139,11 +144,11 @@ describe('FeedPartService (F50, task 1763)', () => {
     world.store.fault = PublishTargetFault.refuseAll;
     await world.play([], 13, 16);
     expect((await world.readSignal())?.state).toBe(SignalState.failing);
-    expect(world.takeMessages()).toEqual([]);
+    expect(takeTroubles()).toEqual([]);
 
     await world.play([], 17, 18);
     expect((await world.readSignal())?.state).toBe(SignalState.unknown);
-    expect(world.takeMessages()[0]).toContain('The last try to read it failed');
+    expect(takeTroubles()[0]).toContain('The last try to read it failed');
 
     world.store.fault = null;
     await world.play(recordedFeeds.outage, 19, 19);
@@ -187,18 +192,18 @@ describe('FeedPartService (F50, task 1763)', () => {
     await world.put(good);
     await world.play(recordedFeeds.outage, 0, 0);
     await world.play(recordedFeeds.outage, 10, 10);
-    expect(world.takeMessages()[0]).toContain('the monitor at paris');
+    expect(takeTroubles()[0]).toContain('the monitor at paris');
 
     world.store.files.delete('history/feed/paris.json');
     await world.play(recordedFeeds.outage, 11, 11);
-    expect(world.takeMessages()[0]).toContain('the monitor at paris');
+    expect(takeTroubles()[0]).toContain('the monitor at paris');
     await world.play(recordedFeeds.outage, 12, 12);
     expect((await world.readSignal())?.state).toBe(SignalState.failing);
 
     world.stores.clear();
     await world.tickAt(13);
     expect((await world.readSignal())?.state).toBe(SignalState.unknown);
-    expect(world.takeMessages()).toEqual([]);
+    expect(takeTroubles()).toEqual([]);
   });
 
   it('keeps two stores apart that both have a location with one name', async () => {
@@ -211,7 +216,7 @@ describe('FeedPartService (F50, task 1763)', () => {
       await world.play(recordedFeeds.outage, minute, minute);
     }
     expect((await world.readSignal())?.state).toBe(SignalState.failing);
-    expect(world.takeMessages()).toEqual([]);
+    expect(takeTroubles()).toEqual([]);
   });
 
   it('writes nothing about a component while nothing changes', async () => {

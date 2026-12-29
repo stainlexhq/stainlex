@@ -12,6 +12,8 @@ export const apiRules = {
   idempotencyKeyPattern: /^[\x20-\x7e]{1,255}$/,
   /** The most levels of a name in a form-encoded body; `incident[metadata][<app>][<key>]` has four. */
   maxFormDepth: 5,
+  /** The most names in a form-encoded body, one for each entry of a list. */
+  maxFormNames: 1000,
   /** The most levels of `metadata`, its own object included. */
   maxMetadataDepth: 5,
   /** The most characters of `metadata`, written as JSON. */

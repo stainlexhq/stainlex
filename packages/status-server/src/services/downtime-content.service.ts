@@ -4,19 +4,20 @@ import { runningStates } from '../constants/downtime-choices.constant.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
+import type { IDowntimeClock } from '../interfaces/i-downtime-clock.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
+import type { IDueAct } from '../interfaces/i-due-act.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import { renderMessage } from './admin-message.function.js';
 import { renderFact } from './component-facts.function.js';
 import {
-  findDueAct,
   isEnded,
   isRunning,
   listComponentNames,
   toDowntimePath,
   toUpdateDraftName,
 } from './downtime-facts.function.js';
-import { renderSteps } from './downtime-steps.function.js';
+import { formatTeamTime, renderSteps } from './downtime-steps.function.js';
 import type { DowntimeTapService } from './downtime-tap.service.js';
 import { findPresentMessage } from './downtime-values.function.js';
 import { renderPanel } from './incident-facts.function.js';
@@ -34,11 +35,13 @@ export class DowntimeContentService {
    * @param taps - draws the buttons of one press.
    * @param fields - draws the form for an update.
    * @param pageTime - writes days and times.
+   * @param clock - says what a passed time means, and whether the team is told beforehand.
    */
   constructor(
     private readonly taps: DowntimeTapService,
     private readonly fields: IncidentFormService,
     private readonly pageTime: PageTimeService,
+    private readonly clock: IDowntimeClock,
   ) {}
 
   /**
@@ -49,27 +52,58 @@ export class DowntimeContentService {
    * @param update - the form for an update, when it was sent already.
    * @returns the panels.
    */
-  renderDowntime(
+  async renderDowntime(
     view: IDowntimeScreenView,
     downtime: IDowntime,
     update: IIncidentFormState = startUpdate(view, downtime),
-  ): SafeHtml {
+  ): Promise<SafeHtml> {
     const facts = this.renderFacts(view, downtime);
     if (isEnded(downtime) || (isRunning(downtime) && !view.isEditor)) {
       return facts;
     }
-    const first = isRunning(downtime)
-      ? safeHtml`<div class="stack">
-${this.taps.renderFinish(view, downtime)}
-${this.renderUpdateForm(view, downtime, update)}
-</div>
+    const due = await this.findDue(view, downtime);
+    const panels = isRunning(downtime)
+      ? safeHtml`${this.renderRunning(view, downtime, update, due?.by === 'heldEnd')}
 ${facts}`
       : safeHtml`${facts}
 ${this.renderNext(view, downtime)}`;
-    return safeHtml`${view.isEditor ? renderDue(view, downtime) : ''}<div class="columns columns-even">
-${first}
+    return safeHtml`${this.renderDue(view, downtime, due)}<div class="columns columns-even">
+${panels}
 </div>
 ${view.isEditor ? this.taps.renderCancel(view, downtime) : ''}`;
+  }
+
+  /** @returns what a person can do while it runs. While its end is held, the buttons to finish are in the message. */
+  private renderRunning(
+    view: IDowntimeScreenView,
+    downtime: IDowntime,
+    update: IIncidentFormState,
+    isHeld: boolean,
+  ): SafeHtml {
+    return safeHtml`<div class="stack">
+${isHeld ? '' : this.taps.renderFinish(view, downtime)}
+${this.renderUpdateForm(view, downtime, update)}
+</div>`;
+  }
+
+  /** @returns what follows from a passed time. A reader can do nothing about it, so for one there is nothing. */
+  private async findDue(view: IDowntimeScreenView, downtime: IDowntime): Promise<IDueAct | null> {
+    return view.isEditor ? this.clock.dues.findDue(view, downtime) : null;
+  }
+
+  /** @returns what a passed time means. While checks still fail, the choice is right there. */
+  private renderDue(
+    view: IDowntimeScreenView,
+    downtime: IDowntime,
+    due: IDueAct | null,
+  ): SafeHtml | string {
+    if (due === null) {
+      return '';
+    }
+    const { title, text, by } = due;
+    return by === 'heldEnd'
+      ? this.taps.renderHeld(view, downtime, title)
+      : renderMessage({ tone: 'ask', title, text });
   }
 
   /**
@@ -112,16 +146,16 @@ ${message}</textarea></div>`,
 
   private renderNext(view: IDowntimeScreenView, downtime: IDowntime): SafeHtml {
     const { zoneId } = view.zone;
-    const times = {
-      start: this.pageTime.formatClock(downtime.scheduledFor, zoneId),
-      end: this.pageTime.formatClock(downtime.scheduledUntil, zoneId),
+    const { scheduledFor, scheduledUntil, steps } = downtime;
+    const shown = {
+      start: this.pageTime.formatClock(scheduledFor, zoneId),
+      end: this.pageTime.formatClock(scheduledUntil, zoneId),
+      team: formatTeamTime(this.pageTime, scheduledFor, zoneId, view.nowMs),
+      ...{ isStarting: steps.start.isOn, isEnding: steps.end.isOn },
+      isReleasing: steps.release.isOn,
+      ...{ zoneText: personZoneWords.short(view.zone.place), isNew: false },
     };
-    return renderSteps(
-      times,
-      downtime.steps.release.isOn,
-      personZoneWords.short(view.zone.place),
-      false,
-    );
+    return renderSteps(shown, this.clock.hasTeamAlerts);
   }
 
   /** @returns the form for an update. Checking follows the work, and there is no way back from it. */
@@ -165,10 +199,4 @@ ${this.fields.renderEnd(state.notes, end)}
  */
 export function startUpdate(view: IDowntimeScreenView, downtime: IDowntime): IIncidentFormState {
   return startForm(view, { ...emptyValues, name: downtime.name, state: downtime.state });
-}
-
-/** @returns what somebody has to do because a planned time has passed; nothing while it has not. */
-function renderDue({ nowMs }: IDowntimeScreenView, downtime: IDowntime): SafeHtml | string {
-  const due = findDueAct(downtime, nowMs);
-  return due === null ? '' : renderMessage({ tone: 'ask', ...due });
 }

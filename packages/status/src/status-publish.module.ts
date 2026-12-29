@@ -7,13 +7,16 @@ import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusPageServices } from './interfaces/i-status-page-services.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
 import type { IStatusReader } from './ports/status-reader.port.js';
+import { CarriedFileService } from './services/carried-file.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OldFileService } from './services/old-file.service.js';
+import { OldPageCopyService } from './services/old-page-copy.service.js';
 import { OverallStatusService } from './services/overall-status.service.js';
 import { PagePreviewService } from './services/page-preview.service.js';
 import { PublicationNoteService } from './services/publication-note.service.js';
 import { PublishContentionService } from './services/publish-contention.service.js';
 import { PublishDeleteService } from './services/publish-delete.service.js';
+import { PublishEditionService } from './services/publish-edition.service.js';
 import { PublishManifestService } from './services/publish-manifest.service.js';
 import { PublishNumberService } from './services/publish-number.service.js';
 import { PublishPassService } from './services/publish-pass.service.js';
@@ -24,6 +27,7 @@ import { SiteContentService } from './services/site-content.service.js';
 import { SiteFiguresService } from './services/site-figures.service.js';
 import { SiteModelMapperService } from './services/site-model-mapper.service.js';
 import { SiteRowsService } from './services/site-rows.service.js';
+import { StorePublishService } from './services/store-publish.service.js';
 import { StoreSweepService } from './services/store-sweep.service.js';
 import { UptimeService } from './services/uptime.service.js';
 import { UptimeDayService } from './services/uptime-day.service.js';
@@ -54,29 +58,54 @@ export function createPublishPass(
  * @returns the services.
  */
 export function createPublishPassServices(
-  { settings, store, target }: IPublishPassParts,
+  { carriedFiles = {}, isNoted = true, settings, store, target }: IPublishPassParts,
   documentSource: ISiteDocumentSource,
   { clock, random }: IStatusModuleParts,
 ): IPublishPassServices {
   const { outsideWrites, reader } = store;
   const rows = new SiteRowsService(reader);
   const mapper = new SiteModelMapperService();
+  const notes = new PublicationNoteService(reader, outsideWrites, clock, random);
   const sources = {
     contents: createSiteContentService(reader, clock),
     writes: new PublishWriteService(target),
     manifests: new PublishManifestService(target, clock),
-    notes: new PublicationNoteService(reader, outsideWrites, clock, random),
+    notes: isNoted ? notes : withoutWriting(notes),
   };
+  const plans = new PublishPlanService(documentSource, settings.generator);
+  const numbers = new PublishNumberService(target, clock);
+  const deletes = new PublishDeleteService(target, clock, new StoreSweepService(clock));
   return {
     ...sources,
     starts: new PublishStartService(sources, clock),
     mapper,
-    plans: new PublishPlanService(documentSource, settings.generator),
-    oldFiles: new OldFileService(reader, rows, mapper, documentSource),
+    plans,
+    editions: new PublishEditionService({ ...sources, plans, deletes, numbers }),
+    oldFiles: new CarriedFileService(
+      new OldFileService(reader, rows, mapper, documentSource),
+      carriedFiles,
+    ),
     contention: new PublishContentionService(),
-    numbers: new PublishNumberService(target, clock),
-    deletes: new PublishDeleteService(target, clock, new StoreSweepService(clock)),
+    deletes,
   };
+}
+
+/**
+ * Builds what publishes the page for a command on the host (F50, design appendix §C).
+ *
+ * @param documentSource - draws the files.
+ * @param parts - the clock and the randomness.
+ * @returns the service.
+ */
+export function createStorePublish(
+  documentSource: ISiteDocumentSource,
+  parts: IStatusModuleParts,
+): StorePublishService {
+  return new StorePublishService(
+    (pass) => createPublishPass(pass, documentSource, parts),
+    new OldPageCopyService(),
+    parts.clock,
+  );
 }
 
 /**
@@ -94,6 +123,15 @@ export function createPagePreview(
 ): PagePreviewService {
   const contents = createSiteContentService(reader, clock);
   return new PagePreviewService(contents, new SiteModelMapperService(), pages, clock);
+}
+
+/** @returns notes that are read and never written. */
+function withoutWriting(notes: PublicationNoteService): IPublishPassServices['notes'] {
+  return {
+    readNote: (pageId) => notes.readNote(pageId),
+    noteStart: () => Promise.resolve(),
+    noteEnd: () => Promise.resolve(),
+  };
 }
 
 /** @returns what reads the page with its figures. */

@@ -19,7 +19,7 @@ import { findUpdatedColumns, findWrittenTable } from './find-written-table.funct
  * @remarks
  * It neither reads nor moves the page's revision, so nothing written here can make an incident post fail or retry. It
  * refuses a statement that writes anything else, the change log included, with a plain error, because that is a fault in
- * stainlex. Of the page's own tables it may update only the columns that note who was already told.
+ * stainlex. Old lines of the log go through {@link deleteOldChanges} alone. Of the page's own tables it may update only the columns that note who was already told.
  */
 export class OutsideWriteService {
   /**
@@ -69,6 +69,21 @@ export class OutsideWriteService {
       if (earlier === null) throw error;
       return earlier;
     }
+  }
+
+  /**
+   * Deletes old lines of a page's change log: the one way in which a line ever goes (F50, design part 3 §16.4).
+   *
+   * @param pageId - the page.
+   * @param untilMs - lines of this time and of before it go, but for those that something still goes by.
+   * @param maxCount - the most lines to delete at once.
+   * @returns how many went.
+   */
+  async deleteOldChanges(pageId: string, untilMs: number, maxCount: number): Promise<number> {
+    const [deletedCount = 0] = await this.database.writeBatch([
+      this.changeLog.toDeletion(pageId, untilMs, maxCount),
+    ]);
+    return deletedCount;
   }
 }
 

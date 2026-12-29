@@ -1,11 +1,17 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import { GcpMetadataTokenProvider, JsonApiGcsObjectClient } from '@stainlex/monitor-runners';
+import { type IBackupStore, StoreConditionCheckService } from '@stainlex/status';
 import {
   type IPublishTargetSources,
+  RoutingPublishTarget,
   StoreCredentialsService,
   type StoreRole,
 } from '@stainlex/status-runners';
 import type { IClock } from '@stainlex/writer-kit';
+
+import type { ICoreOptions } from './interfaces/i-core-options.js';
+import { EnvService } from './services/env.service.js';
+import { PageStoreService } from './services/page-store.service.js';
 
 /**
  * Binds the clients one of the status page's stores is opened with (F50, design appendix §B).
@@ -29,4 +35,47 @@ export function createStatusStoreClients(
       new GcpMetadataTokenProvider(httpRequester, clock),
     ),
   };
+}
+
+/**
+ * Binds what opens the private store of the backups, with the variables of its own.
+ *
+ * @param options - the front end's clock.
+ * @param variables - the variables of the stores.
+ * @param httpRequester - calls Cloud Storage.
+ * @returns opens the store of an address; the folder is the one that a relative address is in. No call is made yet.
+ */
+export function createBackupStoreOpener(
+  { clock }: Pick<ICoreOptions, 'clock'>,
+  variables: Readonly<Record<string, string>>,
+  httpRequester: IHttpRequester,
+): (address: string, startDirectory: string) => IBackupStore {
+  return (address, startDirectory) =>
+    new RoutingPublishTarget(address, {
+      ...createStatusStoreClients('backup', variables, httpRequester, clock),
+      startDirectory,
+    });
+}
+
+/**
+ * Binds what opens the public store of a status page, with the variables of the environment.
+ *
+ * @param options - the front end's clock and randomness.
+ * @param httpRequester - calls Cloud Storage.
+ * @returns the service.
+ */
+export function createPageStoreService(
+  { clock, random }: Pick<ICoreOptions, 'clock' | 'random'>,
+  httpRequester: IHttpRequester,
+): PageStoreService {
+  const storeVariables = new EnvService().resolveStatusStoreVariables();
+  return new PageStoreService(
+    new StoreCredentialsService({ read: () => storeVariables }),
+    new StoreConditionCheckService(random),
+    (address, startDirectory) =>
+      new RoutingPublishTarget(address, {
+        ...createStatusStoreClients('page', storeVariables, httpRequester, clock),
+        startDirectory,
+      }),
+  );
 }

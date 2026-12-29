@@ -8,12 +8,11 @@ export const componentWords = {
   countComponents,
   soon: 'It is on the page in about a minute.',
   keepIt: 'Keep it',
-  leaveMineOut: 'Leave mine out',
+  leaveMineOut: 'Discard my change',
   yours: 'Your version',
   onPageNow: 'On the page now',
   readersSee: 'Readers will see',
-  signInFirst:
-    'This needs a sign-in from the last hour. Sign out, sign in again, then come back here.',
+  filter: { label: 'Find a component', none: 'No component is called that.' },
   fields: {
     name: 'Name',
     description: 'Description',
@@ -21,10 +20,10 @@ export const componentWords = {
     group: 'Group',
     noGroup: 'No group',
     status: 'Status',
-    startDate: 'First day that counts, like 10 Jan 2027',
-    startDateLabel: 'First day that counts',
+    startDate: 'Count uptime from, like 10 Jan 2027',
+    startDateLabel: 'Uptime counts from',
     startDateHint:
-      'Uptime is worked out from this day on. Days before it was added here count as working.',
+      'Leave it empty to count from the day it was added. Days between this one and that day count as working.',
     startDateNone: 'The day it was added',
     uptime: 'Uptime',
     uptimeShown: 'Show its uptime on the page',
@@ -40,6 +39,7 @@ export const componentWords = {
     dayToCome: (day: string): string =>
       `${day} is still to come. Write a day that has passed, with its year.`,
     dayTwoReadings: 'This date can be read in two ways. Write it like 10 Jan 2027.',
+    yearOutOfRange: 'Write a year from 2000 to 2100.',
     dayAfterDowntime:
       'There is downtime on record before this day. Choose a day before that downtime.',
   },

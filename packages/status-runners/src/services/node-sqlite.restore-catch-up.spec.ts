@@ -1,0 +1,345 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  ComponentStatus,
+  createStatusModule,
+  type IRestoreFindings,
+  type ISiteModel,
+  IncidentState,
+  type IStatusContentServices,
+  type RestoreCatchUpService,
+} from '@stainlex/status';
+import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  emergencyValidators,
+  type IAdminPage,
+  openAdminPage,
+  pageComponentIds,
+} from '../../../status/src/test-support/emergency-page.spec-support.js';
+import {
+  type IStop,
+  ProcessSwitch,
+} from '../../../status/src/test-support/process-switch.spec-support.js';
+import {
+  CountingRandom,
+  describeChange,
+} from '../../../status/src/test-support/status-store-fixture.spec-support.js';
+import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
+
+const minuteMs = 60_000;
+const [payments, webhooks] = pageComponentIds;
+const { majorOutage, partialOutage } = ComponentStatus;
+
+/** The admin over a restored database. */
+interface IRestoredAdmin {
+  content: IStatusContentServices;
+  catchUp: RestoreCatchUpService;
+  /** Does what the publishing part of the tick does. */
+  publish: () => Promise<boolean>;
+}
+
+let folder: string;
+let databases: NodeSqliteStatusDatabase[];
+let target: InMemoryPublishTarget;
+let page: IAdminPage;
+let changeCount: number;
+/** Each admin makes ids of its own, as each start of a server does. */
+let adminCount = 0;
+
+/** Opens a database file, which is closed after the test. */
+async function openFile(name: string): Promise<NodeSqliteStatusDatabase> {
+  const database = await NodeSqliteStatusDatabase.open(join(folder, name), 'create');
+  databases.push(database);
+  return database;
+}
+
+/** Builds the admin over a database, whose every write may be the last. */
+function openAdmin(database: NodeSqliteStatusDatabase, stop: IStop | null = null): IRestoredAdmin {
+  adminCount += 1;
+  const random = new CountingRandom(100 + adminCount);
+  const process = new ProcessSwitch(stop);
+  const reached = process.wrapTarget(target);
+  const statusModule = createStatusModule({ clock: page.clock, random });
+  const store = statusModule.createStore(process.wrapDatabase(database));
+  const settings = { pageId: 'page', publicUrl: 'https://status.example.com', generator: '9.9.9' };
+  const pass = statusModule.createPublishPass({ store, target: reached, settings });
+  const isSiteModel = emergencyValidators.siteModel;
+  const catchUp = statusModule.createRestoreCatchUp({ store, target: reached, isSiteModel });
+  return {
+    content: statusModule.createContentServices(store),
+    catchUp,
+    publish: async (): Promise<boolean> => {
+      const isAllowed = await catchUp.prepare('page');
+      if (isAllowed) await pass.publish();
+      return isAllowed;
+    },
+  };
+}
+
+/** Puts a backup in the place of the lost database, as `status restore` does. */
+async function restore(backup: Uint8Array): Promise<NodeSqliteStatusDatabase> {
+  const name = `restored-${String(databases.length)}.sqlite`;
+  await writeFile(join(folder, name), backup);
+  const database = await openFile(name);
+  await database.writeBatch([
+    {
+      sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES ('page', 'p', 0, ?1)
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt, takenInAt = NULL`,
+      values: [page.clock.nowMs],
+    },
+  ]);
+  return database;
+}
+
+/** @returns the request of the next change, a minute after the one before. */
+function next(): { change: ReturnType<typeof describeChange>; seenRevision: null } {
+  changeCount += 1;
+  page.clock.nowMs += minuteMs;
+  return { change: describeChange(`change-${String(changeCount)}`), seenRevision: null };
+}
+
+/** Opens an incident about the payments. @returns its id. */
+async function openIncident(content: IStatusContentServices, name: string): Promise<string> {
+  const { target: opened } = await content.incidents.open(next(), {
+    ...{ name, state: IncidentState.investigating, message: `${name}: we are looking.` },
+    components: [{ id: payments, status: majorOutage }],
+  });
+  return opened.id;
+}
+
+/** @returns the public model. */
+function readModel(): ISiteModel {
+  const [key] = [...target.files.keys()].filter((name) => name.startsWith('site/')).slice(-1);
+  const manifest = JSON.parse(readText('publish.json')) as { site: string };
+  expect(key).toBeDefined();
+  return JSON.parse(readText(`site/${manifest.site}.json`)) as ISiteModel;
+}
+
+function readText(key: string): string {
+  return new TextDecoder().decode(target.files.get(key)?.bytes);
+}
+
+/** @returns what must be the same before and after: everything but the edition's own numbers. */
+function withoutEdition({ changedAtMs: _, serial: __, ...model }: ISiteModel): object {
+  return model;
+}
+
+/** Asks what an owner has to decide, for a page that was restored. */
+async function readFindings({ catchUp }: IRestoredAdmin): Promise<IRestoreFindings> {
+  const findings = await catchUp.readFindings('page');
+  if (findings === null) throw new Error('The page is not marked as restored.');
+  return findings;
+}
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'restore-catch-up-'));
+  databases = [];
+  changeCount = 0;
+  target = new InMemoryPublishTarget();
+  page = await openAdminPage(await openFile('status.sqlite'));
+});
+
+afterEach(async () => {
+  databases.forEach((database) => {
+    database.close();
+  });
+  await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+});
+
+/** Fills a page, takes a backup of it, and goes on until the disk is lost. */
+async function loseDisk(): Promise<{ backup: Uint8Array; ids: Record<string, string> }> {
+  const [database] = databases;
+  if (database === undefined) throw new Error('beforeEach opens the database.');
+  const live = openAdmin(database);
+  const { content } = live;
+  const known = await openIncident(content, 'Known');
+  const planned = await content.downtimes.open(next(), {
+    ...{ name: 'Upgrade', message: 'We upgrade the database.', state: IncidentState.scheduled },
+    componentIds: [webhooks],
+    scheduledFor: page.clock.nowMs + 60 * minuteMs,
+    scheduledUntil: page.clock.nowMs + 120 * minuteMs,
+  });
+  await live.publish();
+  const backup = await page.database.backUp();
+
+  await content.incidents.update(next(), known, {
+    ...{ state: IncidentState.resolved, message: 'It is over.' },
+  });
+  const fresh = await openIncident(content, 'Fresh');
+  await content.incidents.update(next(), fresh, {
+    ...{ message: 'Webhooks, too.', components: [{ id: webhooks, status: partialOutage }] },
+  });
+  await content.downtimes.update(next(), planned.target.id, {
+    ...{ state: IncidentState.cancelled, message: 'Not today.' },
+  });
+  const { target: added } = await content.components.create(next(), { name: 'Reports' });
+  await content.components.change(next(), webhooks, { name: 'Event delivery' });
+  await content.pageSettings.change(next(), { headline: 'New headline' });
+  await live.publish();
+  return {
+    backup,
+    ids: { known, fresh, planned: planned.target.id, added: added.id },
+  };
+}
+
+describe('RestoreCatchUpService (F50, task 1769)', () => {
+  it('brings back incidents published after the backup', async () => {
+    const { backup, ids } = await loseDisk();
+    const before = readModel();
+    page.clock.nowMs += minuteMs;
+
+    const admin = openAdmin(await restore(backup));
+    await expect(admin.publish()).resolves.toBe(true);
+
+    const { content } = admin;
+    expect(await content.incidents.read('page', ids.known ?? '')).toMatchObject({
+      state: IncidentState.resolved,
+    });
+    expect(await content.incidents.read('page', ids.fresh ?? '')).toMatchObject({
+      name: 'Fresh',
+      state: IncidentState.investigating,
+      updates: [{ body: 'Fresh: we are looking.' }, { body: 'Webhooks, too.' }],
+    });
+    expect(await content.downtimes.read('page', ids.planned ?? '')).toMatchObject({
+      state: IncidentState.cancelled,
+    });
+    // The page is as it was, but for the short history of the component that the backup did not know.
+    const [old, now] = [before, readModel()].map((model) =>
+      withoutEdition({
+        ...model,
+        components: model.components.map((one) => ({ ...one, uptime: null })),
+      }),
+    );
+    expect(now).toEqual(old);
+    expect(readModel().components.map(({ uptime }) => uptime?.spans.at(-1)?.status)).toEqual(
+      before.components.map(({ uptime }) => uptime?.spans.at(-1)?.status),
+    );
+  });
+
+  it('takes back once, and what the team does afterwards stays', async () => {
+    const { backup, ids } = await loseDisk();
+    const admin = openAdmin(await restore(backup));
+    await admin.publish();
+
+    await admin.content.incidents.delete(next(), ids.fresh ?? '');
+    const added = await openIncident(admin.content, 'After the restore');
+    await expect(admin.publish()).resolves.toBe(true);
+    await expect(admin.publish()).resolves.toBe(true);
+
+    const events = readModel().events.map(({ id }) => id);
+    expect(events).toContain(added);
+    expect(events).not.toContain(ids.fresh);
+  });
+
+  it('ends at the same page when it is stopped at any write', async () => {
+    const { backup } = await loseDisk();
+    const published = new Map(target.files);
+    page.clock.nowMs += minuteMs;
+    await openAdmin(await restore(backup)).publish();
+    const expected = withoutEdition(readModel());
+
+    let isFinished = false;
+    for (let atWrite = 1; !isFinished; atWrite += 1) {
+      target = new InMemoryPublishTarget();
+      published.forEach((file, key) => target.files.set(key, file));
+      const database = await restore(backup);
+      isFinished = await openAdmin(database, { atWrite, isWritten: atWrite % 2 === 0 })
+        .catchUp.prepare('page')
+        .then(
+          () => true,
+          () => false,
+        );
+      await openAdmin(database).publish();
+      expect(withoutEdition(readModel()), `write ${String(atWrite)}`).toEqual(expected);
+    }
+  });
+
+  it('asks about an incident the page no longer shows', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const deleted = await openIncident(live.content, 'Deleted since');
+    await openIncident(live.content, 'Still there');
+    await live.publish();
+    const backup = await page.database.backUp();
+    await live.content.incidents.delete(next(), deleted);
+    await live.content.components.archive(next(), webhooks);
+    await live.publish();
+    const before = readText('publish.json');
+    page.clock.nowMs += minuteMs;
+
+    const restored = await restore(backup);
+    const admin = openAdmin(restored);
+    await expect(admin.publish()).resolves.toBe(false);
+    expect(readText('publish.json')).toBe(before);
+    expect(await readFindings(admin)).toEqual({
+      incidents: [{ id: deleted, name: 'Deleted since', isDowntime: false }],
+      components: [{ id: webhooks, name: expect.any(String) as string }],
+      unknownPageCount: 0,
+    });
+
+    await admin.content.incidents.delete(next(), deleted);
+    await expect(admin.publish()).resolves.toBe(false);
+    // The owner lets the component be shown again.
+    await restored.writeBatch([{ sql: 'UPDATE publication SET restoredAt = NULL', values: [] }]);
+    await expect(admin.publish()).resolves.toBe(true);
+    const { components, events } = readModel();
+    expect(events.map(({ name }) => name)).toEqual(['Still there']);
+    expect(components.map(({ id }) => id)).toContain(webhooks);
+  });
+
+  it('knows an incident that had not got to the page yet from one that was deleted', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    await live.publish();
+    // Publishing fails from here on, until the disk is lost.
+    const unpublished = await openIncident(live.content, 'Never got there');
+    await live.content.pageSettings.change(next(), { headline: 'Neither did this' });
+
+    const admin = openAdmin(await restore(await page.database.backUp()));
+    await expect(admin.publish()).resolves.toBe(true);
+
+    expect(readModel().events.map(({ id }) => id)).toEqual([unpublished]);
+    expect(readModel().page.headline).toBe('Neither did this');
+  });
+
+  it('starts no restore after ordinary CLI writes', async () => {
+    const { backup } = await loseDisk();
+    // Somebody copied an old volume by hand: the page is ahead, as it is after writes without the admin, and there is no mark.
+    await writeFile(join(folder, 'copied.sqlite'), backup);
+    const copied = await openFile('copied.sqlite');
+    const before = await copied.readAll({ sql: 'SELECT id FROM incident', values: [] });
+    const admin = openAdmin(copied);
+
+    await expect(admin.catchUp.prepare('page')).resolves.toBe(true);
+
+    await expect(admin.catchUp.readFindings('page')).resolves.toBeNull();
+    await expect(copied.readAll({ sql: 'SELECT id FROM incident', values: [] })).resolves.toEqual(
+      before,
+    );
+  });
+
+  it('refuses the store of another page, and publishes to an empty one', async () => {
+    const { backup } = await loseDisk();
+    const manifest = JSON.parse(readText('publish.json')) as { site: string };
+    const file = target.files.get(`site/${manifest.site}.json`);
+    if (file === undefined) throw new Error('The page is published.');
+    const model = readModel();
+    const other = { ...model, page: { ...model.page, id: 'another', name: 'Another page' } };
+    file.bytes = new TextEncoder().encode(JSON.stringify(other));
+    const database = await restore(backup);
+    await expect(openAdmin(database).publish()).rejects.toMatchObject({
+      code: 'statusOtherPagePublished',
+      message: expect.stringContaining('"Another page"') as string,
+    });
+
+    target = new InMemoryPublishTarget();
+    await expect(openAdmin(database).publish()).resolves.toBe(true);
+    expect(readModel().events.length).toBeGreaterThan(0);
+  });
+});

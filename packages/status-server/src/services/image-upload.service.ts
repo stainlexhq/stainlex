@@ -46,6 +46,21 @@ export class ImageUploadService {
     return this.takeFile(file, slot, chosenKey);
   }
 
+  /**
+   * Stores an image that was chosen before once more, just before it is saved.
+   *
+   * @param key - its key.
+   * @returns what is wrong: the image is gone, or the store does not answer; `undefined` when nothing is.
+   */
+  async renewImage(key: string): Promise<string | undefined> {
+    try {
+      return (await this.images.renew(key)) ? undefined : words.gone;
+    } catch {
+      this.reportFailure(logLine`An image of the settings could not be stored`);
+      return words.notStored;
+    }
+  }
+
   /** Stores a new file, or says why not; then the image chosen before it stays. */
   private async takeFile(
     file: File,

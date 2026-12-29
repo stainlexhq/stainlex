@@ -42,7 +42,8 @@ export class IncidentLogService {
    * @returns the panel.
    */
   async renderLog(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
-    const { id: pageId, timeZone } = view.page;
+    const { id: pageId } = view.page;
+    const { zoneId } = view.zone;
     const target = { kind: ChangeTargetKind.incident, id: incident.id };
     const changes = await this.content.changeLog.readChangesSince({ pageId, target }, 0);
     const names = await this.members.readNames(changes.flatMap(({ actor }) => actor.id ?? []));
@@ -51,8 +52,8 @@ export class IncidentLogService {
       incidentWords.onlyTeam,
       safeHtml`<ol class="panel-body steps">
 ${lines.map(({ change, deed }) => {
-  const day = formatOtherDay(change.atMs, incident.startedAt, timeZone);
-  const clock = formatClockBeside(change.atMs, change.atMs, timeZone);
+  const day = formatOtherDay(change.atMs, incident.startedAt, zoneId);
+  const clock = formatClockBeside(change.atMs, change.atMs, zoneId);
   return safeHtml`<li><time datetime="${new Date(change.atMs).toISOString()}">${clock}</time><span><b>${describeActor(change.actor, names)}</b> ${deed}${day === null ? '' : words.onDay(day)}</span></li>
 `;
 })}</ol>`,
@@ -105,6 +106,9 @@ function describeOpening(state: string): string {
 
 /** @returns what an update did. */
 function describeSaid(before: string, after: string): string {
+  if (before === String(IncidentState.withdrawn) && after === String(IncidentState.draft)) {
+    return words.returned;
+  }
   return isPublicState(before) ? describeUpdate(before, after) : describeDraftUpdate(after);
 }
 

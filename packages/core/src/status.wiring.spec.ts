@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import type * as statusServerPackage from '@stainlex/status-server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +21,30 @@ describe('createStatusMethods (F50, task 1720)', () => {
     });
 
     expect(status.statusModule).toHaveProperty('createStore');
+    expect(serverLoads.count).toBe(0);
+
+    const databasePath = join(tmpdir(), 'no-such-folder', 'status.sqlite');
+    const publicUrl = 'https://status.example.com';
+    const page = { databasePath, publicUrl };
+    await expect(
+      status.publish({
+        ...page,
+        ...{
+          storeAddress: './page',
+          directory: tmpdir(),
+          isOtherStore: false,
+          isDryRun: false,
+          isPlain: false,
+        },
+      }),
+    ).rejects.toThrow(databasePath);
+    await expect(
+      status.preview({
+        ...page,
+        ...{ publishTo: './page', configDirectory: tmpdir() },
+        folder: join(tmpdir(), 'no-such-preview'),
+      }),
+    ).rejects.toThrow(databasePath);
     expect(serverLoads.count).toBe(0);
 
     await expect(status.loadServerModule()).resolves.toHaveProperty('createAdminHandler');

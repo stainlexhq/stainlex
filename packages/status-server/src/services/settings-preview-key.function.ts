@@ -8,9 +8,10 @@ import type { IPreviewFields } from '../interfaces/i-preview-fields.js';
  * a preview works with several servers and on Workers.
  *
  * @param fields - the settings.
+ * @param customTextKey - where the team's own CSS and HTML are, see {@link IPreviewFields}.
  * @returns the last part of the address.
  */
-export function toPreviewKey(fields: PageFields): string {
+export function toPreviewKey(fields: PageFields, customTextKey: string | null): string {
   const {
     name,
     headline,
@@ -25,6 +26,7 @@ export function toPreviewKey(fields: PageFields): string {
   const preview: IPreviewFields = {
     ...{ name, headline, timeZone, theme, accentColour, logoKey, darkLogoKey, isNameInLogo },
     linkLabels: links.map(({ label }) => label),
+    customTextKey,
   };
   const bytes = new TextEncoder().encode(JSON.stringify(preview));
   return btoa(String.fromCharCode(...bytes))
@@ -62,7 +64,9 @@ function isPreviewFields(value: unknown): value is IPreviewFields {
   }
   new Intl.DateTimeFormat('en', { timeZone });
   return (
-    ['headline', 'logoKey', 'darkLogoKey'].every((key) => isTextOrNull(fields.get(key))) &&
+    ['headline', 'logoKey', 'darkLogoKey', 'customTextKey'].every((key) =>
+      isTextOrNull(fields.get(key)),
+    ) &&
     isLook(fields) &&
     isLabelList(fields.get('linkLabels'))
   );

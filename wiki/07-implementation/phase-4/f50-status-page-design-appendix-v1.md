@@ -25,7 +25,7 @@ CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER
 
 CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 );
 CREATE TABLE publication (
@@ -195,6 +195,10 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
 
+`incident.teamRemindersJson` also holds (task 1754): `openSince`, from which the hours in `open` count, since an incident can
+be opened again; and for downtime the planned times of which the team was told, `startToldFor`, `endHeldFor`, `endAskedFor`
+and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part keeps the keys of the others.
+
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.
 
@@ -245,8 +249,10 @@ have different owners.
 | `monitorHistory` | The monitor's own `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY`; here with a key that may only read |
 
 - **Unset means the standard AWS credentials.** An endpoint is needed only for a store that is not Amazon's. A key pair
-  counts with or without one; half a pair is `Status/SecretMissing`. The standard `AWS_REGION` serves all three; the
-  client follows a bucket to its own region, and a store with an endpoint gets `auto` when it is unset.
+  counts with or without one; half a pair is `Status/SecretMissing`.
+- **Each store has a region of its own** (2026-12-29): `STAINLEX_STATUS_S3_REGION`, `STAINLEX_STATUS_BACKUP_S3_REGION`,
+  `STAINLEX_MONITOR_S3_REGION`; else `AWS_REGION`; else `auto` with an endpoint and `us-east-1` without one, from where the
+  client follows a bucket to its own region. The monitor itself leaves an unset region to the SDK, as before.
 - **`gs://` works only where Google's own credentials are present,** as on its virtual machines and Cloud Run. There is
   no key for it, so `--without-admin` does not work from a laptop. `init` and `doctor` warn and advise S3 or the R2
   store.
@@ -275,7 +281,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
-| `status publish [--to <store>]` | H S | A full publish, to another store if asked. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
+| `status publish [--to <store>] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
 | `status export` | H | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
@@ -292,7 +298,7 @@ scope is the session: no API key opens it.
 |---|---|
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
-| `open` | 300 a minute for an IP address |
+| `open` | 300 a minute for an IP address. The admin's own style, script and typefaces are not counted: they come from memory, and an office shares one address |
 | `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 an hour for an account from one address. A mailbox gets 20 sign-in links an hour at most |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
@@ -325,6 +331,7 @@ Screens have `read` for a GET and `write` for a POST.
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
 | `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
 | `POST /sign-out` | Ends the session | reader | `write` | session |
+| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | reader | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
 **Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
@@ -366,7 +373,7 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 - **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
   (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
   update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
-  its offset.
+  its offset, and is in the years 2000 to 2100, on the screens as well.
 - **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
   JSON at most. A new one takes the place of the old. It is on no public file.
 - **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`

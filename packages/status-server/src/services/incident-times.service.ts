@@ -1,24 +1,18 @@
 import {
   type IReadMoment,
   type IReadWindow,
-  type ITypedMoment,
   type IWindowFieldProblem,
   type IWindowMoment,
-  pageWords,
-  type TypedMomentReading,
   TypedWindowOutcome,
-  type TypedWindowReading,
-  type TypedWindowService,
   WindowField,
-  type WindowReadBackService,
-  YearlessDay,
 } from '@stainlex/status';
 
+import type { IncidentTimeReader } from '../browser/incident-time-reader.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { IIncidentTimesReading } from '../interfaces/i-incident-times-reading.js';
 import type { IIncidentValues } from '../interfaces/i-incident-values.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
-import type { ITypedTime } from '../interfaces/i-typed-time.js';
 import { isSameTypedTime } from './incident-values.function.js';
 
 /** The name of the form's field for each field the reader knows. */
@@ -44,38 +38,35 @@ export const noTimes: IIncidentTimesReading = {
  * incident is never still to come.
  */
 export class IncidentTimesService {
-  /**
-   * @param reader - reads typed dates and times.
-   * @param readBacks - writes back what was understood.
-   */
-  constructor(
-    private readonly reader: TypedWindowService,
-    private readonly readBacks: WindowReadBackService,
-  ) {}
+  /** @param reader - reads the typed fields, as the admin's script does. */
+  constructor(private readonly reader: IncidentTimeReader) {}
 
   /**
    * Reads the times of a sent form.
    *
    * @param sent - the form. A time the person left as it was is not read: a field has no seconds, so reading it would move
    *   the time.
-   * @param timeZone - the page's zone, in which the times are typed.
+   * @param view - the person's zone, in which the times are typed, and the page's.
    * @returns the times that were changed; or what is wrong with them; or what the person is asked first. Without the
    *   browser's help nobody has seen how a time was read, so a new reading is asked about once.
    */
-  readTimes(sent: ISentIncidentForm, timeZone: string): IIncidentTimesReading {
+  readTimes(
+    sent: ISentIncidentForm,
+    { page, zone }: Pick<IIncidentScreenView, 'page' | 'zone'>,
+  ): IIncidentTimesReading {
     const isStartChanged = !isSameTypedTime(sent.values.start, sent.seen.start);
     const isEndChanged = isEndAsked(sent);
     if (!isStartChanged && !isEndChanged) {
       return noTimes;
     }
-    const reading = this.readTyped(sent.values, timeZone);
+    const reading = this.reader.read(sent.values, zone.zoneId);
     if (reading.outcome === TypedWindowOutcome.problem) {
       return { ...noTimes, errors: toErrors(reading.problems) };
     }
     if (reading.outcome === TypedWindowOutcome.question) {
       return { ...noTimes, question: reading };
     }
-    const times = this.toTimes(reading, timeZone);
+    const times = this.toTimes(reading, page.timeZone);
     if (!isStartChanged) {
       delete times.startedAt;
     }
@@ -85,22 +76,22 @@ export class IncidentTimesService {
     return { ...times, isTimeAsked: times.errors.size === 0 && times.readBack !== sent.readBack };
   }
 
-  /** Reads the start alone, or the start and the end of an incident that is over. */
-  private readTyped(
-    { isOver, start, end }: IIncidentValues,
-    zoneId: string,
-  ): TypedMomentReading | TypedWindowReading {
-    const context = { zoneId, language: pageWords.language, yearlessDay: YearlessDay.latest };
-    return isOver
-      ? this.reader.read({ ...context, start: toTypedMoment(start), end: toTypedMoment(end) })
-      : this.reader.readMoment(toTypedMoment(start), context);
+  /**
+   * Finds out when an incident began that is shown before anything is saved.
+   *
+   * @param values - the fields.
+   * @param view - the person's zone.
+   * @returns the start, in milliseconds since 1970; `null` when none is typed that can be read.
+   */
+  readStart(values: IIncidentValues, { zone }: IIncidentScreenView): number | null {
+    const reading = this.reader.read({ ...values, isOver: false }, zone.zoneId);
+    return reading.outcome === TypedWindowOutcome.moment ? Date.parse(reading.at.moment) : null;
   }
 
   /** @returns the moments of a reading and what was understood; or an error for each that is still to come. */
-  private toTimes(reading: IReadMoment | IReadWindow, timeZone: string): IIncidentTimesReading {
-    const { language } = pageWords;
+  private toTimes(reading: IReadMoment | IReadWindow, pageZoneId: string): IIncidentTimesReading {
+    const readBack = this.reader.describe(reading, pageZoneId);
     if (reading.outcome === TypedWindowOutcome.moment) {
-      const readBack = this.readBacks.buildMomentReadBack(reading, timeZone, language);
       const startedAt = Date.parse(reading.at.moment);
       return { ...noTimes, errors: findTimesToCome(reading.at, null), readBack, startedAt };
     }
@@ -108,7 +99,7 @@ export class IncidentTimesService {
     return {
       ...noTimes,
       errors: findTimesToCome(start, end),
-      readBack: this.readBacks.buildReadBack(reading, timeZone, language),
+      readBack,
       startedAt: Date.parse(start.moment),
       endedAt: Date.parse(end.moment),
     };
@@ -119,11 +110,6 @@ export class IncidentTimesService {
 function isEndAsked({ values: { isOver, end }, seen }: ISentIncidentForm): boolean {
   const isEmpty = end.dateText === '' && end.timeText === '';
   return isOver && (isEmpty || !isSameTypedTime(end, seen.end));
-}
-
-/** @returns the fields as the reader takes them. Of a time that happens twice the first is meant; the read-back says which. */
-function toTypedMoment({ dateText, timeText }: ITypedTime): ITypedMoment {
-  return { dateText, timeText, isSecond: false };
 }
 
 /** @returns the words by the name of the form's field. */

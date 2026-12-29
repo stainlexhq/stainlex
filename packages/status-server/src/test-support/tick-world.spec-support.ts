@@ -9,6 +9,8 @@ import {
 } from '@stainlex/status/test-support/full-database';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 
+import { emergencyValidators } from '../../../status/src/test-support/emergency-page.spec-support.js';
+import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
@@ -85,6 +87,9 @@ export class TickWorld {
   /** What the servers logged. */
   readonly logLines: string[] = [];
 
+  /** Says whether the clock may change the page; a test may shut it. */
+  isCaughtUp = true;
+
   private readonly target: InMemoryPublishTarget;
 
   private constructor(readonly access: AdminAccess) {
@@ -97,12 +102,11 @@ export class TickWorld {
     access.clock.advance(fullDatabaseTimes.updateAt + 180_000 - access.clock.now().getTime());
     const { database } = access.server;
     await fillFullDatabase(database);
-    // The full database has a row in every table, also in those that say what servers did before.
+    // The full database has a row in every table, also in those that say what servers did before. Of a draft from the
+    // monitor the team would hear at once.
+    const leftOvers = ['publication', 'lease', 'stoppedPart', "incident WHERE origin = 'monitor'"];
     await database.writeBatch(
-      ['publication', 'lease', 'stoppedPart'].map((table) => ({
-        sql: `DELETE FROM ${table}`,
-        values: [],
-      })),
+      leftOvers.map((rows) => ({ sql: `DELETE FROM ${rows}`, values: [] })),
     );
     return new TickWorld(access);
   }
@@ -112,10 +116,12 @@ export class TickWorld {
    *
    * @param config - the parts of `status.yml` that are on.
    * @param feedStores - the stores of the monitor's history.
+   * @param backupFiles - the private store of the backups; none when left out.
    */
   async buildServer(
     config: Pick<IStatusConfig, 'heartbeatUrl' | 'teamAlerts'> = {},
     feedStores: readonly IFeedStore[] = [],
+    backupFiles: IBackupOptions['files'] | null = null,
   ): Promise<IWorkingServer> {
     const server = await this.access.openServer();
     const serverModule = this.access.buildServerModule();
@@ -130,9 +136,18 @@ export class TickWorld {
       ...shared,
       target,
       feedStores,
+      backups:
+        backupFiles === null
+          ? null
+          : { files: backupFiles, useCopy: (use): Promise<void> => server.database.useCopy(use) },
       publicUrl,
+      restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
+        ...{ store: server.store, target },
+        isSiteModel: emergencyValidators.siteModel,
+      }),
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),
+      catchUpGate: { isCaughtUp: () => Promise.resolve(this.isCaughtUp) },
       alerts: serverModule.createTeamAlertService({ ...shared, config, mailer: null }),
     });
     return { server, target, serverModule, loop };

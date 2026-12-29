@@ -1,18 +1,8 @@
 /**
- * Names the place of a time zone, to say whose days a screen shows.
- *
- * @param timeZone - the IANA time zone, such as `Europe/London`.
- * @returns the place, such as `London`.
- */
-export function toZonePlace(timeZone: string): string {
-  return timeZone.replace(/^.*\//, '').replaceAll('_', ' ');
-}
-
-/**
  * Writes a day the way every screen does (F50, look guide §8.1): `10 Jan 2027`.
  *
  * @param atMs - a moment of the day, in milliseconds since 1970.
- * @param timeZone - the IANA time zone whose day it is: the page's.
+ * @param timeZone - the IANA time zone whose day it is.
  * @returns the day.
  */
 export function formatDay(atMs: number, timeZone: string): string {

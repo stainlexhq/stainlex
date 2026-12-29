@@ -168,16 +168,30 @@ function listOtherStyles(page: Document, other: Document): HTMLLinkElement[] {
   return listStyles(page).filter((link) => !present.has(link.getAttribute('href')));
 }
 
+/**
+ * Finds the open page's stylesheet that has to stay after a newer one, since the last one wins: the team's own stays after
+ * ours when only ours is new.
+ *
+ * @returns the element, or `null` when the newer one goes last.
+ */
+function findStyleAfter(newer: HTMLLinkElement, next: Document): HTMLLinkElement | null {
+  const nextStyles = listStyles(next);
+  const later = nextStyles.slice(nextStyles.indexOf(newer) + 1);
+  const laterAddresses = new Set(later.map((link) => link.getAttribute('href')));
+  return listStyles(document).find((link) => laterAddresses.has(link.getAttribute('href'))) ?? null;
+}
+
 /** Adds the styles only the newer page has, and waits for them, so that nothing is seen without its style. */
 async function addStyles(next: Document): Promise<void> {
-  const added = listOtherStyles(next, document).map((link) => document.importNode(link));
+  const added = listOtherStyles(next, document);
   await Promise.all(
     added.map(
-      (link) =>
+      (newer) =>
         new Promise((resolve) => {
+          const link = document.importNode(newer);
           link.addEventListener('load', resolve);
           link.addEventListener('error', resolve);
-          document.head.append(link);
+          document.head.insertBefore(link, findStyleAfter(newer, next));
         }),
     ),
   );

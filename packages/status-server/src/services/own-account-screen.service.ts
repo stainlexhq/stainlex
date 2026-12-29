@@ -1,3 +1,5 @@
+import { ChangeIdReusedException } from '@stainlex/status';
+
 import { emailLinkRules } from '../constants/email-link-rules.constant.js';
 import { peopleWords } from '../constants/people-words.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
@@ -9,14 +11,20 @@ import type { IListedMember } from '../interfaces/i-listed-member.js';
 import type { IOwnAccountScreenParts } from '../interfaces/i-own-account-screen-parts.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
+import type { IScreenBody } from '../interfaces/i-screen-body.js';
 import type { ISignInProvider } from '../interfaces/i-sign-in-provider.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
+import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderIcon } from './admin-icon.function.js';
 import { renderMessage } from './admin-message.function.js';
 import { findProviderByIssuer, nameIssuer } from './find-provider.function.js';
+import { renderNameForm } from './member-name-form.function.js';
+import { readNameForm } from './people-form.function.js';
+import { assertRecentSignIn } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
+import { emptyForm } from './typed-form.function.js';
 
 const { own: words } = peopleWords;
 
@@ -26,7 +34,7 @@ const { own: words } = peopleWords;
  *
  * @remarks
  * Adding needs a sign-in of the last hour: with a session that somebody left open, a stranger could otherwise add a way in
- * of their own, and keep it after the session is over.
+ * of their own, and keep it after the session is over. A new name needs no more than the session.
  */
 export class OwnAccountScreenService {
   /** @param parts - what the screen works with. */
@@ -46,18 +54,56 @@ export class OwnAccountScreenService {
         ...screen,
         method: 'POST',
         limit: RouteLimit.write,
-        isRecentSignInNeeded: true,
-        handle: async (request, { member }) =>
-          this.parts.signInScreen.startAdding(
-            request,
-            readText(await request.formData(), 'method'),
-            member.id,
-          ),
+        // Only a new way to sign in needs one, and asks for it itself.
+        isRecentSignInNeeded: false,
+        handle: (request, context) => this.change(request, context),
       },
     ];
   }
 
-  private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
+  private async change(request: Request, { member }: IMemberRouteContext): Promise<Response> {
+    const form = await request.formData();
+    if (readText(form, 'action') === 'rename') {
+      return this.rename(form, member);
+    }
+    assertRecentSignIn(member);
+    return this.parts.signInScreen.startAdding(request, readText(form, 'method'), member.id);
+  }
+
+  /** Changes what the person is called; or shows the form again with what does not fit. */
+  private async rename(form: FormData, member: ISignedInMember): Promise<Response> {
+    const { pages, changeForms, memberChanges } = this.parts;
+    const { typed, value } = readNameForm(form);
+    if (value === null) {
+      return this.draw(member, { status: 422 }, typed);
+    }
+    const page = await pages.requirePage();
+    const request = changeForms.readRequest(form, page, member);
+    try {
+      await memberChanges.rename(request, member.id, { name: value, oldName: member.name });
+    } catch (error) {
+      if (!(error instanceof ChangeIdReusedException)) throw error;
+      const message = renderMessage({ tone: 'ask', ...peopleWords.formUsed });
+      return this.draw(member, { message, status: 409 });
+    }
+    return pages.toRedirect('/me', { done: 'renamed' });
+  }
+
+  private show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
+    const done = new URL(request.url).searchParams.get('done') ?? '';
+    const { addedMessage: added, renamedMessage: renamed } = words;
+    const message = new Map(Object.entries({ added, renamed })).get(done);
+    return this.draw(
+      member,
+      message === undefined ? {} : { message: renderMessage({ tone: 'done', ...message }) },
+    );
+  }
+
+  private async draw(
+    member: ISignedInMember,
+    { message = '', status }: Omit<IScreenBody, 'content'>,
+    typed: ITypedForm = emptyForm,
+  ): Promise<Response> {
     const { pages, members } = this.parts;
     const page = await pages.requirePage();
     const [people, issuers] = await Promise.all([
@@ -68,16 +114,16 @@ export class OwnAccountScreenService {
     if (person === undefined) {
       throw new RequestRefusedException(404);
     }
-    const isAdded = new URL(request.url).searchParams.get('done') === 'added';
-    const message = isAdded ? renderMessage({ tone: 'done', ...words.addedMessage }) : '';
-    return pages.toResponse(page, {
+    const nameForm = renderNameForm(this.parts, { page, member }, { person, typed, path: '/me' });
+    const screen = {
       title: words.title,
       menuPath: '/me',
       member,
       message: safeHtml`${message}${member.hasRecentSignIn ? '' : renderSignInAgain('/me')}`,
       actions: null,
-      content: safeHtml`<div class="columns columns-even">${this.renderWays(member, person, issuers)}${this.renderPerson(person)}</div>`,
-    });
+      content: safeHtml`<div class="columns columns-even">${this.renderWays(member, person, issuers)}${this.renderPerson(person, nameForm)}</div>`,
+    };
+    return pages.toResponse(page, screen, status);
   }
 
   /** @returns every way that is on, and the ones the person has that are on no more. */
@@ -135,10 +181,11 @@ ${list}<p class="panel-footer">${note}</p></section>`;
 `;
   }
 
-  private renderPerson({ name, email, role }: IListedMember): SafeHtml {
+  private renderPerson({ name, email, role }: IListedMember, nameForm: SafeHtml): SafeHtml {
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${words.you}</h2></div>
 <dl class="details"><div><dt>${peopleWords.person.name}</dt><dd>${name}</dd></div>
 <div><dt>${peopleWords.person.email}</dt><dd>${email ?? words.noEmail}</dd></div>
-<div><dt>${words.role}</dt><dd>${roleLabels[role]}</dd></div></dl></section>`;
+<div><dt>${words.role}</dt><dd>${roleLabels[role]}</dd></div></dl>
+${nameForm}</section>`;
   }
 }

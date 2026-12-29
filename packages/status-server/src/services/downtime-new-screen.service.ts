@@ -19,6 +19,7 @@ import {
 } from './downtime-form-state.function.js';
 import { createValues, listChosenNames, readDowntimeForm } from './downtime-values.function.js';
 import { renderSetback } from './incident-form-state.function.js';
+import { renderDraftNote } from './form-draft.function.js';
 import { readFormZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -135,9 +136,7 @@ export class DowntimeNewScreenService {
     status = 200,
   ): Promise<Response> {
     const { add } = downtimeWords;
-    const kept = state.isFresh
-      ? safeHtml`<div class="message draft-note" data-draft-note role="status" hidden><p><b>${add.draftTitle}</b></p><button class="button button-secondary button-small" type="button" data-draft-clear>${add.draftClear}</button></div>`
-      : '';
+    const kept = state.isFresh ? renderDraftNote() : '';
     const content = safeHtml`${message}${kept}${await this.tools.forms.renderForm(view, state)}`;
     return this.tools.pages.toResponse(view, { title: add.title, actions: null, content }, status);
   }
@@ -149,7 +148,7 @@ function toOpening(
   { values, isRunning }: ISentDowntimeForm,
   { reading: { window } }: IDowntimeCheck,
 ): IDowntimeOpening {
-  const { name, message, parts, isReleasing } = values;
+  const { name, message, parts, isStarting, isEnding, isReleasing } = values;
   const usual = buildUsualMessage(listChosenNames(components, values));
   return {
     name,
@@ -157,6 +156,8 @@ function toOpening(
     componentIds: parts === '' ? [] : parts.split(' '),
     scheduledFor: Date.parse(window?.start.moment ?? ''),
     scheduledUntil: Date.parse(window?.end.moment ?? ''),
+    isStartAutomatic: isStarting !== '',
+    isEndAutomatic: isEnding !== '',
     isReleasingComponents: isReleasing !== '',
     ...(isRunning ? { state: IncidentState.inProgress } : {}),
   };

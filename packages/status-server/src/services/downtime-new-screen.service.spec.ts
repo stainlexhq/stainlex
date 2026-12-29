@@ -42,7 +42,7 @@ describe('the least a person must give (F50, task 1752)', () => {
       scheduledFor: Date.parse('2026-12-29T15:00:00Z'),
       scheduledUntil: Date.parse('2026-12-29T16:00:00Z'),
       components: [{ id: await findComponentId(screens, 'Payments API') }],
-      steps: { release: { isOn: true } },
+      steps: { start: { isOn: true }, end: { isOn: true }, release: { isOn: true } },
     });
     expect(downtime.updates[0]?.body).toBe(
       'We are doing planned work on Payments API. It may be unavailable during this time.',
@@ -58,7 +58,11 @@ describe('the least a person must give (F50, task 1752)', () => {
 
     const answer = await screens.send(path, form);
 
-    expect(readWords(await answer.text())).toContain('Tick at least one component.');
+    const asked = await answer.text();
+    expect(readWords(asked)).toContain('Tick at least one component.');
+    // The keyboard goes on at the first box, whose group says what is missing.
+    expect(asked).toMatch(/<input type="checkbox" name="part" value="\w+" autofocus>/);
+    expect(asked.match(/ autofocus/g)).toHaveLength(1);
   });
 
   it('takes "Everything" for every component, and names them', async () => {
@@ -71,11 +75,29 @@ describe('the least a person must give (F50, task 1752)', () => {
     );
   });
 
-  it('promises neither the clock nor emails', async () => {
-    const words = readWords(await screens.open('/downtime/new'));
+  it('says that it starts and ends by itself, and promises no emails', async () => {
+    const html = await screens.open('/downtime/new');
 
-    expect(words).toContain('You start and finish it yourself, with one press each.');
-    expect(words).not.toMatch(/by itself|email|subscriber/i);
+    expect(html).toMatch(/data-will="on on">[^<]*It starts and ends by itself\.</);
+    expect(html).toMatch(/data-will="off off" hidden>[^<]*You start and finish it yourself/);
+    expect(html).toContain('<span data-starting="yes">It says ');
+    expect(html).toContain('<span data-ending="yes">It says ');
+    expect(readWords(html)).not.toMatch(/email|subscriber|team is told/i);
+  });
+
+  it('starts and ends by hand when the switches are off', async () => {
+    const html = await screens.open('/downtime/new');
+    const part = await findComponentId(screens, 'Payments API');
+    const { path, form } = fillForm(html, newDowntimeMarker, { name: 'Upgrade', part });
+    form.delete('isStarting');
+    form.delete('isEnding');
+
+    const answer = await screens.send(path, form);
+
+    const downtime = await readDowntimeAt(screens, answer.headers.get('Location') ?? '');
+    const { start, end, release } = downtime.steps;
+    expect([start.isOn, end.isOn, release.isOn]).toEqual([false, false, true]);
+    expect(await screens.follow(answer)).toMatch(/data-starting="no">Press/);
   });
 
   it('opens for an editor only', async () => {
@@ -137,6 +159,14 @@ describe('the time of new downtime (F50, task 1752)', () => {
     const asked = readWords(await answer.text());
     expect(asked).toContain('Your time: New York');
     expect(asked).toContain('22:00 to 23:00. 03:00 UTC on Monday.');
+  });
+
+  it('says beside the day that its year cannot be', async () => {
+    const asked = await sendDowntime(screens, { startDate: '10 Jan 9999', startTime: '22:00' });
+    const answer = await screens.submit(await asked.text(), newDowntimeMarker, {});
+
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('Write a year from 2000 to 2100.');
   });
 
   it('offers the second 01:30 on the day it happens twice', async () => {

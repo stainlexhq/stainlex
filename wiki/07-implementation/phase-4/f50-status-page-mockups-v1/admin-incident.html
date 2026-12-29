@@ -54,7 +54,7 @@
 <main class="admin-main" id="main"><div class="views">
 <div class="view" id="open">
 <a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
-<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the components. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
 <div class="message"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>All checks pass since 14:54.</b> Post this and close it?</p><p class="preview">This is resolved. Payments API and Webhooks have worked normally since 14:53.</p>
 <form action="#resolved" class="actions"><button class="button">Resolve and tell 469 people</button></form></div></div>
 <div class="columns columns-even">
@@ -63,10 +63,10 @@
 <fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="update-state"><span>Investigating</span></label><label><input type="radio" name="update-state"><span>Identified</span></label><label><input type="radio" name="update-state" checked><span>Monitoring</span></label><label><input type="radio" name="update-state"><span>Resolved</span></label></div></fieldset>
 <div><label class="label" for="update-message">Message</label><textarea class="input" id="update-message" rows="4" maxlength="25000"></textarea><p class="hint">Markdown works. No HTML.</p></div>
 <div><p class="sub-label">Readers will see</p><div class="preview" data-mirror="update-message"><p class="placeholder">Your text appears here.</p></div></div>
-<fieldset><legend class="label">Affected parts</legend>
+<fieldset><legend class="label">Affected components</legend>
 <div class="pair"><label for="update-PaymentsAPI">Payments API</label><select class="input" id="update-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="update-Webhooks">Webhooks</label><select class="input" id="update-Webhooks"><option>Not affected</option><option>Operational</option><option selected>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
-<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another component</summary>
 <div class="pair"><label for="update-Checkoutpage">Checkout page</label><select class="input" id="update-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="update-Refunds">Refunds</label><select class="input" id="update-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="update-Dashboard">Dashboard</label><select class="input" id="update-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
@@ -102,9 +102,9 @@
 <form class="panel" action="#open">
 <div class="form-section">
 <div><label class="label" for="new-title">What is wrong?</label><input class="input" id="new-title" type="text" maxlength="255" required value="Problem with Payments API"></div>
-<fieldset><legend class="label">Affected parts</legend>
+<fieldset><legend class="label">Affected components</legend>
 <div class="pair"><label for="new-PaymentsAPI">Payments API</label><select class="input" id="new-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
-<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another component</summary>
 <div class="pair"><label for="new-Checkoutpage">Checkout page</label><select class="input" id="new-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="new-Refunds">Refunds</label><select class="input" id="new-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="new-Dashboard">Dashboard</label><select class="input" id="new-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
@@ -121,7 +121,7 @@
 <div class="form-more-body">
 <div class="field-row field-row-two"><div><label class="sub-label" for="new-date">Started on, like 10 Jan 2027</label><input class="input" id="new-date" type="text" autocomplete="off" value="29 Dec 2026"></div><div><label class="sub-label" for="new-time">At, like 22:00</label><input class="input" id="new-time" type="text" autocomplete="off" value="14:12"></div></div>
 <div><label class="choice"><input type="checkbox" id="over">It is already over. Add it to the history.</label>
-<p class="hint">Nobody is told about an incident that is already over. It counts in the uptime of the parts above.</p></div>
+<p class="hint">Nobody is told about an incident that is already over. It counts in the uptime of the components above.</p></div>
 </div></details>
 <div class="form-send"><label class="choice"><input type="checkbox" checked>Tell subscribers (412 people)</label><button class="button">Publish</button></div>
 </form>
@@ -133,17 +133,17 @@
 
 <div class="view" id="someone-else">
 <a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
-<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the components. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
 <div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>Tomas Reed posted an update while you were writing.</b> Yours is not posted. Your text is kept below.</p></div></div>
 <div class="columns columns-even">
 <section class="panel"><div class="panel-header"><h2 class="panel-title">Your update</h2></div>
 <form action="#open"><div class="form-section">
 <fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="mine-state"><span>Investigating</span></label><label><input type="radio" name="mine-state" checked><span>Identified</span></label><label><input type="radio" name="mine-state"><span>Monitoring</span></label><label><input type="radio" name="mine-state"><span>Resolved</span></label></div></fieldset>
 <div><label class="label" for="mine-message">Message</label><textarea class="input" id="mine-message" rows="4" maxlength="25000">The second server is running. We are starting to send payments to it.</textarea><p class="hint">Markdown works. No HTML.</p></div>
-<fieldset><legend class="label">Affected parts</legend>
+<fieldset><legend class="label">Affected components</legend>
 <div class="pair"><label for="mine-PaymentsAPI">Payments API</label><select class="input" id="mine-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="mine-Webhooks">Webhooks</label><select class="input" id="mine-Webhooks"><option>Not affected</option><option>Operational</option><option selected>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
-<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another component</summary>
 <div class="pair"><label for="mine-Checkoutpage">Checkout page</label><select class="input" id="mine-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="mine-Refunds">Refunds</label><select class="input" id="mine-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
 <div class="pair"><label for="mine-Dashboard">Dashboard</label><select class="input" id="mine-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
@@ -166,7 +166,7 @@
 <div class="view" id="resolved">
 <div class="message" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>Resolved.</b> It is on the page in about a minute. 469 people are being told.</p></div></div>
 <a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
-<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Resolved</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p><p class="big">It lasted 53 minutes</p></div><form action="#open" class="actions"><button class="button button-secondary">Reopen</button><a class="button button-secondary" href="index.html#not-drawn">Write a postmortem</a></form></div>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Resolved</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the components. <a href="index.html#not-drawn">Change name, start or impact</a></p><p class="big">It lasted 53 minutes</p></div><form action="#open" class="actions"><button class="button button-secondary">Reopen</button><a class="button button-secondary" href="index.html#not-drawn">Write a postmortem</a></form></div>
 <div class="columns columns-even">
 <section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
 <ol class="timeline">

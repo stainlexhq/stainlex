@@ -1,12 +1,13 @@
-import { type IDowntimeListEntry, type IIncidentListEntry, IncidentState } from '@stainlex/status';
+import { type IIncidentListEntry, IncidentState } from '@stainlex/status';
 
 import { homeWords } from '../constants/home-words.constant.js';
 import { incidentsInList } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IDueDowntime } from '../interfaces/i-due-downtime.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
 import type { IWaitingList } from '../interfaces/i-waiting-list.js';
-import { findDueAct, renderDowntimeState, toDowntimePath } from './downtime-facts.function.js';
+import { renderDowntimeState, toDowntimePath } from './downtime-facts.function.js';
 import { renderIncidentRow, renderPanel } from './incident-facts.function.js';
 import type { IncidentPanelService } from './incident-panel.service.js';
 import { formatClockBeside } from './incident-time.function.js';
@@ -29,12 +30,12 @@ export class HomeWaitingService {
    * Draws what waits.
    *
    * @param view - who looks, and the page. Only an editor gets the newest draft as readers will see it, with its buttons.
-   * @param dueDowntimes - the downtime whose planned time has passed.
+   * @param dueDowntimes - the downtime whose planned time has passed and that needs a person.
    * @returns the panels.
    */
   async renderWaiting(
     view: IHomeView,
-    dueDowntimes: readonly IDowntimeListEntry[],
+    dueDowntimes: readonly IDueDowntime[],
   ): Promise<IWaitingList> {
     const query = { states: [IncidentState.draft], limit: incidentsInList };
     const drafts = await this.content.incidents.list(view.page.id, query);
@@ -42,7 +43,7 @@ export class HomeWaitingService {
     const listedDrafts = newestDraft === null ? drafts : drafts.slice(1);
     const rows = [
       ...listedDrafts.map((draft) => renderDraftRow(view, draft)),
-      ...dueDowntimes.map((downtime) => renderDueRow(view, downtime)),
+      ...dueDowntimes.map((dueDowntime) => renderDueRow(view, dueDowntime)),
     ];
     const empty = safeHtml`<li><p>${words.nothing}</p></li>`;
     const list = renderPanel(
@@ -73,8 +74,7 @@ function renderDraftRow({ nowMs, zone }: IHomeView, draft: IIncidentListEntry): 
 }
 
 /** @returns downtime whose planned time has passed. Only an editor is told which button to press. */
-function renderDueRow({ isEditor, nowMs }: IHomeView, downtime: IDowntimeListEntry): SafeHtml {
-  const due = findDueAct(downtime, nowMs);
+function renderDueRow({ isEditor }: IHomeView, { downtime, due }: IDueDowntime): SafeHtml {
   const text = isEditor ? safeHtml`${due?.title ?? ''} ${due?.text ?? ''}` : (due?.title ?? '');
   return safeHtml`<li><div><a class="row-title" href="${toDowntimePath(downtime)}">${downtime.name}</a><p>${text}</p></div>${renderDowntimeState(downtime.state)}</li>
 `;

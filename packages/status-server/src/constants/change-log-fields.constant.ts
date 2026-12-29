@@ -41,13 +41,14 @@ const componentFields: Record<string, IChangeField> = {
   ...{ name, description },
   ownStatus: toField('the status', 'Status', status),
   groupId: toField('the group', 'Group', things),
-  startDate: toField('the first day that counts', 'First day that counts', day),
+  startDate: toField('the day uptime counts from', 'Uptime counts from', day),
   isUptimeShown: toField('whether its uptime is shown', 'Uptime is shown', answer),
   isShownOnlyWhenDegraded: toField(
     'whether it is hidden while it works',
     'Hidden while it works',
     answer,
   ),
+  isAutomatic: toField('whether it publishes without asking', 'Publishes without asking', answer),
 };
 
 const pageFields: Record<string, IChangeField> = {
@@ -67,6 +68,9 @@ const pageFields: Record<string, IChangeField> = {
     'Search engines are asked to stay away',
     answer,
   ),
+  customCss: toField('the custom CSS', 'Custom CSS'),
+  customHeaderHtml: toField('the custom header', 'Custom header'),
+  customFooterHtml: toField('the custom footer', 'Custom footer'),
   order: toField('the order', 'Order', things),
 };
 

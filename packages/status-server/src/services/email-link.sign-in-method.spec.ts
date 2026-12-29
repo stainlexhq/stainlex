@@ -5,6 +5,7 @@ import {
   type IStatusStatement,
   type IStatusStore,
   StatusMailVerdict,
+  NothingToTakeInService,
 } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,6 +32,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     adminUrl: adminOrigin,
     publicUrl: null,
     trustedProxies: 0,
+    catchUpGate: new NothingToTakeInService(),
     signIn: { emailLink: true },
     mail: {
       mailer: {
@@ -195,15 +197,17 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
       statements.length = 0;
       const answer = await send('/sign-in/emailLink', '', { email });
       const cookie = answer.headers.get('Set-Cookie')?.replace(/=[\w-]{43};/, '=secret;');
-      const body = await answer.text();
+      // The page repeats what was typed, and nothing else in it may differ.
+      const body = (await answer.text()).replaceAll(email, 'what was typed');
       answers.push({ status: answer.status, cookie, body, statements: [...statements] });
     }
 
     // Nothing that depends on the person happens before the answer: no search for them, and no mail.
     expect(answers[0]).toEqual(answers[1]);
     expect(answers[0]?.body).toContain(
-      'If this address can sign in by email, a link is on its way.',
+      'If <b>what was typed</b> can sign in by email, a link is on its way.',
     );
+    expect(answers[0]?.body).toContain('Links go only to people whom an owner');
     expect(answers[0]?.statements.join()).not.toContain('member');
     expect([mails, waitingWork.length]).toEqual([[], 2]);
 
@@ -321,7 +325,7 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
     await openAdmin({ signIn: { google, emailLink: true } });
     const [screen = '', answer = ''] = await readPages();
     expect(screen).toMatch(/Continue with Google.*>Or get a link by email<\/label>.*<details>/s);
-    expect(answer).toContain('If you usually sign in with one of the buttons, use that button.');
+    expect(answer).toContain('Try your button, or ask an owner.');
   });
 
   it('sends a short mail that names the page, and keeps the token out of the database', async () => {
@@ -400,7 +404,7 @@ If it was not you, ignore this mail. Nobody was signed in.
 
     expect(reports).toEqual([
       'A sign-in mail was not sent: 550 no such mailbox',
-      'A sign-in mail was not sent: TypeError',
+      expect.stringMatching(/^A sign-in mail was not sent: TypeError at .+\.ts:\d+\)?$/),
     ]);
   });
 });

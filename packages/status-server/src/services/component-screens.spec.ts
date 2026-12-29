@@ -116,6 +116,14 @@ describe('the list of components (F50, task 1750)', () => {
     expect(group.headers.get('Location')).toContain('/components/groups/');
   });
 
+  it('folds the short forms away, and keeps one open that is in use', async () => {
+    const isOpen = (html: string): boolean =>
+      html.includes('<details class="panel form-fold" open>');
+
+    expect(isOpen(await screens.openScreen('/components'))).toBe(false);
+    expect(isOpen(await screens.openScreen('/components?done=added'))).toBe(true);
+  });
+
   it('keeps what was typed and says what does not fit', async () => {
     const list = await screens.openScreen('/components');
 
@@ -259,6 +267,7 @@ describe("a component's own screen (F50, task 1750)", () => {
     const errors = {
       'last week': '"last week" is not a date we can read. Write it like 10 Jan 2027.',
       '10/01/2025': 'This date can be read in two ways. Write it like 10 Jan 2027.',
+      '3 March 0999': 'Write a year from 2000 to 2100.',
       '3 March': '3 Mar 2026 is still to come. Write a day that has passed, with its year.',
       '2 Jan 2026': 'There is downtime on record before this day.',
     };
@@ -350,7 +359,7 @@ describe("a component's own screen (F50, task 1750)", () => {
     expect((await screens.submit(screen, 'value="archive"', {})).status).toBe(401);
     expect((await screens.find('Refunds')).archivedAt).toBeNull();
     const later = await screens.openScreen(`/components/${id}`);
-    expect(readWords(later)).toContain('This needs a sign-in from the last hour.');
+    expect(readWords(later)).toContain('You signed in more than an hour ago. Sign in again');
     expect(later).not.toContain('button-destructive');
   });
 });

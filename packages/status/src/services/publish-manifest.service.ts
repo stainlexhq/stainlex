@@ -125,13 +125,20 @@ function toBody(document: IPublishManifest | ILiveDocument): Uint8Array<ArrayBuf
   return new TextEncoder().encode(`${JSON.stringify(document)}\n`);
 }
 
-/** @returns the document; `null` when the text is not a `publish.json`. */
-function parseManifest(text: string): IPublishManifest | null {
+/**
+ * Reads a `publish.json`.
+ *
+ * @param text - the file's text.
+ * @returns the document; `null` when the text is not one.
+ * @throws {ModelTooNewException} when a newer stainlex wrote it.
+ */
+export function parseManifest(text: string): IPublishManifest | null {
   const document = parseJson(text);
   if (typeof document !== 'object' || document === null) return null;
   if (!('schemaVersion' in document) || typeof document.schemaVersion !== 'number') return null;
   if (document.schemaVersion > publishManifestVersion) {
-    throw new ModelTooNewException(document.schemaVersion, publishManifestVersion);
+    const generator = 'generator' in document ? String(document.generator) : null;
+    throw new ModelTooNewException(document.schemaVersion, publishManifestVersion, generator);
   }
   return isManifest(document) ? document : null;
 }

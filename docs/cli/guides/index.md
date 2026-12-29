@@ -37,6 +37,7 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 |---|---|
 | [Host your status page](status-page-hosting.md) | where the page and the admin belong, the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys, your monitor and your alerts |
 | [Sign in to the status page admin](status-page-sign-in.md) | Google, GitHub, Microsoft, Okta or any OpenID Connect provider, a link by email, and the link from the server when nothing else works |
+| [The status page API](status-page-api.md) | every call for components, incidents, planned downtime and drafts, with a command for each, and the limits |
 
 ## Postman
 

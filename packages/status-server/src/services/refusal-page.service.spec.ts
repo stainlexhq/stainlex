@@ -57,6 +57,20 @@ function sendKeptForm(html: string, cookie: string): Promise<Response> {
 }
 
 describe('RefusalPageService, a form whose session ended meanwhile (F50, task 1759)', () => {
+  it('leads whoever follows a link on to the sign-in at once, and from there back to it', async () => {
+    for (const [path, address] of [
+      ['/', '/sign-in'],
+      ['/incidents/abc?edit=draft', '/sign-in?returnTo=%2Fincidents%2Fabc%3Fedit%3Ddraft'],
+    ] as const) {
+      const answer = await send({ path });
+
+      expect(answer.status).toBe(401);
+      expect(await answer.text()).toContain(
+        `<meta http-equiv="refresh" content="0;url=${address}">`,
+      );
+    }
+  });
+
   it('keeps what somebody wrote, and sends it once they are signed in again', async () => {
     await endSessions();
     const refused = await browser.submit('/people', typed);
@@ -117,6 +131,27 @@ describe('RefusalPageService, a form whose session ended meanwhile (F50, task 17
 
     expect(page).toContain('name="componentIds" value="a"');
     expect(page).toContain('name="componentIds" value="b"');
+  });
+
+  it('says that a chosen image has to be chosen again, and once more after the sign-in', async () => {
+    const lost = 'The image you chose is not kept. Go on, then choose it again.';
+    const openHeldForm = async (file: File): Promise<string> => {
+      const form = new FormData();
+      form.set('name', text);
+      form.set('logoFile', file);
+      return (await send({ method: 'POST', path: '/settings', form })).text();
+    };
+    await endSessions();
+
+    const refused = await openHeldForm(new File(['bytes'], 'logo.png'));
+    expect(refused).toContain(lost);
+    const cookie = await access.signIn('owner');
+    const question = await (await sendKeptForm(refused, cookie)).text();
+    expect(question).toContain('Go on with your change?');
+    expect(question).toContain(lost);
+
+    // What a browser sends for a field nobody filled in.
+    expect(await openHeldForm(new File([], ''))).not.toContain(lost);
   });
 
   it('puts what was written in no address, no cookie, no log and not in the database', async () => {

@@ -3,6 +3,7 @@ import {
   type IStatusStore,
   LeaseName,
   type PublishPassService,
+  type RestoreCatchUpService,
   StatusConfigPart,
 } from '@stainlex/status';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
@@ -10,6 +11,14 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { IUnpublishedRevisionRow } from '../interfaces/i-unpublished-revision-row.js';
 import { readPage } from './read-page.function.js';
+
+/** What the part publishes with. */
+interface IPublishers {
+  /** Makes the publisher of a page. */
+  createPass: (pageId: string) => Pick<PublishPassService, 'publish'>;
+  /** Catches a restored database up first. */
+  catchUp: Pick<RestoreCatchUpService, 'prepare'>;
+}
 
 /** Publishes the page: once a minute, and at once after a change (F50, design part 1 §5.1). */
 export class PublishingPartService implements ITickPart {
@@ -21,13 +30,13 @@ export class PublishingPartService implements ITickPart {
 
   /**
    * @param store - the store of the open database.
-   * @param createPass - makes the publisher of a page, once its id is known.
+   * @param publishers - make the publisher of a page, once its id is known, and what comes before its pass.
    * @param clock - the only source of now.
    * @param random - for the publisher's id, when a page fails before its first pass began.
    */
   constructor(
     private readonly store: IStatusStore,
-    private readonly createPass: (pageId: string) => Pick<PublishPassService, 'publish'>,
+    private readonly publishers: IPublishers,
     private readonly clock: IClock,
     private readonly random: IRandom,
   ) {}
@@ -36,7 +45,9 @@ export class PublishingPartService implements ITickPart {
   async run(): Promise<void> {
     const page = await readPage(this.store.reader);
     if (page === null) return;
-    this.pass ??= this.createPass(page.id);
+    // After a restore the page stays as it is until an owner has looked at what it no longer shows.
+    if (!(await this.publishers.catchUp.prepare(page.id))) return;
+    this.pass ??= this.publishers.createPass(page.id);
     await this.pass.publish();
     await this.store.outsideWrites.write([
       {

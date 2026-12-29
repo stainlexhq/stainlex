@@ -1,0 +1,35 @@
+name: Nightly
+
+# Proves every night that a lost disk costs nothing that was public (F50, design part 3 §16.2): on a runner that has never
+# held a status page, a server backs its page up, its folder is deleted, and `stainlex status restore` brings it back from
+# the backup and the public page. The specs run on every PR too; here they run with the day's runner image and date.
+#
+# By hand: `gh workflow run nightly.yml --ref <branch>`.
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  status-restore:
+    name: Restore a status page on an empty host
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # GitHub runs a schedule on `main`, which only a release changes; the work is on `develop`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+      - uses: ./.github/actions/setup-workspace
+      - run: >-
+          pnpm exec vitest run --project unit
+          apps/cli/src/services/cli-program.status-lost-disk.spec.ts
+          apps/cli/src/services/cli-program.status-restore.spec.ts

@@ -43,7 +43,10 @@ export async function readPublicPage(
       publicUrl: 'https://status.example.com/',
     },
   });
-  const assets = { styleKey: 'assets/0a.css', iconKey: 'assets/0b.svg', scriptKey: null };
+  const assets = {
+    ...{ styleKey: 'assets/0a.css', customStyleKey: null },
+    ...{ iconKey: 'assets/0b.svg', scriptKey: null },
+  };
   const { frontPage } = createStatusModule(parts).createPageServices();
   return frontPage.renderFrontPage(model, assets).toString();
 }

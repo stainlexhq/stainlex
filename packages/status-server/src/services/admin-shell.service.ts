@@ -4,6 +4,7 @@ import { type AdminIconName, adminIcons } from '../constants/admin-icons.constan
 import { adminMenu } from '../constants/admin-menu.constant.js';
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
+import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import type { IDoorOptions } from '../interfaces/i-door-options.js';
@@ -46,7 +47,7 @@ export class AdminShellService {
       safeHtml`<a class="skip-link" href="#main">Skip to content</a>
 <div class="admin">
 <header class="admin-side">
-<div class="admin-bar"><a class="status-brand" href="/">${renderOwnBrand(screen.brand)}</a><button class="button button-secondary button-small admin-menu-button" type="button" popovertarget="menu">Menu</button></div>
+<div class="admin-bar"><a class="status-brand" href="/">${renderOwnBrand(screen.brand)}</a>${this.renderReportLink(screen)}<button class="button button-secondary button-small admin-menu-button" type="button" popovertarget="menu">Menu</button></div>
 ${this.renderMenu(screen)}
 </header>
 <main class="admin-main" id="main"><div class="admin-content">
@@ -162,10 +163,23 @@ ${body}
     )}</svg>`;
   }
 
+  /**
+   * @returns the way to report a problem, on every screen and in reach of a thumb: it is what people come for in a hurry.
+   *   On a phone the style shows its first word only.
+   */
+  private renderReportLink({ member }: IAdminScreen): SafeHtml | string {
+    return isRoleEnough(member.role, MemberRole.editor)
+      ? safeHtml`<a class="button button-secondary button-small admin-report" href="/incidents/new"><span>Report<span class="admin-report-more"> a problem</span></span></a>`
+      : '';
+  }
+
   /** @returns the menu with the screens the person's role opens, the way out to the public page, and the person. */
   private renderMenu({ member, menuPath, publicUrl }: IAdminScreen): SafeHtml {
-    const groups = adminMenu.map((group) => {
+    const groups = adminMenu.flatMap((group) => {
       const entries = group.filter((entry) => isRoleEnough(member.role, entry.role));
+      if (entries.length === 0) {
+        return [];
+      }
       return safeHtml`<ul>${entries.map((entry) => this.renderEntry(entry, menuPath))}</ul>
 `;
     });

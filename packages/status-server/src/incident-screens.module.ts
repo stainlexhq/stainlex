@@ -1,5 +1,6 @@
 import { LocalTimeService, TypedWindowService, WindowReadBackService } from '@stainlex/status';
 
+import { IncidentTimeReader } from './browser/incident-time-reader.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
 import type { IIncidentScreenTools } from './interfaces/i-incident-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
@@ -14,6 +15,7 @@ import { IncidentLogService } from './services/incident-log.service.js';
 import { IncidentNewScreenService } from './services/incident-new-screen.service.js';
 import { IncidentPageService } from './services/incident-page.service.js';
 import { IncidentPanelService } from './services/incident-panel.service.js';
+import { IncidentRecoveryService } from './services/incident-recovery.service.js';
 import { IncidentReportFormService } from './services/incident-report-form.service.js';
 import { IncidentScreenService } from './services/incident-screen.service.js';
 import { IncidentSetbackService } from './services/incident-setback.service.js';
@@ -24,9 +26,9 @@ import { IncidentUpdateService } from './services/incident-update.service.js';
 function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
   const { pages, content, forms, changeForms, setbacks, members, clock } = parts;
   const fields = new IncidentFormService(forms, changeForms);
+  const windows = new TypedWindowService(clock, new LocalTimeService(clock));
   const times = new IncidentTimesService(
-    new TypedWindowService(clock, new LocalTimeService(clock)),
-    new WindowReadBackService(),
+    new IncidentTimeReader(windows, new WindowReadBackService()),
   );
   const reports = new IncidentReportFormService(fields, times);
   const panels = new IncidentPanelService(fields);
@@ -35,7 +37,10 @@ function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
   return {
     ...{ content, changeForms, fields, times, reports, panels },
     pages: new IncidentPageService(pages, content, clock),
-    contents: new IncidentContentService(panels, reports, log, deletions),
+    contents: new IncidentContentService({
+      ...{ panels, reports, log, deletions, checks: content.incidentChecks },
+      recoveries: new IncidentRecoveryService(fields),
+    }),
     setbacks: new IncidentSetbackService(members, setbacks),
   };
 }

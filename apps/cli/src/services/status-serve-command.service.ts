@@ -73,6 +73,7 @@ export class StatusServeCommandService {
       {
         config,
         offParts: file.offParts,
+        configDiagnostics: file.diagnostics,
         configDirectory: file.directory,
         databasePath: resolve(commandRun.startDirectory, state),
         adminPort,

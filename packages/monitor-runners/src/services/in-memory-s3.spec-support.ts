@@ -109,6 +109,18 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async writePieces(
+    bucket: string,
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const received: Uint8Array[] = [];
+    for await (const piece of pieces) received.push(piece);
+    await this.writeObject(bucket, key, Uint8Array.from(Buffer.concat(received)), { contentType });
+  }
+
+  /** @inheritdoc */
   listKeys(bucket: string, prefix: string): Promise<string[]> {
     return this.run(() =>
       [...this.objects.keys()]

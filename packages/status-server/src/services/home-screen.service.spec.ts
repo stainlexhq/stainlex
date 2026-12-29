@@ -1,4 +1,5 @@
 import { ComponentStatus, IncidentState, StatusConfigPart } from '@stainlex/status';
+import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
@@ -10,6 +11,7 @@ import {
 } from '../test-support/downtime-screens.spec-support.js';
 import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
+import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 
 /** What the public store answers in these tests, with the address no reader may see. */
 const refusal = 'The store s3://larkmoor-page refused to write index.html: 403.';
@@ -162,13 +164,34 @@ describe('HomeScreenService (F50, task 1768)', () => {
   it('says what to do when the planned time of downtime has passed, and says it once', async () => {
     const scheduledFor = Date.parse('2026-12-29T14:00:00Z');
     const window = { scheduledFor, scheduledUntil: scheduledFor + hourMs };
-    await planDowntime(screens, window);
+    await planDowntime(screens, { ...window, isStartAutomatic: false });
 
     const editor = await readHome();
     expect(editor).toContain('The planned start has passed. Press "Start now"');
     expect(editor).toContain('Planned Nothing else is planned.');
     expect(editor.match(/Database upgrade/g)).toHaveLength(1);
     expect(await readHome(MemberRole.reader)).not.toContain('Press "Start now"');
+  });
+
+  it('waits for nobody when the clock starts downtime in a minute', async () => {
+    const scheduledFor = Date.parse('2026-12-29T14:12:00Z');
+    await planDowntime(screens, { scheduledFor, scheduledUntil: scheduledFor + hourMs });
+
+    const words = await readHome();
+
+    expect(words).toContain('Waiting for you Nothing is waiting.');
+    expect(words).toMatch(/Planned Database upgrade Tue 29 Dec, 14:12 to 15:12/);
+  });
+
+  it('names downtime whose start waits for the catch-up', async () => {
+    await screens.close();
+    screens = await IncidentScreens.open({
+      catchUpGate: { isCaughtUp: () => Promise.resolve(false) },
+    });
+    const scheduledFor = Date.parse('2026-12-29T14:12:00Z');
+    await planDowntime(screens, { scheduledFor, scheduledUntil: scheduledFor + hourMs });
+
+    expect(await readHome()).toMatch(/Waiting for you Database upgrade The start is waiting\./);
   });
 
   it('shows downtime that is running before what is planned', async () => {
@@ -207,7 +230,8 @@ describe('HomeScreenService (F50, task 1768)', () => {
   it('says which part of the server does not work or is switched off', async () => {
     await screens.access.server.store.outsideWrites.write([
       {
-        sql: "INSERT INTO stoppedPart (part, stoppedAt) VALUES ('slackAlerts', ?1), ('publishing', ?1)",
+        sql: `INSERT INTO stoppedPart (part, stoppedAt) VALUES ('slackAlerts', ?1), ('publishing', ?1), ('clock', ?1),
+          ('monitorHistory: the feed in /monitor', ?1)`,
         values: [Date.parse('2026-12-29T03:12:00Z')],
       },
     ]);
@@ -215,19 +239,59 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const cookie = await screens.access.signIn(MemberRole.editor);
     const words = readWords(await (await send({ path: '/', cookie })).text());
     expect(words).toContain('Team alerts by Slack It has not worked since 03:12. Tell an owner.');
+    expect(words).toContain('Reading the monitor: the feed in /monitor It has not worked');
+    expect(words).toContain('Starting and ending downtime It has not worked');
     expect(words).toContain('Sign-in with Google');
     expect(words).not.toContain('Publishing');
   });
 
+  it('says when the last backup was made, once there is a store for them', async () => {
+    const { access } = screens;
+    expect(await readHome()).not.toContain('Backup made');
+
+    const { store, database } = access.server;
+    const serverModule = access.buildServerModule();
+    const handler = await serverModule.createAdminHandler({
+      ...{ store, publishTarget: access.publishTarget, adminUrl: 'https://admin.example.com' },
+      ...{ publicUrl: null, trustedProxies: 0, hasBackups: true },
+      catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
+      reportFailure: () => undefined,
+    });
+    const cookie = await access.signIn(MemberRole.reader);
+    const readSystem = async (): Promise<string> => {
+      const request = new Request('https://admin.example.com/', { headers: { Cookie: cookie } });
+      return readWords(await (await handler.handle(request, '192.0.2.1')).text());
+    };
+    expect(await readSystem()).toContain('Backup made Not yet');
+
+    const httpRequester = new FakeHttpRequester();
+    const shared = { store, httpRequester, reportFailure: (): void => undefined };
+    const loop = serverModule.createTickLoop({
+      ...shared,
+      ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
+      publicUrl: 'https://status.example.com',
+      restoreCatchUp: { prepare: () => Promise.resolve(true) },
+      backups: { files: new InMemoryPublishTarget(), useCopy: (use) => database.useCopy(use) },
+      catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
+      alerts: serverModule.createTeamAlertService({ ...shared, config: {}, mailer: null }),
+    });
+    loop.start();
+    await loop.stop();
+    expect(await readSystem()).toContain('Backup made 14:12');
+  });
+
   it('keeps the checklist until it is done, and shows it to owners only', async () => {
     const words = await readHome(MemberRole.owner);
-    expect(words).toContain('Finish setting up 2 of 2 left');
+    expect(words).toContain('Finish setting up 3 of 3 left');
+    expect(words).toContain(
+      'Set up backups There is no copy of your drafts, people and subscribers.',
+    );
     expect(words).toContain('Add one more owner');
 
     await screens.access.server.store.outsideWrites.write([
       { sql: "UPDATE member SET role = 'owner' WHERE id = 'reader'", values: [] },
     ]);
-    const send = await screens.access.openAdmin({ hasTeamAlerts: true });
+    const send = await screens.access.openAdmin({ hasTeamAlerts: true, hasBackups: true });
     const cookie = await screens.access.signIn(MemberRole.owner);
     const done = readWords(await (await send({ path: '/', cookie })).text());
     expect(done).not.toContain('Finish setting up');

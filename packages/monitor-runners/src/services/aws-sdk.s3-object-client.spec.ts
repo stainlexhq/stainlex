@@ -1,10 +1,14 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
   S3ServiceException,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +36,14 @@ function s3Refusal(name: string, httpStatusCode: number): S3ServiceException {
     $metadata: { httpStatusCode },
     message: name,
   });
+}
+
+/** Gives pieces of one byte each: 1, 2 and so on. */
+async function* givePieces(count: number): AsyncGenerator<Uint8Array> {
+  for (let piece = 1; piece <= count; piece += 1) {
+    await Promise.resolve();
+    yield new Uint8Array([piece]);
+  }
 }
 
 describe('AwsSdkS3ObjectClient', () => {
@@ -241,5 +253,52 @@ describe('AwsSdkS3ObjectClient', () => {
     await expect(new AwsSdkS3ObjectClient(sdk).listObjects('site', '')).rejects.toThrow(
       'The store listed a without a modification time',
     );
+  });
+
+  it('writes an object in pieces, which count once all are there', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi
+      .spyOn(sdk, 'send')
+      .mockResolvedValueOnce({ $metadata: {}, UploadId: 'upload' } as never)
+      .mockResolvedValueOnce({ $metadata: {}, ETag: '"one"' } as never)
+      .mockResolvedValueOnce({ $metadata: {}, ETag: '"two"' } as never)
+      .mockResolvedValueOnce({ $metadata: {} } as never);
+
+    await new AwsSdkS3ObjectClient(sdk).writePieces('bucket', 'key', givePieces(2), 'type/x');
+
+    const commands = send.mock.calls.map(([command]) => command);
+    const target = { Bucket: 'bucket', Key: 'key' };
+    expect(commands.map(({ input }) => input)).toEqual([
+      { ...target, ContentType: 'type/x' },
+      { ...target, UploadId: 'upload', PartNumber: 1, Body: new Uint8Array([1]) },
+      { ...target, UploadId: 'upload', PartNumber: 2, Body: new Uint8Array([2]) },
+      {
+        ...{ ...target, UploadId: 'upload' },
+        MultipartUpload: {
+          Parts: [
+            { PartNumber: 1, ETag: '"one"' },
+            { PartNumber: 2, ETag: '"two"' },
+          ],
+        },
+      },
+    ]);
+    expect(commands[0]).toBeInstanceOf(CreateMultipartUploadCommand);
+    expect(commands[1]).toBeInstanceOf(UploadPartCommand);
+    expect(commands[3]).toBeInstanceOf(CompleteMultipartUploadCommand);
+  });
+
+  it('aborts an upload that a piece of failed, and gives the reason', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi
+      .spyOn(sdk, 'send')
+      .mockResolvedValueOnce({ $metadata: {}, UploadId: 'upload' } as never)
+      .mockRejectedValueOnce(accessDenied)
+      .mockRejectedValueOnce(new Error('and no abort either'));
+
+    const writing = new AwsSdkS3ObjectClient(sdk).writePieces('b', 'k', givePieces(3), 'type/x');
+
+    await expect(writing).rejects.toBe(accessDenied);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(send.mock.calls[2]?.[0]).toBeInstanceOf(AbortMultipartUploadCommand);
   });
 });

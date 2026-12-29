@@ -9,6 +9,7 @@ import type { IEmailLinkParts } from '../interfaces/i-email-link-parts.js';
 import type { IInvitedMemberRow } from '../interfaces/i-invited-member-row.js';
 import type { ILinkHolder } from '../interfaces/i-link-holder.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
+import { describeError } from './describe-failure.function.js';
 import { hashText } from './hash-text.function.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
@@ -183,6 +184,6 @@ export class EmailLinkService {
     if (error instanceof SignInMailNotSentException) {
       return error.reason;
     }
-    return error instanceof Error ? error.name : typeof error;
+    return describeError(error);
   }
 }

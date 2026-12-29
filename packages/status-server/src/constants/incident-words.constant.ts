@@ -1,10 +1,5 @@
 import { IncidentState, pageWords } from '@stainlex/status';
 
-/** @returns whose time the screen shows, such as `Times are in London time.` */
-function describeZone(place: string): string {
-  return place === 'UTC' ? 'Times are in UTC.' : `Times are in ${place} time.`;
-}
-
 /** What the states of an incident are called that readers never see. */
 const privateStates: Partial<Record<IncidentState, string>> = {
   [IncidentState.draft]: 'Draft',
@@ -17,7 +12,6 @@ const soon = 'It is on the page in about a minute.';
 /** Every fixed word of the incidents' screens (F50, design appendix §D, screens 2 and 3; look guide §9). */
 export const incidentWords = {
   states: { ...pageWords.eventStates, ...privateStates },
-  describeZone,
   soon,
   readersSee: 'Readers will see',
   readersSeeNow: 'Show what readers will see',
@@ -48,6 +42,7 @@ export const incidentWords = {
     messageMissing: 'Write what readers should know.',
     messageTooLong: 'The text is longer than 25,000 characters. Shorten it.',
     partGone: 'A component was archived in the meantime. Look at the components again.',
+    yearOutOfRange: 'Write a year from 2000 to 2100.',
     timeToCome: 'This is still to come. Write a time that has passed.',
     startTooLate: 'It started before its first update. Write an earlier time.',
     outOfOrder: 'An update keeps its place between the ones before and after it.',
@@ -85,6 +80,12 @@ export const incidentWords = {
     past: 'Past',
     nothingPast: 'There are no past incidents.',
     older: 'Older incidents',
+    find: 'Find an incident by its title',
+    findButton: 'Find',
+    found: (text: string): string => `Incidents with "${text}" in the title`,
+    nothingFound: 'No incident has this in its title.',
+    showAll: 'Show all incidents',
+    andMore: (count: number): string => ` and ${count} more`,
     openFor: 'Open for',
     lastUpdate: (time: string): string => `Last update ${time}.`,
     span: (start: string, end: string): string => `${start} to ${end}`,
@@ -93,6 +94,7 @@ export const incidentWords = {
   head: {
     started: (time: string): string => `Started ${time}`,
     ago: 'ago',
+    noImpact: 'No',
     impactWorkedOut: (impact: string): string =>
       `${impact} impact, based on the affected components.`,
     impactByHand: (impact: string): string => `${impact} impact, set by hand.`,
@@ -108,6 +110,9 @@ export const incidentWords = {
     reopen: 'Reopen incident',
     resolvedParts: (names: string): string =>
       `The page then shows ${names} as Operational again, unless something else that is open says otherwise.`,
+    stillFailing: (names: string): string => `The checks of ${names} still fail.`,
+    stillFailingText: (isOne: boolean): string =>
+      `If you resolve it now, ${isOne ? 'it gets' : 'they get'} no new draft until the checks have passed and fail again.`,
     postAnyway: 'Post it anyway',
     leaveMineOut: 'Discard my update',
     leaveChangeOut: 'Discard my change',
@@ -120,6 +125,10 @@ export const incidentWords = {
     saveAnyway: 'Save it anyway',
     detailsTitle: 'Change title, start or impact',
     detailsWill: 'It is on the page in about a minute. The old values stay in the change log.',
+  },
+  recovery: {
+    title: (time: string): string => `All checks have passed since ${time}.`,
+    text: 'If it is over, resolve it with this text, or write your own below.',
   },
   conflict: {
     postedByOthers: (names: string): string => `${names} posted an update while you were writing.`,
@@ -136,7 +145,7 @@ export const incidentWords = {
     byMonitor: 'A draft from the monitor',
     byPerson: 'A draft',
     waiting: 'Waiting for you',
-    preview: 'This is what readers will see',
+    preview: (zone: string): string => `This is what readers will see, in ${zone}`,
     dismiss: 'Dismiss',
     changeText: 'Change the text',
     publish: 'Publish',
@@ -183,6 +192,7 @@ export const incidentWords = {
     corrected: 'corrected an update.',
     changed: (what: string): string => `changed ${what}.`,
     fields: { name: 'the title', startedAt: 'the start', impactOverride: 'the impact' },
+    returned: 'opened the draft again, because the checks fail again.',
     changedSomething: 'this incident',
     onDay: (day: string): string => ` (${day})`,
   },

@@ -5,4 +5,6 @@ import type { IScreenBody } from './i-screen-body.js';
 export interface IPeopleListBody extends Omit<IScreenBody, 'content'> {
   /** The key that was just made, before everything else; left out when none was. */
   newKey?: SafeHtml;
+  /** Whether the person asked for the form that makes a key. */
+  isMakingKey?: boolean;
 }

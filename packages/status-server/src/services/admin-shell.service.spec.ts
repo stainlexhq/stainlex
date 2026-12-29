@@ -5,6 +5,7 @@ import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import { AdminAssetService } from './admin-asset.service.js';
 import { AdminFormService } from './admin-form.service.js';
+import { renderMessage } from './admin-message.function.js';
 import { AdminShellService } from './admin-shell.service.js';
 import { safeHtml } from './safe-html.function.js';
 
@@ -62,6 +63,37 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
     expect(page).toContain('<a href="/" aria-current="page">');
     expect(page).toContain('<title>Home | Larkmoor &amp; Co admin</title>');
     expect(page).toContain('Ines &lt;Falk&gt;<span class="admin-role">Owner</span>');
+  });
+
+  it('gives the focus to what the last action did, unless a field has it', () => {
+    const words = { title: 'Saved.', text: 'It is on the page.' };
+
+    expect(renderMessage({ tone: 'done', ...words }).toString()).toContain(
+      '<div class="message" role="status" tabindex="-1" autofocus>',
+    );
+    expect(renderMessage({ tone: 'bad', ...words, isQuiet: true }).toString()).toContain(
+      '<div class="message message-bad" role="alert">',
+    );
+  });
+
+  it('begins at the first choice of a group with an error', () => {
+    const options = ['one', 'two'].map((value) => ({ value, label: value }));
+    const group = { name: 'role', label: 'Role', options, chosen: ['two'], error: 'Choose one.' };
+
+    for (const html of [forms.renderSegments(group), forms.renderCheckboxes(group)]) {
+      expect(html.toString()).toMatch(/value="one" autofocus>/);
+      expect(html.toString().match(/ autofocus/g)).toHaveLength(1);
+    }
+  });
+
+  it('has the way to report a problem on every screen, for whoever may', () => {
+    const render = (role: MemberRole): string =>
+      shell.renderScreen({ ...screen, member: { ...owner, role } }).toString();
+
+    expect(render(MemberRole.editor)).toContain('admin-report" href="/incidents/new"');
+    expect(render(MemberRole.reader)).not.toContain('/incidents/new');
+    // A group without an entry would leave its line behind.
+    expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(2);
   });
 
   it('signs out with a post that carries the token, not with a link', () => {

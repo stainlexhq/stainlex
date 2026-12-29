@@ -1,18 +1,22 @@
 import { type IStatusFeed, toStatusFeedKey, toStatusFeedText } from '@stainlex/monitor';
 import {
   ComponentSignalService,
+  createStatusModule,
   type IStatusTeamAlertsConfig,
   type IWatchingCheck,
   type SignalState,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { type IRecordedFeed, recordingStartMs } from '@stainlex/status/test-support/recorded-feeds';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 
+import { DraftAlertService } from '../services/draft-alert.service.js';
 import { FeedPartService } from '../services/feed-part.service.js';
 import { FeedReaderService } from '../services/feed-reader.service.js';
 import { FeedSourceService } from '../services/feed-source.service.js';
 import { FeedTroubleService } from '../services/feed-trouble.service.js';
 import { TickService } from '../services/tick.service.js';
+import { TimePartService } from '../services/time-part.service.js';
 import { AdminHealthService } from '../services/admin-health.service.js';
 import { HeartbeatService } from '../services/heartbeat.service.js';
 import { ComponentScreens } from './component-screens.spec-support.js';
@@ -23,6 +27,9 @@ const teamAlerts: IStatusTeamAlertsConfig = { slackWebhook: 'https://slack.examp
 
 /** Where {@link FeedWorld} pings after a good tick. */
 export const feedHeartbeatUrl = 'https://heartbeat.example.com/ping';
+
+/** Where the messages to the team lead. */
+export const feedAdminUrl = 'https://admin.example.com';
 
 /** What the database says about a component's checks. */
 interface IStoredSignal {
@@ -38,6 +45,9 @@ export class FeedWorld {
   /** What the server logged. */
   readonly logLines: string[] = [];
 
+  /** Says whether what was written without the admin is taken in. */
+  readonly gate = new SettableGate();
+
   /** The stores of the monitor's history, by address. */
   readonly stores = new Map([['s3://acme-monitor/history', new InMemoryPublishTarget()]]);
 
@@ -45,9 +55,7 @@ export class FeedWorld {
 
   /** Opens a page whose `Payments API` is watched by some checks; close it after the test. */
   static async open(checks: readonly string[] = ['payments']): Promise<FeedWorld> {
-    const world = new FeedWorld(await ComponentScreens.open());
-    const { clock } = world.screens.access;
-    clock.advance(recordingStartMs - clock.now().getTime());
+    const world = new FeedWorld(await ComponentScreens.open({}, recordingStartMs));
     await world.watch(checks.map((checkName) => ({ checkName, fixedStatus: null })));
     return world;
   }
@@ -88,7 +96,11 @@ export class FeedWorld {
     const alerts = this.screens.access.buildServerModule().createTeamAlertService({
       ...{ store, config: { teamAlerts }, httpRequester, mailer: null, reportFailure },
     });
+    const statusModule = createStatusModule(this.screens.access.parts);
+    const clockServices = statusModule.createClockServices(store, this.gate);
     const part = new FeedPartService({
+      drafts: clockServices.drafts,
+      draftAlerts: new DraftAlertService({ alerts, adminUrl: feedAdminUrl, clockServices }),
       reader: store.reader,
       feeds: new FeedReaderService(
         [...this.stores].map(([address, files]) => ({ address, files })),
@@ -98,7 +110,11 @@ export class FeedWorld {
       troubles: new FeedTroubleService(clock),
       alerts,
     });
-    await new TickService([part], {
+    const clockPart = new TimePartService({
+      ...{ reader: store.reader, alerts, adminUrl: null, reportFailure },
+      clockServices,
+    });
+    await new TickService([clockPart, part], {
       ...{ leases: store.leases, alerts, reportFailure },
       health: new AdminHealthService(clock),
       heartbeat: new HeartbeatService(feedHeartbeatUrl, httpRequester, alerts, reportFailure),

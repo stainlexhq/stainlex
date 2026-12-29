@@ -19,10 +19,12 @@ import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IIncidentUpdateFields } from '../interfaces/i-incident-update-fields.js';
+import type { DecideAddition } from '../interfaces/i-write-addition.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { mergeFields } from './change-texts.function.js';
+import { toDismissalStatements } from './failure-dismissal.function.js';
 import {
   assertComponentsKnown,
   assertIncidentName,
@@ -34,6 +36,7 @@ import { describeNewIncident } from './incident-opening.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
 import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { toIncidentTexts } from './incident-texts.function.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 import { readIncident } from './read-incident.function.js';
 import { readIncidentList } from './read-incident-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
@@ -42,6 +45,9 @@ import { assertIdsFree, createStatusId } from './status-id.function.js';
 type NewUpdate = IIncidentUpdateFields &
   Required<Pick<IIncidentUpdateFields, 'updateId'>> &
   Pick<IIncidentChange, 'usualMessage'>;
+
+/** What a maker adds who decides everything before the write. */
+const addNothing: DecideAddition = () => Promise.resolve({ statements: [], conditions: [] });
 
 /** An incident still to be opened. */
 type NewOpening = IIncidentOpening & Required<Pick<IIncidentOpening, 'id' | 'updateId'>>;
@@ -93,11 +99,16 @@ export class IncidentService {
    *
    * @param request - who asks.
    * @param opening - its first state, title and update.
+   * @param decide - decides inside the write whether the change is still wanted, and what is written with it.
    * @returns the change as logged; its target is the new incident.
    * @throws {ChangeRefusedException} when the maker may not open one in this state, or a text, a time or an id does not fit.
    * @throws {TargetMissingException} when one of the components is not there.
    */
-  open(request: IContentRequest, opening: IIncidentOpening): Promise<IChangeRecord> {
+  open(
+    request: IContentRequest,
+    opening: IIncidentOpening,
+    decide = addNothing,
+  ): Promise<IChangeRecord> {
     const id = opening.id ?? createStatusId(this.random);
     const updateId = opening.updateId ?? createStatusId(this.random);
     const { pageId } = request.change;
@@ -105,11 +116,10 @@ export class IncidentService {
     const target = { kind: ChangeTargetKind.incident, id, isNew: opening.id === undefined };
     const change = { action: 'create', target, writtenTexts: toIncidentTexts(opening) };
     return this.write(request, change, async (context) => {
+      const { statements: added, conditions } = await decide(context);
       const incident = await describeOpened(context, request, { ...opening, id, updateId });
-      return {
-        statements: await this.records.planIncident(context, pageId, incident, null),
-        replacedTexts: [],
-      };
+      const statements = await this.records.planIncident(context, pageId, incident, null);
+      return { statements: [...statements, ...added], replacedTexts: [], conditions };
     });
   }
 
@@ -146,6 +156,7 @@ export class IncidentService {
    * @param request - who asks.
    * @param incidentId - the incident.
    * @param fields - what the update says; a state left out stays.
+   * @param decide - decides inside the write whether the change is still wanted, and what is written with it.
    * @returns the change as logged.
    * @throws {ChangeRefusedException} when the move is not in the table, or a text, a time or an id does not fit.
    * @throws {TargetMissingException} when the incident or one of the components is not there.
@@ -154,16 +165,18 @@ export class IncidentService {
     request: IContentRequest,
     incidentId: string,
     fields: IIncidentUpdateFields,
+    decide = addNothing,
   ): Promise<IChangeRecord> {
     const updateId = fields.updateId ?? createStatusId(this.random);
     const { pageId } = request.change;
     const change = toIncidentChange(incidentId, 'addUpdate', toIncidentTexts(fields));
     return this.write(request, change, async (context) => {
+      const { statements: added, conditions } = await decide(context);
       const present = await requireIncident(context.reader, pageId, incidentId);
       const updates = await addUpdate(context, request, present, { ...fields, updateId });
       const changed = { ...present, updates };
       const statements = await this.planChange(context, request, present, changed);
-      return { statements, replacedTexts: [] };
+      return { statements: [...statements, ...added], replacedTexts: [], conditions };
     });
   }
 
@@ -174,6 +187,7 @@ export class IncidentService {
    * @param request - who asks.
    * @param incidentId - the incident.
    * @param fields - what is to change; a field left out stays as it is.
+   * @param decide - decides inside the write whether the change is still wanted, and what is written with it.
    * @returns the change as logged, with the old values.
    * @throws {ChangeRefusedException} when the title does not fit, or the start is still to come or after the first update;
    *   and as {@link update} does for what is said.
@@ -183,13 +197,16 @@ export class IncidentService {
     request: IContentRequest,
     incidentId: string,
     fields: IIncidentChange,
+    decide = addNothing,
   ): Promise<IChangeRecord> {
     const updateId = fields.updateId ?? createStatusId(this.random);
     const { name, impactOverride, startedAt, metadataJson, ...said } = fields;
     const newFields = { name, impactOverride, startedAt, metadataJson };
     const change = toIncidentChange(incidentId, 'change', toIncidentTexts(fields));
     return this.write(request, change, async (context) => {
+      const { statements: added, conditions } = await decide(context);
       const present = await requireIncident(context.reader, request.change.pageId, incidentId);
+      assertMomentsInRange({ startedAt });
       const presentFields = toIncidentFields(present);
       const changed = { ...present, ...mergeFields(presentFields, newFields) };
       assertIncidentName(changed.name);
@@ -199,9 +216,11 @@ export class IncidentService {
       }
       orderIncidentUpdates(changed, context.atMs, [fields.startedAt]);
       const setNames = new Set(toIncidentTexts(newFields).map((text) => text.name));
+      const statements = await this.planChange(context, request, present, changed);
       return {
-        statements: await this.planChange(context, request, present, changed),
+        statements: [...statements, ...added],
         replacedTexts: toIncidentTexts(presentFields).filter((text) => setNames.has(text.name)),
+        conditions,
       };
     });
   }
@@ -232,6 +251,7 @@ export class IncidentService {
     return this.write(request, change, async (context) => {
       const { reader, atMs } = context;
       const present = await requireIncident(reader, request.change.pageId, incidentId);
+      assertMomentsInRange({ displayAt: edit.displayAt });
       const { updates, replaced } = applyUpdateEdit(present.updates, updateId, edit, atMs);
       updates.forEach(assertUpdateText);
       orderIncidentUpdates({ ...present, updates }, atMs, [edit.displayAt]);
@@ -272,15 +292,21 @@ export class IncidentService {
     return this.store.contentWrites.write({ seenRevision, change: { ...change, ...work }, plan });
   }
 
-  /** Plans a change to an incident that exists. Whoever is not the monitor takes it out of the monitor's hands. */
-  private planChange(
+  /**
+   * Plans a change to an incident that exists. Whoever is not the monitor takes it out of the monitor's hands, and decides
+   * with it about the failure it is about.
+   */
+  private async planChange(
     context: IContentWriteContext,
     { change: { pageId, actor } }: IContentRequest,
     present: IIncident,
     changed: IIncident,
   ): Promise<IStatusStatement[]> {
-    const isAutomatic = present.isAutomatic && actor.kind === ChangeActorKind.monitor;
-    return this.records.planIncident(context, pageId, { ...changed, isAutomatic }, present);
+    const isMonitor = actor.kind === ChangeActorKind.monitor;
+    const next = { ...changed, isAutomatic: present.isAutomatic && isMonitor };
+    const statements = await this.records.planIncident(context, pageId, next, present);
+    const dismissals = toDismissalStatements(present, this.records.resolveIncident(next));
+    return isMonitor ? statements : [...statements, ...dismissals];
   }
 }
 
@@ -290,6 +316,7 @@ async function describeOpened(
   { change: { pageId, actor } }: IContentRequest,
   opening: NewOpening,
 ): Promise<IIncident> {
+  assertMomentsInRange(opening);
   await assertIdsFree(reader, [opening.id, opening.updateId]);
   assertMoveAllowed(actor.kind, null, [null, opening.state], atMs);
   assertIncidentName(opening.name);
@@ -307,6 +334,7 @@ async function addUpdate(
   incident: IIncident,
   fields: NewUpdate,
 ): Promise<IIncidentUpdate[]> {
+  assertMomentsInRange({ displayAt: fields.displayAt });
   await assertIdsFree(reader, [fields.updateId]);
   const { usualMessage = '', ...said } = fields;
   const { update: described, from } = describeNextUpdate(incident, said, atMs);

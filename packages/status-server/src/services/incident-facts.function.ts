@@ -2,6 +2,7 @@ import {
   type IIncident,
   type IIncidentListEntry,
   type IIncidentUpdate,
+  IncidentImpact,
   IncidentState,
   type PageState,
   pageWords,
@@ -13,12 +14,8 @@ import { openIncidentStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import { renderMark } from './incident-preview.function.js';
-import {
-  formatClockBeside,
-  formatDayAndClock,
-  formatPlace,
-  renderElapsed,
-} from './incident-time.function.js';
+import { formatClockBeside, formatDayAndClock, renderElapsed } from './incident-time.function.js';
+import { describeTimes } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { renderUpdateText } from './update-text.function.js';
 
@@ -48,6 +45,14 @@ export function renderIncidentState(incident: Omit<IIncidentListEntry, 'lastUpda
   return renderMark(mark, incidentWords.states[state] ?? '');
 }
 
+/** @returns how bad an incident is, and who says so. */
+function describeImpact({ impact, impactOverride }: IIncident): string {
+  const shownImpact = impactOverride ?? impact;
+  const name =
+    shownImpact === IncidentImpact.none ? headWords.noImpact : pageWords.impacts[shownImpact];
+  return impactOverride === null ? headWords.impactWorkedOut(name) : headWords.impactByHand(name);
+}
+
 /**
  * Draws what stands under the name of an incident: when it started, how bad it is, and how long it lasted.
  *
@@ -56,14 +61,10 @@ export function renderIncidentState(incident: Omit<IIncidentListEntry, 'lastUpda
  * @returns the lines. Only somebody who may change them gets the link that does.
  */
 export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): SafeHtml {
-  const { impact, impactOverride, startedAt, resolvedAt, state } = incident;
-  const { timeZone } = view.page;
-  const started = headWords.started(formatDayAndClock(startedAt, view.nowMs, timeZone));
+  const { startedAt, resolvedAt, state } = incident;
+  const { page, zone } = view;
+  const started = headWords.started(formatDayAndClock(startedAt, view.nowMs, zone.zoneId));
   const ago = isOpenIncident(incident) ? safeHtml`, ${renderAgo(startedAt, view)}` : '';
-  const impactText =
-    impactOverride === null
-      ? headWords.impactWorkedOut(pageWords.impacts[impact])
-      : headWords.impactByHand(pageWords.impacts[impactOverride]);
   const change =
     view.isEditor && isPublicIncident(incident)
       ? safeHtml` <a href="${toIncidentPath(incident)}?edit=details">${headWords.change}</a>`
@@ -72,7 +73,7 @@ export function renderHeadNote(view: IIncidentScreenView, incident: IIncident): 
     state === IncidentState.resolved && resolvedAt !== null
       ? safeHtml`<p class="big">${headWords.lasted(formatLength(resolvedAt - startedAt))}</p>`
       : '';
-  return safeHtml`<p class="muted">${started}${ago}. ${impactText} ${incidentWords.describeZone(formatPlace(timeZone))}${change}</p>${lasted}`;
+  return safeHtml`<p class="muted">${started}${ago}. ${describeImpact(incident)} ${describeTimes(zone, page.timeZone)}${change}</p>${lasted}`;
 }
 
 /** @returns how long ago something was, such as `12 minutes ago`. */
@@ -133,12 +134,12 @@ function renderUpdate(
   { id, state, body, displayAt, editedAt }: IIncidentUpdate,
   isLast: boolean,
 ): SafeHtml {
-  const { isEditor, page } = view;
+  const { isEditor, zone } = view;
   const ago =
     isLast && isOpenIncident(incident)
       ? safeHtml`<span class="timeline-ago">${renderAgo(displayAt, view)}</span>`
       : '';
-  const time = formatClockBeside(displayAt, incident.startedAt, page.timeZone);
+  const time = formatClockBeside(displayAt, incident.startedAt, zone.zoneId);
   const edited =
     editedAt === null ? '' : safeHtml` <span class="muted">${pageWords.events.edited}</span>`;
   const edit = isEditor

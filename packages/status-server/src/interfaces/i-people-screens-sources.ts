@@ -4,7 +4,10 @@ import type { SessionService } from '../services/session.service.js';
 import type { IOwnAccountScreenParts } from './i-own-account-screen-parts.js';
 
 /** What the screens of the people are built from, beside the parts of the module. */
-export interface IPeopleScreensSources extends IOwnAccountScreenParts {
+export interface IPeopleScreensSources extends Omit<
+  IOwnAccountScreenParts,
+  'changeForms' | 'memberChanges'
+> {
   /** The store of the open status database. */
   store: IStatusStore;
   /** `adminUrl` of `status.yml`. */

@@ -2,16 +2,35 @@ import { heldFormWords } from '../constants/held-form-words.constant.js';
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import type { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IHeldFormWords } from '../interfaces/i-held-form-words.js';
+import type { IDoorOptions } from '../interfaces/i-door-options.js';
 import type { IRefusalPage } from '../interfaces/i-refusal-page.js';
 import type { IRefusalPageParts } from '../interfaces/i-refusal-page-parts.js';
 import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { formTokenField } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
+import { toSignInAddress } from './return-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** The texts of a sent form, each with the name of its field; a field can come several times. */
 type HeldFields = ReadonlyArray<readonly [string, string]>;
+
+/** The field by which a kept form says that a file is missing from it, also when it is kept once more. */
+const lostImageField: HeldFields[number] = ['isImageLost', 'yes'];
+
+/**
+ * Finds out where the page of a refusal leads on to by itself. Somebody who opens a screen that needs a sign-in, such as by
+ * the link of an alert, goes on to the sign-in at once, and from there to the screen.
+ *
+ * @returns the address, where there is one.
+ */
+function resolveNextAddress(
+  status: number,
+  { method }: Request,
+  returnPath: string | null,
+): IDoorOptions {
+  return status === 401 && method === 'GET' ? { nextAddress: toSignInAddress(returnPath) } : {};
+}
 
 /**
  * Draws every page that says no (F50, look guide §4): with the menu for somebody who is signed in, else with a way to sign
@@ -36,7 +55,7 @@ export class RefusalPageService {
    * @returns the whole page.
    */
   async render(
-    { words }: RequestRefusedException,
+    { words, status }: RequestRefusedException,
     request: Request,
     returnPath: string | null,
   ): Promise<string> {
@@ -47,7 +66,8 @@ export class RefusalPageService {
       fields === null || words.heldForm === undefined
         ? this.buildRefusal(words, member, returnPath)
         : this.buildHeldForm(heldFormWords[words.heldForm], member, returnPath ?? '/', fields);
-    return (await this.renderFrame(page, member)).toString();
+    const options = resolveNextAddress(status, request, returnPath);
+    return (await this.renderFrame(page, member, options)).toString();
   }
 
   /**
@@ -60,15 +80,21 @@ export class RefusalPageService {
     return (await this.renderFrame(this.buildRefusal(words, null, null), null)).toString();
   }
 
-  /** @returns the texts of a sent form without its token; `null` when the request is no form. A file cannot be kept. */
+  /**
+   * @returns the texts of a sent form without its token; `null` when the request is no form. A file cannot be kept, so a
+   *   field says that there was one.
+   */
   private async readFields(request: Request): Promise<HeldFields | null> {
     if (request.method !== 'POST') return null;
     try {
       const fields = [...(await request.formData())];
-      return fields.filter(
+      const texts = fields.filter(
         (field): field is [string, string] =>
           typeof field[1] === 'string' && field[0] !== formTokenField,
       );
+      // A browser sends a file without bytes for a field nobody filled in.
+      const hasFile = fields.some(([, value]) => typeof value !== 'string' && value.size > 0);
+      return hasFile ? [...texts, lostImageField] : texts;
     } catch {
       return null;
     }
@@ -109,22 +135,21 @@ export class RefusalPageService {
     fields: HeldFields,
   ): IRefusalPage {
     const { forms } = this.parts;
-    const query = new URLSearchParams({
-      [returnPathRules.fieldName]: returnPathRules.signedInPath,
-    });
-    const signIn = safeHtml`<a class="button" href="${`/sign-in?${query.toString()}`}" target="_blank" rel="noopener">${heldFormWords.signIn}</a>`;
+    const signIn = safeHtml`<a class="button" href="${toSignInAddress(returnPathRules.signedInPath)}" target="_blank" rel="noopener">${heldFormWords.signIn}</a>`;
     const leave = safeHtml`<a class="button button-secondary" href="${path}">${heldFormWords.leave}</a>`;
     const inputs = fields.map(
       ([name, value]) => safeHtml`<input type="hidden" name="${name}" value="${value}">`,
     );
     // Only the page that asks has the token, and only there does the button change anything.
     const token = isSignInNeeded || member === null ? '' : forms.renderToken(member);
+    const isImageLost = fields.some(([name]) => name === lostImageField[0]);
+    const told = isImageLost ? `${text} ${heldFormWords.imageLost}` : text;
     const buttonClass = isSignInNeeded ? 'button button-secondary' : 'button';
     const buttonLabel = isSignInNeeded ? heldFormWords.goOn : heldFormWords.send;
     const send = safeHtml`<form method="post" action="${path}" autocomplete="off">${token}${inputs}<button class="${buttonClass}">${buttonLabel}</button></form>`;
     return {
       title,
-      text: member === null ? text : `${heldFormWords.signedInAs} ${member.name}. ${text}`,
+      text: member === null ? told : `${heldFormWords.signedInAs} ${member.name}. ${told}`,
       detail: this.renderTexts(fields),
       actions: isSignInNeeded ? [signIn, send] : [send, leave],
     };
@@ -141,12 +166,14 @@ export class RefusalPageService {
   private async renderFrame(
     { title, text, detail, actions }: IRefusalPage,
     member: ISignedInMember | null,
+    options: IDoorOptions = {},
   ): Promise<SafeHtml> {
     const { shell, brands, publicUrl } = this.parts;
     if (member === null) {
       return shell.renderDoor(
         title,
         safeHtml`<p class="lead">${text}</p>${detail}<div class="door-next">${actions}</div>`,
+        options,
       );
     }
     const buttons = actions.length === 0 ? '' : safeHtml`<div class="actions">${actions}</div>`;

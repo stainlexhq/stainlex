@@ -21,6 +21,7 @@ const incidentDeeds = {
   publishedPast: { before: 'published', after: 'as a past incident' },
   withdrawn: { before: 'withdrew the draft', after: ', because the checks pass' },
   dismissed: { before: 'dismissed the draft' },
+  draftChanged: { before: 'changed the draft' },
   resolved: { before: 'resolved' },
   ...{ posted, corrected, deleted },
 } satisfies Record<string, IChangeDeed>;
@@ -75,6 +76,10 @@ export const changeLogWords = {
   deletedGroup: { before: 'deleted the group' },
   setUp: { before: 'set up the page', isAlone: true },
   ordered: { before: 'changed the order of the components', isAlone: true },
+  restored: { before: 'restored the page from a backup', isAlone: true },
+  lookedAt: { before: 'looked at the restored page, and let it go on', isAlone: true },
+  tookPageBack: { before: 'took components back from the public page', isAlone: true },
+  tookBack: { before: 'took', after: 'back from the public page' },
   members: {
     join: { before: 'signed in for the first time, and is a new member', isAlone: true },
     addSignInMethod: { before: 'got one more way to sign in', isAlone: true },
@@ -83,6 +88,14 @@ export const changeLogWords = {
     addMember: (role: MemberRole): IChangeDeed => ({
       before: 'added',
       after: `as ${rolesInSentence[role]}`,
+    }),
+    rename: (oldName: string): IChangeDeed => ({
+      before: 'changed the name of',
+      after: `(before: ${oldName})`,
+    }),
+    renameSelf: (oldName: string): IChangeDeed => ({
+      before: `changed their own name (before: ${oldName})`,
+      isAlone: true,
     }),
     changeRole: (role: MemberRole): IChangeDeed => ({
       before: 'made',

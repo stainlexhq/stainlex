@@ -11,6 +11,10 @@ export interface IDowntimeValues extends ITypedDowntimeWindow {
   parts: string;
   /** The text for readers; empty for the usual one. */
   message: string;
+  /** `on` when it starts by itself; empty when a person starts it. */
+  isStarting: string;
+  /** `on` when it ends by itself; empty when a person finishes it. */
+  isEnding: string;
   /** `on` when its components go back to working at the end; empty when not. */
   isReleasing: string;
 }

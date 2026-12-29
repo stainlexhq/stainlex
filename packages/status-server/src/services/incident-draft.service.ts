@@ -49,7 +49,7 @@ export class IncidentDraftService {
     if (isPublicIncident(incident)) {
       throw new RequestRefusedException(404);
     }
-    const seen = toIncidentValues(incident, view.page.timeZone);
+    const seen = toIncidentValues(incident, view.zone.zoneId);
     const values = {
       ...seen,
       state: IncidentState.investigating,
@@ -80,7 +80,9 @@ export class IncidentDraftService {
    * @returns the answer.
    */
   dismiss(request: IIncidentRequest): Promise<Response> {
-    return this.decide(request, IncidentState.dismissed, '/incidents', 'dismissed');
+    // Its own screen, because the way to take that back is there.
+    const path = toIncidentPath(request.incident);
+    return this.decide(request, IncidentState.dismissed, path, 'dismissed');
   }
 
   /**
@@ -96,7 +98,7 @@ export class IncidentDraftService {
     if (form.has('isPreview')) {
       return this.toResponse(request, repeatForm(form, sent));
     }
-    const reading = reports.checkReport(sent, view.page.timeZone);
+    const reading = reports.checkReport(sent, view);
     if (isFormHeld(reading)) {
       const state = repeatForm(form, sent, reading);
       return this.toResponse(request, state, renderHeldMessage(reading), 422);
@@ -152,9 +154,8 @@ export class IncidentDraftService {
       await content.incidents.update(this.readRequest(request), request.incident.id, { state });
       return pages.toRedirect(nextPath, done);
     } catch (error) {
-      const { member } = request.view;
-      const setback = await setbacks.describe(error, member, false);
-      const view = await pages.readView(member);
+      const setback = await setbacks.describe(error, request.view.member, false);
+      const view = await pages.refreshView(request.view);
       const incident = await pages.requireIncident(view, request.incident.id);
       return pages.toIncidentResponse(view, incident, {
         content: safeHtml`${renderSetback(setback)}${await contents.renderIncident(view, incident)}`,

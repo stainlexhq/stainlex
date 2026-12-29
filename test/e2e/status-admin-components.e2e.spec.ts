@@ -97,6 +97,30 @@ describe("the components' screens in a browser (F50, task 1750)", options, () =>
     throw new Error(`the Tab key never reaches ${selector}`);
   }
 
+  it('filters a long list by name, and leaves no empty group behind', async () => {
+    for (let index = 0; index < 12; index += 1) {
+      const name = `Region ${String(index)}`;
+      await stage.screens.content.components.create(stage.screens.asMember('owner'), { name });
+    }
+    await openScreen('/components');
+    const readShown = (text: string): Promise<string[]> =>
+      browser.evaluate(`(() => {
+        const field = document.querySelector('#componentFilter');
+        field.value = ${JSON.stringify(text)};
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return [...document.querySelectorAll('[data-row] .row-title, .panel-title')]
+          .filter((element) => element.checkVisibility())
+          .map((element) => element.textContent);
+      })()`);
+
+    const found = await readShown('region 11');
+
+    expect(found).toContain('Region 11');
+    expect(found).not.toContain('Payments');
+    expect(found).not.toContain('Region 1');
+    expect(await readShown('')).toContain('Payments');
+  });
+
   it('works at 390 pixels', async () => {
     const { id } = await stage.screens.find('Refunds');
     const groupId = await stage.screens.findGroupId('Payments');

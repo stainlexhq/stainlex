@@ -27,8 +27,9 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { renderTextSlot } from './incident-preview.function.js';
-import { formatPlace } from './incident-time.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { isComponentStatus, toPartField, toSeenFields } from './incident-values.function.js';
+import { describeZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = incidentWords;
@@ -37,6 +38,14 @@ const operational = String(ComponentStatus.operational);
 /** @returns names in a sentence, such as `Payments API, Webhooks and Dashboard`. */
 function formatNames(names: readonly string[]): string {
   return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names);
+}
+
+/** @returns the component whose list has the focus while something is wrong with the components; `undefined` for none. */
+function findFirstToMend(
+  error: string | undefined,
+  components: readonly IComponent[],
+): IComponent | undefined {
+  return error === undefined ? undefined : components[0];
 }
 
 /** Draws the fields of the forms about an incident (F50, look guide §6). None needs a script. */
@@ -60,13 +69,13 @@ export class IncidentFormService {
    * @returns the fields.
    */
   renderHidden(
-    { page, member }: IIncidentScreenView,
+    { page, member, zone }: IIncidentScreenView,
     { seen, notes, seenRevision }: IIncidentFormState,
     others: Readonly<Record<string, string>>,
   ): SafeHtml {
     const fields = this.changeForms.createFields(
       { ...page, revision: seenRevision },
-      { ...toSeenFields(seen), readBack: notes.readBack, ...others },
+      { ...toSeenFields(seen), zone: zone.zoneId, readBack: notes.readBack, ...others },
     );
     return safeHtml`${this.forms.renderToken(member)}${this.forms.renderHiddenFields(fields)}`;
   }
@@ -74,8 +83,9 @@ export class IncidentFormService {
   /** @returns the field for the title. */
   renderName({ values, notes }: IIncidentFormState): SafeHtml {
     const field = { name: 'name', label: labels.name, value: values.name, isRequired: true };
+    const isFirst = values.name === '';
     return this.forms.renderTextField(
-      this.withError({ ...field, maxLength: incidentTextLimits.name }, notes),
+      this.withError({ ...field, isFirst, maxLength: incidentTextLimits.name }, notes),
     );
   }
 
@@ -133,9 +143,10 @@ export class IncidentFormService {
     if (named.length + others.length === 0) {
       return '';
     }
-    const renderPairs = (some: readonly IComponent[]): SafeHtml =>
-      safeHtml`${some.map((one) => this.renderPart(one, state, components.indexOf(one)))}`;
     const error = notes.errors.get('parts');
+    const focused = findFirstToMend(error, [...named, ...others]);
+    const renderPairs = (some: readonly IComponent[]): SafeHtml =>
+      safeHtml`${some.map((one) => this.renderPart(one, state, components.indexOf(one), one === focused))}`;
     // While nothing is chosen a few are in sight, so that the message stays near on a phone too.
     const inSight = named.length > 0 ? named : others.slice(0, componentsInSight);
     const folded = named.length > 0 ? others : others.slice(componentsInSight);
@@ -146,8 +157,8 @@ export class IncidentFormService {
       isAllShownWide,
       folded.length === 0 ? null : renderPairs(folded),
     );
-    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`}><legend class="label">${labels.parts}</legend>
-${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
+    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`} data-filter-scope><legend class="label">${labels.parts}</legend>
+${renderComponentFilter(named.length + others.length)}${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
   }
 
   /** @returns components that are folded away; on a wide screen they can be shown all the same. */
@@ -186,6 +197,7 @@ ${pairs}</details>`;
     { id, name }: IComponent,
     { values, seen }: IIncidentFormState,
     place: number,
+    hasFocus: boolean,
   ): SafeHtml {
     const chosen = values.statuses.get(id) ?? '';
     // A status that only planned downtime gives, where something else gave it to an incident.
@@ -199,7 +211,7 @@ ${pairs}</details>`;
         safeHtml`<option value="${status}"${String(status) === chosen ? safeHtml` selected` : ''} data-state="${stateByStatus[status]}">${pageWords.statuses[status].label}</option>`,
     );
     const field = toPartField(id);
-    return safeHtml`<div class="pair"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
+    return safeHtml`<div class="pair" data-filter-item="${name}"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}"${hasFocus ? ' autofocus' : ''}>${notAffected}${options}</select></div>
 `;
   }
 
@@ -259,9 +271,9 @@ ${pairs}</details>`;
     return safeHtml`<div class="message message-ask">${renderIcon('degraded')}<fieldset class="message-body"><legend><b>${text}</b></legend><div>${choices}</div></fieldset></div>`;
   }
 
-  /** @returns whose time the fields take. */
-  renderZone({ page }: IIncidentScreenView): SafeHtml {
-    return safeHtml`<p class="hint">${incidentWords.describeZone(formatPlace(page.timeZone))}</p>`;
+  /** @returns whose time the fields take, and room for what the script understood while somebody types. */
+  renderZone({ zone }: IIncidentScreenView): SafeHtml {
+    return safeHtml`<p class="hint">${describeZone(zone)}. <span data-read-back aria-live="polite"></span></p>`;
   }
 
   /** @returns the text of the message as readers will see it, inside the form. */

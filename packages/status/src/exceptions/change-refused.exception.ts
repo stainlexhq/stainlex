@@ -25,6 +25,7 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'a resolved incident says nothing about its components any more. If one is still not well, keep the incident open, or set the status of the component by hand.',
   [ChangeRefusal.pastTimesMissing]:
     'a past incident needs the time it started and the time it ended.',
+  [ChangeRefusal.momentOutOfRange]: 'a time is not in the years 2000 to 2100. Choose another one.',
   [ChangeRefusal.timeInFuture]: 'the time is still to come. Choose one that has passed.',
   [ChangeRefusal.timeOutOfOrder]:
     'the time does not fit the other times of the incident. An incident starts before its first update, and a changed update keeps its place among the others.',
@@ -34,7 +35,13 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the downtime has begun. Its start, its components and what happens at its start cannot change any more; its title and its end can.',
   [ChangeRefusal.checkStatusInvalid]:
     'a check that fails can only mean degraded performance, a partial outage or a major outage.',
+  [ChangeRefusal.componentNotInDowntime]:
+    'the downtime is not about one of the components. Add the component to the downtime first.',
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
+  [ChangeRefusal.customCssUnusable]:
+    'your own CSS is longer than 100 KB, has a tag of HTML in it, or loads a file from another host.',
+  [ChangeRefusal.customHtmlUnusable]:
+    'your own header or footer is longer than 20 KB, or has something in it that cannot be there, such as a script, a form or a tag that is never closed.',
 };
 
 /**

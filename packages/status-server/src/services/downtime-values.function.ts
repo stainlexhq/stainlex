@@ -8,8 +8,14 @@ import { readList, readText } from './sent-form.function.js';
 /** The names of the values that say together when it starts: one of them alone means nothing. */
 const startNames = ['startDate', 'startTime', 'which'] as const;
 
+/** The names of what happens by itself. */
+const switchNames = ['isStarting', 'isEnding', 'isReleasing'] as const;
+
 /** The names of all the values, by which the form sends back what they were at first. */
-const valueNames = [...startNames, 'length', 'name', 'parts', 'message', 'isReleasing'] as const;
+const valueNames = [
+  ...([...startNames, 'length', 'name', 'parts', 'message'] as const),
+  ...switchNames,
+] as const;
 
 /** @returns the name of the hidden field with what a field held at first. */
 function toSeenField(name: string): string {
@@ -38,7 +44,8 @@ export function createValues(
 ): IDowntimeValues {
   const offered = listOfferedComponents(components, '');
   const parts = offered.length === 1 ? offered.map(({ id }) => id).join('') : '';
-  return { ...window, name: '', parts, message: '', isReleasing: 'on' };
+  const switches = { isStarting: 'on', isEnding: 'on', isReleasing: 'on' };
+  return { ...window, name: '', parts, message: '', ...switches };
 }
 
 /**
@@ -60,8 +67,15 @@ export function toDowntimeValues(
     name: downtime.name,
     parts: toParts(components, ids),
     message: findPresentMessage(downtime),
-    isReleasing: downtime.steps.release.isOn ? 'on' : '',
+    isStarting: toSwitchText(downtime.steps.start.isOn),
+    isEnding: toSwitchText(downtime.steps.end.isOn),
+    isReleasing: toSwitchText(downtime.steps.release.isOn),
   };
+}
+
+/** @returns what a box to tick sends. */
+function toSwitchText(isOn: boolean): string {
+  return isOn ? 'on' : '';
 }
 
 /** @returns what readers were told last. */
@@ -104,6 +118,7 @@ export function readDowntimeForm(
       ...{ length: readText(form, 'length'), name: readText(form, 'name') },
       parts: toParts(components, new Set(ticked)),
       message: readText(form, 'message').replaceAll('\r\n', '\n'),
+      ...{ isStarting: readText(form, 'isStarting'), isEnding: readText(form, 'isEnding') },
       isReleasing: readText(form, 'isReleasing'),
     },
     seen,
@@ -140,7 +155,8 @@ export function rebaseDowntimeValues(
   return {
     ...{ startDate: start.startDate, startTime: start.startTime, which: start.which },
     ...{ length: pick('length'), name: pick('name'), parts: pick('parts') },
-    ...{ message: pick('message'), isReleasing: pick('isReleasing') },
+    ...{ message: pick('message'), isStarting: pick('isStarting') },
+    ...{ isEnding: pick('isEnding'), isReleasing: pick('isReleasing') },
   };
 }
 
@@ -158,6 +174,7 @@ function readSeenValues(form: FormData): IDowntimeValues {
   return {
     ...{ startDate: read('startDate'), startTime: read('startTime'), which: read('which') },
     ...{ length: read('length'), name: read('name'), parts: read('parts') },
-    ...{ message: read('message'), isReleasing: read('isReleasing') },
+    ...{ message: read('message'), isStarting: read('isStarting') },
+    ...{ isEnding: read('isEnding'), isReleasing: read('isReleasing') },
   };
 }

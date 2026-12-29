@@ -4,6 +4,7 @@ import {
   type IChangeRecord,
   IncidentState,
   pageWords,
+  restoreActions,
 } from '@stainlex/status';
 
 import { changeLogFields } from '../constants/change-log-fields.constant.js';
@@ -20,6 +21,7 @@ const { incidentDeeds, downtimeDeeds, members: memberDeeds } = words;
 
 /** What an update did to an incident that readers did not see before it, by its new state. */
 const draftDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
+  [IncidentState.draft, incidentDeeds.draftChanged],
   [IncidentState.withdrawn, incidentDeeds.withdrawn],
   [IncidentState.dismissed, incidentDeeds.dismissed],
 ]);
@@ -28,6 +30,22 @@ const draftDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
 const downtimeUpdateDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
   [IncidentState.completed, downtimeDeeds.finished],
   [IncidentState.cancelled, downtimeDeeds.cancelled],
+]);
+
+/** What was done to an incident or downtime, where its state does not matter. */
+const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  ['editUpdate', incidentDeeds.corrected],
+  ['delete', incidentDeeds.deleted],
+  [restoreActions.takeBack, words.tookBack],
+]);
+
+/** What was done to the page, but for a change of its fields. */
+const pageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  ['create', words.setUp],
+  ['order', words.ordered],
+  [restoreActions.restore, words.restored],
+  [restoreActions.takeBack, words.tookPageBack],
+  [restoreActions.confirm, words.lookedAt],
 ]);
 
 /** What was done to people and keys, where the role does not matter. */
@@ -123,6 +141,13 @@ function describeOpening(state: string, isDowntime: boolean): IChangeDeed {
   return state === String(IncidentState.inProgress) ? downtimeDeeds.started : downtimeDeeds.planned;
 }
 
+/** @returns what a change of the fields did. The monitor gives a draft another title, and says what else fails, in one change. */
+function describeIncidentChange(change: IChangeRecord, state: string): IChangeDeed {
+  return state === String(IncidentState.draft)
+    ? incidentDeeds.draftChanged
+    : describeFieldChange(change, words.changed);
+}
+
 function describeIncident(change: IChangeRecord, thing: IChangedThing | undefined): IChangeDeed {
   const state = readWritten(change, 'state');
   const isDowntime = thing?.isDowntime === true;
@@ -133,12 +158,8 @@ function describeIncident(change: IChangeRecord, thing: IChangedThing | undefine
       return isDowntime
         ? describeDowntimeUpdate(change, state)
         : describeIncidentUpdate(change, thing, state);
-    case 'editUpdate':
-      return incidentDeeds.corrected;
-    case 'delete':
-      return incidentDeeds.deleted;
     default:
-      return describeFieldChange(change, words.changed);
+      return incidentActionDeeds.get(change.action) ?? describeIncidentChange(change, state);
   }
 }
 
@@ -179,18 +200,21 @@ function describeGroup(change: IChangeRecord): IChangeDeed {
 }
 
 function describePage(change: IChangeRecord): IChangeDeed {
-  if (change.action === 'create') {
-    return words.setUp;
-  }
-  return change.action === 'order'
-    ? words.ordered
-    : describeFieldChange(change, words.changedPage, words.savedPageAsItWas);
+  return (
+    pageDeeds.get(change.action) ??
+    describeFieldChange(change, words.changedPage, words.savedPageAsItWas)
+  );
 }
 
 function describeAccount(change: IChangeRecord): IChangeDeed {
   const role = readWritten(change, 'role') as MemberRole;
   if (change.action === memberActions.add) {
     return memberDeeds.addMember(role);
+  }
+  if (change.action === memberActions.rename) {
+    const describe =
+      change.actor.id === change.target.id ? memberDeeds.renameSelf : memberDeeds.rename;
+    return describe(readWritten(change, 'oldName'));
   }
   return change.action === memberActions.changeRole
     ? memberDeeds.changeRole(role)

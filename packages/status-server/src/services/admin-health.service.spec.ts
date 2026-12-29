@@ -1,3 +1,4 @@
+import { NothingToTakeInService } from '@stainlex/status';
 import { PublishTargetFault } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -23,6 +24,7 @@ async function openHealth({
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
     trustedProxies: 0,
+    catchUpGate: new NothingToTakeInService(),
     reportFailure: () => undefined,
   });
   return async () =>

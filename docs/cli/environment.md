@@ -50,15 +50,18 @@ The CLI does not read these.
 
 ## Status page
 
-`compose.yml` gives these to the admin from the `.env` beside it. [The store's keys](guides/status-page-hosting.md#the-stores-keys) explains them.
+`compose.yml` gives these to the admin from the `.env` beside it. Each store of `status.yml` that begins with `s3://` has four variables of its own. `status init` writes them all into `.env`. [The store's keys](guides/status-page-hosting.md#the-stores-keys) says which key needs what.
 
 | Variable | Default | Meaning | Commands |
 |---|---|---|---|
-| `STAINLEX_STATUS_S3_ENDPOINT` | Unset: Amazon S3. | The endpoint of the page's store, when it is not Amazon's. | `status init`, `status serve`, `status publish`, `status preview` |
-| `STAINLEX_STATUS_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY` | Unset: the standard AWS credentials. | The key of the page's store. Set both, or neither: half a key is `Status/SecretMissing`. When either is set, `status init` asks for no key. | the same |
-| `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY` | Unset: Amazon S3 with the standard AWS credentials. | The store of `monitorHistory`, for the admin with a key that may only read. The key counts only with an endpoint. | `status serve`, and the monitor for its `--history` |
-| `AWS_REGION` | For the page's store: `auto` with an endpoint. | The region of both stores. `status init` writes it when there is no endpoint. The monitor's store needs it always. | `status init`, `status serve` |
+| `STAINLEX_STATUS_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `publishTo`, or in `--to`. | `status init`, `status serve`, `status publish`, `status preview` |
+| `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `backupTo`. | `status serve`, `status backup` |
+| `STAINLEX_MONITOR_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `monitorHistory`. The monitor reads the same four for its own `s3://` history. | `status serve`, `monitor run`, `monitor daemon`, `monitor serve`, the runner for Lambda |
 | `{{env.NAME}}` | n/a | A secret that `status.yml` names, such as the client secret of a sign-in provider. If it is not set, only its part is switched off. | `status serve` |
+
+- **Endpoint.** Unset: Amazon S3.
+- **Key.** Unset: the standard AWS credentials. Set both halves or neither. The key of the monitor's history counts only with an endpoint.
+- **Region.** Unset: `AWS_REGION`. When that is unset too, a store with an endpoint gets `auto`, which suits Cloudflare R2, and a bucket at Amazon is found from `us-east-1`. For a bucket in China or GovCloud, set the region. The monitor itself leaves an unset region to the AWS SDK.
 
 ## Postman
 

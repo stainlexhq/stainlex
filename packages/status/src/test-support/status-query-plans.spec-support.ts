@@ -1,9 +1,15 @@
 import { expect, it } from 'vitest';
 
+import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
+import { SignalState } from '../enums/signal-state.enum.js';
+import type { IStatusClockServices } from '../interfaces/i-status-clock-services.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
+import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { createStatusClockServices } from '../status-clock.module.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createStatusStore } from '../status-store.module.js';
 import { describeRequest, openComponentServers } from './status-components-fixture.spec-support.js';
@@ -86,7 +92,7 @@ async function useIncidents(
 
 /** Uses every method of the downtime's services. */
 async function useDowntime(
-  { downtimes, downtimeOverlaps }: IStatusContentServices,
+  { changeLog, downtimes, downtimeOverlaps }: IStatusContentServices,
   componentId: string,
 ): Promise<void> {
   const window = { scheduledFor: startMs, scheduledUntil: startMs + 1000 };
@@ -101,6 +107,52 @@ async function useDowntime(
   await downtimes.update(describeRequest('d4'), id, end);
   await downtimes.editUpdate(describeRequest('d5'), id, 'endofdowntim', { message: 'Done.' });
   await downtimes.delete(describeRequest('d6'), id);
+  const target = { kind: ChangeTargetKind.incident, id };
+  await changeLog.hasChange({ id: 'd1', pageId: 'page', target });
+}
+
+/** Lets the monitor make a draft, and finds what the team should hear of it. */
+async function useDrafts(
+  { outsideWrites }: IStatusStore,
+  { draftNotices, drafts }: IStatusClockServices,
+  componentId: string,
+): Promise<void> {
+  await outsideWrites.write([
+    {
+      sql: `INSERT INTO signal (componentId, state, failingSince) VALUES (?1, '${SignalState.failing}', ?2)`,
+      values: [componentId, startMs - 9000],
+    },
+  ]);
+  await drafts.followSignals('page', []);
+  const notices = await draftNotices.listNotices('page', []);
+  expect(notices).toHaveLength(1);
+}
+
+/** Uses every method of the clock's services, on downtime whose start is due. */
+async function useClock(
+  store: IStatusStore,
+  content: IStatusContentServices,
+  parts: IStatusModuleParts,
+  componentId: string,
+): Promise<void> {
+  const gate = { isCaughtUp: (): Promise<boolean> => Promise.resolve(true) };
+  const clockwork = createStatusClockServices(store, gate, parts);
+  await useDrafts(store, clockwork, componentId);
+  const window = { scheduledFor: startMs - 2000, scheduledUntil: startMs - 1000 };
+  const opening = {
+    name: 'Late',
+    message: 'Planned work.',
+    ...window,
+    componentIds: [componentId],
+  };
+  await content.downtimes.open(describeRequest('t1'), opening);
+  const { downtimeNotices, incidentReminders, timeSteps, waitingSteps } = clockwork;
+  await timeSteps.takeDueSteps('page');
+  await waitingSteps.listNotices('page');
+  await downtimeNotices.listSoon('page');
+  await downtimeNotices.listHeld('page');
+  await downtimeNotices.listMissed('page');
+  await incidentReminders.listNotices('page');
 }
 
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
@@ -135,6 +187,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
     const componentId = await useComponents(content);
     await useIncidents(content, componentId);
     await useDowntime(content, componentId);
+    await useClock(store, content, parts, componentId);
 
     const scans: string[] = [];
     for (const sql of texts) {

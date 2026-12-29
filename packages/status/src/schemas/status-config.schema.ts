@@ -40,6 +40,12 @@ const storeAddressSchema: SchemaObject = {
   description: storeAddressDescription,
 };
 
+/** @returns what an editor shows about a store: what it is for, and the variables its key and region come from. */
+function toStoreTitle(purpose: string, prefix: string): string {
+  const names = ['ENDPOINT', 'ACCESS_KEY_ID', 'SECRET_ACCESS_KEY', 'REGION'];
+  return `${purpose}. The environment variables of an s3:// store: ${names.map((name) => `${prefix}_${name}`).join(', ')}`;
+}
+
 /** One address of a mailbox. */
 const mailboxSchema: SchemaObject = {
   type: 'string',
@@ -102,9 +108,16 @@ export const statusConfigPartsSchema: SchemaObject = {
   properties: {
     publicUrl: webAddressSchema,
     adminUrl: webAddressSchema,
-    publishTo: storeAddressSchema,
-    backupTo: storeAddressSchema,
+    publishTo: {
+      ...storeAddressSchema,
+      title: toStoreTitle('The store the public page is published to', 'STAINLEX_STATUS_S3'),
+    },
+    backupTo: {
+      ...storeAddressSchema,
+      title: toStoreTitle('The private store of the backups', 'STAINLEX_STATUS_BACKUP_S3'),
+    },
     monitorHistory: {
+      title: toStoreTitle("The store of the monitor's run history", 'STAINLEX_MONITOR_S3'),
       type: ['string', 'array'],
       pattern: storeAddressPattern,
       minItems: 1,

@@ -74,7 +74,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     const page = draw(createIncidentModel());
 
     const places = [
-      '<h1>Payments API and one more part are <span class="highlight">affected</span></h1>',
+      '<h1>Payments API and one more component are <span class="highlight">affected</span></h1>',
       'data-status-key="event:card-payments"',
       'data-status-key="parts"',
       'data-status-key="planned"',
@@ -127,6 +127,19 @@ describe('FrontPageService (F50, task 1733)', () => {
     });
 
     expect(page.match(/Link [^<]*/g)).toEqual(['Link mailto:a@example.com']);
+  });
+
+  it('puts the logo of each feed before its words, and draws it once', () => {
+    const page = draw(createGoodDayModel());
+    const feeds = /<div class="panel-body small feeds">(.*?)<\/div>/.exec(page)?.[1] ?? '';
+    const links = [
+      ...feeds.matchAll(/<a href="[^"]*">(<svg [^>]*>)<use href="#icon-(\w+)"\/><\/svg>/g),
+    ];
+
+    expect(links.map(([, , name]) => name)).toEqual(['feed', 'feed', 'json']);
+    expect(links.every(([link]) => link.includes('aria-hidden="true"'))).toBe(true);
+    expect(page.match(/<symbol id="icon-feed"/g)).toHaveLength(1);
+    expect(page.match(/<symbol id="icon-json"/g)).toHaveLength(1);
   });
 
   it('stays under 500 KB with 1,100 components', () => {
@@ -262,7 +275,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     });
 
     expect(page).toContain('<h1>Some emails are late</h1>');
-    expect(page).toContain('<p class="status-lede">All 7 parts are working.</p>');
+    expect(page).toContain('<p class="status-lede">All 7 components are working.</p>');
     expect(page).toContain('<dd class="figure">28 Dec, 09:12 EST</dd>');
   });
 });

@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 
 import type {
+  IBackupStore,
   IListedFile,
   IPublishedFile,
   IPublishOptions,
@@ -20,8 +21,8 @@ import { parseStoreAddress } from './store-address.function.js';
  * @remarks
  * The store is chosen once, and nothing is opened until the first call.
  */
-export class RoutingPublishTarget implements IPublishTarget {
-  private readonly target: IPublishTarget;
+export class RoutingPublishTarget implements IPublishTarget, IBackupStore {
+  private readonly target: IPublishTarget & IBackupStore;
 
   /**
    * @param address - the address, as in `publishTo`.
@@ -33,7 +34,10 @@ export class RoutingPublishTarget implements IPublishTarget {
   }
 
   /** @returns the target of the store the address names. */
-  private static selectTarget(address: string, sources: IPublishTargetSources): IPublishTarget {
+  private static selectTarget(
+    address: string,
+    sources: IPublishTargetSources,
+  ): IPublishTarget & IBackupStore {
     const store = parseStoreAddress(address);
     if (store === null) {
       return new FolderPublishTarget(resolve(sources.startDirectory ?? '.', address));
@@ -56,6 +60,11 @@ export class RoutingPublishTarget implements IPublishTarget {
   /** @inheritdoc */
   write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     return this.target.write(key, body, options);
+  }
+
+  /** @inheritdoc */
+  writePieces(key: string, pieces: AsyncIterable<Uint8Array>, contentType: string): Promise<void> {
+    return this.target.writePieces(key, pieces, contentType);
   }
 
   /** @inheritdoc */

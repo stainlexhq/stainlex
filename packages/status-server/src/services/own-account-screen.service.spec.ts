@@ -96,7 +96,22 @@ describe('OwnAccountScreenService (F50, task 1759)', () => {
 
     expect((await browser.submit('/me', { method: 'google' })).status).toBe(401);
     expect(await browser.open('/me')).toContain('href="/sign-in?returnTo=%2Fme"');
-    expect(browser.html).not.toContain('action="/me"');
+    expect(browser.html).not.toContain('name="method"');
+  });
+
+  it('changes what a person is called, also a day after the sign-in, and says so in the log', async () => {
+    access.clock.advance(sessionRules.recentSignInMs);
+    await browser.open('/me');
+    const refused = await browser.submit('/me', { action: 'rename', name: '' });
+    expect(refused.status).toBe(422);
+    expect(browser.html).toMatch(/id="name"[^>]* autocomplete="name"/);
+
+    const answer = await browser.submit('/me', { action: 'rename', name: 'Edda Torp' });
+
+    const html = await browser.open(answer.headers.get('Location') ?? '');
+    expect(html).toContain('Everybody sees your new name');
+    expect(html).toContain('<dd>Edda Torp</dd>');
+    expect(await browser.open('/log')).toContain('changed their own name (before: ');
   });
 
   it('knows no method that is not on', async () => {
