@@ -1,0 +1,30 @@
+import type { PageTheme } from '../enums/page-theme.enum.js';
+import type { ISiteLink } from './i-site-link.js';
+
+/** The public name and look of a page (F50, design part 3 §11, look §11). */
+export interface ISitePage {
+  /** Its id, as in Statuspage's API. */
+  id: string;
+  /** Its name. */
+  name: string;
+  /** Where readers open it, without a slash at the end. */
+  url: string;
+  /** Its IANA time zone, such as `Europe/London`. */
+  timeZone: string;
+  /** A line of the team's own at the top; `null` when they wrote none. */
+  headline: string | null;
+  /** What the page is about; `null` when they wrote nothing. */
+  description: string | null;
+  /** The team's own links, in their order. */
+  links: ISiteLink[];
+  /** Dark, light or the reader's choice. */
+  theme: PageTheme;
+  /** The team's own accent colour, `#rrggbb`; `null` for ours. */
+  accentColour: string | null;
+  /** The key of the logo's file in the store, such as `assets/<hash>.png`; `null` without a logo. */
+  logoKey: string | null;
+  /** The key of the favicon's file; `null` for ours. */
+  faviconKey: string | null;
+  /** Whether search engines are asked to stay away. */
+  isHiddenFromSearch: boolean;
+}

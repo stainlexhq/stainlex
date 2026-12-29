@@ -386,9 +386,23 @@ publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainle
                   site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
                   files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
                   committed only if its own entity tag has not changed
-site.json       { schemaVersion, serial, page, groups[], components[] (with 90 days of spans and days),
-                  events[] (open, planned, last 90 days, and at least the 50 newest, each with its updates),
-                  emergencyIds[] (the files of emergency/ this model holds; an id leaves when its file is deleted) }
+site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
+                  page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
+                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
+                  groups: [{ id, name, description, position }],
+                  components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
+                          shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],
+                          uptime: { uptimePercent, runs: [{ firstDay, dayCount, status }],
+                                    spans: [{ status, startedAtMs, endedAtMs }],
+                                    importedDays: [{ day, majorSeconds, partialSeconds }] }, null if not shown
+                  events: [{ id, kind, state, name, impact, publishedAtMs, updatedAtMs, startedAtMs,
+                          monitoringAtMs, resolvedAtMs, scheduledForMs, scheduledUntilMs,
+                          postmortem: { text, publishedAtMs }, components: [{ componentId, name, status }],
+                          updates: [{ id, state, text, displayAtMs, createdAtMs, editedAtMs,
+                                      components: [{ componentId, name, oldStatus, newStatus }] }] }],
+                          open, planned, last 90 days, and at least the 50 newest
+                  emergencyIds[] (the files of emergency/ this model holds, or a person has decided about; one that
+                          waits in conflict is not in it; an id leaves when its file is deleted) }
 emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
                   incidentId (made by the CLI for the two actions that open something), action, fields }
 ```
