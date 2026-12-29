@@ -305,6 +305,36 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Postman/RateLimited` | Error | `postman push`: Postman answered 429 after two retries, asked for a wait over 60 s, or the monthly quota is spent (`serviceLimitExhausted`, `RateLimit-Remaining-Month: 0`); names the route and the wait or the quota; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/RequestFailed` | Error | `postman push`: a Postman API request got no answer (refused, timed out), an error status other than the above, a response body that is not the expected shape, or a request body (the merged collection) over 100 MB, refused before sending (the file's own size check is `Postman/CollectionFileInvalid`); names the route, the status and Postman's error name, never the key or a body; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/RequestKept` | Warning | `postman push`: a request in the remote collection matches no generated request by its verb and path (a request the team added by hand, or one whose operation left the spec); it is kept at its place and sent back unchanged. Names the request and its key; `--prune` removes it instead, with no diagnostic (design 2 §6, PC-12) | [F49](f49-postman-collection.md) |
+| `Status/ConfigInvalid` | Error | `status.yml` fails its schema; names the line and key | [F50](f50-status-page.md) |
+| `Status/LiteralSecret` | Error | A secret is written out instead of `{{env.NAME}}` | [F50](f50-status-page.md) |
+| `Status/SecretMissing` | Error | A named environment variable is not set. Names the part that is off because of it; the rest runs | [F50](f50-status-page.md) |
+| `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key | [F50](f50-status-page.md) |
+| `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed | [F50](f50-status-page.md) |
+| `Status/NodeTooOld` | Error | Node is older than 24.15 | [F50](f50-status-page.md) |
+| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk | [F50](f50-status-page.md) |
+| `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to | [F50](f50-status-page.md) |
+| `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write | [F50](f50-status-page.md) |
+| `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store | [F50](f50-status-page.md) |
+| `Status/PublishFailed` | Error | A file could not be written; the last good page stays | [F50](f50-status-page.md) |
+| `Status/PublishContended` | Warning | Five passes in a row met another writer | [F50](f50-status-page.md) |
+| `Status/PublicAddressWrong` | Warning | The public address does not serve the store's front page, type, cache or cross-origin header | [F50](f50-status-page.md) |
+| `Status/ForeignFile` | Warning | A published file was changed by someone else; it was put back | [F50](f50-status-page.md) |
+| `Status/EmergencyTakenIn` | Note | Changes written without the admin were added | [F50](f50-status-page.md) |
+| `Status/EmergencyConflict` | Error | A file in `emergency/` does not fit or cannot be read; waits for a person | [F50](f50-status-page.md) |
+| `Status/EmergencyFieldRefused` | Error | `--without-admin` was given something that must not be public, or that this action does not take | [F50](f50-status-page.md) |
+| `Status/NotCaughtUp` | Warning | Automatic steps are waiting for the store; names them | [F50](f50-status-page.md) |
+| `Status/DatabaseBehind` | Error | The database is older than the page and no restore was started; nothing is published | [F50](f50-status-page.md) |
+| `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number | [F50](f50-status-page.md) |
+| `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use | [F50](f50-status-page.md) |
+| `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` | [F50](f50-status-page.md) |
+| `Status/FeedQuiet` | Warning | The monitor's feed is older than three intervals | [F50](f50-status-page.md) |
+| `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run | [F50](f50-status-page.md) |
+| `Status/ProxyNotTrusted` | Warning | Requests carry `X-Forwarded-For` and `trustedProxies` is 0 | [F50](f50-status-page.md) |
+| `Status/AlwaysOnline` | Note | Cloudflare serves the page; its Always Online setting must be off | [F50](f50-status-page.md) |
+| `Status/AlertFailed` | Warning | The team could not be alerted on one channel | [F50](f50-status-page.md) |
+| `Status/SignInMethodInvalid` | Error | A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself | [F50](f50-status-page.md) |
+| `Status/BackupMissing` | Warning | No good backup in the last day | [F50](f50-status-page.md) |
+| `Status/DrillDue` | Note | No rehearsal of `--without-admin` in 90 days | [F50](f50-status-page.md) |
 | `Import/AmbiguousSource` | Fatal | `init` / `migrate`: the markers of more than one import source were found; lists each source with its markers; fix "Pass `--from <source>`." (M19 design appendix §6.2) | [F46](f46-stainless-migration.md) |
 | `Import/UnsupportedSourceFormat` | Fatal | the import source's API is not OpenAPI (a Fern Definition, AsyncAPI, proto, OpenRPC or Conjure); names the vendor's export command | [F46](f46-stainless-migration.md) |
 | `Import/SpecNotLocal` | Error | the import source's spec is hosted or in a registry; fix "Export the spec into the repository and re-run with `--spec`." | [F46](f46-stainless-migration.md) |
@@ -375,6 +405,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 **Dated notes.** The dated and status notes of this page (2026-11-07 to 2026-12-23, including the M3 patch, the M0 and M1a status) moved to [F4 dated notes](f04-diagnostics-notes.md) to keep this page under its budget.
 
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+2026-12-29 (F50, task 1721): thirty `Status/*` codes added, owner [F50](f50-status-page.md), from the status page's design appendix 2 §H; the rest are added by the tasks that raise them.
 
 ---
 
