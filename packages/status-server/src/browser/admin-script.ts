@@ -1,5 +1,8 @@
+import { enableDowntimeForm } from './downtime-form.js';
 import { keepElapsedTimes } from './elapsed-time.js';
+import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
 import { enableIncidentPreview } from './incident-preview.js';
+import { tellZone } from './person-zone.js';
 import { enableDragging } from './row-dragging.js';
 import { helpSettingsFields } from './settings-fields.js';
 import { helpTimeZoneField } from './time-zone-field.js';
@@ -41,6 +44,13 @@ function closeQuestion(event: Event): void {
   }
 }
 
+tellZone();
+forgetSentDrafts();
+// What was typed before comes first, and is shown once everything else listens.
+const restoredForms = [
+  ...document.querySelectorAll<HTMLFormElement>('form[data-draft-fresh]'),
+].filter(restoreDraft);
+
 document.addEventListener('click', closeQuestion);
 document.addEventListener('input', ({ target }) => {
   if (target instanceof HTMLSelectElement) {
@@ -53,5 +63,8 @@ document.querySelectorAll<HTMLFormElement>('form[data-order]').forEach(enableDra
 helpSettingsFields();
 helpTimeZoneField();
 document.querySelector('.drag-hint')?.toggleAttribute('hidden', false);
+document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enableDowntimeForm);
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
+document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
+restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
 keepElapsedTimes();

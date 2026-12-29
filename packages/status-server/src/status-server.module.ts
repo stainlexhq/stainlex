@@ -3,6 +3,7 @@ import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
@@ -100,6 +101,7 @@ function createContentRoutes(
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
+    ...createDowntimeRoutes(tools),
     ...createSettingsRoutes({
       ...tools,
       settings: pageSettings,

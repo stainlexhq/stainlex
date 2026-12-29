@@ -57,6 +57,26 @@ export class WindowReadBackService {
     ].join(' ');
   }
 
+  /**
+   * Builds the text for a start whose own zone is said already, such as `22:00 UTC. 17:00 in New York, the page's time.`
+   *
+   * @param start - the start.
+   * @param zoneId - the zone of the person.
+   * @param pageZoneId - the zone of the page, a valid IANA name. It is left out when it is the person's.
+   * @param language - the admin's language, a well-formed BCP 47 tag.
+   * @returns the text.
+   */
+  buildOtherZonesText(
+    start: IWindowMoment,
+    zoneId: string,
+    pageZoneId: string,
+    language: string,
+  ): string {
+    return this.buildOtherZones(start, zoneId, pageZoneId, resolveDateTimeWords(language)).join(
+      ' ',
+    );
+  }
+
   /** Builds the first sentence: the window in the zone it was typed in. */
   private buildWindow(window: IReadWindow, start: ILocalDayTime, words: IDateTimeWords): string {
     const end = toLocalDayTime(new Date(window.end.moment), window.zoneId);
