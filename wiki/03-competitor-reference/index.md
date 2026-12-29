@@ -7,10 +7,11 @@ title: Competitor reference
 Stainlex researches every serious competitor before building a feature, and plans how their users move over
 ([P12](../01-principles/principles.md), [D165](../06-decisions/decision-log-phase-3-v2.md)). This folder holds that
 research for phase 3: the generated MCP server (F31), the generated CLI (F30) and the docs site with code samples
-(F45, F36). [Stainless reference](../03-stainless-reference/index.md) remains the authority on what Stainless did; the
+(F45, F36). For phase 4 it also covers status pages
+([F50](../02-spec/f50-status-page.md)). [Stainless reference](../03-stainless-reference/index.md) remains the authority on what Stainless did; the
 pages here add what changed since and what Speakeasy, Fern, Mintlify and others do.
 
-The pages are written in our own words. Every claim cites its URL and the date it was retrieved (2026-12-24), or a
+The pages are written in our own words. Every claim cites its URL and the date it was retrieved (2026-12-24; status pages 2026-12-28), or a
 pinned repository under `test/reference/`. Anything not verified is marked **UNCONFIRMED**. Each comparison page ends
 with recommendations for stainlex, which the phase 3 designs rule on.
 
@@ -32,3 +33,5 @@ with recommendations for stainlex, which the phase 3 designs rule on.
 | [Docs, Mintlify](docs-mintlify.md) | Mintlify: `docs.json`, API playground, search, llms.txt. |
 | [Docs, other vendors](docs-others.md) | ReadMe, Scalar, Redocly, Docusaurus-OpenAPI and others. |
 | [Docs, comparison](docs-comparison.md) | Matrix of docs platforms, and recommendations for F45 and F36. |
+| [Status pages, Atlassian Statuspage](status-atlassian.md) | What Statuspage does up to its Enterprise plan: page types, prices, incidents, maintenance, subscribers, access, APIs, and what comes out when leaving. For F50. |
+| [Status pages, other vendors and open source](status-others.md) | Hosted rivals and open-source projects, how status pages failed in real outages, and fifteen lessons for F50. |
