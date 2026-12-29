@@ -45,6 +45,7 @@ export type { ComponentGroupService } from './services/component-group.service.j
 export type { ComponentOrderService } from './services/component-order.service.js';
 export type { IComponent } from './interfaces/i-component.js';
 export type { IComponentFields } from './interfaces/i-component-fields.js';
+export type { IIncidentClaim } from './interfaces/i-incident-claim.js';
 export type { IComponentGroup } from './interfaces/i-component-group.js';
 export type { IComponentGroupFields } from './interfaces/i-component-group-fields.js';
 export type { IncidentService } from './services/incident.service.js';
@@ -82,6 +83,8 @@ export type { ILocalWindowReading } from './interfaces/i-local-window-reading.js
 export { logLine, type LogLine } from './services/log-line.function.js';
 export { toSafeText } from './services/safe-text.function.js';
 export { statusBaseStyle } from './constants/base-style.constant.js';
+export { readTypedDate } from './services/read-typed-date.function.js';
+export { resolveDateTimeWords } from './services/resolve-date-time-words.function.js';
 export { TypedWindowService } from './services/typed-window.service.js';
 export { WindowReadBackService } from './services/window-read-back.service.js';
 export { TypedWindowOutcome } from './enums/typed-window-outcome.enum.js';

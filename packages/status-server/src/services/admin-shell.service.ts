@@ -39,10 +39,12 @@ export class AdminShellService {
 ${this.renderMenu(screen)}
 </header>
 <main class="admin-main" id="main"><div class="admin-content">
-<div class="page-head"><h1>${screen.title}</h1>${screen.actions === null ? '' : safeHtml`<div class="actions">${screen.actions}</div>`}</div>
+${screen.message ?? ''}${this.renderHead(screen)}
 ${screen.content}
 </div></main>
 </div>`,
+      safeHtml`<script src="${this.assets.scriptPath}" defer></script>
+`,
     );
   }
 
@@ -76,7 +78,22 @@ ${content}
     );
   }
 
-  private renderDocument(title: string, body: SafeHtml): SafeHtml {
+  /** @returns the way back, the heading with its state, and the buttons beside it. */
+  private renderHead({ title, back, state, actions }: IAdminScreen): SafeHtml {
+    const backLink =
+      back === undefined
+        ? ''
+        : safeHtml`<a class="back" href="${back.path}">${renderIcon('chevron')}${back.label}</a>
+`;
+    const heading =
+      state === undefined
+        ? safeHtml`<h1>${title}</h1>`
+        : safeHtml`<div class="page-title"><h1>${title}</h1>${state}</div>`;
+    return safeHtml`${backLink}<div class="page-head">${heading}${actions === null ? '' : safeHtml`<div class="actions">${actions}</div>`}</div>`;
+  }
+
+  /** @returns a whole page; `script` is the tag of the admin's script, on the pages that have use for it. */
+  private renderDocument(title: string, body: SafeHtml, script: SafeHtml | string = ''): SafeHtml {
     return safeHtml`<!doctype html>
 <html lang="en">
 <head>
@@ -85,7 +102,7 @@ ${content}
 <title>${title}</title>
 <link rel="icon" href="${this.assets.iconPath}" type="image/svg+xml">
 <link rel="stylesheet" href="${this.assets.stylePath}">
-</head>
+${script}</head>
 <body>
 ${this.renderIconSprite(body)}
 ${body}
