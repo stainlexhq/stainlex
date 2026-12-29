@@ -5,9 +5,13 @@
 export { type HtmlValue, safeHtml, type SafeHtml } from './services/safe-html.function.js';
 export { brandIcon, brandMark } from './constants/brand-mark.constant.js';
 export { pageIcons } from './constants/page-icons.constant.js';
+export type { PageState } from './interfaces/i-page-state.js';
 export { stateByStatus } from './constants/page-states.constant.js';
 export { pageWords } from './constants/page-words.constant.js';
+export { resolveIncidentState } from './services/event-state.function.js';
+export type { IIncidentMarkSource } from './interfaces/i-incident-mark-source.js';
 export { PageTimeService } from './services/page-time.service.js';
+export { IncidentMarkdownService } from './services/incident-markdown.service.js';
 export type { ApiV2SummaryService } from './services/api-v2-summary.service.js';
 export type { FeedDocumentService } from './services/feed-document.service.js';
 export type { FrontPageService } from './services/front-page.service.js';

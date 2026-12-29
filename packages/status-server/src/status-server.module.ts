@@ -4,6 +4,7 @@ import type { IStatusStore } from '@stainlex/status';
 import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
+import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
@@ -24,6 +25,7 @@ import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
+import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
@@ -104,21 +106,25 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         reader: store.reader,
       };
       const signInScreen = createSignInScreen(options, signInParts, members, parts);
-      const pages = new AdminPageService(store.reader, shell, publicUrl);
+      const tools = createComponentTools(parts, options, shell);
       const peopleRoutes = createPeopleRoutes(
-        { store, adminUrl, sessions, pages, members, forms, signInScreen },
+        { store, adminUrl, sessions, pages: tools.pages, members, forms, signInScreen },
         parts,
       );
-      const componentTools = createComponentTools(parts, options, shell);
       const table = new RouteTableService([
         ...assets.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createComponentRoutes(componentTools),
-        ...createApiRoutes(store, componentTools.content, random),
+        ...createComponentRoutes(tools),
+        ...createIncidentRoutes({ ...tools, members }),
+        ...createApiRoutes(store, tools.content, random),
       ]);
-      return new RequestHandlerService(table, guard, shell, options);
+      const refusals = new RefusalPageService({
+        ...{ shell, forms, sessions, publicUrl },
+        reader: store.reader,
+      });
+      return new RequestHandlerService(table, guard, refusals, options);
     },
     createTeamAlertService: (options) =>
       new TeamAlertService(

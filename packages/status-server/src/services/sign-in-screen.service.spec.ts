@@ -187,6 +187,60 @@ describe('SignInScreenService (F50, task 1756)', () => {
     expect(await (await signInWith('google', google)).text()).toContain('used here, with Okta.');
   });
 
+  it('names the link by email to a person who signs in with one', async () => {
+    await access.server.database.writeBatch([
+      { sql: "UPDATE member SET email = 'anna@example.com' WHERE id = 'editor'", values: [] },
+      { sql: "INSERT INTO memberIdentity VALUES ('emailLink', 'editor', 'editor')", values: [] },
+    ]);
+    const mailer = {
+      send: (): Promise<never> => Promise.reject(new Error('No mail in this test')),
+    };
+    await openAdmin({
+      signIn: { ...signIn, emailLink: true },
+      mail: { mailer, runAfterAnswer: () => undefined },
+    });
+    const answer = await signInWith('google', google);
+    const page = await answer.text();
+
+    expect(answer.status).toBe(403);
+    expect(page).toContain('is already used here, with a link by email.');
+    expect(page).toContain('Get a link by email first. Then add Google');
+    expect(page).toContain('<form action="/sign-in">');
+
+    // The host has switched it off since, so that sign-in screen would not help.
+    await openAdmin();
+    const helpless = await (await signInWith('google', google)).text();
+    expect(helpless).toContain('with a link by email, and that is switched off here now.');
+    expect(helpless).toContain('stainlex status sign-in-link --email');
+    expect(helpless).not.toContain('Get a link by email first');
+  });
+
+  it('says who can help when the provider of the account is switched off', async () => {
+    await signInWith('google', google);
+    okta.faults = { claims: { ...anna, sub: 'okta-1' } };
+    await openAdmin({ signIn: { oidc: signIn.oidc } });
+    const page = await (await signInWith('oidc', okta)).text();
+
+    expect(page).toContain('with accounts.google.com, and that is switched off here now.');
+    expect(page).toContain('stainlex status sign-in-link --email');
+  });
+
+  it('ends the session that the browser had before', async () => {
+    const before = await access.signIn('editor');
+    const [path, cookie] = await visitProvider('google', google);
+
+    expect((await comeBack(path, `${cookie}; ${before}`)).status).toBe(303);
+    expect((await access.server.send({ path: '/me', cookie: before })).status).toBe(401);
+    expect(await countRows('session')).toHaveLength(1);
+  });
+
+  it('signs in from two tabs of one browser', async () => {
+    const [firstPath, firstCookie] = await visitProvider('google', google);
+    const answer = await send({ method: 'POST', path: '/sign-in/oidc', cookie: firstCookie });
+
+    expect((await comeBack(firstPath, readCookie(answer))).status).toBe(303);
+  });
+
   it('refuses a person of another domain on a page with a way back', async () => {
     google.faults = { claims: { ...anna, hd: 'evil.example' } };
     const answer = await signInWith('google', google);
@@ -269,7 +323,7 @@ describe('ProviderSignInService, one more way to sign in (F50, task 1756)', () =
 
   /** Adds Google for the editor, and comes back with the session that the browser has by then. */
   async function addGoogle(sessionCookie: string): ReturnType<ProviderSignInService['finish']> {
-    const { address, cookie } = await signIns.start(provider, 'editor');
+    const { address, cookie } = await signIns.start(new Request(adminOrigin), provider, 'editor');
     const cookies = `${cookie.split(';')[0] ?? ''}; ${sessionCookie}`;
     return signIns.finish(
       provider,

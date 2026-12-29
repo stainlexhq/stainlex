@@ -48,8 +48,8 @@ export class ApiKeyService {
   /** @returns every key, the newest first, also the ones that are over. */
   async listKeys(): Promise<IApiKey[]> {
     return this.store.reader.readAll<IApiKey>({
-      sql: `SELECT apiToken.id, apiToken.name, apiToken.scope, member.name AS makerName, apiToken.createdAt,
-          apiToken.expiresAt, apiToken.lastUsedAt, apiToken.revokedAt
+      sql: `SELECT apiToken.id, apiToken.name, apiToken.scope, apiToken.createdBy AS makerId,
+          member.name AS makerName, apiToken.createdAt, apiToken.expiresAt, apiToken.lastUsedAt, apiToken.revokedAt
         FROM apiToken LEFT JOIN member ON member.id = apiToken.createdBy
         ORDER BY apiToken.createdAt DESC, apiToken.id`,
       values: [],

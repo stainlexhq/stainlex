@@ -283,6 +283,16 @@ describe('SignInLinkService (F50, task 1747)', () => {
     expect((await pressButton(link)).status).toBe(404);
   });
 
+  it('ends the session that the browser had before', async () => {
+    const before = await access.signIn('reader');
+    const link = await createLink({ email: 'editor@example.com' });
+    const answer = await send({ method: 'POST', path: toPath(link), cookie: before });
+
+    expect(answer.status).toBe(303);
+    expect((await access.server.send({ path: '/me', cookie: before })).status).toBe(401);
+    expect(await readRows('SELECT * FROM session')).toHaveLength(1);
+  });
+
   it('refuses the button pressed on another site', async () => {
     const link = await createLink({ email: 'editor@example.com' });
     const forged = await send({

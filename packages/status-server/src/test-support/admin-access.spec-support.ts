@@ -27,6 +27,7 @@ import { AdminShellService } from '../services/admin-shell.service.js';
 import { ApiKeyService } from '../services/api-key.service.js';
 import { MemberService } from '../services/member.service.js';
 import { RateLimitService } from '../services/rate-limit.service.js';
+import { RefusalPageService } from '../services/refusal-page.service.js';
 import { RequestForgeryGuardService } from '../services/request-forgery-guard.service.js';
 import { RequestHandlerService } from '../services/request-handler.service.js';
 import { RouteTableService } from '../services/route-table.service.js';
@@ -266,6 +267,7 @@ export class AdminAccess {
     const sessions = new SessionService(store, new WebCryptoSecretSource(), this.clock);
     const rateLimits = new RateLimitService(store, this.clock);
     const forgeryGuard = new RequestForgeryGuardService(`${adminOrigin}/`);
+    const forms = new AdminFormService();
     const handler = new RequestHandlerService(
       new RouteTableService(createRoutes(sessions)),
       new AccessGuardService({
@@ -276,7 +278,10 @@ export class AdminAccess {
         }),
         members: new MemberService(store.reader, this.parts.random),
       }),
-      new AdminShellService(await AdminAssetService.create(), new AdminFormService()),
+      new RefusalPageService({
+        shell: new AdminShellService(await AdminAssetService.create(), forms),
+        ...{ forms, sessions, reader: store.reader, publicUrl: null },
+      }),
       {
         trustedProxies: 1,
         reportFailure: (line): never => {

@@ -20,6 +20,8 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .admin-nav ul + ul { margin-top: var(--status-space-3); padding-top: var(--status-space-3); border-top: 1px solid var(--status-line); }
 
 .admin h1 { font-size: clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem); font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
+/* A long name or address breaks anywhere rather than widen the screen. */
+.admin h1, .rows > li > div, .preview, .admin .timeline-text { min-width: 0; overflow-wrap: anywhere; }
 .admin .muted { font-size: var(--status-size-small); }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-6); margin-bottom: var(--status-space-6); }
 .page-head-text { display: grid; gap: var(--status-space-2); }
@@ -50,9 +52,11 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .rows .done .icon { color: var(--status-ok); }
 
 /* People, keys and one's own account */
-.person-row > div, .act-row > p, .key-row > div { flex: 1; min-width: 0; }
+.person-row > div, .act-row > div, .key-row > div { flex: 1; min-width: 0; }
 .person-row p, .key-row p { overflow-wrap: anywhere; }
-.act-row > form { flex: none; }
+.act-row { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-4); }
+.act-row > .button { flex: none; }
+.act-row .choice { margin-top: var(--status-space-2); }
 .way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
 .way svg { flex: none; width: 1rem; height: 1rem; }
 .key-row .confirm { margin-top: var(--status-space-2); }
@@ -94,11 +98,22 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .part-choices .choice:hover, .part-choices .choice:has(:checked) { background: color-mix(in srgb, var(--status-text) 4%, transparent); }
 .part-choices .choice:has(:focus-visible) { outline: 2px solid var(--status-focus); outline-offset: -2px; }
 .part-choices input:focus-visible { outline: none; }
+/* An incident that is over has an end, and an open one a state. A browser without :has() asks for both. */
+form:has([name='isOver']:checked) .when-open { display: none; }
+/* What the form shows depends on the state that is chosen, without a script. A browser without :has() shows both. */
+form:has([name='state'][value='resolved']:checked) .when-unresolved { display: none; }
+form:has([name='state']:not([value='resolved']):checked) .when-resolved { display: none; }
+.when-none { display: none; }
+form:has(select[data-part]):not(:has(select[data-part] option:checked:not([value='']))) .when-none { display: inline; }
+.when-open + * { margin-top: var(--status-space-4); }
+form:has([name='isOver']:checked) .when-open + * { margin-top: 0; }
+.form-more-body:has([name='isOver']:not(:checked)) > .when-over { display: none; }
 .form-more > summary { font-size: var(--status-size-small); font-weight: 500; }
 .form-more-body { display: grid; gap: var(--status-space-5); margin-top: var(--status-space-5); }
 .field-error { display: flex; gap: var(--status-space-2); margin-top: var(--status-space-2); color: var(--status-major); font-size: var(--status-size-label); line-height: 1.25rem; }
 .field-error[hidden] { display: none; }
 .field-error .icon { margin-top: 0.125rem; }
+.form-section .field-error + .message { margin-top: var(--status-space-3); }
 .input[aria-invalid='true'] { border-color: var(--status-major); }
 .switches { display: grid; gap: var(--status-space-4); }
 .form-send { display: grid; gap: var(--status-space-4); padding: var(--status-space-4) var(--status-space-5); border-top: 1px solid var(--status-line); }
@@ -131,6 +146,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 /* What readers will see */
 .preview { padding: var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); font-size: var(--status-size-small); line-height: 1.375rem; }
 .preview > * + * { margin-top: var(--status-space-2); }
+.preview-button { margin-top: var(--status-space-3); }
 .preview-title { font-size: 1.125rem; line-height: 1.5rem; letter-spacing: -0.01em; }
 .preview-parts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--status-space-1) var(--status-space-4); margin-top: var(--status-space-3); padding-top: var(--status-space-3); border-top: 1px solid var(--status-line); }
 
@@ -150,6 +166,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .admin .timeline-item:last-child { padding-bottom: 0; }
 .timeline-meta { display: flex; align-items: baseline; gap: var(--status-space-4); }
 .timeline-edit { display: inline-flex; align-items: center; min-height: max(1.5rem, var(--status-target)); margin-block: calc((1.5rem - max(1.5rem, var(--status-target))) / 2); color: var(--status-text-muted); font-size: var(--status-size-label); }
+.timeline-ago { color: var(--status-text-muted); font-size: var(--status-size-label); }
 .quiet-end-block { margin-top: var(--status-space-6); }
 .confirm { max-width: 36rem; margin-top: var(--status-space-6); }
 .confirm > summary { width: fit-content; color: var(--status-major); font-size: var(--status-size-small); font-weight: 500; }
@@ -201,9 +218,29 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .admin .panel-header { min-height: 2.75rem; }
   .admin .panel-title { font-size: 0.9375rem; }
   .admin .input { font-size: 0.9375rem; }
+  /* The fields and the button are one panel, with the preview beside them. In the page the preview stands between the two. */
+  .admin .report { grid-template-rows: auto 1fr; row-gap: 0; }
+  .report-fields { border-bottom: 0; border-radius: var(--status-radius-panel) var(--status-radius-panel) 0 0; }
+  .report-preview { grid-row: span 2; }
+  .report-send { grid-column: 1; border-radius: 0 0 var(--status-radius-panel) var(--status-radius-panel); }
   .form-send { grid-template-columns: 1fr auto; align-items: center; gap: var(--status-space-6); }
   .form-send > .message { grid-column: 1 / -1; }
 }
+
+/* A wide screen has room for the components that a phone folds away. */
+@media (min-width: 64rem) {
+  @supports selector(::details-content) {
+    .form-more-narrow::details-content { content-visibility: visible; }
+    .form-more-narrow > summary { display: none; }
+  }
+}
+.report-send > .form-send { border-top: 0; }
+
+/* A page that says no, and what it keeps */
+.refusal { max-width: 36rem; }
+.refusal .panel-body > * + * { margin-top: var(--status-space-4); }
+.held-texts .preview { margin-top: var(--status-space-3); color: var(--status-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.held-texts .preview > p:first-child { margin-top: 0; }
 
 /* Sign in */
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
@@ -212,6 +249,8 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }
+.door .door-next > form { margin: 0; }
+.door .door-next > form > .button { justify-content: center; }
 .door .button svg { width: 1rem; height: 1rem; }
 .door details { margin-top: var(--status-space-6); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door details p { margin-top: var(--status-space-3); }

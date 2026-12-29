@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { YearlessDay } from '../enums/yearless-day.enum.js';
 import { readTypedDate } from './read-typed-date.function.js';
 
 const today = '2026-12-29';
@@ -27,6 +28,25 @@ describe('readTypedDate', () => {
     ['12 Sept 2027', '2027-09-12'],
   ])('reads %j as one day', (text, day) => {
     expect(readTypedDate(text, today, 'en')).toEqual([day]);
+  });
+
+  it.each([
+    ['28 Dec', '2026-12-28'],
+    ['29 Dec', '2026-12-29'],
+    ['30 Dec', '2025-12-30'],
+    ['Mon 28 Dec', '2026-12-28'],
+    ['Jan 10th', '2026-01-10'],
+    ['29 Feb', '2024-02-29'],
+    ['10 Jan 2027', '2027-01-10'],
+    ['tomorrow', '2026-12-30'],
+  ])('reads %j as the latest such day when that is asked for', (text, day) => {
+    expect(readTypedDate(text, today, 'en', YearlessDay.latest)).toEqual([day]);
+  });
+
+  it('refuses a weekday that is not that of the latest such day', () => {
+    // 28 December 2027 is a Tuesday, and 28 December 2026 is not.
+    expect(readTypedDate('Tue 28 Dec', today, 'en')).toEqual(['2027-12-28']);
+    expect(readTypedDate('Tue 28 Dec', today, 'en', YearlessDay.latest)).toEqual([]);
   });
 
   it.each(['10/01/2027', '10.01.2027', '10/1/2027'])('finds both days of %j', (text) => {
