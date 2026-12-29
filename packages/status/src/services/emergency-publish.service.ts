@@ -56,6 +56,22 @@ export class EmergencyPublishService {
   ) {}
 
   /**
+   * Reads the page as it is now, with the changes in `emergency/` that nobody has published yet. It writes nothing.
+   *
+   * @returns the page: its components, its events and its zone, which a person names in a change.
+   * @throws {ModelTooNewException} when a newer stainlex published the page.
+   * @throws {PublishFailedException} when the store cannot be read, or holds no page.
+   */
+  readPage(): Promise<ISiteModel> {
+    return this.nameNewerVersion(this.settings.commandArguments, async () => {
+      const { files, listing, model } = await this.readSettledStart(createRun());
+      const storedIds = listing.emergencyFileIds;
+      const nowMs = this.clock.now().getTime();
+      return this.services.merges.merge({ model, files, storedIds, nowMs }).model;
+    });
+  }
+
+  /**
    * Makes a change and publishes it.
    *
    * @param request - the change.
@@ -109,6 +125,7 @@ export class EmergencyPublishService {
         ...{ file, publicAddress: toPublicAddress(file, merge.model) },
         keys: [...recordKeys, ...pageKeys, 'publish.json', 'live.json'],
         waitingFileIds: listWaiting(start, merge.model),
+        page: merge.model,
       };
     });
   }
@@ -151,6 +168,7 @@ export class EmergencyPublishService {
   /** Publishes, and starts again while others publish too. */
   private async runRounds({ knownFiles }: IEmergencyRun): Promise<IEmergencyPublication> {
     let waitingFileIds: readonly string[] = [];
+    let page: ISiteModel | null = null;
     const outcome = await this.services.contention.runRounds(async (ownSerials) => {
       const start = await this.services.starts.readStart({ ownSerials, knownFiles });
       if (start === null) {
@@ -162,12 +180,13 @@ export class EmergencyPublishService {
         ...{ storedIds: start.listing.emergencyFileIds, nowMs: this.clock.now().getTime() },
       });
       waitingFileIds = listWaiting(start, model);
+      page = model;
       const isSameDay = model.days.lastDay === start.model.days.lastDay;
       const isLeft =
         !isChanged && isSameDay && isStoreRight(start, start.state.manifest, ownSerials);
       return isLeft ? this.confirm(start, ownSerials) : this.writePage(start, model, ownSerials);
     });
-    return { ...outcome, waitingFileIds };
+    return { ...outcome, waitingFileIds, page };
   }
 
   /** Tells the open pages that what they show is still so. */

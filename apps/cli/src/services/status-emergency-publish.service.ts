@@ -1,0 +1,135 @@
+import {
+  cliResultSchemaVersion,
+  type IStatusEmergencyPublishOutcome,
+  type IStatusEmergencyPublishRequest,
+} from '@stainlex/core';
+import type { IDiagnostic } from '@stainlex/diagnostics';
+import { PublishResult } from '@stainlex/status';
+
+import { statusCommandWords } from '../constants/status-command-words.constant.js';
+import { OutputFormat } from '../enums/output-format.enum.js';
+import { StatusCommandRefusedException } from '../exceptions/status-command-refused.exception.js';
+import { StatusFileUnusableException } from '../exceptions/status-file-unusable.exception.js';
+import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IStatusEmergencyPublishJsonReport } from '../interfaces/i-status-emergency-publish-json-report.js';
+import type { IStatusPublishCommandOptions } from '../interfaces/i-status-publish-command-options.js';
+import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import type { ExitCodeService } from './exit-code.service.js';
+import { loadStatusFile } from './load-status-file.function.js';
+import { resolveStatusStore } from './resolve-status-store.function.js';
+
+/** Which store is published to, and from where the page comes when it moves. */
+type PublishPlace = Pick<
+  IStatusEmergencyPublishRequest,
+  'storeAddress' | 'directory' | 'movedFrom' | 'publishArguments'
+>;
+
+/**
+ * Runs `stainlex status publish --without-admin` (F50, design part 1 §5.4): it puts on the page what is on record, or moves the
+ * page to a new store. It needs neither the database nor the admin.
+ */
+export class StatusEmergencyPublishService {
+  /**
+   * @param reporter - prints how it ended.
+   * @param exitCodeService - maps the outcome to an exit code.
+   */
+  constructor(
+    private readonly reporter: DiagnosticsReporterService,
+    private readonly exitCodeService: ExitCodeService,
+  ) {}
+
+  /**
+   * Publishes the page.
+   *
+   * @param options - the flags.
+   * @param commandRun - the run, whose exit code it sets.
+   */
+  async publish(
+    options: IStatusPublishCommandOptions & ICliOptions,
+    commandRun: ICommandRun,
+  ): Promise<void> {
+    const { debug, dryRun = false, drill = false, format } = options;
+    const place = await this.findPlace(options, commandRun);
+    const notes: IDiagnostic[] = [];
+    const outcome = await commandRun.stainlexCore.status.publishWithoutAdmin({
+      ...place,
+      isDryRun: dryRun || drill,
+      commandArguments: commandRun.commandArguments,
+      onDiagnostic: (diagnostic) => notes.push(diagnostic),
+    });
+    const diagnostics = [...notes, ...outcome.diagnostics];
+    commandRun.exitCode = this.exitCodeService.resolveStatusPublishExitCode(outcome);
+    if (format === OutputFormat.json) {
+      this.reportJson(place.storeAddress, { ...outcome, diagnostics });
+      return;
+    }
+    diagnostics.forEach((diagnostic) =>
+      this.reporter.writeErr(`${this.reporter.renderDiagnostic(diagnostic, debug)}\n`),
+    );
+    this.reporter.writeOut(`${describeOutcome(place, outcome).join('\n')}\n`);
+  }
+
+  /** Finds the store, and the public address when the page moves. */
+  private async findPlace(
+    { config: configPath, store, to }: IStatusPublishCommandOptions & ICliOptions,
+    commandRun: ICommandRun,
+  ): Promise<PublishPlace> {
+    const publishArguments = ['status', 'publish', '--without-admin'];
+    if (to === undefined) {
+      const { storeArguments, ...choice } = await resolveStatusStore(store, configPath, commandRun);
+      return {
+        ...choice,
+        movedFrom: null,
+        publishArguments: [...publishArguments, ...storeArguments],
+      };
+    }
+    const { refusals } = statusCommandWords;
+    if (store !== undefined) throw new StatusCommandRefusedException(refusals.moveNeedsNoStore);
+    const { config, diagnostics, path } = await loadStatusFile(configPath, commandRun);
+    if (config.publicUrl === undefined) {
+      const faults = diagnostics.map(({ message }) => message);
+      throw new StatusFileUnusableException(path, [refusals.moveNeedsAddress, ...faults].join(' '));
+    }
+    return {
+      ...{ storeAddress: to, directory: commandRun.startDirectory, movedFrom: config.publicUrl },
+      publishArguments: [...publishArguments, '--store', to],
+    };
+  }
+
+  private reportJson(
+    storeAddress: string,
+    { isSettled: _isSettled, page, ...outcome }: IStatusEmergencyPublishOutcome,
+  ): void {
+    const report: IStatusEmergencyPublishJsonReport = {
+      ...{ schemaVersion: cliResultSchemaVersion, storeAddress },
+      ...{ publicAddress: page?.page.url ?? null, overallStatus: page?.overallStatus ?? null },
+      ...outcome,
+    };
+    this.reporter.writeOut(`${JSON.stringify(report, null, 2)}\n`);
+  }
+}
+
+/** @returns the lines that say how it ended. */
+function describeOutcome(
+  { movedFrom, storeAddress }: PublishPlace,
+  { copiedCount, page, plannedChanges, result, waitingFileIds }: IStatusEmergencyPublishOutcome,
+): string[] {
+  const { overall, publish, waiting } = statusCommandWords;
+  if (plannedChanges !== null) {
+    return [
+      ...plannedChanges.writtenKeys.map((key) => publish.wouldWrite(key)),
+      ...plannedChanges.deletedKeys.map((key) => publish.wouldDelete(key)),
+      publish.nothingWritten(storeAddress),
+    ];
+  }
+  if (result === PublishResult.overtaken || page === null) return [publish.overtaken(storeAddress)];
+  return [
+    ...(result === PublishResult.unchanged && movedFrom === null
+      ? [publish.unchanged(page.page.url)]
+      : [publish.published(movedFrom === null ? page.page.url : storeAddress)]),
+    overall(page.overallStatus),
+    ...(waitingFileIds.length === 0 ? [] : [waiting(waitingFileIds.join(', '))]),
+    ...(movedFrom === null ? [] : publish.moved(copiedCount, movedFrom)),
+  ];
+}

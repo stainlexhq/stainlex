@@ -2,11 +2,14 @@ import type { DomainException } from '@stainlex/diagnostics';
 
 import type { EmergencyFile } from './i-emergency-file.js';
 import type { IPublishOutcome } from './i-publish-outcome.js';
+import type { ISiteModel } from './i-site-model.js';
 
 /** What a page made without the admin leaves out (F50, design part 1 §5.4). */
 export interface IEmergencyPublication extends IPublishOutcome {
   /** The files in `emergency/` that are not on the page: they cannot be read, or do not fit. They wait for a person. */
   waitingFileIds: readonly string[];
+  /** The page with every change that fits; `null` when somebody published during every read of it. */
+  page: ISiteModel | null;
 }
 
 /** What came of a change that was written without the admin (F50, design part 1 §5.4). */
@@ -30,4 +33,6 @@ export interface IEmergencyRehearsal extends Pick<IEmergencyOutcome, 'file' | 'p
   keys: readonly string[];
   /** As in `IEmergencyPublication`. */
   waitingFileIds: readonly string[];
+  /** The page as it would be. */
+  page: ISiteModel;
 }
