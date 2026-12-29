@@ -1,0 +1,81 @@
+import { type IDowntimeListEntry, type IIncidentListEntry, IncidentState } from '@stainlex/status';
+
+import { homeWords } from '../constants/home-words.constant.js';
+import { incidentsInList } from '../constants/incident-choices.constant.js';
+import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
+import type { IHomeView } from '../interfaces/i-home-view.js';
+import type { IWaitingList } from '../interfaces/i-waiting-list.js';
+import { findDueAct, renderDowntimeState, toDowntimePath } from './downtime-facts.function.js';
+import { renderIncidentRow, renderPanel } from './incident-facts.function.js';
+import type { IncidentPanelService } from './incident-panel.service.js';
+import { formatClockBeside } from './incident-time.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+
+const { waiting: words } = homeWords;
+
+/** Finds what waits for a person to decide, for Home (F50, design part 2 §9.1): drafts, and downtime whose time has passed. */
+export class HomeWaitingService {
+  /**
+   * @param content - reads the drafts.
+   * @param panels - draws a draft with its buttons.
+   */
+  constructor(
+    private readonly content: IHomeScreenParts['content'],
+    private readonly panels: Pick<IncidentPanelService, 'renderDraft'>,
+  ) {}
+
+  /**
+   * Draws what waits.
+   *
+   * @param view - who looks, and the page. Only an editor gets the newest draft as readers will see it, with its buttons.
+   * @param dueDowntimes - the downtime whose planned time has passed.
+   * @returns the panels.
+   */
+  async renderWaiting(
+    view: IHomeView,
+    dueDowntimes: readonly IDowntimeListEntry[],
+  ): Promise<IWaitingList> {
+    const query = { states: [IncidentState.draft], limit: incidentsInList };
+    const drafts = await this.content.incidents.list(view.page.id, query);
+    const newestDraft = view.isEditor ? await this.renderDraft(view, drafts[0]) : null;
+    const listedDrafts = newestDraft === null ? drafts : drafts.slice(1);
+    const rows = [
+      ...listedDrafts.map((draft) => renderDraftRow(view, draft)),
+      ...dueDowntimes.map((downtime) => renderDueRow(view, downtime)),
+    ];
+    const empty = safeHtml`<li><p>${words.nothing}</p></li>`;
+    const list = renderPanel(
+      view.isEditor ? words.title : words.titleForReader,
+      safeHtml`<ul class="rows">${rows.length === 0 ? empty : rows}</ul>`,
+    );
+    const isListShown = newestDraft === null || rows.length > 0;
+    return {
+      panels: safeHtml`${newestDraft ?? ''}${isListShown ? list : ''}`,
+      hasDraft: drafts.length > 0,
+    };
+  }
+
+  /** @returns the draft with its buttons; `null` when there is none, or somebody deleted it just now. */
+  private async renderDraft(
+    view: IHomeView,
+    entry: IIncidentListEntry | undefined,
+  ): Promise<SafeHtml | null> {
+    const draft =
+      entry === undefined ? null : await this.content.incidents.read(view.page.id, entry.id);
+    return draft === null ? null : this.panels.renderDraft(view, draft);
+  }
+}
+
+function renderDraftRow({ nowMs, zone }: IHomeView, draft: IIncidentListEntry): SafeHtml {
+  const since = formatClockBeside(draft.startedAt, nowMs, zone.zoneId);
+  return renderIncidentRow(draft, incidentWords.list.failingSince(since));
+}
+
+/** @returns downtime whose planned time has passed. Only an editor is told which button to press. */
+function renderDueRow({ isEditor, nowMs }: IHomeView, downtime: IDowntimeListEntry): SafeHtml {
+  const due = findDueAct(downtime, nowMs);
+  const text = isEditor ? safeHtml`${due?.title ?? ''} ${due?.text ?? ''}` : (due?.title ?? '');
+  return safeHtml`<li><div><a class="row-title" href="${toDowntimePath(downtime)}">${downtime.name}</a><p>${text}</p></div>${renderDowntimeState(downtime.state)}</li>
+`;
+}

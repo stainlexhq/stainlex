@@ -96,9 +96,9 @@ export class S3PublishTarget implements IPublishTarget {
     const objects = await this.call('list the files', () =>
       this.client.listObjects(this.location.bucket, toListedNameStart(this.location, prefix)),
     );
-    return objects.flatMap(({ key: name, etag, modifiedAt }) => {
+    return objects.flatMap(({ key: name, etag, modifiedAt, sizeBytes }) => {
       const key = toListedKey(this.location, name);
-      return key === null ? [] : [{ key, entityTag: etag, modifiedAt }];
+      return key === null ? [] : [{ key, entityTag: etag, modifiedAt, sizeBytes }];
     });
   }
 

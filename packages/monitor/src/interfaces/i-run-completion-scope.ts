@@ -1,4 +1,5 @@
 import type { ILoadedCheck } from './i-loaded-check.js';
+import type { ILoadedSchedule } from './i-loaded-schedule.js';
 import type { IMonitorRunRequest } from './i-monitor-run-request.js';
 import type { IMonitorSettingsFile } from './i-monitor-settings-file.js';
 import type { IMonitorState } from './i-monitor-state.js';
@@ -18,6 +19,8 @@ export interface IRunCompletionScope {
   selected: readonly ILoadedCheck[];
   /** The names of every check the directory holds, those this run left out included, for the status feed. */
   loadedCheckNames: readonly string[];
+  /** The schedules of those checks, by name; a check without one is not in it. */
+  schedulesByCheck: ReadonlyMap<string, ILoadedSchedule>;
   /** The state the previous run left; empty when the file was missing or unreadable. */
   previous: IMonitorState;
   /** The store's revision of that state, which the state write passes back; `null` for the file store. */

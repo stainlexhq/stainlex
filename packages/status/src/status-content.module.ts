@@ -3,6 +3,7 @@ import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
 import { ChangeLogService } from './services/change-log.service.js';
 import { ComponentService } from './services/component.service.js';
+import { ComponentCheckService } from './services/component-check.service.js';
 import { ComponentGroupService } from './services/component-group.service.js';
 import { ComponentHistoryService } from './services/component-history.service.js';
 import { ComponentOrderService } from './services/component-order.service.js';
@@ -34,6 +35,7 @@ export function createStatusContentServices(
   return {
     pageSettings: new PageSettingsService(store, statuses, random),
     components: new ComponentService(store, statuses, startDates, random),
+    componentChecks: new ComponentCheckService(store),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, random),

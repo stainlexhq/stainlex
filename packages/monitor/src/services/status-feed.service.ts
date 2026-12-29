@@ -14,6 +14,7 @@ import type { IStatusFeedCheck } from '../interfaces/i-status-feed-check.js';
 import type { IStatusFeedOutage } from '../interfaces/i-status-feed-outage.js';
 import type { IStatusFeedSource } from '../interfaces/i-status-feed-source.js';
 import { OutageLogService } from './outage-log.service.js';
+import { ScheduleService } from './schedule.service.js';
 import { collectStatusFeedHosts } from './status-feed-hosts.function.js';
 
 /**
@@ -25,6 +26,8 @@ import { collectStatusFeedHosts } from './status-feed-hosts.function.js';
  */
 export class StatusFeedService {
   private readonly outageLog = new OutageLogService();
+
+  private readonly schedules = new ScheduleService();
 
   /**
    * Folds one run into the feed.
@@ -41,6 +44,7 @@ export class StatusFeedService {
       location: source.location,
       runId: source.runId,
       writtenAt: source.writtenAt.toISOString(),
+      ...this.resolveNextRun(source),
       isRunFinished: source.isRunFinished,
       minFailingLocations: source.minFailingLocations ?? previous?.minFailingLocations ?? 1,
       hosts: collectStatusFeedHosts(source, previous?.hosts ?? []),
@@ -65,7 +69,7 @@ export class StatusFeedService {
           result === undefined
             ? previousByName.get(name)
             : this.foldRun(previousByName.get(name), result, entryByName.get(name), source);
-        return check === undefined ? [] : [[name, check]];
+        return check === undefined ? [] : [[name, this.applySchedule(name, check, source)]];
       });
     return new Map(folded);
   }
@@ -85,6 +89,35 @@ export class StatusFeedService {
       intervalMs: this.resolveInterval(entry?.scheduleIntervalMs, runnerIntervalMs),
       recent: `${previous?.recent ?? ''}${statusFeedLetters[state]}`.slice(-statusFeedRecentKept),
     };
+  }
+
+  /** By when the next run of any check is due; nothing when none has a schedule. */
+  private resolveNextRun({
+    schedulesByCheck,
+    writtenAt,
+    runnerIntervalMs,
+  }: IStatusFeedSource): Pick<IStatusFeed, 'nextRunBy'> {
+    const latestRuns = [...schedulesByCheck.values()].map((schedule) =>
+      this.schedules.latestNextRun(schedule, writtenAt, runnerIntervalMs).getTime(),
+    );
+    return latestRuns.length === 0
+      ? {}
+      : { nextRunBy: new Date(Math.min(...latestRuns)).toISOString() };
+  }
+
+  /** An entry with the time its next run is due by, also when this run left the check out: its schedule may be new. */
+  private applySchedule(
+    name: string,
+    { nextRunBy: _replaced, ...check }: IStatusFeedCheck,
+    { schedulesByCheck, runnerIntervalMs }: IStatusFeedSource,
+  ): IStatusFeedCheck {
+    const schedule = schedulesByCheck.get(name);
+    if (schedule === undefined || check.lastRunAt === null) {
+      return check;
+    }
+    const lastRunAt = new Date(check.lastRunAt);
+    const nextRunBy = this.schedules.latestNextRun(schedule, lastRunAt, runnerIntervalMs);
+    return { ...check, nextRunBy: nextRunBy.toISOString() };
   }
 
   /** The larger of the check's and the runner's interval; `null` when neither is known. */

@@ -28,6 +28,12 @@ const isNullOr =
   (value: unknown): boolean =>
     value === null || isValid(value);
 
+/** Whether a field is left out, as in a feed from before it was added, or valid. */
+const isAbsentOr =
+  (isValid: (value: unknown) => boolean) =>
+  (value: unknown): boolean =>
+    value === undefined || isValid(value);
+
 /** Whether a value is an object whose named fields all hold what they must. */
 function hasFields(
   value: unknown,
@@ -47,6 +53,7 @@ const isFeedCheck = (value: unknown): boolean =>
     runsInState: isCount,
     lastRunAt: isNullOr(isInstant),
     intervalMs: isNullOr(isCount),
+    nextRunBy: isAbsentOr(isInstant),
     recent: (recent) => typeof recent === 'string' && recentPattern.test(recent),
   });
 
@@ -72,6 +79,7 @@ function isStatusFeed(document: unknown): document is IStatusFeed {
     location: isText,
     runId: isText,
     writtenAt: isInstant,
+    nextRunBy: isAbsentOr(isInstant),
     isRunFinished: isBoolean,
     minFailingLocations: isCount,
     hosts: (hosts) => Array.isArray(hosts) && hosts.every(isText),

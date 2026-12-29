@@ -1,10 +1,7 @@
 import {
-  formatWindow,
-  type IDowntimeListEntry,
   type IDowntimeListQuery,
   IncidentState,
   type IStatusContentServices,
-  joinNames,
   type PageTimeService,
 } from '@stainlex/status';
 
@@ -21,16 +18,9 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
-import {
-  isRunning,
-  listComponentNames,
-  renderDowntimeState,
-  toDowntimePath,
-  toShownWindow,
-} from './downtime-facts.function.js';
+import { renderDowntimeRow } from './downtime-facts.function.js';
 import type { DowntimePageService } from './downtime-page.service.js';
 import { renderPanel } from './incident-facts.function.js';
-import { formatClockBeside } from './incident-time.function.js';
 import { describeZoneInSentence, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -86,7 +76,9 @@ ${await this.renderPast(view, after)}
       downtimes.list(view.page.id, { ...query, states: runningStates }),
       downtimes.list(view.page.id, { ...query, states: [IncidentState.scheduled] }),
     ]);
-    const rows = [...running, ...scheduled].map((entry) => this.renderRow(view, entry));
+    const rows = [...running, ...scheduled].map((entry) =>
+      renderDowntimeRow(this.pageTime, view, entry),
+    );
     return renderRows(words.planned, rows, words.nothingPlanned);
   }
 
@@ -107,20 +99,8 @@ ${await this.renderPast(view, after)}
       last === undefined || entries.length === shown.length
         ? ''
         : safeHtml`<p class="panel-footer"><a href="${`/downtime?after=${last.scheduledFor}-${last.id}`}">${words.older}</a></p>`;
-    const rows = shown.map((entry) => this.renderRow(view, entry));
+    const rows = shown.map((entry) => renderDowntimeRow(this.pageTime, view, entry));
     return renderRows(words.past, rows, words.nothingPast, older);
-  }
-
-  /** @returns one downtime with a link to its screen, such as `Sun 10 Jan, 22:00 to 23:00. Payments API.` */
-  private renderRow(view: IDowntimeScreenView, entry: IDowntimeListEntry): SafeHtml {
-    const { zone, nowMs } = view;
-    const time = isRunning(entry)
-      ? words.until(formatClockBeside(entry.scheduledUntil, nowMs, zone.zoneId))
-      : formatWindow(this.pageTime, toShownWindow(entry), zone.zoneId, nowMs);
-    const names = joinNames(listComponentNames(view, entry));
-    const text = names === '' ? `${time}.` : `${time}. ${names}.`;
-    return safeHtml`<li><div><a class="row-title" href="${toDowntimePath(entry)}">${entry.name}</a><p>${text}</p></div>${renderDowntimeState(entry.state)}</li>
-`;
   }
 }
 

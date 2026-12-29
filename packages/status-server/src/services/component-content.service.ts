@@ -6,6 +6,7 @@ import type { IComponentDetails } from '../interfaces/i-component-details.js';
 import type { IComponentScreenTools } from '../interfaces/i-component-screen-tools.js';
 import type { IComponentScreenView } from '../interfaces/i-component-screen-view.js';
 import { renderMessage } from './admin-message.function.js';
+import type { ComponentCheckFormService } from './component-check-form.service.js';
 import type { ComponentDetailsFormService } from './component-details-form.service.js';
 import {
   renderClaimLinks,
@@ -35,11 +36,13 @@ export class ComponentContentService {
    * @param tools - what the screens of the components work with.
    * @param statusForms - draws the form with the status.
    * @param detailsForms - draws the fields of the other one.
+   * @param checkForms - draws the checks that watch it.
    */
   constructor(
     private readonly tools: IComponentScreenTools,
     private readonly statusForms: ComponentStatusFormService,
     private readonly detailsForms: ComponentDetailsFormService,
+    private readonly checkForms: ComponentCheckFormService,
   ) {}
 
   /**
@@ -49,15 +52,19 @@ export class ComponentContentService {
    * @param component - the component.
    * @returns the content.
    */
-  renderFacts(view: IComponentScreenView, component: IComponent): SafeHtml {
+  async renderFacts(view: IComponentScreenView, component: IComponent): Promise<SafeHtml> {
     return safeHtml`<div class="columns">
+<div class="stack">
 ${renderComponentFacts(view, component, words.details)}
+${await this.checkForms.renderPanel(view, component)}
+</div>
 ${renderComponentPreview(component)}
 </div>`;
   }
 
   /**
-   * Draws the forms: the status first, because it is what most people come for, then the details, and the way off the page.
+   * Draws the forms: the status first, because it is what most people come for, then the details, the checks, and the way
+   * off the page.
    *
    * @param view - the components as they are.
    * @param component - the component.
@@ -65,12 +72,12 @@ ${renderComponentPreview(component)}
    * @param errors - what is wrong with them, by the name of the field.
    * @returns the content.
    */
-  renderForms(
+  async renderForms(
     view: IComponentScreenView,
     component: IComponent,
     details: IComponentDetails = this.detailsForms.toDetails(component),
     errors: ReadonlyMap<string, string> = noErrors,
-  ): SafeHtml {
+  ): Promise<SafeHtml> {
     const detailsForm = this.tools.forms.renderForm({
       title: words.details,
       path: toComponentPath(component),
@@ -85,6 +92,7 @@ ${renderComponentPreview(component)}
 <div class="stack">
 ${this.statusForms.renderForm(view, component)}
 ${detailsForm}
+${await this.checkForms.renderPanel(view, component)}
 </div>
 ${renderComponentPreview(component)}
 </div>
