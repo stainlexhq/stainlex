@@ -169,6 +169,13 @@ const statusDatabasePortRestriction = {
   regex: String.raw`\bstatus-database\.port\b`,
   message: statusDatabaseMessage,
 };
+/** Text from outside becomes markup in one place, where a reviewer sees it (F50, design part 3 §15). */
+const markdownRenderer = 'packages/status/src/services/incident-markdown.service.ts';
+const trustedMarkupRestriction = {
+  regex: String.raw`\bsafe-html\.function\b`,
+  importNames: ['trustRenderedMarkup'],
+  message: `Only ${markdownRenderer} may call its own output safe. Use safeHtml, which escapes.`,
+};
 const statusDatabaseNameRestriction = {
   regex: '^@stainlex/status$',
   importNames: ['IStatusDatabase'],
@@ -433,11 +440,24 @@ export default tseslint.config(
       nodeImportRestriction,
       statusServerImportRestriction,
       statusDatabasePortRestriction,
+      trustedMarkupRestriction,
     ]),
   },
   {
     files: statusDatabaseHolders,
-    rules: importRestrictionRules([nodeImportRestriction, statusServerImportRestriction]),
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      trustedMarkupRestriction,
+    ]),
+  },
+  {
+    files: [markdownRenderer],
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      statusDatabasePortRestriction,
+    ]),
   },
   {
     files: ['packages/status/src/**/*.{spec,spec-support}.ts'],

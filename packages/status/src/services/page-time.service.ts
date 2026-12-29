@@ -10,6 +10,9 @@ const MS_PER_DAY = 86_400_000;
  * page is drawn once for every reader, so it shows the page's own time, and says so in its footer.
  */
 export class PageTimeService {
+  /** The formats used so far, by what they write. To make one takes far longer than to use it, and there are few. */
+  private readonly formats = new Map<string, Intl.DateTimeFormat>();
+
   /** @returns the day a moment falls on. */
   toDay(moment: number, timeZone: string): string {
     const parts = this.readParts(moment, {
@@ -59,6 +62,32 @@ export class PageTimeService {
     ]);
   }
 
+  /** @returns the month of a day, `2027-01`. */
+  toMonth(day: string): string {
+    return day.slice(0, 7);
+  }
+
+  /** @returns the month a number of months later, or earlier when it is negative. */
+  addMonths(month: string, count: number): string {
+    const [year = 0, number = 1] = month.split('-').map(Number);
+    return this.toMonth(new Date(Date.UTC(year, number - 1 + count)).toISOString());
+  }
+
+  /** @returns `January 2027`. */
+  formatMonth(month: string): string {
+    return this.formatDay(`${month}-01`, { month: 'long', year: 'numeric' }, ['month', 'year']);
+  }
+
+  /** @returns `January`. */
+  formatMonthName(month: string): string {
+    return this.formatDay(`${month}-01`, { month: 'long' }, ['month']);
+  }
+
+  /** @returns `Jan`. */
+  formatShortMonth(month: string): string {
+    return this.formatDay(`${month}-01`, { month: 'short' }, ['month']);
+  }
+
   /** @returns `09:41`. */
   formatClock(moment: number, timeZone: string): string {
     const parts = this.readParts(moment, {
@@ -82,6 +111,12 @@ export class PageTimeService {
     return day === today ? time : `${this.formatShortDay(day)}, ${time}`;
   }
 
+  /** @returns `10 January 2027, 09:41 EST`, for a page that is read years later. */
+  formatFullMoment(moment: number, timeZone: string): string {
+    const day = this.formatDayWithYear(this.toDay(moment, timeZone));
+    return `${day}, ${this.formatClock(moment, timeZone)} ${this.formatZone(moment, timeZone)}`;
+  }
+
   /** @returns `18:00`, or `Monday 11 January, 02:00` when that is not the day given. */
   formatEnd(moment: number, timeZone: string, startDay: string): string {
     const day = this.toDay(moment, timeZone);
@@ -94,7 +129,9 @@ export class PageTimeService {
     moment: number,
     options: Intl.DateTimeFormatOptions,
   ): ReadonlyMap<string, string> {
-    const format = new Intl.DateTimeFormat(pageWords.language, options);
+    const name = JSON.stringify(options);
+    const format = this.formats.get(name) ?? new Intl.DateTimeFormat(pageWords.language, options);
+    this.formats.set(name, format);
     return new Map(format.formatToParts(moment).map(({ type, value }) => [type, value]));
   }
 
