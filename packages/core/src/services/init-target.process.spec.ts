@@ -57,7 +57,7 @@ describe('a config guessed for every shipped target (task 738)', () => {
       isPushing: false,
       isResuming: false,
     };
-    const targets = ['typescript', 'python', 'go'];
+    const targets = ['typescript', 'python', 'go', 'cli'];
     await core.init({
       ...request,
       targets,
