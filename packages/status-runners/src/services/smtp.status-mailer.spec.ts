@@ -1,0 +1,153 @@
+import {
+  type ILoopbackSmtpRelay,
+  startLoopbackSmtpRelay,
+  testOnlySmtpCertificate,
+} from '@stainlex/monitor-runners/test-support';
+import { type IStatusMail, type IStatusMailOutcome, StatusMailVerdict } from '@stainlex/status';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ISmtpStatusMailerOptions } from '../interfaces/i-smtp-status-mailer-options.js';
+import { SmtpStatusMailer } from './smtp.status-mailer.js';
+
+const user = 'relay-user';
+const password = 'sentinel-pass%2Fword-7f3a';
+const mail: IStatusMail = {
+  to: 'anna.berg@example.com',
+  subject: 'Payments are slow',
+  text: 'We are looking into it.',
+};
+const { accepted, never, tryLater } = StatusMailVerdict;
+const relays: ILoopbackSmtpRelay[] = [];
+
+/** Sends the mail once to a new relay that answers as told. */
+async function sendTo(
+  replies: Record<string, string>,
+  options: ISmtpStatusMailerOptions = { trustedCa: testOnlySmtpCertificate },
+  sentMail: IStatusMail = mail,
+): Promise<{ relay: ILoopbackSmtpRelay; outcome: IStatusMailOutcome }> {
+  const relay = await startLoopbackSmtpRelay(replies);
+  relays.push(relay);
+  const smtpUrl = `smtp://${user}:${password}@127.0.0.1:${String(relay.port)}`;
+  const mailer = new SmtpStatusMailer({ smtpUrl, from: 'Acme <status@example.com>' }, options);
+  return { relay, outcome: await mailer.send(sentMail) };
+}
+
+/** Expects that a relay was given neither the login nor an address. */
+function expectNothingInClear({ commands, messages }: ILoopbackSmtpRelay): void {
+  expect(commands.filter((command) => /^(?:AUTH|MAIL|RCPT|DATA)/.test(command))).toEqual([]);
+  expect(messages).toEqual([]);
+}
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(relays.splice(0).map((relay) => relay.close()));
+});
+
+describe('SmtpStatusMailer (F50, task 1755)', () => {
+  it('sends one message to one person', async () => {
+    const { relay, outcome } = await sendTo({});
+
+    expect(outcome).toEqual({ verdict: accepted, reason: null });
+    expect(relay.commands).toContain('MAIL FROM:<status@example.com>');
+    expect(relay.commands.filter((command) => command.startsWith('RCPT'))).toEqual([
+      `RCPT TO:<${mail.to}>`,
+    ]);
+    expect(relay.messages).toEqual([expect.stringContaining('Subject: Payments are slow')]);
+    expect(relay.messages[0]).toContain('We are looking into it.');
+  });
+
+  it('uses TLS or refuses', async () => {
+    const withoutTls = await sendTo({ EHLO: '250 loopback', STARTTLS: '502 not here' });
+    expect(withoutTls.outcome.verdict).toBe(tryLater);
+    expectNothingInClear(withoutTls.relay);
+
+    const untrusted = await sendTo({}, {});
+    expect(untrusted.outcome.verdict).toBe(tryLater);
+    expect(untrusted.outcome.reason).toContain('certificate');
+    expectNothingInClear(untrusted.relay);
+  });
+
+  it('checks the certificate even when the process says not to', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+
+    const { relay, outcome } = await sendTo({}, {});
+
+    expect(outcome.verdict).toBe(tryLater);
+    expectNothingInClear(relay);
+  });
+
+  it.each([
+    ['a full mailbox', { RCPT: '452 4.2.2 mailbox full' }, tryLater],
+    ['an unknown reader', { RCPT: '550 5.1.1 no such user' }, never],
+    ['"slow down" after the message', { message: '454 4.7.0 slow down' }, tryLater],
+    ['a refused message', { message: '554 5.6.0 refused' }, never],
+    ['a refused login', { AUTH: '535 5.7.8 wrong password' }, tryLater],
+    ['a refused sender', { MAIL: '553 5.7.1 sender not verified' }, tryLater],
+    ['a server that is closed', { greeting: '554 no service' }, tryLater],
+  ])('tells later from never: %s', async (_case, replies, verdict) => {
+    const { outcome } = await sendTo(replies);
+
+    expect(outcome.verdict).toBe(verdict);
+    expect(outcome.reason).toContain(Object.values(replies)[0]?.slice(0, 3));
+  });
+
+  it('gives up on a server that says nothing', async () => {
+    const options = { trustedCa: testOnlySmtpCertificate, timeoutMs: 200 };
+    const outcomes = [await sendTo({ greeting: '' }, options), await sendTo({ RCPT: '' }, options)];
+
+    expect(outcomes.map(({ outcome }) => outcome.verdict)).toEqual([tryLater, tryLater]);
+  });
+
+  it('tries later when nobody answers at the address', async () => {
+    const relay = await startLoopbackSmtpRelay();
+    await relay.close();
+    const smtpUrl = `smtp://127.0.0.1:${String(relay.port)}`;
+
+    const outcome = await new SmtpStatusMailer({ smtpUrl, from: 'status@example.com' }).send(mail);
+
+    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.reason).toContain('ECONNREFUSED');
+  });
+
+  it('names no address, no reader and no login in a reason', async () => {
+    const decoded = decodeURIComponent(password);
+    const token = Buffer.from(`\u0000${user}\u0000${decoded}`).toString('base64');
+    const { outcome } = await sendTo({
+      RCPT: `550 <ANNA.BERG@example.com> anna.berg unknown; ${user} ${password} ${decoded} ${token} b@example.com`,
+    });
+
+    expect(outcome.verdict).toBe(never);
+    expect(outcome.reason).toContain('unknown');
+    expect(outcome.reason).not.toMatch(/anna|berg|example\.com|relay-user|sentinel|@/i);
+    expect(outcome.reason).not.toContain(token);
+  });
+
+  it.each([
+    'a@example.com, b@example.com',
+    'Anna <a@example.com>',
+    'a@example.com\r\nBcc: b@x.y',
+    '',
+  ])('refuses what is not one address: %j', async (to) => {
+    const { relay, outcome } = await sendTo({}, undefined, { ...mail, to });
+
+    expect(outcome).toEqual({ verdict: never, reason: 'the recipient is not one email address' });
+    expect(relay.commands).toEqual([]);
+  });
+
+  it('keeps a line break in a subject out of the headers', async () => {
+    const subject = 'Slow\r\nBcc: b@example.com';
+    const { relay } = await sendTo({}, undefined, { ...mail, subject });
+
+    expect(relay.messages[0]).not.toMatch(/^Bcc:/m);
+    expect(relay.commands.filter((command) => command.startsWith('RCPT'))).toHaveLength(1);
+  });
+
+  it('refuses an address whose query string would change the transport', async () => {
+    const smtpUrl = `smtp://${user}:${password}@127.0.0.1:1?requireTLS=false`;
+    const outcome = await new SmtpStatusMailer({ smtpUrl, from: 'status@example.com' }).send(mail);
+
+    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.reason).toContain('email.smtpUrl');
+    expect(outcome.reason).not.toContain(password);
+  });
+});
