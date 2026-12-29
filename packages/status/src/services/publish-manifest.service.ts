@@ -80,32 +80,41 @@ export class PublishManifestService {
    * Tells the open pages which serial number is live, and that somebody still looks after the page.
    *
    * @remarks
-   * A writer that was held up after its commit must not take back what a later one has said since. So the file is replaced
-   * only as it was seen, or when it names a lower number.
+   * A writer that was held up, or that knows only an older page, must not take back what another has said since. So the file is
+   * read first, and replaced only as it was read, and never when it names a higher number.
    *
    * @param serial - the committed serial number.
    * @param writer - who confirms it.
-   * @param seenTag - the entity tag of `live.json` when the pass began; `null` when there was none.
    * @throws {PublishFailedException} when the store fails.
    */
-  async confirm(
-    serial: number,
-    writer: ILiveDocument['writer'],
-    seenTag: string | null,
-  ): Promise<void> {
+  async confirm(serial: number, writer: ILiveDocument['writer']): Promise<void> {
     const document: ILiveDocument = { serial, checkedAt: this.clock.now().toISOString(), writer };
-    let replacedTag = seenTag;
     for (let tries = 0; tries < publishTimes.maximumRounds; tries += 1) {
-      const options = { ...resolvePublishHeaders(liveKey), ...toCondition(replacedTag) };
+      const live = await this.readLive();
+      const isSaidSince = tries > 0 && live.serial === serial;
+      if (live.serial > serial || isSaidSince) return;
+      const options = { ...resolvePublishHeaders(liveKey), ...toCondition(live.entityTag) };
       const entityTag = await callPublishStore(`write "${liveKey}"`, () =>
         this.target.write(liveKey, toBody(document), options),
       );
       if (entityTag !== null) return;
-      const stored = await callPublishStore(`read "${liveKey}"`, () => this.target.read(liveKey));
-      if (stored !== null && readSerial(stored.text) >= serial) return;
-      replacedTag = stored?.entityTag ?? null;
     }
   }
+
+  /** Reads which serial number the open pages are told. */
+  private async readLive(): Promise<ILiveStanding> {
+    const stored = await callPublishStore(`read "${liveKey}"`, () => this.target.read(liveKey));
+    return stored === null
+      ? { serial: -1, entityTag: null }
+      : { serial: readSerial(stored.text), entityTag: stored.entityTag };
+  }
+}
+
+/** What `live.json` says now. */
+interface ILiveStanding {
+  /** -1 when there is no such file, or nobody can read it. */
+  serial: number;
+  entityTag: string | null;
 }
 
 /** @returns the condition of a write that replaces the version with that tag, or creates the file when there was none. */

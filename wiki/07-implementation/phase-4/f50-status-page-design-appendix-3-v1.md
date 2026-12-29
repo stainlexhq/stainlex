@@ -50,6 +50,7 @@ live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
                   changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
                   adminRevision,            the page revision an admin last published; the CLI copies it over
+                  adminChangeId,            the last content change in that database; the CLI copies it over too
                   site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day,
                                              or at once when an incident was deleted: they still hold it
                   files: { "<key>": { sha256, entityTag } },
@@ -76,7 +77,7 @@ site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay 
                           open, planned, last 90 days, and at least the 50 newest
                   emergencyIds[] (the files of emergency/ this model holds, or a person has decided about; one that
                           waits in conflict is not in it; an id leaves when its file is deleted) }
-emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
+emergency/<id>  { schemaVersion, id, at, generator, pageId,
                   incidentId (made by the CLI for the two actions that open something), action, fields }
 ```
 
@@ -94,7 +95,7 @@ is the file's id, so it is the same in the CLI's page and in the admin.
 
 **Settled in task 1738.** `emergency-fields.function.ts` says what each file does, for the CLI and the admin alike.
 - Times are UTC, like `2026-12-29T14:44:00.000Z`. `at` is the time of writing, but always later than all its writer had
-  read, whatever its clock says. So a file comes after those it names, and the order is `at`, then `id`.
+  read, whatever its clock says. So a file comes after those its writer had read, and the order is `at`, then `id`.
 - An `addDowntime` whose `scheduledFor` is not after `at` is running.
 - A file put in its place late sends the files after it through the rules once more: a text without a state, written half
   a second after somebody else's `resolve`, does not reopen the incident.
@@ -104,20 +105,31 @@ is the file's id, so it is the same in the CLI's page and in the admin.
 - An incident or a downtime gets its files from the code that draws the page without the admin, so it is the same page, with
   the same ids, addresses and times. Every time counts from `at`, also when `at` is ahead of the server's clock, and a
   component set by hand counts from `at` too. Only the change log has the time of the intake.
-- A file in conflict that is not on the page is tried again by every pass, since a late file can make it fit. A late file can
-  also push out one that was taken in; that one is a conflict then.
+- A file in conflict that is not on the page is tried again when there is a new file or the page has a new revision, not by
+  every pass. A late file can also push out one that was taken in; that one is a conflict then.
 - An emergency id counts as held when its file was taken in or decided about, or when an update with that id is in a timeline.
 - The admin deletes these files last of all, after `live.json` and its own file in `passes/`. If they went earlier, a command line
   that misses its own file could take the older page for the live one.
 - After a command line has published, the next pass of the admin commits `publish.json` even if the page is the same, and only
-  then deletes the files. Else no revision would tell that an old copy of the database lacks them.
+  then deletes the files. Else no change id would tell that an old copy of the database lacks them.
 - The admin that deletes a file does not publish again for that alone: the id leaves the model with the next change. A new
   process does not know what the last one deleted, and publishes once more.
-- `publish --to` takes in the files of the new store, and copies those the public page holds and the database does not know.
-  A preview and a dry run take nothing in, since they write nothing.
+- `publish --to` takes in the files of the new store, and copies those of the old store the database does not know, also when
+  they are only recorded there. If it cannot list the old store, `Status/OldPagesMissing` says to look there. A preview and a
+  dry run take nothing in, since they write nothing.
+- `publish --to` refuses an old copy of the database, by the `publish.json` of the store it leaves, and a restored one that no
+  owner has looked at.
 - An update taken in never asks for people to be told (`isTellingWanted` is 0).
 - **After a restore:** first what is public comes back from the model, then the first pass takes in `emergency/`. In between
   `publication.takenInAt` is 0: caught up with the page, and nobody has read these files yet. So the one gate, which also
   waits for an owner, does not open early.
-- A restored database has a lower revision than the page until it has published. It is not `DatabaseBehind` while its change
-  log has a restore that is later than all it has published.
+- **An old copy** is a database whose change log lacks `adminChangeId`, whatever its revision: an edited copy soon has the higher
+  number. The clean-up of the log keeps that change. The state is noted in `publication.behindSince`, does not end by itself, also
+  not when `publish.json` is damaged or gone, and every screen says that nothing saved now is published. A restored database lacks
+  the change until it has published; it is not `DatabaseBehind` while its log has a restore later than all it has published.
+- `live.json` never goes back: who confirms an edition reads it first, and stops when its number is higher.
+- **A file nobody can use** is kept, stops nobody, and is not taken in: one over 256 KB (`emergencyLimits`; the largest stainlex
+  writes is under 220 KB), one with another page's `pageId`, and one dated more than a day ahead. The size is looked at before
+  reading. A command line refuses to write when its clock is more than a day behind the store's. One whose clock is a day
+  ahead cannot be told before it writes, since nothing it reads has the time; its file is then one nobody can use.
+- A key in `emergency/` whose name is not an id of ours is not read. Home has one line with their number.

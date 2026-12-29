@@ -101,13 +101,13 @@ function buildActionRule(action: EmergencyAction): SchemaObject {
 export const emergencyFileSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
-  required: ['schemaVersion', 'id', 'at', 'generator', 'seen', 'incidentId', 'action', 'fields'],
+  required: ['schemaVersion', 'id', 'at', 'generator', 'pageId', 'incidentId', 'action', 'fields'],
   properties: {
     schemaVersion: { const: emergencyFileVersion },
     id: idSchema,
     at: timeSchema,
     generator: textSchema,
-    seen: { type: 'array', items: textSchema },
+    pageId: { type: 'string', minLength: 1 },
     incidentId: { type: 'string', nullable: true },
     action: { enum: Object.values(EmergencyAction) },
     fields: { type: 'object' },

@@ -10,7 +10,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
 import { applyToComponent, refuseUnknownComponents } from './emergency-component.function.js';
 import type { EmergencyEventService } from './emergency-event.service.js';
-import { orderEmergencyFiles, readFileTime } from './emergency-fields.function.js';
+import { isFarAhead, orderEmergencyFiles, readFileTime } from './emergency-fields.function.js';
 import type { EmergencyStandingService, IResolvedSiteEvent } from './emergency-standing.service.js';
 import type { LocalTimeService } from './local-time.service.js';
 import { isEnded, readPlannedStart } from './page-events.service.js';
@@ -80,7 +80,9 @@ export class EmergencyMergeService {
     const added = mergeFiles.ordered.filter(
       ({ id }) => mergeFiles.heldNow.has(id) && !heldBefore.has(id),
     );
-    const changedAtMs = Math.max(model.changedAtMs, ...added.map(readFileTime));
+    // A time from a wrong clock must not move the 90 days.
+    const publishedMs = isFarAhead(model.changedAtMs, nowMs) ? nowMs : model.changedAtMs;
+    const changedAtMs = Math.max(publishedMs, ...added.map(readFileTime));
     const content = {
       ...model,
       ...{ changedAtMs, components, events: [...merged.events] },

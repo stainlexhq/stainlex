@@ -1,3 +1,4 @@
+import { emergencyLimits } from '../constants/emergency-limits.constant.js';
 import { EmergencyAction } from '../enums/emergency-action.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
@@ -55,6 +56,11 @@ export function isDowntimeAction(action: EmergencyAction): boolean {
 /** @returns when a file was written, in milliseconds since 1970. */
 export function readFileTime({ at }: Pick<IEmergencyFileHead, 'at'>): number {
   return Date.parse(at);
+}
+
+/** @returns whether a time is so far ahead of a reader's clock that it can only come from a wrong one. */
+export function isFarAhead(atMs: number, nowMs: number): boolean {
+  return atMs > nowMs + emergencyLimits.maximumAheadMs;
 }
 
 /**

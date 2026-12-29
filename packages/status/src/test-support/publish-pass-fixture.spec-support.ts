@@ -158,7 +158,9 @@ export function changeIncident(rig: IPublishRig, id: string, name: string): Prom
 /** Deletes an incident, as `IncidentService` does. */
 export function deleteIncident(rig: IPublishRig, id: string): Promise<void> {
   const statement = { sql: 'DELETE FROM incident WHERE id = ?1', values: [id] };
-  return changePage(rig, `${id} deleted`, statement, { kind: ChangeTargetKind.incident, id });
+  // `publish.json` names the change, whose real id says nothing of the incident.
+  const changeId = `${[...id].reverse().join('')} deleted`;
+  return changePage(rig, changeId, statement, { kind: ChangeTargetKind.incident, id });
 }
 
 /** @returns what draws the real page. */

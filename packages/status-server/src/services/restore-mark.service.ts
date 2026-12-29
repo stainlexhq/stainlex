@@ -55,7 +55,7 @@ export class RestoreMarkService {
     await this.store.outsideWrites.writeLogged(change, [
       {
         sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES (?1, ?2, 0, ?3)
-  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt, takenInAt = NULL, failingSince = NULL,
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt, takenInAt = NULL, behindSince = NULL, failingSince = NULL,
     lastError = NULL`,
         values: [pageId, createStatusId(this.random), this.clock.now().getTime()],
       },

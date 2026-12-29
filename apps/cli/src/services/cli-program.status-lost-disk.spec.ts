@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createStainlexCore, CryptoRandom, type IStainlexCore, SystemClock } from '@stainlex/core';
-import { ChangeActorKind, IncidentState, type IStatusContentServices } from '@stainlex/status';
+import {
+  ChangeActorKind,
+  IncidentState,
+  type IPublishManifest,
+  type IStatusContentServices,
+} from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -95,6 +100,20 @@ async function isCaughtUp(): Promise<boolean> {
   }
 }
 
+/** What `publish.json` says is published. */
+interface IPublishedNow {
+  changeId: string | null;
+  /** The files, but for the model, whose name has its hash in it. */
+  keys: readonly string[];
+}
+
+async function readPublished(): Promise<IPublishedNow> {
+  const text = await readFile(join(folder, 'page', 'publish.json'), 'utf8');
+  const { adminChangeId, files } = JSON.parse(text) as IPublishManifest;
+  const keys = Object.keys(files).filter((key) => !key.startsWith('site/'));
+  return { changeId: adminChangeId, keys };
+}
+
 function listBackups(): Promise<string[]> {
   return readdir(join(folder, 'backups', 'acmeacmeacme')).catch(() => []);
 }
@@ -142,12 +161,14 @@ describe('a host whose disk is lost (F50, task 1769)', () => {
     const byHand = start('new', 'publish');
     expect(await byHand.exitCode).toBe(ExitCode.failed);
     expect(byHand.reporter.stderr).toContain('no owner has looked at it yet');
-    const before = await readFile(join(folder, 'page', 'publish.json'), 'utf8');
+    const before = await readPublished();
 
     await serveUntil('new', isCaughtUp);
 
-    // Not one byte of the page had to change, and the server did publish.
-    expect(await readFile(join(folder, 'page', 'publish.json'), 'utf8')).toBe(before);
+    // The same files are published, once more, so that the page speaks of the restored database from now on.
+    const after = await readPublished();
+    expect(after.changeId).not.toBe(before.changeId);
+    expect(after.keys).toEqual(before.keys);
     expect(await isOnPage('Before the backup')).toBe(true);
     expect(await isOnPage('After the backup')).toBe(true);
     const names = await change('new', async (content) =>

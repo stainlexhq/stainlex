@@ -7,4 +7,6 @@ export interface ISiteContent extends Omit<ISiteModelSource, 'edition'> {
   days: ISiteWindow;
   /** When the page's content was last written, in milliseconds since 1970; `null` when the log has no such change. */
   lastWrittenAtMs: number | null;
+  /** The change that made the revision of the rows; `null` when the log has no such change. */
+  lastChangeId: string | null;
 }

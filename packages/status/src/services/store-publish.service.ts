@@ -3,15 +3,20 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import { StatusPageMissingException } from '../exceptions/status-page-missing.exception.js';
 import type { IOldPageCopy } from '../interfaces/i-old-page-copy.js';
+import type { IOldStore } from '../interfaces/i-old-store.js';
+import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
+import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishPassParts } from '../interfaces/i-publish-pass-parts.js';
 import type { IStorePublishOutcome } from '../interfaces/i-store-publish-outcome.js';
 import type { IStorePublishRequest } from '../interfaces/i-store-publish-request.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { DryRunPublishTarget } from './dry-run.publish-target.js';
+import { DatabaseStandingService } from './database-standing.service.js';
 import type { OldPageCopyService } from './old-page-copy.service.js';
-import { PublishManifestService } from './publish-manifest.service.js';
+import { parseManifest, PublishManifestService } from './publish-manifest.service.js';
 import type { PublishPassService } from './publish-pass.service.js';
+import { RecordedChangeCopyService } from './recorded-change-copy.service.js';
 
 /** The code of the warning that files could not be copied. */
 const missingCode = 'Status/OldPagesMissing';
@@ -55,6 +60,7 @@ export class StorePublishService {
    * @throws {StatusPageMissingException} before the set-up.
    * @throws {PublishFailedException} when the store failed.
    * @throws {ModelTooNewException} when a newer stainlex published the page.
+   * @throws {DatabaseBehindException} when the page has changes that are not in this database.
    */
   async publish(request: IStorePublishRequest): Promise<IStorePublishOutcome> {
     const pageId = await this.requirePageId(request.store.reader);
@@ -73,7 +79,7 @@ export class StorePublishService {
 
   /** Copies what the database cannot draw, when the page moves, and runs the pass. */
   private async publishTo(
-    { settings, source, store, ...request }: IStorePublishRequest,
+    { oldStore, settings, source, store, ...request }: IStorePublishRequest,
     pageId: string,
     target: IPublishTarget,
   ): Promise<Omit<IStorePublishOutcome, 'plannedChanges'>> {
@@ -83,17 +89,51 @@ export class StorePublishService {
       const outcome = await this.createPass({ ...parts, isNoted: !request.isDryRun }).publish();
       return { ...outcome, copiedCount: 0, missingKeys: [] };
     }
+    // A preview shows what is in the database, whatever that is.
+    if (request.isEmergencyFile !== null) {
+      await this.assertNotBehind({ store, isDryRun: request.isDryRun }, pageId, source);
+    }
+    const recorded = await this.copyRecorded(oldStore, target);
     const isTakingIn = isEmergencyFile !== null;
-    const { reader } = store;
-    const copy = await this.copies.copyMissing({ pageId, reader, source, target, isTakingIn });
+    const copy = await this.copies.copyMissing({
+      pageId,
+      reader: store.reader,
+      source,
+      target,
+      isTakingIn,
+    });
     const { carriedFiles, copiedCount, isListRead } = copy;
     const outcome = await this.createPass({ ...parts, isNoted: false, carriedFiles }).publish();
     const missingKeys = await this.listMissingKeys(copy, target);
     const diagnostics = [
       ...outcome.diagnostics,
+      ...recorded.diagnostics,
       ...buildMissingWarning(missingKeys, isListRead, source.address),
     ];
-    return { ...outcome, diagnostics, copiedCount, missingKeys };
+    return {
+      ...{ ...outcome, diagnostics, missingKeys },
+      copiedCount: copiedCount + recorded.copiedCount,
+    };
+  }
+
+  /** Refuses to move a page that has changes this database lacks. */
+  private async assertNotBehind(
+    { isDryRun, store }: Pick<IStorePublishRequest, 'isDryRun' | 'store'>,
+    pageId: string,
+    source: IPageFileSource,
+  ): Promise<void> {
+    const standings = new DatabaseStandingService(store, this.clock, !isDryRun);
+    await standings.assertNotBehind(pageId, await readSourceManifest(source));
+  }
+
+  /** Copies the changes that are on record in the old store. */
+  private copyRecorded(
+    oldStore: IOldStore | null,
+    target: IPublishTarget,
+  ): ReturnType<RecordedChangeCopyService['copy']> {
+    return oldStore === null
+      ? Promise.resolve({ copiedCount: 0, diagnostics: [] })
+      : new RecordedChangeCopyService().copy(oldStore, target);
   }
 
   /** Reads which page the database holds. */
@@ -144,4 +184,13 @@ function buildMissingWarning(
       fix: null,
     },
   ];
+}
+
+/**
+ * @returns the `publish.json` that readers get now; `null` when it cannot be read, as when its store is down. Then only what the
+ *   database has noted before tells that it is an old copy.
+ */
+async function readSourceManifest(source: IPageFileSource): Promise<IPublishManifest | null> {
+  const bytes = await source.readBytes('publish.json').catch(() => null);
+  return bytes === null ? null : parseManifest(new TextDecoder().decode(bytes));
 }

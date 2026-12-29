@@ -14,6 +14,8 @@ export interface IPublishStart extends IStoreStanding {
   note: IPublishNote;
   /** The page as the database has it. */
   content: ISiteContent;
+  /** Whether `publish.json` speaks of this database: not after a restore, until it has published. */
+  isOwnEdition: boolean;
   /** Whether this database's own last pass got to its end. */
   isLastPassEnded: boolean;
 }

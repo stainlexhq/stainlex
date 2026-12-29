@@ -136,10 +136,11 @@ ${contextPanels}
 
   private async readPublication({ page }: IHomeView): Promise<IPublicationRow> {
     const [row] = await this.parts.reader.readAll<IPublicationRow>({
-      sql: 'SELECT publishedAt, failingSince, lastError FROM publication WHERE pageId = ?1',
+      sql: `SELECT publishedAt, failingSince, lastError, strayFileCount FROM publication
+  WHERE pageId = ?1`,
       values: [page.id],
     });
-    return row ?? { publishedAt: null, failingSince: null, lastError: null };
+    return row ?? { publishedAt: null, failingSince: null, lastError: null, strayFileCount: 0 };
   }
 }
 

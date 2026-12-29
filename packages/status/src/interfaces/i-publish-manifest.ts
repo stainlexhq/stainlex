@@ -20,6 +20,11 @@ export interface IPublishManifest {
   generator: string;
   /** The page's revision an admin last published. */
   adminRevision: number;
+  /**
+   * The id of the last content change of that revision, in the change log of the database it was published from. A database
+   * whose log does not have it is an old copy, whatever its revision. `null` when the log had none.
+   */
+  adminChangeId: string | null;
   /** The hash that names the live `site/<hash>.json`. */
   site: string;
   /** Every published file by its key, in the order of the keys; this file and `live.json` are not among them. */

@@ -197,7 +197,12 @@ async function publishAsAdmin(
   const { serial } = await editions.claimNumber(start, ownSerials);
   const published = { ...model, serial };
   const plan = await plans.drawPlan(published, { files: [], keptFiles: {}, isChanged: false });
-  const edition = { writer: 'admin', generator: '9.9.9', adminRevision: 7 } as const;
+  const edition = {
+    writer: 'admin',
+    generator: '9.9.9',
+    adminRevision: 7,
+    adminChangeId: 'lastchange01',
+  } as const;
   await editions.writeEdition(start, plan, { ...edition, model: published });
   await editions.announceEdition(serial, 'admin', start, ownSerials);
 }

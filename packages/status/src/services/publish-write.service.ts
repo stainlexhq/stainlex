@@ -6,6 +6,7 @@ import type { IStoreListing } from '../interfaces/i-store-listing.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
+import { readEmergencyId } from './publish-key.function.js';
 import { readOpenPass } from './publish-number.service.js';
 
 /** How many files are written at a time (F50, design part 3 §18). */
@@ -20,7 +21,6 @@ export const stagesInOrder = [
 ];
 
 const emergencyPrefix = 'emergency/';
-const emergencyEnding = '.json';
 
 /** Writes the files of a pass in the order that keeps the page whole (F50, design part 1 §5.1, step 4). */
 export class PublishWriteService {
@@ -60,9 +60,12 @@ export class PublishWriteService {
    */
   async listStore(): Promise<IStoreListing> {
     const files = await callPublishStore('list the store', () => this.target.list(''));
+    const emergencyFileIds = toEmergencyFileIds(files);
+    const inEmergency = files.filter(({ key }) => key.startsWith(emergencyPrefix));
     return {
       files: new Map(files.map((file) => [file.key, file])),
-      emergencyFileIds: toEmergencyFileIds(files),
+      emergencyFileIds,
+      strayFileCount: inEmergency.length - emergencyFileIds.length,
       openPasses: files
         .map(({ key, modifiedAt }) => readOpenPass(key, modifiedAt))
         .filter((openPass) => openPass !== null),
@@ -97,7 +100,5 @@ export class PublishWriteService {
 
 /** @returns the ids of the changes made without the admin that are among some files. */
 function toEmergencyFileIds(files: readonly IListedFile[]): string[] {
-  return files
-    .filter(({ key }) => key.startsWith(emergencyPrefix) && key.endsWith(emergencyEnding))
-    .map(({ key }) => key.slice(emergencyPrefix.length, -emergencyEnding.length));
+  return files.flatMap(({ key }) => readEmergencyId(key) ?? []);
 }

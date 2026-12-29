@@ -6,4 +6,6 @@ export interface IPublicationRow {
   readonly failingSince: number | null;
   /** What went wrong the last time. It can name the public store, so only an owner reads it. */
   readonly lastError: string | null;
+  /** How many files in `emergency/` are not from stainlex. */
+  readonly strayFileCount: number;
 }

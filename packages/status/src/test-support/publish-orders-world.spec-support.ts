@@ -140,6 +140,7 @@ export class SteppedPublisher extends SteppedWriter {
       ...services,
       contents: this.createContents(services.contents),
       intakes: this.createIntake(target),
+      standings: { assertNotBehind: (): Promise<boolean> => Promise.resolve(true) },
       notes: this.createNotes(),
     };
     const starts = new PublishStartService(stepped, this.clock);
@@ -151,8 +152,8 @@ export class SteppedPublisher extends SteppedWriter {
   private createIntake(target: IPublishTarget): IPublishPassServices['intakes'] {
     const { taken } = this.belief;
     return {
-      takeIn: async (_, fileIds): Promise<void> => {
-        for (const id of fileIds.filter((storedId) => !taken.has(storedId))) {
+      takeIn: async (_, { emergencyFileIds }): Promise<void> => {
+        for (const id of emergencyFileIds.filter((storedId) => !taken.has(storedId))) {
           const file = await target.read(`emergency/${id}.json`);
           if (file !== null) taken.set(id, JSON.parse(file.text) as EmergencyFile);
         }
@@ -195,7 +196,6 @@ export class SteppedPublisher extends SteppedWriter {
         () => '',
       );
     return {
-      assertNotBehind: () => Promise.resolve(),
       noteTakenIn: () => Promise.resolve(),
       readNote: (): Promise<IPublishNote> => {
         this.historyKey = toTextKey(`${this.historyKey} ${JSON.stringify(belief.note)}`);

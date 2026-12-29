@@ -3,7 +3,9 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import {
+  type IOldStore,
   type IPageFileSource,
+  type IPublishTarget,
   type IStatusStore,
   type IStorePublishOutcome,
   LeaseName,
@@ -42,7 +44,8 @@ export class StatusPublishService {
    * @throws {PublishLeaseHeldException} when somebody else publishes right now.
    * @throws {StatusStoreRefusedException} when the store cannot be used.
    * @throws {StatusPageMissingException} before the set-up.
-   * @throws {PageRestoredException} for the page's own store, until an owner has looked at a restored page.
+   * @throws {PageRestoredException} until an owner has looked at a restored page.
+   * @throws {DatabaseBehindException} when the page has changes that are not in this database.
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
     const { directory, isDryRun, isOtherStore, isPlain, publicUrl, storeAddress } = request;
@@ -51,13 +54,15 @@ export class StatusPublishService {
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
     const source = isOtherStore ? new PublicPageSourceService(publicUrl, httpRequester) : null;
     const run = async (store: IStatusStore): Promise<IStorePublishOutcome> => {
+      // Wherever it goes: what a restore lacks is taken back by the server alone.
+      if (!isDryRun) await this.assertNotRestored(store);
       if (!isDryRun && isOtherStore) await pageStoreService.assertFits(target, storeAddress);
       if (!isDryRun && !isOtherStore) {
-        await this.assertNotRestored(store);
         await pageStoreService.assertFirstStoreFits(store, target, storeAddress);
       }
       return this.parts.statusModule.createStorePublish().publish({
         ...{ store, target, source, isDryRun, isEmergencyFile },
+        oldStore: isOtherStore ? this.openOldStore(request) : null,
         settings: { publicUrl, generator, isPlain },
       });
     };
@@ -84,10 +89,27 @@ export class StatusPublishService {
         target: new FolderPublishTarget(folder),
         settings: { publicUrl, generator: this.parts.generator },
         source: this.openOwnStore(request),
+        oldStore: null,
         isDryRun: false,
         isEmergencyFile: null,
       }),
     );
+  }
+
+  /**
+   * Opens the page's own store beside the new one. The key in the variables is that of the new store, so it often does not open:
+   * the first read says so.
+   */
+  private openOldStore({ ownStore }: IStatusPublishRequest): IOldStore | null {
+    if (ownStore === null) return null;
+    const { address, directory } = ownStore;
+    const open = (): IPublishTarget =>
+      this.parts.pageStoreService.open(address, directory, () => undefined);
+    return {
+      address,
+      list: async (prefix) => open().list(prefix),
+      readBytes: async (key) => open().readBytes(key),
+    };
   }
 
   /** Refuses a restored page, which only the server catches up with the public one. */

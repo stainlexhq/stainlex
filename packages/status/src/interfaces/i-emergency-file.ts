@@ -105,8 +105,8 @@ export interface IEmergencyFileHead {
   at: string;
   /** The version of stainlex that wrote it. */
   generator: string;
-  /** The ids of the files its writer had read. */
-  seen: readonly string[];
+  /** The page it is about. A store holds one page, and a file of another one got there by mistake. */
+  pageId: string;
   /** The incident or downtime it is about; `null` for a component. The command line makes it for the two actions that open one. */
   incidentId: string | null;
 }

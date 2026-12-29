@@ -92,7 +92,9 @@ function defineChangeTests(openPublished: OpenRig): void {
     expect(outcome).toEqual({
       ...{ result: PublishResult.unchanged, serial: serialBefore + 1, diagnostics: [] },
     });
-    expect(processSwitch.calls).toEqual(['read publish.json', 'list ', 'write live.json']);
+    expect(processSwitch.calls).toEqual([
+      ...['read publish.json', 'list ', 'read live.json', 'write live.json'],
+    ]);
     expect(await readFiles(rig.target, (key) => key !== 'live.json')).toEqual(filesBefore);
     expect(await readLive(rig.target)).toEqual({
       serial: serialBefore + 1,

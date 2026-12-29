@@ -15,7 +15,7 @@ afterEach(async () => {
 });
 
 const head = {
-  ...{ schemaVersion: 1, at: '2026-12-29T14:02:00.000Z', generator: '9.9.9', seen: [] },
+  ...{ schemaVersion: 1, at: '2026-12-29T14:02:00.000Z', generator: '9.9.9', pageId: 'page' },
 };
 
 /** Puts a change that did not fit into the database, as the intake does. */

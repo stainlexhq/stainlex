@@ -110,7 +110,7 @@ export async function publishBeginning(truth: IPageTruth): Promise<Beginning> {
   const store = new InMemoryPublishTarget(clock);
   const belief = {
     truth,
-    note: { serial: 0, publishedRevision: 0, passStartedAt: null },
+    note: { serial: 0, publishedRevision: 0, publishedChangeId: null, passStartedAt: null },
     taken: new Map(),
   };
   const publisher = new SteppedPublisher(store, belief, clock);
@@ -235,7 +235,12 @@ class OrderWorld implements IOrderWorld {
     const store = copyStore(beginning.store, this.clock);
     this.view = new ReaderView(store);
     const first = { truth: scene.first, note: beginning.note, taken: new Map() };
-    const noNote = { serial: 0, publishedRevision: 0, passStartedAt: null };
+    const noNote = {
+      serial: 0,
+      publishedRevision: 0,
+      publishedChangeId: null,
+      passStartedAt: null,
+    };
     const second =
       scene.second === null ? first : { truth: scene.second, note: noNote, taken: new Map() };
     this.beliefs = [first, second];

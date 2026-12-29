@@ -202,6 +202,7 @@ export class ChangeLogService {
       <= COALESCE((SELECT publishedRevision FROM publication WHERE pageId = ?1), 0)
     AND id <> COALESCE((SELECT id FROM change
       WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') IS NOT NULL ORDER BY at DESC LIMIT 1), '')
+    AND id <> COALESCE((SELECT publishedChangeId FROM publication WHERE pageId = ?1), '')
     AND NOT EXISTS (SELECT 1 FROM incident WHERE incident.id = change.targetId AND resolvedAt IS NULL)
     AND NOT EXISTS (SELECT 1 FROM emergencyEntry WHERE emergencyEntry.id = change.id)
   LIMIT ?3)`,

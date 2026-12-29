@@ -33,7 +33,9 @@ CREATE TABLE publication (
   serial INTEGER NOT NULL DEFAULT 0, publishedAt INTEGER, passStartedAt INTEGER,
   takenInAt INTEGER,                     -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
   restoredAt INTEGER,                    -- set only by `status restore`; cleared when an owner has looked (§16.2)
-  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER
+  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER,
+  publishedChangeId TEXT,                -- the change that publish.json names (adminChangeId); the clean-up keeps its row
+  behindSince INTEGER, strayFileCount INTEGER NOT NULL DEFAULT 0 -- an old copy since (§16.2); files not ours in emergency/
 );
 
 -- Every write a person, a key, the clock or the monitor makes to the page starts with one row here (design §4.2). It is

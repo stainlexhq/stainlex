@@ -9,6 +9,7 @@ import type { IStatusStore } from './interfaces/i-status-store.js';
 import type { IStatusReader } from './ports/status-reader.port.js';
 import { createEmergencyIntake } from './status-intake.module.js';
 import { CarriedFileService } from './services/carried-file.service.js';
+import { DatabaseStandingService } from './services/database-standing.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OldFileService } from './services/old-file.service.js';
 import { OldPageCopyService } from './services/old-page-copy.service.js';
@@ -73,6 +74,7 @@ export function createPublishPassServices(
     writes: new PublishWriteService(target),
     manifests: new PublishManifestService(target, clock),
     notes: isNoted ? notes : withoutWriting(notes),
+    standings: new DatabaseStandingService(store, clock, isNoted),
     intakes: createEmergencyIntake(pass, { clock, random }),
   };
   const plans = new PublishPlanService(documentSource, settings.generator);
@@ -131,7 +133,6 @@ export function createPagePreview(
 /** @returns notes that are read and never written. */
 function withoutWriting(notes: PublicationNoteService): IPublishPassServices['notes'] {
   return {
-    assertNotBehind: (pageId, manifest) => notes.assertNotBehind(pageId, manifest),
     readNote: (pageId) => notes.readNote(pageId),
     noteTakenIn: () => Promise.resolve(),
     noteStart: () => Promise.resolve(),

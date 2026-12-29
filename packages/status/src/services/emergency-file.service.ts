@@ -1,17 +1,25 @@
 import type { IDocumentValidator } from '@stainlex/monitor';
-import type { IRandom } from '@stainlex/writer-kit';
 
+import { emergencyFaults } from '../constants/emergency-faults.constant.js';
 import { emergencyFileVersion } from '../constants/emergency-file-version.constant.js';
+import { emergencyLimits } from '../constants/emergency-limits.constant.js';
+import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import type { EmergencyAction } from '../enums/emergency-action.enum.js';
+import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
 import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-refused.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
-import type { IEmergencyDocument } from '../interfaces/i-emergency-document.js';
+import type {
+  IEmergencyDocument,
+  IEmergencyFileContext,
+} from '../interfaces/i-emergency-document.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IEmergencyView } from '../interfaces/i-emergency-view.js';
+import type { IListedFile } from '../interfaces/i-listed-file.js';
+import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
-import { isOpeningAction, readFileTime } from './emergency-fields.function.js';
+import { isFarAhead, isOpeningAction, readFileTime } from './emergency-fields.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
 import { toEmergencyKey } from './publish-key.function.js';
 import { createStatusId } from './status-id.function.js';
@@ -33,13 +41,13 @@ export class EmergencyFileService {
   /**
    * @param target - the public store.
    * @param isEmergencyFile - the compiled `emergencyFileSchema`.
-   * @param random - for the ids.
+   * @param parts - the clock, and the randomness for the ids.
    * @param generator - the version of stainlex.
    */
   constructor(
     private readonly target: IPublishTarget,
     private readonly isEmergencyFile: IDocumentValidator<EmergencyFile>,
-    private readonly random: IRandom,
+    private readonly parts: IStatusModuleParts,
     private readonly generator: string,
   ) {}
 
@@ -51,6 +59,7 @@ export class EmergencyFileService {
    * @param nowMs - the present moment.
    * @returns the file, with an id of its own and, when it opens something, one for that.
    * @throws {EmergencyFieldRefusedException} when it holds a field its action does not take, which may be private.
+   * @throws {ChangeRefusedException} when it would have to be dated more than a day ahead, which nobody would read.
    * @throws Error when a field has the wrong form.
    */
   createFile(
@@ -58,12 +67,12 @@ export class EmergencyFileService {
     view: IEmergencyView,
     nowMs: number,
   ): EmergencyFile {
-    const id = createStatusId(this.random);
+    const id = createStatusId(this.parts.random);
     const document = {
       ...{ schemaVersion: emergencyFileVersion, id },
       at: new Date(resolveFileTime(view, incidentId, nowMs)).toISOString(),
-      ...{ generator: this.generator, seen: view.files.map((file) => file.id) },
-      incidentId: isOpeningAction(change.action) ? createStatusId(this.random) : incidentId,
+      ...{ generator: this.generator, pageId: view.model.page.id },
+      incidentId: isOpeningAction(change.action) ? createStatusId(this.parts.random) : incidentId,
       ...{ action: change.action, fields: change.fields },
     };
     // What is checked is what will be read, and not an object with more in it than its text.
@@ -107,16 +116,20 @@ export class EmergencyFileService {
    * Reads the files that are not known yet.
    *
    * @param ids - the ids of the files in the store.
-   * @param known - those that were read before. The others are added: `null` for one that is gone, or that this version
-   *   cannot read.
+   * @param known - those that were read before. The others are added: `null` for one that is gone, or that does not count.
+   * @param context - the page, and what the store holds.
    * @throws {PublishFailedException} when the store fails.
    */
-  async readFiles(ids: readonly string[], known: KnownEmergencyFiles): Promise<void> {
+  async readFiles(
+    ids: readonly string[],
+    known: KnownEmergencyFiles,
+    context: IEmergencyFileContext,
+  ): Promise<void> {
     const newIds = ids.filter((id) => !known.has(id));
     for (let start = 0; start < newIds.length; start += batchSize) {
       const batch = newIds.slice(start, start + batchSize);
-      const files = await Promise.all(batch.map((id) => this.readFile(id)));
-      batch.forEach((id, place) => known.set(id, files[place] ?? null));
+      const documents = await Promise.all(batch.map((id) => this.readDocument(id, context)));
+      batch.forEach((id, place) => known.set(id, documents[place]?.file ?? null));
     }
   }
 
@@ -124,23 +137,34 @@ export class EmergencyFileService {
    * Reads one file with its text.
    *
    * @param id - its id.
-   * @returns the file; `null` when it is gone, which is not the same as one that cannot be read.
+   * @param context - the page, and what the store holds.
+   * @returns the file; `null` when it is gone, which is not the same as one that does not count.
    * @throws {PublishFailedException} when the store fails.
    */
-  async readDocument(id: string): Promise<IEmergencyDocument | null> {
+  async readDocument(
+    id: string,
+    { files, pageId }: IEmergencyFileContext,
+  ): Promise<IEmergencyDocument | null> {
     const key = toEmergencyKey(id);
+    if (isTooLarge(files.get(key))) {
+      return { id, text: '', file: null, fault: emergencyFaults.tooLarge };
+    }
     const stored = await callPublishStore(`read "${key}"`, () => this.target.read(key));
     if (stored === null) return null;
     const { text } = stored;
     const document = parseJson(text);
     const isReadable =
       this.isEmergencyFile(document) && document.id === id && listTimes(document).every(isTime);
-    return { id, text, file: isReadable ? document : null };
+    if (!isReadable) return { id, text, file: null, fault: emergencyFaults.unreadable };
+    const fault = this.findFault(document, pageId);
+    return { id, text, file: fault === '' ? document : null, fault };
   }
 
-  /** Reads one file; `null` for one that is gone or cannot be read. */
-  private async readFile(id: string): Promise<EmergencyFile | null> {
-    return (await this.readDocument(id))?.file ?? null;
+  /** @returns why a file that can be read does not count; empty when it does. */
+  private findFault(file: EmergencyFile, pageId: string): string {
+    if (file.pageId !== pageId) return emergencyFaults.otherPage;
+    const nowMs = this.parts.clock.now().getTime();
+    return isFarAhead(readFileTime(file), nowMs) ? emergencyFaults.tooFarAhead : '';
   }
 
   /** Refuses what is not a file, and names the field that has no place in it. */
@@ -159,10 +183,18 @@ export class EmergencyFileService {
   }
 }
 
+/** @returns whether a file is not even read. */
+function isTooLarge(file: IListedFile | undefined): boolean {
+  return file !== undefined && file.sizeBytes > emergencyLimits.maximumBytes;
+}
+
 /**
  * Chooses the time of a new file: now, but later than the last change of the page, than every file its writer has seen, and
  * than the last update of its incident. If not, a laptop whose clock is five minutes behind would put its "resolved" before
  * the update it answers, and the incident would stay open.
+ *
+ * What is dated more than a day ahead is passed over, or one wrong clock would push the time of everything after it. Only the
+ * incident's own updates cannot be.
  */
 function resolveFileTime(
   { files, model }: IEmergencyView,
@@ -170,12 +202,13 @@ function resolveFileTime(
   nowMs: number,
 ): number {
   const event = model.events.find(({ id }) => id === incidentId);
-  const seenMs = [
-    model.changedAtMs,
-    ...files.map(readFileTime),
-    ...(event?.updates.map(({ displayAtMs }) => displayAtMs) ?? []),
-  ];
-  return Math.max(nowMs, ...seenMs.map((atMs) => atMs + 1));
+  const seenMs = [model.changedAtMs, ...files.map(readFileTime)].filter(
+    (atMs) => !isFarAhead(atMs, nowMs),
+  );
+  const ownMs = event?.updates.map(({ displayAtMs }) => displayAtMs) ?? [];
+  const fileMs = Math.max(nowMs, ...[...seenMs, ...ownMs].map((atMs) => atMs + 1));
+  if (isFarAhead(fileMs, nowMs)) throw new ChangeRefusedException(ChangeRefusal.clockBehind);
+  return fileMs;
 }
 
 /** @returns every time a file names. */

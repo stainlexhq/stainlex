@@ -13,7 +13,7 @@ export class PublishStartService {
   constructor(
     private readonly services: Pick<
       IPublishPassServices,
-      'contents' | 'intakes' | 'manifests' | 'notes' | 'writes'
+      'contents' | 'intakes' | 'manifests' | 'notes' | 'standings' | 'writes'
     >,
     private readonly clock: IClock,
   ) {}
@@ -34,13 +34,13 @@ export class PublishStartService {
    * @throws {DatabaseBehindException} when the page is newer than the database. Nothing was taken in.
    */
   async readStart(pageId: string, ownSerials: ReadonlySet<number>): Promise<IPublishStart> {
-    const { contents, intakes, manifests, notes, writes } = this.services;
+    const { contents, intakes, manifests, notes, standings, writes } = this.services;
     const state = await manifests.readState();
-    await notes.assertNotBehind(pageId, state.manifest);
+    const isOwnEdition = await standings.assertNotBehind(pageId, state.manifest);
     const listedAtMs = this.clock.now().getTime();
     const listing = await writes.listStore();
-    await intakes.takeIn(pageId, listing.emergencyFileIds);
-    await notes.noteTakenIn(pageId, listedAtMs);
+    await intakes.takeIn(pageId, listing);
+    await notes.noteTakenIn(pageId, listedAtMs, listing.strayFileCount);
     const nowMs = this.clock.now().getTime();
     const content = await contents.readContent(pageId, nowMs);
     const note = await notes.readNote(pageId);
@@ -50,6 +50,7 @@ export class PublishStartService {
       listing,
       content,
       note,
+      isOwnEdition,
       ...resolveStoreStanding(state.manifest, listing, context),
       isLastPassEnded: note.passStartedAt === null,
     };

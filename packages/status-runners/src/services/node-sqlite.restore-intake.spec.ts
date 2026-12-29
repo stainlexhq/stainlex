@@ -2,18 +2,22 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { CatchUpGateService, RestoredGateService } from '@stainlex/status';
+import { CatchUpGateService, IncidentState, RestoredGateService } from '@stainlex/status';
 import {
   copyFile,
   minuteMs,
   openRequest,
 } from '@stainlex/status/test-support/emergency-intake-requests';
 import { IntakeWorld } from '@stainlex/status/test-support/emergency-intake-world';
+import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { type IStop, ProcessSwitch } from '@stainlex/status/test-support/process-switch';
+import { readManifest } from '@stainlex/status/test-support/publish-pass-fixture';
 import { requestAs } from '@stainlex/status/test-support/status-incidents-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
+
+const dayMs = 24 * 60 * minuteMs;
 
 let folder: string;
 const databases: NodeSqliteStatusDatabase[] = [];
@@ -151,6 +155,69 @@ describe('a restored page that catches up (F50, tasks 1742 and 1769)', () => {
     expect(await isCaughtUp()).toBe(true);
     const { events } = await world.readModel();
     expect(events.map(({ id }) => id)).toContain(late.incidentId);
+  });
+
+  it('never publishes an old copy by itself, however often it is edited', async () => {
+    const { backup, incidentIds, world: lost } = await loseDisk();
+    const copy = lost.openCopy(await openFile(backup));
+    const behind = { code: 'Status/DatabaseBehind' };
+    await expect(copy.buildServer().publish()).rejects.toMatchObject(behind);
+    for (let count = 1; count <= 12; count += 1) {
+      copy.wait(minuteMs);
+      const request = requestAs('member', `edit${String(count)}`);
+      await copy.page.services.components.change(request, 'webhooks0001', {
+        description: `Version ${String(count)}`,
+      });
+      await expect(copy.buildServer().publish()).rejects.toMatchObject(behind);
+    }
+    // Nor when nobody can tell any more what is published.
+    const { bytes } = lost.target.files.get('publish.json') ?? { bytes: new Uint8Array() };
+    await lost.target.delete('publish.json');
+    await expect(copy.buildServer().publish()).rejects.toMatchObject(behind);
+    const headers = { contentType: 'application/json', cacheControl: '' };
+    await lost.target.write('publish.json', bytes, headers);
+
+    const restored = await copy.restore(copy.page.database);
+    await restored.buildServer().publish();
+    const { events } = await restored.readModel();
+    expect(events.map(({ id }) => id).sort()).toEqual([...incidentIds].sort());
+  });
+
+  it('refuses to move the page from an old copy, and writes nothing to the new store', async () => {
+    const { backup, world: lost } = await loseDisk();
+    const copy = lost.openCopy(await openFile(backup));
+    const target = new InMemoryPublishTarget(lost.page.clock);
+    for (const isDryRun of [true, false]) {
+      await expect(copy.moveTo(target, isDryRun)).rejects.toMatchObject({
+        code: 'Status/DatabaseBehind',
+      });
+    }
+    expect(target.files.size).toBe(0);
+    // What was found stays known when the old store is gone.
+    const gone = lost.target.readBytes.bind(lost.target);
+    lost.target.readBytes = (): Promise<never> => Promise.reject(new Error('It is down.'));
+    await expect(copy.moveTo(target, false)).rejects.toMatchObject({
+      code: 'Status/DatabaseBehind',
+    });
+    lost.target.readBytes = gone;
+  });
+
+  it('keeps the change that publish.json names when old lines of the log go', async () => {
+    const world = await IntakeWorld.open(await openFile());
+    const { store, services } = world.page;
+    world.wait(500 * dayMs);
+    await world.publish();
+    const { adminChangeId } = await readManifest(world.target);
+    // Nobody sees a draft, so the page and its publish.json stay as they are.
+    await services.incidents.open(requestAs('monitor', 'draft'), {
+      ...{ state: IncidentState.draft, name: 'Draft', message: 'Not public.' },
+    });
+    await world.publish();
+    expect((await readManifest(world.target)).adminChangeId).toBe(adminChangeId);
+
+    await store.outsideWrites.deleteOldChanges('page', world.page.clock.nowMs, 500);
+    world.wait(minuteMs);
+    expect((await world.publish()).result).toBe('unchanged');
   });
 
   it('refuses an old copy without the mark, also one that was restored once', async () => {

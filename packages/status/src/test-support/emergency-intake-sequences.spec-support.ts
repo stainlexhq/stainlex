@@ -129,7 +129,7 @@ class MortalAdmin {
       parts,
     );
     try {
-      await intake.takeIn('page', this.fileIds);
+      await intake.takeIn('page', { emergencyFileIds: this.fileIds, files: new Map() });
       return true;
     } catch (error) {
       if (!processSwitch.isStopped) throw error;

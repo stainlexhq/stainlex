@@ -97,8 +97,10 @@ export class PublishPassService {
     ownSerials: ReadonlySet<number>,
   ): Promise<IPublishRoundOutcome> {
     const { revision } = start.content.rows.page;
-    if (revision !== start.note.publishedRevision) {
-      await this.services.notes.noteEnd(this.settings.pageId, revision);
+    const { publishedChangeId, publishedRevision } = start.note;
+    const { adminChangeId = null } = manifest;
+    if (revision !== publishedRevision || adminChangeId !== publishedChangeId) {
+      await this.services.notes.noteEnd(this.settings.pageId, revision, adminChangeId);
     }
     await this.finish(start, manifest, model, ownSerials);
     const { serial } = manifest;
@@ -140,9 +142,11 @@ export class PublishPassService {
     const { revision } = start.content.rows.page;
     const plan = await plans.drawPlan(model, old);
     await notes.noteStart(pageId, model.serial);
-    const maker = { writer: 'admin', generator, adminRevision: revision } as const;
+    const { lastChangeId: adminChangeId } = start.content;
+    const admin = { adminChangeId, adminRevision: revision };
+    const maker = { writer: 'admin', generator, ...admin } as const;
     const manifest = await editions.writeEdition(start, plan, { ...maker, model });
-    if (manifest !== null) await notes.noteEnd(pageId, revision);
+    if (manifest !== null) await notes.noteEnd(pageId, revision, adminChangeId);
     return manifest;
   }
 
@@ -194,12 +198,12 @@ export class PublishPassService {
 
 /**
  * Tells whether `publish.json` speaks for this database. After a command line has published, and after a restore, the admin
- * writes it once even if the page is the same: the changes made without the admin are deleted then, and only the revision in it
+ * writes it once even if the page is the same: the changes made without the admin are deleted then, and only the change it names
  * tells an old copy of the database, which lacks them, from this one.
  */
 function isOfThisDatabase(
-  { adminRevision, writer }: IPublishManifest,
-  { content }: IPublishStart,
+  { writer }: IPublishManifest,
+  { isOwnEdition }: Pick<IPublishStart, 'isOwnEdition'>,
 ): boolean {
-  return writer === 'admin' && adminRevision <= content.rows.page.revision;
+  return writer === 'admin' && isOwnEdition;
 }

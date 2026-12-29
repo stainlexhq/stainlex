@@ -57,6 +57,7 @@ export class HomeTroubleService {
       ...listSetByHand(view),
       ...failedParts,
       ...this.listOffParts(view),
+      ...listStrayFiles(publication),
     ];
   }
 
@@ -90,6 +91,15 @@ export class HomeTroubleService {
       renderTroubleRow(renderPart(part), text, renderMark('unknown', partWords.off)),
     );
   }
+}
+
+/** @returns the line about files in `emergency/` with a name that stainlex never gives. */
+function listStrayFiles({ strayFileCount }: IPublicationRow): SafeHtml[] {
+  const { state, text, title } = homeWords.strayFiles;
+  const heading = safeHtml`<span class="row-title">${title}</span>`;
+  return strayFileCount === 0
+    ? []
+    : [renderTroubleRow(heading, text(strayFileCount), renderMark('unknown', state))];
 }
 
 /** @returns the line about a page that readers do not have yet. Only an owner reads the store's own answer. */

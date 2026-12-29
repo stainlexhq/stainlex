@@ -5,8 +5,10 @@ import type { IOpenPass } from './i-open-pass.js';
 export interface IStoreListing {
   /** Every file by its key. */
   files: ReadonlyMap<string, IListedFile>;
-  /** The ids of the files in `emergency/`. */
+  /** The ids of the files in `emergency/` that have a name as stainlex gives it. */
   emergencyFileIds: string[];
+  /** How many other files are there. They are left alone. */
+  strayFileCount: number;
   /** The passes that have not ended, this writer's own among them. */
   openPasses: IOpenPass[];
 }

@@ -23,6 +23,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     columns: [
       ...['pageId', 'publisherId', 'publishedRevision', 'serial', 'publishedAt', 'passStartedAt'],
       ...['takenInAt', 'restoredAt', 'failingSince', 'lastError', 'lastDrillAt'],
+      ...['publishedChangeId', 'behindSince', 'strayFileCount'],
     ],
     leftOut: [],
   },

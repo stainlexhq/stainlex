@@ -48,11 +48,13 @@ export class EmergencyStartService {
     const listing = await this.reads.writes.listStore();
     const model = await this.readModel(state);
     if (model === null) return null;
-    await this.reads.files.readFiles(listing.emergencyFileIds, knownFiles);
+    const context = { pageId: model.page.id, files: listing.files };
+    await this.reads.files.readFiles(listing.emergencyFileIds, knownFiles, context);
     const files = listing.emergencyFileIds.map((id) => knownFiles.get(id) ?? null);
     const nowMs = this.clock.now().getTime();
-    const context = { ownSerials, notedSerial: 0, nowMs };
-    const standing = resolveStoreStanding(state.manifest, listing, context);
+    const standing = resolveStoreStanding(state.manifest, listing, {
+      ...{ ownSerials, notedSerial: 0, nowMs },
+    });
     const eventIds = new Set(model.events.map(({ id }) => id));
     return {
       ...{ state, listing, model, isLastPassEnded: true, ...standing },

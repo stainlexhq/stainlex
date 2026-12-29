@@ -1,3 +1,4 @@
+import type { DatabaseStandingService } from '../services/database-standing.service.js';
 import type { EmergencyIntakeService } from '../services/emergency-intake.service.js';
 import type { OldFileService } from '../services/old-file.service.js';
 import type { PublicationNoteService } from '../services/publication-note.service.js';
@@ -27,10 +28,12 @@ export interface IPublishPassServices {
   readonly writes: PublishWriteService;
   /** Reads `publish.json`. */
   readonly manifests: PublishManifestService;
-  /** Notes in the database that a pass began and ended, and how the database stands to the page. */
+  /** Refuses to publish an old copy of the database. */
+  readonly standings: Pick<DatabaseStandingService, 'assertNotBehind'>;
+  /** Notes in the database that a pass began and ended. */
   readonly notes: Pick<
     PublicationNoteService,
-    'assertNotBehind' | 'readNote' | 'noteTakenIn' | 'noteStart' | 'noteEnd'
+    'readNote' | 'noteTakenIn' | 'noteStart' | 'noteEnd'
   >;
   /** Takes in what was written without the admin. */
   readonly intakes: Pick<EmergencyIntakeService, 'takeIn' | 'drainReports'>;

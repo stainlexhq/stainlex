@@ -102,13 +102,16 @@ export class IntakeWorld {
   }
 
   /** Makes a process of the admin that does what the publishing part of its tick does. */
-  buildServer(processSwitch = new ProcessSwitch()): IPublishingServer {
+  buildServer(
+    processSwitch = new ProcessSwitch(),
+    publicStore: IPublishTarget = this.target,
+  ): IPublishingServer {
     const parts = { clock: this.page.clock, random: this.createRandom() };
     const store = createStatusStore(processSwitch.wrapDatabase(this.page.database), parts);
-    const target = processSwitch.wrapTarget(this.target);
+    const target = processSwitch.wrapTarget(publicStore);
     const isSiteModel = emergencyValidators.siteModel;
     const catchUp = createRestoreCatchUp({ store, target, isSiteModel }, parts);
-    const pass = this.buildPass(processSwitch);
+    const pass = this.buildPass(processSwitch, publicStore);
     return {
       publish: async (): Promise<IPublishOutcome | null> =>
         (await catchUp.prepare('page')) ? pass.publish() : null,
@@ -116,7 +119,10 @@ export class IntakeWorld {
   }
 
   /** Makes a process of the admin that can run a pass, and dies where the switch says. */
-  buildPass(processSwitch = new ProcessSwitch()): PublishPassService {
+  buildPass(
+    processSwitch = new ProcessSwitch(),
+    publicStore: IPublishTarget = this.target,
+  ): PublishPassService {
     const parts = { clock: this.page.clock, random: this.createRandom() };
     const store = createStatusStore(processSwitch.wrapDatabase(this.page.database), parts);
     const settings = {
@@ -126,7 +132,7 @@ export class IntakeWorld {
     };
     return createPublishPass(
       {
-        ...{ store, settings, target: processSwitch.wrapTarget(this.target) },
+        ...{ store, settings, target: processSwitch.wrapTarget(publicStore) },
         isEmergencyFile: emergencyValidators.emergencyFile,
       },
       plainDocumentSource,
@@ -149,6 +155,11 @@ export class IntakeWorld {
         address: 'https://status.example.com',
         readBytes: (key) => this.target.readBytes(key),
       },
+      oldStore: {
+        address: 's3://larkmoor-page',
+        list: (prefix) => this.target.list(prefix),
+        readBytes: (key) => this.target.readBytes(key),
+      },
       isEmergencyFile: emergencyValidators.emergencyFile,
     });
   }
@@ -168,10 +179,13 @@ export class IntakeWorld {
   /** Changes the page from a laptop, whose clock may be wrong. */
   async write(request: IEmergencyRequest, clockErrorMs = 0): Promise<EmergencyFile> {
     this.wait(clockErrorMs);
-    const { failure, file } = await this.createLaptop().write(request);
-    this.wait(-clockErrorMs);
-    if (failure !== null) throw failure;
-    return file;
+    try {
+      const { failure, file } = await this.createLaptop().write(request);
+      if (failure !== null) throw failure;
+      return file;
+    } finally {
+      this.wait(-clockErrorMs);
+    }
   }
 
   /** Puts a file into the store, as a command that died right after it. */

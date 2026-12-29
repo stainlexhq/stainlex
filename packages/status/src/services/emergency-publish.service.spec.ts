@@ -115,6 +115,43 @@ describe('writing without the admin (F50, task 1738)', () => {
     ]);
   });
 
+  it('goes on when somebody records a change after its commit', async () => {
+    const store = await EmergencyStore.open();
+    const laptop = store.target.openWriter();
+    const { file } = await store.createPublisher(5).write(openRequest);
+    const late = { ...file, id: 'late00000001', incidentId: 'lateincident' };
+    laptop.beforeCall = async ({ key, operation }): Promise<void> => {
+      if (operation !== 'read' || key !== 'live.json') return;
+      laptop.beforeCall = null;
+      // Its command dies right after this.
+      await store.putFile(late, late.id);
+    };
+    const { publication } = await store.createPublisher(6, laptop).write(resolveRequest);
+    expect(publication).toMatchObject({ result: PublishResult.published, waitingFileIds: [] });
+    expect((await store.readModel()).events.map(({ id }) => id)).toContain('lateincident');
+  });
+
+  it('does not name an older page to the open pages than somebody has since', async () => {
+    const store = await EmergencyStore.open();
+    const laptop = store.target.openWriter();
+    let isOvertaken = false;
+    laptop.beforeCall = async ({ operation }): Promise<void> => {
+      if (operation !== 'list' || isOvertaken) return;
+      isOvertaken = true;
+      // Another laptop publishes between the first read and the listing, and dies before its last step.
+      const other = new ProcessSwitch();
+      const target = other.wrapTarget(store.target);
+      const publisher = store.createPublisher(7, {
+        ...target,
+        delete: () => Promise.reject(new Error('The process was killed.')),
+      });
+      await publisher.write(openRequest);
+    };
+    await store.createPublisher(8, laptop).publish();
+    const { serial } = await readManifest(store.target);
+    expect((await readLive(store.target)).serial).toBe(serial);
+  });
+
   it('keeps the own style, header, footer and images of the team as they were published', async () => {
     const model = createBrokenDayModel();
     const look = {

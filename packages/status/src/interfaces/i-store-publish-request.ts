@@ -1,4 +1,5 @@
 import type { IPublishTarget } from '../ports/publish-target.port.js';
+import type { IOldStore } from './i-old-store.js';
 import type { IPageFileSource } from './i-page-file-source.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IPublishSettings } from './i-publish-settings.js';
@@ -17,6 +18,8 @@ export interface IStorePublishRequest {
    * for the page's own store.
    */
   source: IPageFileSource | null;
+  /** The page's own store when `target` is another one, to take the changes along that are on record there; else `null`. */
+  oldStore: IOldStore | null;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
   /**

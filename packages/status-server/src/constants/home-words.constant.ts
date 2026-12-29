@@ -23,6 +23,14 @@ export const homeWords = {
     again: 'It is tried again every minute.',
     reason: 'The last answer:',
   },
+  strayFiles: {
+    title: 'Files that are not from stainlex',
+    text: (count: number): string =>
+      count === 1
+        ? 'There is one in the folder emergency/ of the public store. It was left alone.'
+        : `There are ${String(count)} in the folder emergency/ of the public store. They were left alone.`,
+    state: 'Look at this',
+  },
   parts: {
     stopped: 'Not working',
     stoppedSince: (time: string): string => `It has not worked since ${time}.`,

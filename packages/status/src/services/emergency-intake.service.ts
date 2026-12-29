@@ -2,10 +2,15 @@ import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { EmergencyEntryState } from '../enums/emergency-entry-state.enum.js';
-import type { IEmergencyDocument } from '../interfaces/i-emergency-document.js';
+import type {
+  IEmergencyDocument,
+  IEmergencyFileContext,
+} from '../interfaces/i-emergency-document.js';
 import type { IKnownEntryRow } from '../interfaces/i-emergency-entry.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
+import type { IPageRevisionRow } from '../interfaces/i-page-revision-row.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
+import type { IStoreListing } from '../interfaces/i-store-listing.js';
 import type { EmergencyChangeService } from './emergency-change.service.js';
 import { orderEmergencyFiles } from './emergency-fields.function.js';
 import type { EmergencyFileService } from './emergency-file.service.js';
@@ -17,21 +22,21 @@ const batchSize = 8;
 /** The most the database keeps of a file that cannot be read: enough for a person to see what it is. */
 const keptTextLength = 20_000;
 
-/** Why a file that is no change waits. */
-const unreadableReason = 'it cannot be read. It is damaged, or a newer stainlex wrote it.';
-
 /**
  * Takes the changes that were made without the admin into the database, before the page is drawn (F50, design part 1 §5.4).
  *
  * @remarks
- * **Nothing is dropped, and nothing holds up the files after it.** What does not fit waits as a conflict, and is tried again by
- * every pass, since a file that comes late can make it fit. It is reported once.
+ * **Nothing is dropped, and nothing holds up the files after it.** What does not fit waits as a conflict. It is reported once,
+ * and tried again when the page has changed or a new file has come, since either can make it fit.
  *
  * It may be stopped anywhere: each file is one write. Run it under the lease of publishing.
  */
 export class EmergencyIntakeService {
   /** The files that waited after the last pass. A stored file never changes. */
   private waiting: ReadonlyMap<string, IEmergencyDocument> = new Map();
+
+  /** The files and the revision of the page after the last try. While both are the same, no other outcome is possible. */
+  private lastTried = '';
 
   /** What nobody was told yet, because no pass has got to its end since. */
   private readonly reports: IDiagnostic[] = [];
@@ -53,26 +58,43 @@ export class EmergencyIntakeService {
    * Takes in every file that is new, and tries those again that wait.
    *
    * @param pageId - the page.
-   * @param fileIds - the ids of the files in the store.
+   * @param listing - what the store holds.
    * @throws {PublishFailedException} when the store cannot be read.
    * @throws {DatabaseUnusableException} when the database fails.
    * @throws {EditedMeanwhileException} when the page kept changing. The next pass goes on where this one stopped.
    */
-  async takeIn(pageId: string, fileIds: readonly string[]): Promise<void> {
+  async takeIn(
+    pageId: string,
+    { emergencyFileIds: fileIds, files }: Pick<IStoreListing, 'emergencyFileIds' | 'files'>,
+  ): Promise<void> {
+    if (fileIds.length === 0 || (await this.describeState(pageId, fileIds)) === this.lastTried) {
+      return;
+    }
     const known = await this.readKnownEntries(fileIds);
-    const documents = await this.readDocuments(fileIds.filter((id) => isOpen(known.get(id))));
+    const openIds = fileIds.filter((id) => isOpen(known.get(id)));
+    const documents = await this.readDocuments(openIds, { pageId, files });
     this.waiting = new Map(documents.map((document) => [document.id, document]));
 
-    for (const { file, id, text } of documents) {
+    for (const { fault, file, id, text } of documents) {
       const keptText = JSON.stringify(text.slice(0, keptTextLength));
-      if (file === null) await this.noteConflict(known.get(id), id, keptText, unreadableReason);
+      if (file === null) await this.noteConflict(known.get(id), id, keptText, fault);
     }
+    await this.takeInFiles(pageId, documents, known);
+    this.lastTried = await this.describeState(pageId, fileIds);
+  }
+
+  /** Takes in the files that count, in their order. */
+  private async takeInFiles(
+    pageId: string,
+    documents: readonly IEmergencyDocument[],
+    known: ReadonlyMap<string, IKnownEntryRow>,
+  ): Promise<void> {
     const files = documents.flatMap(({ file }) => (file === null ? [] : [file]));
-    const takenIds: string[] = [];
+    let takenCount = 0;
     for (const file of orderEmergencyFiles(files)) {
-      if (await this.takeInFile(pageId, file, known.get(file.id))) takenIds.push(file.id);
+      if (await this.takeInFile(pageId, file, known.get(file.id))) takenCount += 1;
     }
-    if (takenIds.length > 0) this.reports.unshift(buildTakenIn(takenIds.length));
+    if (takenCount > 0) this.reports.unshift(buildTakenIn(takenCount));
   }
 
   /** @returns what the team should hear of since this was last asked. */
@@ -116,6 +138,15 @@ export class EmergencyIntakeService {
     this.reports.push(buildConflict(id, reason, false));
   }
 
+  /** @returns all that the outcome of a try depends on, as a text. */
+  private async describeState(pageId: string, fileIds: readonly string[]): Promise<string> {
+    const [page] = await this.store.reader.readAll<IPageRevisionRow>({
+      sql: 'SELECT revision FROM page WHERE id = ?1',
+      values: [pageId],
+    });
+    return `${String(page?.revision ?? 0)} ${fileIds.join(' ')}`;
+  }
+
   /** Reads what the database knows of the files. */
   private async readKnownEntries(
     fileIds: readonly string[],
@@ -130,12 +161,15 @@ export class EmergencyIntakeService {
   }
 
   /** Reads files, those that waited from memory. One that is gone was taken in by another process, or deleted by hand. */
-  private async readDocuments(ids: readonly string[]): Promise<IEmergencyDocument[]> {
+  private async readDocuments(
+    ids: readonly string[],
+    context: IEmergencyFileContext,
+  ): Promise<IEmergencyDocument[]> {
     const documents: Array<IEmergencyDocument | null> = [];
     for (let start = 0; start < ids.length; start += batchSize) {
       const batch = ids.slice(start, start + batchSize);
       const read = batch.map(
-        async (id) => this.waiting.get(id) ?? (await this.files.readDocument(id)),
+        async (id) => this.waiting.get(id) ?? (await this.files.readDocument(id, context)),
       );
       documents.push(...(await Promise.all(read)));
     }

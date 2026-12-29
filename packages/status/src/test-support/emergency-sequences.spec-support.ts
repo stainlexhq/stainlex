@@ -87,7 +87,10 @@ class RandomLaptops {
   ) {
     this.fileService = new EmergencyFileService(
       ...([new InMemoryPublishTarget(), emergencyValidators.emergencyFile] as const),
-      ...([new CountingRandom(seed + 100), '9.9.9'] as const),
+      ...([
+        { clock: new SettableClock(), random: new CountingRandom(seed + 100) },
+        '9.9.9',
+      ] as const),
     );
   }
 
@@ -316,7 +319,7 @@ export async function writeSequence(
   await makeHistory(page, dice);
   const model = await readAdminModel(page);
   const laptops = new RandomLaptops(model, dice, seed);
-  const nowMs = laptops.writeAll(page.clock.nowMs + dice.pick([1, 1500]) * minuteMs);
+  const nowMs = laptops.writeAll(page.clock.nowMs + dice.pick([1, 1400]) * minuteMs);
   const { files } = laptops;
   return { model, files, storedIds: files.map(({ id }) => id), nowMs: nowMs + 10 * minuteMs };
 }

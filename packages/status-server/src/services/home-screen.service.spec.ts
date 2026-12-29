@@ -88,6 +88,33 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(back).toContain('Page published 14:10');
   });
 
+  it('says on every screen with a form that nothing is published while the database is an old copy', async () => {
+    const paths = ['/', '/incidents/new', '/downtime/new', '/components', '/settings', '/log'];
+    const says =
+      'What you save now is not published. The public page holds changes that are not here';
+    for (const path of paths) {
+      expect(await readHome(MemberRole.owner, path), path).not.toContain(says);
+    }
+    await notePublishing(Date.parse('2026-12-29T14:11:00Z'), refusal);
+    await screens.access.server.store.outsideWrites.write([
+      { sql: 'UPDATE publication SET behindSince = 1', values: [] },
+    ]);
+    for (const path of paths) {
+      expect(await readHome(MemberRole.owner, path), path).toContain(says);
+    }
+  });
+
+  it('has one line for the files in emergency/ that are not from stainlex', async () => {
+    await notePublishing(null, null);
+    expect(await readHome()).not.toContain('not from stainlex');
+    await screens.access.server.store.outsideWrites.write([
+      { sql: 'UPDATE publication SET strayFileCount = 2', values: [] },
+    ]);
+    expect(await readHome()).toContain(
+      'Files that are not from stainlex There are 2 in the folder emergency/ of the public store. They were left alone.',
+    );
+  });
+
   it('keeps the public store and the log apart for a reader', async () => {
     await notePublishing(Date.parse('2026-12-29T14:11:00Z'), refusal);
 

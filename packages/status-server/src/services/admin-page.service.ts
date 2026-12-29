@@ -1,11 +1,22 @@
 import { type IStatusReader, readPageFields } from '@stainlex/status';
 
+import { behindWords } from '../constants/behind-words.constant.js';
 import { notSetUpWords } from '../constants/refusal-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IAdminPage } from '../interfaces/i-admin-page.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import type { IPageSettingsRow } from '../interfaces/i-page-settings-row.js';
+import { renderMessage } from './admin-message.function.js';
 import type { AdminShellService } from './admin-shell.service.js';
+import { safeHtml } from './safe-html.function.js';
+
+/** Since when the public page is known to hold more than the database. */
+interface IBehindRow {
+  behindSince: number | null;
+}
+
+/** It must not take the focus from what the last action says. */
+const behindMessage = { tone: 'bad', isQuiet: true, ...behindWords } as const;
 
 /** What every screen of the admin begins and ends with (F50, design appendix §D): the status page, and the answer. */
 export class AdminPageService {
@@ -28,16 +39,18 @@ export class AdminPageService {
    */
   async requirePage(): Promise<IAdminPage> {
     const [page] = await this.reader.readAll<
-      IPageSettingsRow & Pick<IAdminPage, 'id' | 'revision'>
+      IPageSettingsRow & Pick<IAdminPage, 'id' | 'revision'> & IBehindRow
     >({
-      sql: 'SELECT id, name, timeZone, revision, settingsJson FROM page LIMIT 1',
+      sql: `SELECT id, name, timeZone, revision, settingsJson, behindSince FROM page
+  LEFT JOIN publication ON publication.pageId = page.id LIMIT 1`,
       values: [],
     });
     if (page === undefined) {
       throw new RequestRefusedException(404, new Map(), notSetUpWords);
     }
-    const { id, revision, timeZone } = page;
-    return { id, revision, timeZone, brand: readPageFields(page) };
+    const { behindSince, id, revision, timeZone } = page;
+    const isBehind = behindSince !== null;
+    return { id, revision, timeZone, isBehind, brand: readPageFields(page) };
   }
 
   /**
@@ -55,7 +68,9 @@ export class AdminPageService {
     status = 200,
   ): Response {
     const { publicUrl } = this;
-    const markup = this.shell.renderScreen({ ...screen, brand: page.brand, publicUrl });
+    const warning = page.isBehind ? renderMessage(behindMessage) : '';
+    const message = safeHtml`${warning}${screen.message ?? ''}`;
+    const markup = this.shell.renderScreen({ ...screen, message, brand: page.brand, publicUrl });
     return new Response(markup.toString(), {
       status,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },

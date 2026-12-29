@@ -33,6 +33,7 @@ describe('createStatusMethods (F50, task 1720)', () => {
           storeAddress: './page',
           directory: tmpdir(),
           isOtherStore: false,
+          ownStore: null,
           isDryRun: false,
           isPlain: false,
         },

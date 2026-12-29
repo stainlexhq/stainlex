@@ -34,6 +34,8 @@ export enum ChangeRefusal {
   timeInFuture = 'timeInFuture',
   /** The time is before the incident started, or another update would change its place. */
   timeOutOfOrder = 'timeOutOfOrder',
+  /** The clock of this machine is so far behind that a change made on it could not count. */
+  clockBehind = 'clockBehind',
   /** A downtime does not end after it starts. */
   windowBackwards = 'windowBackwards',
   /** A downtime has begun, so its start, its components and what happens at the start are settled. */

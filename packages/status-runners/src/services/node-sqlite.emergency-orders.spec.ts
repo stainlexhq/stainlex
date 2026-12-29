@@ -32,4 +32,17 @@ describe('writing without the admin while somebody else publishes (F50, task 173
     },
     searchTimeoutMs,
   );
+
+  it(
+    'never sends the open pages back when a laptop only publishes while the admin does',
+    async () => {
+      const { orders } = await tryEveryEmergencyOrder({
+        published: await truths.openTruth('It began', 1),
+        admin: await truths.openTruth('It is worse', 2),
+        isOnlyPublishing: true,
+      });
+      expect(orders).toBeGreaterThan(3_000);
+    },
+    searchTimeoutMs,
+  );
 });

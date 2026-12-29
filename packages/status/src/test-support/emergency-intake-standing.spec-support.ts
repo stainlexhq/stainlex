@@ -22,7 +22,11 @@ import { readEverything } from './status-store-fixture.spec-support.js';
 async function openBehind(openDatabase: OpenDatabase): Promise<IntakeWorld> {
   const world = await IntakeWorld.open(await openDatabase());
   await world.write(openRequest);
-  const manifest = { ...(await readManifest(world.target)), adminRevision: 40 };
+  const manifest = {
+    ...(await readManifest(world.target)),
+    adminRevision: 40,
+    adminChangeId: 'later0000001',
+  };
   const headers = resolvePublishHeaders('publish.json');
   await world.target.write('publish.json', toBody(JSON.stringify(manifest)), headers);
   return world;
@@ -53,6 +57,25 @@ export function defineMoveTest(openDatabase: OpenDatabase): void {
     const { events } = await world.readModel(target);
     expect(events.map(({ id }) => id)).toContain('movedalready');
     expect(events).toContainEqual(await readEvent(world, onPage.incidentId));
+  });
+
+  it('takes along what is only on record in the old store, or says where to look', async () => {
+    const world = await IntakeWorld.open(await openDatabase());
+    const onPage = await world.write(openRequest);
+    const recorded = copyFile({ ...onPage, incidentId: 'recordedinc1' }, 'recorded0001', minuteMs);
+    await world.putFile(recorded, recorded.id);
+    const target = new InMemoryPublishTarget(world.page.clock);
+    await world.moveTo(target, false);
+    const { events } = await world.readModel(target);
+    expect(events).toContainEqual(expect.objectContaining({ id: 'recordedinc1' }));
+
+    world.target.list = (): Promise<never> =>
+      Promise.reject(new Error('The key is of another store.'));
+    const other = new InMemoryPublishTarget(world.page.clock);
+    const { diagnostics } = await world.moveTo(other, false);
+    expect(diagnostics.map(({ code }) => code)).toEqual(['Status/OldPagesMissing']);
+    expect(diagnostics[0]?.message).toContain('s3://larkmoor-page could not be opened');
+    expect(diagnostics[0]?.message).toContain('look into its folder emergency/');
   });
 }
 

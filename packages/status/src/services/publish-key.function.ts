@@ -1,6 +1,9 @@
 /** The id of an incident or a component. */
 const id = '[a-z0-9]{12}';
 
+/** The changes made without the admin. */
+const emergencyKeyPattern = new RegExp(`^emergency/(${id})\\.json$`);
+
 /** The files of one incident or component: they are deleted with it, at once. */
 const recordKeyPattern = new RegExp(
   `^(?:incidents/(${id})|api/v2/(?:incidents|components)/(${id})\\.json)$`,
@@ -49,6 +52,14 @@ export function isHashedKey(key: string): boolean {
  */
 export function toEmergencyKey(id: string): string {
   return `emergency/${id}.json`;
+}
+
+/**
+ * @param key - the key of any file in the store.
+ * @returns the id of the change made without the admin whose file it is; `null` for a file with any other name.
+ */
+export function readEmergencyId(key: string): string | null {
+  return emergencyKeyPattern.exec(key)?.[1] ?? null;
 }
 
 /**

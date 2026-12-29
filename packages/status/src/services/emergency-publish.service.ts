@@ -2,7 +2,9 @@ import { DomainException } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { publishTimes } from '../constants/publish-times.constant.js';
+import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { PublishResult } from '../enums/publish-result.enum.js';
+import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
@@ -19,6 +21,7 @@ import type { IEmergencyRun, IEmergencyStart } from '../interfaces/i-emergency-s
 import type { IPublishPlan } from '../interfaces/i-publish-plan.js';
 import type { IPublishRoundOutcome } from '../interfaces/i-publish-round-outcome.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
+import { isFarAhead } from './emergency-fields.function.js';
 import { toNpxLine } from './npx-line.function.js';
 import { selectOldFiles } from './old-file.service.js';
 import { stagesInOrder } from './publish-write.service.js';
@@ -129,6 +132,7 @@ export class EmergencyPublishService {
     const run = createRun();
     const start = await this.readSettledStart(run);
     const nowMs = this.clock.now().getTime();
+    assertClockRight(start, nowMs);
     const file = this.services.files.createFile(request, start, nowMs);
     const merge = this.services.merges.merge({
       ...{ model: start.model, nowMs, files: [...start.files, file] },
@@ -203,8 +207,9 @@ export class EmergencyPublishService {
   private async commit(start: IEmergencyStart, model: ISiteModel): Promise<boolean> {
     const plan = await this.drawPlan(start, model);
     const { generator } = this.settings;
-    const { adminRevision } = start.state.manifest;
-    const edition = { writer: 'cli', generator, adminRevision, model } as const;
+    const { adminChangeId, adminRevision } = start.state.manifest;
+    const admin = { adminChangeId, adminRevision };
+    const edition = { writer: 'cli', generator, ...admin, model } as const;
     return (await this.services.editions.writeEdition(start, plan, edition)) !== null;
   }
 
@@ -227,6 +232,14 @@ export class EmergencyPublishService {
       const line = toNpxLine(generator, commandArguments);
       throw new ModelTooNewException(foundVersion, knownVersion, generator, line);
     }
+  }
+}
+
+/** Refuses a machine whose clock is more than a day behind that of the store: nobody would know when the change was made. */
+function assertClockRight({ listing }: IEmergencyStart, nowMs: number): void {
+  const storedMs = [...listing.files.values()].map(({ modifiedAt }) => modifiedAt.getTime());
+  if (storedMs.some((atMs) => isFarAhead(atMs, nowMs))) {
+    throw new ChangeRefusedException(ChangeRefusal.clockBehind);
   }
 }
 

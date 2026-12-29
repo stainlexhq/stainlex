@@ -19,12 +19,13 @@ import { IncidentRecordService } from './services/incident-record.service.js';
  */
 export function createEmergencyIntake(
   { isEmergencyFile, settings, store, target }: IPublishPassParts,
-  { clock, random }: IStatusModuleParts,
+  parts: IStatusModuleParts,
 ): IPublishPassServices['intakes'] {
   if (isEmergencyFile === null) {
     return { takeIn: () => Promise.resolve(), drainReports: () => [] };
   }
-  const files = new EmergencyFileService(target, isEmergencyFile, random, settings.generator);
+  const { clock, random } = parts;
+  const files = new EmergencyFileService(target, isEmergencyFile, parts, settings.generator);
   const history = new ComponentHistoryService(random);
   const statuses = new ComponentStatusService(random);
   const changes = new EmergencyChangeService(store, {

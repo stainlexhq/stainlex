@@ -321,10 +321,10 @@ yet.** `site.json` lists the ids of the emergency files it contains.
 3. It draws and commits as in §5.1. If someone else committed first, it starts again at 2. So two people with two
    laptops never undo each other.
 
-**What a file says** (appendix §F). Which files its writer had seen; the public id of its incident, chosen by the CLI,
+**What a file says** (appendix §F). Which page it is for; the public id of its incident, chosen by the CLI,
 so the address is final from the first minute; one of nine actions; and only the fields allowed for that action. The
-API's body is not stored, since a note or metadata in it would be public. **Order:** a file comes after those it names,
-then by time, then by id. A late one is put in its place by time and the state is worked out again from the whole
+API's body is not stored, since a note or metadata in it would be public. **Order:** by time, then by id;
+a file's time is always later than all its writer had read. A late one is put in its place by time and the state is worked out again from the whole
 timeline.
 
 **When the admin returns, nothing automatic happens until it has caught up.** At a start, and whenever the last good

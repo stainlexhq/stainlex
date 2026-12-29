@@ -58,7 +58,12 @@ export function createEmergencyPublisher(
   const plans = new PublishPlanService(documentSource, generator);
   const deletes = new PublishDeleteService(target, clock, new StoreSweepService(clock));
   const numbers = new PublishNumberService(target, clock);
-  const files = new EmergencyFileService(target, validators.emergencyFile, random, generator);
+  const files = new EmergencyFileService(
+    target,
+    validators.emergencyFile,
+    { clock, random },
+    generator,
+  );
   const reads = { manifests, writes, files };
   const services = {
     ...{ files, plans, writes },

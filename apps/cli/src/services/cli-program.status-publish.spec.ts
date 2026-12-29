@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { copyFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -326,6 +326,12 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
     // The admin stores the images itself.
     await writeFile(join(folder, 'page', logoKey), logo);
     await copyFile(join(folder, 'backup.sqlite'), join(folder, 'status.sqlite'));
+    // `status restore` put the backup there, and an owner has looked.
+    await writeDatabase({
+      sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson)
+  VALUES ('restore', 'acme', 1, ?1, 'host', 'restore', 'page', 'acme', '{"revision":null}')`,
+      values: [clock.now().getTime()],
+    });
     return logoKey;
   }
 
@@ -396,6 +402,41 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
     await run('publish');
 
     expect(await readPublished('new', `incidents/${pastId}`)).toBeNull();
+  });
+
+  it('refuses an old copy of the database, and a restored one no owner has looked at', async () => {
+    await copyFile(join(folder, 'status.sqlite'), join(folder, 'backup.sqlite'));
+    await addPastIncident();
+    await run('publish');
+    await copyFile(join(folder, 'backup.sqlite'), join(folder, 'status.sqlite'));
+    const [exitCode, { stderr }] = await run('publish', '--to', './new');
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stderr).toContain('changes that are not in this database');
+
+    await writeDatabase({
+      sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES ('acme', 'p', 0, 1)
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = 1`,
+      values: [],
+    });
+    const [restoredExitCode, restored] = await run('publish', '--to', './new');
+    expect(restoredExitCode).toBe(ExitCode.failed);
+    expect(restored.stderr).toContain('no owner has looked at it yet');
+    expect((await readFolder('new')).size).toBe(0);
+  });
+
+  it('takes along a change that is only on record in the old store', async () => {
+    await run('publish');
+    const id = 'recorded0001';
+    const document = {
+      ...{ schemaVersion: 1, id, at: clock.now().toISOString(), generator: '1', pageId: 'acme' },
+      ...{ incidentId: 'recordedinc1', action: 'openIncident' },
+      fields: { name: 'Told by a laptop', state: 'investigating', message: 'It is down.' },
+    };
+    await mkdir(join(folder, 'page', 'emergency'), { recursive: true });
+    await writeFile(join(folder, 'page', 'emergency', `${id}.json`), JSON.stringify(document));
+    const [, report] = await publishAsJson('--to', './new');
+    expect(report.missingKeys).toEqual([]);
+    expect(String(await readPublished('new', 'index.html'))).toContain('Told by a laptop');
   });
 
   it('gives the number of old pages it could not copy', async () => {

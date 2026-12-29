@@ -2,6 +2,7 @@ import { describe } from 'vitest';
 
 import { defineConflictTests } from './emergency-intake-conflicts.spec-support.js';
 import { defineFitTests, defineTimeTests } from './emergency-intake-fits.spec-support.js';
+import { defineLimitTests } from './emergency-intake-limits.spec-support.js';
 import type { OpenDatabase } from './emergency-intake-requests.spec-support.js';
 import { defineMoveTest, defineStandingTests } from './emergency-intake-standing.spec-support.js';
 import { defineStopTests } from './emergency-intake-stops.spec-support.js';
@@ -18,6 +19,7 @@ export function describeEmergencyIntakeContract(name: string, openDatabase: Open
     defineFitTests(openDatabase);
     defineTimeTests(openDatabase);
     defineConflictTests(openDatabase);
+    defineLimitTests(openDatabase);
     defineMoveTest(openDatabase);
     defineStandingTests(openDatabase);
   });

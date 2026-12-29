@@ -1,18 +1,9 @@
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
-import { restoreActions } from '../constants/restore-actions.constant.js';
-import { DatabaseBehindException } from '../exceptions/database-behind.exception.js';
-import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishNote } from '../interfaces/i-publish-note.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { OutsideWriteService } from './outside-write.service.js';
 import { createStatusId } from './status-id.function.js';
-
-/** How far the database is, and whether it was restored. */
-interface IPageStandingRow {
-  revision: number;
-  isRestored: 0 | 1;
-}
 
 /**
  * Notes in the database that a publishing pass began and ended (F50, design part 1 §5.1, appendix §A, table
@@ -42,35 +33,13 @@ export class PublicationNoteService {
    */
   async readNote(pageId: string): Promise<IPublishNote> {
     const [note] = await this.reader.readAll<IPublishNote>({
-      sql: 'SELECT serial, publishedRevision, passStartedAt FROM publication WHERE pageId = ?1',
+      sql: `SELECT serial, publishedRevision, publishedChangeId, passStartedAt FROM publication
+  WHERE pageId = ?1`,
       values: [pageId],
     });
-    return note ?? { serial: 0, publishedRevision: 0, passStartedAt: null };
-  }
-
-  /**
-   * Refuses to publish a database that is older than the page (F50, design part 3 §16.2), unless `status restore` put it there.
-   *
-   * @remarks
-   * A restored database keeps the lower revision until it has published, also when an owner has looked before that and taken
-   * the mark away. So a restore counts that is in the change log and later than all this database has published.
-   *
-   * @param pageId - the page.
-   * @param manifest - what is published; `null` when nothing is.
-   * @throws {DatabaseBehindException} when an admin has published a later revision than the database has.
-   */
-  async assertNotBehind(pageId: string, manifest: IPublishManifest | null): Promise<void> {
-    if (manifest === null) return;
-    const [row] = await this.reader.readAll<IPageStandingRow>({
-      sql: `SELECT revision, restoredAt IS NOT NULL OR EXISTS (SELECT 1 FROM change
-    WHERE change.pageId = page.id AND action = ?2 AND at > COALESCE(publishedAt, 0)) AS isRestored
-  FROM page LEFT JOIN publication ON publication.pageId = page.id WHERE page.id = ?1`,
-      values: [pageId, restoreActions.restore],
-    });
-    const { adminRevision } = manifest;
-    if (row?.isRestored === 0 && row.revision < adminRevision) {
-      throw new DatabaseBehindException(row.revision, adminRevision);
-    }
+    return (
+      note ?? { serial: 0, publishedRevision: 0, publishedChangeId: null, passStartedAt: null }
+    );
   }
 
   /**
@@ -78,13 +47,15 @@ export class PublicationNoteService {
    *
    * @param pageId - the page.
    * @param readAtMs - when reading it began: what was written later is not in the database.
+   * @param strayFileCount - how many files there are not from stainlex, for Home to say so.
    */
-  async noteTakenIn(pageId: string, readAtMs: number): Promise<void> {
+  async noteTakenIn(pageId: string, readAtMs: number, strayFileCount: number): Promise<void> {
     await this.outsideWrites.write([
       {
-        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, takenInAt) VALUES (?1, ?2, 0, ?3)
-  ON CONFLICT (pageId) DO UPDATE SET takenInAt = excluded.takenInAt`,
-        values: [pageId, createStatusId(this.random), readAtMs],
+        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, takenInAt, strayFileCount)
+  VALUES (?1, ?2, 0, ?3, ?4)
+  ON CONFLICT (pageId) DO UPDATE SET takenInAt = excluded.takenInAt, strayFileCount = excluded.strayFileCount`,
+        values: [pageId, createStatusId(this.random), readAtMs, strayFileCount],
       },
     ]);
   }
@@ -111,12 +82,14 @@ export class PublicationNoteService {
    *
    * @param pageId - the page.
    * @param revision - the page's revision that is now public.
+   * @param changeId - the change that `publish.json` names, which must stay in the log.
    */
-  async noteEnd(pageId: string, revision: number): Promise<void> {
+  async noteEnd(pageId: string, revision: number, changeId: string | null): Promise<void> {
     await this.outsideWrites.write([
       {
-        sql: 'UPDATE publication SET publishedRevision = ?2, publishedAt = ?3, passStartedAt = NULL WHERE pageId = ?1',
-        values: [pageId, revision, this.clock.now().getTime()],
+        sql: `UPDATE publication SET publishedRevision = ?2, publishedAt = ?3, publishedChangeId = ?4, passStartedAt = NULL
+  WHERE pageId = ?1`,
+        values: [pageId, revision, this.clock.now().getTime(), changeId],
       },
     ]);
   }

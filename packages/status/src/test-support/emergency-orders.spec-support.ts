@@ -99,6 +99,7 @@ class SteppedLaptop extends SteppedWriter {
     const hasPasses = files.some(isPass);
     this.neededOfListing = files
       .filter((file) => !isPass(file) && !file.key.startsWith('site/'))
+      .filter(({ key }) => key !== 'live.json')
       .filter(({ key }) => key !== 'index.html' || !hasPasses)
       .map(({ entityTag, key }) => `${key} ${entityTag}`)
       .join();
@@ -106,7 +107,7 @@ class SteppedLaptop extends SteppedWriter {
 
   /**
    * A command line works out the page from the model `publish.json` names and the files in `emergency/`. Of the rest of the
-   * store it needs the tags of the pages it may leave as they are and that of `live.json`. The front page it writes in any
+   * store it needs the tags of the pages it may leave as they are; `live.json` it reads by itself. The front page it writes in any
    * case, since that has the number in it; its tag counts only when no pass is open that explains another one.
    */
   protected override describeClaimed(seenManifest: string): string {
@@ -145,6 +146,8 @@ export interface IEmergencyScene {
    * the page has the incidents' own pages, which only an admin deletes. Two laptops write them as they do the front page.
    */
   admin: IPageTruth | null;
+  /** Whether the first laptop has no change of its own, and only publishes what is there. */
+  isOnlyPublishing?: boolean;
 }
 
 /** A laptop, and another laptop or the admin, on a copy of the beginning. */
@@ -171,7 +174,10 @@ class EmergencyOrderWorld implements IOrderWorld {
     this.belief =
       scene.admin === null ? null : { truth: scene.admin, note: beginning.note, taken: new Map() };
     this.writers = [
-      new SteppedLaptop(store, this.clock, 11, this.belief !== null),
+      new SteppedLaptop(
+        ...([store, this.clock] as const),
+        ...([scene.isOnlyPublishing === true ? null : 11, this.belief !== null] as const),
+      ),
       this.belief === null
         ? new SteppedLaptop(store, this.clock, 22, false)
         : new SteppedPublisher(store, this.belief, this.clock),

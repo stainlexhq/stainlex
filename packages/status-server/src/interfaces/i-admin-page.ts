@@ -10,4 +10,6 @@ export interface IAdminPage {
   timeZone: string;
   /** Its revision when the screen was drawn. Each form sends it back, as what the person was looking at. */
   revision: number;
+  /** Whether the public page holds changes that are not in this database, so that nothing is published. */
+  isBehind: boolean;
 }

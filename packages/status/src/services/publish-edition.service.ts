@@ -90,14 +90,10 @@ export class PublishEditionService {
   async announceEdition(
     serial: number,
     writer: ILiveDocument['writer'],
-    { endedSerials, listing }: Pick<IPublishStart, 'endedSerials' | 'listing'>,
+    { endedSerials }: Pick<IPublishStart, 'endedSerials'>,
     ownSerials: ReadonlySet<number>,
   ): Promise<void> {
-    await this.services.manifests.confirm(
-      serial,
-      writer,
-      listing.files.get('live.json')?.entityTag ?? null,
-    );
+    await this.services.manifests.confirm(serial, writer);
     // A higher number, which a reader may have seen, must stay known until the published one has passed it.
     const passed = [...endedSerials, ...ownSerials].filter((ended) => ended <= serial);
     await this.services.numbers.release(new Set(passed));

@@ -8,6 +8,11 @@ import type { LocalTimeService } from './local-time.service.js';
 import type { SiteFiguresService } from './site-figures.service.js';
 import type { SiteRowsService } from './site-rows.service.js';
 
+/** The id of a change. */
+interface IChangeIdRow {
+  id: string;
+}
+
 /** How many days the page's uptime covers, today included. */
 export const uptimeDayCount = 90;
 
@@ -43,7 +48,9 @@ export class SiteContentService {
       throw new Error('The page got another time zone while it was read.');
     }
     const figures = this.figures.workOutFigures(rows, localDays);
-    return { rows, days: window, figures, lastWrittenAtMs: await this.readLastWrittenAt(pageId) };
+    const lastWrittenAtMs = await this.readLastWrittenAt(pageId);
+    const lastChangeId = await this.readChangeId(pageId, rows.page.revision);
+    return { rows, days: window, figures, lastWrittenAtMs, lastChangeId };
   }
 
   /** Reads the zone the days are cut in, before the rows, which are read for those days. */
@@ -54,6 +61,16 @@ export class SiteContentService {
     });
     if (page === undefined) throw new Error(`There is no page ${pageId} to publish.`);
     return page.timeZone;
+  }
+
+  /** Reads which change made a revision. */
+  private async readChangeId(pageId: string, revision: number): Promise<string | null> {
+    const [change] = await this.reader.readAll<IChangeIdRow>({
+      sql: `SELECT id FROM change WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') = ?2
+  ORDER BY at DESC LIMIT 1`,
+      values: [pageId, revision],
+    });
+    return change?.id ?? null;
   }
 
   /**

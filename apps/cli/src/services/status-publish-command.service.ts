@@ -81,6 +81,7 @@ export class StatusPublishCommandService {
       storeAddress,
       directory: to === undefined ? directory : startDirectory,
       isOtherStore: to !== undefined,
+      ownStore: to === undefined ? null : toOwnStore(config.publishTo, directory),
       isDryRun: dryRun,
       isPlain: plain,
     };
@@ -139,4 +140,12 @@ function describeOutcome(
         `Now let ${publicUrl} show that store, set publishTo in status.yml to it, and start the server again.`,
       ]
     : [news, ...plainNews];
+}
+
+/** @returns the store the status file names, which the page leaves; `null` when it names none. */
+function toOwnStore(
+  address: string | undefined,
+  directory: string,
+): IStatusPublishRequest['ownStore'] {
+  return address === undefined ? null : { address, directory };
 }
