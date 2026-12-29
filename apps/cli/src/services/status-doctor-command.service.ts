@@ -2,9 +2,12 @@ import { resolve } from 'node:path';
 
 import { cliResultSchemaVersion, type IDoctorReport, type IDoctorResult } from '@stainlex/core';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
 
-import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
+import {
+  statusDefaultAdminPort,
+  statusDefaultStatePath,
+} from '../constants/status-command-defaults.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -13,6 +16,7 @@ import type { IStatusDoctorJsonReport } from '../interfaces/i-status-doctor-json
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { loadStatusFile } from './load-status-file.function.js';
+import { parsePort } from './parse-port.function.js';
 
 /** The severities that the last line counts, the worst first, with the word for one. */
 const countedSeverities = [
@@ -51,8 +55,13 @@ export class StatusDoctorCommandService {
       .description(
         'Check everything your status page needs: the settings, the database, the admin, the stores, the public address, the monitor and the providers. Of each it says what is wrong and what to do next. Run it on the server, also when the admin is down.',
       )
+      .addOption(
+        new Option('--admin-port <n>', 'the port that status serve listens on')
+          .default(statusDefaultAdminPort)
+          .argParser(parsePort),
+      )
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
-      .action(async ({ state }: IStatusDoctorCommandOptions, command: Command) => {
+      .action(async ({ adminPort, state }: IStatusDoctorCommandOptions, command: Command) => {
         const { config: configPath, format } = command.optsWithGlobals<ICliOptions>();
         const { config, diagnostics, directory, offParts } = await loadStatusFile(
           configPath,
@@ -60,6 +69,7 @@ export class StatusDoctorCommandService {
         );
         const report = await commandRun.stainlexCore.status.doctor({
           ...{ config, offParts, configDiagnostics: diagnostics, configDirectory: directory },
+          adminPort,
           databasePath: resolve(commandRun.startDirectory, state),
         });
         commandRun.exitCode = this.exitCodeService.resolveStatusDoctorExitCode(report);

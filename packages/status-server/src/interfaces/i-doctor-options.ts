@@ -12,6 +12,8 @@ export interface IDoctorSources {
   config: IStatusConfig;
   /** The parts that a fault in `status.yml` switches off. */
   offParts: readonly StatusConfigPart[];
+  /** Where the server itself listens on this host, without a `/` at the end, such as `http://127.0.0.1:8080`. */
+  serverUrl: string;
   /** Every fault of `status.yml`. */
   configDiagnostics: readonly IDiagnostic[];
   /** The stores, each with its own key. */
