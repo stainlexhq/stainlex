@@ -55,6 +55,17 @@ async function listMethods(): Promise<string[]> {
   return rows.map(({ memberId, issuer }) => `${String(memberId)} ${String(issuer)}`).sort();
 }
 
+/** @returns the change log: who, and what. */
+async function listActions(): Promise<string[]> {
+  const rows = await world.readTable('change');
+  return rows
+    .map(({ actorId, targetId, action }) => {
+      expect(actorId).toBe(targetId);
+      return `${String(actorId)} ${String(action)}`;
+    })
+    .sort();
+}
+
 describe('MemberMatchService (F50, task 1756)', () => {
   it('makes no second person for a known email from a second provider', async () => {
     await match();
@@ -155,6 +166,59 @@ describe('MemberMatchService (F50, task 1756)', () => {
     expect(second).toBe(first);
     expect(await world.readTable('member')).toHaveLength(1);
   });
+
+  it('makes one person of a sign-in without an address that came between', async () => {
+    const identity = describeIdentity({ email: null });
+    let otherId = '';
+    const store = world.openInterruptedStore(async () => {
+      otherId = await otherServer.match(identity, NewMemberRole.reader);
+    });
+
+    expect(await createMatches(store).match(identity, NewMemberRole.reader)).toBe(otherId);
+    expect(await world.readTable('member')).toHaveLength(1);
+    expect(await listActions()).toEqual([`${otherId} join`]);
+  });
+
+  it('refuses the second provider when the same new address came by another in between', async () => {
+    const store = world.openInterruptedStore(() =>
+      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.reader),
+    );
+
+    await expect(
+      createMatches(store).match(describeIdentity(), NewMemberRole.reader),
+    ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod', knownIssuers: [oktaIssuer] });
+    expect(await world.readTable('member')).toHaveLength(1);
+  });
+
+  it('links nobody who got a method, or was disabled, in between', async () => {
+    await world.addMember({ id: 'anna', email: 'anna@example.com' });
+    const withMethod = world.openInterruptedStore(() =>
+      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.reader),
+    );
+    await expect(
+      createMatches(withMethod).match(describeIdentity(), NewMemberRole.reader),
+    ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod' });
+
+    await world.addMember({ id: 'ben', email: 'ben@example.com' });
+    const disabled = world.openInterruptedStore(() => world.disableMember('ben'));
+    await expect(
+      createMatches(disabled).match(
+        describeIdentity({ subject: 'ben-1', email: 'ben@example.com' }),
+        NewMemberRole.reader,
+      ),
+    ).rejects.toMatchObject({ refusal: 'memberDisabled' });
+    expect(await listMethods()).toEqual([`anna ${oktaIssuer}`]);
+  });
+
+  it('writes new people and first methods into the change log, and no address', async () => {
+    await world.addMember({ id: 'ben', email: 'ben@example.com' });
+    const annaId = await match();
+    await match();
+    await match({ subject: 'ben-1', email: 'ben@example.com' });
+
+    expect(await listActions()).toEqual([`${annaId} join`, 'ben addSignInMethod'].sort());
+    expect(JSON.stringify(await world.readTable('change'))).not.toContain('@');
+  });
 });
 
 describe('MemberMatchService, one more way to sign in (F50, task 1756)', () => {
@@ -177,6 +241,12 @@ describe('MemberMatchService, one more way to sign in (F50, task 1756)', () => {
       refusal: 'usedByAnotherMember',
     });
     expect(await match()).toBe(annaId);
+
+    // Whether the other person is switched off is not for the one who asks to read.
+    await world.addMember({ id: 'gone', isDisabled: true, identity: [googleIssuer, 'gone-1'] });
+    await expect(
+      matches.addMethod(describeIdentity({ subject: 'gone-1' }), annaId),
+    ).rejects.toMatchObject({ refusal: 'usedByAnotherMember' });
   });
 
   it('adds nothing for a disabled person', async () => {

@@ -1,4 +1,4 @@
-import { publicIncidentStates } from '../constants/incident-moves.constant.js';
+import { publicEventStates } from '../constants/public-event-states.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
@@ -42,7 +42,7 @@ export function toUpdateComponents(
 }
 
 /**
- * Works out the update that a maker adds to an incident (F50, SP-31; design part 1 §5.4).
+ * Works out the update that a maker adds to an incident or a downtime (F50, SP-31, SP-53; design part 1 §5.4).
  *
  * @param incident - the incident as it is.
  * @param fields - what the maker says.
@@ -57,10 +57,13 @@ export function describeNextUpdate(
   fields: IIncidentUpdateFields & Required<Pick<IIncidentUpdateFields, 'updateId'>>,
   atMs: number,
 ): INextUpdate {
-  const isPublic = publicIncidentStates.includes(fields.state ?? incident.state);
+  const isPublic = publicEventStates.includes(fields.state ?? incident.state);
   const earlier = incident.updates.filter((update) => update.isPublic === isPublic);
   const displayAt = fields.displayAt ?? resolveUsualTime(incident, earlier, atMs);
-  const from = findStateBefore(incident, earlier, displayAt);
+  const isPublished = publicEventStates.includes(incident.state);
+  // What is public never goes back to the team alone, so there is no earlier update to look at.
+  const from =
+    isPublished && !isPublic ? incident.state : findStateBefore(incident, earlier, displayAt);
   const state = fields.state ?? from;
   const said = describeWhatIsSaid(incident, earlier.length === 0, { ...fields, state });
   const { updateId: id } = fields;
@@ -89,7 +92,10 @@ function describeWhatIsSaid(
     assertNoClaimWhenResolved(state, components);
     return { state, body: message ?? '', components: toUpdateComponents(components, state) };
   }
-  const draftText = incident.updates.findLast(({ body }) => body !== '')?.body;
+  // Not the text of a withdrawal, which was written for the team.
+  const draftText = incident.updates.findLast(
+    (update) => update.state === IncidentState.draft && update.body !== '',
+  )?.body;
   return {
     state,
     body: message ?? draftText ?? '',

@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
+import { buildFeed } from './run-history.spec-support.js';
 import { S3RunHistoryStore } from './s3.run-history-store.js';
 
 const record = (startedAt: string, runId: string): IRunHistoryRecord => ({
@@ -157,6 +158,23 @@ describe.each([
     expect(reads[0]?.isAccessFailure).toBe(true);
     expect(reads[0]?.problem).toContain('AccessDenied');
     expect(await rig.store.readFailureDetails('eu-west', 'cards', 5)).toEqual([]);
+  });
+
+  it('tells a status feed it cannot reach from one it cannot read (F50 task 1707)', async () => {
+    const rig = build();
+    await rig.put('monitor/history/feed/eu-west.json', '{"schemaVersion":2}');
+    expect(await rig.store.readFeed('eu-west')).toMatchObject({
+      feed: null,
+      isAccessFailure: false,
+    });
+    rig.breakStore();
+    const read = await rig.store.readFeed('eu-west');
+    expect(read).toMatchObject({ feed: null, isAccessFailure: true });
+    expect(read.problem).toContain('AccessDenied');
+    expect(await rig.store.writeFeed(buildFeed('r1'))).toMatchObject({
+      isWritten: false,
+      isConflict: false,
+    });
   });
 
   it('leaves out a failure detail that cannot be read', async () => {

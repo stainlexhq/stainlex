@@ -1,8 +1,11 @@
 import { describe } from 'vitest';
 
+import { defineIncidentGuardTests } from './status-incidents-guards.spec-support.js';
 import { defineIncidentMoveTests } from './status-incidents-moves.spec-support.js';
 import { defineIncidentPastTests } from './status-incidents-past.spec-support.js';
 import { defineIncidentRecordTests } from './status-incidents-records.spec-support.js';
+import { defineIncidentUptimeTests } from './status-incidents-uptime.spec-support.js';
+import { defineQueryPlanTests } from './status-query-plans.spec-support.js';
 import type { IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
 
 /**
@@ -20,5 +23,8 @@ export function describeStatusIncidentsContract(
     defineIncidentMoveTests(databases);
     defineIncidentRecordTests(databases);
     defineIncidentPastTests(databases);
+    defineIncidentUptimeTests(databases);
+    defineIncidentGuardTests(databases);
+    defineQueryPlanTests(databases);
   });
 }

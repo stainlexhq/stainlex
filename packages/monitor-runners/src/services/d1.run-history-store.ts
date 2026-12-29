@@ -12,6 +12,7 @@ import {
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
@@ -21,6 +22,10 @@ import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
 import { splitSummaryText } from './d1-summary-chunk.function.js';
+
+/** Why a history in D1 has no status feed, and what to do about it (F50, part 3 §20). */
+const noStatusFeedProblem =
+  'history in D1 has no status feed, so a status page cannot follow this monitor; keep the history in an R2 store for one';
 
 /** The error's message: D1's errors name the constraint or the cause, never a bound value. */
 function describeError(error: unknown): string {
@@ -42,6 +47,9 @@ function describeError(error: unknown): string {
  *
  * A quorum claim (design 2 §7.5, appendix §C.2) is one create-only row of `_stainlex_monitor_claim`, keyed by
  * `(checkName, seq)`: `INSERT OR IGNORE`'s zero changes mean another location claimed that `seq` first.
+ *
+ * It keeps no status feed (F50, part 3 §20): a status page reads the feed from an object store, with a key that may only
+ * read.
  */
 export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** @param database - the Worker's D1 binding. */
@@ -174,6 +182,21 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
     }
     await this.deleteOlderChunks(summary.location, read + 1);
     return { isWritten: true, problem: null, isConflict: false, revision: String(read + 1) };
+  }
+
+  /** Answers `isUnsupported` with no query: D1 keeps no status feed. */
+  readFeed(_location: string): Promise<IStatusFeedRead> {
+    return Promise.resolve({
+      feed: null,
+      problem: noStatusFeedProblem,
+      isAccessFailure: false,
+      isUnsupported: true,
+    });
+  }
+
+  /** Writes nothing: D1 keeps no status feed. */
+  writeFeed(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve({ isWritten: false, problem: noStatusFeedProblem, isConflict: false });
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */

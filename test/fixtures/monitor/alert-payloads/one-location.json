@@ -234,7 +234,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:00:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "late",
@@ -457,6 +465,14 @@
           "scheduleIntervalMs": 300000,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -468,6 +484,14 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -684,7 +708,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:10:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "flapping",
@@ -692,7 +724,15 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "late",
@@ -703,6 +743,14 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -837,7 +885,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 2,
           "failingSince": "2026-12-29T10:10:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "flapping",
@@ -845,7 +901,15 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "late",
@@ -856,6 +920,14 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": null,
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1132,7 +1204,15 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": "2026-12-29T10:41:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "flapping",
@@ -1143,6 +1223,20 @@
           "scheduleIntervalMs": 300000,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:41:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1154,6 +1248,14 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": null,
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1327,7 +1429,15 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": "2026-12-29T10:41:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "flapping",
@@ -1338,6 +1448,20 @@
           "scheduleIntervalMs": 300000,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:41:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1349,6 +1473,14 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": "2026-12-29T10:46:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1625,7 +1757,15 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": "2026-12-29T10:41:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "flapping",
@@ -1633,7 +1773,21 @@
           "lastStatus": "passed",
           "consecutiveFailures": 0,
           "failingSince": null,
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:41:00.000Z",
+              "endedAt": "2026-12-29T11:17:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "late",
@@ -1644,6 +1798,20 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": "2026-12-29T10:46:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T11:17:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1849,6 +2017,20 @@
           "scheduleIntervalMs": 300000,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:10:00.000Z",
+              "endedAt": "2026-12-29T10:41:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T11:22:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1860,6 +2042,26 @@
           "scheduleIntervalMs": 300000,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:10:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:41:00.000Z",
+              "endedAt": "2026-12-29T11:17:00.000Z",
+              "failedRuns": 2,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T11:22:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
           ]
         },
         {
@@ -1871,6 +2073,20 @@
           "scheduleIntervalMs": null,
           "openIncidents": [
             "oncall"
+          ],
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:05:00.000Z",
+              "endedAt": "2026-12-29T10:46:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T11:17:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
           ]
         },
         {

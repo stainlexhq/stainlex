@@ -3,6 +3,7 @@ import type { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import { MoveRefusedException } from '../exceptions/move-refused.exception.js';
 import type { IIncident } from '../interfaces/i-incident.js';
+import type { IIncidentMove } from '../interfaces/i-incident-move.js';
 
 /**
  * Refuses a move that is not in the table (F50, appendix 2 §I).
@@ -23,11 +24,18 @@ export function assertMoveAllowed(
   const passedMs = atMs - (incident?.resolvedAt ?? atMs);
   const isAllowed = incidentMoves.some(
     (move) =>
-      move.from.includes(from) &&
-      move.to.includes(to) &&
-      move.makers.includes(maker) &&
+      isListedFor(move, maker, [from, to]) &&
       (move.isOnlyWhileAutomatic !== true || incident?.isAutomatic === true) &&
       passedMs <= (move.withinMs ?? Infinity),
   );
   if (!isAllowed) throw new MoveRefusedException(from, to);
+}
+
+/** @returns whether a row of a table of moves is about this move by this maker. What else the row asks is not looked at. */
+export function isListedFor(
+  row: Pick<IIncidentMove, 'from' | 'to' | 'makers'>,
+  maker: ChangeActorKind,
+  [from, to]: readonly [IncidentState | null, IncidentState],
+): boolean {
+  return row.from.includes(from) && row.to.includes(to) && row.makers.includes(maker);
 }

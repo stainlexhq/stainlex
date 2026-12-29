@@ -16,6 +16,7 @@ import { sessionRules } from '../constants/session-rules.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { IOpenRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
@@ -299,21 +300,27 @@ export class AdminAccess {
   /**
    * Builds the admin as the module does, over the first server's database.
    *
-   * @param adminUrl - `adminUrl` of `status.yml`.
+   * @param options - what the host sets otherwise.
    * @returns its handler.
    */
-  buildAdminHandler(adminUrl = adminOrigin): Promise<RequestHandlerService> {
+  buildAdminHandler(options: Partial<IAdminHandlerOptions> = {}): Promise<RequestHandlerService> {
     return this.buildServerModule().createAdminHandler({
       store: this.server.store,
-      adminUrl,
+      adminUrl: adminOrigin,
       trustedProxies: 0,
       reportFailure: () => undefined,
+      ...options,
     });
   }
 
-  /** @returns a way to send requests to the admin that the module builds, instead of to the test's own routes. */
-  async openAdmin(): Promise<ITestServer['send']> {
-    const handler = await this.buildAdminHandler();
+  /**
+   * Opens the admin that the module builds, instead of the test's own routes.
+   *
+   * @param options - what the host sets otherwise.
+   * @returns a way to send requests to it.
+   */
+  async openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<ITestServer['send']> {
+    const handler = await this.buildAdminHandler(options);
     return (request) => handler.handle(toRequest(request), '10.0.0.2');
   }
 

@@ -3,6 +3,8 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IStatusFeed } from '../interfaces/i-status-feed.js';
+import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 
 /**
  * Keeps the run history under one `--history` (F48 M17, appendix §A.1 and §C.1, design §4.4 to §4.6): one
@@ -70,6 +72,25 @@ export interface IRunHistoryStore {
   ): Promise<IMonitorStateWriteOutcome>;
 
   /**
+   * Reads one location's status feed (F50, appendix 2 §G).
+   *
+   * @param location - the location.
+   * @returns the feed; `null` with no problem when it is missing; `null` with the problem when it cannot be read or
+   *   parsed, `isAccessFailure` telling the two apart. A store that keeps no feed answers `isUnsupported`, with what
+   *   its user can do as the problem.
+   */
+  readFeed(location: string): Promise<IStatusFeedRead>;
+
+  /**
+   * Replaces one location's status feed, whole (F50, appendix 2 §G). A location's runs do not overlap, so it needs no
+   * precondition.
+   *
+   * @param feed - the feed to keep.
+   * @returns written, or the problem; never written by a store that keeps no feed.
+   */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome>;
+
+  /**
    * Reads a check's newest failure details at one location.
    *
    * @param location - the location.
@@ -84,7 +105,7 @@ export interface IRunHistoryStore {
    * Deletes one location's old history (design §4.6): the run records of UTC days before `before`, and each check's
    * failure details beyond the newest `failureDetailKept`. An object or file store also deletes each check's quorum
    * claims beyond the newest `alertClaimsKept` (shared by every location, so any location's prune may do it); D1 keeps
-   * its claim rows, whose primary key keeps the newest a one-row read. The summary is left alone.
+   * its claim rows, whose primary key keeps the newest a one-row read. The summary and the status feed are left alone.
    *
    * @param location - the location.
    * @param before - the oldest UTC day kept, `yyyy-mm-dd`.

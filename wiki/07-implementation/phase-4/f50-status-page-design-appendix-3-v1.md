@@ -45,8 +45,10 @@ The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy nee
 ## F. Documents
 
 ```text
+serial          the larger of the highest known + 1 and the seconds since 1970, in every document (design §5.1)
 live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
+                  changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
                   adminRevision,            the page revision an admin last published; the CLI copies it over
                   site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
                   files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
