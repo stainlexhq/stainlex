@@ -6,6 +6,7 @@
  * built-ins stay in this package.
  */
 export { AfterAnswerService } from './services/after-answer.service.js';
+export { DatabaseFileService } from './services/database-file.service.js';
 export { FolderPublishTarget } from './services/folder.publish-target.js';
 export { NodeHttpServerService } from './services/node-http-server.service.js';
 export type { IRunningHttpServer } from './interfaces/i-running-http-server.js';

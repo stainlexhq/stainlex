@@ -1,5 +1,6 @@
 import type { IS3ObjectClient } from '@stainlex/monitor-runners';
 import type {
+  IBackupStore,
   IListedFile,
   IPublishedFile,
   IPublishOptions,
@@ -48,7 +49,7 @@ function describeFailure(error: unknown): string {
  * The conditions of a write are the store's own `If-Match` and `If-None-Match`; `StoreConditionCheckService` finds a store
  * that ignores them. Keys are those a folder takes, so a page can move from one store to another.
  */
-export class S3PublishTarget implements IPublishTarget {
+export class S3PublishTarget implements IPublishTarget, IBackupStore {
   /**
    * @param client - opens the store, with the variables of its role.
    * @param location - the bucket, and the folder in it.
@@ -88,6 +89,18 @@ export class S3PublishTarget implements IPublishTarget {
     }
     return this.call(`write "${key}"`, () =>
       this.client.writeObject(this.location.bucket, name, body, options),
+    );
+  }
+
+  /** @inheritdoc */
+  async writePieces(
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const name = toObjectName(this.location, key);
+    await this.call(`write "${key}"`, () =>
+      this.client.writePieces(this.location.bucket, name, pieces, contentType),
     );
   }
 

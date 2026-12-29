@@ -9,13 +9,14 @@ import {
   type IStorePublishOutcome,
 } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IDoctorReport, IStatusServerModule } from '@stainlex/status-server';
+import type { IDoctorReport, IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IStatusCore } from './interfaces/i-status-core.js';
 import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
+import type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
 import type { StatusAdminClientService } from './services/status-admin-client.service.js';
 import type { StatusEmergencyService } from './services/status-emergency.service.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
@@ -44,19 +45,12 @@ export function createStatusMethods(
     const { createStatusPublishService } = await import('./status-publish.wiring.js');
     return createStatusPublishService(options, httpRequester, statusModule);
   };
-  const loadEmergencyService = async (): Promise<StatusEmergencyService> => {
-    const { createStatusEmergencyService } = await import('./status-emergency.wiring.js');
-    return createStatusEmergencyService(options, httpRequester, statusModule);
-  };
   return {
     status: {
       statusModule,
       commandTimeService: createCommandTimeService(options.clock),
-      openEmergencyPublisher: async (request): Promise<EmergencyPublishService> =>
-        (await loadEmergencyService()).open(request),
+      ...createEmergencyMethods(options, httpRequester, statusModule),
       ...createAdminClientMethods(httpRequester),
-      publishWithoutAdmin: async (request): Promise<IStatusEmergencyPublishOutcome> =>
-        (await loadEmergencyService()).publish(request),
       statusConfigService: createStatusConfigReader(yamlSourceService),
       openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
         const { createStatusRunnersModule } = await import('@stainlex/status-runners');
@@ -75,6 +69,7 @@ export function createStatusMethods(
         (await loadPublishService()).publish(request),
       preview: async (request): Promise<IStorePublishOutcome> =>
         (await loadPublishService()).preview(request),
+      ...createDatabaseCommands(options, httpRequester, statusModule, loadServerModule),
       doctor: async (request): Promise<IDoctorReport> => {
         const { createStatusDoctorService } = await import('./status-doctor.wiring.js');
         const serverModule = await loadServerModule();
@@ -90,6 +85,24 @@ export function createStatusMethods(
         return createStatusInitService(options, httpRequester).init(request);
       },
     },
+  };
+}
+
+/** Binds what the commands do without the admin: they load neither it nor a database. */
+function createEmergencyMethods(
+  options: ICoreOptions,
+  httpRequester: IHttpRequester,
+  statusModule: IStatusModule,
+): Pick<IStatusCore, 'openEmergencyPublisher' | 'publishWithoutAdmin'> {
+  const loadEmergencyService = async (): Promise<StatusEmergencyService> => {
+    const { createStatusEmergencyService } = await import('./status-emergency.wiring.js');
+    return createStatusEmergencyService(options, httpRequester, statusModule);
+  };
+  return {
+    openEmergencyPublisher: async (request): Promise<EmergencyPublishService> =>
+      (await loadEmergencyService()).open(request),
+    publishWithoutAdmin: async (request): Promise<IStatusEmergencyPublishOutcome> =>
+      (await loadEmergencyService()).publish(request),
   };
 }
 
@@ -118,4 +131,35 @@ async function loadServer(
     await import('@stainlex/status-server');
   const secretSource = new WebCryptoSecretSource();
   return createStatusServerModule({ ...parts, statusModule, secretSource });
+}
+
+/**
+ * Binds the commands that copy the database, and put a copy in its place (F50, design part 3 §16.2).
+ *
+ * @param options - the front end's clock and randomness.
+ * @param httpRequester - calls Cloud Storage.
+ * @param statusModule - the rules of the page.
+ * @param loadServerModule - loads the admin when a command runs.
+ * @returns the two commands.
+ */
+function createDatabaseCommands(
+  options: ICoreOptions,
+  httpRequester: IHttpRequester,
+  statusModule: IStatusModule,
+  loadServerModule: () => Promise<IStatusServerModule>,
+): Pick<IStatusCore, 'backUp' | 'restore'> {
+  return {
+    backUp: async (request): Promise<IMadeBackup> => {
+      const { createStatusBackupService } = await import('./status-backup.wiring.js');
+      const serverModule = await loadServerModule();
+      return createStatusBackupService(options, httpRequester, statusModule, serverModule).backUp(
+        request,
+      );
+    },
+    restore: async (request): Promise<IStatusRestoreOutcome> => {
+      const { createStatusRestoreService } = await import('./status-restore.wiring.js');
+      const serverModule = await loadServerModule();
+      return createStatusRestoreService(options, statusModule, serverModule).restore(request);
+    },
+  };
 }

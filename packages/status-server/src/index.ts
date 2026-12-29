@@ -13,7 +13,12 @@ export type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.
 export type { IAdminMailOptions } from './interfaces/i-admin-mail-options.js';
 export type { IRequestHandlerOptions } from './interfaces/i-request-handler-options.js';
 export type { IRequestLimits } from './interfaces/i-request-limits.js';
+export { UpgradeService } from './services/upgrade.service.js';
 export type { SignInLinkService } from './services/sign-in-link.service.js';
+export type { BackupService } from './services/backup.service.js';
+export type { IBackup } from './interfaces/i-backup.js';
+export type { IBackupOptions } from './interfaces/i-backup-options.js';
+export type { IMadeBackup } from './interfaces/i-made-backup.js';
 export type { ExportService } from './services/export.service.js';
 export type { IStatusExport } from './interfaces/i-status-export.js';
 export type { ISignInLink } from './interfaces/i-sign-in-link.js';

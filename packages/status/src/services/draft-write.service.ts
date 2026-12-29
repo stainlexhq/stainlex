@@ -23,7 +23,8 @@ import { createStatusId } from './status-id.function.js';
 type Statuses = ReadonlyMap<string, ComponentStatus | null>;
 
 /**
- * Prepares, changes and withdraws the monitor's drafts (F50, design part 2 §6.4 and §6.5).
+ * Prepares, changes and withdraws the monitor's drafts, and publishes and resolves what is on automatic (F50, design part 2
+ * §6.4 to §6.6).
  *
  * @remarks
  * What is to be done is decided again inside each write, on the page as it is then. So a person who was faster always wins,
@@ -54,10 +55,11 @@ export class DraftWriteService {
    * @returns once every draft was looked at. When one of them failed, the others are done first, and then it rejects.
    */
   async followSignals(pageId: string, signals: readonly IComponentSignal[]): Promise<void> {
-    const { covers, rules } = this.parts;
+    const { covers, gate, rules } = this.parts;
     const statuses = new Map(signals.map(({ componentId, status }) => [componentId, status]));
     const atMs = this.clock.now().getTime();
-    const facts = await readDraftFacts({ reader: this.store.reader, atMs }, pageId, statuses);
+    const context = { reader: this.store.reader, atMs };
+    const facts = await readDraftFacts(context, pageId, statuses, gate);
     const links = covers.listNewLinks(facts);
     if (links.length > 0) await this.store.outsideWrites.write(links.map(toLinkStatement));
     const failures: unknown[] = [];
@@ -83,9 +85,9 @@ export class DraftWriteService {
     }
     const { incidentId, fields } = step;
     const decide = this.decideAgain(pageId, step, statuses, incidentId);
-    return fields.state === IncidentState.withdrawn
-      ? incidents.update(request, incidentId, fields, decide)
-      : incidents.change(request, incidentId, fields, decide);
+    return fields.state === IncidentState.draft
+      ? incidents.change(request, incidentId, fields, decide)
+      : incidents.update(request, incidentId, fields, decide);
   }
 
   /** @returns what refuses a step that the page or the checks do not ask for any more, and ties the signals to the draft. */
@@ -97,13 +99,14 @@ export class DraftWriteService {
   ): DecideAddition {
     const wanted = JSON.stringify(step);
     return async (context) => {
-      const facts = await readDraftFacts(context, pageId, statuses);
+      const facts = await readDraftFacts(context, pageId, statuses, this.parts.gate);
       const steps = this.parts.rules.listSteps(facts);
       if (!steps.some((candidate) => JSON.stringify(candidate) === wanted)) {
         throw new DraftNotDueException();
       }
       const links = step.componentIds.map((componentId) => ({ componentId, incidentId }));
-      return { statements: links.map(toLinkStatement), conditions: [toCondition(facts, step)] };
+      const statements = [...links.map(toLinkStatement), ...toNoteStatements(step, incidentId)];
+      return { statements, conditions: [toCondition(facts, step)] };
     };
   }
 }
@@ -115,6 +118,21 @@ function toLinkStatement({ componentId, incidentId }: ISignalLink): IStatusState
   AND EXISTS (SELECT 1 FROM incident WHERE id = ?2)`,
     values: [componentId, incidentId],
   };
+}
+
+/** @returns what is kept beside a step: that a draft waits for the catch-up, and that an incident counts for the day. */
+function toNoteStatements(step: DraftStep, incidentId: string): IStatusStatement[] {
+  const waiting = {
+    sql: `UPDATE incident SET teamRemindersJson = json_object('isWaitingForCatchUp', json('true')) WHERE id = ?1`,
+    values: [incidentId],
+  };
+  const counting = {
+    sql: `UPDATE signal SET automaticCount = CASE WHEN automaticDay = ?2 THEN automaticCount + 1 ELSE 1 END, automaticDay = ?2
+  WHERE componentId IN (SELECT value FROM json_each(?1))`,
+    values: [JSON.stringify(step.componentIds), step.countedDay ?? null],
+  };
+  const isWaiting = step.incidentId === null && step.isWaitingForCatchUp === true;
+  return [...(isWaiting ? [waiting] : []), ...(step.countedDay === undefined ? [] : [counting])];
 }
 
 /** @returns that the signals behind a step are still as the decision saw them: they are outside the page content. */

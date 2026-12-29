@@ -23,6 +23,10 @@ export interface ITeamReminders {
   draftSince?: number;
   /** The end of the failure over which the draft was withdrawn, once the team knows. */
   withdrawnToldFor?: number;
+  /** That the draft waits only for the catch-up, and is then published by itself (design part 2 §6.6). */
+  isWaitingForCatchUp?: boolean;
+  /** When the monitor wrote the last update that the team knows of, of an incident that is published by itself. */
+  automaticToldFor?: number;
   /** When it was suggested to resolve the incident, because all checks pass. */
   suggestedAt?: number;
 }

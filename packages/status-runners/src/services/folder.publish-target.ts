@@ -4,6 +4,7 @@ import { open, readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type {
+  IBackupStore,
   IListedFile,
   IPublishedFile,
   IPublishOptions,
@@ -43,7 +44,7 @@ function toEntityTag(bytes: Uint8Array): string {
  * the same user, or as users who may change each other's files. Where the disk ignores case, as on Windows, keys that
  * differ only in case are one file. The folder `.stainlex-publish` inside is the writers' own.
  */
-export class FolderPublishTarget implements IPublishTarget {
+export class FolderPublishTarget implements IPublishTarget, IBackupStore {
   private readonly folder: string;
 
   private readonly changes: FolderChangeService;
@@ -73,6 +74,16 @@ export class FolderPublishTarget implements IPublishTarget {
       this.isWriteAllowed(path, options),
     );
     return isWritten ? toEntityTag(body) : null;
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * Only this user can read the file: what is written in pieces is no page.
+   */
+  async writePieces(key: string, pieces: AsyncIterable<Uint8Array>): Promise<void> {
+    await this.changes.replace(this.resolvePath(key), pieces, () => Promise.resolve(true), 0o600);
   }
 
   /**
@@ -136,13 +147,14 @@ export class FolderPublishTarget implements IPublishTarget {
       const file = await accessWhenFree(() => open(this.resolvePath(key), 'r'));
       try {
         const { mtime } = await file.stat();
-        const bytes = await file.readFile();
-        return {
-          key,
-          entityTag: toEntityTag(bytes),
-          modifiedAt: mtime,
-          sizeBytes: bytes.byteLength,
-        };
+        // Piece by piece, since a backup is as large as the database.
+        const hash = createHash('sha256');
+        let sizeBytes = 0;
+        for await (const piece of file.createReadStream({ autoClose: false })) {
+          hash.update(piece as Buffer);
+          sizeBytes += (piece as Buffer).byteLength;
+        }
+        return { key, entityTag: hash.digest('hex'), modifiedAt: mtime, sizeBytes };
       } finally {
         await file.close();
       }

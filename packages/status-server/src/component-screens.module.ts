@@ -1,5 +1,6 @@
 import type { Route } from './interfaces/i-route.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import { ComponentAutomaticFormService } from './services/component-automatic-form.service.js';
 import { ComponentCheckFormService } from './services/component-check-form.service.js';
 import { ComponentContentService } from './services/component-content.service.js';
 import { ComponentDetailsFormService } from './services/component-details-form.service.js';
@@ -22,7 +23,9 @@ export function createComponentRoutes(tools: IComponentScreenTools): readonly Ro
   const detailsForms = new ComponentDetailsFormService(tools);
   const listContent = new ComponentListContentService(tools, statusForms, detailsForms);
   const checkForms = new ComponentCheckFormService(tools);
-  const content = new ComponentContentService(tools, statusForms, detailsForms, checkForms);
+  const automaticForms = new ComponentAutomaticFormService(tools);
+  const componentForms = { statusForms, detailsForms, checkForms, automaticForms };
+  const content = new ComponentContentService(tools, componentForms);
   const groupContent = new ComponentGroupContentService(tools, detailsForms);
   return [
     ...new ComponentListScreenService(
@@ -31,11 +34,7 @@ export function createComponentRoutes(tools: IComponentScreenTools): readonly Ro
       statusForms,
       new ComponentOrderScreenService(tools),
     ).buildRoutes(),
-    ...new ComponentScreenService(tools, content, {
-      statusForms,
-      detailsForms,
-      checkForms,
-    }).buildRoutes(),
+    ...new ComponentScreenService(tools, content, componentForms).buildRoutes(),
     ...new ComponentGroupScreenService(tools, groupContent).buildRoutes(),
   ];
 }

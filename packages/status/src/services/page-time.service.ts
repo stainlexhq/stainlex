@@ -120,6 +120,13 @@ export class PageTimeService {
     return day === today ? time : `${this.formatShortDay(day)}, ${time}`;
   }
 
+  /** @returns `09:41` beside a moment of the same day, and `28 Dec, 09:41` beside one of another day. */
+  formatClockBeside(moment: number, beside: number, timeZone: string): string {
+    const day = this.toDay(moment, timeZone);
+    const time = this.formatClock(moment, timeZone);
+    return day === this.toDay(beside, timeZone) ? time : `${this.formatShortDay(day)}, ${time}`;
+  }
+
   /** @returns `10 January 2027, 09:41 EST`, for a page that is read years later. */
   formatFullMoment(moment: number, timeZone: string): string {
     const day = this.formatDayWithYear(this.toDay(moment, timeZone));

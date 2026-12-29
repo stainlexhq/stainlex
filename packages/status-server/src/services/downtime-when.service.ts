@@ -59,13 +59,17 @@ ${isBegun ? '' : this.renderRemarks(view, state)}</fieldset>`;
   }
 
   /** @returns the list of lengths. One that is not on it, such as after "+30 min", joins it. */
-  private renderLength({ values: { length } }: IDowntimeFormState): SafeHtml {
+  private renderLength({ values: { length }, check }: IDowntimeFormState): SafeHtml {
     const isListed = downtimeLengths.has(length) || length === '';
     const lengths = [...(isListed ? [] : [length]), ...downtimeLengths.keys()];
     const options = lengths.map(
       (one) => safeHtml`<option value="${one}"${one === length ? ' selected' : ''}>${one}</option>`,
     );
-    return safeHtml`<div><label class="sub-label" for="length">${labels.length}</label><select class="input" id="length" name="length">${options}</select></div>`;
+    const invalid =
+      findError('length', check) === undefined
+        ? ''
+        : safeHtml` aria-describedby="length-error" aria-invalid="true" autofocus`;
+    return safeHtml`<div><label class="sub-label" for="length">${labels.length}</label><select class="input" id="length" name="length"${invalid}>${options}</select></div>`;
   }
 
   /** @returns the error under a field, or an empty one for the script to fill in. */

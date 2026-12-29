@@ -96,6 +96,7 @@ export type {
   IStatusAdminPage,
   IStatusAdminRequest,
 } from './interfaces/i-status-admin-client.js';
+export type { IStatusBackupRequest } from './interfaces/i-status-backup-request.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
 export type { IStatusDoctorRequest } from './interfaces/i-status-doctor-request.js';
 export type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
@@ -109,6 +110,8 @@ export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';
 export type { IRunnableStatusConfig } from './interfaces/i-runnable-status-config.js';
 export type { IStatusPreviewRequest } from './interfaces/i-status-preview-request.js';
 export type { IStatusPublishRequest } from './interfaces/i-status-publish-request.js';
+export type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
+export type { IStatusRestoreRequest } from './interfaces/i-status-restore-request.js';
 export type { IStatusServeRequest } from './interfaces/i-status-serve-request.js';
 export type { IStoreKey } from './interfaces/i-store-key.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
@@ -134,6 +137,7 @@ export type {
   IDoctorFinding,
   IDoctorReport,
   IDoctorResult,
+  IMadeBackup,
   ISignInLink,
   IStatusExport,
 } from '@stainlex/status-server';

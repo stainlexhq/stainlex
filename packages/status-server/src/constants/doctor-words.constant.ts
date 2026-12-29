@@ -15,7 +15,7 @@ export const doctorWords = {
   database: {
     name: 'The database',
     nextStep:
-      'If the server has never run, start it. Else give the right file with --state, or put a backup in its place.',
+      'If the server has never run, start it. Else give the right file with --state, or put a backup in its place with `stainlex status restore <file>`.',
     notReadable: {
       problem: 'This could not be looked up, because the database cannot be opened.',
       nextStep: 'First do what is said about the database, then run doctor again.',
@@ -118,6 +118,23 @@ export const doctorWords = {
     otherText: 'The store gave back something else than was written to it.',
     nextStep:
       'Check the name of the bucket, and that its key may read, write, list and delete in it. Its variables are STAINLEX_STATUS_BACKUP_S3_*.',
+  },
+  lastBackup: {
+    name: 'The last backup',
+    none: {
+      problem: 'There is no backup of this page yet.',
+      nextStep:
+        'If the server has just started, wait a minute and run doctor again. Else make one now, and read what it says: `docker compose exec status stainlex status backup`',
+    },
+    old: (madeAt: string, hours: number): IDoctorAdvice => ({
+      problem: `The last backup is ${String(hours)} hours old, of ${madeAt}. The server makes one at least once a day.`,
+      nextStep:
+        'Make one now, and read what it says: `docker compose exec status stainlex status backup`. Then look at `docker compose logs status`.',
+    }),
+    notReadable: {
+      problem: 'This was not checked, because the store of the backups cannot be read.',
+      nextStep: 'First do what is said about the store of the backups, then run doctor again.',
+    },
   },
   anyStore: {
     halfKey: `Set both variables in .env, ${restartText}`,

@@ -1418,6 +1418,28 @@
     ]
   },
   {
+    "path": "status backup",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status restore",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status export",
     "effect": "unservable",
     "optionEffects": [

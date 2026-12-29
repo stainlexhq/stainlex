@@ -29,6 +29,7 @@ const newComponentFields: Omit<IComponentFields, 'name'> = {
   startDate: null,
   isUptimeShown: true,
   isShownOnlyWhenDegraded: false,
+  isAutomatic: false,
 };
 
 /**
@@ -255,11 +256,11 @@ function toFieldsUpdate(
 ): IStatusStatement {
   return {
     sql: `UPDATE component SET name = ?2, description = ?3, groupId = ?4, ownStatus = ?5, startDate = ?6,
-  isUptimeShown = ?7, isShownOnlyWhenDegraded = ?8, updatedAt = ?9 WHERE id = ?1`,
+  isUptimeShown = ?7, isShownOnlyWhenDegraded = ?8, isAutomatic = ?9, updatedAt = ?10 WHERE id = ?1`,
     values: [
       ...[componentId, fields.name, fields.description, fields.groupId, fields.ownStatus],
       ...[fields.startDate, Number(fields.isUptimeShown), Number(fields.isShownOnlyWhenDegraded)],
-      atMs,
+      ...[Number(fields.isAutomatic), atMs],
     ],
   };
 }

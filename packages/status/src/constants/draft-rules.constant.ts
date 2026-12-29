@@ -10,4 +10,6 @@ export const draftRules = {
   alertMinutes: [0, 10, 30, 60],
   /** For how long the team can still hear that a draft was withdrawn, when no channel took the message at first. */
   withdrawalToldWithinMs: 24 * 60 * minuteMs,
+  /** After how many incidents of one component in a day, published by themselves, new failures wait as drafts. */
+  automaticPerDay: 3,
 } as const;

@@ -6,10 +6,11 @@ import type {
   StatusConfigService,
 } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IDoctorReport, IStatusServerModule } from '@stainlex/status-server';
+import type { IDoctorReport, IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 
 import type { StatusAdminClientService } from '../services/status-admin-client.service.js';
 import type { IStatusAdminRequest } from './i-status-admin-client.js';
+import type { IStatusBackupRequest } from './i-status-backup-request.js';
 import type { IStatusDoctorRequest } from './i-status-doctor-request.js';
 import type { IStatusEmergencyPublishOutcome } from './i-status-emergency-publish-outcome.js';
 import type {
@@ -23,6 +24,8 @@ import type {
   IStatusPreviewRequest,
 } from './i-status-preview-request.js';
 import type { IStatusPublishRequest } from './i-status-publish-request.js';
+import type { IStatusRestoreOutcome } from './i-status-restore-outcome.js';
+import type { IStatusRestoreRequest } from './i-status-restore-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
 
 /** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
@@ -112,6 +115,22 @@ export interface IStatusCore {
    * @returns how it ended; rejects when the folder is not one for a preview, or the database cannot be used.
    */
   preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Copies the database to the private store of `backupTo` now (`status backup`).
+   *
+   * @param request - which database, and where to.
+   * @returns the backup, which was checked; rejects when none could be made.
+   */
+  backUp(request: IStatusBackupRequest): Promise<IMadeBackup>;
+
+  /**
+   * Puts a backup in the place of the database, and marks it as restored (`status restore`).
+   *
+   * @param request - which backup, and which database it becomes.
+   * @returns what was restored; rejects, with nothing changed, while a server runs or when the backup cannot be used.
+   */
+  restore(request: IStatusRestoreRequest): Promise<IStatusRestoreOutcome>;
 
   /**
    * Finds out what is wrong with the page, its stores, its admin and this host, and what to do (`status doctor`). It works

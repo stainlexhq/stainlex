@@ -1,7 +1,19 @@
-import { mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
+import { FakeClock } from '@stainlex/monitor/test-support';
+import { SchemaStepService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeStatusDatabaseContract } from '@stainlex/status/test-support/status-database-contract';
@@ -187,6 +199,48 @@ describe('NodeSqliteStatusDatabase', () => {
     expect(progress.isCopied).toBe(true);
     expect(progress.writes).toBeGreaterThan(0);
     await copying;
+  });
+
+  it('deletes what a killed process left of a copy, and no copy that is still being made', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
+    const [left, underWay] = [`${filePath}-backup-aaaaaa`, `${filePath}-backup-bbbbbb`];
+    for (const copyFolder of [left, underWay]) {
+      await mkdir(copyFolder);
+      await writeFile(join(copyFolder, 'copy.sqlite'), 'half');
+    }
+    const longAgo = new Date('2026-12-01T00:00:00Z');
+    await utimes(left, longAgo, longAgo);
+
+    await database.backUp();
+
+    expect((await readdir(folder)).filter((name) => name.includes('-backup-'))).toEqual([
+      basename(underWay),
+    ]);
+  });
+
+  it('keeps a copy from before an upgrade beside the database, by its schema', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
+    await new SchemaStepService(
+      database,
+      new FakeClock(new Date('2026-12-29T10:00:00Z')),
+    ).applyPendingSteps();
+    await fillDatabase(database, 10);
+
+    const keptPath = await database.keepCopyOfSchema();
+    await database.writeBatch([{ sql: 'DELETE FROM filler', values: [] }]);
+
+    expect(keptPath).toBe(`${filePath}.schema-1`);
+    const kept = await NodeSqliteStatusDatabase.open(keptPath);
+    await expect(kept.readAll({ sql: 'SELECT id FROM filler', values: [] })).resolves.toHaveLength(
+      10,
+    );
+    kept.close();
+    await expect(database.keepCopyOfSchema()).resolves.toBe(keptPath);
+    await expect(
+      (await openDatabase(keptPath)).readAll({ sql: 'SELECT id FROM filler', values: [] }),
+    ).resolves.toEqual([]);
   });
 
   it('keeps the settings that make a commit survive a power cut', async () => {

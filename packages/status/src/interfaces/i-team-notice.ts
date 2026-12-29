@@ -1,4 +1,5 @@
 import type { DowntimeStep } from '../enums/downtime-step.enum.js';
+import type { DraftHold } from '../enums/draft-hold.enum.js';
 import type { TeamNoticeKind } from '../enums/team-notice-kind.enum.js';
 import type { IDowntimeWindow } from './i-downtime-window.js';
 import type { IFailingComponent } from './i-failing-component.js';
@@ -76,6 +77,23 @@ export interface IDraftWaitingNotice extends INoticeBase {
   startedAt: number;
   /** What fails. */
   failing: readonly IFailingComponent[];
+  /** Why it was not published by itself; `null` when nobody has switched its components to automatic. */
+  hold: DraftHold | null;
+  /** The components that have used up their incidents of the day. */
+  limitedNames: readonly string[];
+}
+
+/** An incident was published, opened again or resolved without a person. */
+export interface IAutomaticIncidentNotice extends INoticeBase {
+  kind: TeamNoticeKind.automaticIncident;
+  /** When it began, in milliseconds since 1970. */
+  startedAt: number;
+  /** When it was resolved; `null` while it is open. */
+  resolvedAt: number | null;
+  /** Whether it was resolved before and is open again. */
+  isReturned: boolean;
+  /** What fails; empty once it is resolved. */
+  failing: readonly IFailingComponent[];
 }
 
 /** A draft was withdrawn. */
@@ -103,4 +121,5 @@ export type TeamNotice =
   | IStepsWaitingNotice
   | IDraftWaitingNotice
   | IDraftWithdrawnNotice
+  | IAutomaticIncidentNotice
   | IChecksPassingNotice;

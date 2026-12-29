@@ -5,7 +5,9 @@ import type { Route } from './interfaces/i-route.js';
 import { ChangeLogScreenService } from './services/change-log-screen.service.js';
 import { ChangeThingsService } from './services/change-things.service.js';
 import { HomeChecklistService } from './services/home-checklist.service.js';
+import { HomeCheckTroubleService } from './services/home-check-trouble.service.js';
 import { HomeContextService } from './services/home-context.service.js';
+import { HomeRestoredService } from './services/home-restored.service.js';
 import { HomeScreenService } from './services/home-screen.service.js';
 import { HomeTroubleService } from './services/home-trouble.service.js';
 import { HomeWaitingService } from './services/home-waiting.service.js';
@@ -20,14 +22,15 @@ import { IncidentPanelService } from './services/incident-panel.service.js';
  * @returns their lines for the route table.
  */
 export function createHomeRoutes(parts: IHomeScreenParts): readonly Route[] {
-  const { pages, content, forms, changeForms, clock, reader } = parts;
+  const { pages, content, forms, changeForms, clock } = parts;
   const pageTime = new PageTimeService();
   const drafts = new IncidentPanelService(new IncidentFormService(forms, changeForms));
   const home = new HomeScreenService(parts, {
     views: new IncidentPageService(pages, content, clock),
-    troubles: new HomeTroubleService(parts),
+    restored: new HomeRestoredService(parts),
+    troubles: new HomeTroubleService(parts, new HomeCheckTroubleService(parts)),
     waiting: new HomeWaitingService(content, drafts),
-    context: new HomeContextService(reader, new HomeChecklistService(parts), pageTime),
+    context: new HomeContextService(parts, new HomeChecklistService(parts), pageTime),
   });
   const log = new ChangeLogScreenService(parts, new ChangeThingsService(parts), pageTime);
   return [...home.buildRoutes(), ...log.buildRoutes()];

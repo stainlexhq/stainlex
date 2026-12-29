@@ -100,6 +100,16 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async writePieces(
+    bucket: string,
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    await (await this.load()).writePieces(bucket, key, pieces, contentType);
+  }
+
+  /** @inheritdoc */
   async listKeys(bucket: string, prefix: string): Promise<string[]> {
     return (await this.load()).listKeys(bucket, prefix);
   }

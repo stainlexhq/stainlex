@@ -6,6 +6,7 @@ import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { StatusAdminChangeService } from './status-admin-change.service.js';
 import { StatusAdminService } from './status-admin.service.js';
+import { StatusBackupCommandService } from './status-backup-command.service.js';
 import { StatusChangeService } from './status-change.service.js';
 import { StatusComponentCommandService } from './status-component-command.service.js';
 import { StatusDowntimeCommandService } from './status-downtime-command.service.js';
@@ -18,6 +19,7 @@ import { StatusIncidentReadCommandService } from './status-incident-read-command
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusPreviewCommandService } from './status-preview-command.service.js';
 import { StatusPublishCommandService } from './status-publish-command.service.js';
+import { StatusRestoreCommandService } from './status-restore-command.service.js';
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
 import { StatusServeCommandService } from './status-serve-command.service.js';
 import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
@@ -74,6 +76,8 @@ export class StatusCommandService {
       this.exitCodeService,
       new StatusAdminService(this.diagnosticsReporterService),
     ).register(status, commandRun);
+    new StatusBackupCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusRestoreCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
       status,

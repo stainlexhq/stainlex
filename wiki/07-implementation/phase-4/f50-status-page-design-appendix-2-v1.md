@@ -138,6 +138,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | — | `investigating`, `identified`, `monitoring` | person, API, emergency, signal on an automatic component | Published |
 | — | `resolved` | person, API (backfill), import | Never tells subscribers |
 | `draft` | `investigating` (or any public state) | person, API | "Publish". Start is the first failure |
+| `draft` | `investigating` | signal on an automatic component | Only a draft that has waited for the catch-up alone (design §6.6) |
 | `draft` | `withdrawn` | signal clears | |
 | `withdrawn` | `resolved` | person | "Publish as a past incident". Never tells subscribers |
 | `draft` | `dismissed` | person, API | No new draft until the signal has cleared |

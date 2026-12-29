@@ -100,7 +100,11 @@ function readTime(fields: FormData, prefix: string): ITypedTime {
 
 /** Says below the fields what was understood. The server then need not ask. */
 function showReadBack(form: HTMLFormElement, readBack: string): void {
-  form.querySelector('[data-read-back]')?.replaceChildren(readBack);
+  const element = form.querySelector('[data-read-back]');
+  // Written only when it changed, since a screen reader reads out every change.
+  if (element !== null && element.textContent !== readBack) {
+    element.textContent = readBack;
+  }
   form.querySelector('input[name="readBack"]')?.setAttribute('value', readBack);
 }
 
@@ -162,7 +166,10 @@ export function enableIncidentPreview(form: HTMLFormElement): void {
   form.addEventListener('input', () => {
     const fields = new FormData(form);
     const parts = listParts(form);
-    const start = form.querySelector('[data-read-back]') === null ? '' : readStart(form, fields);
+    // Downtime is a window, which its own script reads. The reading of one moment must not take its place.
+    const hasStart =
+      form.dataset.downtime === undefined && form.querySelector('[data-read-back]') !== null;
+    const start = hasStart ? readStart(form, fields) : '';
     const fillers = new Map<string | undefined, (slot: HTMLElement) => void>([
       ['state', (slot): void => fillState(slot, form, parts)],
       ['name', (slot): void => fillName(slot, readField(fields, 'name'))],

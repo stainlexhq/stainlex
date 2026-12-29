@@ -184,6 +184,7 @@ describe('DoctorService (F50, task 1774)', () => {
     expect(await world.findAll()).toMatchObject([
       { code: 'Status/DatabaseUnusable', severity: 'error', problem: damage.message },
       { code: null, severity: 'note' },
+      { code: null, severity: 'note' },
     ]);
   });
 
@@ -253,6 +254,44 @@ describe('the stores of DoctorService (F50, task 1774)', () => {
     delete world.config.backupTo;
 
     expect((await findOne()).problem).toContain('no backup');
+  });
+
+  // The drill joins this test with task 1741, which records it.
+  it('says how old the last backup and the last drill are', async () => {
+    const reader: IStatusReader = {
+      readAll: <TRow>({ sql }: IStatusStatement): Promise<TRow[]> =>
+        Promise.resolve(
+          (sql.includes('FROM page') ? [{ id: 'page', name: 'Larkmoor' }] : []) as TRow[],
+        ),
+    };
+    world.options = { openReader: (): Promise<IStatusReader> => Promise.resolve(reader) };
+    const keep = async (name: string): Promise<void> => {
+      const options = { contentType: 'application/vnd.sqlite3', cacheControl: '' };
+      await world.backupTarget.write(name, new Uint8Array(1), options);
+    };
+    // One of another page, and one that a wrong clock has named for the future, are no protection.
+    await keep('another/2026-01-01T00-00-00Z.sqlite');
+    await keep('page/2027-01-01T00-00-00Z.sqlite');
+    expect(await findOne()).toMatchObject({
+      ...{ code: 'Status/BackupMissing', severity: 'warning' },
+      problem: 'There is no backup of this page yet.',
+    });
+
+    await keep('page/2025-12-29T21-30-00Z.sqlite');
+    const old = await findOne();
+    expect(old).toMatchObject({ code: 'Status/BackupMissing', severity: 'warning' });
+    expect(old.problem).toContain('50 hours old, of 2025-12-29 21:30 UTC');
+    expect(old.nextStep).toContain('stainlex status backup');
+
+    await keep('page/2025-12-31T01-00-00Z.sqlite');
+    expect(await world.findAll()).toEqual([]);
+
+    // The store itself is one check, and what follows from it is a note of the other.
+    world.backupTarget.fault = PublishTargetFault.refuseAll;
+    expect(await world.findAll()).toMatchObject([
+      { code: 'Status/BackupMissing', severity: 'warning' },
+      { code: null, severity: 'note' },
+    ]);
   });
 
   it('warns about a gs store', async () => {

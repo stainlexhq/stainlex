@@ -4,7 +4,7 @@ import {
   type IS3CallLimits,
   JsonApiGcsObjectClient,
 } from '@stainlex/monitor-runners';
-import { StoreConditionCheckService } from '@stainlex/status';
+import { type IBackupStore, StoreConditionCheckService } from '@stainlex/status';
 import {
   type IPublishTargetSources,
   RoutingPublishTarget,
@@ -39,6 +39,26 @@ export function createStatusStoreClients(
       new GcpMetadataTokenProvider(httpRequester, clock),
     ),
   };
+}
+
+/**
+ * Binds what opens the private store of the backups, with the variables of its own.
+ *
+ * @param options - the front end's clock.
+ * @param variables - the variables of the stores.
+ * @param httpRequester - calls Cloud Storage.
+ * @returns opens the store of an address; the folder is the one that a relative address is in. No call is made yet.
+ */
+export function createBackupStoreOpener(
+  { clock }: Pick<ICoreOptions, 'clock'>,
+  variables: Readonly<Record<string, string>>,
+  httpRequester: IHttpRequester,
+): (address: string, startDirectory: string) => IBackupStore {
+  return (address, startDirectory) =>
+    new RoutingPublishTarget(address, {
+      ...createStatusStoreClients('backup', variables, httpRequester, clock),
+      startDirectory,
+    });
 }
 
 /**

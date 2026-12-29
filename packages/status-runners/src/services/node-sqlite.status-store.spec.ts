@@ -9,6 +9,7 @@ import { describeStatusComponentsContract } from '@stainlex/status/test-support/
 import { describeStatusDowntimesContract } from '@stainlex/status/test-support/status-downtimes-contract';
 import { describeStatusDraftsContract } from '@stainlex/status/test-support/status-drafts-contract';
 import { describeStatusIncidentsContract } from '@stainlex/status/test-support/status-incidents-contract';
+import { describeStatusRetentionContract } from '@stainlex/status/test-support/status-retention-contract';
 import { describeStatusStoreContract } from '@stainlex/status/test-support/status-store-contract';
 import type { IStatusStoreDatabases } from '@stainlex/status/test-support/status-store-fixture';
 
@@ -51,3 +52,4 @@ describeStatusIncidentsContract('NodeSqliteStatusDatabase', databases);
 describeStatusDowntimesContract('NodeSqliteStatusDatabase', databases);
 describeStatusClockContract('NodeSqliteStatusDatabase', databases);
 describeStatusDraftsContract('NodeSqliteStatusDatabase', databases);
+describeStatusRetentionContract('NodeSqliteStatusDatabase', databases);

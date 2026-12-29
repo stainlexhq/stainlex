@@ -3,6 +3,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import type { IListedFile } from '../interfaces/i-listed-file.js';
 import type { IPublishOptions } from '../interfaces/i-publish-options.js';
 import type { IPublishedFile } from '../interfaces/i-published-file.js';
+import type { IBackupStore } from '../ports/backup-store.port.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 
 /** What a spec can make an {@link InMemoryPublishTarget} do wrong. */
@@ -52,7 +53,7 @@ const standingClock: IClock = { now: () => new Date('2026-12-28T10:00:00.000Z') 
  * {@link beforeCall} to make it slow or to put the calls of two writers in an order. {@link openWriter} gives a second
  * writer of the same files with faults of its own, so one can die while the other goes on.
  */
-export class InMemoryPublishTarget implements IPublishTarget {
+export class InMemoryPublishTarget implements IPublishTarget, IBackupStore {
   /** Every call, in the order they were made. */
   readonly calls: IPublishTargetCall[] = [];
 
@@ -119,6 +120,20 @@ export class InMemoryPublishTarget implements IPublishTarget {
       });
       return entityTag;
     });
+  }
+
+  /** @inheritdoc */
+  async writePieces(
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const received: Uint8Array[] = [];
+    for await (const piece of pieces) received.push(piece);
+    const body = new Uint8Array(
+      await new Blob(received.map((piece) => Uint8Array.from(piece))).arrayBuffer(),
+    );
+    await this.write(key, body, { contentType, cacheControl: '' });
   }
 
   /** @inheritdoc */

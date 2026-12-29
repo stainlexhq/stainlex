@@ -96,7 +96,7 @@ describe('TickService (F50, task 1748)', () => {
     const createPass = vi.fn();
     const publishing = new PublishingPartService(
       store,
-      createPass,
+      { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
       access.clock,
       access.parts.random,
     );

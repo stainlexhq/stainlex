@@ -289,6 +289,11 @@ not animate. With reduced motion there are no transitions.
 - One `h1`, and an `h2` in every panel. On the public page a panel is a `section` or `article` named by that `h2`. A skip
   link is first.
 - Focus is a 2 px ring in `--status-focus`, 2 px away. It is never removed.
+- After an act the message takes the focus, after an error the first field or choice that has one. The message
+  has no ring, since it cannot be pressed.
+- What is chosen is never told by a tint alone: in the public menu it has weight 500, and in forced-colour mode a tick, a
+  segment and the open page take the reader's own highlight or an underline.
+- The title of an event is a link of 44 px on a touch screen: the room is padding of the inline link, so no line moves.
 - Reading order is the HTML's order. No `order`, and no grid area that changes it between panels.
 - No sideways scrolling from 320 px up. The page works at 200% zoom.
 - Bars keep their colours in forced-colour mode and in print.

@@ -1,4 +1,8 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  type CompletedPart,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
@@ -8,6 +12,7 @@ import {
   S3ServiceException,
   type S3Client,
   type _Object as S3Object,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 
 import type { IS3CallLimits } from '../interfaces/i-s3-call-limits.js';
@@ -201,6 +206,43 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
       if (isConditionRefusal(error)) {
         return null;
       }
+      throw error;
+    }
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * A multipart upload (https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html, retrieved 2026-12-29). One
+   * that fails is aborted, so that nobody pays for its parts; one whose process was killed stays until a rule of the bucket
+   * ends it.
+   */
+  async writePieces(
+    bucket: string,
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const target = { Bucket: bucket, Key: key };
+    const { UploadId } = await this.client.send(
+      new CreateMultipartUploadCommand({ ...target, ContentType: contentType }),
+    );
+    const upload = { ...target, UploadId };
+    try {
+      const parts: CompletedPart[] = [];
+      for await (const piece of pieces) {
+        const PartNumber = parts.length + 1;
+        const { ETag } = await this.client.send(
+          new UploadPartCommand({ ...upload, PartNumber, Body: piece }),
+        );
+        parts.push({ PartNumber, ETag: requireEntityTag(ETag, key) });
+      }
+      await this.client.send(
+        new CompleteMultipartUploadCommand({ ...upload, MultipartUpload: { Parts: parts } }),
+      );
+    } catch (error) {
+      await this.client.send(new AbortMultipartUploadCommand(upload)).catch(() => undefined);
       throw error;
     }
   }
