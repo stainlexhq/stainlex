@@ -51,4 +51,9 @@ export const runnerEnvironmentVariables = {
    * dashboard is written. It reads the run history, so it takes effect only with one.
    */
   dashboard: 'STAINLEX_MONITOR_DASHBOARD',
+  /**
+   * Lambda and Workers: `true` leaves response excerpts out of the dashboard pages, as `--no-excerpts` does on the CLI;
+   * unset, empty or `false` keeps them (F50, task 1710). UNCONFIRMED name.
+   */
+  noExcerpts: 'STAINLEX_MONITOR_NO_EXCERPTS',
 } as const;

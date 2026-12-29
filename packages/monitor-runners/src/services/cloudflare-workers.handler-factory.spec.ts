@@ -62,14 +62,14 @@ function createRig(variables: Record<string, string> = {}): ISpecWorkerRig {
 }
 
 /** An HTTP requester that records each request into the rig and answers it. */
-function createRequester(rig: ISpecWorkerRig, status = 200): IHttpRequester {
+function createRequester(rig: ISpecWorkerRig, status = 200, body = ''): IHttpRequester {
   return {
     send: (request): Promise<IMonitorHttpExchange> => {
       rig.sent.push(request);
       return Promise.resolve({
         status: request.url === slackHook ? 200 : status,
         headers: {},
-        body: new Uint8Array(),
+        body: new TextEncoder().encode(request.url === slackHook ? '' : body),
         timeMs: 1,
         failure: null,
       });
@@ -388,6 +388,27 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await invoke(module, rig.env);
 
     expect([...rig.bucket.objects.keys()].filter((key) => key.startsWith('history/'))).toEqual([]);
+  });
+
+  it('leaves excerpts out on Workers when switched off', async () => {
+    const dashboardPages = async (switchedOff: string): Promise<string> => {
+      const rig = createRig({
+        STAINLEX_MONITOR_DASHBOARD: 'r2://STAINLEX_MONITOR_REPORT_BUCKET/site',
+        STAINLEX_MONITOR_NO_EXCERPTS: switchedOff,
+      });
+      const module = createWorkersModule(
+        bundleData([buildSpecCheckFile({ name: 'a' })]),
+        createRequester(rig, 500, 'excerpt-marker-body'),
+      );
+      await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: new InMemoryR2Bucket() });
+      return [...rig.bucket.objects]
+        .filter(([key]) => key.startsWith('site/'))
+        .map(([, text]) => text)
+        .join('');
+    };
+
+    expect(await dashboardPages('')).toContain('excerpt-marker-body');
+    expect(await dashboardPages('true')).not.toContain('excerpt-marker-body');
   });
 
   it('refuses a reports bucket name that holds a slash, without echoing it', async () => {

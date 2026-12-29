@@ -53,7 +53,7 @@ function fakeData(checks: readonly string[], hasScripts = false): IMonitorDataMo
 }
 
 /** The adapters over memory: the requests sent are recorded, every one answered with `status`. */
-function fakeAdapters(status = 200): ISpecLambdaAdapters {
+function fakeAdapters(status = 200, body = ''): ISpecLambdaAdapters {
   const s3Client = new InMemoryS3ObjectClient();
   const sent: IMonitorHttpRequest[] = [];
   const processRequests: IChildProcessRequest[] = [];
@@ -63,7 +63,7 @@ function fakeAdapters(status = 200): ISpecLambdaAdapters {
       return Promise.resolve({
         status: request.url === slackHook ? 200 : status,
         headers: {},
-        body: new Uint8Array(),
+        body: new TextEncoder().encode(request.url === slackHook ? '' : body),
         timeMs: 1,
         failure: null,
       });
@@ -261,6 +261,29 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
     expect([...without.s3Client.objects.keys()].filter((key) => key.includes('/site/'))).toEqual(
       [],
     );
+  });
+
+  it('leaves excerpts out on Lambda when switched off', async () => {
+    const dashboardPages = async (switchedOff: string): Promise<string> => {
+      const { adapters, s3Client } = fakeAdapters(500, 'excerpt-marker-body');
+      await createLambdaHandler(
+        fakeData([buildSpecCheckFile({ name: 'a' })]),
+        fakeEnvironment({
+          ...baseVariables,
+          STAINLEX_MONITOR_HISTORY: `s3://${bucket}/team`,
+          STAINLEX_MONITOR_DASHBOARD: `s3://${bucket}/site`,
+          STAINLEX_MONITOR_NO_EXCERPTS: switchedOff,
+        }),
+        adapters,
+      )();
+      return [...s3Client.objects]
+        .filter(([key]) => key.startsWith(`${bucket}/site/`))
+        .map(([, text]) => text)
+        .join('');
+    };
+
+    expect(await dashboardPages('')).toContain('excerpt-marker-body');
+    expect(await dashboardPages('true')).not.toContain('excerpt-marker-body');
   });
 
   it('fails the cold start without echoing it when STAINLEX_MONITOR_HISTORY is not an s3:// path (F48 M17, task 1213)', () => {
