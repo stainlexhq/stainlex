@@ -1,12 +1,15 @@
 import type { IHttpRequester, IMonitorHttpExchange } from '@stainlex/monitor';
 
 import { gcpRequestTimeoutMs, gcsApiOrigin } from '../constants/gcp-endpoint.constant.js';
+import type { IGcsListedObject } from '../interfaces/i-gcs-listed-object.js';
+import type { IGcsListingPage } from '../interfaces/i-gcs-listing-page.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
 import type { IGcsObjectRead } from '../interfaces/i-gcs-object-read.js';
 import type { IGcsObjectWrite } from '../interfaces/i-gcs-object-write.js';
 import type { IGcsWriteResult } from '../interfaces/i-gcs-write-result.js';
 import type { IGcpTokenProvider } from '../ports/gcp-token-provider.port.js';
-import { readGeneration, readListingPage } from './gcs-response.function.js';
+import { readGeneration, readListingPage, readWrittenGeneration } from './gcs-response.function.js';
+import { buildGcsUpload } from './gcs-upload.function.js';
 
 const preconditionFailedStatus = 412;
 const notFoundStatus = 404;
@@ -18,7 +21,8 @@ const notFoundStatus = 404;
  * @remarks
  * A read is two calls: the metadata, for the generation, then the bytes pinned to that generation with
  * `ifGenerationMatch`, so the text and the generation always belong together. A write is one `uploadType=media`
- * upload carrying `ifGenerationMatch`. No message names a token or an object's body.
+ * upload, or a `multipart` one when the object has a cache header, carrying `ifGenerationMatch`. No message names a
+ * token or an object's body.
  */
 export class JsonApiGcsObjectClient implements IGcsObjectClient {
   /**
@@ -53,11 +57,12 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
    * Writes one object, only while its generation is the one given.
    *
    * @param object - the object, with the generation it must still have.
-   * @returns whether it was written, whether the precondition failed, and why not; a failure to get a token is a
-   *   problem here, never a rejection.
+   * @returns whether it was written, whether the precondition failed, why not, and its new generation; a failure to get
+   *   a token is a problem here, never a rejection.
    */
   async write(object: IGcsObjectWrite): Promise<IGcsWriteResult> {
-    const query = new URLSearchParams({ uploadType: 'media', name: object.name });
+    const upload = buildGcsUpload(object);
+    const query = new URLSearchParams({ uploadType: upload.uploadType, name: object.name });
     if (object.ifGenerationMatch !== null) {
       query.set('ifGenerationMatch', object.ifGenerationMatch);
     }
@@ -65,8 +70,8 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
       const exchange = await this.send(
         'POST',
         `${this.origin}/upload/storage/v1/b/${encodeURIComponent(object.bucket)}/o?${query.toString()}`,
-        { 'content-type': object.contentType },
-        new TextEncoder().encode(object.body),
+        { 'content-type': upload.contentType },
+        upload.body,
       );
       const problem = this.describeProblem(exchange, 'write');
       return {
@@ -74,12 +79,14 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
         isPreconditionFailed:
           exchange.failure === null && exchange.status === preconditionFailedStatus,
         problem,
+        generation: problem === null ? readWrittenGeneration(exchange.body) : null,
       };
     } catch (error) {
       return {
         isWritten: false,
         isPreconditionFailed: false,
         problem: this.describeFault(error, 'write'),
+        generation: null,
       };
     }
   }
@@ -92,28 +99,22 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
    * @returns every name, across pages; rejects when a page cannot be read.
    */
   async list(bucket: string, prefix: string): Promise<string[]> {
-    const names: string[] = [];
-    let pageToken: string | undefined;
-    do {
-      const query = new URLSearchParams({ prefix });
-      if (pageToken !== undefined) {
-        query.set('pageToken', pageToken);
-      }
-      const exchange = await this.send(
-        'GET',
-        `${this.origin}/storage/v1/b/${encodeURIComponent(bucket)}/o?${query.toString()}`,
-        {},
-        null,
-      );
-      const problem = this.describeProblem(exchange, 'list');
-      if (problem !== null) {
-        throw new Error(problem);
-      }
-      const page = readListingPage(exchange.body);
-      names.push(...page.names);
-      pageToken = page.nextPageToken ?? undefined;
-    } while (pageToken !== undefined);
-    return names;
+    return (await this.readListing(bucket, prefix)).flatMap((page) => page.names);
+  }
+
+  /**
+   * Lists the objects under a prefix with their generations.
+   *
+   * @param bucket - the bucket.
+   * @param prefix - the names' common start; empty for the whole bucket.
+   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation.
+   */
+  async listObjects(bucket: string, prefix: string): Promise<IGcsListedObject[]> {
+    const pages = await this.readListing(bucket, prefix);
+    if (pages.some((page) => page.objects.length !== page.names.length)) {
+      throw new Error('Cloud Storage listed an object without a generation');
+    }
+    return pages.flatMap((page) => page.objects);
   }
 
   /**
@@ -137,6 +138,35 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
     if (problem !== null) {
       throw new Error(problem);
     }
+  }
+
+  /**
+   * Reads a listing page by page; a page may be empty and still name a next one
+   * (https://docs.cloud.google.com/storage/docs/json_api/v1/objects/list, retrieved 2026-12-29).
+   */
+  private async readListing(bucket: string, prefix: string): Promise<IGcsListingPage[]> {
+    const pages: IGcsListingPage[] = [];
+    let pageToken: string | undefined;
+    do {
+      const query = new URLSearchParams({ prefix });
+      if (pageToken !== undefined) {
+        query.set('pageToken', pageToken);
+      }
+      const exchange = await this.send(
+        'GET',
+        `${this.origin}/storage/v1/b/${encodeURIComponent(bucket)}/o?${query.toString()}`,
+        {},
+        null,
+      );
+      const problem = this.describeProblem(exchange, 'list');
+      if (problem !== null) {
+        throw new Error(problem);
+      }
+      const page = readListingPage(exchange.body);
+      pages.push(page);
+      pageToken = page.nextPageToken ?? undefined;
+    } while (pageToken !== undefined);
+    return pages;
   }
 
   /** Runs the two reads of one object; rejects only with a fault whose message names no token or body. */

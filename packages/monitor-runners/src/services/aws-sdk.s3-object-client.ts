@@ -4,16 +4,64 @@ import {
   ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
+  type PutObjectCommandOutput,
   S3ServiceException,
   type S3Client,
+  type _Object as S3Object,
 } from '@aws-sdk/client-s3';
 
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
 
 /** The status S3 answers a failed `If-Match` or `If-None-Match` with (design §1.3 S3-COND). */
 const preconditionFailedStatus = 412;
+
+/** The status S3 answers a conditional write with when a concurrent request got in its way. */
+const conditionalConflictStatus = 409;
+
+/** The error code of a write with `If-Match` whose key no longer exists; a missing bucket has another code. */
+const missingKeyErrorName = 'NoSuchKey';
+
+/**
+ * Decides whether an error is S3 refusing a write's condition.
+ *
+ * @remarks
+ * A condition fails with 412; with 409 when a concurrent request got in its way; and with 404 when `If-Match` names a
+ * key that is gone (https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html, retrieved
+ * 2026-12-29). In all three nothing was written and the caller has to read again.
+ *
+ * @param error - what the SDK rejected with.
+ * @returns whether the write was refused by its condition.
+ */
+function isConditionRefusal(error: unknown): boolean {
+  if (!(error instanceof S3ServiceException)) {
+    return false;
+  }
+  const status = error.$metadata.httpStatusCode;
+  return (
+    status === preconditionFailedStatus ||
+    status === conditionalConflictStatus ||
+    error.name === missingKeyErrorName
+  );
+}
+
+/**
+ * Narrows an answer's ETag. An empty one must not pass: the SDK leaves an empty `If-Match` out, so the next write
+ * would have no condition.
+ *
+ * @param etag - the ETag the store answered.
+ * @param key - the object's key, for the message.
+ * @returns the ETag.
+ * @throws Error when the store gave none.
+ */
+function requireEntityTag(etag: string | undefined, key: string): string {
+  if (etag === undefined || etag === '') {
+    throw new Error(`The store answered ${key} without an entity tag`);
+  }
+  return etag;
+}
 
 /**
  * The S3 object client over `@aws-sdk/client-s3` (F48, M16 design S-3): the Lambda entry's binding of
@@ -69,16 +117,7 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
     options: IS3PutOptions,
   ): Promise<boolean> {
     try {
-      await this.client.send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: key,
-          Body: body,
-          ContentType: options.contentType,
-          IfMatch: options.ifMatch,
-          IfNoneMatch: options.ifNoneMatch,
-        }),
-      );
+      await this.sendPut(bucket, key, body, options);
       return true;
     } catch (error) {
       if (
@@ -92,8 +131,70 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async writeObject(
+    bucket: string,
+    key: string,
+    body: Uint8Array,
+    options: IS3PutOptions,
+  ): Promise<string | null> {
+    try {
+      const response = await this.sendPut(bucket, key, body, options);
+      return requireEntityTag(response.ETag, key);
+    } catch (error) {
+      if (isConditionRefusal(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** @inheritdoc */
   async listKeys(bucket: string, prefix: string): Promise<string[]> {
-    const keys: string[] = [];
+    return (await this.listContents(bucket, prefix)).flatMap((object) =>
+      object.Key === undefined ? [] : [object.Key],
+    );
+  }
+
+  /** @inheritdoc */
+  async listObjects(bucket: string, prefix: string): Promise<IS3ListedObject[]> {
+    return (await this.listContents(bucket, prefix)).flatMap((object) =>
+      object.Key === undefined
+        ? []
+        : [{ key: object.Key, etag: requireEntityTag(object.ETag, object.Key) }],
+    );
+  }
+
+  /** @inheritdoc */
+  async deleteObject(bucket: string, key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  }
+
+  /** Sends one put with the media type, cache header and condition it is given. */
+  private sendPut(
+    bucket: string,
+    key: string,
+    body: string | Uint8Array,
+    options: IS3PutOptions,
+  ): Promise<PutObjectCommandOutput> {
+    return this.client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: body,
+        ContentType: options.contentType,
+        CacheControl: options.cacheControl,
+        IfMatch: options.ifMatch,
+        IfNoneMatch: options.ifNoneMatch,
+      }),
+    );
+  }
+
+  /**
+   * Lists a prefix's objects across every page: S3 gives at most 1,000 a page, and a next token while more remain
+   * (https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html, retrieved 2026-12-29).
+   */
+  private async listContents(bucket: string, prefix: string): Promise<S3Object[]> {
+    const contents: S3Object[] = [];
     let continuationToken: string | undefined;
     do {
       const page = await this.client.send(
@@ -103,18 +204,9 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
           ContinuationToken: continuationToken,
         }),
       );
-      keys.push(
-        ...(page.Contents ?? []).flatMap((object) =>
-          object.Key === undefined ? [] : [object.Key],
-        ),
-      );
+      contents.push(...(page.Contents ?? []));
       continuationToken = page.NextContinuationToken;
     } while (continuationToken !== undefined);
-    return keys;
-  }
-
-  /** @inheritdoc */
-  async deleteObject(bucket: string, key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    return contents;
   }
 }

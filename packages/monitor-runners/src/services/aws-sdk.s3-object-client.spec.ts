@@ -17,6 +17,19 @@ const accessDenied = new S3ServiceException({
   message: 'Access Denied',
 });
 
+/** Bytes that are not UTF-8 text, as a logo's are. */
+const logoBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
+
+/** @returns the SDK's error for a request S3 answered with this code and status. */
+function s3Refusal(name: string, httpStatusCode: number): S3ServiceException {
+  return new S3ServiceException({
+    name,
+    $fault: 'client',
+    $metadata: { httpStatusCode },
+    message: name,
+  });
+}
+
 describe('AwsSdkS3ObjectClient', () => {
   it('reads a NoSuchKey answer as a missing object and rethrows a 403', async () => {
     const sdk = new S3Client({ region: 'eu-west-2' });
@@ -101,5 +114,97 @@ describe('AwsSdkS3ObjectClient', () => {
 
     send.mockRejectedValueOnce(new NoSuchKey({ message: 'missing', $metadata: {} }));
     expect(await client.readObject('bucket', 'k')).toBeNull();
+  });
+
+  it('writes bytes with a cache header and a condition', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi.spyOn(sdk, 'send').mockResolvedValue({ $metadata: {}, ETag: '"new"' } as never);
+    const client = new AwsSdkS3ObjectClient(sdk);
+
+    const etag = await client.writeObject('site', 'assets/logo.png', logoBytes, {
+      contentType: 'image/png',
+      cacheControl: 'public, max-age=30',
+      ifMatch: '"old"',
+    });
+    await client.writeObject('site', 'emergency/a.json', logoBytes, {
+      contentType: 'application/json',
+      ifNoneMatch: '*',
+    });
+
+    expect(etag).toBe('"new"');
+    expect((send.mock.calls[0]?.[0] as PutObjectCommand).input).toEqual({
+      Bucket: 'site',
+      Key: 'assets/logo.png',
+      Body: logoBytes,
+      ContentType: 'image/png',
+      CacheControl: 'public, max-age=30',
+      IfMatch: '"old"',
+    });
+    expect((send.mock.calls[1]?.[0] as PutObjectCommand).input.IfNoneMatch).toBe('*');
+  });
+
+  it.each([
+    ['PreconditionFailed', 412],
+    ['ConditionalRequestConflict', 409],
+    ['NoSuchKey', 404],
+  ])('answers null when S3 refuses a condition with %s', async (name, httpStatusCode) => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    vi.spyOn(sdk, 'send').mockRejectedValueOnce(s3Refusal(name, httpStatusCode));
+
+    const etag = await new AwsSdkS3ObjectClient(sdk).writeObject('site', 'k', logoBytes, {
+      contentType: 'image/png',
+      ifMatch: '"old"',
+    });
+
+    expect(etag).toBeNull();
+  });
+
+  it.each([
+    ['AccessDenied', 403],
+    ['NoSuchBucket', 404],
+  ])('rejects a write that fails with %s', async (name, httpStatusCode) => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    vi.spyOn(sdk, 'send').mockRejectedValueOnce(s3Refusal(name, httpStatusCode));
+
+    await expect(
+      new AwsSdkS3ObjectClient(sdk).writeObject('site', 'k', logoBytes, {
+        contentType: 'image/png',
+        ifMatch: '"old"',
+      }),
+    ).rejects.toThrow(name);
+  });
+
+  it('lists keys with their entity tags across pages', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi
+      .spyOn(sdk, 'send')
+      .mockResolvedValueOnce({
+        $metadata: {},
+        Contents: [{ Key: 'a', ETag: '"1"' }],
+        NextContinuationToken: 'next',
+      } as never)
+      .mockResolvedValueOnce({ $metadata: {}, Contents: [{ Key: 'b', ETag: '"2"' }] } as never);
+
+    const objects = await new AwsSdkS3ObjectClient(sdk).listObjects('site', '');
+
+    expect(objects).toEqual([
+      { key: 'a', etag: '"1"' },
+      { key: 'b', etag: '"2"' },
+    ]);
+    expect((send.mock.calls[1]?.[0] as ListObjectsV2Command).input.ContinuationToken).toBe('next');
+  });
+
+  it('refuses an answer without an entity tag', async () => {
+    const sdk = new S3Client({ region: 'eu-west-2' });
+    const send = vi.spyOn(sdk, 'send');
+    const client = new AwsSdkS3ObjectClient(sdk);
+
+    send.mockResolvedValueOnce({ $metadata: {} } as never);
+    await expect(
+      client.writeObject('site', 'a', logoBytes, { contentType: 'image/png' }),
+    ).rejects.toThrow('a without an entity tag');
+
+    send.mockResolvedValueOnce({ $metadata: {}, Contents: [{ Key: 'a' }] } as never);
+    await expect(client.listObjects('site', '')).rejects.toThrow('a without an entity tag');
   });
 });

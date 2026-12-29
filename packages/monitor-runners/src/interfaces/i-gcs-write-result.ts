@@ -8,4 +8,6 @@ export interface IGcsWriteResult {
   isPreconditionFailed: boolean;
   /** Why it was not written, naming the cause and never the content; `null` once written. */
   problem: string | null;
+  /** The generation the write gave the object; `null` when nothing was written or the answer did not name it. */
+  generation: string | null;
 }

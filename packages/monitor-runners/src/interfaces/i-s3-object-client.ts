@@ -1,4 +1,5 @@
 import type { IObjectRead } from './i-object-read.js';
+import type { IS3ListedObject } from './i-s3-listed-object.js';
 import type { IS3PutOptions } from './i-s3-put-options.js';
 
 /**
@@ -48,6 +49,22 @@ export interface IS3ObjectClient {
   putObjectIf(bucket: string, key: string, body: string, options: IS3PutOptions): Promise<boolean>;
 
   /**
+   * Writes one object's bytes whole and gives its new ETag (F50, task 1730).
+   *
+   * @param bucket - the bucket's name.
+   * @param key - the object's key.
+   * @param body - the bytes to keep.
+   * @param options - the object's media type and cache header, and the condition, if any, the write needs.
+   * @returns the new ETag; `null` when S3 refused the condition, nothing written; every other failure rejects.
+   */
+  writeObject(
+    bucket: string,
+    key: string,
+    body: Uint8Array,
+    options: IS3PutOptions,
+  ): Promise<string | null>;
+
+  /**
    * Lists every key under a prefix.
    *
    * @param bucket - the bucket's name.
@@ -55,6 +72,15 @@ export interface IS3ObjectClient {
    * @returns the full keys, across every page.
    */
   listKeys(bucket: string, prefix: string): Promise<string[]>;
+
+  /**
+   * Lists every object under a prefix with its ETag (F50, task 1730).
+   *
+   * @param bucket - the bucket's name.
+   * @param prefix - the key prefix; empty for the whole bucket.
+   * @returns the full keys and their ETags, across every page.
+   */
+  listObjects(bucket: string, prefix: string): Promise<IS3ListedObject[]>;
 
   /**
    * Deletes one object; an absent key is not an error.

@@ -57,6 +57,26 @@ describe('LazyAwsSdkS3ObjectClient endpoint (F48 M17, task 1250)', () => {
     ]);
   });
 
+  it('sends a publishing write and a listing to the configured endpoint', async () => {
+    const store = await startLoopbackStore();
+    const client = new LazyAwsSdkS3ObjectClient({
+      read: (): Record<string, string> => ({
+        STAINLEX_MONITOR_S3_ENDPOINT: store.url,
+        STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'spec-key',
+        STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'spec-secret',
+      }),
+    });
+    vi.stubEnv('AWS_REGION', 'auto');
+
+    const etag = await client.writeObject('site', 'index.html', new Uint8Array([0xff]), {
+      contentType: 'text/html',
+    });
+
+    expect(etag).toBe('"e"');
+    expect(await client.listObjects('site', '')).toEqual([]);
+    expect(store.received.map((request) => request.method)).toEqual(['PUT', 'GET']);
+  });
+
   it('refuses a half-set key pair, naming the missing variable, and sends nothing', async () => {
     const store = await startLoopbackStore();
     const client = new LazyAwsSdkS3ObjectClient({

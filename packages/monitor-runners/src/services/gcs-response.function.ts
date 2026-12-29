@@ -9,6 +9,16 @@ function parseJson(body: Uint8Array): unknown {
   }
 }
 
+/** @returns the `generation` of an object resource; `null` when it has no string one. */
+function resolveGeneration(resource: unknown): string | null {
+  return typeof resource === 'object' &&
+    resource !== null &&
+    'generation' in resource &&
+    typeof resource.generation === 'string'
+    ? resource.generation
+    : null;
+}
+
 /**
  * Reads the generation from an object's metadata (objects.get).
  *
@@ -17,36 +27,50 @@ function parseJson(body: Uint8Array): unknown {
  * @throws when the body is not JSON or has no string `generation`; a fixed message that never carries the body.
  */
 export function readGeneration(body: Uint8Array): string {
-  const metadata = parseJson(body);
-  if (
-    typeof metadata === 'object' &&
-    metadata !== null &&
-    'generation' in metadata &&
-    typeof metadata.generation === 'string'
-  ) {
-    return metadata.generation;
+  const generation = resolveGeneration(parseJson(body));
+  if (generation === null) {
+    throw new Error('Cloud Storage answered object metadata without a generation');
   }
-  throw new Error('Cloud Storage answered object metadata without a generation');
+  return generation;
+}
+
+/**
+ * Reads the generation from the answer to an upload (objects.insert). The object is written by then, so an answer
+ * that cannot be read is not a failure.
+ *
+ * @param body - the response body.
+ * @returns the generation; `null` when the body does not name it.
+ */
+export function readWrittenGeneration(body: Uint8Array): string | null {
+  try {
+    return readGeneration(body);
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Reads one page of an object listing (objects.list).
  *
  * @param body - the response body.
- * @returns the page's object names and the next page's token.
+ * @returns the page's object names, its objects with their generations, and the next page's token.
  * @throws when the body is not JSON; a fixed message that never carries the body.
  */
 export function readListingPage(body: Uint8Array): IGcsListingPage {
   const page = parseJson(body);
   if (typeof page !== 'object' || page === null) {
-    return { names: [], nextPageToken: null };
+    return { names: [], objects: [], nextPageToken: null };
   }
   const items: unknown[] = 'items' in page && Array.isArray(page.items) ? page.items : [];
+  const named = items.flatMap((item) =>
+    typeof item === 'object' && item !== null && 'name' in item && typeof item.name === 'string'
+      ? [{ name: item.name, generation: resolveGeneration(item) }]
+      : [],
+  );
   return {
-    names: items.flatMap((item) =>
-      typeof item === 'object' && item !== null && 'name' in item && typeof item.name === 'string'
-        ? [item.name]
-        : [],
+    names: named.map((item) => item.name),
+    objects: named.flatMap(({ name, generation }) =>
+      generation === null ? [] : [{ name, generation }],
     ),
     nextPageToken:
       'nextPageToken' in page && typeof page.nextPageToken === 'string' ? page.nextPageToken : null,

@@ -1,4 +1,5 @@
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
@@ -47,8 +48,23 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async writeObject(
+    bucket: string,
+    key: string,
+    body: Uint8Array,
+    options: IS3PutOptions,
+  ): Promise<string | null> {
+    return (await this.load()).writeObject(bucket, key, body, options);
+  }
+
+  /** @inheritdoc */
   async listKeys(bucket: string, prefix: string): Promise<string[]> {
     return (await this.load()).listKeys(bucket, prefix);
+  }
+
+  /** @inheritdoc */
+  async listObjects(bucket: string, prefix: string): Promise<IS3ListedObject[]> {
+    return (await this.load()).listObjects(bucket, prefix);
   }
 
   /** @inheritdoc */

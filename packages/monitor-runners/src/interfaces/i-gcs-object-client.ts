@@ -1,3 +1,4 @@
+import type { IGcsListedObject } from './i-gcs-listed-object.js';
 import type { IGcsObjectRead } from './i-gcs-object-read.js';
 import type { IGcsObjectWrite } from './i-gcs-object-write.js';
 import type { IGcsWriteResult } from './i-gcs-write-result.js';
@@ -23,7 +24,7 @@ export interface IGcsObjectClient {
    * Writes one object, only while its generation is the one given.
    *
    * @param object - the object, with the generation it must still have.
-   * @returns whether it was written, whether the precondition failed, and why not.
+   * @returns whether it was written, whether the precondition failed, why not, and its new generation.
    */
   write(object: IGcsObjectWrite): Promise<IGcsWriteResult>;
 
@@ -35,6 +36,15 @@ export interface IGcsObjectClient {
    * @returns every name, across pages; rejects when a page cannot be read.
    */
   list(bucket: string, prefix: string): Promise<string[]>;
+
+  /**
+   * Lists the objects under a prefix with their generations (F50, task 1730).
+   *
+   * @param bucket - the bucket.
+   * @param prefix - the names' common start; empty for the whole bucket.
+   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation.
+   */
+  listObjects(bucket: string, prefix: string): Promise<IGcsListedObject[]>;
 
   /**
    * Deletes one object.

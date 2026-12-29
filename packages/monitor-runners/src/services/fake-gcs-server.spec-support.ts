@@ -1,9 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-/** One object the fake keeps. */
-interface IFakeGcsObject {
-  text: string;
+import { readFakeGcsUpload } from './fake-gcs-upload.spec-support.js';
+
+/** One object the fake keeps, with the headers it would be served with. */
+export interface IFakeGcsObject {
+  bytes: Buffer;
+  contentType: string | null;
+  cacheControl: string | null;
   generation: number;
 }
 
@@ -41,6 +45,8 @@ export class FakeGcsServer {
   failNextReadWith: number | null = null;
   /** A body the metadata read answers instead of the object's metadata, or `null`. */
   metadataBodyOverride: string | null = null;
+  /** The most objects one page of a listing holds. */
+  listPageSize = 1000;
   /** How many seconds each issued token lives. */
   tokenLifetimeSeconds = 3600;
 
@@ -77,9 +83,20 @@ export class FakeGcsServer {
    * @returns the generation it was given.
    */
   seed(bucket: string, name: string, text: string): string {
-    this.generationCounter += 1;
-    this.objects.set(`${bucket}/${name}`, { text, generation: this.generationCounter });
-    return String(this.generationCounter);
+    return this.store(bucket, name, {
+      bytes: Buffer.from(text, 'utf8'),
+      contentType: null,
+      cacheControl: null,
+    });
+  }
+
+  /**
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @returns the object with its bytes and headers, or `undefined` when it is missing.
+   */
+  objectOf(bucket: string, name: string): IFakeGcsObject | undefined {
+    return this.objects.get(`${bucket}/${name}`);
   }
 
   /**
@@ -88,7 +105,7 @@ export class FakeGcsServer {
    * @returns the object's text, or `undefined` when it is missing.
    */
   textOf(bucket: string, name: string): string | undefined {
-    return this.objects.get(`${bucket}/${name}`)?.text;
+    return this.objects.get(`${bucket}/${name}`)?.bytes.toString('utf8');
   }
 
   /**
@@ -117,7 +134,7 @@ export class FakeGcsServer {
     if (url.pathname === tokenPath) {
       this.answerToken(request, response);
     } else if (uploadPathPattern.test(url.pathname) && method === 'POST') {
-      this.answerUpload(url, body, response);
+      this.answerUpload(url, request, body, response);
     } else if (listPathPattern.test(url.pathname)) {
       this.answerList(url, response);
     } else if (objectPathPattern.test(url.pathname)) {
@@ -140,7 +157,18 @@ export class FakeGcsServer {
     });
   }
 
-  private answerUpload(url: URL, body: string, response: ServerResponse): void {
+  private store(bucket: string, name: string, upload: Omit<IFakeGcsObject, 'generation'>): string {
+    this.generationCounter += 1;
+    this.objects.set(`${bucket}/${name}`, { ...upload, generation: this.generationCounter });
+    return String(this.generationCounter);
+  }
+
+  private answerUpload(
+    url: URL,
+    request: IncomingMessage,
+    body: Buffer,
+    response: ServerResponse,
+  ): void {
     const bucket = uploadPathPattern.exec(url.pathname)?.[1] ?? '';
     const name = url.searchParams.get('name') ?? '';
     if (this.failNextWriteWith !== null) {
@@ -156,13 +184,26 @@ export class FakeGcsServer {
       this.reply(response, 412, {});
       return;
     }
-    this.reply(response, 200, { name, generation: this.seed(bucket, name, body) });
+    const upload = readFakeGcsUpload(
+      url.searchParams.get('uploadType'),
+      request.headers['content-type'],
+      body,
+    );
+    this.reply(response, 200, { name, generation: this.store(bucket, name, upload) });
   }
 
   private answerList(url: URL, response: ServerResponse): void {
     const bucket = listPathPattern.exec(url.pathname)?.[1] ?? '';
     const names = this.namesUnder(bucket, url.searchParams.get('prefix') ?? '');
-    this.reply(response, 200, { items: names.map((name) => ({ name })) });
+    const start = Number(url.searchParams.get('pageToken') ?? '0');
+    const end = start + this.listPageSize;
+    this.reply(response, 200, {
+      items: names.slice(start, end).map((name) => ({
+        name,
+        generation: String(this.objectOf(bucket, name)?.generation),
+      })),
+      ...(end < names.length ? { nextPageToken: String(end) } : {}),
+    });
   }
 
   private answerObject(url: URL, method: string, response: ServerResponse): void {
@@ -206,7 +247,7 @@ export class FakeGcsServer {
     if (expected !== null && expected !== String(object.generation)) {
       this.reply(response, 412, {});
     } else {
-      response.writeHead(200, { 'content-type': 'text/plain' }).end(object.text);
+      response.writeHead(200, { 'content-type': 'text/plain' }).end(object.bytes);
     }
   }
 
@@ -214,11 +255,11 @@ export class FakeGcsServer {
     response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   }
 
-  private async readBody(request: IncomingMessage): Promise<string> {
+  private async readBody(request: IncomingMessage): Promise<Buffer> {
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
       chunks.push(chunk as Buffer);
     }
-    return Buffer.concat(chunks).toString('utf8');
+    return Buffer.concat(chunks);
   }
 }
