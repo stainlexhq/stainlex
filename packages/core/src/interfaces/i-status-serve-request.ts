@@ -9,6 +9,8 @@ export interface IStatusServeRequest {
   config: IRunnableStatusConfig;
   /** The parts that a fault in `status.yml` switches off, for the admin to say so. */
   offParts: readonly StatusConfigPart[];
+  /** Every fault of `status.yml`, for `GET P/doctor`. */
+  configDiagnostics: readonly IDiagnostic[];
   /** The absolute folder of `status.yml`, which a store such as `./page` is in. */
   configDirectory: string;
   /** The absolute path of the database, which is made when it is not there; its folder must exist. */
