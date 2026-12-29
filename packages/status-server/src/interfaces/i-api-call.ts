@@ -11,7 +11,7 @@ export interface IApiCall {
   parameters: ReadonlyMap<string, string>;
   /** What stands after the `?`. */
   query: URLSearchParams;
-  /** The JSON that was sent; empty for a call without a body. */
+  /** What was sent, as JSON or as a form, whose values are all texts; empty for a call without a body. */
   body: IJsonObject;
   /** Who asks, for the services that change the page. The change's id is the call's `Idempotency-Key`. */
   request: IContentRequest;

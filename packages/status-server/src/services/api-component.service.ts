@@ -15,6 +15,7 @@ import type { IApiCall, IApiCallLine } from '../interfaces/i-api-call.js';
 import type { IApiComponent } from '../interfaces/i-api-component.js';
 import { readApiChoice, readApiObject, readApiSwitch, readApiText } from './api-body.function.js';
 import type { ApiListService } from './api-list.service.js';
+import { createDeletedSinceRefusal } from './api-refusal.function.js';
 import { toApiTime } from './api-time.function.js';
 
 /**
@@ -41,6 +42,7 @@ export class ApiComponentService {
       { method: 'POST', ...all, scope: write, answer: (call) => this.create(call) },
       { method: 'GET', ...one, scope: read, answer: (call) => this.get(call) },
       { method: 'PATCH', ...one, scope: write, answer: (call) => this.change(call) },
+      { method: 'PUT', ...one, scope: write, answer: (call) => this.change(call) },
       { method: 'DELETE', ...one, scope: write, answer: (call) => this.delete(call) },
     ];
   }
@@ -99,12 +101,12 @@ export class ApiComponentService {
     };
   }
 
-  /** @returns a component that was just written, also when a repeated call finds it archived since. */
+  /** @returns a component that was written, by this call or by an earlier one with the same `Idempotency-Key`. */
   private async readWritten(pageId: string, id: string): Promise<IApiComponent> {
-    const components = await this.content.components.listWithArchived(pageId);
+    const components = await this.content.components.list(pageId);
     const component = components.find((candidate) => candidate.id === id);
     if (component === undefined) {
-      throw new RequestRefusedException(404);
+      throw createDeletedSinceRefusal('component');
     }
     return this.mapComponent(component, pageId);
   }

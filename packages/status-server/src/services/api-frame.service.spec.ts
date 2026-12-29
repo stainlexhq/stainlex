@@ -117,6 +117,20 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect(again.body).toEqual({ id, page_id, name, description, components });
   });
 
+  it('says of a repeated create that what it made was deleted since', async () => {
+    const headers = { 'Idempotency-Key': 'group-1' };
+    const body = { component_group: { name: 'Front', components: [] } };
+    const group = { method: 'POST', path: '/component-groups', body, headers };
+    for (const call of [toMake('Search', 'part-1'), group]) {
+      const made = await api.call(call);
+      const path = `${call.path}/${String(made.body.id)}`;
+      await api.call({ method: 'DELETE', path });
+      const again = await api.call(call);
+      expect([made.status, again.status]).toEqual([201, 404]);
+      expect(again.body.message).toMatch(/was made and then deleted/);
+    }
+  });
+
   it('refuses a write with a read key', async () => {
     const headers = {
       Authorization: `OAuth ${await api.makeKey({ id: 'reader', scope: 'read' })}`,
@@ -180,7 +194,52 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect((await api.send('/v1/pages/page/components.json', { headers })).status).toBe(200);
   });
 
-  it('takes JSON only, and not too much of it', async () => {
+  it('takes the form that curl sends for the same as JSON', async () => {
+    const send = (method: string, path: string, body: string): Promise<ITestAnswer> =>
+      api.send(`/v1/pages/page${path}`, {
+        ...{ method, body },
+        headers: {
+          Authorization: `OAuth ${api.key}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      });
+    const made = await send(
+      'POST',
+      '/components',
+      'component[name]=Search+box&component%5Bstatus%5D=major_outage&component[showcase]=false',
+    );
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({
+      ...{ name: 'Search box', status: 'major_outage', showcase: false },
+    });
+    const { id } = await api.screens.find('Sandbox');
+    const ids = [String(made.body.id), id];
+    const list = ids.map((one) => `component_group[components][]=${one}`).join('&');
+    const group = await send(
+      'POST',
+      '/component-groups',
+      `description=Seen&component_group[name]=Front&${list}`,
+    );
+    expect(group.body).toMatchObject({ name: 'Front', description: 'Seen', components: ids });
+
+    const path = `/components/${id}`;
+    const wrong = [
+      ...['component[__proto__][status]=x', '__proto__[component]=x', 'component[constructor]=x'],
+      ...['component[a][b][c][d][e]=x', 'component[status', 'component[][status]=x', '=x'],
+      ...['component=x&component[status]=x', 'component[a][]=x&component[a]=x'],
+      JSON.stringify({ component: { status: 'major_outage' } }),
+    ];
+    for (const body of wrong) {
+      const answer = await send('PATCH', path, body);
+      expect([answer.status, Object.keys(answer.body)], body).toEqual([400, ['message']]);
+    }
+    expect((await send('PATCH', path, 'component[status]=broken')).status).toBe(422);
+    expect((await send('PATCH', path, 'component[showcase]=yes')).status).toBe(422);
+    expect((await send('PATCH', path, `a=${'x'.repeat(256 * 1024)}`)).status).toBe(413);
+    expect((await api.screens.find('Sandbox')).ownStatus).toBe('operational');
+  });
+
+  it('takes no other kind of body, and not too much of it', async () => {
     const post = (type: string, body: string): Promise<ITestAnswer> =>
       api.send('/v1/pages/page/components', {
         ...{ method: 'POST', body },
@@ -188,8 +247,8 @@ describe('the frame of the API (F50, task 1760)', () => {
       });
     const json = JSON.stringify({ component: { name: 'Search' } });
     expect((await post('application/json; charset=utf-8', json)).status).toBe(201);
-    const form = await post('application/x-www-form-urlencoded', 'component[name]=Form');
-    expect([form.status, form.body.message]).toEqual([
+    const plain = await post('text/plain', json);
+    expect([plain.status, plain.body.message]).toEqual([
       400,
       expect.stringContaining('Content-Type: application/json'),
     ]);

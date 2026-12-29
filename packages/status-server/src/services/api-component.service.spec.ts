@@ -130,6 +130,21 @@ describe('the API for components (F50, task 1760)', () => {
     expect(changes).toEqual([{ actorKind: 'token', actorId: 'script', action: 'change' }]);
   });
 
+  it('does for PUT what it does for PATCH', async () => {
+    const path = `/components/${await findId('Refunds')}`;
+    const before = (await api.call({ path })).body;
+    const body = { component: { status: 'partial_outage' } };
+    const put = await api.call({ method: 'PUT', path, body });
+    expect([put.status, put.body]).toEqual([200, { ...before, status: 'partial_outage' }]);
+
+    const groupPath = `/component-groups/${await api.screens.findGroupId('Payments')}`;
+    const group = (await api.call({ path: groupPath })).body;
+    const named = await api.call({
+      ...{ method: 'PUT', path: groupPath, body: { component_group: { name: 'Paying' } } },
+    });
+    expect([named.status, named.body]).toEqual([200, { ...group, name: 'Paying' }]);
+  });
+
   it('takes a component out of its group for the word null as for null', async () => {
     for (const [name, group_id] of [
       ['Refunds', 'null'],

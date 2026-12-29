@@ -12,7 +12,7 @@ import type { IApiCall, IApiCallLine } from '../interfaces/i-api-call.js';
 import type { IApiComponentGroup } from '../interfaces/i-api-component.js';
 import { readApiIds, readApiObject, readApiText } from './api-body.function.js';
 import type { ApiListService } from './api-list.service.js';
-import { createApiRefusal } from './api-refusal.function.js';
+import { createApiRefusal, createDeletedSinceRefusal } from './api-refusal.function.js';
 import { toApiTime } from './api-time.function.js';
 
 /**
@@ -42,6 +42,7 @@ export class ApiComponentGroupService {
       { method: 'POST', ...all, scope: write, answer: (call) => this.create(call) },
       { method: 'GET', ...one, scope: read, answer: (call) => this.get(call) },
       { method: 'PATCH', ...one, scope: write, answer: (call) => this.change(call) },
+      { method: 'PUT', ...one, scope: write, answer: (call) => this.change(call) },
       { method: 'DELETE', ...one, scope: write, answer: (call) => this.delete(call) },
     ];
   }
@@ -51,7 +52,11 @@ export class ApiComponentGroupService {
   }
 
   private async get({ pageId, parameters }: IApiCall): Promise<Response> {
-    return Response.json(await this.requireGroup(pageId, parameters.get('id')));
+    const group = await this.findGroup(pageId, parameters.get('id'));
+    if (group === undefined) {
+      throw new RequestRefusedException(404);
+    }
+    return Response.json(group);
   }
 
   private async create({ pageId, body, request }: IApiCall): Promise<Response> {
@@ -63,14 +68,14 @@ export class ApiComponentGroupService {
       ...fields,
       name: fields.name ?? '',
     });
-    return Response.json(await this.requireGroup(pageId, target.id), { status: 201 });
+    return Response.json(await this.readWritten(pageId, target.id), { status: 201 });
   }
 
   /** Changes what is sent. The reference asks for both the name and the components; one alone is taken here too. */
   private async change({ pageId, parameters, body, request }: IApiCall): Promise<Response> {
     const id = parameters.get('id') ?? '';
     await this.content.componentGroups.change(request, id, this.readFields(body));
-    return Response.json(await this.requireGroup(pageId, id));
+    return Response.json(await this.readWritten(pageId, id));
   }
 
   /** Deletes a group and answers with what it was. Its components stay on the page without a group. */
@@ -92,10 +97,18 @@ export class ApiComponentGroupService {
     };
   }
 
-  private async requireGroup(pageId: string, id: string | undefined): Promise<IApiComponentGroup> {
-    const group = (await this.readAll(pageId)).find((candidate) => candidate.id === id);
+  private async findGroup(
+    pageId: string,
+    id: string | undefined,
+  ): Promise<IApiComponentGroup | undefined> {
+    return (await this.readAll(pageId)).find((group) => group.id === id);
+  }
+
+  /** @returns a group that was written, by this call or by an earlier one with the same `Idempotency-Key`. */
+  private async readWritten(pageId: string, id: string): Promise<IApiComponentGroup> {
+    const group = await this.findGroup(pageId, id);
     if (group === undefined) {
-      throw new RequestRefusedException(404);
+      throw createDeletedSinceRefusal('group');
     }
     return group;
   }

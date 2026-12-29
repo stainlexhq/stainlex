@@ -28,6 +28,19 @@ export function createApiRefusal(
 }
 
 /**
+ * Makes the refusal of a call that was sent again after what it wrote had been deleted.
+ *
+ * @param thing - what it wrote, such as `component`.
+ * @returns the refusal, to throw.
+ */
+export function createDeletedSinceRefusal(thing: string): RequestRefusedException {
+  return createApiRefusal(
+    404,
+    `This ${thing} was made and then deleted. To make another one, send the call with a new Idempotency-Key.`,
+  );
+}
+
+/**
  * Turns what a call threw into the answer it gets.
  *
  * @param error - what the call threw.

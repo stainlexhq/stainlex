@@ -9,6 +9,7 @@ import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
 import type { IApiRouteContext } from '../interfaces/i-route-context.js';
 import type { IApiRoute } from '../interfaces/i-route.js';
 import { isJsonObject } from './api-body.function.js';
+import { readApiForm } from './api-form-body.function.js';
 import { createApiRefusal, toApiRefusal } from './api-refusal.function.js';
 import { readPage } from './read-page.function.js';
 
@@ -22,7 +23,7 @@ function parseJson(text: string): JsonValue | undefined {
 }
 
 /**
- * What every call of the API has in common (F50, design part 3 §12 and appendix §D): it finds the page, reads the JSON and
+ * What every call of the API has in common (F50, design part 3 §12 and appendix §D): it finds the page, reads the body and
  * the `Idempotency-Key`, and turns what goes wrong into an answer in Statuspage's shape.
  *
  * @remarks
@@ -83,17 +84,20 @@ export class ApiFrameService {
     };
   }
 
-  /** @returns the JSON of the call. */
+  /** @returns the object of the call, the same for JSON and for a form. */
   private async readBody(request: Request): Promise<IJsonObject> {
     const text = await request.text();
     if (text === '') {
       return {};
     }
     const type = request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase();
+    if (type === 'application/x-www-form-urlencoded') {
+      return readApiForm(text);
+    }
     if (type !== 'application/json') {
       throw createApiRefusal(
         400,
-        'Send the body as JSON, with the header "Content-Type: application/json".',
+        'Send the body as JSON, with the header "Content-Type: application/json", or as a form, with "Content-Type: application/x-www-form-urlencoded".',
       );
     }
     const body = parseJson(text);

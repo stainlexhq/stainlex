@@ -71,15 +71,19 @@ export function readApiText(
  *
  * @param part - the object it is in.
  * @param name - the key.
- * @returns its value; `undefined` when it was not sent.
- * @throws {RequestRefusedException} 422 when it is neither `true` nor `false`.
+ * @returns its value; `undefined` when it was not sent. The words `true` and `false` count too, because a form has no other
+ *   way to say it.
+ * @throws {RequestRefusedException} 422 for anything else.
  */
 export function readApiSwitch(part: IJsonObject, name: string): boolean | undefined {
   const value = part[name];
-  if (value !== undefined && typeof value !== 'boolean') {
+  if (value === undefined || typeof value === 'boolean') {
+    return value;
+  }
+  if (value !== 'true' && value !== 'false') {
     throw refuseValue(name, 'true or false');
   }
-  return value;
+  return value === 'true';
 }
 
 /**
