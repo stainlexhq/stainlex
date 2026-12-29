@@ -70,11 +70,13 @@ body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: va
 /* Parts and uptime */
 .part-group + .part-group, .part-list + .part-group { border-top: 1px solid var(--status-line); }
 .part-group > summary { padding: 0.5rem var(--status-space-5); color: var(--status-text-muted); font-size: var(--status-size-small); }
+.part-group > summary:has(small) { padding-block: 0.5rem; }
 .part-group > summary h3 { font-size: inherit; font-weight: 400; }
+.part-group > summary:has(small) h3 { line-height: 1.25rem; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--status-space-2) var(--status-space-4); padding: 0.625rem var(--status-space-5); border-top: 1px solid var(--status-line); }
 .panel-header + .part-list > .part:first-child { border-top: 0; }
 .part-name { font-size: var(--status-size-small); font-weight: 500; line-height: 1.25rem; }
-.part-name small { display: block; color: var(--status-text-muted); font-size: var(--status-size-label); font-weight: 400; }
+.part-name small, .part-group > summary small { display: block; color: var(--status-text-muted); font-size: var(--status-size-label); font-weight: 400; }
 .part > .figure { grid-area: figure; text-align: right; }
 /*
  * Ninety days on whole pixels, so that every bar is the same. Good days are the background; a run of other days is one
@@ -159,6 +161,7 @@ ${dayClasses}
   .status-main .columns { align-items: stretch; }
   .past-panel { display: flex; flex-direction: column; }
   .past-panel > .panel-footer { margin-top: auto; }
+  .updates-panel { align-self: start; }
   .part-with-uptime { grid-template-columns: minmax(0, 1fr) 11rem 537px 3.5rem; grid-template-areas: 'name state bars figure'; column-gap: var(--status-space-6); }
   .part-with-uptime .state { justify-self: start; }
   .uptime-head ~ * .part:not(.part-with-uptime) { grid-template-columns: minmax(0, 1fr) 11rem 537px 3.5rem; column-gap: var(--status-space-6); }

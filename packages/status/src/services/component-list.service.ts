@@ -62,14 +62,14 @@ ${hasUptime ? this.renderAxis(model.days) : ''}${this.renderEntries(model, compo
 
   /** @returns a group, which is open when it has trouble. */
   private renderGroup(
-    { id, name }: ISiteGroup,
+    { id, name, description }: ISiteGroup,
     components: readonly ISiteComponent[],
     days: ISiteDays,
     isOpenAnyway: boolean,
   ): SafeHtml {
     const isOpen =
       isOpenAnyway || components.some(({ shownStatus }) => troubleStatuses.includes(shownStatus));
-    return safeHtml`<details class="part-group" data-status-key="group:${id}"${isOpen ? ' open' : ''}><summary>${renderPageIcon('chevron')}<h3>${name}</h3></summary>
+    return safeHtml`<details class="part-group" data-status-key="group:${id}"${isOpen ? ' open' : ''}><summary>${renderPageIcon('chevron')}<h3>${name}${renderDescription(description)}</h3></summary>
 <ul data-status-key="parts-of:${id}">
 ${components.map((component) => this.renderComponent(component, days, 'h4'))}</ul></details>
 `;
@@ -92,10 +92,9 @@ ${components.map((component) => this.renderComponent(component, days, 'h3'))}</u
     days: ISiteDays,
     heading: 'h3' | 'h4',
   ): SafeHtml {
-    const about = description === null ? '' : safeHtml` <small>${description}</small>`;
     const bars = uptime === null ? '' : safeHtml`${this.bars.renderBars(name, uptime, days)}\n`;
     return safeHtml`<li class="part${uptime === null ? '' : ' part-with-uptime'}" data-status-key="part:${id}">
-<${heading} class="part-name">${name}${about}</${heading}>
+<${heading} class="part-name">${name}${renderDescription(description)}</${heading}>
 ${bars}${renderPageState(stateByStatus[shownStatus], pageWords.statuses[shownStatus].label)}
 </li>
 `;
@@ -128,6 +127,11 @@ ${lines}</ul></details>
 ${inWords}</div>
 `;
   }
+}
+
+/** @returns what a part or a group is, as a muted line under its name; nothing when nobody wrote it. */
+function renderDescription(description: string | null): SafeHtml | string {
+  return description === null ? '' : safeHtml` <small>${description}</small>`;
 }
 
 /** @returns the groups with a part to show, and the parts without a group, by their position on the page. */

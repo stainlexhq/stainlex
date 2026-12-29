@@ -77,6 +77,14 @@ describe('ComponentListService, UptimeBarService and TroubleDaysService (F50, ta
     ]);
   });
 
+  it('shows what a group is under its name', () => {
+    const [group] = calm.groups;
+    const groups = group === undefined ? [] : [{ ...group, description: 'Cards & banks' }];
+    const page = list.renderComponents({ ...calm, groups }).toString();
+
+    expect(page).toContain('<h3>Payments <small>Cards &amp; banks</small></h3></summary>');
+  });
+
   it('links a day to its incident, and names three parts at most', () => {
     const incident = createIncidentModel();
     const lines = troubleDays.listDays(incident, incident.components).join('');

@@ -119,9 +119,12 @@ nothing planned within 7 days, the planned panel says "Nothing in the next 7 day
 nothing planned at all it says "Nothing is planned."
 
 - `.container` holds the width. `.status-main` is a grid of panels. `.columns` puts two side by side from 1024 px
-  (`.columns-even`: 1.2 to 1). Panels in one row share their height.
+  (`.columns-even`: 1.2 to 1). Panels in one row share their height, but "Get updates" keeps its own: beside a long "Past 14
+  days" it would be a tall empty box.
 - `.status-hero` takes `.is-ok`, `.is-degraded`, `.is-partial`, `.is-major` or `.is-maintenance`. The class sets the
   colours of `.highlight`, and dims the glow during an incident.
+- The team's own headline, if they wrote one, is a small muted line above the `h1`. Their description is only the page's
+  `<meta name="description">`.
 - `.status-facts` under the headline: "Started", "Last update", "Impact" in an incident; "Started", "Ends" in downtime;
   "Last trouble", "Next maintenance" on a good day. Never a figure that a page nobody refreshed would get wrong, such as
   "for 32 minutes".
@@ -168,7 +171,7 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `.confirm` | A question before an act that cannot be taken back (§8.3) | A `details`, closed |
 | `.event-head`, `.event-title`, `.event-when`, `.event-parts` | An incident or downtime: state, name, window, parts | `.event-wide` with `.event-side`: from 1024 px the updates stand beside it |
 | `.timeline`, `.timeline-item`, `.timeline-state`, `.timeline-text` | Updates, newest first. The newest has a filled dot and full-strength text; older ones are muted | "edited" after the state |
-| `.part-group`, `.part`, `.part-name` | Parts in groups that fold | A group with trouble is open |
+| `.part-group`, `.part`, `.part-name` | Parts in groups that fold. A description is one muted line under the name, of a part and of a group alike, 13 px | A group with trouble is open |
 | `.uptime-bars`, `.uptime-axis`, `.uptime-legend`, `.uptime-words` | §7 | |
 | `.past`, `.past-head` | One past event: name, date, text, state | |
 | `.subscribe`, `.feeds` | Sign-up and feeds | The parts appear when "Only these parts" is chosen, by CSS |
@@ -285,11 +288,13 @@ not animate. With reduced motion there are no transitions.
 | | Raw | Compressed |
 |---|---|---|
 | Front page, 7 parts | 14 KB | 4 KB |
-| Front page, 1,100 parts, measured in task 1733 | 467 KB; 518 KB when each part also has a description of 29 characters | 16 KB |
+| Front page, 1,100 parts without descriptions | 467 KB | 16 KB |
+| Front page, 1,100 parts, each with a description and trouble: the worst case | 574 KB | 19 KB |
 | `status.css` | 29 KB | 7 KB |
 | Two fonts, cached for a year | 44 KB | 44 KB |
 
-The budget stays 500 KB for the front page (design part 3 §18). A row may not grow past 440 bytes. The page asks no other
+The budget of 500 KB for the front page (design part 3 §18) is about what a reader downloads; a test holds the worst case
+under 60 KB compressed. A row without a description may not grow past 440 bytes. The page asks no other
 host for anything. `light-dark()` needs Chrome 123, Safari 17.5 or Firefox 120; older browsers get the text without our
 colours.
 

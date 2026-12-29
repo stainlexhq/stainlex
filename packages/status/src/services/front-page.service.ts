@@ -104,7 +104,7 @@ function renderFeeds(page: ISitePage): SafeHtml {
   const links = feeds.map(
     ([key, label]) => safeHtml`<a href="${toPageAddress(page, key)}">${label}</a> `,
   );
-  return safeHtml`<section class="panel" id="get-updates" data-status-key="get-updates" aria-labelledby="updates">
+  return safeHtml`<section class="panel updates-panel" id="get-updates" data-status-key="get-updates" aria-labelledby="updates">
 <div class="panel-header"><h2 class="panel-title" id="updates">${pageWords.shell.getUpdates}</h2></div>
 <div class="panel-body small feeds">${links}</div>
 </section>

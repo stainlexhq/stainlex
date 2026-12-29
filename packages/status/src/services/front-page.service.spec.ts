@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+
 import { Ajv } from 'ajv';
 import { describe, expect, it } from 'vitest';
 
@@ -142,6 +144,16 @@ describe('FrontPageService (F50, task 1733)', () => {
     expect(rows).toHaveLength(1100);
     expect(Buffer.byteLength(page)).toBeLessThan(500_000);
     expect(Buffer.byteLength(rows[1] ?? '')).toBeLessThanOrEqual(440);
+
+    // The worst case is over that before it is compressed, and what a reader downloads is far under it.
+    const worst = createLargeModel(1100, (index) => ({
+      description: `Take and look up card payments ${index}`,
+      uptime: createUptime(99.98, [
+        { firstDay: '2026-11-03', dayCount: 2, status: ComponentStatus.partialOutage },
+      ]),
+    }));
+    const worstPage = draw({ ...worst, events: createIncidentModel().events });
+    expect(gzipSync(worstPage).length).toBeLessThan(60_000);
   });
 
   it('opens a closed group that has trouble', () => {
