@@ -132,6 +132,42 @@ const processStreamRestrictions = ['stdout', 'stderr'].map((property) => ({
     'Diagnostics are data and one reporter renders them (P6). Write through the reporter, not process streams.',
 }));
 
+/**
+ * What `@stainlex/status` and `@stainlex/status-server` may not load (F50, design part 1 §3). Both run on Workers too, so
+ * a Node built-in belongs in an adapter; and the page must be writable without the admin, so the first never loads the
+ * second.
+ */
+const nodeImportRestriction = {
+  regex: '^node:',
+  message:
+    'The status packages also run on Workers. Put the Node built-in in an adapter in packages/status-runners.',
+};
+const statusServerImportRestriction = {
+  regex: String.raw`\bstatus-server\b`,
+  message:
+    'Writing the status page must work without a server, so status never loads status-server.',
+};
+
+/**
+ * Refuses modules by name, imported or exported from (`no-restricted-imports`) and loaded with `import()`, which that
+ * rule does not see (`no-restricted-syntax`).
+ *
+ * @param {Array<typeof nodeImportRestriction>} restrictions what to refuse, and why
+ * @returns {Record<string, unknown>} an ESLint rules object
+ */
+function importRestrictionRules(restrictions) {
+  return {
+    'no-restricted-imports': ['error', { patterns: restrictions }],
+    'no-restricted-syntax': [
+      'error',
+      ...restrictions.map(({ regex, message }) => ({
+        selector: `ImportExpression > Literal[value=/${regex}/]`,
+        message,
+      })),
+    ],
+  };
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -338,6 +374,21 @@ export default tseslint.config(
   {
     files: ['packages/migrate/src/services/wire-recording.spec-support.ts'],
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
+  },
+
+  // The status packages' layers (F50, task 1720). Specs and their support run on Node only, so they may use its built-ins.
+  {
+    files: ['packages/status/src/**/*.ts'],
+    rules: importRestrictionRules([nodeImportRestriction, statusServerImportRestriction]),
+  },
+  {
+    files: ['packages/status/src/**/*.{spec,spec-support}.ts'],
+    rules: importRestrictionRules([statusServerImportRestriction]),
+  },
+  {
+    files: ['packages/status-server/src/**/*.ts'],
+    ignores: ['**/*.{spec,spec-support}.ts'],
+    rules: importRestrictionRules([nodeImportRestriction]),
   },
 
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and

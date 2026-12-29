@@ -61,6 +61,15 @@ importers:
       '@stainlex/source-positions':
         specifier: workspace:*
         version: link:packages/source-positions
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:packages/status
+      '@stainlex/status-runners':
+        specifier: workspace:*
+        version: link:packages/status-runners
+      '@stainlex/status-server':
+        specifier: workspace:*
+        version: link:packages/status-server
       '@stainlex/surface':
         specifier: workspace:*
         version: link:packages/surface
@@ -664,6 +673,54 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+
+  packages/status:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:../monitor
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+
+  packages/status-runners:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:../monitor
+      '@stainlex/monitor-runners':
+        specifier: workspace:*
+        version: link:../monitor-runners
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:../status
+      '@stainlex/status-server':
+        specifier: workspace:*
+        version: link:../status-server
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
+
+  packages/status-server:
+    dependencies:
+      '@stainlex/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
+      '@stainlex/monitor':
+        specifier: workspace:*
+        version: link:../monitor
+      '@stainlex/status':
+        specifier: workspace:*
+        version: link:../status
+      '@stainlex/writer-kit':
+        specifier: workspace:*
+        version: link:../writer-kit
 
   packages/surface:
     dependencies:

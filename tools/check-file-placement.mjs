@@ -70,6 +70,8 @@ const projectRoot = resolveProjectRoot();
  * `IRunnerEnvironment`, M16 task 1009).
  * `openapi-to-postman.collection-converter.ts` (the `ICollectionConverter` adapter of `@stainlex/postman`, F49 task 1401).
  * `slack.alert-channel.ts` (an `IAlertChannel` adapter of the monitor's alert fan-out, M17 task 1204).
+ * `node-sqlite.status-database.ts`, `folder.publish-target.ts`, `smtp.status-mailer.ts`, `github.sign-in-method.ts`,
+ * `slack.team-alerter.ts` and `node.dns-lookup.ts` (the status page's adapters behind its ports, F50 task 1720).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -108,6 +110,12 @@ const folderBySuffix = [
   { suffix: '.validator-source.ts', folder: 'services' },
   { suffix: '.runner-environment.ts', folder: 'services' },
   { suffix: '.collection-converter.ts', folder: 'services' },
+  { suffix: '.status-database.ts', folder: 'services' },
+  { suffix: '.publish-target.ts', folder: 'services' },
+  { suffix: '.status-mailer.ts', folder: 'services' },
+  { suffix: '.sign-in-method.ts', folder: 'services' },
+  { suffix: '.team-alerter.ts', folder: 'services' },
+  { suffix: '.dns-lookup.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
@@ -158,8 +166,9 @@ const generatorPackageScope = '@stainlex/';
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
-// A target's or the monitor's test code, which the specs of other packages may build the package through.
-const targetTestSupportPathPattern = /^packages\/(?:targets\/[^/]+|monitor)\/src\/test-support\//;
+// A target's, the monitor's or a status package's test code, which the specs of other packages may build the package through.
+const targetTestSupportPathPattern =
+  /^packages\/(?:targets\/[^/]+|monitor|status|status-server)\/src\/test-support\//;
 /** The one kind of file a target's `src/test-support/` holds. */
 const specSupportSuffix = '.spec-support.ts';
 /** The package that must not import a target, and the prefix every target package's name has. */

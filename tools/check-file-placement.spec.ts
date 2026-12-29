@@ -93,6 +93,39 @@ describe('check-file-placement', () => {
     );
   });
 
+  it('places each new role noun in services', async () => {
+    const roleNouns = [
+      { packageName: 'status-runners', fileName: 'node-sqlite.status-database.ts' },
+      { packageName: 'status-runners', fileName: 'folder.publish-target.ts' },
+      { packageName: 'status-runners', fileName: 'smtp.status-mailer.ts' },
+      { packageName: 'status-server', fileName: 'github.sign-in-method.ts' },
+      { packageName: 'status-server', fileName: 'slack.team-alerter.ts' },
+      { packageName: 'status-runners', fileName: 'node.dns-lookup.ts' },
+    ];
+
+    for (const { packageName, fileName } of roleNouns) {
+      const suffix = fileName.slice(fileName.indexOf('.'));
+      const placed = await checkImport(`packages/${packageName}/src/services/${fileName}`, 'ajv');
+      const misplaced = await checkImport(`packages/${packageName}/src/${fileName}`, 'ajv');
+
+      expect(placed.status).toBe(0);
+      expect(misplaced.status).toBe(1);
+      expect(misplaced.stdout).toContain(`${fileName}: *${suffix} belongs in services/`);
+    }
+  });
+
+  it('holds only spec support in the test-support folder of the status packages', async () => {
+    for (const packageName of ['status', 'status-server']) {
+      const folder = `packages/${packageName}/src/test-support`;
+      const support = await checkImport(`${folder}/contract.spec-support.ts`, 'vitest');
+      const service = await checkImport(`${folder}/contract.service.ts`, 'vitest');
+
+      expect(support.status).toBe(0);
+      expect(service.status).toBe(1);
+      expect(service.stdout).toContain('src/test-support/ holds only *.spec-support.ts files');
+    }
+  });
+
   it('still refuses any target from artefacts', async () => {
     const path = 'packages/artefacts/src/services/readme-file.service.ts';
     const run = await checkImport(path, '@stainlex/target-go/naming');
