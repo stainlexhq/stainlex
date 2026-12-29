@@ -65,12 +65,11 @@ export class IncidentRecordService {
     incident: IIncident,
     present: IIncident | null,
   ): Promise<IStatusStatement[]> {
-    const { claims, troubledStatuses, ...standing } = resolveIncidentTimeline(
+    const { claims, saidStatuses, ...standing } = resolveIncidentTimeline(
       incident.startedAt,
       incident.updates,
     );
-    // Not from where its components stand now: once all of them work again, the history would call an outage harmless.
-    const impact = this.impacts.resolveImpact(troubledStatuses);
+    const impact = this.impacts.resolveIncidentImpact(saidStatuses, standing.resolvedAt !== null);
     const event = { ...incident, ...standing, impact };
     return this.planEvent(context, pageId, { kind: EventKind.incident, event, claims }, present);
   }

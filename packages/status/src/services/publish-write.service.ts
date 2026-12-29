@@ -1,9 +1,12 @@
 import { PublishStage } from '../enums/publish-stage.enum.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IListedFile } from '../interfaces/i-listed-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
+import type { IStoreListing } from '../interfaces/i-store-listing.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
+import { readOpenPass } from './publish-number.service.js';
 
 /** How many files are written at a time (F50, design part 3 §18). */
 const batchSize = 8;
@@ -52,12 +55,18 @@ export class PublishWriteService {
   /**
    * Lists the whole store.
    *
-   * @returns the entity tag of every file by its key.
+   * @returns every file, with the changes made without the admin and the passes that have not ended.
    * @throws {PublishFailedException} when the store fails.
    */
-  async listEntityTags(): Promise<Map<string, string>> {
+  async listStore(): Promise<IStoreListing> {
     const files = await callPublishStore('list the store', () => this.target.list(''));
-    return new Map(files.map(({ key, entityTag }) => [key, entityTag]));
+    return {
+      files: new Map(files.map((file) => [file.key, file])),
+      emergencyFileIds: toEmergencyFileIds(files),
+      openPasses: files
+        .map(({ key, modifiedAt }) => readOpenPass(key, modifiedAt))
+        .filter((openPass) => openPass !== null),
+    };
   }
 
   /**
@@ -70,9 +79,7 @@ export class PublishWriteService {
     const files = await callPublishStore(`list "${emergencyPrefix}"`, () =>
       this.target.list(emergencyPrefix),
     );
-    return files
-      .filter(({ key }) => key.endsWith(emergencyEnding))
-      .map(({ key }) => key.slice(emergencyPrefix.length, -emergencyEnding.length));
+    return toEmergencyFileIds(files);
   }
 
   /** Writes one file, and gives its entity tag. */
@@ -86,4 +93,11 @@ export class PublishWriteService {
     }
     return entityTag;
   }
+}
+
+/** @returns the ids of the changes made without the admin that are among some files. */
+function toEmergencyFileIds(files: readonly IListedFile[]): string[] {
+  return files
+    .filter(({ key }) => key.startsWith(emergencyPrefix) && key.endsWith(emergencyEnding))
+    .map(({ key }) => key.slice(emergencyPrefix.length, -emergencyEnding.length));
 }

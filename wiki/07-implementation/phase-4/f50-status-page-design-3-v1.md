@@ -218,7 +218,7 @@ ten minutes.
 | Question | Sum | Answer |
 |---|---|---|
 | Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 8 at a time: a few seconds at worst |
-| Writes when nothing happens | 1 `live.json` and 1 list a minute | 86,400 a month; the R2 store's free part is 1 million (raw 12 G9) |
+| Writes when nothing happens | 1 `live.json` and 1 list a minute; a list has 1,000 files a page, so 3 at 2,500 files | 86,400 a month, or 172,800; the R2 store's free part is 1 million (raw 12 G9) |
 | From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; an open page within a minute of the CDN having it |
 | Sign-ups in a rush | 500 confirmations an hour at most (§10.1), none of which touches the page's revision | Incident posts are not slowed |
 | Readers | 100,000 in 600 s | 167 page views a second, then 1,667 `live.json` a second from open tabs. All from the CDN |

@@ -18,8 +18,11 @@ import {
   setLastSerial,
 } from './publish-pass-fixture.spec-support.js';
 
-/** The writes of a pass on the test's page: 2 notes in the database, 6 files, `publish.json` and `live.json`. */
-const writesOfOnePass = 10;
+/**
+ * The writes of a pass on the test's page: 2 notes in the database, 6 files, `publish.json`, `live.json`, and its file in
+ * `passes/`, which is created and deleted.
+ */
+const writesOfOnePass = 12;
 
 /** What a stop test does. */
 interface IStopTest {
@@ -55,8 +58,8 @@ async function stopAtEveryWrite({ open, recover }: IStopTest): Promise<void> {
 }
 
 /**
- * Reads what counts of a store: the files `publish.json` lists, that file itself but for the tags, and `live.json`. Checks
- * on the way that every listed tag is the one the store has.
+ * Reads what counts of a store: the files `publish.json` lists, that file itself but for the tags and for what was dropped
+ * on the way, and `live.json`. Checks on the way that every listed tag is the one the store has.
  */
 async function readPublished(target: IPublishTarget): Promise<Map<string, string>> {
   const manifest = await readManifest(target);
@@ -66,7 +69,7 @@ async function readPublished(target: IPublishTarget): Promise<Map<string, string
     file.entityTag = '';
   }
   const files = await readFiles(target, (key) => key in manifest.files || key === 'live.json');
-  return files.set('publish.json', JSON.stringify(manifest));
+  return files.set('publish.json', JSON.stringify({ ...manifest, dropped: {} }));
 }
 
 /** Expects that whatever a reader opens now is whole, and that nobody is sent to a page that is not there yet. */
