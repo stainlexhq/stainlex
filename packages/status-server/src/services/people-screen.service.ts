@@ -84,12 +84,12 @@ export class PeopleScreenService {
     const done = query.get('done') ?? '';
     if (personId === null) {
       return this.toListResponse(view, {
-        message: safeHtml`${renderZoneMarker()}${this.renderDone(view, done, query.get('about') ?? '')}`,
+        message: this.renderDone(view, done, query.get('about') ?? ''),
+        isMakingKey: query.get('add') === 'key',
       });
     }
     const person = this.requirePerson(view, personId);
-    const message = safeHtml`${renderZoneMarker()}${this.renderDone(view, done, personId)}`;
-    return this.toPersonResponse(view, person, { message });
+    return this.toPersonResponse(view, person, { message: this.renderDone(view, done, personId) });
   }
 
   private async change(request: Request, { member }: IMemberRouteContext): Promise<Response> {
@@ -280,13 +280,13 @@ export class PeopleScreenService {
     const words = peopleDoneWords.get(done);
     const person = members.find(({ id }) => id === personId);
     return words === undefined || person === undefined
-      ? ''
+      ? renderZoneMarker()
       : renderMessage({ tone: 'done', title: `${person.name} ${words}`, text: '' });
   }
 
   private toListResponse(
     view: IPeopleView,
-    { message = '', newKey, status }: IPeopleListBody,
+    { message = '', newKey, status, isMakingKey = false }: IPeopleListBody,
     typed: ITypedForm = emptyForm,
   ): Response {
     const { pages, peopleContent, keyContent } = this.tools;
@@ -294,7 +294,7 @@ export class PeopleScreenService {
     const lists = safeHtml`${newKey ?? ''}${peopleContent.renderList(view)}${keyContent.renderList(view)}`;
     const content = member.hasRecentSignIn
       ? safeHtml`<div class="columns columns-even"><div class="stack">${lists}</div>
-<div class="stack">${peopleContent.renderAddForm(view, typed)}${keyContent.renderMakeForm(view, typed)}</div></div>`
+<div class="stack">${peopleContent.renderAddForm(view, typed)}${keyContent.renderMakeForm(view, typed, isMakingKey)}</div></div>`
       : safeHtml`<div class="stack">${lists}</div>`;
     return pages.toResponse(
       page,

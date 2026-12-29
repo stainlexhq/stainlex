@@ -55,9 +55,14 @@ export class ComponentListContentService {
    *
    * @param view - the components as they are.
    * @param fault - what is wrong with one of the two short forms, when it was just sent.
+   * @param isAdding - whether a component was just added: often there is a next one.
    * @returns the content; for somebody who may only look, the list alone.
    */
-  renderContent(view: IComponentScreenView, fault: IShortFormFault | null): SafeHtml {
+  renderContent(
+    view: IComponentScreenView,
+    fault: IShortFormFault | null,
+    isAdding: boolean,
+  ): SafeHtml {
     const sections = toSections(view);
     const panels = sections.map((section) => this.renderSection(view, section, sections.length));
     const rows =
@@ -71,8 +76,9 @@ export class ComponentListContentService {
     return safeHtml`<div class="columns">
 <div class="stack">${isEmpty ? rows : this.renderStatusForm(view, rows)}</div>
 <div class="stack">
-${this.renderAddComponent(view, fault?.action === 'addComponent' ? fault : null)}
+${this.renderAddComponent(view, fault?.action === 'addComponent' ? fault : null, isAdding)}
 ${this.renderAddGroup(view, fault?.action === 'addGroup' ? fault : null)}
+${this.renderOrderLink(view)}
 </div>
 </div>`;
   }
@@ -117,35 +123,52 @@ ${rows}
 `;
   }
 
-  private renderAddComponent(view: IComponentScreenView, fault: IShortFormFault | null): SafeHtml {
+  /** @returns the way to the other order. It is seldom used, so it stands last. */
+  private renderOrderLink({ components, groups }: IComponentScreenView): SafeHtml | string {
+    return components.length + groups.length > 1
+      ? safeHtml`<a class="button button-secondary" href="/components?view=order">${words.changeOrder}</a>`
+      : '';
+  }
+
+  private renderAddComponent(
+    view: IComponentScreenView,
+    fault: IShortFormFault | null,
+    isAdding: boolean,
+  ): SafeHtml {
     const { page, member } = view;
-    return this.tools.forms.renderForm({
-      title: words.addComponent,
-      path: '/components',
-      member,
-      hiddenFields: this.tools.changeForms.createFields(page, { action: 'addComponent' }),
-      sections: [
-        safeHtml`${this.detailsForms.renderName(fault?.name ?? '', fault?.error)}${this.detailsForms.renderGroup(view, '')}`,
-      ],
-      consequence: words.addComponentWill,
-      buttonLabel: words.addComponentButton,
-      isSecondary: view.components.length > 0,
-    });
+    return this.tools.forms.renderFoldedForm(
+      words.addComponent,
+      {
+        path: '/components',
+        member,
+        hiddenFields: this.tools.changeForms.createFields(page, { action: 'addComponent' }),
+        sections: [
+          safeHtml`${this.detailsForms.renderName(fault?.name ?? '', fault?.error)}${this.detailsForms.renderGroup(view, '')}`,
+        ],
+        consequence: words.addComponentWill,
+        buttonLabel: words.addComponentButton,
+        isSecondary: view.components.length > 0,
+      },
+      view.components.length === 0 || fault !== null || isAdding,
+    );
   }
 
   private renderAddGroup(
     { page, member }: IComponentScreenView,
     fault: IShortFormFault | null,
   ): SafeHtml {
-    return this.tools.forms.renderForm({
-      title: words.addGroup,
-      path: '/components',
-      member,
-      hiddenFields: this.tools.changeForms.createFields(page, { action: 'addGroup' }),
-      sections: [this.detailsForms.renderName(fault?.name ?? '', fault?.error, 'groupName')],
-      consequence: words.addGroupWill,
-      buttonLabel: words.addGroupButton,
-      isSecondary: true,
-    });
+    return this.tools.forms.renderFoldedForm(
+      words.addGroup,
+      {
+        path: '/components',
+        member,
+        hiddenFields: this.tools.changeForms.createFields(page, { action: 'addGroup' }),
+        sections: [this.detailsForms.renderName(fault?.name ?? '', fault?.error, 'groupName')],
+        consequence: words.addGroupWill,
+        buttonLabel: words.addGroupButton,
+        isSecondary: true,
+      },
+      fault !== null,
+    );
   }
 }

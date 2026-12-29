@@ -116,6 +116,14 @@ describe('the list of components (F50, task 1750)', () => {
     expect(group.headers.get('Location')).toContain('/components/groups/');
   });
 
+  it('folds the short forms away, and keeps one open that is in use', async () => {
+    const isOpen = (html: string): boolean =>
+      html.includes('<details class="panel form-fold" open>');
+
+    expect(isOpen(await screens.openScreen('/components'))).toBe(false);
+    expect(isOpen(await screens.openScreen('/components?done=added'))).toBe(true);
+  });
+
   it('keeps what was typed and says what does not fit', async () => {
     const list = await screens.openScreen('/components');
 

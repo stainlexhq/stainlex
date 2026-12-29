@@ -47,7 +47,7 @@ export class ApiKeyContentService {
         : safeHtml`<details class="panel-footer keys-over"><summary>${renderIcon('chevron')}${words.endedKeys} (${over.length})</summary>
 <ul>${over.map((key) => this.renderOver(view, key))}</ul></details>`;
     const link = view.member.hasRecentSignIn
-      ? safeHtml`<a class="panel-link" href="#keyName">${words.makeLink}</a>`
+      ? safeHtml`<a class="panel-link" href="/people?add=key#keyName">${words.makeLink}</a>`
       : '';
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${words.title}</h2>${link}</div>
 <ul class="rows">${rows}</ul>
@@ -59,9 +59,10 @@ ${overKeys}</section>`;
    *
    * @param view - what the screen shows.
    * @param typed - what was typed before, and what does not fit.
+   * @param isWanted - whether the person asked for it; else it is folded away.
    * @returns the form.
    */
-  renderMakeForm({ page, member }: IPeopleView, typed: ITypedForm): SafeHtml {
+  renderMakeForm({ page, member }: IPeopleView, typed: ITypedForm, isWanted: boolean): SafeHtml {
     const lifetimes: IChoiceField = {
       ...toFieldState(typed, 'lifetimeDays'),
       label: words.lifetime,
@@ -71,34 +72,37 @@ ${overKeys}</section>`;
       })),
       chosen: [typed.values.get('lifetimeDays') ?? String(apiKeyRules.usualLifetimeInDays)],
     };
-    return this.forms.renderForm({
-      path: '/people',
-      member,
-      title: words.make,
-      hiddenFields: this.changeForms.createFields(page, { action: 'makeKey' }),
-      sections: [
-        safeHtml`${this.forms.renderTextField({
-          ...toFieldState(typed, 'keyName'),
-          label: words.name,
-          hint: words.nameHint,
-          value: typed.values.get('keyName') ?? '',
-          maxLength: peopleTextLimits.name,
-          isRequired: true,
-        })}${this.forms.renderSegments({
-          ...toFieldState(typed, 'scope'),
-          label: words.scope,
-          hint: words.scopeHint,
-          options: Object.values(ApiKeyScope).map((scope) => ({
-            value: scope,
-            label: scopeLabels[scope],
-          })),
-          chosen: [typed.values.get('scope') ?? ApiKeyScope.read],
-        })}${this.forms.renderSelect(lifetimes)}`,
-      ],
-      consequence: words.makeConsequence,
-      buttonLabel: words.makeButton,
-      isSecondary: true,
-    });
+    return this.forms.renderFoldedForm(
+      words.make,
+      {
+        path: '/people',
+        member,
+        hiddenFields: this.changeForms.createFields(page, { action: 'makeKey' }),
+        sections: [
+          safeHtml`${this.forms.renderTextField({
+            ...toFieldState(typed, 'keyName'),
+            label: words.name,
+            hint: words.nameHint,
+            value: typed.values.get('keyName') ?? '',
+            maxLength: peopleTextLimits.name,
+            isRequired: true,
+          })}${this.forms.renderSegments({
+            ...toFieldState(typed, 'scope'),
+            label: words.scope,
+            hint: words.scopeHint,
+            options: Object.values(ApiKeyScope).map((scope) => ({
+              value: scope,
+              label: scopeLabels[scope],
+            })),
+            chosen: [typed.values.get('scope') ?? ApiKeyScope.read],
+          })}${this.forms.renderSelect(lifetimes)}`,
+        ],
+        consequence: words.makeConsequence,
+        buttonLabel: words.makeButton,
+        isSecondary: true,
+      },
+      isWanted || typed.values.has('keyName'),
+    );
   }
 
   /**

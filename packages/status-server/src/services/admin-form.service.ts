@@ -47,6 +47,19 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
   }
 
   /**
+   * Draws a form that is folded away under its heading until somebody has use for it.
+   *
+   * @param title - the heading.
+   * @param form - the form.
+   * @param isOpen - whether it is open now.
+   * @returns the form.
+   */
+  renderFoldedForm(title: string, form: Omit<IAdminForm, 'title'>, isOpen: boolean): SafeHtml {
+    return safeHtml`<details class="panel form-fold"${isOpen ? ' open' : ''}><summary class="panel-header"><h2 class="panel-title">${title}</h2>${renderIcon('chevron')}</summary>
+${this.renderForm(form)}</details>`;
+  }
+
+  /**
    * Draws fields the person does not see.
    *
    * @param fields - the values by name.

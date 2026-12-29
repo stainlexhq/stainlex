@@ -67,6 +67,8 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
 .way svg { flex: none; width: 1rem; height: 1rem; }
 .key-row .confirm { margin-top: var(--status-space-2); }
+/* A list of keys is no list of alarms: the red comes with the question. */
+.key-row .confirm > summary { color: var(--status-text-muted); }
 .name-form { display: grid; justify-items: start; gap: var(--status-space-3); margin-top: var(--status-space-3); color: var(--status-text); }
 .name-form > div { width: 100%; }
 .keys-over ul { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-3); }
@@ -92,6 +94,8 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 ${checkPanelStyle}
 
 /* Form */
+.form-fold:not([open]) > summary { border-bottom: 0; }
+.form-fold > .panel { border: 0; background: none; }
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
 .form-section > * + * { margin-top: var(--status-space-4); }
