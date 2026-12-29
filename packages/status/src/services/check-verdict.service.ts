@@ -87,10 +87,10 @@ export class CheckVerdictService {
   ): ILocationVerdict | CheckProblem {
     if (isFeedQuiet(feed, rule.nowMs)) return CheckProblem.feedQuiet;
     if (skippedPattern.test(check.recent)) return CheckProblem.skipped;
-    const { lastRunAt, intervalMs } = check;
-    if (lastRunAt === null || isOverdue(Date.parse(lastRunAt), intervalMs, rule.nowMs)) {
-      return CheckProblem.overdue;
-    }
+    const { lastRunAt, intervalMs, nextRunBy } = check;
+    if (lastRunAt === null) return CheckProblem.overdue;
+    const news = { atMs: Date.parse(lastRunAt), intervalMs, nextRunBy };
+    if (isOverdue(news, rule.nowMs)) return CheckProblem.overdue;
     return this.locations.judge(feed, checkName, check, rule) ?? CheckProblem.overdue;
   }
 

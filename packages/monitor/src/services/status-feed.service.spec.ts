@@ -103,6 +103,7 @@ class SpecMonitor {
       nextState: this.state,
       isStateUnreadable: false,
       loadedCheckNames: results.map(({ name }) => name),
+      schedulesByCheck: new Map(),
       minFailingLocations: 1,
       runnerIntervalMs: null,
       redactionSet: { secrets: [] },
@@ -190,6 +191,39 @@ describe('StatusFeedService (F50 task 1706)', () => {
     });
   });
 
+  it('says by when the next run is due, for each check and for the soonest of them', () => {
+    const monitor = new SpecMonitor();
+    const schedulesByCheck = new Map([
+      ['a', { everyMs: minuteMs, cron: null }],
+      ['weekly', { everyMs: null, cron: '0 6 * * 1' }],
+    ]);
+    const loadedCheckNames = ['a', 'by-hand', 'never', 'weekly'];
+    const feed = monitor.run(
+      [
+        result(passed),
+        result(passed, 'weekly'),
+        result(passed, 'by-hand'),
+        result(notRun, 'never'),
+      ],
+      { schedulesByCheck, loadedCheckNames },
+    );
+    expect(feed.nextRunBy).toBe(at(5));
+    expect(feed.checks.a?.nextRunBy).toBe(at(5));
+    // Tuesday's run, so next Monday at six, and two hours.
+    expect(feed.checks.weekly?.nextRunBy).toBe('2027-01-04T08:00:00.000Z');
+    expect(feed.checks['by-hand']).not.toHaveProperty('nextRunBy');
+    expect(feed.checks.never).not.toHaveProperty('nextRunBy');
+    expect(parseStatusFeedText(toStatusFeedText(feed), 'default').feed).toEqual(feed);
+
+    // A check that was not due goes by its own last run, and by its schedule of now.
+    const later = monitor.run([result(passed)], {
+      loadedCheckNames,
+      schedulesByCheck: new Map([['weekly', { everyMs: 60 * minuteMs, cron: null }]]),
+    });
+    expect(later.checks.weekly?.nextRunBy).toBe(at(180));
+    expect(later.checks.a).not.toHaveProperty('nextRunBy');
+  });
+
   it('says the run is not finished in a partial feed', () => {
     const monitor = new SpecMonitor();
     const loadedCheckNames = ['a', 'b'];
@@ -202,15 +236,21 @@ describe('StatusFeedService (F50 task 1706)', () => {
     expect(partial.checks.b).toEqual(before.checks.b);
   });
 
-  it('stays under 20 KB for 100 checks', () => {
+  it('stays under 25 KB for 100 checks', () => {
     const monitor = new SpecMonitor();
     const names = Array.from({ length: 100 }, (_unused, index) => `payments-api-${100 + index}`);
     for (let run = 0; run < 11; run += 1) {
       monitor.run(names.map((name) => result(passed, name)));
     }
-    const feed = monitor.run(names.map((name) => result(skipped, name)));
+    const schedulesByCheck = new Map(
+      names.map((name) => [name, { everyMs: minuteMs, cron: null }]),
+    );
+    const feed = monitor.run(
+      names.map((name) => result(skipped, name)),
+      { schedulesByCheck },
+    );
     const text = toStatusFeedText(feed);
-    expect(Buffer.byteLength(text)).toBeLessThan(20_000);
+    expect(Buffer.byteLength(text)).toBeLessThan(25_000);
     expect(parseStatusFeedText(text, 'default').feed).toEqual(feed);
   });
 

@@ -331,7 +331,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number | [F50](f50-status-page.md) |
 | `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use | [F50](f50-status-page.md) |
 | `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` | [F50](f50-status-page.md) |
-| `Status/FeedQuiet` | Warning | The monitor's feed is older than three intervals | [F50](f50-status-page.md) |
+| `Status/FeedQuiet` | Warning | The monitor's feed says nothing after `nextRunBy`, the time by which its next run was due | [F50](f50-status-page.md) |
 | `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run | [F50](f50-status-page.md) |
 | `Status/ProxyNotTrusted` | Warning | Requests carry `X-Forwarded-For` and `trustedProxies` is 0 | [F50](f50-status-page.md) |
 | `Status/AlwaysOnline` | Note | Cloudflare serves the page; its Always Online setting must be off | [F50](f50-status-page.md) |

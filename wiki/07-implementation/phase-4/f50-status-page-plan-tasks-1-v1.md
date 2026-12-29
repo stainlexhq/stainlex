@@ -101,7 +101,7 @@ The gaps are in [appendix 2 §G][a2]. The whole milestone ships as a monitor rel
 - **Build.** `history/feed/<location>.json` of [appendix 2 §G][a2], written with each partial write and at the end. The
   letters are `p`, `f`, `s`, `k` and `n`. Host names only, and none that came from a secret (X-5). - **Failing tests
   first.** `it('writes since and the last ten runs of each check')`; `it('says the run is not finished in a partial
-  feed')`; `it('stays under 20 KB for 100 checks')`; `it('writes the letters for slow, skipped and not run')`;
+  feed')`; `it('stays under 25 KB for 100 checks')`; `it('writes the letters for slow, skipped and not run')`;
   `it('holds host names and never a path, a query or a port')`; the secret sentinel scan.
 - **Done when.** The feed's reader is exported and refuses a newer schema version by name.
 - **Risk.** The feed is private. The docs of 1711 say it must never go to a public store.

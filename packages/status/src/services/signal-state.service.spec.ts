@@ -285,6 +285,68 @@ describe('SignalStateService (F50, task 1763)', () => {
     expect(watch.minutes.at(-1)?.verdicts[0]?.problem).toBe(CheckProblem.overdue);
   });
 
+  it('waits over the night for a check that rests, and not a day for a monitor that stopped', () => {
+    const recorder = new FeedRecorder({
+      schedules: new Map([['payments', { everyMs: null, cron: '*/5 9-16 * * *' }]]),
+    });
+    // The last runs of the day: 16:45 to 16:55.
+    const feeds = [405, 410, 415].map((minute) => recorder.run(at(minute), { payments: 'p' }));
+    const watch = new SignalWatch();
+    for (let minute = 415; minute < 1405; minute += 1) watch.look(minute, feeds.slice(-1));
+    // Nine o'clock is minute 1380. No run came, and after ten minutes that is a silence.
+    expect(watch.listMoves()).toEqual([
+      [415, passing],
+      [1390, unknown],
+    ]);
+
+    // A monitor that stops during the day is not given the night.
+    const stopped = new SignalWatch();
+    for (let minute = 410; minute < 450; minute += 1) stopped.look(minute, feeds.slice(1, 2));
+    expect(stopped.listMoves()).toEqual([
+      [410, passing],
+      [425, unknown],
+    ]);
+  });
+
+  it('waits a week for a weekly check, and minutes for the one beside it', () => {
+    const recorder = new FeedRecorder({
+      schedules: new Map([
+        ['payments', { everyMs: minuteMs, cron: null }],
+        ['weekly', { everyMs: null, cron: '0 10 * * 2' }],
+      ]),
+    });
+    recorder.run(at(0), { payments: 'p', weekly: 'p' });
+    const day = 24 * 60;
+    const checks = ['payments', 'weekly'].map((checkName) => ({ checkName, fixedStatus: null }));
+    const later = recorder.run(at(6 * day), { payments: 'p' }, ['weekly']);
+    const watch = new SignalWatch(checks);
+    expect(watch.look(6 * day, [later]).verdicts.map(({ problem }) => problem)).toEqual([
+      null,
+      null,
+    ]);
+    // The whole monitor is silent as soon as the minute check is.
+    const silent = watch.look(6 * day + 5, [later]);
+    expect(silent.state).toBe(unknown);
+    expect(silent.verdicts.map(({ problem }) => problem)).toEqual([
+      CheckProblem.feedQuiet,
+      CheckProblem.feedQuiet,
+    ]);
+
+    // A week and two hours after its run it is overdue, although the monitor works.
+    const late = recorder.run(at(7 * day + 120), { payments: 'p' }, ['weekly']);
+    expect(watch.look(7 * day + 120, [late]).verdicts[1]?.problem).toBe(CheckProblem.overdue);
+  });
+
+  it('goes by three intervals for a feed that does not say when its next run is due', () => {
+    const recorder = new FeedRecorder({ intervalMs: 10 * minuteMs, schedules: new Map() });
+    const [feed] = recorder.runEach(at(0), 'p');
+    if (feed === undefined) throw new Error('no feed');
+    expect(feed).not.toHaveProperty('nextRunBy');
+    const watch = new SignalWatch();
+    expect(watch.look(29, [feed]).state).toBe(passing);
+    expect(watch.look(30, [feed]).state).toBe(unknown);
+  });
+
   it('takes a feed from a time to come for a quiet one', () => {
     const [feed] = new FeedRecorder().runEach(at(30), 'p');
     const watch = new SignalWatch();

@@ -95,7 +95,7 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
   componentId TEXT PRIMARY KEY REFERENCES component(id), state TEXT NOT NULL, failingSince INTEGER, passingSince INTEGER,
   dismissedSince INTEGER,                -- the failingSince a person waved away; nothing opens for it again
-  lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
+  incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
   automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
 )`,
     `CREATE TABLE feedSource (                -- the last good feed of each location (design §6.2); private, as the feed is

@@ -31,8 +31,9 @@ signed webhook to the admin, was rejected: the monitor's webhook is not queued, 
 open for ever (survey §4), and it needs the admin to be reachable from the monitor. A file read again each minute heals
 by itself. Cost: up to a minute of delay.
 
-A feed that is older than three intervals (at least five minutes) is **quiet**: its checks count as unknown, the team is
-told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
+A feed says by when its next run is due (`nextRunBy`: the schedule's next time, with room for a missed run, at least five
+minutes), so a check that rests at night wakes nobody. After that time it is **quiet**; one that does not say is quiet after
+three intervals. Its checks count as unknown, the team is told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
 cannot write it, and goes quiet instead of reporting every service down.
 
 ### 6.3 From checks to a component

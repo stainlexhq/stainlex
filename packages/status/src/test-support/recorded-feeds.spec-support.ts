@@ -2,6 +2,7 @@ import { type IStatusFeed, parseStatusFeedText, toStatusFeedText } from '@stainl
 
 import { MonitorCheckStatus } from '../../../monitor/src/enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../../../monitor/src/enums/monitor-step-status.enum.js';
+import type { ILoadedSchedule } from '../../../monitor/src/interfaces/i-loaded-schedule.js';
 import type { IMonitorCheckResult } from '../../../monitor/src/interfaces/i-monitor-check-result.js';
 import type { IMonitorState } from '../../../monitor/src/interfaces/i-monitor-state.js';
 import { CheckTransitionService } from '../../../monitor/src/services/check-transition.service.js';
@@ -31,6 +32,11 @@ export interface IFeedRecorderOptions {
   intervalMs?: number;
   /** `quorum.minFailingLocations` of the monitor. */
   minFailingLocations?: number;
+  /**
+   * The schedules of the checks, by name; without them each runs with every run. An empty map makes the feeds of a monitor
+   * that does not say when its next run is due.
+   */
+  schedules?: ReadonlyMap<string, ILoadedSchedule>;
 }
 
 /** @returns what a run found out about a check. */
@@ -60,7 +66,8 @@ export class FeedRecorder {
 
   private state: IMonitorState = emptyMonitorState();
 
-  private readonly options: Required<IFeedRecorderOptions>;
+  private readonly options: IFeedRecorderOptions &
+    Required<Omit<IFeedRecorderOptions, 'schedules'>>;
 
   /** @param options - what is not as usual: one location, a run a minute, no quorum. */
   constructor(options: IFeedRecorderOptions = {}) {
@@ -75,10 +82,15 @@ export class FeedRecorder {
    *
    * @param atMs - when it starts, in milliseconds since 1970.
    * @param letters - how each check of the monitor ends, by name.
+   * @param restingNames - the checks that the monitor has too, and that are not due.
    * @returns the feed it writes, read back from its text.
    */
-  run(atMs: number, letters: Readonly<Record<string, RunLetter>>): IStatusFeed {
-    const { location, intervalMs, minFailingLocations } = this.options;
+  run(
+    atMs: number,
+    letters: Readonly<Record<string, RunLetter>>,
+    restingNames: readonly string[] = [],
+  ): IStatusFeed {
+    const { location, intervalMs, minFailingLocations, schedules } = this.options;
     const now = new Date(atMs);
     const results = Object.entries(letters).map(([name, letter]) => buildResult(name, letter));
     const intervals = results.map(({ name }) => ({ checkName: name, intervalMs }));
@@ -93,15 +105,19 @@ export class FeedRecorder {
       input,
       transitions.computeTransitions(input),
     );
+    const everyRun = new Map(
+      results.map(({ name }) => [name, { everyMs: intervalMs, cron: null }]),
+    );
     const report = new RunReportService().buildReport({
       ...{ label: 'nightly', startedAt: now, finishedAt: now, results },
       ...{ notifications: [], diagnostics: [] },
     });
     const feed = new StatusFeedService().buildFeed(this.feed, {
       ...{ report, runId: `r${String(atMs)}`, location, nextState: this.state },
-      ...{ isStateUnreadable: false, loadedCheckNames: results.map(({ name }) => name) },
+      isStateUnreadable: false,
+      loadedCheckNames: [...results.map(({ name }) => name), ...restingNames],
       ...{ minFailingLocations, runnerIntervalMs: intervalMs, redactionSet: { secrets: [] } },
-      ...{ writtenAt: now, isRunFinished: true },
+      ...{ writtenAt: now, isRunFinished: true, schedulesByCheck: schedules ?? everyRun },
     });
     this.feed = feed;
     const read = parseStatusFeedText(toStatusFeedText(feed), location);

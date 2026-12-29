@@ -1,6 +1,6 @@
 /** The numbers of the rules about checks (F50, design part 2 §6.2 and §6.4). */
 export const checkRules = {
-  /** After how many of its intervals without news a feed is quiet, or a check overdue. */
+  /** After how many intervals without news a feed is quiet, or a check overdue, when the monitor does not say itself. */
   quietIntervals: 3,
   /** And never sooner than this. */
   quietAfterMs: 5 * 60_000,

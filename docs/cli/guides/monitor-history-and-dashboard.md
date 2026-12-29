@@ -24,7 +24,7 @@ With a history set, each run writes four kinds of object, all redacted the way t
 
 A run longer than 15 seconds writes all of them every 15 seconds, as far as its checks have got, and each write replaces the one before it. So a run that dies keeps the checks it had finished, its record and its feed say `"isRunFinished": false`, and no check is counted twice. A run shorter than that writes once, at its end.
 
-**The status feed is private.** It names your checks and your hosts, so never put a history in a bucket the public can read. It holds host names only: no path, no query, no port, and no host name that came from a `{{env.NAME}}` value. A check is `slow` when only its response-time assertions failed. In the ten letters `p` is passed, `f` failed, `s` slow, `k` skipped and `n` not run. The feed of 100 checks is under 20 KB, and each outage it lists adds about 140 bytes.
+**The status feed is private.** It names your checks and your hosts, so never put a history in a bucket the public can read. It holds host names only: no path, no query, no port, and no host name that came from a `{{env.NAME}}` value. A check is `slow` when only its response-time assertions failed. In the ten letters `p` is passed, `f` failed, `s` slow, `k` skipped and `n` not run. `nextRunBy` is the latest time by which the next run is due, by the schedules of the checks: a status page calls the monitor silent only after that, so a cron that rests at night raises nothing. The feed of 100 checks is under 25 KB, and each outage it lists adds about 140 bytes.
 
 The dashboard reads the summaries and, for each failed check, its newest failure details. It never lists every record, so a dashboard stays quick as the history grows.
 

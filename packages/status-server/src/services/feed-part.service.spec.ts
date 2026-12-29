@@ -69,6 +69,21 @@ describe('FeedPartService (F50, task 1763)', () => {
     ]);
   });
 
+  it('wakes nobody while a check rests at night, and tells the team when the morning brings no run', async () => {
+    const recorder = new FeedRecorder({
+      schedules: new Map([['payments', { everyMs: null, cron: '*/5 9-16 * * *' }]]),
+    });
+    await world.put(recorder.run(at(415), { payments: 'p' }));
+    for (const minute of [415, 440, 700, 1100, 1380, 1389]) await world.tickAt(minute);
+    expect((await world.readSignal())?.state).toBe(SignalState.passing);
+    expect(world.takeMessages()).toEqual([]);
+
+    await world.tickAt(1390);
+    expect(world.takeMessages()).toEqual([
+      expect.stringContaining('nothing since 2026-12-29 16:55 UTC') as string,
+    ]);
+  });
+
   it('goes on with the heartbeat while the monitor is silent', async () => {
     await world.tickAt(0);
     expect(world.httpRequester.count(feedHeartbeatUrl)).toBe(1);

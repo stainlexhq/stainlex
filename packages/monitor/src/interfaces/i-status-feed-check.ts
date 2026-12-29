@@ -18,6 +18,11 @@ export interface IStatusFeedCheck {
   /** The larger of the check's and the runner's interval, in milliseconds; `null` when neither is known. */
   intervalMs: number | null;
   /**
+   * The latest time by which its run after `lastRunAt` is due, ISO 8601 UTC; absent as `nextRunBy` of the feed is, and
+   * when it never ran.
+   */
+  nextRunBy?: string;
+  /**
    * One letter for each of the newest ten runs, newest last (`statusFeedLetters`). A reader leaves out `k` and `n` when
    * it counts, as they say nothing about the service.
    */

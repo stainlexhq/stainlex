@@ -240,7 +240,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Status/OldPagesMissing', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: '`publish --to` could not copy older pages; gives the number' },
   { code: 'Status/ModelTooNew', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: '`--without-admin` found a page written by a newer stainlex; prints the command to use' },
   { code: 'Status/AdminUnreachable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'The CLI got no answer; prints the same command with `--without-admin`' },
-  { code: 'Status/FeedQuiet', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'The monitor\'s feed is older than three intervals' },
+  { code: 'Status/FeedQuiet', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'The monitor\'s feed says nothing after `nextRunBy`, the time by which its next run was due' },
   { code: 'Status/CheckUnknown', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'A component names a check the feed does not have, or one that cannot run' },
   { code: 'Status/ProxyNotTrusted', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'Requests carry `X-Forwarded-For` and `trustedProxies` is 0' },
   { code: 'Status/AlwaysOnline', allowedSeverities: [DiagnosticSeverity.note], owner: 'F50', meaning: 'Cloudflare serves the page; its Always Online setting must be off' },
