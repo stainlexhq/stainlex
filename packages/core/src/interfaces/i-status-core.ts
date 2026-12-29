@@ -1,4 +1,5 @@
 import type { IStatusModule, StatusConfigService } from '@stainlex/status';
+import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 /** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
@@ -10,7 +11,15 @@ export interface IStatusCore {
   readonly statusConfigService: Pick<StatusConfigService, 'load' | 'readPublishTo'>;
 
   /**
-   * Loads and builds the admin, for the commands that run it.
+   * Opens the status database of the host, for the commands that work on it. It never makes one.
+   *
+   * @param filePath - the database file.
+   * @returns the open database, which the caller closes; rejects with `Status/NodeTooOld` or `Status/DatabaseUnusable`.
+   */
+  openDatabase(filePath: string): Promise<IClosableStatusDatabase>;
+
+  /**
+   * Loads and builds the admin, for the commands that run it or do a part of its work.
    *
    * @returns the admin's module, over {@link statusModule}.
    */

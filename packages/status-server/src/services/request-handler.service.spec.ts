@@ -53,7 +53,10 @@ const writeCall: IApiRoute = {
 
 /** A guard that always finds the same caller. */
 function createGuard(caller: IRouteCaller): IRouteGuard {
-  return { identifyCaller: () => Promise.resolve(caller) };
+  return {
+    assertHasOwner: () => Promise.resolve(),
+    identifyCaller: () => Promise.resolve(caller),
+  };
 }
 
 function createHandler(
@@ -251,6 +254,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
 
   it('sends what a refusal needs, such as Retry-After', async () => {
     const guard: IRouteGuard = {
+      assertHasOwner: () => Promise.resolve(),
       identifyCaller: () =>
         Promise.reject(new RequestRefusedException(429, new Map([['Retry-After', '30']]))),
     };
