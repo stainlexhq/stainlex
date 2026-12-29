@@ -157,8 +157,10 @@ const statusDatabaseHolders = [
   'packages/status/src/index.ts',
   'packages/status/src/status-store.module.ts',
   'packages/status/src/interfaces/i-status-module.ts',
+  'packages/status/src/services/assert-schema-not-newer.function.ts',
   'packages/status/src/services/content-write.service.ts',
   'packages/status/src/services/outside-write.service.ts',
+  'packages/status/src/services/read-schema-version.function.ts',
   'packages/status/src/services/schema-step.service.ts',
 ];
 const statusDatabaseMessage =

@@ -9,7 +9,13 @@ import { safeHtml } from './safe-html.function.js';
 
 const forms = new AdminFormService();
 const shell = new AdminShellService(await AdminAssetService.create(), forms);
-const owner = { name: 'Ines <Falk>', role: MemberRole.owner, formToken: 'token-1' };
+const owner = {
+  id: 'member-1',
+  name: 'Ines <Falk>',
+  role: MemberRole.owner,
+  formToken: 'token-1',
+  hasRecentSignIn: true,
+};
 const screen: IAdminScreen = {
   title: 'Home',
   pageName: 'Larkmoor & Co',

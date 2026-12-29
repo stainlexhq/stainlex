@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
 import { createStatusServerModule } from '../status-server.module.js';
 import type { TeamAlertService } from './team-alert.service.js';
+import { WebCryptoSecretSource } from './web-crypto.secret-source.js';
 
 const adminUrl = 'https://admin.example.com/';
 const team = ['anna@example.com', 'ben@example.com'];
@@ -58,7 +59,13 @@ async function startServer(channels: 'both' | 'slack' = 'both'): Promise<TeamAle
   await new SchemaStepService(database, clock).applyPendingSteps();
   const statusModule = createStatusModule({ clock, random });
   const { port } = slackServer.address() as AddressInfo;
-  return createStatusServerModule({ statusModule, clock, random }).createTeamAlertService({
+  const secretSource = new WebCryptoSecretSource();
+  return createStatusServerModule({
+    statusModule,
+    clock,
+    random,
+    secretSource,
+  }).createTeamAlertService({
     store: statusModule.createStore(database),
     config: {
       adminUrl,

@@ -12,4 +12,9 @@ export interface IChangeTarget {
   kind: ChangeTargetKind;
   /** Its id; for something new, the id it is about to get. */
   id: string;
+  /**
+   * Set it when the change makes this thing, and its id is made anew for each request. A repeat with another id is then
+   * still the same change; without it, a repeat must name the same id.
+   */
+  isNew?: boolean;
 }

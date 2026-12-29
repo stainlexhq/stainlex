@@ -3,19 +3,22 @@
  * neither reads nor moves the page's revision.
  *
  * @remarks
- * Every other table is page content. A new table is therefore closed to `OutsideWriteService` until somebody has decided
- * that it belongs here.
+ * Every other table is page content, or the store's own. A new table is therefore closed to `OutsideWriteService` until somebody has decided
+ * that it belongs here. The change log is not here either: a row joins it only with the change it records, and
+ * nothing in the store changes or deletes one.
  */
 export const outsideContentTables: ReadonlySet<string> = new Set([
-  ...[
-    'lease',
-    'publication',
-    'change',
-    'signal',
-    'feedSource',
-    'emergencyEntry',
-    'rateCount',
-    'stoppedPart',
-  ],
+  ...['lease', 'publication', 'signal', 'feedSource', 'emergencyEntry', 'rateCount', 'stoppedPart'],
   ...['member', 'memberIdentity', 'session', 'signInAttempt', 'apiToken'],
+]);
+
+/**
+ * The columns of page content tables that hold bookkeeping no reader of the page could see: what the team and the
+ * subscribers were already told (F50, appendix §A). `OutsideWriteService` may update these columns, and no other of these
+ * tables.
+ */
+export const outsideContentColumns: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['incident', new Set(['teamRemindersJson'])],
+  ['component', new Set(['isAutomaticTold'])],
+  ['incidentUpdate', new Set(['isTold'])],
 ]);
