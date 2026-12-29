@@ -239,7 +239,7 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud status-page-script cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
           - name: mcp-docker
             files: mcp-docker
           - name: python-go

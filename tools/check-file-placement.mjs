@@ -181,6 +181,8 @@ const targetsPath = 'packages/targets/';
 // `sandbox/` holds the scripts the Deno sandbox runs, which have no `@stainlex/*` beside them.
 const shippedTreePathPattern =
   /^(packages\/(?:targets\/[^/]+\/(?:runtime|conformance)|monitor\/sandbox))\//;
+// Scripts a status package sends to a reader's browser (F50, task 1737): each file stands in `browser/`.
+const browserSourcePathPattern = /^(packages\/status(?:-server)?\/src)\/browser\//;
 // `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
 // output, not generator source.
 const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
@@ -388,6 +390,32 @@ async function findShippedTreeViolations(absolutePath, path, treeMatch) {
   return found;
 }
 
+/**
+ * Returns every import violation in one file of a status package's `src/browser/`; a spec is exempt.
+ *
+ * Such a file is bundled into a script that every reader loads, so whatever it imports is sent along, and nothing of a
+ * server exists there. It may import its own folder and the package's `interfaces/`, which leave no code behind.
+ *
+ * @param {string} absolutePath the file to check
+ * @param {string} path its repo-relative path
+ * @param {string} sourcePath the package's `src/` folder
+ * @returns {Promise<string[]>} `<path>: <rule>` lines
+ */
+async function findBrowserViolations(absolutePath, path, sourcePath) {
+  const allowedPaths = [`${sourcePath}/browser/`, `${sourcePath}/interfaces/`];
+  const source = await readFile(absolutePath, 'utf8');
+
+  return findImportSpecifiers(source)
+    .filter((specifier) => {
+      const resolved = posix.normalize(posix.join(posix.dirname(path), specifier));
+      return !specifier.startsWith('.') || !allowedPaths.some((it) => resolved.startsWith(it));
+    })
+    .map(
+      (specifier) =>
+        `${path}: a browser file may import only browser/ and interfaces/ of its package, not '${specifier}'`,
+    );
+}
+
 const violations = [];
 
 for (const directory of ['packages', 'apps']) {
@@ -415,6 +443,12 @@ for (const directory of ['packages', 'apps']) {
 
     if (path.startsWith(artefactsSourcePath)) {
       violations.push(...(await findArtefactsViolations(absolutePath, path)));
+    }
+
+    const browserMatch = browserSourcePathPattern.exec(path);
+
+    if (browserMatch !== null && !path.endsWith('.spec.ts')) {
+      violations.push(...(await findBrowserViolations(absolutePath, path, browserMatch[1])));
     }
 
     const sourceMatch = sourcePathPattern.exec(path);

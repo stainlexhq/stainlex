@@ -18,6 +18,7 @@ import type { ISlackMessage } from '../interfaces/i-slack-message.js';
 import type { ISlackRoute } from '../interfaces/i-slack-route.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { ISlackWebhookBody } from '../interfaces/i-slack-webhook-body.js';
+import { countNotRun, describeRunVerdict } from './run-verdict.function.js';
 import { SlackTextService } from './slack-text.service.js';
 import { SlackCardService } from './slack-card.service.js';
 
@@ -146,7 +147,7 @@ export class SlackMessageService {
       });
     }
     const lines = [
-      this.buildTopLine(shown[0], links),
+      `${this.describeRun(report)}${this.buildTopLineLinks(shown[0], links)}`,
       ...shown.flatMap((check) => this.buildMissedRunLine(transitionByName.get(check.name))),
       ...shown.flatMap((check) => this.buildOverlapLine(check)),
       ...this.buildInvalidFileLines(report, links),
@@ -154,8 +155,22 @@ export class SlackMessageService {
     return { text: lines.join('\n'), attachments };
   }
 
-  /** `Monitor run completed.` with its links, or the saved report's path when the run has no URL. */
-  private buildTopLine(firstCheck: IMonitorCheckResult | undefined, links: ISlackRunLinks): string {
+  /**
+   * `Monitor run completed.`; for a run whose deadline cut checks off, its verdict and how many:
+   * `Monitor run incomplete. <k> of <n> checks not run.`
+   */
+  private describeRun(report: IMonitorRunReport): string {
+    const notRun = countNotRun(report);
+    return notRun === 0
+      ? slackTopLine
+      : `Monitor ${describeRunVerdict(report).toLowerCase()}. ${notRun} of ${report.checks.length} checks not run.`;
+  }
+
+  /** The top line's links, or the saved report's path when the run has no URL. */
+  private buildTopLineLinks(
+    firstCheck: IMonitorCheckResult | undefined,
+    links: ISlackRunLinks,
+  ): string {
     const parts: string[] = [];
     if (links.viewRunUrl !== null) {
       parts.push(
@@ -174,7 +189,7 @@ export class SlackMessageService {
         ? ` Full report saved at ${this.text.sanitize(links.reportPath, links.redactionSet)}.`
         : '';
     const joined = parts.join(slackLinkSeparator);
-    return `${slackTopLine}${reportNote}${joined === '' ? '' : ` ${joined}`}`;
+    return `${reportNote}${joined === '' ? '' : ` ${joined}`}`;
   }
 
   /** Appendix B.4: `⚠️ Missed runs: *<check>* last ran <time>, <m> min ago; about <c> runs missed (every <d>)`. */

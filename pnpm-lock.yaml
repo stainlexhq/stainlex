@@ -523,8 +523,8 @@ importers:
         specifier: 3.1.3
         version: 3.1.3
       nodemailer:
-        specifier: 10.6.6
-        version: 10.6.6
+        specifier: 10.6.10
+        version: 10.6.10
     devDependencies:
       acorn:
         specifier: 8.19.0
@@ -706,6 +706,10 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/status-runners:
     dependencies:
@@ -727,6 +731,9 @@ importers:
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
+      nodemailer:
+        specifier: 10.6.10
+        version: 10.6.10
 
   packages/status-server:
     dependencies:
@@ -742,6 +749,13 @@ importers:
       '@stainlex/writer-kit':
         specifier: workspace:*
         version: link:../writer-kit
+      openid-client:
+        specifier: 6.9.1
+        version: 6.9.1
+    devDependencies:
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
 
   packages/surface:
     dependencies:
@@ -4550,8 +4564,8 @@ packages:
     resolution: {integrity: sha512-5qr2okC4ItAI0hG5SaV0HoYMpnM/Y6+Oqr7AmPYy/2uEoGvS+GbSKLeRxSS1uAdu59yz0ouzcuXievSgg///WA==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.6:
-    resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
+  nodemailer@10.6.10:
+    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -4584,6 +4598,9 @@ packages:
 
   oas-validator@5.0.8:
     resolution: {integrity: sha512-cu20/HE5N5HKqVygs3dt94eYJfBi0TsZvPVXDhbXQHiEityDN+RROTleefoKRKKJ9dFAF2JBkDHgvWj0sjKGmw==}
+
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
 
   object-inspect@1.13.4:
     resolution: {integrity: sha512-W67iLl4J2EXEGTbfeHCffrjDfitvLANg0UlX3wFUUSTx92KXRFegMHUVgSqE+wvhAbi4WqjGg9czysTV2Epbew==}
@@ -4629,6 +4646,9 @@ packages:
 
   openapi3-ts@2.0.2:
     resolution: {integrity: sha512-TxhYBMoqx9frXyOgnRHufjQfPXomTIHYKhSKJ6jHfj13kS8OEIhvmE8CTuQyKtjjWttAjX5DPxM1vmalEpo8Qw==}
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
@@ -10256,7 +10276,7 @@ snapshots:
 
   node-releases@2.0.59: {}
 
-  nodemailer@10.6.6: {}
+  nodemailer@10.6.10: {}
 
   normalize-path@3.0.0: {}
 
@@ -10303,6 +10323,8 @@ snapshots:
       should: 13.2.3
       yaml: 1.10.3
 
+  oauth4webapi@3.8.9: {}
+
   object-inspect@1.13.4: {}
 
   obug@2.2.1: {}
@@ -10348,6 +10370,11 @@ snapshots:
   openapi3-ts@2.0.2:
     dependencies:
       yaml: 1.10.3
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   optionator@0.9.4:
     dependencies:

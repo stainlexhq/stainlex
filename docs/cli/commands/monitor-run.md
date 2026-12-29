@@ -103,7 +103,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Writes the state file named by `--state`; the default is `.stainlex/monitor-state.json`.
 - Posts to Slack when a check has a `slack.webhook` that is exactly one `{{env.NAME}}` reference. A check can also route to the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook) with `alerts:`, or by a channel's `default: true`. See [Send API monitor alerts](../guides/monitor-alert-channels.md).
 - The only command that accepts `--format junit`. `--format jsonl` is refused.
-- The first SIGINT or SIGTERM sends nothing and writes no file.
+- The first SIGINT or SIGTERM sends nothing and writes no file. A run longer than 15 seconds has stored its finished checks by then, and the next run sends the alerts they call for.
 
 ## The HTML report
 

@@ -72,7 +72,7 @@ design weighs it against, **not a quote**: prices differ by region and change.
 | Lambda, free tier wording | Whether 1 million requests is always free or a new-account allowance is UNCONFIRMED. | raw 12 G21 |
 | EventBridge Scheduler | 14 million free invocations a month. | design §3 |
 | Workers | Workers Paid is $5 a month. | design §3 |
-| Workers, D1 | At most 3 rows written a run, about 4,320 a day, against 100,000 free a day. | design §13.4 |
+| Workers, D1 | At most 3 rows written a run of up to 15 seconds, about 4,320 a day, against 100,000 free a day. | design §13.4 |
 | Workers, R2 | 10 GB-month, 1 million Class A and 10 million Class B requests a month free; Class A is $4.50 per million. | raw 12 G9 |
 | Cloud Run | 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds a month free. | design §3 |
 | Cloud Run, per run | 180,000 vCPU-seconds over 44,640 runs leaves about 4.0 vCPU-seconds a run, the limit that binds. | design §13.6 |
@@ -84,6 +84,18 @@ design weighs it against, **not a quote**: prices differ by region and change.
   (raw 12 G20, 2026-12-12). A cold start therefore counts toward the vCPU-seconds above. How large a cold start is
   depends on your image and is UNCONFIRMED (raw 12 G20). The free-tier figures above were not re-read on the live
   pricing page (raw 12 G20).
+- **Long runs write more.** A run longer than 15 seconds stores its finished checks at most every 15 seconds, and only
+  when another check has finished; a shorter run writes once, as in the table. Each time is one write of the state, and
+  with a history also one of the run record and one of the summary. Under a limit of 300 seconds that is at most 12 times a
+  run: 12 writes, or 36 with a history. Runs that go on all day store at most 5,760 times a day, 178,560 in a 31-day month:
+
+  | Store | At most, for runs that go on all day |
+  |---|---|
+  | S3 or Cloud Storage | 178,560 writes a month, or 535,680 with a history, which is about $2.68 at Cloud Storage's price |
+  | R2, for the history | 357,120 Class A a month, inside the free 1 million |
+  | D1, for the state | 5,760 rows a day |
+  | D1, for the state and the history | 28,800 rows a day with a summary of one chunk (3 rows and 2 for each chunk of 90,000 bytes, each time) |
+
 - **Reports add requests.** Every run writes an HTML report and keeps the newest 20 per runner: one write, one list and
   at most one delete a run (design §10, §13.8). Their object prices are in the Cloud Storage and R2 rows above.
 - **Workers CPU.** The cron limit is 30 s of CPU on Paid, and waiting on the network does not count (raw 12 G11). One

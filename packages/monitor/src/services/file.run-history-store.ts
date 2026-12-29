@@ -55,7 +55,8 @@ function describeError(error: unknown): string {
  *
  * @remarks
  * A record or failure detail is written to `<file>.tmp` and hard-linked into place, which fails when the file exists:
- * create-only and never half a file. The summary is written to `<file>.tmp` and renamed. A file has no revision, so the
+ * create-only and never half a file. The summary, and a record its
+ * own run replaces, are written to `<file>.tmp` and renamed. A file has no revision, so the
  * one passed is ignored (each location is the only writer of its summary, design §4.5). Writes answer their outcome
  * and reads answer what they could read; neither rejects, so history never fails a run or the dashboard. Only `prune`
  * rejects, with the file system's error, for retention (task 1214) to report.
@@ -71,6 +72,11 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   /** {@inheritDoc IRunHistoryStore.writeRecord} */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
     return this.createFile(toRunRecordKey(record), toRunHistoryText(record));
+  }
+
+  /** {@inheritDoc IRunHistoryStore.replaceRecord} */
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    return this.replaceFile(toRunRecordKey(record), toRunHistoryText(record));
   }
 
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
@@ -112,18 +118,11 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   /** {@inheritDoc IRunHistoryStore.writeSummary} */
-  async writeSummary(
+  writeSummary(
     summary: IRunHistorySummary,
     _revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    try {
-      await writeFileAtomically(this.toPath(toSummaryKey(summary.location)), [
-        toRunHistoryText(summary),
-      ]);
-      return { isWritten: true, problem: null, isConflict: false };
-    } catch (error) {
-      return { isWritten: false, problem: describeError(error), isConflict: false };
-    }
+    return this.replaceFile(toSummaryKey(summary.location), toRunHistoryText(summary));
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
@@ -235,6 +234,16 @@ export class FileRunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       return ClaimCreateOutcome.created;
     }
     return outcome.isConflict ? ClaimCreateOutcome.exists : ClaimCreateOutcome.unavailable;
+  }
+
+  /** Replaces a file whole, creating it when it is missing. */
+  private async replaceFile(key: string, text: string): Promise<IMonitorStateWriteOutcome> {
+    try {
+      await writeFileAtomically(this.toPath(key), [text]);
+      return { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeError(error), isConflict: false };
+    }
   }
 
   /**

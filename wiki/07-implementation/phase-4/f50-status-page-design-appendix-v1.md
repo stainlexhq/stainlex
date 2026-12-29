@@ -170,6 +170,10 @@ CREATE TABLE importedRow (               -- what an import wrote, to tell an edi
   kind TEXT NOT NULL, externalId TEXT NOT NULL, writtenHash TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, externalId)
 );
 CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL);
+CREATE TABLE stoppedPart (               -- a part that does not work, so that the team hears of it once
+  part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
+  claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
+);
 ```
 
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
@@ -349,6 +353,21 @@ stores; a folder target writes `<name>/index.html`.
 | `assets/<hash>.<ext>` | Style, script, logo, favicon |
 | `live.json`, `publish.json`, `site/<hash>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
 
+**What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
+since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
+
+| Attribute | On | Says |
+|---|---|---|
+| `data-status-serial` | `<html>`, every HTML file | The serial number; `final` on a page that never asks (a past event, a past month, `404.html`) |
+| `data-status-changed`, `data-status-live`, `data-status-zone` | `<html>` | When the data last changed (never the time of the pass: the same data gives the same bytes); the address of `live.json`; the page's time zone |
+| `data-status-key` | Every child of `<main>`'s grid, each event, update, group, part, tickable part and "Get updates", **and any plain wrapper of these**; the box of the notices | A name unique in the page and the same in every version, such as `part:<id>`. By it an element is kept, with its focus, text and open lists |
+| `data-status-notice="old"`, `"by-hand"` | The two notices, both always there and `hidden`, in a `role="status"` box | Shown by removing `hidden`, so the style must respect `hidden` (and dim the headline by it, not by `:target`). `data-status-time` inside is an empty `<span>` for the time |
+| `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
+| `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
+
+The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
+`'self'`, and no `require-trusted-types-for`. There is one `<main>` and one `<h1>`, and no `style` attribute.
+
 ## F. Documents
 
 ```text
@@ -358,9 +377,23 @@ publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainle
                   site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
                   files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
                   committed only if its own entity tag has not changed
-site.json       { schemaVersion, serial, page, groups[], components[] (with 90 days of spans and days),
-                  events[] (open, planned, last 90 days, and at least the 50 newest, each with its updates),
-                  emergencyIds[] (the files of emergency/ this model holds; an id leaves when its file is deleted) }
+site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
+                  page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
+                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
+                  groups: [{ id, name, description, position }],
+                  components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
+                          shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],
+                          uptime: { uptimePercent, runs: [{ firstDay, dayCount, status }],
+                                    spans: [{ status, startedAtMs, endedAtMs }],
+                                    importedDays: [{ day, majorSeconds, partialSeconds }] }, null if not shown
+                  events: [{ id, kind, state, name, impact, publishedAtMs, updatedAtMs, startedAtMs,
+                          monitoringAtMs, resolvedAtMs, scheduledForMs, scheduledUntilMs,
+                          postmortem: { text, publishedAtMs }, components: [{ componentId, name, status }],
+                          updates: [{ id, state, text, displayAtMs, createdAtMs, editedAtMs,
+                                      components: [{ componentId, name, oldStatus, newStatus }] }] }],
+                          open, planned, last 90 days, and at least the 50 newest
+                  emergencyIds[] (the files of emergency/ this model holds, or a person has decided about; one that
+                          waits in conflict is not in it; an id leaves when its file is deleted) }
 emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
                   incidentId (made by the CLI for the two actions that open something), action, fields }
 ```

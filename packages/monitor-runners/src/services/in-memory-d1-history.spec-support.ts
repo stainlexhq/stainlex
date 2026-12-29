@@ -8,14 +8,10 @@ import type { ID1RunRow } from '../interfaces/i-d1-run-row.js';
 import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
+import { byColumn, selectFailuresBeyond } from './d1-row-selection.spec-support.js';
 
 /** What a bound statement runs with: its values, as text. */
 type D1Values = string[];
-
-/** Orders rows by one text column, as D1's binary collation does for ASCII. */
-function byColumn<R>(column: keyof R): (left: R, right: R) => number {
-  return (left, right) => String(left[column]).localeCompare(String(right[column]), 'en');
-}
 
 /**
  * A D1 binding held in memory that answers exactly the statements of `d1HistoryStatements` and throws on any other, so
@@ -163,6 +159,16 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
         d1HistoryStatements.insertRun,
         (): ID1RunResult =>
           this.insertRun({ runId: first, location: second, startedAt: third, document: fourth }),
+      ],
+      [
+        d1HistoryStatements.updateRun,
+        (): ID1RunResult => {
+          const stored = this.runs.find(({ runId }) => runId === first);
+          if (stored !== undefined) {
+            stored.document = second;
+          }
+          return this.result(stored === undefined ? 0 : 1);
+        },
       ],
       [
         d1HistoryStatements.insertClaim,
@@ -321,19 +327,7 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   }
 
   private deleteFailuresBeyond(location: string, keptPerCheck: number): ID1RunResult {
-    const newestFirst = this.failures
-      .filter((row) => row.location === location)
-      .sort(byColumn('startedAt'))
-      .reverse();
-    const seen = new Map<string, number>();
-    const beyond = new Set<ID1FailureRow>();
-    for (const row of newestFirst) {
-      const count = (seen.get(row.checkName) ?? 0) + 1;
-      seen.set(row.checkName, count);
-      if (count > keptPerCheck) {
-        beyond.add(row);
-      }
-    }
+    const beyond = selectFailuresBeyond(this.failures, location, keptPerCheck);
     return this.deleteFrom(this.failures, (row) => beyond.has(row));
   }
 

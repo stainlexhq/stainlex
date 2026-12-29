@@ -3,8 +3,8 @@
  * `monitor-d1-schema.sql` (task 1032) is checked against.
  *
  * @remarks
- * Each run writes 3 rows whatever the check count: the lease taken, the state replaced, the lease given back. The
- * free tier allows 100,000 rows written a day. The upsert in `writeState` is UNCONFIRMED for D1 (facts G8).
+ * A run writes 3 rows whatever the check count: the lease taken, the state replaced, the lease given back, and one more
+ * for each time it stores its finished checks, at most every 15 s. The free tier allows 100,000 rows written a day. The upsert in `writeState` is UNCONFIRMED for D1 (facts G8).
  */
 export const d1Statements = {
   /** Reads the state document. */
@@ -42,6 +42,8 @@ export const d1HistoryStatements = {
   /** Creates a run row: `?1` runId, `?2` location, `?3` startedAt, `?4` the record's text. */
   insertRun:
     'INSERT OR IGNORE INTO _stainlex_monitor_run (runId, location, startedAt, document) VALUES (?1, ?2, ?3, ?4)',
+  /** Replaces the text of a run's own row: `?1` runId, `?2` the record's text. */
+  updateRun: 'UPDATE _stainlex_monitor_run SET document = ?2 WHERE runId = ?1',
   /** Creates a failure row: `?1` runId, `?2` location, `?3` checkName, `?4` startedAt, `?5` the detail's text. */
   insertFailure:
     'INSERT OR IGNORE INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document) VALUES (?1, ?2, ?3, ?4, ?5)',

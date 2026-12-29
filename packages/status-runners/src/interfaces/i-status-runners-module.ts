@@ -1,3 +1,5 @@
+import type { IStatusEmailConfig, IStatusMailer } from '@stainlex/status';
+
 import type { IClosableStatusDatabase } from './i-closable-status-database.js';
 
 /**
@@ -20,4 +22,12 @@ export interface IStatusRunnersModule {
     filePath: string,
     missingFile?: 'refuse' | 'create',
   ): Promise<IClosableStatusDatabase>;
+
+  /**
+   * Makes the mailer over the team's own SMTP server. It connects only when it sends.
+   *
+   * @param email - the `email` part of `status.yml`.
+   * @returns the mailer.
+   */
+  createStatusMailer(email: IStatusEmailConfig): IStatusMailer;
 }

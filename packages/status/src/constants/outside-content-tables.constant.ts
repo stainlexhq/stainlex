@@ -8,7 +8,7 @@
  * nothing in the store changes or deletes one.
  */
 export const outsideContentTables: ReadonlySet<string> = new Set([
-  ...['lease', 'publication', 'signal', 'feedSource', 'emergencyEntry', 'rateCount'],
+  ...['lease', 'publication', 'signal', 'feedSource', 'emergencyEntry', 'rateCount', 'stoppedPart'],
   ...['member', 'memberIdentity', 'session', 'signInAttempt', 'apiToken'],
 ]);
 

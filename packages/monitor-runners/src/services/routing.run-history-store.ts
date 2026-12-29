@@ -65,6 +65,11 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    return this.target.replaceRecord(record);
+  }
+
+  /** @inheritdoc */
   writeFailureDetail(detail: IRunFailureDetail): Promise<IMonitorStateWriteOutcome> {
     return this.target.writeFailureDetail(detail);
   }

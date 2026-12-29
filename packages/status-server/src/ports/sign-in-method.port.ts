@@ -17,6 +17,10 @@ export interface ISignInMethod {
    *
    * @param attempt - the attempt, already kept.
    * @returns the provider's address to send the browser to; `null` when the person goes on from their mailbox.
+   * @remarks
+   * Do not redirect a posted form to it: with our `form-action 'self'`, Chrome and Safari block the redirect too. Answer
+   * the form with a page of ours that goes there by itself, `<meta http-equiv="refresh">`, and has a link beside it. That
+   * is no form any more, so it needs neither a script nor a wider policy.
    */
   start(attempt: ISignInAttempt): Promise<string | null>;
 

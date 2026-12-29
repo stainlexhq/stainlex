@@ -2,7 +2,10 @@
  * The `status.yml` part of `@stainlex/status`'s public surface (F50, design appendix §B), re-exported whole by
  * `index.ts`: the reader's factory, its schemas and their Ajv options, and the shape of the settings.
  */
-export { statusConfigValidatorOptions } from './constants/status-config-parts.constant.js';
+export {
+  statusConfigPartRules,
+  statusConfigValidatorOptions,
+} from './constants/status-config-parts.constant.js';
 export { NewMemberRole } from './enums/new-member-role.enum.js';
 export { StatusConfigPart } from './enums/status-config-part.enum.js';
 export type { IGithubSignInConfig } from './interfaces/i-github-sign-in-config.js';

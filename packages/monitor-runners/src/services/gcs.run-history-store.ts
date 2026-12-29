@@ -2,6 +2,7 @@ import { gcsAbsentGeneration } from '../constants/gcp-endpoint.constant.js';
 import type { IGcsLocation } from '../interfaces/i-gcs-location.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import { parseGcsPath } from './gcs-path.function.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
@@ -47,13 +48,22 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
   }
 
   /** @inheritdoc */
-  protected createObject(key: string, text: string): Promise<boolean> {
-    return this.write(key, text, gcsAbsentGeneration);
+  protected async createObject(key: string, text: string): Promise<boolean> {
+    return (await this.write(key, text, gcsAbsentGeneration)).isWritten;
   }
 
   /** @inheritdoc */
-  protected replaceObject(key: string, text: string, revision: string | null): Promise<boolean> {
+  protected replaceObject(
+    key: string,
+    text: string,
+    revision: string | null,
+  ): Promise<IObjectReplacement> {
     return this.write(key, text, revision ?? gcsAbsentGeneration);
+  }
+
+  /** @inheritdoc */
+  protected async overwriteObject(key: string, text: string): Promise<void> {
+    await this.write(key, text, null);
   }
 
   /** @inheritdoc */
@@ -82,8 +92,12 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
     }
   }
 
-  /** Writes an object under a generation precondition; `false` when the precondition failed. */
-  private async write(key: string, text: string, ifGenerationMatch: string): Promise<boolean> {
+  /** Writes an object under a generation precondition, `null` for none; not written when the precondition failed. */
+  private async write(
+    key: string,
+    text: string,
+    ifGenerationMatch: string | null,
+  ): Promise<IObjectReplacement> {
     const result = await this.client.write({
       bucket: this.requireBucket(),
       name: key,
@@ -91,11 +105,8 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
       contentType: jsonContentType,
       ifGenerationMatch,
     });
-    if (result.isWritten) {
-      return true;
-    }
-    if (result.isPreconditionFailed) {
-      return false;
+    if (result.isWritten || result.isPreconditionFailed) {
+      return { isWritten: result.isWritten, revision: result.generation };
     }
     throw new Error(result.problem ?? 'Cloud Storage did not write the object');
   }
