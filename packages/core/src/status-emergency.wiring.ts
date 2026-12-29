@@ -14,6 +14,12 @@ import { StatusEmergencyService } from './services/status-emergency.service.js';
 import { createPageStoreService } from './status-store-clients.wiring.js';
 
 /**
+ * How long a store may leave a request without an answer: two tries, so that a person hears of a store that is down in about ten
+ * seconds. It is no limit for the whole command.
+ */
+const storeCallLimits = { requestTimeoutMs: 4_000, maxAttempts: 2 };
+
+/**
  * Binds what writes to the page without the admin (F50, design part 1 §5.4). It reads no variable but the store's.
  *
  * @param options - the front end's clock and randomness.
@@ -29,7 +35,7 @@ export function createStatusEmergencyService(
   const ajv = new Ajv();
   return new StatusEmergencyService({
     statusModule,
-    pageStoreService: createPageStoreService(options, httpRequester),
+    pageStoreService: createPageStoreService(options, httpRequester, storeCallLimits),
     validators: {
       siteModel: ajv.compile<ISiteModel>(siteModelSchema),
       emergencyFile: ajv.compile<EmergencyFile>(emergencyFileSchema),

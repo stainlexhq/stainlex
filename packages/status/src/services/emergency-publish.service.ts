@@ -5,6 +5,7 @@ import { publishTimes } from '../constants/publish-times.constant.js';
 import { PublishResult } from '../enums/publish-result.enum.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IDrillRecord } from '../interfaces/i-drill-record.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyMerge } from '../interfaces/i-emergency-merge.js';
 import type {
@@ -105,7 +106,7 @@ export class EmergencyPublishService {
 
   /**
    * Finds out what {@link write} would do. It reads all that `write` reads, checks all that it checks, and draws the page. **It
-   * writes nothing**, because everything in the store is public; so it does not find out whether the key may write.
+   * writes nothing**; {@link recordDrill} finds out whether the key may write.
    *
    * @param request - the change.
    * @returns the file, and the keys that would be written.
@@ -128,6 +129,16 @@ export class EmergencyPublishService {
         page: merge.model,
       };
     });
+  }
+
+  /**
+   * Ends a drill: leaves its time in the store, which shows that the key may write.
+   *
+   * @returns the record, which no page shows.
+   * @throws {DrillFailedException} when the store cannot be written to.
+   */
+  recordDrill(): Promise<IDrillRecord> {
+    return this.services.files.recordDrill(this.clock.now().getTime());
   }
 
   /**

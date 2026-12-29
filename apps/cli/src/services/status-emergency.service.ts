@@ -6,7 +6,7 @@ import {
   PublishFailedException,
   toShellLine,
 } from '@stainlex/status';
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
 
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -54,7 +54,12 @@ export class StatusEmergencyService {
   addWriteOptions(command: Command): Command {
     return this.addStoreOptions(command)
       .option('--dry-run', 'show what readers would see, and write nothing')
-      .option('--drill', 'rehearse --without-admin: all of it but the writing')
+      .addOption(
+        new Option(
+          '--drill',
+          'rehearse --without-admin: all of it but the change; leaves only the time of the drill in the store',
+        ).conflicts('dryRun'),
+      )
       .option('--tell <whom>', 'whom to email; needs the admin');
   }
 
@@ -151,16 +156,18 @@ export class StatusEmergencyService {
   private async write(
     publisher: EmergencyPublishService,
     { change, incidentId }: IStatusChangePlan,
-    { drill = false, dryRun = false }: IStatusWriteCommandOptions,
+    { drill, dryRun }: IStatusWriteCommandOptions,
   ): Promise<IStatusChangeResult> {
     const request = { change, incidentId };
-    if (drill || dryRun) {
+    if (drill === true || dryRun === true) {
       const { keys, ...rehearsal } = await publisher.rehearse(request);
-      return { ...rehearsal, plannedKeys: keys, publication: null, failure: null };
+      const record = drill === true ? await publisher.recordDrill() : null;
+      const planned = { ...rehearsal, plannedKeys: keys, drill: record };
+      return { ...planned, publication: null, failure: null };
     }
     const outcome = await publisher.write(request);
     const { page = null, waitingFileIds = [] } = outcome.publication ?? {};
-    return { ...outcome, page, waitingFileIds, plannedKeys: null };
+    return { ...outcome, page, waitingFileIds, plannedKeys: null, drill: null };
   }
 
   private reportDiagnostic(diagnostic: IDiagnostic, isDebug: boolean): void {
@@ -170,7 +177,7 @@ export class StatusEmergencyService {
   /** Prints a change and what came of it. */
   private reportChange(
     change: IReportedStatusChange,
-    { debug, drill = false, format }: IStatusWriteCommandOptions & ICliOptions,
+    { debug, format }: IStatusWriteCommandOptions & ICliOptions,
   ): void {
     if (format === OutputFormat.json) {
       const report = toChangeJsonReport(change);
@@ -180,7 +187,7 @@ export class StatusEmergencyService {
     const { page, publicAddress, publication } = change.result;
     publication?.diagnostics.forEach((diagnostic) => this.reportDiagnostic(diagnostic, debug));
     if (page !== null && isChangeShown(change.result)) {
-      const lines = describeShownChange(change, page, drill);
+      const lines = describeShownChange(change, page);
       this.reporter.writeOut(`${lines.join('\n')}\n`);
       return;
     }

@@ -1,5 +1,10 @@
 import { cliResultSchemaVersion } from '@stainlex/core';
-import { type ISiteModel, ModelTooNewException, PublishResult } from '@stainlex/status';
+import {
+  drillRecordKey,
+  type ISiteModel,
+  ModelTooNewException,
+  PublishResult,
+} from '@stainlex/status';
 
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import type { IReportedStatusChange } from '../interfaces/i-reported-status-change.js';
@@ -57,22 +62,20 @@ export function describeUnshownChange({ result, store }: IReportedStatusChange):
  *
  * @param change - the change.
  * @param page - the page with it.
- * @param isDrill - whether to list what a drill would write.
  * @returns the lines.
  */
 export function describeShownChange(
   { result, store }: IReportedStatusChange,
   page: ISiteModel,
-  isDrill: boolean,
 ): string[] {
   const words = statusCommandWords;
-  const { file, plannedKeys, publicAddress, waitingFileIds } = result;
+  const { drill, file, plannedKeys, publicAddress, waitingFileIds } = result;
   const indent = (line: string): string => `  ${line.replaceAll('\n', '\n  ')}`;
   const onPage = describeOnPage(file, page).map(indent);
   if (plannedKeys !== null) {
-    const planned = [words.drill, words.drillWould, ...plannedKeys.map(indent)];
-    const intro = isDrill ? [...planned, words.drillKey, words.drillPage] : [words.dryRun];
-    return [...intro, ...onPage];
+    const planned = plannedKeys.map(indent);
+    const intro = [words.drill, words.drillKey(drillRecordKey), words.drillWould, ...planned];
+    return [...(drill === null ? [words.dryRun] : [...intro, words.drillPage]), ...onPage];
   }
   const next = listNextCommands(file, page, store.storeArguments).map(indent);
   return [
@@ -90,14 +93,14 @@ export function describeShownChange(
  */
 export function toChangeJsonReport(change: IReportedStatusChange): IStatusChangeJsonReport {
   const { readBack, result, store } = change;
-  const { file, plannedKeys, publicAddress, publication, waitingFileIds } = result;
+  const { drill, file, plannedKeys, publicAddress, publication, waitingFileIds } = result;
   const isShown = isChangeShown(result);
   const isRecorded = plannedKeys === null;
   return {
     ...{ schemaVersion: cliResultSchemaVersion, storeAddress: store.storeAddress },
     ...{ isRecorded, isPublished: isRecorded && isShown, result: publication?.result ?? null },
     ...{ publicAddress, change: file, readBack, ...describeReportedPage(result) },
-    ...{ plannedKeys, waitingFileIds },
+    ...{ plannedKeys, drill, waitingFileIds },
     error: isShown ? null : describeUnshownChange(change).join(' '),
     diagnostics: [...store.diagnostics, ...(publication?.diagnostics ?? [])],
   };

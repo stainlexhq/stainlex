@@ -4,7 +4,7 @@ import {
   type IStatusEmergencyPublishRequest,
 } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
-import { PublishResult } from '@stainlex/status';
+import { drillRecordKey, type IStoreChanges, PublishResult } from '@stainlex/status';
 
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
@@ -55,6 +55,7 @@ export class StatusEmergencyPublishService {
     const outcome = await commandRun.stainlexCore.status.publishWithoutAdmin({
       ...place,
       isDryRun: dryRun || drill,
+      isDrill: drill,
       commandArguments: commandRun.commandArguments,
       onDiagnostic: (diagnostic) => notes.push(diagnostic),
     });
@@ -86,13 +87,15 @@ export class StatusEmergencyPublishService {
     }
     const { refusals } = statusCommandWords;
     if (store !== undefined) throw new StatusCommandRefusedException(refusals.moveNeedsNoStore);
-    const { config, diagnostics, path } = await loadStatusFile(configPath, commandRun);
-    if (config.publicUrl === undefined) {
+    const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
+    const { publicUrl = null, publishTo = null } = config;
+    if (publicUrl === null && publishTo === null) {
       const faults = diagnostics.map(({ message }) => message);
       throw new StatusFileUnusableException(path, [refusals.moveNeedsAddress, ...faults].join(' '));
     }
+    const movedFrom = { publicUrl, storeAddress: publishTo, directory };
     return {
-      ...{ storeAddress: to, directory: commandRun.startDirectory, movedFrom: config.publicUrl },
+      ...{ storeAddress: to, directory: commandRun.startDirectory, movedFrom },
       publishArguments: [...publishArguments, '--store', to],
     };
   }
@@ -114,21 +117,43 @@ export class StatusEmergencyPublishService {
 function describeOutcome(place: PublishPlace, outcome: IStatusEmergencyPublishOutcome): string[] {
   const { overall, publish, waiting } = statusCommandWords;
   const { movedFrom, storeAddress } = place;
-  const { page, plannedChanges, result, waitingFileIds } = outcome;
-  if (plannedChanges !== null) {
-    return [
-      ...plannedChanges.writtenKeys.map((key) => publish.wouldWrite(key)),
-      ...plannedChanges.deletedKeys.map((key) => publish.wouldDelete(key)),
-      publish.nothingWritten(storeAddress),
-    ];
-  }
+  const { drill, page, plannedChanges, result, waitingFileIds } = outcome;
+  if (plannedChanges !== null) return describePlan(storeAddress, plannedChanges, drill !== null);
   if (result === PublishResult.overtaken || page === null) return [publish.overtaken(storeAddress)];
   const news =
     movedFrom === null
       ? [describeOwnPage(result, page.page.url)]
-      : [publish.published(storeAddress), ...publish.moved(outcome.copiedCount, movedFrom)];
+      : describeMove(storeAddress, outcome, page.page.url);
   const waitingLines = waitingFileIds.length === 0 ? [] : [waiting(waitingFileIds.join(', '))];
   return [...news, overall(page.overallStatus), ...waitingLines];
+}
+
+/** @returns what a dry run or a drill found out. */
+function describePlan(
+  storeAddress: string,
+  { deletedKeys, writtenKeys }: IStoreChanges,
+  isDrill: boolean,
+): string[] {
+  const { drill, drillKey, publish } = statusCommandWords;
+  return [
+    ...writtenKeys.map((key) => publish.wouldWrite(key)),
+    ...deletedKeys.map((key) => publish.wouldDelete(key)),
+    ...(isDrill ? [drill, drillKey(drillRecordKey)] : [publish.nothingWritten(storeAddress)]),
+  ];
+}
+
+/** @returns where the page is now, where it came from and what to do next. */
+function describeMove(
+  storeAddress: string,
+  { copiedCount, copiedFrom }: IStatusEmergencyPublishOutcome,
+  publicAddress: string,
+): string[] {
+  const { publish } = statusCommandWords;
+  return [
+    publish.published(storeAddress),
+    copiedFrom === null ? publish.notCopied : publish.copied(copiedCount, copiedFrom),
+    publish.moved(publicAddress),
+  ];
 }
 
 /** @returns whether the page had something new to show. */

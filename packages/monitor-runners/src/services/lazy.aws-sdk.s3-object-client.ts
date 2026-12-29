@@ -10,6 +10,12 @@ import type { IS3StoreVariables } from '../interfaces/i-s3-store-variables.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
 import { readS3ClientConfig } from './s3-client-config.function.js';
 
+/**
+ * How long nothing may move on a line, in milliseconds, once an answer has begun. On a slow line much of a body can wait in the
+ * system's own buffer, so this is long.
+ */
+const silentLineTimeoutMs = 60_000;
+
 /** @returns the SDK's settings for the limits. Without the last one the SDK only logs that a call takes too long. */
 function toLimitConfig(limits: IS3CallLimits | undefined): S3ClientConfig {
   if (limits === undefined) {
@@ -21,6 +27,7 @@ function toLimitConfig(limits: IS3CallLimits | undefined): S3ClientConfig {
     requestHandler: {
       connectionTimeout: requestTimeoutMs,
       requestTimeout: requestTimeoutMs,
+      socketTimeout: silentLineTimeoutMs,
       throwOnRequestTimeout: true,
     },
   };
@@ -120,6 +127,7 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
       const config = readS3ClientConfig(this.environment.read(), this.storeVariables);
       return new adapter.AwsSdkS3ObjectClient(
         new sdk.S3Client({ ...config, ...toLimitConfig(this.limits) }),
+        this.limits,
       );
     });
     return this.loaded;

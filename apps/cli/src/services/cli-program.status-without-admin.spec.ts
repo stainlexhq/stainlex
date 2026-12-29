@@ -1,7 +1,7 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { cliResultSchemaVersion } from '@stainlex/core';
+import { cliResultSchemaVersion, stainlexVersion } from '@stainlex/core';
 import type { ISiteModel } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -151,7 +151,8 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     const [exitCode, { stdout }] = await page.runWithoutAdmin(...open, '--drill');
 
     expect(exitCode).toBe(ExitCode.success);
-    expect(stdout).toMatch(/^This was a drill\. Nothing was written/);
+    expect(stdout).toMatch(/^This was a drill\. Readers see nothing of it\.\n/);
+    expect(stdout).toContain('It wrote only drill.json');
     expect(stdout).toMatch(/\n {2}emergency\/[a-z0-9]{12}\.json\n/);
     expect(stdout).toContain('\n  publish.json\n  live.json\n');
     expect(stdout).toContain('Readers would see:\n  Card payments fail: Investigating\n');
@@ -162,7 +163,34 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     const report = await changeAsJson(...open, '--drill');
     expect(report).toMatchObject({ isRecorded: false, isPublished: false, notes: [] });
     expect(report.plannedKeys).toContain('publish.json');
-    expect(await page.readFolder()).toEqual(before);
+    const after = await page.readFolder();
+    expect(after.delete('drill.json')).toBe(true);
+    expect(after).toEqual(before);
+  });
+
+  it('leaves the time of a drill in the store, and nothing after a dry run', async () => {
+    const open = ['incident', 'open', 'Card payments fail'];
+    await page.runWithoutAdmin(...open, '--dry-run');
+    expect((await page.readFolder()).has('drill.json')).toBe(false);
+
+    await page.runWithoutAdmin(...open, '--drill');
+    page.clock.advance(60_000);
+    const report = await changeAsJson(...open, '--drill');
+    const record: unknown = JSON.parse((await page.readFolder()).get('drill.json') ?? '');
+    expect(record).toEqual({ at: '2026-12-29T15:01:00.000Z', generator: stainlexVersion });
+    expect(report.drill).toEqual(record);
+    // Whoever publishes next leaves it alone.
+    await changeAsJson(...open);
+    expect((await page.readFolder()).has('drill.json')).toBe(true);
+  });
+
+  it('fails a drill when the key may not write', async () => {
+    await mkdir(join(page.folder, 'page', 'drill.json', 'blocked'), { recursive: true });
+    const [exitCode, { stderr, stdout }] = await page.runWithoutAdmin(
+      ...['incident', 'open', 'Card payments fail', '--drill'],
+    );
+    expect([exitCode, stdout]).toEqual([ExitCode.failed, '']);
+    expect(stderr).toMatch(/^error: The drill failed, because the store could not be written to/);
   });
 
   it('needs --without-admin, and a store', async () => {

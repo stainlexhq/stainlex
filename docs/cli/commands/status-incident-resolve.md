@@ -40,7 +40,7 @@ stainlex status incident resolve [id] [flags]
 
 - `--drill`
 
-  rehearse --without-admin: all of it but the writing
+  rehearse --without-admin: all of it but the change; leaves only the time of the drill in the store
 
 - `--tell <whom>`
 
@@ -60,7 +60,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `gs://` opens only on Google's own machines, so not from a laptop.
 - Everything it writes is public. Nobody is emailed, and `--tell` is refused.
 - When the admin is back, it takes the change in by itself, once. Do not make it there a second time.
-- `--dry-run` shows what readers would see. `--drill` also lists the files it would write. Both read the page and write nothing, so they do not find out whether your key may write.
+- `--dry-run` shows what readers would see, and writes nothing.
+- `--drill` also lists the files it would write. It leaves one file in the store, `drill.json`, with only the time and the version of stainlex. So it shows that your key may write, and it fails when the key may not. No page shows that file.
+- A store that does not answer is reported after about ten seconds. A slow connection has all the time it needs.
 - Name the incident by its id or by the address of its page. While only one is open, you can leave it out. Otherwise the command lists the open ones.
 - Its components show as working again, unless something else that is open says otherwise.
 - Without `--message` the last update says "This is resolved."
@@ -82,7 +84,7 @@ $ stainlex status incident resolve --message "Card payments work again." --witho
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, storeAddress, isRecorded, isPublished, result, publicAddress, change, readBack, event, components, overallStatus, notes, plannedKeys, waitingFileIds, error, diagnostics}`. `change` is the file that is on record. `event` and `components` are as readers see them. `plannedKeys` lists the files that would be written with `--dry-run` or `--drill`, else it is `null`. `error` says why readers do not see a change that is on record. There is no published schema.
+`--format json` prints `{schemaVersion, storeAddress, isRecorded, isPublished, result, publicAddress, change, readBack, event, components, overallStatus, notes, plannedKeys, drill, waitingFileIds, error, diagnostics}`. `change` is the file that is on record. `event` and `components` are as readers see them. `plannedKeys` lists the files that would be written with `--dry-run` or `--drill`, else it is `null`. `drill` is what `--drill` left in the store. `error` says why readers do not see a change that is on record. There is no published schema.
 
 ## See also
 

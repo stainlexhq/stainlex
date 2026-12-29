@@ -1,27 +1,25 @@
 import type { IDocumentValidator } from '@stainlex/monitor';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { PageNotFoundAnywhereException } from '../exceptions/page-not-found-anywhere.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
+import type { IPageCopy } from '../interfaces/i-page-copies.js';
 import type { IPageMoveOutcome, IPageMoveRequest } from '../interfaces/i-page-move.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishedState } from '../interfaces/i-published-state.js';
 import type { IReadPageFiles } from '../interfaces/i-read-page-files.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
+import { toShellLine } from './npx-line.function.js';
 import { isNamedByHash } from './old-page-copy.service.js';
 import { parseSiteModelText } from './site-model-text.function.js';
+import { PageCopiesService } from './page-copies.service.js';
 import { isOldFileKey } from './publish-key.function.js';
-import { parseManifest, PublishManifestService } from './publish-manifest.service.js';
+import { PublishManifestService } from './publish-manifest.service.js';
 import { PublishWriteService } from './publish-write.service.js';
 import { readPageFiles } from './read-page-files.function.js';
 import { buildMissingWarning } from './store-publish.service.js';
-
-/** The page as readers get it. */
-interface IPublishedPage {
-  manifest: IPublishManifest;
-  model: ISiteModel;
-}
 
 /** What was copied. */
 interface ICopiedFiles {
@@ -29,18 +27,29 @@ interface ICopiedFiles {
   unreadKeys: readonly string[];
 }
 
+const nothingCopied: ICopiedFiles = { copiedCount: 0, unreadKeys: [] };
+
+/** What `publish.json` does not list with a hash. */
+interface IOtherKeys {
+  imageKeys: readonly string[];
+  changeKeys: readonly string[];
+}
+
 /**
  * Moves a page to another store without the admin and its database (F50, design appendix §C, `publish --to` with
- * `--without-admin`): it copies the published files from the public address, which needs no key.
+ * `--without-admin`): it copies the published files from the old store or from the public address,
+ * whichever answers.
  *
  * @remarks
- * The changes in `emergency/` that the page holds are copied too. The admin takes them in from the new store when it is back;
+ * The changes in `emergency/` are copied too, also those the page lacks. The admin takes them in from the new store when it is back;
  * without them they would leave the page with its next pass.
  *
  * Run a second time, it copies only what the first run could not read. **It never replaces a file of the new store,** where
  * somebody may have published since.
  */
 export class PageMoveService {
+  private readonly pageCopies: PageCopiesService;
+
   /**
    * @param isSiteModel - the compiled `siteModelSchema`.
    * @param clock - the only source of now.
@@ -48,50 +57,51 @@ export class PageMoveService {
   constructor(
     private readonly isSiteModel: IDocumentValidator<ISiteModel>,
     private readonly clock: IClock,
-  ) {}
-
-  /**
-   * Copies the page, and publishes it from the new store.
-   *
-   * @param request - from where and to where.
-   * @returns how it ended, with the old pages and images that are missing.
-   * @throws {PublishFailedException} when the page cannot be read, or the new store fails or holds another page.
-   * @throws {ModelTooNewException} when a newer stainlex published the page.
-   */
-  async move({ publisher, source, target }: IPageMoveRequest): Promise<IPageMoveOutcome> {
-    const published = await this.readPublished(source);
-    const { copiedCount, unreadKeys } = await this.copyFiles(source, target, published);
-    const publication = await publisher.publish();
-    const { manifest } = await new PublishManifestService(target, this.clock).readState();
-    // What the page needs now was drawn from the model.
-    const missingKeys = unreadKeys.filter((key) => !(key in (manifest?.files ?? {}))).sort();
-    const diagnostics = [
-      // A file that could not be copied looks as if somebody had deleted it.
-      ...publication.diagnostics.filter(({ code }) => code !== 'Status/ForeignFile'),
-      ...buildMissingWarning(missingKeys, true, source.address),
-    ];
-    return { ...publication, diagnostics, copiedCount, missingKeys };
+  ) {
+    this.pageCopies = new PageCopiesService(isSiteModel);
   }
 
-  /** Reads what is published, without which there is nothing to move. */
-  private async readPublished(source: IPageFileSource): Promise<IPublishedPage> {
-    const manifest = parseManifest(await readText(source, 'publish.json'));
-    if (manifest === null) {
-      throw new PublishFailedException(
-        `read "publish.json" at ${source.address}`,
-        'it is not the list of a page. Without the admin the page can only be copied from there.',
-      );
+  /**
+   * Copies the page, and publishes it from the new store. Only the new store decides whether that works.
+   *
+   * @param request - from where and to where.
+   * @returns how it ended, with the old pages and images that are missing, and what could not be checked.
+   * @throws {PageNotFoundAnywhereException} when no place gives the page, the new store included.
+   * @throws {PublishFailedException} when the new store fails or holds another page.
+   * @throws {ModelTooNewException} when a newer stainlex published the page.
+   */
+  async move(request: IPageMoveRequest): Promise<IPageMoveOutcome> {
+    const { publisher, target, targetAddress } = request;
+    const manifests = new PublishManifestService(target, this.clock);
+    const { copies, diagnostics: warnings, faults } = await this.pageCopies.findCopies(request);
+    const [newest] = copies;
+    if (newest === undefined && (await manifests.readState()).manifest === null) {
+      const words = ['status', 'publish', '--to', targetAddress, '--state', 'status.sqlite'];
+      throw new PageNotFoundAnywhereException(faults, toShellLine('stainlex', ...words));
     }
-    const text = await readText(source, `site/${manifest.site}.json`);
-    return { manifest, model: parseSiteModelText(text, this.isSiteModel) };
+    const { copiedCount, unreadKeys } =
+      newest === undefined ? nothingCopied : await this.copyFiles(target, newest, copies);
+    const publication = await publisher.publish();
+    const { manifest } = await manifests.readState();
+    // What the page needs now was drawn from the model.
+    const missingKeys = unreadKeys.filter((key) => !(key in (manifest?.files ?? {}))).sort();
+    const copiedFrom = newest?.source.address ?? null;
+    const diagnostics = [
+      ...warnings,
+      // A file that could not be copied looks as if somebody had deleted it.
+      ...publication.diagnostics.filter(({ code }) => code !== 'Status/ForeignFile'),
+      ...buildMissingWarning(missingKeys, true, copiedFrom ?? ''),
+    ];
+    return { ...publication, diagnostics, copiedCount, copiedFrom, missingKeys };
   }
 
   /** Copies what the new store lacks, and lists it as published there. */
   private async copyFiles(
-    source: IPageFileSource,
     target: IPublishTarget,
-    published: IPublishedPage,
+    published: IPageCopy,
+    copies: readonly IPageCopy[],
   ): Promise<ICopiedFiles> {
+    const source = joinSources(copies);
     const writes = new PublishWriteService(target);
     const state = await new PublishManifestService(target, this.clock).readState();
     if (state.manifest !== null) {
@@ -99,20 +109,24 @@ export class PageMoveService {
     }
     const storedKeys = new Set((await writes.listStore()).files.keys());
     const pages = await this.readPages(source, published.manifest, state.manifest);
-    const others = await this.readOtherFiles(source, published, storedKeys);
+    const changeKeys = new Set(copies.flatMap((copy) => copy.changeKeys));
+    const otherKeys = { imageKeys: published.manifest.images, changeKeys: [...changeKeys] };
+    const others = await this.readOtherFiles(source, otherKeys, storedKeys);
 
     const copied = [...others.files, ...pages.files];
     const entityTags = await writes.writeFiles(copied);
     if (state.manifest === null || pages.files.length > 0) {
       await this.commitList(target, state, published.manifest, listFiles(pages, entityTags));
     }
-    const unreadKeys = [...others.unreadKeys, ...pages.unreadKeys];
-    return { copiedCount: copied.length, unreadKeys };
+    return {
+      copiedCount: copied.length,
+      unreadKeys: [...others.unreadKeys, ...pages.unreadKeys],
+    };
   }
 
   /** Reads the published files. For a page that is there already, which may be newer, only the old pages it lacks. */
   private readPages(
-    source: IPageFileSource,
+    source: Pick<IPageFileSource, 'readBytes'>,
     { files }: IPublishManifest,
     present: IPublishManifest | null,
   ): Promise<IReadPageFiles> {
@@ -124,14 +138,13 @@ export class PageMoveService {
 
   /** Reads what `publish.json` does not list with a hash: the team's images, and the changes the page holds. */
   private async readOtherFiles(
-    source: IPageFileSource,
-    { manifest, model }: IPublishedPage,
+    source: Pick<IPageFileSource, 'readBytes'>,
+    { changeKeys, imageKeys }: IOtherKeys,
     storedKeys: ReadonlySet<string>,
   ): Promise<IReadPageFiles> {
     const isLacking = (key: string): boolean => !storedKeys.has(key);
-    const images = await readPageFiles(source, manifest.images.filter(isLacking), isNamedByHash);
-    const changeKeys = model.emergencyIds.map((id) => `emergency/${id}.json`).filter(isLacking);
-    const changes = await readPageFiles(source, changeKeys, () => true);
+    const images = await readPageFiles(source, imageKeys.filter(isLacking), isNamedByHash);
+    const changes = await readPageFiles(source, changeKeys.filter(isLacking), () => true);
     return {
       files: [...changes.files, ...images.files],
       unreadKeys: [...changes.unreadKeys, ...images.unreadKeys],
@@ -193,14 +206,15 @@ function listFiles(
   return Object.fromEntries([...copied, ...drawn]);
 }
 
-/** Reads a file as text. */
-async function readText(source: IPageFileSource, key: string): Promise<string> {
-  const bytes = await source.readBytes(key);
-  if (bytes === null) {
-    throw new PublishFailedException(
-      `read "${key}" at ${source.address}`,
-      'there is no such file.',
-    );
-  }
-  return new TextDecoder().decode(bytes);
+/** @returns a source that reads each file from the first copy that has it. */
+function joinSources(copies: readonly IPageCopy[]): Pick<IPageFileSource, 'readBytes'> {
+  return {
+    readBytes: async (key): Promise<Uint8Array<ArrayBuffer> | null> => {
+      for (const { source } of copies) {
+        const bytes = await source.readBytes(key).catch(() => null);
+        if (bytes !== null) return bytes;
+      }
+      return null;
+    },
+  };
 }

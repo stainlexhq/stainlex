@@ -54,11 +54,17 @@ export class AbandonedPage {
     random: new CryptoRandom(),
   });
 
-  private constructor(readonly folder: string) {}
+  private constructor(
+    readonly folder: string,
+    readonly publicUrl: string,
+  ) {}
 
   /** Publishes the page, and takes the database away. */
   static async open(publicUrl = 'https://status.example.com'): Promise<AbandonedPage> {
-    const page = new AbandonedPage(await mkdtemp(join(tmpdir(), 'status-without-admin-')));
+    const page = new AbandonedPage(
+      await mkdtemp(join(tmpdir(), 'status-without-admin-')),
+      publicUrl,
+    );
     const databasePath = join(page.folder, 'status.sqlite');
     await writeFile(databasePath, '');
     const database = await page.core.status.openDatabase(databasePath);

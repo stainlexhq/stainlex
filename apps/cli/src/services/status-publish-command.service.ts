@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 
 import { cliResultSchemaVersion, type IStatusPublishRequest } from '@stainlex/core';
 import { type IStorePublishOutcome, PublishResult } from '@stainlex/status';
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
 
 import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
@@ -56,7 +56,12 @@ export class StatusPublishCommandService {
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath);
     this.emergencyService
       .addStoreOptions(publish)
-      .option('--drill', 'rehearse --without-admin: the same as --dry-run')
+      .addOption(
+        new Option(
+          '--drill',
+          'rehearse --without-admin: as --dry-run; leaves only the time of the drill in the store',
+        ).conflicts('dryRun'),
+      )
       .action(async (options: IStatusPublishCommandOptions, command: Command) => {
         const globalOptions = command.optsWithGlobals<ICliOptions>();
         const { config, debug, format } = globalOptions;

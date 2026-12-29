@@ -2,10 +2,12 @@
  * The part of `@stainlex/status`'s public surface that writes to the page without the admin (F50, design part 1 §5.4),
  * re-exported whole by `index.ts`.
  */
+export { drillRecordKey } from './constants/drill-record-key.constant.js';
 export { EmergencyAction } from './enums/emergency-action.enum.js';
 export { EmergencyFieldRefusedException } from './exceptions/emergency-field-refused.exception.js';
 export { TypedTimeRefusedException } from './exceptions/typed-time-refused.exception.js';
 export type * from './interfaces/i-command-time.js';
+export type { IDrillRecord } from './interfaces/i-drill-record.js';
 export type * from './interfaces/i-emergency-file.js';
 export type * from './interfaces/i-emergency-outcome.js';
 export type * from './interfaces/i-emergency-parts.js';

@@ -8,7 +8,8 @@ export const statusCommandWords = {
     nothingToChange: 'Say what to change: --start, --for, --extend or --message.',
     nothingToAdd: 'Say what is new: --message, --state or --component.',
     moveNeedsNoStore: '--to names the new store itself. Leave --store out.',
-    moveNeedsAddress: 'Moving the page without the admin copies it from its publicUrl.',
+    moveNeedsAddress:
+      'Moving the page without the admin copies it from its publishTo or its publicUrl, and neither is set.',
     storeMissing: 'Name the store with --store, such as --store s3://acme-status.',
     componentUnknown: (typed: string, names: string): string =>
       `The page has no component "${typed}". It has: ${names}.`,
@@ -33,9 +34,10 @@ export const statusCommandWords = {
   impact: (impact: string): string => `Impact: ${impact}`,
   overall: (status: string): string => `The whole page: ${status}`,
   dryRun: 'Nothing was written. Readers would see:',
-  drill: 'This was a drill. Nothing was written, and readers see nothing of it.',
+  drill: 'This was a drill. Readers see nothing of it.',
   drillWould: 'Without --drill the command would write to the store:',
-  drillKey: 'A drill does not find out whether your key may write.',
+  drillKey: (key: string): string =>
+    `It wrote only ${key}, the time of this drill, so your key may write to the store.`,
   drillPage: 'Readers would see:',
   nobodyTold: 'Nobody was emailed.',
   adminBack:
@@ -65,10 +67,11 @@ export const statusCommandWords = {
       `The page was not published to ${store}, because others kept publishing at the same moment. Run the command again.`,
     unchanged: (address: string): string => `The page at ${address} has every change on record.`,
     published: (place: string): string => `The page is published to ${place}`,
-    moved: (count: number, address: string): string[] => [
-      `${String(count)} files were copied from ${address}.`,
+    copied: (count: number, from: string): string =>
+      `${String(count)} files were copied from ${from}.`,
+    notCopied: 'Nothing was copied. The new store had the page already.',
+    moved: (address: string): string =>
       `Now let ${address} show that store, and set publishTo in status.yml to it before the admin starts again.`,
-    ],
   },
   willBeAt: (address: string): string => `It will be at ${address}`,
 };

@@ -40,7 +40,7 @@ stainlex status publish [flags]
 
 - `--drill`
 
-  rehearse --without-admin: the same as --dry-run
+  rehearse --without-admin: as --dry-run; leaves only the time of the drill in the store
 
 **Global flags**
 
@@ -52,15 +52,17 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Without `--without-admin` it publishes from the database, so run it on the host. It never makes a database, and it does not need the admin to run.
-- It needs `publicUrl` and `publishTo` in `status.yml`, with `--to` only `publicUrl`. Other faults in the file do not stop it. `--config` names the file. A folder in `publishTo` is relative to the file, one in `--to` to where you run the command.
+- It needs `publicUrl` and `publishTo` in `status.yml`, with `--to` only `publicUrl`. With `--without-admin --to` one of the two is enough. Other faults in the file do not stop it. `--config` names the file. A folder in `publishTo` is relative to the file, one in `--to` to where you run the command.
 - It never publishes beside `status serve`, which publishes every change by itself. When the server is publishing at that moment, the command writes nothing, says who holds the lease, and exits with 1. Try again in a minute.
 - `--dry-run` lists each file it would write or delete, and writes nothing, neither to the store nor to the database.
 - `--to` opens the new store with the `STAINLEX_STATUS_S3_*` variables. Set them to the new store's key for this one command. It tests first that the store keeps the conditions of a write.
 - `--to` draws all pages the database knows. It copies the rest from `publicUrl`, which needs no key: your logo and icon, and old pages of incidents that the database does not know. It never copies the page of an incident that was deleted.
 - When a file cannot be copied, the page is published all the same, and `Status/OldPagesMissing` says how many are missing. Run the command again when `publicUrl` answers.
 - `--without-admin` publishes with the key of the store alone, from any computer. It needs neither the database nor the host. It puts on the page the changes on record that the page lacks, for example after a lost connection. The store is `--store`, or `publishTo` of `status.yml`.
-- `--without-admin --to` moves the page while the admin is down. It copies the whole page from `publicUrl` of `status.yml`, with the changes the admin has not taken in yet, and warns how many old pages it could not copy. Run `publish --without-admin` once before it, while the old store still works.
-- `--drill` with `--without-admin` is the same as `--dry-run`.
+- `--without-admin --to` moves the page while the admin is down. It copies the page from the old store, `publishTo` of `status.yml`, or from `publicUrl`, whichever answers. A place that does not answer is a warning.
+- Changes that are on record in the old store are taken along, also those that readers do not see yet. When the old store cannot be read, a warning says so. Then run `publish --without-admin` with `--store` and the key of the old store as soon as it answers, and the move once more.
+- When neither place answers, there is nothing to copy. Publish from the database or a backup of it then: `publish --to` with `--state`, without `--without-admin`.
+- `--drill` with `--without-admin` is as `--dry-run`, but leaves `drill.json` in the store, with only the time and the version of stainlex. So it shows that your key may write.
 - `--to` changes neither the page's own store nor `status.yml`, and the server goes on with the store it has.
 
 ## Examples
@@ -101,7 +103,7 @@ $ stainlex status publish --without-admin --store s3://acme-status
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, storeAddress, result, serial, copiedCount, missingKeys, plannedChanges, diagnostics}`. `result` is `published`, `unchanged` or `overtaken`. With `--dry-run` it is what would come of it, and `plannedChanges` holds `{writtenKeys, deletedKeys}`. Without it, `plannedChanges` is `null`. With `--without-admin` it also has `publicAddress`, `overallStatus` and `waitingFileIds`, the changes on record that do not fit the page. There is no published schema.
+`--format json` prints `{schemaVersion, storeAddress, result, serial, copiedCount, missingKeys, plannedChanges, diagnostics}`. `result` is `published`, `unchanged` or `overtaken`. With `--dry-run` it is what would come of it, and `plannedChanges` holds `{writtenKeys, deletedKeys}`. Without it, `plannedChanges` is `null`. With `--without-admin` it also has `copiedFrom`, `drill`, `publicAddress`, `overallStatus` and `waitingFileIds`, the changes on record that do not fit the page. There is no published schema.
 
 ## See also
 

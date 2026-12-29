@@ -1,6 +1,8 @@
 import {
   DryRunPublishTarget,
   type EmergencyPublishService,
+  type IOldPageStore,
+  type IPageMoveOutcome,
   type IPublishTarget,
   PageMoveService,
   PublicPageSourceService,
@@ -11,6 +13,7 @@ import type { IStatusEmergencyPublishOutcome } from '../interfaces/i-status-emer
 import type {
   IStatusEmergencyPublishRequest,
   IStatusEmergencyRequest,
+  IStatusPagePlaces,
 } from '../interfaces/i-status-emergency-request.js';
 
 /** Writes to the public store without the admin, with the store's key alone (F50, design part 1 §5.4). */
@@ -39,27 +42,49 @@ export class StatusEmergencyService {
    * @throws {ModelTooNewException} when a newer stainlex published the page.
    */
   async publish(request: IStatusEmergencyPublishRequest): Promise<IStatusEmergencyPublishOutcome> {
-    const { isDryRun } = request;
+    const { isDrill, isDryRun } = request;
     const { clock } = this.parts;
     const store = this.openStore(request);
-    if (!isDryRun) return { ...(await this.publishTo(request, store)), plannedChanges: null };
+    if (!isDryRun) {
+      return { ...(await this.publishTo(request, store)), plannedChanges: null, drill: null };
+    }
     const target = new DryRunPublishTarget(store, clock);
     const outcome = await this.publishTo(request, target);
-    return { ...outcome, plannedChanges: await target.listChanges() };
+    const plannedChanges = await target.listChanges();
+    const drill = isDrill ? await this.createPublisher(request, store).recordDrill() : null;
+    return { ...outcome, plannedChanges, drill };
   }
 
   private async publishTo(
     request: IStatusEmergencyPublishRequest,
     target: IPublishTarget,
-  ): Promise<Omit<IStatusEmergencyPublishOutcome, 'plannedChanges'>> {
+  ): Promise<IPageMoveOutcome> {
     const { clock, httpRequester, pageStoreService, validators } = this.parts;
     const publisher = this.createPublisher(request, target);
     if (request.movedFrom === null) {
-      return { ...(await publisher.publish()), copiedCount: 0, missingKeys: [] };
+      return { ...(await publisher.publish()), copiedCount: 0, copiedFrom: null, missingKeys: [] };
     }
     if (!request.isDryRun) await pageStoreService.assertFits(target, request.storeAddress);
-    const source = new PublicPageSourceService(request.movedFrom, httpRequester);
-    return new PageMoveService(validators.siteModel, clock).move({ source, target, publisher });
+    const { publicUrl } = request.movedFrom;
+    return new PageMoveService(validators.siteModel, clock).move({
+      ...{ publisher, target, targetAddress: request.storeAddress },
+      oldStore: this.openOldStore(request.movedFrom),
+      publicSource:
+        publicUrl === null ? null : new PublicPageSourceService(publicUrl, httpRequester),
+    });
+  }
+
+  /** Reads the store a page leaves. It is opened by the first read, so that a wrong key is only a warning. */
+  private openOldStore({ directory, storeAddress }: IStatusPagePlaces): IOldPageStore | null {
+    if (storeAddress === null) return null;
+    let opened: IPublishTarget | null = null;
+    const open = (): IPublishTarget =>
+      (opened ??= this.parts.pageStoreService.open(storeAddress, directory, () => undefined));
+    return {
+      address: storeAddress,
+      readBytes: async (key) => open().readBytes(key),
+      list: async (prefix) => open().list(prefix),
+    };
   }
 
   private openStore({
