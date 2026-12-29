@@ -5,5 +5,6 @@
  * Exports `createStatusRunnersModule`, which core's `status.wiring.ts` calls, and its type. The vendor SDKs and the Node
  * built-ins stay in this package.
  */
+export { FolderPublishTarget } from './services/folder.publish-target.js';
 export { createStatusRunnersModule } from './status-runners.module.js';
 export type { IStatusRunnersModule } from './interfaces/i-status-runners-module.js';

@@ -19,6 +19,7 @@ export type { IStatusMailer } from './ports/status-mailer.port.js';
 export { StatusMailVerdict } from './enums/status-mail-verdict.enum.js';
 export type { IStatusMail } from './interfaces/i-status-mail.js';
 export type { IStatusMailOutcome } from './interfaces/i-status-mail-outcome.js';
+export { StoreConditionCheckService } from './services/store-condition-check.service.js';
 export { LocalTimeService } from './services/local-time.service.js';
 export { LocalTimeProblem } from './enums/local-time-problem.enum.js';
 export type { ILocalTimeReading } from './interfaces/i-local-time-reading.js';
