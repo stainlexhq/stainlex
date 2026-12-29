@@ -3,12 +3,20 @@ import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js'
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IScheduleInterval } from '../interfaces/i-schedule-interval.js';
+import type { IToldCheckState } from '../interfaces/i-told-check-state.js';
 import type { ITransitionInput } from '../interfaces/i-transition-input.js';
 import type { IPagerDutyIncidentOutcome } from '../interfaces/i-pagerduty-incident-outcome.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { PagerDutyEventAction } from '../enums/pagerduty-event-action.enum.js';
 import { PagerDutyEventStatus } from '../enums/pagerduty-event-status.enum.js';
 import { missedRunGapFactor } from '../constants/monitor-defaults.constant.js';
+
+/** What the channels know of a check no run has told them about. */
+const neverToldState: IToldCheckState = {
+  lastRunAt: null,
+  consecutiveFailures: 0,
+  failingSince: null,
+};
 
 /**
  * Compares a run with the state the previous one left, and builds the next state (F48, design §7 and §8.2).
@@ -66,6 +74,31 @@ export class CheckTransitionService {
     }
     const checks = [...entries.values()].sort((left, right) =>
       this.compareNames(left.name, right.name),
+    );
+    return { schemaVersion: 1, checks };
+  }
+
+  /**
+   * Marks each change a run stores before it has sent any alert (F50, appendix 2 §G): the entry keeps what the channels
+   * were last told, so a later run still finds the change when this one dies. {@link toNextState} writes no mark, so the
+   * state a run leaves after its alerts has none for the checks it reached.
+   *
+   * @param next - the next state, from `toNextState`.
+   * @param previous - the state the run started from; a mark it holds is carried on, as that change is still untold.
+   * @param transitions - what the run would tell now.
+   * @returns the state with `lastTold` on each check that has a transition.
+   */
+  holdUntold(
+    next: IMonitorState,
+    previous: IMonitorState,
+    transitions: readonly ICheckTransition[],
+  ): IMonitorState {
+    const previousByName = this.indexByName(previous.checks);
+    const untoldNames = new Set(transitions.map(({ checkName }) => checkName));
+    const checks = next.checks.map((check) =>
+      untoldNames.has(check.name)
+        ? { ...check, lastTold: this.resolveTold(previousByName.get(check.name)) }
+        : check,
     );
     return { schemaVersion: 1, checks };
   }
@@ -185,7 +218,8 @@ export class CheckTransitionService {
     previous: IMonitorCheckState | undefined,
     input: ITransitionInput,
   ): ICheckTransition {
-    const lastRunAt = previous === undefined ? null : new Date(previous.lastRunAt);
+    const told = this.resolveTold(previous);
+    const lastRunAt = told.lastRunAt === null ? null : new Date(told.lastRunAt);
     const gapMs = lastRunAt === null ? null : input.now.getTime() - lastRunAt.getTime();
     const interval = input.intervals.find((candidate) => candidate.checkName === result.name);
     const intervalMs =
@@ -203,27 +237,37 @@ export class CheckTransitionService {
     };
   }
 
-  /** Whether an outage starts or ends with this result, and when it began. */
+  /** What the channels know of the check: what they were last told, else its entry. */
+  private resolveTold(previous: IMonitorCheckState | undefined): IToldCheckState {
+    const { lastRunAt, consecutiveFailures, failingSince } =
+      previous?.lastTold ?? previous ?? neverToldState;
+    return { lastRunAt, consecutiveFailures, failingSince };
+  }
+
+  /**
+   * Whether an outage starts or ends with this result, for a channel that knows what it was last told, and when it
+   * began: one a run found and died before telling began with that run.
+   */
   private compareFailures(
     result: IMonitorCheckResult,
     previous: IMonitorCheckState | undefined,
     now: Date,
   ): Pick<ICheckTransition, 'isRecovered' | 'isNewlyFailing' | 'failedRuns' | 'failingSince'> {
     const isPassing = result.status === MonitorCheckStatus.passed;
-    const previousFailures = previous?.consecutiveFailures ?? 0;
-    const isUnchanged = isPassing === (previousFailures === 0);
+    const told = this.resolveTold(previous);
+    const isUnchanged = isPassing === (told.consecutiveFailures === 0);
     if (isUnchanged) {
       return { isRecovered: false, isNewlyFailing: false, failedRuns: 0, failingSince: null };
     }
     if (!isPassing) {
-      return { isRecovered: false, isNewlyFailing: true, failedRuns: 0, failingSince: now };
+      const failingSince = new Date(previous?.failingSince ?? now);
+      return { isRecovered: false, isNewlyFailing: true, failedRuns: 0, failingSince };
     }
-    const since = previous?.failingSince ?? null;
     return {
       isRecovered: true,
       isNewlyFailing: false,
-      failedRuns: previousFailures,
-      failingSince: since === null ? null : new Date(since),
+      failedRuns: told.consecutiveFailures,
+      failingSince: told.failingSince === null ? null : new Date(told.failingSince),
     };
   }
 

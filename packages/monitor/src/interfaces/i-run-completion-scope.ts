@@ -3,6 +3,7 @@ import type { IMonitorRunRequest } from './i-monitor-run-request.js';
 import type { IMonitorSettingsFile } from './i-monitor-settings-file.js';
 import type { IMonitorState } from './i-monitor-state.js';
 import type { IQuorumOutcome } from './i-quorum-outcome.js';
+import type { IRunWriteProgress } from './i-run-write-progress.js';
 import type { ISlackRunLinks } from './i-slack-run-links.js';
 import type { RunDeadlineService } from '../services/run-deadline.service.js';
 
@@ -37,4 +38,6 @@ export interface IRunCompletionScope {
   quorum?: IQuorumOutcome | null;
   /** When the run must stop its alerts (F50, appendix 2 §G); absent when its host sets no time limit. */
   deadline?: RunDeadlineService | undefined;
+  /** What the run has written while its checks ran (F50, appendix 2 §G); absent when it has written nothing. */
+  progress?: IRunWriteProgress;
 }

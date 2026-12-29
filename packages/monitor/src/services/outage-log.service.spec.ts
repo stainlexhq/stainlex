@@ -261,6 +261,23 @@ describe('OutageLogService (F50, task 1703)', () => {
     ]);
   });
 
+  it('ends the outage of a failure a killed run stored and never told, when the check passes (F50 task 1705)', () => {
+    const untold = run({ schemaVersion: 1, checks: [] }, [failed], minute(0));
+    const held = transitions.holdUntold(untold, { schemaVersion: 1, checks: [] }, [
+      ...transitions.computeTransitions({
+        previous: { schemaVersion: 1, checks: [] },
+        results: [failed],
+        now: new Date(minute(0)),
+        runnerIntervalMs: null,
+        intervals: [],
+      }),
+    ]);
+    const next = run(held, [passed], minute(1));
+    expect(next.checks[0]?.outages).toEqual([
+      { startedAt: minute(0), endedAt: minute(1), failedRuns: 1, isSlowOnly: false },
+    ]);
+  });
+
   it('keeps the outages of a check that did not run', () => {
     const next = run({ schemaVersion: 1, checks: [longFailing] }, [passed], minute(1));
     expect(next.checks.find(({ name }) => name === 'long')).toEqual(longFailing);

@@ -5,7 +5,7 @@ import type { ILoadedCheck } from './i-loaded-check.js';
  * What one run executes and in what order (F50, appendix 2 §G).
  */
 export interface ICheckRunPlan {
-  /** Each check with its context, in the order the results are given in. */
+  /** Each check with its context. */
   contexts: ReadonlyMap<ILoadedCheck, ICheckRunContext>;
   /** The same checks in the order they are started in. */
   startOrder: readonly ILoadedCheck[];

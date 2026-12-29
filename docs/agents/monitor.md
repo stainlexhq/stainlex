@@ -252,7 +252,7 @@ The first failed step of an attempt ends that attempt; later steps are `notRun`.
 | 1 | A check failed or was skipped, a message was not delivered, or a `Monitor/*` Error was raised. |
 | 2 | Usage error: an unknown flag, an unknown check name, an unreadable report file. |
 | 3 | Internal error. |
-| 130, 143 | Interrupted by SIGINT or SIGTERM. An interrupt before any Slack message is accepted sends nothing and writes no state. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again. |
+| 130, 143 | Interrupted by SIGINT or SIGTERM. An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again. |
 
 ## 5. Debug with explain
 
@@ -326,7 +326,10 @@ One long-running process runs each check at its fire time, until the first SIGIN
   "skipped N scheduled runs" (`overlapSkipped` in the report, and in the Slack text and HTML report), not as missed
   runs.
 - **Reports.** Each run's HTML report goes in `<state dir>/reports/`; the newest 20 are kept.
-- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes no state. Once Slack accepted
+- **Long runs.** A run longer than 15 seconds stores its finished checks every 15 seconds and sends their alerts at its
+  end. If it dies first, `lastTold` in the state marks each change nobody was told: that check is due at once, and the
+  next run sends the alert.
+- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted
   a message, the run still writes its state and report, so a restart does not alert again.
 
 ### The missed-run blind spot

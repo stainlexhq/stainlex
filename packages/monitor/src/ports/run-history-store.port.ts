@@ -5,8 +5,8 @@ import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js'
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
 
 /**
- * Keeps the run history under one `--history` (F48 M17, appendix §A.1 and §C.1, design §4.4 to §4.6): an immutable
- * record per run, a failure detail per failed check, and one rolling summary per location.
+ * Keeps the run history under one `--history` (F48 M17, appendix §A.1 and §C.1, design §4.4 to §4.6): one
+ * record per run, which only that run replaces while it lasts, a failure detail per failed check, and one rolling summary per location.
  *
  * @remarks
  * The CLI and the daemon bind `FileRunHistoryStore`; the serverless runners bind their object stores and D1. Every
@@ -16,12 +16,21 @@ import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary
  */
 export interface IRunHistoryStore {
   /**
-   * Writes a run record, create-only: a record is never rewritten.
+   * Writes a run record, create-only: a run never writes over another's record.
    *
    * @param record - the run's record.
    * @returns written; else `isConflict` when a record of that run already exists, or the problem.
    */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome>;
+
+  /**
+   * Writes a run's record over the one the same run wrote before (F50, appendix 2 §G), or creates it when that write
+   * did not land. Only the run that owns the record's id calls it, so it needs no precondition.
+   *
+   * @param record - the run's record as it is now.
+   * @returns written, or the problem.
+   */
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome>;
 
   /**
    * Writes a failed check's detail, create-only.

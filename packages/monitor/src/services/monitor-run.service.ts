@@ -6,15 +6,16 @@ import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
 import type { ICheckExecution } from '../interfaces/i-check-execution.js';
-import type { ICheckTransition } from '../interfaces/i-check-transition.js';
+import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
+import type { ICheckRunPlan } from '../interfaces/i-check-run-plan.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
-import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorModuleParts } from '../interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunnerParts } from '../interfaces/i-monitor-runner-parts.js';
 import type { IMonitorRunReport } from '../interfaces/i-monitor-run-report.js';
 import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
+import type { IPartialRunScope } from '../interfaces/i-partial-run-scope.js';
 import type { IQuorumOutcome } from '../interfaces/i-quorum-outcome.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunDeliveries } from '../interfaces/i-run-deliveries.js';
@@ -30,12 +31,15 @@ import { buildDeliveryDiagnostics } from './delivery-diagnostics.function.js';
 import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
+import { PartialRunWriterService } from './partial-run-writer.service.js';
 import { QuorumService } from './quorum.service.js';
 import { runChecks } from './run-checks.function.js';
+import { RunComparisonService } from './run-comparison.service.js';
 import { RunDeadlineService } from './run-deadline.service.js';
 import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
 import { createRunId } from './run-id.function.js';
+import { createRunWriteProgress } from './run-write-progress.function.js';
 import { ScheduleService } from './schedule.service.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
 import { SlackRunContextService } from './slack-run-context.service.js';
@@ -46,8 +50,9 @@ import { SlackRunContextService } from './slack-run-context.service.js';
  * the host's deadline is near (F50, appendix 2 §G), transitions, the alerts on every channel (M17 design §5.4), the state write, the redacted report and the HTML report file.
  *
  * @remarks
- * An interrupted run (its signal aborted) before a channel accepts a message sends nothing and writes neither the state
- * nor the report file (design §8.3). A channel accepting a message is the commit point: from then on the run writes its
+ * A run that lasts longer than 15 s also writes its finished checks while the others go ({@link PartialRunWriterService}).
+ * An interrupted run (its signal aborted) before a channel accepts a message sends nothing and writes neither its last
+ * state nor the report file (design §8.3); a change it had stored by then is marked as not told, so the next run tells it. A channel accepting a message is the commit point: from then on the run writes its
  * state and report even when interrupted, so a restart does not alert again. The state is written after delivery
  * whatever its result (decision U-7). Each result's `overlapSkipped` comes from the request (the daemon's count).
  */
@@ -58,6 +63,8 @@ export class MonitorRunService {
 
   private readonly schedules = new ScheduleService();
 
+  private readonly comparisons = new RunComparisonService();
+
   private readonly slackContext = new SlackRunContextService();
 
   private readonly reports = new RunReportService();
@@ -67,6 +74,8 @@ export class MonitorRunService {
   private readonly contexts: CheckRunContextService;
 
   private readonly persistence: RunPersistenceService;
+
+  private readonly partialWrites: PartialRunWriterService;
 
   private readonly quorum: QuorumService;
 
@@ -102,6 +111,7 @@ export class MonitorRunService {
       parts.validatorSource,
     );
     this.persistence = new RunPersistenceService(parts);
+    this.partialWrites = new PartialRunWriterService(this.persistence, parts.timer);
     this.quorum = new QuorumService(parts.createRunHistoryStore, parts.clock, parts.timer);
     this.heartbeats = new HeartbeatService(parts.httpRequester);
   }
@@ -112,7 +122,7 @@ export class MonitorRunService {
    * @param request - the checks, the directory, the state and report files, the environment, the label and the SDK
    *   model's source.
    * @param signal - interrupts the run: the checks in flight end; before any Slack message is accepted nothing is
-   *   sent or written, after one is the run still writes its state and report, so a restart does not alert again.
+   *   sent and nothing more written, after one is the run still writes its state and report, so a restart does not alert again.
    * @returns the run's report, every string redacted; a failed check is a result in it, never a rejection.
    * @throws MonitorCheckUnknownException when a named check is not loaded; nothing runs then.
    * @throws MonitorLocationInvalidException when the request's location is outside the pattern; nothing runs then.
@@ -134,46 +144,63 @@ export class MonitorRunService {
         preflight.redactionSet.secrets.map(({ name }) => name),
       ),
     );
-    const executions = await runChecks(
-      this.checkRunner,
-      {
-        contexts,
-        startOrder: this.schedules.orderByOldestRun(selected, stateRead.state),
-        concurrency: request.concurrency,
-      },
+    const scope: IPartialRunScope = {
+      request,
+      selected,
+      previous: stateRead.state,
+      previousRevision: stateRead.revision,
+      isStateUnreadable: stateRead.isAccessFailure === true,
+      settings: load.settings,
+      isSettingsInvalid: load.isSettingsInvalid,
+      links: this.slackContext.resolveLinks(request, selected, redactionSet),
+      deadline,
+      progress: createRunWriteProgress(stateRead.revision),
+    };
+    const facts: IRunFacts = {
+      runId: createRunId(startedAt, this.parts.random),
+      startedAt,
+      request,
+      redactionSet,
+      diagnostics: [
+        ...load.diagnostics,
+        ...this.buildStateDiagnostics(stateRead, request.statePath),
+      ],
+    };
+    const input = await this.runSelected(facts, contexts, scope, signal);
+    return signal.aborted
+      ? this.reports.buildReport(input)
+      : this.completeRun(input, scope, signal);
+  }
+
+  /**
+   * Design §5 step 5: runs the checks, writing what has finished every 15 s (F50, appendix 2 §G).
+   *
+   * @returns the report input over every check, in load order whatever order they ran in.
+   */
+  private async runSelected(
+    facts: IRunFacts,
+    contexts: ReadonlyMap<ILoadedCheck, ICheckRunContext>,
+    scope: IPartialRunScope,
+    signal: AbortSignal,
+  ): Promise<IRunReportInput> {
+    const plan: ICheckRunPlan = {
+      contexts,
+      startOrder: this.schedules.orderByOldestRun(scope.selected, scope.previous),
+      concurrency: facts.request.concurrency,
+    };
+    const executions = new Map<ILoadedCheck, ICheckExecution>();
+    const readFinished = (): IRunReportInput =>
+      this.mapToReportInput(
+        facts,
+        scope.selected.flatMap((check) => executions.get(check) ?? []),
+      );
+    await this.partialWrites.writeWhile(
+      () => runChecks(this.checkRunner, plan, signal, executions),
+      readFinished,
+      scope,
       signal,
     );
-    const input = this.mapToReportInput(
-      {
-        runId: createRunId(startedAt, this.parts.random),
-        startedAt,
-        request,
-        redactionSet,
-        diagnostics: [
-          ...load.diagnostics,
-          ...this.buildStateDiagnostics(stateRead, request.statePath),
-        ],
-      },
-      executions,
-    );
-    if (signal.aborted) {
-      return this.reports.buildReport(input);
-    }
-    return this.completeRun(
-      input,
-      {
-        request,
-        selected,
-        previous: stateRead.state,
-        previousRevision: stateRead.revision,
-        isStateUnreadable: stateRead.isAccessFailure === true,
-        settings: load.settings,
-        isSettingsInvalid: load.isSettingsInvalid,
-        links: this.slackContext.resolveLinks(request, selected, redactionSet),
-        deadline,
-      },
-      signal,
-    );
+    return readFinished();
   }
 
   /**
@@ -217,16 +244,11 @@ export class MonitorRunService {
     scope: IRunCompletionScope,
     signal: AbortSignal,
   ): Promise<IMonitorRunReport> {
-    const now = input.startedAt;
-    const intervals = this.schedules.resolveIntervals(scope.selected, scope.previous, now);
-    const transitions = this.transitions.computeTransitions({
-      previous: scope.previous,
-      results: input.results,
-      now,
-      runnerIntervalMs: scope.request.runnerIntervalMs,
+    const {
+      input: settled,
+      transitions,
       intervals,
-    });
-    const settled = { ...input, results: this.applyTransitions(input.results, transitions) };
+    } = this.comparisons.compareWithPrevious(input, scope);
     const quorum = await this.quorum.settle(settled, scope, intervals, signal);
     const transitioned = {
       ...settled,
@@ -250,7 +272,7 @@ export class MonitorRunService {
       notified,
       this.quorum.applyClaimsToState(
         this.foldIncidents(
-          this.transitions.toNextState(scope.previous, report.checks, now, intervals),
+          this.transitions.toNextState(scope.previous, report.checks, input.startedAt, intervals),
           delivered,
           quorum,
         ),
@@ -322,21 +344,6 @@ export class MonitorRunService {
       throw new MonitorCheckUnknownException(unknown, [...known].sort());
     }
     return checks.filter((check) => names.length === 0 || names.includes(check.file.name));
-  }
-
-  /** Sets each result's `recovered` and `missedRuns` from its transition, their one owner (appendix 2 §K.4). */
-  private applyTransitions(
-    results: readonly IMonitorCheckResult[],
-    transitions: readonly ICheckTransition[],
-  ): IMonitorCheckResult[] {
-    return results.map((result) => {
-      const transition = transitions.find(({ checkName }) => checkName === result.name);
-      return {
-        ...result,
-        recovered: transition?.isRecovered ?? false,
-        missedRuns: transition?.missedRuns ?? 0,
-      };
-    });
   }
 
   /** Design §5 step 4: an unreadable state file is a `Monitor/StateUnreadable` Warning, and reads as empty. */

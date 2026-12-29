@@ -9,14 +9,15 @@ import type { CheckRunService } from './check-run.service.js';
  * @param checkRunner - runs each check, or gives it as not run once the run's deadline has passed.
  * @param plan - each check with its context, the order they start in and how many run at once.
  * @param signal - the run's.
- * @returns one execution per check, in the order of the plan's contexts, whatever order they started or ended in.
+ * @param executions - gains each check's execution when the check ends.
+ * @returns once every check has ended.
  */
 export async function runChecks(
   checkRunner: CheckRunService,
   { contexts, startOrder, concurrency }: ICheckRunPlan,
   signal: AbortSignal,
-): Promise<ICheckExecution[]> {
-  const executions = new Map<ILoadedCheck, ICheckExecution>();
+  executions: Map<ILoadedCheck, ICheckExecution>,
+): Promise<void> {
   const queue = startOrder.values();
   const runQueued = async (): Promise<void> => {
     for (const check of queue) {
@@ -27,5 +28,4 @@ export async function runChecks(
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, contexts.size) }, runQueued));
-  return [...contexts.keys()].flatMap((check) => executions.get(check) ?? []);
 }

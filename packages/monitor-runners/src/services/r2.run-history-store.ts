@@ -1,6 +1,7 @@
 import { ClaimCreateOutcome, type IAlertClaim } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
@@ -55,13 +56,18 @@ export class R2RunHistoryStore extends ObjectRunHistoryStore {
     key: string,
     text: string,
     revision: string | null,
-  ): Promise<boolean> {
+  ): Promise<IObjectReplacement> {
     const stored = await this.bucket.put(
       key,
       text,
       revision === null ? { httpMetadata } : { httpMetadata, onlyIf: { etagMatches: revision } },
     );
-    return stored !== null;
+    return { isWritten: stored !== null, revision: stored?.etag ?? null };
+  }
+
+  /** @inheritdoc */
+  protected async overwriteObject(key: string, text: string): Promise<void> {
+    await this.bucket.put(key, text, { httpMetadata });
   }
 
   /** @inheritdoc */

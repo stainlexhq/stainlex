@@ -97,21 +97,23 @@ export class OutageLogService {
     const open = outages.find(({ endedAt }) => endedAt === null);
     if (open !== undefined) {
       const ended = outages.filter(({ endedAt }) => endedAt !== null);
-      return [...ended, this.continueOutage(open, result, transition, now)];
+      return [...ended, this.continueOutage(open, result, now)];
     }
     return result.status === MonitorCheckStatus.failed
       ? [...outages, this.openOutage(result, previous, transition, now)]
       : outages;
   }
 
-  /** The outage under way after one more run: ended by a recovery, lengthened by a failure, otherwise as it was. */
+  /**
+   * The outage under way after one more run: ended by a pass, which is no recovery to tell when a run died before it
+   * told the failure; lengthened by a failure; otherwise as it was.
+   */
   private continueOutage(
     open: IOutageRecord,
     result: IMonitorCheckResult,
-    transition: ICheckTransition | undefined,
     now: Date,
   ): IOutageRecord {
-    if (transition?.isRecovered === true) {
+    if (result.status === MonitorCheckStatus.passed) {
       return { ...open, endedAt: now.toISOString() };
     }
     if (result.status !== MonitorCheckStatus.failed) {

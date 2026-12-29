@@ -106,7 +106,8 @@ export class ScheduleService {
   }
 
   /**
-   * Design §8.1: under `--due`, keeps a check whose schedule is due against its `lastRunAt` (no state entry is due);
+   * Design §8.1: under `--due`, keeps a check whose schedule is due against its `lastRunAt` (a check with no state
+   * entry, or with a change that was never told, is due);
    * a check with no schedule is kept only when named.
    *
    * @param checks - the checks left after `names…`.
@@ -121,14 +122,28 @@ export class ScheduleService {
     names: readonly string[],
     now: Date,
   ): ILoadedCheck[] {
-    const lastRunByName = new Map(state.checks.map((entry) => [entry.name, entry.lastRunAt]));
+    const lastRunByName = this.indexToldRuns(state);
     return checks.filter((check) => {
       if (check.schedule === null) {
         return names.includes(check.file.name);
       }
-      const lastRunAt = lastRunByName.get(check.file.name);
-      return this.isDue(check.schedule, lastRunAt === undefined ? null : new Date(lastRunAt), now);
+      return this.isDue(check.schedule, lastRunByName.get(check.file.name) ?? null, now);
     });
+  }
+
+  /**
+   * When each check last ran, but for a check with a change that was stored and never told (F50, appendix 2 §G): that
+   * one counts as not run, so it is due at once and its alert does not wait a whole interval.
+   *
+   * @param state - the state the previous run left.
+   * @returns the last run by check name.
+   */
+  indexToldRuns(state: IMonitorState): Map<string, Date> {
+    return new Map(
+      state.checks
+        .filter(({ lastTold }) => lastTold === undefined)
+        .map(({ name, lastRunAt }) => [name, new Date(lastRunAt)]),
+    );
   }
 
   /**
