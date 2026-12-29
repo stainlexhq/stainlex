@@ -157,8 +157,10 @@ const statusDatabaseHolders = [
   'packages/status/src/index.ts',
   'packages/status/src/status-store.module.ts',
   'packages/status/src/interfaces/i-status-module.ts',
+  'packages/status/src/services/assert-schema-not-newer.function.ts',
   'packages/status/src/services/content-write.service.ts',
   'packages/status/src/services/outside-write.service.ts',
+  'packages/status/src/services/read-schema-version.function.ts',
   'packages/status/src/services/schema-step.service.ts',
 ];
 const statusDatabaseMessage =
@@ -173,14 +175,34 @@ const statusDatabaseNameRestriction = {
   message: statusDatabaseMessage,
 };
 
+/** What a value is called that is somebody's address: an email address, or the IP address of a client. */
+const addressNamePattern = '/e-?mail|address|recipient|^(?:to|cc|bcc|replyTo|subscriber)$/i';
+
+/**
+ * Keeps addresses out of the log (F50, design part 3 §17). A log line is a `LogLine`, which only the tag `logLine` makes,
+ * so what is put into one is all there is to look at.
+ */
+const addressLogRestriction = {
+  selector: [
+    'TaggedTemplateExpression[tag.name="logLine"]',
+    'CallExpression[callee.name="reportFailure"]',
+    'CallExpression[callee.property.name="reportFailure"]',
+  ]
+    .map((call) => `${call} Identifier[name=${addressNamePattern}]`)
+    .join(', '),
+  message: 'No address may reach the log. Name a person by their id.',
+};
+
 /**
  * Refuses modules by name, imported or exported from (`no-restricted-imports`) and loaded with `import()`, which that
  * rule does not see (`no-restricted-syntax`). A restriction of single names is about types, which `import()` cannot load.
  *
  * @param {Array<{ regex: string, message: string, importNames?: string[] }>} restrictions what to refuse, and why
+ * @param {Array<{ selector: string, message: string }>} syntaxRestrictions what else to refuse, because a later block
+ *   that sets `no-restricted-syntax` replaces an earlier one
  * @returns {Record<string, unknown>} an ESLint rules object
  */
-function importRestrictionRules(restrictions) {
+function importRestrictionRules(restrictions, syntaxRestrictions = [addressLogRestriction]) {
   return {
     'no-restricted-imports': ['error', { patterns: restrictions }],
     'no-restricted-syntax': [
@@ -191,6 +213,7 @@ function importRestrictionRules(restrictions) {
           selector: `ImportExpression > Literal[value=/${regex}/]`,
           message,
         })),
+      ...syntaxRestrictions,
     ],
   };
 }
@@ -418,12 +441,17 @@ export default tseslint.config(
   },
   {
     files: ['packages/status/src/**/*.{spec,spec-support}.ts'],
-    rules: importRestrictionRules([statusServerImportRestriction]),
+    rules: importRestrictionRules([statusServerImportRestriction], []),
   },
   {
     files: ['packages/status-server/src/**/*.ts'],
     ignores: ['**/*.{spec,spec-support}.ts'],
     rules: importRestrictionRules([nodeImportRestriction, statusDatabaseNameRestriction]),
+  },
+  {
+    files: ['packages/status-runners/src/**/*.ts'],
+    ignores: ['**/*.{spec,spec-support}.ts'],
+    rules: { 'no-restricted-syntax': ['error', addressLogRestriction] },
   },
 
   // The status page's script runs in a reader's browser (F50, task 1737): its globals are the browser's, and Node's are

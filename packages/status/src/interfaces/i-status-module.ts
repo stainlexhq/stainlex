@@ -1,4 +1,5 @@
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { IStatusContentServices } from './i-status-content-services.js';
 import type { IStatusStore } from './i-status-store.js';
 
 /**
@@ -15,4 +16,12 @@ export interface IStatusModule {
    * @returns the store; whoever opened the database gives this to the other services, never the database.
    */
   createStore(database: IStatusDatabase): IStatusStore;
+
+  /**
+   * Makes the services that read and change what the page shows (F50, design part 1 §4.3).
+   *
+   * @param store - the store of the open database.
+   * @returns the services.
+   */
+  createContentServices(store: IStatusStore): IStatusContentServices;
 }

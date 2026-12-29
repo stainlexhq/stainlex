@@ -6,7 +6,7 @@ import type { IChangeText } from './i-change-text.js';
 export interface IChange {
   /**
    * The change's own id, made once: when the form was opened, or by the API's caller. Every repeat of the request
-   * carries the same one.
+   * carries the same one, and the same action, target and texts: with others it is a different change, and refused.
    */
   id: string;
   /** The page it belongs to. */

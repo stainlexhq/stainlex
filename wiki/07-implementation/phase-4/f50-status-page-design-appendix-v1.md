@@ -170,6 +170,10 @@ CREATE TABLE importedRow (               -- what an import wrote, to tell an edi
   kind TEXT NOT NULL, externalId TEXT NOT NULL, writtenHash TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, externalId)
 );
 CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL);
+CREATE TABLE stoppedPart (               -- a part that does not work, so that the team hears of it once
+  part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
+  claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
+);
 ```
 
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
@@ -178,6 +182,9 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 `change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
+Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
+no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
 
 ## B. `status.yml`
 
@@ -268,7 +275,7 @@ scope is the session: no API key opens it.
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
 | `open` | 300 a minute for an IP address |
-| `signIn` | 10 in 10 minutes for an IP address, and 5 in 15 minutes for an account |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 in 15 minutes for an account from one address |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 

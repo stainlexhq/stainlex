@@ -17,7 +17,12 @@ export interface IContentWrite {
    *
    * @remarks
    * It runs again for each attempt, so it does nothing but read, and **everything it decides on it reads here**, through
-   * the context: a value read earlier may be old, and nothing would notice.
+   * the context: a value read earlier may be old, and nothing would notice. It never makes a write itself, which would
+   * wait for this one for ever.
+   *
+   * The page's revision guards the page content only. **A table outside it, such as `signal`, can change between this
+   * reading and the batch.** Whatever the plan decides from one, it also returns as a condition, which the batch checks:
+   * `conditions: [{ sql: 'EXISTS (SELECT 1 FROM signal WHERE componentId = ?1 AND state = ?2)', values: [id, state] }]`.
    *
    * @param context - the attempt's reader and time.
    * @returns the statements; rejects with the reason when the change is not allowed.

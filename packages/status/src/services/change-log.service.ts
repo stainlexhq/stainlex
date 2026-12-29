@@ -3,6 +3,7 @@ import type { IChange } from '../interfaces/i-change.js';
 import type { IChangeDetail } from '../interfaces/i-change-detail.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IChangeRow } from '../interfaces/i-change-row.js';
+import type { IContentWriteCondition } from '../interfaces/i-content-write-condition.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
@@ -25,7 +26,8 @@ export class ChangeLogService {
    *
    * @param change - the change as it was sent now.
    * @returns the record of the first one; `null` when no change has the id.
-   * @throws {ChangeIdReusedException} when the id belongs to another maker's change, or to a different one.
+   * @throws {ChangeIdReusedException} when the id belongs to another maker's change, or to one that did or said something
+   *   else.
    */
   async findEarlier(change: IChange): Promise<IChangeRecord | null> {
     const [row] = await this.reader.readAll<IChangeRow>({
@@ -33,15 +35,12 @@ export class ChangeLogService {
       values: [change.id],
     });
     if (row === undefined) return null;
-    // The target's id is not compared: whoever makes something new may make its id anew for each request.
-    const isSameChange =
-      row.pageId === change.pageId &&
-      row.actorKind === change.actor.kind &&
-      row.actorId === change.actor.id &&
-      row.action === change.action &&
-      row.targetKind === change.target.kind;
-    if (!isSameChange) throw new ChangeIdReusedException();
-    return this.toRecord(row);
+    const earlier = this.readRecord(row);
+    const isSameTarget = earlier.target.id === change.target.id || change.target.isNew === true;
+    if (!isSameTarget || describeRequest(earlier) !== describeRequest(change)) {
+      throw new ChangeIdReusedException();
+    }
+    return earlier;
   }
 
   /**
@@ -58,7 +57,36 @@ export class ChangeLogService {
   ORDER BY json_extract(detailJson, '$.revision')`,
       values: [change.pageId, change.target.kind, change.target.id, revision],
     });
-    return rows.map((row) => this.toRecord(row));
+    return rows.map((row) => this.readRecord(row));
+  }
+
+  /**
+   * Makes the record of a change that is about to be written.
+   *
+   * @param change - the change as its maker describes it.
+   * @param outcome - what writing it adds.
+   * @returns the record, the same as reading it back gives.
+   */
+  toRecord(
+    { id, pageId, actor, action, target, writtenTexts }: IChange,
+    outcome: Omit<IChangeRecord, keyof IChange>,
+  ): IChangeRecord {
+    const { kind, id: targetId } = target;
+    return { id, pageId, actor, action, target: { kind, id: targetId }, writtenTexts, ...outcome };
+  }
+
+  /**
+   * Makes a statement that fails its batch unless a condition holds, for a content write after its log row.
+   *
+   * @param changeId - the id of the change in the same batch.
+   * @param condition - the condition, its placeholders from `?1`.
+   * @returns an update that writes NULL to `guard` when the condition does not hold.
+   */
+  toConditionCheck(changeId: string, { sql, values }: IContentWriteCondition): IStatusStatement {
+    return {
+      sql: `UPDATE change SET guard = (SELECT 1 WHERE ${sql}) WHERE id = ?${String(values.length + 1)}`,
+      values: [...values, changeId],
+    };
   }
 
   /**
@@ -126,7 +154,7 @@ export class ChangeLogService {
   }
 
   /** @returns a row as the record it was written from. */
-  private toRecord(row: IChangeRow): IChangeRecord {
+  private readRecord(row: IChangeRow): IChangeRecord {
     const detail = JSON.parse(row.detailJson) as IChangeDetail;
     return {
       id: row.id,
@@ -138,4 +166,10 @@ export class ChangeLogService {
       ...detail,
     };
   }
+}
+
+/** @returns all that a repeated request must have in common with the first one, but for the target's id, as one text. */
+function describeRequest({ pageId, actor, action, target, writtenTexts }: IChange): string {
+  const texts = writtenTexts.map(({ name, text }) => [name, text]);
+  return JSON.stringify([pageId, actor.kind, actor.id, action, target.kind, texts]);
 }

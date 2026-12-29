@@ -22,6 +22,7 @@
     "@stainlex/monitor-runners": "workspace:*",
     "@stainlex/status": "workspace:*",
     "@stainlex/status-server": "workspace:*",
-    "@stainlex/writer-kit": "workspace:*"
+    "@stainlex/writer-kit": "workspace:*",
+    "nodemailer": "10.6.10"
   }
 }
