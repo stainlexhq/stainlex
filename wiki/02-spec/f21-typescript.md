@@ -25,8 +25,7 @@ open_in_later_phase:
 
 **Area: target · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the TypeScript target writer: it turns the SDK model into a TypeScript SDK that runs on
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the TypeScript target writer: it turns the SDK model into a TypeScript SDK that runs on
 Node, Deno, Bun and edge runtimes with **zero runtime dependencies** and native `fetch`
 ([P4](../01-principles/principles.md)). It is the first target to ship, so it is also the reference
 implementation of the [target contract](f20-target-contract.md).

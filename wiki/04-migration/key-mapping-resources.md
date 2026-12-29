@@ -12,8 +12,7 @@ sources:
 
 # Key mapping — resources, methods and models
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. This page maps every documented key under `resources` to the stainlex
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page maps every documented key under `resources` to the stainlex
 feature that owns it. That covers resources, sub-resources, the four method variants and models. The
 legend, status values and diagnostic codes are on the [key mapping hub](key-mapping.md).
 

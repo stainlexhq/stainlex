@@ -5,7 +5,7 @@ title: Migration from Stainless
 # Migration from Stainless
 
 Stainlex is an open-source SDK generator with the full functionality of Stainless. Its headline feature is
-easy migration: an unchanged `stainless.yml` is a valid stainlex config, and stainlex can adopt an existing
+easy migration: `stainlex init` imports a `stainless.yml` once and writes `stainlex.yml` with the same keys, and stainlex can adopt an existing
 Stainless-generated SDK repository with its custom code intact. This folder describes how a Stainless
 customer moves across **without a breaking change for their users**.
 

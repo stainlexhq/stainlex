@@ -12,8 +12,7 @@ stainless_keys: [targets.terraform, targets.terraform.provider_name, targets.ter
 
 **Area: target · Phase 5 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates a **Terraform provider** in Go, built on the
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates a **Terraform provider** in Go, built on the
 [Go SDK](f23-go.md) and the HashiCorp plugin framework. Each API resource that behaves like CRUD becomes a
 Terraform resource, a singular data source and a plural list data source, with generated docs, examples
 and acceptance-test scaffolding. It serves API owners whose customers manage infrastructure as code.

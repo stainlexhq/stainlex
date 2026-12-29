@@ -9,8 +9,7 @@ retrieved: 2026-10-28
 
 # OpenAPI target — `targets.openapi`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively; this page records the Stainless **OpenAPI target**. That target
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on; this page records the Stainless **OpenAPI target**. That target
 published the customer's spec, plus decorated variants of it, to a Git repository of its own. The owning
 stainlex feature is [F32](../../02-spec/f32-openapi-target.md).
 

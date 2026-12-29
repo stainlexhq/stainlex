@@ -12,8 +12,7 @@ stainless_keys: [openapi.transforms, openapi, "openapi.transforms[].command", "o
 
 **Area: core · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. A **transform** is an ordered edit to the OpenAPI spec, declared in `openapi.transforms`. It
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. A **transform** is an ordered edit to the OpenAPI spec, declared in `openapi.transforms`. It
 lets an SDK owner fix or reshape a spec they cannot change at the source. For example, they can hide an
 internal field, rename a property, or add a missing `discriminator`. Transforms run after
 [ingestion (F1)](f01-openapi-ingestion.md) and before [normalisation (F7)](f07-models-and-naming.md), so

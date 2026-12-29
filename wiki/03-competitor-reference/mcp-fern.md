@@ -16,8 +16,7 @@ retrieved: 2026-12-24
 
 # MCP server generation — Fern
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page is competitor research for phase 3 ([P11 and P12](../01-principles/principles.md)):
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page is competitor research for phase 3 ([P11 and P12](../01-principles/principles.md)):
 Fern's **MCP Generator**, which turns an OpenAPI spec into a hosted or downloadable MCP server. Compared in
 [the matrix](mcp-comparison.md). The owning stainlex feature is [F31](../02-spec/f31-mcp-server.md).
 

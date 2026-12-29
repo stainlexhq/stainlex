@@ -14,8 +14,7 @@ retrieved: 2026-10-28
 
 # Stainless — product overview
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page describes Stainless as a product: what went in, what came out,
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page describes Stainless as a product: what went in, what came out,
 which parts were hosted, who used it, and where the wind-down stands. The rest of this folder documents each
 part in detail ([index](index.md)).
 
@@ -133,7 +132,7 @@ it generated [BLOG].
   the domain [SC].
 - **The core migration risk.** Regenerating from OpenAPI alone changes an SDK's public surface. Naming,
   namespaces and pagination decisions live in `stainless.yml`, not in the spec [SC]. This is why stainlex
-  reads `stainless.yml` natively ([why now](../00-orientation/why-now.md),
+  imports `stainless.yml` once, with `stainlex init`, and keeps its keys ([why now](../00-orientation/why-now.md),
   [F46](../02-spec/f46-stainless-migration.md)).
 
 Full notes: [raw 04](../99-method/raw/04-wind-down-and-prior-art.md) and

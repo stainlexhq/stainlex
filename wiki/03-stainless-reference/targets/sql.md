@@ -9,8 +9,7 @@ retrieved: 2026-10-28
 
 # SQL target — `targets.sql`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively; this page records the Stainless **SQL target**. It generated a
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on; this page records the Stainless **SQL target**. It generated a
 PostgreSQL extension that exposes the customer's REST API as typed SQL functions. The owning stainlex
 feature is [F33](../../02-spec/f33-sql-target.md).
 

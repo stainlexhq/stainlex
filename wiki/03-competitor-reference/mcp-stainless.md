@@ -18,8 +18,7 @@ retrieved: 2026-12-24
 
 # MCP server generation — Stainless
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page is competitor research for phase 3 ([P11 and P12](../01-principles/principles.md)):
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page is competitor research for phase 3 ([P11 and P12](../01-principles/principles.md)):
 how Stainless generates a Model Context Protocol (MCP) server, what a user must learn before the first
 working server, and what leaving it takes.
 

@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 (each registry ships with its target) · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates the **publish workflows** that push each release to its registry —
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates the **publish workflows** that push each release to its registry —
 npm, JSR, PyPI, Maven Central, RubyGems, Packagist, NuGet, the Terraform Registry, Homebrew, Docker Hub
 and PGXN — and the **release doctor** that checks credentials before a release is attempted. Everything
 runs in the user's own CI with the user's own credentials ([P8](../01-principles/principles.md)).

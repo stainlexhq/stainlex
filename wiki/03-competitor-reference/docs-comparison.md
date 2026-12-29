@@ -18,8 +18,7 @@ retrieved: 2026-12-24
 
 # Docs sites and code samples, comparison
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page is the **matrix** for research lane 3 of phase 3, which
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page is the **matrix** for research lane 3 of phase 3, which
 covers generated API docs sites and code samples ([P11, P12](../01-principles/principles.md)). The
 maintainer has ruled that stainlex's docs output is an Astro/Starlight project built to Stainless parity
 first ([F45](../02-spec/f45-docs-site.md), [F36](../02-spec/f36-code-samples.md)). Extras like try-it,

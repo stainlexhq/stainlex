@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: core · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. An **`x-stainless-*` extension** is a vendor key placed in the OpenAPI spec rather than in the
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. An **`x-stainless-*` extension** is a vendor key placed in the OpenAPI spec rather than in the
 config. API teams use these keys to keep SDK decisions next to the schema they affect. This feature reads
 every documented extension, validates where it is placed and what shape it has, and hands it to the
 feature that acts on it. Stainless customers' specs already carry these keys. Stainlex must honour them

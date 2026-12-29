@@ -12,8 +12,7 @@ stainless_keys: [targets.java, targets.java.reverse_domain, targets.java.publish
 
 **Area: target · Phase 4 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the Java target writer: it turns the SDK model into a multi-module Gradle project with
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the Java target writer: it turns the SDK model into a multi-module Gradle project with
 immutable builders, a synchronous and a `CompletableFuture`-based client, and a pluggable HTTP layer
 defaulting to OkHttp ([P4](../01-principles/principles.md)).
 

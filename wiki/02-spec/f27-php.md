@@ -12,8 +12,7 @@ stainless_keys: [targets.php, targets.php.package_name, targets.php.composer_pac
 
 **Area: target · Phase 4 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the PHP target writer: it turns the SDK model into a Composer package with named-argument
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the PHP target writer: it turns the SDK model into a Composer package with named-argument
 methods and immutable value objects, which sends requests through any **PSR-18** HTTP client the
 user installs ([P4](../01-principles/principles.md)).
 
