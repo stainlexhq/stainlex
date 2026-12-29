@@ -8,7 +8,7 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 /* Sign in */
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
 .door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
-.door .lead { margin-top: var(--status-space-2); color: var(--status-text-muted); }
+.door .lead { overflow-wrap: anywhere; margin-top: var(--status-space-2); color: var(--status-text-muted); }
 .door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }

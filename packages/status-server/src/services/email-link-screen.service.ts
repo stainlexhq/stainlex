@@ -55,18 +55,27 @@ export class EmailLinkScreenService {
   private async askForLink(request: Request, { clientAddress }: IRouteContext): Promise<Response> {
     const typedAddress = await this.readTypedAddress(request);
     const cookie = await this.links.askForLink(request, typedAddress, clientAddress);
-    const otherWay = this.hasProviders
-      ? safeHtml`<li>If you usually sign in with one of the buttons, use that button.</li>`
-      : '';
-    const door = await this.shell.renderDoor(
-      'Check your mail',
-      safeHtml`<p class="lead">If this address can sign in by email, a link is on its way.</p>
-<ul class="door-notes"><li>It works once, for 15 minutes.</li><li>Open it in this browser. It does not work in another one.</li>${otherWay}</ul>
-<a class="button button-secondary" href="/sign-in">Back to sign in</a>`,
-    );
+    const door = await this.shell.renderDoor('Check your mail', this.renderNextSteps(typedAddress));
     return new Response(door.toString(), {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie },
     });
+  }
+
+  /**
+   * Says what happens now, for everybody alike: it never tells whether an address is known here, and still leads on whoever
+   * waits for a mail that does not come.
+   */
+  private renderNextSteps(typedAddress: string): SafeHtml {
+    const address = typedAddress === '' ? 'your address' : typedAddress;
+    const who = 'Links go only to people whom an owner of this status page has added';
+    const noMail = this.hasProviders
+      ? `${who}, and who do not use one of the buttons. Try your button, or ask an owner.`
+      : `${who}. Ask one of them.`;
+    const back = this.hasProviders ? 'Other ways to sign in' : 'Try another address';
+    return safeHtml`<p class="lead">If <b>${address}</b> can sign in by email, a link is on its way. It is there in a minute or two.</p>
+<ol class="door-notes"><li>Open the link in this browser. It does not work in another one.</li><li>It works once, for 15 minutes.</li></ol>
+<p class="lead"><b>Nothing there after five minutes?</b> Look among the spam, and whether the address above is right. ${noMail}</p>
+<div class="door-next"><a class="button button-secondary" href="/sign-in">${back}</a></div>`;
   }
 
   /** @returns the text of the field; empty when the body is no form or has no such text. */
