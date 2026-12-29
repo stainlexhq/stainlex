@@ -17,7 +17,9 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /docker/monitor
+    directories:
+      - /docker/monitor
+      - /docker/status
     target-branch: develop
     schedule:
       interval: weekly

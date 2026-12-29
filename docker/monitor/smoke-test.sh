@@ -17,16 +17,13 @@ set -euo pipefail
 # The image to test: a tag or a digest reference. Refuse to run without one.
 image="${1:?usage: smoke-test.sh <image-reference>}"
 
-# A reference that starts with `-` would be read by docker as an option, so refuse it before docker sees it.
-case "$image" in
-  -*)
-    echo "smoke test failed: '$image' is not an image reference (it starts with '-')" >&2
-    exit 1
-    ;;
-esac
-
 # The directory of this script, so the smoke files are found wherever the script is run from.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# The checks that the smoke tests of all images share.
+source "$here/../smoke-checks.sh"
+
+require_image_reference "$image"
 
 # The size limit in bytes: 600 MB, counting a megabyte as 10^6 bytes as `docker image inspect` does.
 limit_bytes=600000000
@@ -77,16 +74,9 @@ fi
 
 # 2. The user is not root. The uid line was printed by the container above.
 uid="$(printf '%s\n' "$output" | sed -n 's/^uid=//p' | head -n 1)"
-if [ -z "$uid" ] || [ "$uid" = "0" ]; then
-  echo "smoke test failed: the container runs as uid '${uid:-unknown}', not a non-root user" >&2
-  exit 1
-fi
+require_ordinary_user "$uid"
 
 # 3. The image is under the limit.
-size_bytes="$(docker image inspect --format '{{.Size}}' "$image")"
-if [ "$size_bytes" -ge "$limit_bytes" ]; then
-  echo "smoke test failed: the image is $size_bytes bytes, over the $limit_bytes limit" >&2
-  exit 1
-fi
+size_bytes="$(require_size_under "$image" "$limit_bytes")"
 
 echo "smoke test passed: exit 0, uid $uid, image $size_bytes bytes"
