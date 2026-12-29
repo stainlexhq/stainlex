@@ -31,7 +31,7 @@ const previewTables = [
   ...['apiToken', 'change', 'component', 'componentCheck', 'componentDay', 'componentGroup'],
   ...['componentStatusSpan', 'emergencyEntry', 'feedSource', 'incident', 'incidentComponent'],
   ...['incidentUpdate', 'lease', 'member', 'memberIdentity', 'page', 'publication', 'rateCount'],
-  ...['schemaStep', 'session', 'signInAttempt', 'signal'],
+  ...['schemaStep', 'session', 'signInAttempt', 'signal', 'stoppedPart'],
 ];
 
 /** The indexes appendix §A names on those tables. */

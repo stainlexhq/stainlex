@@ -82,6 +82,26 @@ describe('what the status packages may import (F50, task 1720)', () => {
     expect(await lintImportAt(serverService, storeImport)).toEqual([]);
   });
 
+  it('refuses an address given to the logger', async () => {
+    const refusal = [expect.stringContaining('No address may reach the log')];
+    const adapter = 'packages/status-runners/src/services/smtp.status-mailer.ts';
+    const lines = [
+      `logLine\`not sent to \${mail.to}\`;`,
+      `logLine\`not sent to \${subscriber}\`;`,
+      `logLine\`not sent: \${describe(person.email)}\`;`,
+      `reportFailure(\`refused \${clientAddress}\`);`,
+      'this.options.reportFailure(recipient);',
+    ];
+    const allowed = `this.reportFailure(logLine\`not sent to \${subscriberId}: \${reason}\`);`;
+
+    for (const path of [statusService, serverService, adapter]) {
+      for (const line of lines) {
+        expect(await lintImportAt(path, line)).toEqual(refusal);
+      }
+      expect(await lintImportAt(path, allowed)).toEqual([]);
+    }
+  });
+
   it('allows node imports in the adapters and in specs', async () => {
     const allowed = [
       'packages/status-runners/src/services/node.dns-lookup.ts',

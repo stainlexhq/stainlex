@@ -7,6 +7,15 @@
  * that it belongs here.
  */
 export const outsideContentTables: ReadonlySet<string> = new Set([
-  ...['lease', 'publication', 'change', 'signal', 'feedSource', 'emergencyEntry', 'rateCount'],
+  ...[
+    'lease',
+    'publication',
+    'change',
+    'signal',
+    'feedSource',
+    'emergencyEntry',
+    'rateCount',
+    'stoppedPart',
+  ],
   ...['member', 'memberIdentity', 'session', 'signInAttempt', 'apiToken'],
 ]);

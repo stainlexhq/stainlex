@@ -1,11 +1,10 @@
 import type { IMailMessage, IMailSendOutcome, IMailTransport } from '@stainlex/monitor';
-import { createTransport, type SMTPTransportOptions } from 'nodemailer';
+import { createTransport } from 'nodemailer';
+
+import { buildSmtpTransportOptions, decodeOrRaw } from './smtp-transport-options.function.js';
 
 /** The first SMTP reply code of a final refusal: a `5xx` is never retried. */
 const firstPermanentReplyCode = 500;
-
-/** Every SMTP timeout of one send, in milliseconds: connecting, the greeting and an idle socket (design §5.5). */
-const smtpTimeoutMs = 30_000;
 
 /**
  * Sends a plain-text email through the SMTP relay named by one environment variable, with `nodemailer` (F48, M17
@@ -47,7 +46,7 @@ export class NodemailerMailTransport implements IMailTransport {
         reason: `the environment variable ${this.smtpUrlEnvName} is not set`,
       };
     }
-    const options = this.buildTransportOptions(smtpUrl);
+    const options = buildSmtpTransportOptions(smtpUrl, this.trustedCa);
     if (options === null) {
       return {
         isDelivered: false,
@@ -97,72 +96,6 @@ export class NodemailerMailTransport implements IMailTransport {
   }
 
   /**
-   * Builds the transport options from the URL's parts, so nothing in the URL can weaken TLS, the timeouts or logging.
-   *
-   * @param smtpUrl - the resolved URL.
-   * @returns the options, with `requireTLS`, the timeouts and `logger`/`debug` off applied last; `null` when the URL
-   *   does not parse, is not `smtp:` or `smtps:`, or carries a query string (nodemailer turns query keys into options).
-   */
-  private buildTransportOptions(smtpUrl: string): SMTPTransportOptions | null {
-    if (!URL.canParse(smtpUrl)) {
-      return null;
-    }
-    const url = new URL(smtpUrl);
-    const isSecure = url.protocol === 'smtps:';
-    if ((!isSecure && url.protocol !== 'smtp:') || url.search !== '') {
-      return null;
-    }
-    return {
-      host: url.hostname.replace(/^\[|\]$/g, ''),
-      port: url.port === '' ? (isSecure ? 465 : 587) : Number(url.port),
-      secure: isSecure,
-      ...this.buildAuthOption(url),
-      requireTLS: true,
-      ...this.buildTrustOption(),
-      connectionTimeout: smtpTimeoutMs,
-      greetingTimeout: smtpTimeoutMs,
-      socketTimeout: smtpTimeoutMs,
-      logger: false,
-      debug: false,
-    };
-  }
-
-  /**
-   * The `tls` option that trusts the constructor's certificate authority, when it has one.
-   *
-   * @returns the option, or nothing so the system's authorities apply.
-   */
-  private buildTrustOption(): Pick<SMTPTransportOptions, 'tls'> {
-    return this.trustedCa === undefined ? {} : { tls: { ca: this.trustedCa } };
-  }
-
-  /**
-   * The `auth` option of a URL that carries a username.
-   *
-   * @param url - the parsed SMTP URL.
-   * @returns the decoded credentials, or nothing when the URL has no username.
-   */
-  private buildAuthOption(url: URL): Pick<SMTPTransportOptions, 'auth'> {
-    return url.username === ''
-      ? {}
-      : { auth: { user: this.decodeOrRaw(url.username), pass: this.decodeOrRaw(url.password) } };
-  }
-
-  /**
-   * Percent-decodes a URL component, keeping it as written when it is not valid percent-encoding (a raw `%`).
-   *
-   * @param component - the username or password as the URL parser returns it.
-   * @returns the decoded value, or `component` itself when decoding fails.
-   */
-  private decodeOrRaw(component: string): string {
-    try {
-      return decodeURIComponent(component);
-    } catch {
-      return component;
-    }
-  }
-
-  /**
    * Removes the SMTP URL and its password from a failure message.
    *
    * @param text - the failure message.
@@ -171,7 +104,7 @@ export class NodemailerMailTransport implements IMailTransport {
    */
   private redactCredentials(text: string, smtpUrl: string): string {
     const rawPassword = URL.canParse(smtpUrl) ? new URL(smtpUrl).password : '';
-    const secrets = [smtpUrl, rawPassword, this.decodeOrRaw(rawPassword)].filter(
+    const secrets = [smtpUrl, rawPassword, decodeOrRaw(rawPassword)].filter(
       (secret) => secret !== '',
     );
     return secrets.reduce((redacted, secret) => redacted.replaceAll(secret, '[redacted]'), text);

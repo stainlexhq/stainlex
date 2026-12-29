@@ -49,6 +49,7 @@ Each name has one task that creates it. Others may use or extend it.
 |---|---|
 | 1722 | `schemaStep`, `lease`, `page`, `publication`, `change`, `componentGroup`, `component`, `componentCheck`, `componentStatusSpan`, `componentDay`, `incident`, `incidentComponent`, `incidentUpdate`, `signal`, `feedSource`, `emergencyEntry`, `member`, `memberIdentity`, `session`, `signInAttempt`, `apiToken`, `rateCount` |
 | 1785 | `template`, `subscriber`, `subscriberComponent`, `suppression`, `notice`, `delivery`, `mailPause` |
+| 1755 | `stoppedPart` |
 | 1801 | `importItem`, `importedRow` |
 | 1708 | `_stainlex_monitor_day`, in the monitor's D1 schema |
 

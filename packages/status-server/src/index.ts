@@ -17,5 +17,7 @@ export type { ISignInMethod } from './ports/sign-in-method.port.js';
 export type { ISignInAttempt } from './interfaces/i-sign-in-attempt.js';
 export type { ISignInIdentity } from './interfaces/i-sign-in-identity.js';
 export type { ITeamAlerter } from './ports/team-alerter.port.js';
+export type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
+export type { TeamAlertService } from './services/team-alert.service.js';
 export type { ITeamAlert } from './interfaces/i-team-alert.js';
 export type { ITeamAlertOutcome } from './interfaces/i-team-alert-outcome.js';
