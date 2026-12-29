@@ -5,6 +5,7 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { AdminShellService } from './admin-shell.service.js';
+import { buildSignedInAnswer, readReturnPath } from './return-path.function.js';
 import { safeHtml } from './safe-html.function.js';
 import type { SessionService } from './session.service.js';
 import type { SignInLinkService } from './sign-in-link.service.js';
@@ -49,7 +50,14 @@ export class SignInRoutesService {
         scope: RouteScope.session,
         isRecentSignInNeeded: false,
         handle: async (request) =>
-          this.redirect('/sign-in', await this.sessions.endSession(request)),
+          // The browser goes on with a GET.
+          new Response(null, {
+            status: 303,
+            headers: {
+              Location: '/sign-in',
+              'Set-Cookie': await this.sessions.endSession(request),
+            },
+          }),
       },
     ];
   }
@@ -71,11 +79,6 @@ export class SignInRoutesService {
   private async signIn(request: Request, { parameters }: IRouteContext): Promise<Response> {
     const { id } = await this.links.useLink(parameters.get('token') ?? '');
     const cookie = await this.sessions.startSession(request, id, signInLinkRules.method);
-    return this.redirect('/', cookie);
-  }
-
-  /** @returns the answer to a form that changes the cookie: the browser goes on with a GET. */
-  private redirect(path: string, cookie: string): Response {
-    return new Response(null, { status: 303, headers: { Location: path, 'Set-Cookie': cookie } });
+    return buildSignedInAnswer(request, readReturnPath(request), cookie);
   }
 }

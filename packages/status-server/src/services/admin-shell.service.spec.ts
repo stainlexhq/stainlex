@@ -90,7 +90,9 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       buttonLabel: 'Save',
     });
 
-    expect(form.toString()).toContain('<form class="panel" method="post" action="/components">');
+    expect(form.toString()).toContain(
+      '<form class="panel" method="post" action="/components" autocomplete="off">',
+    );
     expect(form.toString()).toContain('name="formToken" value="token-1"');
   });
 
@@ -99,7 +101,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
 
     expect(forms.renderTextField(noted).toString()).toBe(
       '<div><label class="label" for="title">Title</label><input class="input" type="text" id="title" name="title" ' +
-        'value="&quot;&lt;b&gt;" maxlength="255" required aria-describedby="title-hint title-error" aria-invalid="true">' +
+        'value="&quot;&lt;b&gt;" maxlength="255" required aria-describedby="title-hint title-error" aria-invalid="true" autofocus>' +
         '<p class="field-error" id="title-error"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg>' +
         '<span>Too long</span></p><p class="hint" id="title-hint">Short</p></div>',
     );

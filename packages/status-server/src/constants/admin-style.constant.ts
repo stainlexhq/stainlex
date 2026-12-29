@@ -49,6 +49,19 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .rows .done { justify-content: flex-start; gap: var(--status-space-2); color: var(--status-text-muted); }
 .rows .done .icon { color: var(--status-ok); }
 
+/* People, keys and one's own account */
+.person-row > div, .act-row > p, .key-row > div { flex: 1; min-width: 0; }
+.person-row p, .key-row p { overflow-wrap: anywhere; }
+.act-row > form { flex: none; }
+.way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
+.way svg { flex: none; width: 1rem; height: 1rem; }
+.key-row .confirm { margin-top: var(--status-space-2); }
+.keys-over ul { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-3); }
+.keys-over b { margin-right: var(--status-space-1); color: var(--status-text); font-weight: 500; }
+.key-row .message b { color: var(--status-text); }
+.details dd { min-width: 0; overflow-wrap: anywhere; }
+textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-break: break-all; resize: none; }
+
 /* Form */
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
@@ -91,6 +104,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.segments:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -150,6 +164,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .field-row-two { grid-template-columns: 1fr 1fr; }
   .segments { grid-auto-columns: 1fr; grid-auto-flow: column; grid-template-columns: none; }
   .switches { grid-template-columns: repeat(3, auto); }
+  .account-details > div { grid-template-columns: 7rem 1fr; }
 }
 @media (min-width: 64rem) {
   .admin { grid-template: 1fr / 15rem minmax(0, 1fr); }

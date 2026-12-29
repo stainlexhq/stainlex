@@ -15,6 +15,7 @@ import type { IRouteGuard } from '../ports/route-guard.port.js';
 import type { AdminShellService } from './admin-shell.service.js';
 import { resolveClientAddress } from './client-address.function.js';
 import { readRequestBody } from './request-body.function.js';
+import { resolveReturnPath } from './return-path.function.js';
 import { assertRecentSignIn, isKeyScopeEnough, isRoleEnough } from './route-permission.function.js';
 import type { RouteTableService } from './route-table.service.js';
 import { withinTime } from './within-time.function.js';
@@ -97,7 +98,7 @@ export class RequestHandlerService {
         toTimeout,
       );
     } catch (error) {
-      return this.toErrorResponse(error, route, pathname);
+      return this.toErrorResponse(error, route, request);
     }
   }
 
@@ -155,7 +156,7 @@ export class RequestHandlerService {
   }
 
   /** Turns a refusal into its page or its JSON. Anything else is our fault: it is reported, and the caller learns nothing. */
-  private toErrorResponse(error: unknown, route: Route | undefined, pathname: string): Response {
+  private toErrorResponse(error: unknown, route: Route | undefined, request: Request): Response {
     const refusal =
       error instanceof RequestRefusedException ? error : new RequestRefusedException(500);
     if (refusal !== error) {
@@ -164,12 +165,23 @@ export class RequestHandlerService {
     }
     const { words } = refusal;
     const headers = new Headers([...refusal.headers]);
-    const isApi = pathname.startsWith(apiPathPrefix);
+    const isApi = new URL(request.url).pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
       ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
-      : this.shell.renderRefusal(words).toString();
+      : this.shell.renderRefusal(words, this.resolveWantedPath(request)).toString();
     return new Response(body, { status: refusal.status, headers });
+  }
+
+  /** @returns the page to come back to after a sign-in: this one, or the screen whose form was sent. */
+  private resolveWantedPath({ method, url }: Request): string | null {
+    const { pathname, search } = new URL(url);
+    const hasScreen = this.table
+      .findRoutes(pathname)
+      ?.routes.some((candidate) => candidate.method === 'GET');
+    return hasScreen === true
+      ? resolveReturnPath(method === 'POST' ? pathname : `${pathname}${search}`)
+      : null;
   }
 
   /** @returns the code or the name of an error, and never its text, which can hold a secret. */

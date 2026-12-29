@@ -23,10 +23,29 @@ export class AdminFormService {
       (section) => safeHtml`<div class="form-section">${section}</div>
 `,
     );
-    return safeHtml`<form class="panel" method="post" action="${form.path}">
-${this.renderToken(form.member)}
-${sections}<div class="form-send"><p>${form.consequence}</p><button class="button">${form.buttonLabel}</button></div>
+    const heading =
+      form.title === undefined
+        ? ''
+        : safeHtml`<div class="panel-header"><h2 class="panel-title">${form.title}</h2></div>
+`;
+    const buttonClass = form.isSecondary === true ? 'button button-secondary' : 'button';
+    return safeHtml`<form class="panel" method="post" action="${form.path}" autocomplete="off">
+${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
+${sections}<div class="form-send"><p>${form.consequence}</p><button class="${buttonClass}">${form.buttonLabel}</button></div>
 </form>`;
+  }
+
+  /**
+   * Draws fields the person does not see.
+   *
+   * @param fields - the values by name.
+   * @returns the fields.
+   */
+  renderHiddenFields(fields: ReadonlyMap<string, string>): SafeHtml {
+    const inputs = [...fields].map(
+      ([name, value]) => safeHtml`<input type="hidden" name="${name}" value="${value}">`,
+    );
+    return safeHtml`${inputs}`;
   }
 
   /**
@@ -72,7 +91,7 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
       ({ value, label }) =>
         safeHtml`<option value="${value}"${field.chosen.includes(value) ? ' selected' : ''}>${label}</option>`,
     );
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}>${options}</select>${this.renderNotes(field)}</div>`;
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><select class="input" id="${field.name}" name="${field.name}"${this.renderDescription(field)}${this.renderFocus(field)}>${options}</select>${this.renderNotes(field)}</div>`;
   }
 
   /**
@@ -109,7 +128,12 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
 
   /** @returns the attributes that hold for one line and for several. */
   private renderTextRules(field: ITextField): SafeHtml {
-    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}`;
+    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}`;
+  }
+
+  /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */
+  private renderFocus({ error }: IFormField): string {
+    return error === undefined ? '' : ' autofocus';
   }
 
   /** @returns the attributes that tie a field to its help and its error; nothing when it has neither. */
