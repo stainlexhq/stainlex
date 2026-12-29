@@ -5,6 +5,7 @@ import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
+import type { MemberService } from './member.service.js';
 
 /**
  * Finds out which person of the team a sign-in belongs to (F50, design part 2 §9.3).
@@ -20,11 +21,13 @@ import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 export class MemberMatchService {
   /**
    * @param store - where the people are.
+   * @param members - finds a person by their address.
    * @param clock - the only source of now.
    * @param random - for the id of a new person.
    */
   constructor(
     private readonly store: IStatusStore,
+    private readonly members: MemberService,
     private readonly clock: IClock,
     private readonly random: IRandom,
   ) {}
@@ -84,7 +87,7 @@ export class MemberMatchService {
     if (known !== null) {
       return this.requireEnabled(known);
     }
-    const added = await this.findByEmail(identity.email);
+    const added = identity.email === null ? null : await this.members.findByEmail(identity.email);
     return added === null
       ? this.addMember(identity, newMemberRole)
       : this.linkAddedMember(identity, this.requireEnabled(added));
@@ -102,25 +105,10 @@ export class MemberMatchService {
     subject,
   }: Pick<ISignInIdentity, 'issuer' | 'subject'>): Promise<IKnownMemberRow | null> {
     const [row] = await this.store.reader.readAll<IKnownMemberRow>({
-      sql: `SELECT member.id, member.disabledAt
+      sql: `SELECT member.id, member.role, member.disabledAt
         FROM memberIdentity JOIN member ON member.id = memberIdentity.memberId
         WHERE memberIdentity.issuer = ?1 AND memberIdentity.subject = ?2`,
       values: [issuer, subject],
-    });
-    return row ?? null;
-  }
-
-  /**
-   * SQLite's `lower` changes the letters A to Z only, and that is wanted. JavaScript's also turns some letters of other
-   * alphabets into Latin ones, so that a stranger's address could become the one of a person here.
-   */
-  private async findByEmail(email: string | null): Promise<IKnownMemberRow | null> {
-    if (email === null) {
-      return null;
-    }
-    const [row] = await this.store.reader.readAll<IKnownMemberRow>({
-      sql: 'SELECT id, disabledAt FROM member WHERE lower(email) = lower(?1) ORDER BY id',
-      values: [email],
     });
     return row ?? null;
   }

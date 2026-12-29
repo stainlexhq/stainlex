@@ -1,6 +1,7 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import { createStatusModule, type IStatusModuleParts } from '@stainlex/status';
+import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
@@ -16,9 +17,8 @@ import { createStatusConfigReader } from './status-config.wiring.js';
  * @param httpRequester - opens the page's address for `status init`.
  * @returns the pipeline field.
  * @remarks
- * The admin is loaded only when a command asks for it, because writing without the admin must not depend on a server
- * that loads; `status init` is loaded in the same way, with the stores. The adapters of `@stainlex/status-runners` are
- * bound here as they land.
+ * The admin and the adapters are loaded only when a command asks for them, because writing without the admin must not
+ * depend on a server that loads.
  */
 export function createStatusMethods(
   options: ICoreOptions,
@@ -31,6 +31,10 @@ export function createStatusMethods(
     status: {
       statusModule,
       statusConfigService: createStatusConfigReader(yamlSourceService),
+      openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
+        const { createStatusRunnersModule } = await import('@stainlex/status-runners');
+        return createStatusRunnersModule().openStatusDatabase(filePath);
+      },
       loadServerModule: async (): Promise<IStatusServerModule> => {
         const { createStatusServerModule, WebCryptoSecretSource } =
           await import('@stainlex/status-server');

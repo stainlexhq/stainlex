@@ -27,7 +27,7 @@ const apiPathPrefix = '/v1/';
  * `Response`, so it runs on Node and on Workers.
  *
  * @remarks
- * Every request takes the same way, and no route can leave a step out: the route table, the body within its limits, the
+ * Every request takes the same way, and no route can leave a step out: whether there is an owner, the route table, the body within its limits, the
  * guard, the comparison of the caller with what the route needs (role, scope, recent sign-in), the route, and the security
  * headers on whatever comes out. It never rejects.
  */
@@ -76,14 +76,16 @@ export class RequestHandlerService {
     // A GET route also answers HEAD, which monitors and link checkers send.
     const method = request.method === 'HEAD' ? 'GET' : request.method;
     const route = match?.routes.find((candidate) => candidate.method === method);
+    const { limits = requestLimits, trustedProxies } = this.options;
+    const toTimeout = (): AnswerTimedOutException => new AnswerTimedOutException();
     try {
+      await withinTime(this.guard.assertHasOwner(route), limits.answerTimeoutMs, toTimeout);
       if (match === null) {
         throw new RequestRefusedException(404);
       }
       if (route === undefined) {
         throw new RequestRefusedException(405, new Map([['Allow', this.listMethods(match)]]));
       }
-      const { limits = requestLimits, trustedProxies } = this.options;
       const forwardedFor = request.headers.get('X-Forwarded-For');
       const context: IRouteContext = {
         clientAddress: resolveClientAddress(connectionAddress, forwardedFor, trustedProxies),
@@ -92,7 +94,7 @@ export class RequestHandlerService {
       return await withinTime(
         this.answerRoute(route, await readRequestBody(request, limits), context),
         limits.answerTimeoutMs,
-        () => new AnswerTimedOutException(),
+        toTimeout,
       );
     } catch (error) {
       return this.toErrorResponse(error, route, pathname);
@@ -165,7 +167,7 @@ export class RequestHandlerService {
     const isApi = pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
-      ? JSON.stringify({ error: words.text })
+      ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
       : this.shell.renderRefusal(words).toString();
     return new Response(body, { status: refusal.status, headers });
   }

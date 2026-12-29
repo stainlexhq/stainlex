@@ -1,6 +1,7 @@
+import { brandMark } from '@stainlex/status';
+
 import { type AdminIconName, adminIcons } from '../constants/admin-icons.constant.js';
 import { adminMenu } from '../constants/admin-menu.constant.js';
-import { brandMark } from '../constants/brand-mark.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
@@ -52,12 +53,25 @@ ${screen.content}
    * @returns the whole page.
    */
   renderRefusal(words: IRefusalWords): SafeHtml {
+    const command =
+      words.command === undefined ? '' : safeHtml`<pre tabindex="0">${words.command}</pre>`;
+    return this.renderDoor(words.title, safeHtml`<p class="lead">${words.text}</p>${command}`);
+  }
+
+  /**
+   * Draws a page for somebody who is not signed in: one narrow column, without the menu.
+   *
+   * @param title - the heading.
+   * @param content - everything under it.
+   * @returns the whole page.
+   */
+  renderDoor(title: string, content: SafeHtml): SafeHtml {
     return this.renderDocument(
-      `${words.title} | Status page admin`,
+      `${title} | Status page admin`,
       safeHtml`<main class="door"><div>
 <p class="status-brand">${brandMark}Status page</p>
-<h1>${words.title}</h1>
-<p class="lead">${words.text}</p>
+<h1>${title}</h1>
+${content}
 </div></main>`,
     );
   }

@@ -11,6 +11,21 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'there is downtime on record before the new start date. Choose a date before that downtime.',
   [ChangeRefusal.orderOutdated]:
     'the new order names something that is no longer in this list. Look at the list as it is now, then order it again.',
+  [ChangeRefusal.nameTooLong]: 'the name is longer than 255 characters. Shorten it.',
+  [ChangeRefusal.messageMissing]: 'the update has no text. Write what readers should know.',
+  [ChangeRefusal.messageTooLong]:
+    'the text of the update is longer than 25,000 characters. Shorten it.',
+  [ChangeRefusal.idUnreadable]: 'the id is not 12 lower-case letters and digits.',
+  [ChangeRefusal.idTaken]: 'the id already belongs to another incident or update.',
+  [ChangeRefusal.moveNotAllowed]: 'the incident cannot go from its present state to the new one.',
+  [ChangeRefusal.claimAfterResolving]:
+    'a resolved incident says nothing about its components any more. If one is still not well, keep the incident open, or set the status of the component by hand.',
+  [ChangeRefusal.pastTimesMissing]:
+    'a past incident needs the time it started and the time it ended.',
+  [ChangeRefusal.timeInFuture]: 'the time is still to come. Choose one that has passed.',
+  [ChangeRefusal.timeOutOfOrder]:
+    'the time does not fit the other times of the incident. An incident starts before its first update, and a changed update keeps its place among the others.',
+  [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
 };
 
 /**
@@ -24,8 +39,14 @@ export class ChangeRefusedException extends DomainException {
 
   readonly exitCode = 1;
 
-  /** @param refusal - the reason, so that a form can show it beside its field. */
-  constructor(readonly refusal: ChangeRefusal) {
-    super(`Nothing was saved, because ${reasonTexts[refusal]}`);
+  /**
+   * @param refusal - the reason, so that a form can show it beside its field.
+   * @param reasonText - the reason in words, when more can be said than the usual sentence.
+   */
+  constructor(
+    readonly refusal: ChangeRefusal,
+    reasonText = reasonTexts[refusal],
+  ) {
+    super(`Nothing was saved, because ${reasonText}`);
   }
 }

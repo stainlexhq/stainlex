@@ -1,8 +1,14 @@
 import { CommandEffect } from '../enums/command-effect.enum.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+import type { ICliOptionEffect } from '../interfaces/i-cli-option-effect.js';
 
 /** Why no `status` command is a tool yet: the toolset arrives with a later release (F50, design part 3 §12). */
 const notServedYet = 'the status commands have no toolset yet';
+
+/** @returns the classes of options that each only add `read` to a command that is not served anyway. */
+function readOptions(...longs: readonly string[]): ICliOptionEffect[] {
+  return longs.map((long) => ({ long, effect: CommandEffect.read, omittedEffect: null }));
+}
 
 /**
  * The `stainlex status` commands (F50, design appendix §C), one group of `cliCommandGroups`. In a file of its own so that
@@ -28,6 +34,13 @@ export const statusCommandGroup: ICliCommandGroup = {
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
       optionEffects: [],
+    },
+    {
+      path: 'status sign-in-link',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'whoever has the link it prints can sign in to the status page. Run it on the host',
+      optionEffects: readOptions('--email', '--role', '--state'),
     },
   ],
 };

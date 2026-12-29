@@ -6,6 +6,7 @@ import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
+import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
 import { TerminalPromptService } from './terminal-prompt.service.js';
 
 /**
@@ -42,5 +43,9 @@ export class StatusCommandService {
       this.exitCodeService,
     ).register(status, commandRun);
     new StatusSchemaCommandService(this.diagnosticsReporterService).register(status);
+    new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
+      status,
+      commandRun,
+    );
   }
 }
