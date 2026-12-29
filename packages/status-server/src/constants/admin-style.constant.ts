@@ -11,7 +11,7 @@ import { checkPanelStyle } from './check-panel-style.constant.js';
  */
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
-.admin-bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
+.admin-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--status-space-2); min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
 .admin-bar .status-brand { flex: 1; flex-wrap: wrap; min-width: 0; padding-block: var(--status-space-2); }
 .admin-bar .status-name { flex: 1 1 6rem; }
 .admin-main { min-width: 0; padding: var(--status-space-6) var(--status-space-4) var(--status-space-16); }
@@ -246,6 +246,7 @@ figure { min-width: 0; margin: 0; }
   .rows > .row-long > div { flex: 1 0 100%; }
 }
 @media (max-width: 63.99rem) {
+  .admin-report-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
@@ -266,7 +267,9 @@ figure { min-width: 0; margin: 0; }
 @media (min-width: 64rem) {
   .admin { grid-template: 1fr / 15rem minmax(0, 1fr); }
   .admin-side { position: sticky; top: 0; height: 100vh; overflow: auto; }
-  .admin-bar { padding-inline: var(--status-space-5); border-bottom: 0; }
+  .admin-bar { flex-wrap: wrap; padding: 0 var(--status-space-2) var(--status-space-2); border-bottom: 0; }
+  .admin-bar .status-brand { flex: 1 0 100%; min-height: 3.5rem; padding-inline: var(--status-space-3); }
+  .admin-report { flex: 1; }
   .admin-menu-button { display: none; }
   .admin-nav { position: static; display: block; max-height: none; padding: var(--status-space-2); border: 0; background: none; }
   .admin-nav :is(a, button) { min-height: 2rem; }

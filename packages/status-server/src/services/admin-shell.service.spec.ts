@@ -64,6 +64,16 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
     expect(page).toContain('Ines &lt;Falk&gt;<span class="admin-role">Owner</span>');
   });
 
+  it('has the way to report a problem on every screen, for whoever may', () => {
+    const render = (role: MemberRole): string =>
+      shell.renderScreen({ ...screen, member: { ...owner, role } }).toString();
+
+    expect(render(MemberRole.editor)).toContain('admin-report" href="/incidents/new"');
+    expect(render(MemberRole.reader)).not.toContain('/incidents/new');
+    // A group without an entry would leave its line behind.
+    expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(2);
+  });
+
   it('signs out with a post that carries the token, not with a link', () => {
     expect(shell.renderScreen(screen).toString()).toContain(
       '<form method="post" action="/sign-out"><input type="hidden" name="formToken" value="token-1">',
