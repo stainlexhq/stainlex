@@ -372,7 +372,7 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 - **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
   (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
   update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
-  its offset.
+  its offset, and is in the years 2000 to 2100, on the screens as well.
 - **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
   JSON at most. A new one takes the place of the old. It is on no public file.
 - **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`

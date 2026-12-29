@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
@@ -89,7 +90,7 @@ async function useIncidents(
 
 /** Uses every method of the downtime's services. */
 async function useDowntime(
-  { downtimes, downtimeOverlaps }: IStatusContentServices,
+  { changeLog, downtimes, downtimeOverlaps }: IStatusContentServices,
   componentId: string,
 ): Promise<void> {
   const window = { scheduledFor: startMs, scheduledUntil: startMs + 1000 };
@@ -104,6 +105,8 @@ async function useDowntime(
   await downtimes.update(describeRequest('d4'), id, end);
   await downtimes.editUpdate(describeRequest('d5'), id, 'endofdowntim', { message: 'Done.' });
   await downtimes.delete(describeRequest('d6'), id);
+  const target = { kind: ChangeTargetKind.incident, id };
+  await changeLog.hasChange({ id: 'd1', pageId: 'page', target });
 }
 
 /** Uses every method of the clock's services, on downtime whose start is due. */

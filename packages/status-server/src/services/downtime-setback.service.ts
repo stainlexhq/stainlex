@@ -21,6 +21,7 @@ const fieldErrors: ReadonlyMap<ChangeRefusal, readonly [string, string]> = new M
   [ChangeRefusal.nameTooLong, ['name', textWords.nameTooLong]],
   [ChangeRefusal.messageMissing, ['message', textWords.messageMissing]],
   [ChangeRefusal.messageTooLong, ['message', textWords.messageTooLong]],
+  [ChangeRefusal.momentOutOfRange, ['startDate', textWords.yearOutOfRange]],
   [ChangeRefusal.windowBackwards, ['length', errorWords.windowBackwards]],
 ]);
 

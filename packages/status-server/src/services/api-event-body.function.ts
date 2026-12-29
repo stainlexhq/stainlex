@@ -1,6 +1,5 @@
 import {
   ComponentStatus,
-  type IDowntime,
   type IDowntimeChange,
   type IDowntimeOpening,
   type IDowntimeUpdateFields,
@@ -227,19 +226,15 @@ export function readDowntimeOpening(part: IJsonObject): IDowntimeOpening {
  * Reads what a call changes about a downtime, all of it to be written at once.
  *
  * @param part - the object `incident`.
- * @param present - the downtime as it is.
  * @returns the change. `component_ids` takes the place of the list there is, since a downtime is about the same components
- *   from its start to its end.
- * @throws {RequestRefusedException} 422 when `components` has one that the downtime is not about.
+ *   from its start to its end. Whether it is about those in `components` is for the write to say: a repeated call must be
+ *   answered as the first time, whatever the downtime has become.
  */
-export function readDowntimeChange(part: IJsonObject, present: IDowntime): IDowntimeChange {
+export function readDowntimeChange(part: IJsonObject): IDowntimeChange {
   const { components, listedIds } = readComponents(part, downtimeStatuses);
-  const knownIds = new Set([...present.components.map(({ id }) => id), ...(listedIds ?? [])]);
-  if (components.some(({ id }) => !knownIds.has(id))) {
-    throw createApiRefusal(
-      422,
-      'Nothing was saved, because `components` names a component that this downtime is not about. To add it, send all its components in `component_ids`.',
-    );
-  }
-  return { ...readDowntimeFields(part), componentIds: listedIds };
+  return {
+    ...readDowntimeFields(part),
+    componentIds: listedIds,
+    spokenOfIds: components.length === 0 ? undefined : components.map(({ id }) => id),
+  };
 }

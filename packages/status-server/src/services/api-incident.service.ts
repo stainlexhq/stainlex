@@ -113,7 +113,7 @@ export class ApiIncidentService {
     const event = await reader.requirePublic(pageId, parameters.get('id') ?? '');
     const part = readApiObject(body, 'incident');
     await ('steps' in event
-      ? content.downtimes.change(request, event.id, readDowntimeChange(part, event))
+      ? content.downtimes.change(request, event.id, readDowntimeChange(part))
       : content.incidents.change(request, event.id, readIncidentChange(part)));
     return Response.json(await reader.readWritten(pageId, event.id));
   }
