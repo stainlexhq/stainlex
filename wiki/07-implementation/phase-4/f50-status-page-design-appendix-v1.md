@@ -316,6 +316,7 @@ Screens have `read` for a GET and `write` for a POST.
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
 | `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
+| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
 | `POST /sign-out` | Ends the session | reader | `write` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 

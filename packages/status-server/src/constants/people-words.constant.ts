@@ -68,8 +68,9 @@ export const peopleWords = {
     endSessions: 'Sign out everywhere',
     endSessionsText: 'Ends their sessions on every device at once. They can sign in again.',
     switchOff: 'Switch off',
-    switchOffText:
-      'Signs them out at once, and they cannot sign in until you let them back in. API keys they made go on working.',
+    switchOffText: 'Signs them out at once, and they cannot sign in until you let them back in.',
+    endOneKey: 'Also end the API key they made',
+    endKeys: (count: number): string => `Also end the ${String(count)} API keys they made`,
     letBackIn: 'Let back in',
     letBackInText: 'They get their role back, and sign in anew.',
   },
@@ -129,6 +130,10 @@ export const peopleDoneWords: ReadonlyMap<string, string> = new Map([
   ['add', 'was added.'],
   ['changeRole', 'has a new role.'],
   ['switchOff', 'was switched off, and is signed out everywhere.'],
+  [
+    'switchOffWithKeys',
+    'was switched off and is signed out everywhere, and the API keys they made have ended.',
+  ],
   ['letBackIn', 'can sign in again.'],
   ['endSessions', 'is signed out everywhere.'],
 ]);

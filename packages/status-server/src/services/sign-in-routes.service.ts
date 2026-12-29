@@ -1,3 +1,4 @@
+import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -7,7 +8,7 @@ import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignInRoutesParts } from '../interfaces/i-sign-in-routes-parts.js';
 import { readPage } from './read-page.function.js';
 import { buildSignedInAnswer, readReturnPath } from './return-path.function.js';
-import { safeHtml } from './safe-html.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** The way in by a link of the host or of a mail, and the way out (F50, design part 2 §9.4, §9.5 and appendix §D). */
 export class SignInRoutesService {
@@ -34,6 +35,14 @@ export class SignInRoutesService {
         handle: (request: Request, context: IRouteContext) => this.signIn(request, context),
       },
       {
+        method: 'GET',
+        path: returnPathRules.signedInPath,
+        role: MemberRole.reader,
+        limit: RouteLimit.read,
+        scope: RouteScope.session,
+        handle: () => this.showSignedIn(),
+      },
+      {
         method: 'POST',
         path: '/sign-out',
         role: MemberRole.reader,
@@ -53,19 +62,31 @@ export class SignInRoutesService {
     ];
   }
 
+  /** Tells somebody who signed in in a new tab that their form waits in the other one. */
+  private async showSignedIn(): Promise<Response> {
+    return this.drawDoor(
+      'You are signed in',
+      safeHtml`<p class="lead">Go back to the tab with your change, and go on there. You can close this one.</p>
+<div class="door-next"><a class="button button-secondary" href="/">Go to Home instead</a></div>`,
+    );
+  }
+
   /** Shows a button, and whom it signs in, so that nobody takes a stranger's link for their own. */
   private async showButton(request: Request, { parameters }: IRouteContext): Promise<Response> {
     const token = parameters.get('token') ?? '';
     const { name } =
       (await this.parts.emailLinks?.findHolder(request, token)) ??
       (await this.parts.links.requireHolder(token));
-    const page = await readPage(this.parts.reader);
-    const door = this.parts.shell.renderDoor(
+    return this.drawDoor(
       'Sign in',
       safeHtml`<p class="lead">This link signs you in as ${name}. It works once.</p>
 <form method="post"><button class="button">Sign in</button></form>`,
-      { pageName: page?.name },
     );
+  }
+
+  private async drawDoor(title: string, content: SafeHtml): Promise<Response> {
+    const page = await readPage(this.parts.reader);
+    const door = this.parts.shell.renderDoor(title, content, { pageName: page?.name });
     return new Response(door.toString(), {
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });

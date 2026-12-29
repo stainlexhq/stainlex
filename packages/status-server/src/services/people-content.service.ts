@@ -11,6 +11,7 @@ import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { nameIssuer } from './find-provider.function.js';
 import { formatDay, toZonePlace } from './format-day.function.js';
+import { isKeyAlive } from './api-key.service.js';
 import { isOnlyOwner } from './only-owner.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -182,14 +183,24 @@ ${this.renderZone(view)}</section>`;
 <ul class="rows">${acts}</ul></section>`;
   }
 
+  /** @returns the tick that ends the API keys of a person with their access; nothing when they have made none. */
+  private renderKeyTick({ keys, nowMs }: IPeopleView, memberId: string): SafeHtml | string {
+    const count = keys.filter((key) => key.makerId === memberId && isKeyAlive(key, nowMs)).length;
+    if (count === 0) return '';
+    const label = count === 1 ? words.endOneKey : words.endKeys(count);
+    return this.forms.renderSwitch({ name: 'endKeys', label, isOn: true });
+  }
+
   private renderAct(
-    { page, member }: IPeopleView,
+    view: IPeopleView,
     memberId: string,
     [action, label, text]: readonly [string, string, string],
   ): SafeHtml {
+    const { page, member } = view;
     const fields = this.changeForms.createFields(page, { action, memberId });
     const buttonClass = action === 'switchOff' ? ' button-danger' : '';
-    return safeHtml`<li class="act-row"><p>${text}</p><form method="post" action="/people">${this.forms.renderToken(member)}${this.forms.renderHiddenFields(fields)}<button class="button button-secondary button-small${buttonClass}">${label}</button></form></li>
+    const tick = action === 'switchOff' ? this.renderKeyTick(view, memberId) : '';
+    return safeHtml`<li><form class="act-row" method="post" action="/people"><div><p>${text}</p>${tick}</div>${this.forms.renderToken(member)}${this.forms.renderHiddenFields(fields)}<button class="button button-secondary button-small${buttonClass}">${label}</button></form></li>
 `;
   }
 
