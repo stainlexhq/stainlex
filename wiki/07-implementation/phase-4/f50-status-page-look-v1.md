@@ -2,7 +2,7 @@
 title: F50 status page look (v1) — tokens, components, words and what a customer may override
 version: 1
 status: approved by the user 2026-12-29
-milestone: M23 to M26 (Preview and Core); custom CSS and HTML in R4
+milestone: M23 to M26 (Preview and Core); custom CSS and HTML in Preview (D263), custom JavaScript in R4
 ---
 
 # F50 status page look
@@ -297,10 +297,11 @@ colours.
 
 | Level | What | From |
 |---|---|---|
-| Settings | Name, logo, favicon, headline text of the page, links, theme (dark, light, auto) | Preview |
-| Settings | The twelve colours, checked for contrast; the "Powered by" line | Core |
-| Their own CSS | One stylesheet, loaded after ours, on the public page only | R4 |
-| Their own HTML | A header and a footer, in place of `.status-header` and `.status-footer` | R4 |
+| Settings | Name, logo, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour, checked for contrast | Preview |
+| Settings | The other colours of Statuspage's twelve; the "Powered by" line | Core |
+| Their own CSS | One stylesheet, loaded after ours, on the public page only (D263) | Preview |
+| Their own HTML | A header and a footer, in place of `.status-header` and `.status-footer`, without scripts (D263) | Preview |
+| Their own JavaScript | On the public page only, after a security review | R4 |
 
 **The twelve colours** set properties, for both themes at once. Their Statuspage names are UNCONFIRMED until task 1798
 reads them from the API: body background → `surface`; font → `text`; light font → `text-muted`; border → `line`; link →
