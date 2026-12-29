@@ -1,4 +1,6 @@
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { PublishPassService } from '../services/publish-pass.service.js';
+import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
 import type { IStatusPageServices } from './i-status-page-services.js';
 import type { IStatusStore } from './i-status-store.js';
@@ -25,6 +27,14 @@ export interface IStatusModule {
    * @returns the services.
    */
   createContentServices(store: IStatusStore): IStatusContentServices;
+
+  /**
+   * Makes the publisher of one page (F50, design part 1 §5.1).
+   *
+   * @param pass - the store of the open database, the public store and the page.
+   * @returns the publishing pass, to run after a change and once a minute.
+   */
+  createPublishPass(pass: IPublishPassParts): PublishPassService;
 
   /**
    * Makes the services that draw the public page from its model (F50, design part 3 §11). They need no database, so the CLI

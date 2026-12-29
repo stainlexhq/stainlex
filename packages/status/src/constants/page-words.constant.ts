@@ -110,6 +110,9 @@ export const pageWords = {
     windowNow: 'Planned window now',
     window: (start: string, end: string): string => `${start} to ${end}`,
     plannedMaintenance: 'Planned maintenance',
+    maintenanceBegun: 'The maintenance has begun.',
+    maintenanceFinished: 'The maintenance is finished.',
+    maintenanceCancelled: 'This maintenance was cancelled.',
     nothingPlanned: 'Nothing is planned.',
     nothingSoon: 'Nothing in the next 7 days. Later:',
     later: 'Later:',
@@ -117,6 +120,8 @@ export const pageWords = {
     fullHistory: 'Full history',
     nothingElse: 'Nothing else happened in these 14 days.',
     nothingHappened: 'Nothing happened in these 14 days.',
+    /** What `/api/v2` says of a cancelled maintenance, for which Statuspage has no state. */
+    wasCancelled: 'This maintenance was cancelled.',
   },
 
   parts: {

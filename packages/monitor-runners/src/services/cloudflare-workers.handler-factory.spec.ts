@@ -16,10 +16,12 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
+import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
 import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
 import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
 import { createWorkersModule } from './cloudflare-workers.handler-factory.js';
 import { InMemoryD1Database } from './in-memory-d1.spec-support.js';
+import { InMemoryD1HistoryDatabase } from './in-memory-d1-history.spec-support.js';
 import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { buildSpecCheckFile } from './spec-check-file.spec-support.js';
 import type { ISpecWorkerRig } from './spec-worker-rig.spec-support.js';
@@ -373,9 +375,41 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: historyBucket });
 
     const keys = [...historyBucket.objects.keys()].sort();
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
-    expect(keys[1]).toBe('history/summary/default.json');
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toBe('history/feed/default.json');
+    expect(keys[1]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
+    expect(keys[2]).toBe('history/summary/default.json');
+  });
+
+  it('says once that history in D1 has no status feed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T10:00:00.000Z') });
+    const rig = createRig({ STAINLEX_MONITOR_HISTORY: 'd1://STAINLEX_MONITOR_DB' });
+    const history = new InMemoryD1HistoryDatabase();
+    const env: IMonitorWorkerEnv = {
+      ...rig.env,
+      STAINLEX_MONITOR_DB: {
+        prepare: (sql) =>
+          (Object.values<string>(d1HistoryStatements).includes(sql)
+            ? history
+            : rig.database
+          ).prepare(sql),
+        batch: (statements) => history.batch(statements),
+      },
+    };
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+    for (const time of ['29T10:00', '29T10:10', '29T23:50', '30T00:10']) {
+      vi.setSystemTime(new Date(`2026-12-${time}:00.000Z`));
+      await invoke(module, env);
+    }
+
+    // Once on the first run of each UTC day, and on no other run of it.
+    const pages = [...rig.bucket.objects].sort(([left], [right]) => (left < right ? -1 : 1));
+    const isSaid = pages.map(([, page]) => page.includes('history in D1 has no status feed'));
+    expect(isSaid).toEqual([true, false, false, true]);
+    expect(history.runs).toHaveLength(4);
   });
 
   it('writes no history when neither STAINLEX_MONITOR_HISTORY nor its bucket is set', async () => {
