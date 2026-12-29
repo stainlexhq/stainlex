@@ -1,6 +1,6 @@
 ---
 title: Guides
-description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, keep a Postman collection up to date from GitHub Actions, and release a generated CLI."
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, host a status page and let your team sign in to it, keep a Postman collection up to date from GitHub Actions, and release a generated CLI."
 order: 1
 group: Guides
 ---
@@ -35,7 +35,8 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 
 | Guide | What it covers |
 |---|---|
-| [Sign in to the status page admin with GitHub](status-page-sign-in.md) | the OAuth app, the settings in `status.yml`, who gets in, and what GitHub shows the person |
+| [Host your status page](status-page-hosting.md) | where the page and the admin belong, the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys, your monitor and your alerts |
+| [Sign in to the status page admin](status-page-sign-in.md) | Google, GitHub, Microsoft, Okta or any OpenID Connect provider, a link by email, and the link from the server when nothing else works |
 
 ## Postman
 

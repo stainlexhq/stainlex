@@ -48,6 +48,18 @@ The CLI does not read these.
 - `STAINLEX_MONITOR_STATE` and `STAINLEX_MONITOR_REPORTS`: the Cloud Run Dockerfile that `monitor init --target gcp-cloud-run` writes expands them into the flags of `monitor serve`.
 - `STAINLEX_MONITOR_BUCKET`, `STAINLEX_MONITOR_DB`, `STAINLEX_MONITOR_REPORT_BUCKET` and `STAINLEX_MONITOR_REPORT_BUCKET_NAME`: read by the generated Lambda and Workers entries.
 
+## Status page
+
+`compose.yml` gives these to the admin from the `.env` beside it. [The store's keys](guides/status-page-hosting.md#the-stores-keys) explains them.
+
+| Variable | Default | Meaning | Commands |
+|---|---|---|---|
+| `STAINLEX_STATUS_S3_ENDPOINT` | Unset: Amazon S3. | The endpoint of the page's store, when it is not Amazon's. | `status init`, `status serve`, `status publish`, `status preview` |
+| `STAINLEX_STATUS_S3_ACCESS_KEY_ID`, `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY` | Unset: the standard AWS credentials. | The key of the page's store. Set both, or neither: half a key is `Status/SecretMissing`. When either is set, `status init` asks for no key. | the same |
+| `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY` | Unset: Amazon S3 with the standard AWS credentials. | The store of `monitorHistory`, for the admin with a key that may only read. The key counts only with an endpoint. | `status serve`, and the monitor for its `--history` |
+| `AWS_REGION` | For the page's store: `auto` with an endpoint. | The region of both stores. `status init` writes it when there is no endpoint. The monitor's store needs it always. | `status init`, `status serve` |
+| `{{env.NAME}}` | n/a | A secret that `status.yml` names, such as the client secret of a sign-in provider. If it is not set, only its part is switched off. | `status serve` |
+
 ## Postman
 
 | Variable | Default | Meaning | Commands |
@@ -62,3 +74,4 @@ The CLI does not read these.
 - [Global flags](global-flags.md)
 - [`stainlex build`](commands/build.md)
 - [`stainlex conformance`](commands/conformance.md)
+- [`stainlex status serve`](commands/status-serve.md)
