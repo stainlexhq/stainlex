@@ -7,4 +7,5 @@
  */
 export { FolderPublishTarget } from './services/folder.publish-target.js';
 export { createStatusRunnersModule } from './status-runners.module.js';
+export type { IClosableStatusDatabase } from './interfaces/i-closable-status-database.js';
 export type { IStatusRunnersModule } from './interfaces/i-status-runners-module.js';

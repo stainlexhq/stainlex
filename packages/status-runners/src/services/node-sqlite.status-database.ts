@@ -1,0 +1,255 @@
+import { mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import type * as NodeSqlite from 'node:sqlite';
+
+import { DatabaseUnusableException, type IStatusStatement } from '@stainlex/status';
+
+import { NodeTooOldException } from '../exceptions/node-too-old.exception.js';
+import type { IClosableStatusDatabase } from '../interfaces/i-closable-status-database.js';
+import { describeUnusableDatabase } from './describe-unusable-database.function.js';
+
+/** The first Node whose `node:sqlite` is a release candidate. */
+const minimumNodeVersion = '24.15.0';
+
+/** How long a statement waits for another process's write, such as a host command's, before the file counts as locked. */
+const busyTimeoutMs = 5_000;
+
+/**
+ * The status database in one SQLite file, through Node's own `node:sqlite` (F50, design part 1 §4.1).
+ *
+ * @remarks
+ * `node:sqlite` is a release candidate since Node 24.15.0 and not yet stable, so only this file touches it, and it is
+ * loaded when a database is opened and not before: the rest of the CLI runs on an older Node 24. Used here, all in
+ * https://nodejs.org/docs/v24.15.0/api/sqlite.html (retrieved 2026-12-29): `DatabaseSync` with `timeout`, `readOnly` and
+ * `enableForeignKeyConstraints`, `exec`, `prepare`, `isTransaction`, `close`, `StatementSync` `all` and `run`, and
+ * `backup`, the online backup (added in 23.8.0).
+ *
+ * The file is in WAL mode with `synchronous = FULL`, so a committed batch survives a killed process and a power cut
+ * (https://www.sqlite.org/wal.html). WAL does not work over a network file system. Several processes may have the file
+ * open, a host command beside the server; each batch holds the write lock for its own length only.
+ */
+export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
+  private constructor(
+    private readonly sqlite: typeof NodeSqlite,
+    private readonly connection: NodeSqlite.DatabaseSync,
+    private readonly filePath: string,
+  ) {}
+
+  /**
+   * Opens the file, creating it when there is none, and refuses one that is damaged or that it cannot write.
+   *
+   * @param filePath - the database file; its folder must exist, on a local disk.
+   * @param nodeVersion - the running Node's version; only a test gives another.
+   * @returns the open database, its schema as it was found.
+   * @throws {NodeTooOldException} on a Node before 24.15.
+   * @throws {DatabaseUnusableException} when the file cannot be used.
+   */
+  static async open(
+    filePath: string,
+    nodeVersion: string = process.versions.node,
+  ): Promise<NodeSqliteStatusDatabase> {
+    if (isOlderThanMinimum(nodeVersion)) {
+      throw new NodeTooOldException(nodeVersion, minimumNodeVersion);
+    }
+    const sqlite = await import('node:sqlite');
+    await createPrivateFile(filePath);
+    return new NodeSqliteStatusDatabase(sqlite, openConnection(sqlite, filePath), filePath);
+  }
+
+  /** @inheritdoc */
+  readAll<TRow>(statement: IStatusStatement): Promise<TRow[]> {
+    return this.attempt(
+      () => this.connection.prepare(statement.sql).all(...statement.values) as TRow[],
+    );
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * Nothing is awaited between `BEGIN` and `COMMIT`, so no other call can slip into the transaction. A count means
+   * something for an `INSERT`, `UPDATE` or `DELETE` only: SQLite repeats the last one's after a `CREATE`.
+   */
+  writeBatch(statements: readonly IStatusStatement[]): Promise<number[]> {
+    return this.attempt(() => {
+      this.connection.exec('BEGIN IMMEDIATE');
+      try {
+        const changedRows = statements.map(({ sql, values }) =>
+          Number(this.connection.prepare(sql).run(...values).changes),
+        );
+        this.connection.exec('COMMIT');
+        return changedRows;
+      } catch (error) {
+        // SQLite has already rolled back by itself after some failures, a full disk among them.
+        if (this.connection.isTransaction) this.connection.exec('ROLLBACK');
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * The copy is made in a folder beside the database, which only this user can open, and deleted once it is read.
+   */
+  async backUp(): Promise<Uint8Array> {
+    const copyFolder = await mkdtemp(`${this.filePath}-backup-`);
+    try {
+      const copyPath = join(copyFolder, 'copy.sqlite');
+      await this.copySnapshot(copyPath);
+      this.assertWhole(copyPath);
+      return await readFile(copyPath);
+    } catch (error) {
+      throw toFailure(this.filePath, error);
+    } finally {
+      await rm(copyFolder, { recursive: true, force: true });
+    }
+  }
+
+  /** @inheritdoc */
+  close(): void {
+    this.connection.close();
+  }
+
+  /**
+   * Copies the database as it is at this moment.
+   *
+   * @param copyPath - the file to write.
+   * @remarks
+   * It reads through a second connection that holds one read transaction, so writers go on and the copy never sees them.
+   * On the writing connection, a step that meets an open batch is refused; without the transaction, every write of
+   * another connection starts the copy again, and a busy server's might never end.
+   */
+  private async copySnapshot(copyPath: string): Promise<void> {
+    const reader = new this.sqlite.DatabaseSync(this.filePath, {
+      readOnly: true,
+      timeout: busyTimeoutMs,
+    });
+    try {
+      reader.exec('BEGIN');
+      // A transaction takes its snapshot at its first read.
+      reader.prepare('SELECT COUNT(*) FROM sqlite_master').get();
+      await this.sqlite.backup(reader, copyPath);
+    } finally {
+      reader.close();
+    }
+  }
+
+  /**
+   * Refuses a copy that is not whole.
+   *
+   * @param copyPath - the finished copy.
+   * @throws {DatabaseUnusableException} when it fails SQLite's full integrity check.
+   */
+  private assertWhole(copyPath: string): void {
+    const copy = new this.sqlite.DatabaseSync(copyPath);
+    try {
+      const damage = findDamage(copy, 'integrity_check');
+      if (damage !== null) {
+        throw new DatabaseUnusableException(this.filePath, `its copy is damaged (${damage})`);
+      }
+    } finally {
+      copy.close();
+    }
+  }
+
+  /**
+   * Runs synchronous database work as a promise.
+   *
+   * @param work - the calls to make.
+   * @returns what the work returns; rejects with `DatabaseUnusable` when the file failed, else with SQLite's own error.
+   */
+  private attempt<TResult>(work: () => TResult): Promise<TResult> {
+    return new Promise((resolve) => {
+      try {
+        resolve(work());
+      } catch (error) {
+        throw toFailure(this.filePath, error);
+      }
+    });
+  }
+}
+
+/** @returns whether a version, such as `24.14.1`, comes before {@link minimumNodeVersion}. */
+function isOlderThanMinimum(nodeVersion: string): boolean {
+  return nodeVersion.localeCompare(minimumNodeVersion, 'en', { numeric: true }) < 0;
+}
+
+/**
+ * Creates an empty file that only this user can read, which SQLite takes for a new database; the files it puts beside it
+ * get the same mode. A file that exists is left alone and not even opened: on POSIX, closing it would drop the locks
+ * another connection of this process holds.
+ *
+ * @param filePath - the database file.
+ */
+async function createPrivateFile(filePath: string): Promise<void> {
+  try {
+    const file = await open(filePath, 'wx', 0o600);
+    await file.close();
+  } catch (error) {
+    const errorCode = error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+    if (errorCode === 'EEXIST') return;
+    const reason =
+      errorCode === 'ENOENT' ? 'its folder does not exist' : `it cannot be created (${errorCode})`;
+    throw new DatabaseUnusableException(filePath, reason);
+  }
+}
+
+/**
+ * Opens a connection with the adapter's settings and proves that the file is whole and can be written.
+ *
+ * @param sqlite - the loaded `node:sqlite`.
+ * @param filePath - the database file.
+ * @returns the connection.
+ */
+function openConnection(sqlite: typeof NodeSqlite, filePath: string): NodeSqlite.DatabaseSync {
+  let connection: NodeSqlite.DatabaseSync | null = null;
+  try {
+    connection = new sqlite.DatabaseSync(filePath, {
+      timeout: busyTimeoutMs,
+      enableForeignKeyConstraints: true,
+    });
+    const journalMode = connection.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
+    if (journalMode !== 'wal') {
+      throw new DatabaseUnusableException(filePath, 'its disk does not support WAL mode');
+    }
+    connection.exec('PRAGMA synchronous = FULL');
+    const damage = findDamage(connection, 'quick_check');
+    if (damage !== null) {
+      throw new DatabaseUnusableException(filePath, `it is damaged (${damage})`);
+    }
+    connection.exec('BEGIN IMMEDIATE; ROLLBACK');
+    return connection;
+  } catch (error) {
+    connection?.close();
+    throw toFailure(filePath, error);
+  }
+}
+
+/**
+ * Runs one of SQLite's checks of a whole file.
+ *
+ * @param connection - the open file.
+ * @param check - `quick_check`, or `integrity_check`, which also compares the indexes with their tables.
+ * @returns the first problem, or `null` when there is none.
+ */
+function findDamage(
+  connection: NodeSqlite.DatabaseSync,
+  check: 'quick_check' | 'integrity_check',
+): string | null {
+  const answer = String(connection.prepare(`PRAGMA ${check}(1)`).get()?.[check]);
+  return answer === 'ok' ? null : answer;
+}
+
+/**
+ * Turns SQLite's error into the one a caller gets.
+ *
+ * @param filePath - the database file.
+ * @param error - what a call threw.
+ * @returns `DatabaseUnusable` when the error is about the file as a whole, else the error itself.
+ */
+function toFailure(filePath: string, error: unknown): unknown {
+  const reason = describeUnusableDatabase(error);
+  return reason === null ? error : new DatabaseUnusableException(filePath, reason);
+}

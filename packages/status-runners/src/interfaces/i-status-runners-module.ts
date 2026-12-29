@@ -1,10 +1,18 @@
+import type { IClosableStatusDatabase } from './i-closable-status-database.js';
+
 /**
  * What `createStatusRunnersModule` gives (F50, design part 1 §3).
  *
  * @remarks
- * It carries no member of its own yet: the adapters join it task by task, from 1722.
+ * The adapters join it task by task, from 1722.
  */
 export interface IStatusRunnersModule {
-  /** The module's marker; adapters replace it as they land. */
-  readonly adapters: readonly never[];
+  /**
+   * Opens the status database, and only then loads Node's SQLite.
+   *
+   * @param filePath - the database file, on a local disk; created when it is missing, but its folder is not.
+   * @returns the open database, its schema as it was found; rejects with `Status/NodeTooOld` or
+   *   `Status/DatabaseUnusable`.
+   */
+  openStatusDatabase(filePath: string): Promise<IClosableStatusDatabase>;
 }
