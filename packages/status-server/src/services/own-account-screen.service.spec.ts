@@ -104,6 +104,7 @@ describe('OwnAccountScreenService (F50, task 1759)', () => {
     await browser.open('/me');
     const refused = await browser.submit('/me', { action: 'rename', name: '' });
     expect(refused.status).toBe(422);
+    expect(browser.html).toMatch(/id="name"[^>]* autocomplete="name"/);
 
     const answer = await browser.submit('/me', { action: 'rename', name: 'Edda Torp' });
 

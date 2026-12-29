@@ -8,4 +8,6 @@ export interface IAdminMessage {
   title: string;
   /** The rest. */
   text: SafeHtml | string;
+  /** Whether it leaves the focus alone, because a field or a button below has it, or because nothing was done. */
+  isQuiet?: boolean;
 }

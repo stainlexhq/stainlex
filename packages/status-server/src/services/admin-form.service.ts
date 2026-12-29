@@ -137,8 +137,8 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
    */
   renderCheckboxes(field: IChoiceField): SafeHtml {
     const choices = field.options.map(
-      ({ value, label }) =>
-        safeHtml`<label class="choice" data-filter-item="${label}"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
+      ({ value, label }, index) =>
+        safeHtml`<label class="choice" data-filter-item="${label}"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}${index === 0 ? this.renderFocus(field) : ''}>${label}</label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
   }
@@ -161,8 +161,8 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
    */
   renderSegments(field: IChoiceField): SafeHtml {
     const choices = field.options.map(
-      ({ value, label }) =>
-        safeHtml`<label><input type="radio" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}><span>${label}</span></label>`,
+      ({ value, label }, index) =>
+        safeHtml`<label><input type="radio" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}${index === 0 ? this.renderFocus(field) : ''}><span>${label}</span></label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="segments">${choices}</div>`);
   }
@@ -174,7 +174,8 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   /** @returns the attributes that hold for one line and for several. */
   private renderTextRules(field: ITextField): SafeHtml {
     const limit = field.maxLength === undefined ? '' : safeHtml`maxlength="${field.maxLength}"`;
-    return safeHtml`${limit}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
+    const purpose = field.purpose === undefined ? '' : safeHtml` autocomplete="${field.purpose}"`;
+    return safeHtml`${limit}${purpose}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
   }
 
   /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */

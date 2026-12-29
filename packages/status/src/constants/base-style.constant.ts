@@ -221,6 +221,13 @@ details[open] > summary .icon-chevron { rotate: 90deg; }
   .timeline { padding: var(--status-space-6); }
 }
 
+/* Forced colours take every background away, so what is chosen is in the reader's own colour for it */
+@media (forced-colors: active) {
+  .choice input:checked { border-color: Highlight; background: Highlight; forced-color-adjust: none; }
+  .choice input:checked::before { background: HighlightText; }
+  nav a[aria-current] { text-decoration: underline; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }

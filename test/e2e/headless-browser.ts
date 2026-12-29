@@ -22,6 +22,17 @@ const waitLimitMs = 30_000;
 /** How long the browser may take to start on a loaded machine. */
 const startLimitMs = 60_000;
 
+/** One thing a page can ask about its reader's device, such as whether they want less motion. */
+export interface IMediaFeature {
+  /** The feature, as a media query names it. */
+  readonly name: string;
+  /** What the browser answers; empty for what it answers by itself. */
+  readonly value: string;
+}
+
+/** The value of one parameter of a command. */
+type DevToolsValue = string | number | boolean | readonly IMediaFeature[] | undefined;
+
 /** One answer of Chrome's DevTools protocol, with the fields read here. */
 interface IDevToolsMessage {
   /** The command it answers. */
@@ -184,7 +195,7 @@ export class HeadlessBrowser {
    */
   async send(
     method: string,
-    params: Readonly<Record<string, string | number | boolean | undefined>>,
+    params: Readonly<Record<string, DevToolsValue>>,
   ): Promise<NonNullable<IDevToolsMessage['result']>> {
     const id = this.nextId++;
     const answer = new Promise<IDevToolsMessage>((resolve) => this.waiting.set(id, resolve));

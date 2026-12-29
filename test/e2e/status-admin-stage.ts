@@ -1,7 +1,40 @@
 import { NodeHttpServerService } from '../../packages/status-runners/src/services/node-http-server.service.js';
+import type { IAdminHandlerOptions } from '../../packages/status-server/src/interfaces/i-admin-handler-options.js';
 import type { RequestHandlerService } from '../../packages/status-server/src/services/request-handler.service.js';
+import type { AdminAccess } from '../../packages/status-server/src/test-support/admin-access.spec-support.js';
 import { ComponentScreens } from '../../packages/status-server/src/test-support/component-screens.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
+
+/** An admin that answers on a port of this machine. */
+export interface IServedAdmin {
+  /** Where it is, without a slash at the end. */
+  readonly address: string;
+  /** Stops it. The database stays. */
+  readonly close: () => Promise<void>;
+}
+
+/**
+ * Serves the admin over a database on a free port.
+ *
+ * @param access - the database with its members.
+ * @param options - what the host sets otherwise.
+ * @returns where it is.
+ */
+export async function serveAdmin(
+  access: AdminAccess,
+  options: Partial<IAdminHandlerOptions> = {},
+): Promise<IServedAdmin> {
+  let handler: RequestHandlerService | null = null;
+  // The admin has to know its own address, port included, so it is built once the port is known.
+  const server = await new NodeHttpServerService({
+    handle: (request, address): Promise<Response> =>
+      handler?.handle(request, address) ?? Promise.resolve(new Response(null, { status: 503 })),
+  }).listen(0, '127.0.0.1');
+  // Browsers keep a secure cookie without HTTPS for this name only.
+  const address = `http://localhost:${String(server.port)}`;
+  handler = await access.buildAdminHandler({ adminUrl: address, ...options });
+  return { address, close: () => server.close() };
+}
 
 /** The admin of the status page on this machine, over a real database, with the components of the mockups (F50, task 1750). */
 export class StatusAdminStage {
@@ -14,21 +47,16 @@ export class StatusAdminStage {
     readonly close: () => Promise<void>,
   ) {}
 
-  /** Opens it on a free port. */
-  static async open(): Promise<StatusAdminStage> {
+  /**
+   * Opens it on a free port.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<StatusAdminStage> {
     const screens = await ComponentScreens.open();
-    const { access } = screens;
-    let handler: RequestHandlerService | null = null;
-    // The admin has to know its own address, port included, so it is built once the port is known.
-    const server = await new NodeHttpServerService({
-      handle: (request, address): Promise<Response> =>
-        handler?.handle(request, address) ?? Promise.resolve(new Response(null, { status: 503 })),
-    }).listen(0, '127.0.0.1');
-    // Browsers keep a secure cookie without HTTPS for this name only.
-    const address = `http://localhost:${String(server.port)}`;
-    handler = await access.buildAdminHandler({ adminUrl: address });
+    const { address, close } = await serveAdmin(screens.access, options);
     return new StatusAdminStage(screens, address, async () => {
-      await server.close();
+      await close();
       await screens.close();
     });
   }

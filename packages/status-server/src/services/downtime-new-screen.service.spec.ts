@@ -58,7 +58,11 @@ describe('the least a person must give (F50, task 1752)', () => {
 
     const answer = await screens.send(path, form);
 
-    expect(readWords(await answer.text())).toContain('Tick at least one component.');
+    const asked = await answer.text();
+    expect(readWords(asked)).toContain('Tick at least one component.');
+    // The keyboard goes on at the first box, whose group says what is missing.
+    expect(asked).toMatch(/<input type="checkbox" name="part" value="\w+" autofocus>/);
+    expect(asked.match(/ autofocus/g)).toHaveLength(1);
   });
 
   it('takes "Everything" for every component, and names them', async () => {
