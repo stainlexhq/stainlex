@@ -267,6 +267,7 @@ async function runDaemon(
     includesDashboardExcerpts: true,
     environmentName: null,
     label: null,
+    concurrency: 4,
     runnerIntervalMs: null,
     runnerLabel: null,
     isNotifying: true,

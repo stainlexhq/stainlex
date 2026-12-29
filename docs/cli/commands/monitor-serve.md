@@ -54,6 +54,10 @@ stainlex monitor serve [flags]
 
   leave response excerpts out of the dashboard that --dashboard rebuilds
 
+- `--concurrency <n>`
+
+  the most checks one run executes at once, a whole number from 1; each check holds a socket, so lower it on a small runner (default: `16`)
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -65,6 +69,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - Requires `--port` to be a whole number from 0 to 65535. The port is `--port`, else the `PORT` variable, else 8080.
 - Requires `--dir` to name an existing directory. Otherwise it is a usage error.
+- `--concurrency` is the most checks one run executes at once, a whole number from 1, and 16 when not given. A value below 1 or not a whole number is a usage error (exit 2) and nothing runs. Each running check holds a socket and its response in memory, so on a small runner, such as a 1 vCPU CI job, lower it: `--concurrency 4` is the old limit. The limit is per run, so it is also the most sockets one daemon pass or one `POST /run` call opens at once. A run takes about the number of checks divided by `--concurrency`, rounded up, times the slowest check: 100 checks that each hang for 30 s take 3.5 minutes at 16 and 12.5 minutes at 4.
 - `--state` and `--report-prefix` take a directory or file, or a `gs://` path.
 - Listens on `0.0.0.0` and has no authentication of its own. Cloud Run IAM and Cloud Scheduler provide it.
 - Answers `POST /run` only. Any other method or path gets 404 with an empty body.

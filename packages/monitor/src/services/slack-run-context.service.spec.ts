@@ -39,6 +39,7 @@ function buildRequest(startDirectory: string, repositoryRoot: string): IMonitorR
     isDueOnly: false,
     environmentName: null,
     label: null,
+    concurrency: 4,
     runnerIntervalMs: null,
     isNotifying: false,
     repositoryRoot,

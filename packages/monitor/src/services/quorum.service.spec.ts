@@ -75,6 +75,7 @@ function scopeOf(
       isDueOnly: false,
       environmentName: null,
       label: null,
+      concurrency: 4,
       runnerIntervalMs: minuteMs,
       runnerLabel: null,
       isNotifying: true,

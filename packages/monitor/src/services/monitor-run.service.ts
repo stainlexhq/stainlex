@@ -1,7 +1,7 @@
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { defaultRunLabel } from '../constants/monitor-defaults.constant.js';
 import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
@@ -129,7 +129,7 @@ export class MonitorRunService {
         preflight.redactionSet.secrets.map(({ name }) => name),
       ),
     );
-    const executions = await this.runChecks(contexts, signal);
+    const executions = await this.runChecks(contexts, request.concurrency, signal);
     const input = this.reports.redact(
       {
         runId,
@@ -364,12 +364,13 @@ export class MonitorRunService {
   }
 
   /**
-   * Runs the checks, at most {@link maxConcurrentChecks} at once; an aborted signal ends the steps in flight.
+   * Runs the checks, at most `concurrency` at once, a whole number from 1; an aborted signal ends the steps in flight.
    *
    * @returns one execution per check, in the order given.
    */
   private async runChecks(
     contexts: ReadonlyMap<ILoadedCheck, ICheckRunContext>,
+    concurrency: number,
     signal: AbortSignal,
   ): Promise<ICheckExecution[]> {
     const executions: ICheckExecution[] = [];
@@ -379,9 +380,7 @@ export class MonitorRunService {
         executions[index] = await this.checkRunner.runCheck(check, context, signal);
       }
     };
-    await Promise.all(
-      Array.from({ length: Math.min(maxConcurrentChecks, contexts.size) }, runQueued),
-    );
+    await Promise.all(Array.from({ length: Math.min(concurrency, contexts.size) }, runQueued));
     return executions;
   }
 }

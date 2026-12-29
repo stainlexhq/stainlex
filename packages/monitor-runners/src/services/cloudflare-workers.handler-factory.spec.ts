@@ -411,6 +411,33 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     expect(await dashboardPages('true')).not.toContain('excerpt-marker-body');
   });
 
+  it('has at most four checks waiting for an answer at once, below the six a Worker may have', async () => {
+    const rig = createRig();
+    const requester = createRequester(rig);
+    let waiting = 0;
+    let mostWaiting = 0;
+    const counting: IHttpRequester = {
+      send: async (request, options): Promise<IMonitorHttpExchange> => {
+        waiting += 1;
+        mostWaiting = Math.max(mostWaiting, waiting);
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+        waiting -= 1;
+        return requester.send(request, options);
+      },
+    };
+    const names = Array.from({ length: 12 }, (_, index) => `check-${index}`);
+    const module = createWorkersModule(
+      bundleData(names.map((name) => buildSpecCheckFile({ name }))),
+      counting,
+    );
+
+    await invoke(module, rig.env);
+
+    expect(mostWaiting).toBe(4);
+  });
+
   it('refuses a reports bucket name that holds a slash, without echoing it', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const rig = createRig({ STAINLEX_MONITOR_REPORT_BUCKET_NAME: 'secret-bucket/with-slash' });

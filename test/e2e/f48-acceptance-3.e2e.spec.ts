@@ -137,6 +137,7 @@ describe('f48-acceptance-3', () => {
         includesDashboardExcerpts: true,
         environmentName: null,
         label: null,
+        concurrency: 4,
         runnerIntervalMs: null,
         runnerLabel: null,
         isNotifying: false,

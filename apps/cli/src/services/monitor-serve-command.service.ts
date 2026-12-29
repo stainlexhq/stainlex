@@ -1,9 +1,10 @@
-import { runnerLabels } from '@stainlex/monitor';
+import { defaultMonitorConcurrency, runnerLabels } from '@stainlex/monitor';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import type { EnvService } from '@stainlex/core';
 
 import {
+  monitorConcurrencyHelp,
   monitorDefaultCheckDirectory,
   monitorDashboardHelp,
   monitorNoExcerptsHelp,
@@ -15,6 +16,7 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorServeCommandOptions } from '../interfaces/i-monitor-serve-command-options.js';
+import { parseMonitorConcurrency } from './monitor-concurrency.function.js';
 import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorServeService } from './monitor-serve.service.js';
 
@@ -36,7 +38,7 @@ export class MonitorServeCommandService {
   ) {}
 
   /**
-   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location`, `--history` and `--dashboard`: answers `POST /run` by running
+   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location`, `--history`, `--dashboard` and `--concurrency`: answers `POST /run` by running
    * the due checks once, until the first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -70,6 +72,11 @@ export class MonitorServeCommandService {
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
       .option('--no-excerpts', monitorNoExcerptsHelp)
+      .addOption(
+        new Option('--concurrency <n>', monitorConcurrencyHelp)
+          .default(defaultMonitorConcurrency)
+          .argParser(parseMonitorConcurrency),
+      )
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const history = inputs.resolveHistory(options.history);
@@ -86,6 +93,7 @@ export class MonitorServeCommandService {
             history,
             dashboard: inputs.resolveDashboard(options.dashboard, history),
             includesDashboardExcerpts: options.excerpts,
+            concurrency: options.concurrency,
             label: options.label ?? null,
             buildSource: inputs.toBuildSource(globals),
           },

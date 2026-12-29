@@ -6,7 +6,12 @@
  */
 export { createMonitorRunner } from './monitor-run.wiring.js';
 export { runMonitorOnce } from './run-monitor-once.function.js';
-export { defaultMonitorLocation, runLeaseHeldCode } from './constants/monitor-defaults.constant.js';
+export {
+  defaultMonitorConcurrency,
+  defaultMonitorLocation,
+  runLeaseHeldCode,
+} from './constants/monitor-defaults.constant.js';
+export { runnerLabels } from './constants/monitor-run-links.constant.js';
 export { heartbeatFailedCode } from './constants/heartbeat.constant.js';
 export { requireMonitorLocation } from './services/monitor-location.function.js';
 export { summariseRunOnce } from './services/run-once-summary.function.js';
