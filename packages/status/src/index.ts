@@ -16,6 +16,7 @@ export type { IPublishOptions } from './interfaces/i-publish-options.js';
 export type { IStatusDatabase } from './ports/status-database.port.js';
 export type { IStatusStatement } from './interfaces/i-status-statement.js';
 export { DatabaseUnusableException } from './exceptions/database-unusable.exception.js';
+export { assertSchemaNotNewer } from './services/assert-schema-not-newer.function.js';
 export { SchemaStepService } from './services/schema-step.service.js';
 export type { IStatusMailer } from './ports/status-mailer.port.js';
 export { StatusMailVerdict } from './enums/status-mail-verdict.enum.js';

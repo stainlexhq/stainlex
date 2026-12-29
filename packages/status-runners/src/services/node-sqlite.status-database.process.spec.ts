@@ -92,7 +92,7 @@ describe('NodeSqliteStatusDatabase and other processes (F50, task 1722)', () => 
   });
 
   it('refuses a file another server has locked', async () => {
-    (await NodeSqliteStatusDatabase.open(filePath)).close();
+    (await NodeSqliteStatusDatabase.open(filePath, 'create')).close();
     const lockHolder = startChild(['-e', lockHolderScript, filePath]);
     await waitForMessage(lockHolder, (message) => message === 'locked');
 

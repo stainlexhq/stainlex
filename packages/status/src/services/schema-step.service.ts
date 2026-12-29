@@ -4,9 +4,9 @@ import { schemaSteps } from '../constants/schema-steps.constant.js';
 import { DatabaseUnusableException } from '../exceptions/database-unusable.exception.js';
 import { SchemaStepFailedException } from '../exceptions/schema-step-failed.exception.js';
 import type { ISchemaStep } from '../interfaces/i-schema-step.js';
-import type { ISchemaVersionRow } from '../interfaces/i-schema-version-row.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { readSchemaVersion } from './read-schema-version.function.js';
 
 /**
  * Brings a status database to the schema this release needs (F50, design part 3 §16.3).
@@ -34,7 +34,7 @@ export class SchemaStepService {
    * @throws {DatabaseUnusableException} when the database itself cannot be used.
    */
   async applyPendingSteps(): Promise<void> {
-    const appliedVersion = await this.readAppliedVersion();
+    const appliedVersion = await readSchemaVersion(this.database);
     const pendingSteps = this.steps.filter((step) => step.version > appliedVersion);
     const firstStep = pendingSteps[0];
     const lastStep = pendingSteps.at(-1);
@@ -44,24 +44,10 @@ export class SchemaStepService {
     } catch (error) {
       if (error instanceof DatabaseUnusableException) throw error;
       // Two servers may start on one file at the same moment: the second finds the steps already taken.
-      if ((await this.readAppliedVersion()) >= lastStep.version) return;
+      if ((await readSchemaVersion(this.database)) >= lastStep.version) return;
       const reason = error instanceof Error ? error.message : String(error);
       throw new SchemaStepFailedException(lastStep.version, firstStep.lastReleaseBefore, reason);
     }
-  }
-
-  /** @returns the highest step applied; 0 for a database that has none, not even the table. */
-  private async readAppliedVersion(): Promise<number> {
-    const tables = await this.database.readAll({
-      sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schemaStep'",
-      values: [],
-    });
-    if (tables.length === 0) return 0;
-    const rows = await this.database.readAll<ISchemaVersionRow>({
-      sql: 'SELECT MAX(version) AS version FROM schemaStep',
-      values: [],
-    });
-    return rows[0]?.version ?? 0;
   }
 
   /**

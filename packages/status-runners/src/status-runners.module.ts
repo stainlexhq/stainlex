@@ -8,6 +8,7 @@ import { NodeSqliteStatusDatabase } from './services/node-sqlite.status-database
  */
 export function createStatusRunnersModule(): IStatusRunnersModule {
   return {
-    openStatusDatabase: (filePath) => NodeSqliteStatusDatabase.open(filePath),
+    openStatusDatabase: (filePath, missingFile) =>
+      NodeSqliteStatusDatabase.open(filePath, missingFile),
   };
 }
