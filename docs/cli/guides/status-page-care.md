@@ -33,8 +33,8 @@ $ docker compose logs --tail 50 status
 
 | What fails | What readers see | What you do |
 |---|---|---|
-| Your product | The page | Write an incident |
-| The admin's server | The last page. After ten minutes it says that it may be out of date | Start the server again. The admin publishes when it starts |
+| Your product | The page | Write an incident: [the runbook](status-page-outage.md) |
+| The admin's server | The last page. After ten minutes it says that it may be out of date | Start the server again. The admin publishes when it starts. Until then, [write without it](status-page-outage.md#without-the-admin) |
 | The admin's server, for good | The same | [Bring back a backup](#bring-a-backup-back) on a new one |
 | Your sign-in provider or your mail | No change | [Print a sign-in link on the server](status-page-sign-in.md#when-nothing-else-works) |
 | The store takes no changes | The last page | Look at Home for the reason. The admin tries again every minute |

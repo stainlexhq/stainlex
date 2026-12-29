@@ -119,6 +119,7 @@ Open the link, name the page and its components, and press **Publish**. In about
 - [Get alerts for the team](../guides/status-page-hosting.md#hear-of-trouble-yourself).
 - [Set up backups](../guides/status-page-care.md#set-up-backups). There are none until you do.
 - Write incidents from a script with [the API](../guides/status-page-api.md), or let [an agent](../../agents/status.md) do it.
+- Read [the runbook for an outage](../guides/status-page-outage.md) before you need it, and print it.
 - When something is wrong, run [`status doctor`](../commands/status-doctor.md) first.
 - [`status init`](../commands/status-init.md) and [`status serve`](../commands/status-serve.md): every option and rule.
 

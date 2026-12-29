@@ -177,6 +177,25 @@ which check fails; the alert to the team does. Never put a check's name or an er
 A component can also publish its incidents by itself. Once you change such an incident, it is no longer resolved by itself,
 so resolve it when it is over. [From a failing check to an incident](../cli/guides/status-page-monitor.md) has the rules.
 
+### The same from the command line
+
+If you have a shell with stainlex, these commands do the same through the API. They take the key from `STAINLEX_STATUS_TOKEN`,
+find components by name, and never ask:
+
+```sh
+stainlex status incident open "Some card payments are failing" --component payments=partial --admin https://status-admin.example.net --dry-run
+stainlex status incident open "Some card payments are failing" --component payments=partial --admin https://status-admin.example.net
+stainlex status incident update --state identified --message "A provider is down." --admin https://status-admin.example.net
+stainlex status incident resolve --message "Card payments work again." --admin https://status-admin.example.net
+stainlex status downtime add "Database upgrade" --component payments --start 2027-01-10T22:00Z --for 1h --admin https://status-admin.example.net
+stainlex status draft list --admin https://status-admin.example.net
+```
+
+`--dry-run` shows what readers would see and writes nothing. `--format json` gives one document. When the admin does not
+answer, the error holds the same line with `--without-admin`, which writes to the page's store with the store's key. Run that
+line only if your user agreed to it: everything it writes is public at once. The
+[runbook](../cli/guides/status-page-outage.md) has the steps.
+
 ### What holds for all calls
 
 - The status of a component is `operational`, `degraded_performance`, `partial_outage`, `major_outage` or
