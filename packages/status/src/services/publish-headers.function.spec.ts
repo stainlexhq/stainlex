@@ -31,6 +31,7 @@ describe('resolvePublishHeaders (F50, task 1732, appendix §E)', () => {
     ['assets/0f3a.jpeg', 'image/jpeg'],
     ['assets/0f3a.webp', 'image/webp'],
     ['assets/0f3a.ico', 'image/x-icon'],
+    ['assets/0f3a.woff2', 'font/woff2'],
     ['assets/0f3a.bin', 'application/octet-stream'],
   ])('serves %s as %s, for a year', (key, contentType) => {
     expect(resolvePublishHeaders(key)).toEqual({

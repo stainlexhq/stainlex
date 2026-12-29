@@ -4,15 +4,18 @@ import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import type { IPageAssets } from '../../packages/status/src/interfaces/i-page-assets.js';
 import type { IPageScript } from '../../packages/status/src/interfaces/i-page-script.js';
 import { PageScriptService } from '../../packages/status/src/services/page-script.service.js';
+import { createStatusPageServices } from '../../packages/status/src/status-page.module.js';
+import { createGoodDayModel } from '../../packages/status/src/test-support/front-page-models.spec-support.js';
 import { isCi } from './docs-site-e2e-support.ts';
 import { findBrowser, HeadlessBrowser } from './headless-browser.ts';
 import { StatusPageReader } from './status-page-reader.ts';
 import { StatusPageStage } from './status-page-stage.ts';
 
 /**
- * F50, task 1737: the status page's script in a real browser, on the approved pages, behind a CDN that is 30 seconds
+ * F50, task 1737: the status page's script in a real browser, on the front page as it is drawn, behind a CDN that is 30 seconds
  * late. Its timing rules by themselves are in `packages/status/src/browser/page-freshness.spec.ts`.
  */
 
@@ -38,6 +41,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
   let browser: HeadlessBrowser;
   let profilePath: string;
   let script: IPageScript;
+  let assets: IPageAssets;
   let stage: StatusPageStage;
   let reader: StatusPageReader;
 
@@ -46,6 +50,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
       throw new Error('no Chrome or Edge on this machine');
     }
     script = await new PageScriptService().createPageScript();
+    assets = await createStatusPageServices().assets.createAssets(createGoodDayModel().page);
     profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-page-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
   });
@@ -68,7 +73,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
 
   /** Sets up an empty store at a time. */
   async function openStage(startsAt: string): Promise<void> {
-    stage = new StatusPageStage(startsAt, script);
+    stage = new StatusPageStage(startsAt, script, assets);
     await stage.open();
     reader = new StatusPageReader(browser, stage);
   }
@@ -204,7 +209,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
     it('waits for a new style before it shows a page that needs it', async () => {
       await reader.open();
       stage.storeFile('/new.css', '.status-hero { min-height: 1234px; }');
-      stage.publish('page-incident', 8, (html) => html.replace('/status.css', '/new.css'));
+      stage.publish('page-incident', 8, (html) => html.replace(`/${assets.styleKey}`, '/new.css'));
       await reader.wait(110, `document.querySelector('h1').textContent === '${affected}'`);
 
       expect(
@@ -441,7 +446,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
       await reader.open(5 * hour * 1000);
       const readLabel = async (): Promise<string> =>
         reader.evaluate<string>(
-          `[...document.querySelectorAll('[data-status-key="event:new-address"] .state')]` +
+          `[...document.querySelectorAll('[data-status-key="event:webhook-address"] .state')]` +
             ".filter((label) => label.offsetHeight > 0).map((label) => label.textContent).join(' | ')",
         );
 

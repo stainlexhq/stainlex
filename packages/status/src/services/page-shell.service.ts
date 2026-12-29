@@ -1,0 +1,154 @@
+import { brandMark } from '../constants/brand-mark.constant.js';
+import { type PageIconName, pageIcons } from '../constants/page-icons.constant.js';
+import { pageWords } from '../constants/page-words.constant.js';
+import { PageTheme } from '../enums/page-theme.enum.js';
+import type { IPageFrame } from '../interfaces/i-page-frame.js';
+import type { ISiteModel } from '../interfaces/i-site-model.js';
+import type { ISitePage } from '../interfaces/i-site-page.js';
+import { isSafeLink, toPageAddress } from './page-address.function.js';
+import { renderPageIcon } from './page-icon.function.js';
+import { toPageTitle } from './page-name.function.js';
+import type { PageTimeService } from './page-time.service.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+
+const words = pageWords.shell;
+
+/**
+ * What a page may load and do: only files of its own host, and no form. An inline style or script is refused.
+ *
+ * @remarks
+ * `data:` is for the small drawings inside the stylesheet.
+ */
+const contentPolicy =
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
+  "connect-src 'self'; base-uri 'none'; form-action 'none'";
+
+/** Where the feeds and "Get updates" are: on the front page. */
+const updatesAnchor = '#get-updates';
+
+/**
+ * The frame of every public page (F50 look §4): the header, the notices about the page itself, and the footer.
+ *
+ * @remarks
+ * The page works in full without its script. What it carries for it, the `data-status-*` attributes, is the contract in
+ * the design appendix, §E.
+ */
+export class PageShellService {
+  /** @param time - writes days and times. */
+  constructor(private readonly time: PageTimeService) {}
+
+  /**
+   * @param frame - the page.
+   * @returns the whole document.
+   */
+  renderPage(frame: IPageFrame): SafeHtml {
+    const { assets, content, model, title } = frame;
+    const { page } = model;
+    const script =
+      assets.scriptKey === null
+        ? ''
+        : safeHtml`<script src="${toPageAddress(page, assets.scriptKey)}" defer></script>\n`;
+    const body = safeHtml`<a class="skip-link" href="#main">${words.skipLink}</a>
+${renderHeader(frame)}
+${renderNotices()}
+<main id="main">
+${content}</main>
+${this.renderFooter(model)}`;
+    return safeHtml`<!doctype html>
+<html ${this.renderRootAttributes(frame)}>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${contentPolicy}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} | ${toPageTitle(page.name)}</title>
+${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toPageAddress(page, assets.iconKey)}">
+<link rel="stylesheet" href="${toPageAddress(page, assets.styleKey)}">
+${script}</head>
+<body>
+${renderIconSprite(body)}
+${body}
+</body>
+</html>
+`;
+  }
+
+  /** @returns the language, the theme and what the page says about itself to its script. */
+  private renderRootAttributes({ isFinal, model }: IPageFrame): SafeHtml {
+    const { changedAtMs, page, serial } = model;
+    const theme = page.theme === PageTheme.dark ? '' : safeHtml` data-theme="${page.theme}"`;
+    return safeHtml`lang="${pageWords.language}"${theme} data-status-serial="${isFinal ? 'final' : serial}" data-status-changed="${new Date(changedAtMs).toISOString()}" data-status-live="${toPageAddress(page, 'live.json')}" data-status-zone="${page.timeZone}"`;
+  }
+
+  /** @returns when the page last changed, whose time it shows, and the team's links. */
+  private renderFooter({ changedAtMs, page }: ISiteModel): SafeHtml {
+    const { links, timeZone } = page;
+    const zone = this.time.formatZone(changedAtMs, timeZone);
+    const day = this.time.formatDayWithYear(this.time.toDay(changedAtMs, timeZone));
+    const changed = `${day}, ${this.time.formatClock(changedAtMs, timeZone)} ${zone}`;
+    const drawnLinks = links
+      .filter(({ url }) => isSafeLink(url))
+      .map(({ label, url }) => safeHtml`<a href="${url}">${label}</a> `);
+    return safeHtml`<footer class="status-footer"><div class="container">
+<p>${words.lastChanged(changed)} ${words.timeZone(toPlace(timeZone), zone)}</p>
+<div class="status-links">${drawnLinks}<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a></div>
+</div></footer>`;
+  }
+}
+
+/** @returns the header: the page's name, the three pages and the way to the feeds. */
+function renderHeader({ model, navigationPath }: IPageFrame): SafeHtml {
+  const { page } = model;
+  const entries = [
+    ['', words.now],
+    ['history', words.history],
+    ['uptime', words.uptime],
+  ] as const;
+  const links = entries.map(([path, label]) => {
+    const current = path === navigationPath ? safeHtml` aria-current="page"` : '';
+    return safeHtml`<a href="${toPageAddress(page, path)}"${current}>${label}</a> `;
+  });
+  const updates = navigationPath === '' ? updatesAnchor : toPageAddress(page, updatesAnchor);
+  return safeHtml`<header class="status-header"><div class="container">
+<a class="status-brand" href="${toPageAddress(page, '')}">${renderLogo(page)}${toPageTitle(page.name)}</a>
+<nav class="status-nav" aria-label="${words.navigation}">${links}</nav>
+<a class="button button-secondary button-small" href="${updates}">${words.getUpdates}</a>
+</div></header>`;
+}
+
+/** @returns the team's logo, as high as the mark in the mockups; the name beside it says what it is. */
+function renderLogo(page: ISitePage): SafeHtml | string {
+  return page.logoKey === null
+    ? ''
+    : safeHtml`<img src="${toPageAddress(page, page.logoKey)}" alt="" height="22">`;
+}
+
+/** @returns the notices the page's script shows when it cannot tell whether the page is current, both hidden until then. */
+function renderNotices(): SafeHtml {
+  const icon = renderPageIcon('degraded');
+  return safeHtml`<p class="hidden-text" role="status" data-status-announce="${words.pageUpdated}"></p>
+<div role="status" data-status-key="notices">
+<div class="status-notice" data-status-notice="old" hidden><p class="container">${icon}<span><b>${words.outOfDate}</b> ${words.lastConfirmed} <span data-status-time></span>.</span></p></div>
+<div class="status-notice" data-status-notice="by-hand" hidden><p class="container">${icon}<span><b>${words.updatedByHand} <span data-status-time></span>.</b> ${words.updatesPaused}</span></p></div>
+</div>`;
+}
+
+/**
+ * @param body - the page.
+ * @returns the drawings of the icons it uses, and no others. They are lines without a style, too.
+ */
+function renderIconSprite(body: SafeHtml): SafeHtml {
+  const markup = body.toString();
+  const names = (Object.keys(pageIcons) as PageIconName[]).filter((name) =>
+    markup.includes(`"#icon-${name}"`),
+  );
+  return safeHtml`<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+${names.map(
+  (name) =>
+    safeHtml`<symbol id="icon-${name}" viewBox="0 0 16 16" fill="none" stroke="currentColor">${pageIcons[name]}</symbol>\n`,
+)}</svg>`;
+}
+
+/** @returns the place a zone is named after, such as `New York`. */
+function toPlace(timeZone: string): string {
+  return timeZone.slice(timeZone.lastIndexOf('/') + 1).replaceAll('_', ' ');
+}
