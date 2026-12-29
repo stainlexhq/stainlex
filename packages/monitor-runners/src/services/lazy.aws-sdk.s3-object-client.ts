@@ -1,4 +1,4 @@
-import { s3StoreVariables } from '../constants/s3-store-variables.constant.js';
+import { monitorS3StoreVariables } from '../constants/s3-store-variables.constant.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
@@ -28,7 +28,7 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
    */
   constructor(
     private readonly environment: IRunnerEnvironment,
-    private readonly storeVariables: IS3StoreVariables = s3StoreVariables.monitorHistory,
+    private readonly storeVariables: IS3StoreVariables = monitorS3StoreVariables,
   ) {}
 
   /** @inheritdoc */

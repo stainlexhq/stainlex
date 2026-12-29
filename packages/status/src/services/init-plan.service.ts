@@ -81,6 +81,7 @@ trustedProxies: 1
     return [
       '# The keys of your stores, for compose.yml. Never commit this file or send it to anyone.',
       '# A store with no key here is opened with the standard AWS credentials of this server.',
+      '# Set a region only if the provider names one for the bucket. Cloudflare R2 needs none.',
       ...(region === undefined ? [] : ['', this.renderVariable(regionVariable, region)]),
       '',
       '# The public store: publishTo in status.yml.',
@@ -97,10 +98,10 @@ trustedProxies: 1
   }
 
   private renderStoreSet(
-    { endpoint, accessKeyId, secretAccessKey }: IStoreKeyVariables,
+    { endpoint, accessKeyId, secretAccessKey, region }: IStoreKeyVariables,
     environment: Readonly<Record<string, string>>,
   ): string[] {
-    return [endpoint, accessKeyId, secretAccessKey].map((name) =>
+    return [endpoint, accessKeyId, secretAccessKey, region].map((name) =>
       this.renderVariable(name, environment[name] ?? ''),
     );
   }

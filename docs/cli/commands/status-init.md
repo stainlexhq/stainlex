@@ -67,7 +67,7 @@ It writes four files:
 |---|---|
 | `status.yml` | The two addresses, the store and `trustedProxies: 1`, for the proxy in `compose.yml`. No key. |
 | `compose.yml` | The admin, the monitor and the proxy that gets the certificates. |
-| `.env` | The keys of the stores. The set of the page's store is filled in. The sets for the backups and for the monitor's history are empty until you need them. Never commit this file. |
+| `.env` | The keys and regions of the stores ([all variables](../environment.md#status-page)). The set of the page's store is filled in. The sets for the backups and for the monitor's history are empty until you need them. Never commit this file. |
 | `monitors/status-page.monitor.yml` | A check that opens the page once a minute. Add an [alert channel](../guides/monitor-alert-channels.md) to be told when it fails. |
 
 ## Examples

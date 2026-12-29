@@ -200,20 +200,24 @@ describe('EnvService', () => {
     vi.stubEnv('STAINLEX_MONITOR_S3_ENDPOINT', 'https://store.example.test');
     vi.stubEnv('STAINLEX_MONITOR_S3_ACCESS_KEY_ID', '');
     vi.stubEnv('STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY', 'secret');
+    vi.stubEnv('STAINLEX_MONITOR_S3_REGION', 'eu-west-1');
 
     expect(new EnvService().resolveMonitorS3Variables()).toEqual({
       STAINLEX_MONITOR_S3_ENDPOINT: 'https://store.example.test',
       STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'secret',
+      STAINLEX_MONITOR_S3_REGION: 'eu-west-1',
     });
 
     vi.stubEnv('STAINLEX_MONITOR_S3_ENDPOINT', '');
     vi.stubEnv('STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY', '');
+    vi.stubEnv('STAINLEX_MONITOR_S3_REGION', '');
     expect(new EnvService().resolveMonitorS3Variables()).toEqual({});
   });
 
   it('reads the variables of the status page stores that are set, and the region', () => {
     vi.stubEnv('AWS_REGION', 'eu-west-2');
     vi.stubEnv('STAINLEX_STATUS_S3_ENDPOINT', 'https://page.example.test');
+    vi.stubEnv('STAINLEX_STATUS_BACKUP_S3_REGION', 'eu-west-1');
     vi.stubEnv('STAINLEX_STATUS_S3_ACCESS_KEY_ID', 'page-key');
     vi.stubEnv('STAINLEX_STATUS_S3_SECRET_ACCESS_KEY', '');
     vi.stubEnv('STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY', 'backup-secret');
@@ -224,6 +228,7 @@ describe('EnvService', () => {
       STAINLEX_STATUS_S3_ENDPOINT: 'https://page.example.test',
       STAINLEX_STATUS_S3_ACCESS_KEY_ID: 'page-key',
       STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY: 'backup-secret',
+      STAINLEX_STATUS_BACKUP_S3_REGION: 'eu-west-1',
       STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'monitor-key',
     });
   });

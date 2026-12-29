@@ -249,8 +249,10 @@ have different owners.
 | `monitorHistory` | The monitor's own `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY`; here with a key that may only read |
 
 - **Unset means the standard AWS credentials.** An endpoint is needed only for a store that is not Amazon's. A key pair
-  counts with or without one; half a pair is `Status/SecretMissing`. The standard `AWS_REGION` serves all three; the
-  client follows a bucket to its own region, and a store with an endpoint gets `auto` when it is unset.
+  counts with or without one; half a pair is `Status/SecretMissing`.
+- **Each store has a region of its own** (2026-12-29): `STAINLEX_STATUS_S3_REGION`, `STAINLEX_STATUS_BACKUP_S3_REGION`,
+  `STAINLEX_MONITOR_S3_REGION`; else `AWS_REGION`; else `auto` with an endpoint and `us-east-1` without one, from where the
+  client follows a bucket to its own region. The monitor itself leaves an unset region to the SDK, as before.
 - **`gs://` works only where Google's own credentials are present,** as on its virtual machines and Cloud Run. There is
   no key for it, so `--without-admin` does not work from a laptop. `init` and `doctor` warn and advise S3 or the R2
   store.
