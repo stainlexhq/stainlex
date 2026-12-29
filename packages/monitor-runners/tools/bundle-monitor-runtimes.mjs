@@ -211,7 +211,7 @@ async function writeRuntime(outFile, runtime) {
  * @param {string} outFile where to write the runtime
  * @returns {Promise<void>} once written
  */
-async function buildLambdaRuntime(entryPoint, outFile) {
+export async function buildLambdaRuntime(entryPoint, outFile) {
   const { outputFiles } = await build({
     ...sharedOptions,
     entryPoints: [entryPoint],
