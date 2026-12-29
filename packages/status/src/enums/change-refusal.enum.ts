@@ -40,6 +40,8 @@ export enum ChangeRefusal {
   downtimeBegun = 'downtimeBegun',
   /** The status a check's failure is to mean is not one of trouble. */
   checkStatusInvalid = 'checkStatusInvalid',
+  /** What is said of a downtime names a component that it is not about. */
+  componentNotInDowntime = 'componentNotInDowntime',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
 }

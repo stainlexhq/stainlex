@@ -24,6 +24,7 @@ import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { mergeFields, toChangeTexts } from './change-texts.function.js';
 import {
+  assertComponentsPlanned,
   assertDowntimeFields,
   assertSettledFieldsKept,
   describeDowntimeParts,
@@ -192,7 +193,7 @@ export class DowntimeService {
     fields: IDowntimeChange,
   ): Promise<IChangeRecord> {
     const { message, state, displayAt, isTellingWanted, updateId, ...others } = fields;
-    const { metadataJson, ...parts } = others;
+    const { metadataJson, spokenOfIds = [], ...parts } = others;
     const said = { message, state, displayAt, isTellingWanted };
     const newUpdateId = updateId ?? createStatusId(this.random);
     const { pageId, actor } = request.change;
@@ -208,6 +209,7 @@ export class DowntimeService {
       const presentFields = toDowntimeFields(present);
       const changedFields = mergeFields(presentFields, parts);
       assertDowntimeFields(changedFields);
+      assertComponentsPlanned(changedFields, spokenOfIds);
       assertSettledFieldsKept(present, presentFields, changedFields);
       const changed = {
         ...{ ...present, ...describeDowntimeParts(changedFields) },

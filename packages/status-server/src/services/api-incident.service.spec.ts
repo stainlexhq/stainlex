@@ -423,6 +423,21 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     });
   });
 
+  it('answers a repeated change of a downtime as the first time, whatever came between', async () => {
+    const [refunds, sandbox] = [await findId('Refunds'), await findId('Sandbox')];
+    const { id } = await planDowntime({ component_ids: [refunds, sandbox] });
+    const path = `/incidents/${id}`;
+    const headers = { 'Idempotency-Key': 'once' };
+    const change = { name: 'Longer', components: { [sandbox]: 'operational' } };
+    expect((await send('PATCH', path, change, headers)).status).toBe(200);
+    await send('PATCH', path, { component_ids: [refunds] });
+
+    const repeated = await send('PATCH', path, change, headers);
+
+    expect(repeated).toMatchObject({ status: 200, body: { components: [{ id: refunds }] } });
+    expect((await send('PATCH', path, change)).status).toBe(422);
+  });
+
   it('writes a name and an update together, or neither', async () => {
     const { body } = await openIncident();
     const path = `/incidents/${body.id}`;

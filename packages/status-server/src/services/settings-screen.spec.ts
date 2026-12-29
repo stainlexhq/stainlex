@@ -1,4 +1,5 @@
 import { createStatusModule, type PageFields } from '@stainlex/status';
+import { PublishTargetFault } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ComponentScreens } from '../test-support/component-screens.spec-support.js';
@@ -246,6 +247,37 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     for (const otherKey of ['publish.json', 'assets/../publish.json', `${key}.html`]) {
       expect((await save({ logoKey: otherKey })).status).toBe(400);
     }
+  });
+
+  it('stores a chosen image once more when it is saved, so that the sweep spares it', async () => {
+    const preview = await save({ logoFile: createFile(png), showPreview: 'yes' });
+    const { publishTarget } = screens.access;
+    const [key = ''] = await listStoredKeys();
+    const callsBefore = publishTarget.calls.length;
+
+    expect((await submit(await preview.text(), {})).status).toBe(303);
+
+    expect(publishTarget.calls.slice(callsBefore)).toContainEqual({ operation: 'write', key });
+    expect(publishTarget.files.get(key)?.contentType).toBe('image/png');
+  });
+
+  it('keeps the form and the chosen image when the store is down at the save', async () => {
+    const preview = await save({ name: 'Tidewick', logoFile: createFile(png), showPreview: 'yes' });
+    const [key = ''] = await listStoredKeys();
+    screens.access.publishTarget.fault = PublishTargetFault.refuseAll;
+
+    const answer = await submit(await preview.text(), {});
+    const page = await answer.text();
+
+    expect(answer.status).toBe(422);
+    expect(readWords(page)).toContain('The image could not be stored just now.');
+    const { form } = readSentForm(page, 'name="linkUrl"');
+    expect([form.get('name'), form.get('logoKey')]).toEqual(['Tidewick', key]);
+    expect((await readSettings()).name).not.toBe('Tidewick');
+
+    screens.access.publishTarget.fault = null;
+    expect((await submit(page, {})).status).toBe(303);
+    expect((await readSettings()).logoKey).toBe(key);
   });
 
   it('serves an image with our own name and type, whatever came with it', async () => {
