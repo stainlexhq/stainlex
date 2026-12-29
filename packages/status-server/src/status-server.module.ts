@@ -3,6 +3,7 @@ import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
+import { createApiScreenRoutes } from './api-screen.module.js';
 import { createBackupService } from './backup.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createDoctor, createDoctorRoutes } from './doctor.module.js';
@@ -202,6 +203,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
         ...createApiRoutes(store, tools, publicUrl, random),
+        ...createApiScreenRoutes(tools.pages, adminUrl),
         ...createDoctorRoutes(store, options.doctor, parts),
       ]);
       const refusals = new RefusalPageService({ shell, forms, sessions, publicUrl, brands });

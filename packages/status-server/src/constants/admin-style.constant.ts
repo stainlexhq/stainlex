@@ -1,5 +1,6 @@
 import { customTextStyle } from './custom-text-style.constant.js';
 import { adminDoorStyle } from './admin-door-style.constant.js';
+import { apiScreenStyle } from './api-screen-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
 
 /**
@@ -243,6 +244,8 @@ figure { min-width: 0; margin: 0; }
 .settings-facts dd { overflow-wrap: anywhere; }
 
 ${customTextStyle}
+
+${apiScreenStyle}
 
 /* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {

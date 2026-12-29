@@ -14,6 +14,7 @@ export const adminIcons = {
   settings: safeHtml`<path d="M2 5h6M11.5 5H14M2 11h2.5M8 11h6"/><circle cx="9.75" cy="5" r="1.75"/><circle cx="6.25" cy="11" r="1.75"/>`,
   import: safeHtml`<path d="M8 2v8M5 7.25 8 10l3-2.75M2.5 13.5h11"/>`,
   log: safeHtml`<path d="M5.5 4H14M5.5 8H14M5.5 12H14M2.25 4h.1M2.25 8h.1M2.25 12h.1"/>`,
+  api: safeHtml`<path d="M5.25 4.5 1.75 8l3.5 3.5M10.75 4.5 14.25 8l-3.5 3.5M9 3 7 13"/>`,
   external: safeHtml`<path d="M6 3H3v10h10v-3M9 2.75h4.25V7M13 3 7.5 8.5"/>`,
   signOut: safeHtml`<path d="M6.5 2.5h-4v11h4M6 8h7.5M11 5.25 13.75 8 11 10.75"/>`,
 };
