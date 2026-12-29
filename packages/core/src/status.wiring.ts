@@ -1,7 +1,9 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import {
+  createCommandTimeService,
   createStatusModule,
+  type EmergencyPublishService,
   type IStatusModule,
   type IStatusModuleParts,
   type IStorePublishOutcome,
@@ -12,8 +14,11 @@ import type { IDoctorReport, IMadeBackup, IStatusServerModule } from '@stainlex/
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IStatusCore } from './interfaces/i-status-core.js';
+import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 import type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
+import type { StatusAdminClientService } from './services/status-admin-client.service.js';
+import type { StatusEmergencyService } from './services/status-emergency.service.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
 import { createStatusConfigReader } from './status-config.wiring.js';
 
@@ -35,12 +40,7 @@ export function createStatusMethods(
 ): Pick<IStainlexCore, 'status'> {
   const parts: IStatusModuleParts = { clock: options.clock, random: options.random };
   const statusModule = createStatusModule(parts);
-  const loadServerModule = async (): Promise<IStatusServerModule> => {
-    const { createStatusServerModule, WebCryptoSecretSource } =
-      await import('@stainlex/status-server');
-    const secretSource = new WebCryptoSecretSource();
-    return createStatusServerModule({ ...parts, statusModule, secretSource });
-  };
+  const loadServerModule = (): Promise<IStatusServerModule> => loadServer(parts, statusModule);
   const loadPublishService = async (): Promise<StatusPublishService> => {
     const { createStatusPublishService } = await import('./status-publish.wiring.js');
     return createStatusPublishService(options, httpRequester, statusModule);
@@ -48,6 +48,9 @@ export function createStatusMethods(
   return {
     status: {
       statusModule,
+      commandTimeService: createCommandTimeService(options.clock),
+      ...createEmergencyMethods(options, httpRequester, statusModule),
+      ...createAdminClientMethods(httpRequester),
       statusConfigService: createStatusConfigReader(yamlSourceService),
       openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
         const { createStatusRunnersModule } = await import('@stainlex/status-runners');
@@ -83,6 +86,51 @@ export function createStatusMethods(
       },
     },
   };
+}
+
+/** Binds what the commands do without the admin: they load neither it nor a database. */
+function createEmergencyMethods(
+  options: ICoreOptions,
+  httpRequester: IHttpRequester,
+  statusModule: IStatusModule,
+): Pick<IStatusCore, 'openEmergencyPublisher' | 'publishWithoutAdmin'> {
+  const loadEmergencyService = async (): Promise<StatusEmergencyService> => {
+    const { createStatusEmergencyService } = await import('./status-emergency.wiring.js');
+    return createStatusEmergencyService(options, httpRequester, statusModule);
+  };
+  return {
+    openEmergencyPublisher: async (request): Promise<EmergencyPublishService> =>
+      (await loadEmergencyService()).open(request),
+    publishWithoutAdmin: async (request): Promise<IStatusEmergencyPublishOutcome> =>
+      (await loadEmergencyService()).publish(request),
+  };
+}
+
+/** Binds what the commands do through the admin: they need its address and an API key, and neither a store nor a database. */
+function createAdminClientMethods(
+  httpRequester: IHttpRequester,
+): Pick<IStatusCore, 'openAdminClient' | 'writePreview'> {
+  return {
+    openAdminClient: async (request): Promise<StatusAdminClientService> => {
+      const { createStatusAdminClient } = await import('./status-admin-client.wiring.js');
+      return createStatusAdminClient(request, httpRequester);
+    },
+    writePreview: async (request): Promise<void> => {
+      const { writePreviewFolder } = await import('./services/preview-folder.function.js');
+      await writePreviewFolder(request);
+    },
+  };
+}
+
+/** Loads and builds the admin. */
+async function loadServer(
+  parts: IStatusModuleParts,
+  statusModule: IStatusModule,
+): Promise<IStatusServerModule> {
+  const { createStatusServerModule, WebCryptoSecretSource } =
+    await import('@stainlex/status-server');
+  const secretSource = new WebCryptoSecretSource();
+  return createStatusServerModule({ ...parts, statusModule, secretSource });
 }
 
 /**

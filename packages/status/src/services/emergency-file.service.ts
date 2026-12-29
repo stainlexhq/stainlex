@@ -1,13 +1,16 @@
 import type { IDocumentValidator } from '@stainlex/monitor';
 
+import { drillRecordKey } from '../constants/drill-record-key.constant.js';
 import { emergencyFaults } from '../constants/emergency-faults.constant.js';
 import { emergencyFileVersion } from '../constants/emergency-file-version.constant.js';
 import { emergencyLimits } from '../constants/emergency-limits.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import type { EmergencyAction } from '../enums/emergency-action.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
+import { DrillFailedException } from '../exceptions/drill-failed.exception.js';
 import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-refused.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IDrillRecord } from '../interfaces/i-drill-record.js';
 import type {
   IEmergencyDocument,
   IEmergencyFileContext,
@@ -113,6 +116,24 @@ export class EmergencyFileService {
   }
 
   /**
+   * Leaves the record of a drill in the store. That it can be written also shows that the key may write.
+   *
+   * @param nowMs - the present moment.
+   * @returns the record.
+   * @throws {DrillFailedException} when the store refuses it, or fails.
+   */
+  async recordDrill(nowMs: number): Promise<IDrillRecord> {
+    const record = { at: new Date(nowMs).toISOString(), generator: this.generator };
+    const body = new TextEncoder().encode(`${JSON.stringify(record)}\n`);
+    try {
+      await this.target.write(drillRecordKey, body, resolvePublishHeaders(drillRecordKey));
+    } catch (error) {
+      throw new DrillFailedException(error instanceof Error ? error.message : String(error));
+    }
+    return record;
+  }
+
+  /**
    * Reads the files that are not known yet.
    *
    * @param ids - the ids of the files in the store.
@@ -195,8 +216,13 @@ function isTooLarge(file: IListedFile | undefined): boolean {
  *
  * What is dated more than a day ahead is passed over, or one wrong clock would push the time of everything after it. Only the
  * incident's own updates cannot be.
+ *
+ * @param view - what the writer has read.
+ * @param incidentId - the incident or downtime it is about, if there is one.
+ * @param nowMs - the present moment.
+ * @returns the time, in milliseconds since 1970.
  */
-function resolveFileTime(
+export function resolveFileTime(
   { files, model }: IEmergencyView,
   incidentId: string | null,
   nowMs: number,

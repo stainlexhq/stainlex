@@ -22,6 +22,10 @@ stainlex status <command>
 - [`stainlex status schema`](status-schema.md): Print the JSON schema of status.yml.
 - [`stainlex status serve`](status-serve.md): Run the admin and publish the page, until stopped.
 - [`stainlex status doctor`](status-doctor.md): Say what is wrong with your page, and what to do.
+- [`stainlex status incident`](status-incident.md): Put an incident on the page, update it and resolve it.
+- [`stainlex status draft`](status-draft.md): List the drafts of incidents, and publish or dismiss them.
+- [`stainlex status downtime`](status-downtime.md): Plan downtime, move it, start it and end it.
+- [`stainlex status component`](status-component.md): List the components of the page, and set the status of one.
 - [`stainlex status publish`](status-publish.md): Publish the page once, also to another store.
 - [`stainlex status preview`](status-preview.md): Write the whole page to a folder, and publish nothing.
 - [`stainlex status backup`](status-backup.md): Copy the database to the store of the backups, now.
@@ -43,8 +47,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - [`status doctor`](status-doctor.md) says what is wrong and what to do, also when the server is down.
 - [`status preview`](status-preview.md) writes the page to a folder to look at, and [`status publish`](status-publish.md) publishes it once, also to another store.
 - [`status export`](status-export.md) prints everything as JSON, without secrets.
+- [`status incident`](status-incident.md), [`status downtime`](status-downtime.md) and [`status component`](status-component.md) change the page. They work through the admin, with an API key. With `--without-admin` they write to the page's store directly, also while the admin is down.
+- [`status draft`](status-draft.md) lists what your checks prepared, and publishes or dismisses it.
 - [`status backup`](status-backup.md) copies the database to a private store, as the server does by itself, and [`status restore`](status-restore.md) puts one of the copies in the place of the database.
-- Only `status init`, `status schema`, `status serve`, `status doctor`, `status publish`, `status preview`, `status backup`, `status restore`, `status export` and `status sign-in-link` exist so far.
 
 ## Examples
 
@@ -71,7 +76,10 @@ $ stainlex status schema > status.schema.json
 
 - [`stainlex status backup`](status-backup.md)
 - [`stainlex status doctor`](status-doctor.md)
+- [`stainlex status component`](status-component.md)
+- [`stainlex status downtime`](status-downtime.md)
 - [`stainlex status export`](status-export.md)
+- [`stainlex status incident`](status-incident.md)
 - [`stainlex status init`](status-init.md)
 - [`stainlex status preview`](status-preview.md)
 - [`stainlex status publish`](status-publish.md)

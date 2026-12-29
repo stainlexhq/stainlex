@@ -52,7 +52,7 @@ export class DoctorAddressService implements IDoctorPart {
     return [
       {
         name: words.name(publicUrl),
-        failure: { code: null, severity: note, nextStep: words.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: note, nextStep: words.nextStep },
         run: () => this.checkAddress(publicUrl, page.open()),
       },
     ];
@@ -63,7 +63,7 @@ export class DoctorAddressService implements IDoctorPart {
     if (answer.failure !== null) {
       const reason = this.parts.requests.describe(answer);
       return thisMachineHosts.has(new URL(publicUrl).hostname)
-        ? [{ code: null, severity: note, ...words.onlyHere(reason) }]
+        ? [{ code: 'Status/CheckNotMade', severity: note, ...words.onlyHere(reason) }]
         : [toAddressFinding(words.noAnswer(reason))];
     }
     const page = await store.read(frontPageKey);
@@ -220,7 +220,7 @@ export class DoctorAddressService implements IDoctorPart {
       throw failure;
     }
     await store.delete(key);
-    const notPublished = { code: null, severity: note, ...words.notPublished };
+    const notPublished = { code: 'Status/CheckNotMade', severity: note, ...words.notPublished };
     if (exchange.status !== 200) {
       return [toAddressFinding(words.refused(exchange.status)), notPublished];
     }

@@ -11,6 +11,7 @@ import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
+import { toPlainModel } from './to-plain-model.function.js';
 
 /** What a published model says of the changes made without the admin. */
 interface ILiveModel extends Pick<ISiteModel, 'emergencyIds'> {
@@ -180,8 +181,7 @@ export class PublishPassService {
     const { isPlain, publicUrl } = this.settings;
     const edition = { serial, changedAtMs, publicUrl, emergencyFileIds };
     const model = this.services.mapper.mapSiteModel({ rows, days, figures, edition });
-    const noCustomTexts = { customCss: null, customHeaderHtml: null, customFooterHtml: null };
-    return isPlain === true ? { ...model, page: { ...model.page, ...noCustomTexts } } : model;
+    return isPlain === true ? toPlainModel(model) : model;
   }
 
   /**

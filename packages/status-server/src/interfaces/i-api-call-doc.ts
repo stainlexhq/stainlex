@@ -39,6 +39,8 @@ export interface IApiCallDoc {
     /** Its shape; nothing for an answer without a body. */
     schema?: IOpenApiSchema;
   };
+  /** The statuses that say no which only a call with a body has otherwise. */
+  otherRefusals?: readonly number[];
 }
 
 /** The calls for one kind of thing. */

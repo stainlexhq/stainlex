@@ -46,6 +46,21 @@ describe('createStatusMethods (F50, task 1720)', () => {
         folder: join(tmpdir(), 'no-such-preview'),
       }),
     ).rejects.toThrow(databasePath);
+    const emergency = {
+      ...{ storeAddress: './no-such-page', directory: tmpdir(), onDiagnostic: vi.fn() },
+      ...{ commandArguments: [], publishArguments: [] },
+    };
+    const publisher = await status.openEmergencyPublisher(emergency);
+    await expect(publisher.readPage()).rejects.toThrow('publish.json');
+    await expect(
+      status.publishWithoutAdmin({
+        ...emergency,
+        movedFrom: null,
+        isDryRun: false,
+        isDrill: false,
+        isPlain: false,
+      }),
+    ).rejects.toThrow('publish.json');
     expect(serverLoads.count).toBe(0);
 
     await expect(status.loadServerModule()).resolves.toHaveProperty('createAdminHandler');

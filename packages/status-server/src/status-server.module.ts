@@ -202,7 +202,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
-        ...createApiRoutes(store, tools, publicUrl, random),
+        ...createApiRoutes(parts, options, tools),
         ...createApiScreenRoutes(tools.pages, adminUrl),
         ...createDoctorRoutes(store, options.doctor, parts),
       ]);

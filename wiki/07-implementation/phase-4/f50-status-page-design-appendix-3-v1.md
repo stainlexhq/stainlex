@@ -25,7 +25,7 @@ stores; a folder target writes `<name>/index.html`.
 | `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
 | `embed.js`, `badge.svg` (R2) | For the team's own site |
 | `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `passes/<serial>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
+| `live.json`, `publish.json`, `site/<hash>.json`, `passes/<serial>.json`, `emergency/<id>.json`, `drill.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
 
 **What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
 since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
@@ -79,6 +79,8 @@ site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay 
                           waits in conflict is not in it; an id leaves when its file is deleted) }
 emergency/<id>  { schemaVersion, id, at, generator, pageId,
                   incidentId (made by the CLI for the two actions that open something), action, fields }
+drill.json      { at, generator }            the last `--drill`; replaced by the next one. No page, pass or sweep reads
+                                             it, only `doctor` for DrillDue (ruled 2026-12-29)
 ```
 
 | Action | Fields it may hold, and no other |

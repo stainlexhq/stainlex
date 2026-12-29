@@ -134,7 +134,7 @@ describe('the OpenAPI document of the API (F50, task 1783)', () => {
   });
 
   it('describes every parameter of the lists, and no other', async () => {
-    const files = ['api-list.service.ts', 'api-incident.service.ts'];
+    const files = ['api-list.service.ts', 'api-incident.service.ts', 'api-preview.service.ts'];
     const sources = await Promise.all(
       files.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
     );

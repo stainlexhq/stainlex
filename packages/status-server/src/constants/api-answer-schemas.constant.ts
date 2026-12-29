@@ -2,20 +2,11 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { ComponentStatus, IncidentImpact, IncidentState } from '@stainlex/status';
 
 import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
+import { describeText as text, describeWhole } from '../services/describe-api-shape.function.js';
 import { apiEventStates } from './api-incident-states.constant.js';
-
-/** @returns an object whose keys are all there in every answer. */
-function describeWhole(
-  description: string,
-  properties: Readonly<Record<string, IOpenApiSchema>>,
-): IOpenApiSchema {
-  return { type: 'object', description, properties, required: Object.keys(properties) };
-}
+import { apiPreviewSchemas } from './api-preview-schemas.constant.js';
 
 const id = (description: string, example: string): IOpenApiSchema => ({
-  ...{ type: 'string', description, examples: [example] },
-});
-const text = (description: string, example: string): IOpenApiSchema => ({
   ...{ type: 'string', description, examples: [example] },
 });
 const optionalText = (description: string, example: string | null): IOpenApiSchema => ({
@@ -297,6 +288,7 @@ export const apiAnswerSchemas = {
     required: ['id', 'page_id', 'name', 'status'],
   },
   IncidentPreview: incidentPreview,
+  ...apiPreviewSchemas,
   DoctorReport: doctorReport,
   DoctorCheck: doctorCheck,
   DoctorFinding: doctorFinding,

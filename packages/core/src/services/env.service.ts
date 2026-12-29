@@ -10,6 +10,7 @@ import {
 import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/postman';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
+import { statusAdminKeyVariable } from '../constants/status-admin-client.constant.js';
 
 /** The port `monitor serve` listens on when `PORT` is not set: Cloud Run's default (G16). */
 const defaultServePort = 8080;
@@ -218,6 +219,15 @@ export class EnvService {
         ],
       ),
     ]);
+  }
+
+  /**
+   * Reads the API key that a `status` command calls the admin with (`STAINLEX_STATUS_TOKEN`, F50, appendix §C).
+   *
+   * @returns the key, or `null` when it is unset or empty. It is a secret: never print it.
+   */
+  resolveStatusAdminKey(): string | null {
+    return this.readSetVariable(statusAdminKeyVariable);
   }
 
   /**

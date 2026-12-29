@@ -31,6 +31,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     publishTarget: access.publishTarget,
     adminUrl: adminOrigin,
     publicUrl: null,
+    generator: '0.0.0-test',
     trustedProxies: 0,
     catchUpGate: new SettableGate(),
     signIn: { emailLink: true },

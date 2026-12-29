@@ -390,6 +390,8 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 - **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
   a `read` key may ask. It does not preview downtime.
 
+As built (task 1762, 2026-12-29): the shapes of `GET P/preview` are in the API's document. `-` stands for the page's id.
+
 ## E. Public files
 
 Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.

@@ -38,7 +38,7 @@ export class DoctorBackupService implements IDoctorPart {
     return [
       {
         name,
-        failure: { code: null, severity: note, nextStep: notReadable.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: note, nextStep: notReadable.nextStep },
         run: () => this.checkAge(backup),
       },
     ];
@@ -48,11 +48,12 @@ export class DoctorBackupService implements IDoctorPart {
   private async checkAge(store: IDoctorStore): Promise<IDoctorFinding[]> {
     const { lastBackup, database } = doctorWords;
     const reader: IStatusReader | null = await this.options.openReader().catch(() => null);
-    if (reader === null) return [{ code: null, severity: note, ...database.notReadable }];
+    if (reader === null)
+      return [{ code: 'Status/CheckNotMade', severity: note, ...database.notReadable }];
     const page = await readPage(reader);
     if (page === null) return [];
     if (!toCredentialFindings(store.checkCredentials()).isUsable) {
-      return [{ code: null, severity: note, ...lastBackup.notReadable }];
+      return [{ code: 'Status/CheckNotMade', severity: note, ...lastBackup.notReadable }];
     }
     const nowMs = this.clock.now().getTime();
     const madeAtMs = findNewestAtMs(await listBackups(store.open(), page.id), nowMs);

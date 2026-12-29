@@ -16,6 +16,7 @@ import type { IDoctorFinding } from '../interfaces/i-doctor-finding.js';
 import {
   answerWith,
   doctorAdminUrl,
+  doctorServerUrl,
   DoctorWorld,
   type SiteAnswer,
   toStore,
@@ -42,6 +43,13 @@ afterEach(() => {
 function changeAdmin(answer: SiteAnswer, path?: string): void {
   world.rule = ({ hostname, pathname }): SiteAnswer | null =>
     hostname === adminHost && (path === undefined || path === pathname) ? answer : null;
+}
+
+/** Lets nothing answer where the admin is, nor where the server itself listens. */
+function stopServer(): void {
+  const hosts = [adminHost, 'localhost', new URL(doctorServerUrl).hostname];
+  world.rule = ({ hostname }): SiteAnswer | null =>
+    hosts.includes(hostname) ? refusedConnection : null;
 }
 
 /** Runs the doctor and expects one finding. */
@@ -108,7 +116,7 @@ describe('DoctorService (F50, task 1774)', () => {
   });
 
   it('says that the server is down, and since when, and does all other checks', async () => {
-    changeAdmin(refusedConnection);
+    stopServer();
     world.clock.advance(5 * 60_000);
     await world.writeFeed();
     const report = await world.run();
@@ -124,14 +132,30 @@ describe('DoctorService (F50, task 1774)', () => {
     expect(down?.nextStep).toContain('docker compose up -d');
   });
 
+  it('says that the server is down right after it stopped, whatever it wrote before', async () => {
+    for (const adminUrl of [doctorAdminUrl, 'http://localhost:8480']) {
+      world.config = { ...world.config, adminUrl };
+      stopServer();
+      const down = await findOne();
+
+      expect(down, adminUrl).toMatchObject({ code: 'Status/AdminUnreachable', severity: 'error' });
+      expect(down.problem, adminUrl).toContain('The server does not run');
+      expect(down.problem, adminUrl).not.toContain('The server works');
+    }
+  });
+
   it('tells an address that leads nowhere from a server that is down', async () => {
     changeAdmin(answerWith(502));
+    expect((await findOne()).problem).toContain('The server works, but');
+    // How old the page's last sign of life is says nothing about a server that answers.
+    world.clock.advance(5 * 60_000);
+    await world.writeFeed();
     expect((await findOne()).problem).toContain('The server works, but');
 
     world.config = { ...world.config, adminUrl: 'http://localhost:8480' };
     world.rule = ({ hostname }): SiteAnswer | null =>
       hostname === 'localhost' ? refusedConnection : null;
-    expect(await findOne()).toMatchObject({ code: null, severity: 'note' });
+    expect(await findOne()).toMatchObject({ code: 'Status/CheckNotMade', severity: 'note' });
   });
 
   it('opens the sign-in page, and says when nobody can sign in yet', async () => {
@@ -183,8 +207,9 @@ describe('DoctorService (F50, task 1774)', () => {
 
     expect(await world.findAll()).toMatchObject([
       { code: 'Status/DatabaseUnusable', severity: 'error', problem: damage.message },
-      { code: null, severity: 'note' },
-      { code: null, severity: 'note' },
+      { code: 'Status/CheckNotMade', severity: 'note' },
+      { code: 'Status/CheckNotMade', severity: 'note' },
+      { code: 'Status/CheckNotMade', severity: 'note' },
     ]);
   });
 
@@ -197,8 +222,8 @@ describe('DoctorService (F50, task 1774)', () => {
     const publications = [{ publishedAt: null, failingSince, lastError: 'HTTP 403.' }];
     const reader: IStatusReader = {
       readAll: <TRow>({ sql }: IStatusStatement): Promise<TRow[]> => {
-        const rows = sql.includes('FROM publication') ? publications : parts;
-        return Promise.resolve((sql.includes('FROM page') ? [] : rows) as TRow[]);
+        const rows = sql.includes('FROM stoppedPart') ? parts : [];
+        return Promise.resolve((sql.includes('FROM publication') ? publications : rows) as TRow[]);
       },
     };
     world.options = { openReader: (): Promise<IStatusReader> => Promise.resolve(reader) };
@@ -210,10 +235,33 @@ describe('DoctorService (F50, task 1774)', () => {
     expect(slack?.problem).toContain('eam alerts by Slack');
   });
 
+  it('lists the changes made without the admin that wait for a decision', async () => {
+    const seenAt = Date.UTC(2025, 11, 31, 23, 50);
+    const conflicts = ['Payments API is archived.', null, 'x.', 'y.', 'z.'].map((reason) => {
+      return { reason, seenAt };
+    });
+    const queries: string[] = [];
+    const reader: IStatusReader = {
+      readAll: <TRow>({ sql }: IStatusStatement): Promise<TRow[]> => {
+        queries.push(sql);
+        return Promise.resolve((sql.includes('FROM emergencyEntry') ? conflicts : []) as TRow[]);
+      },
+    };
+    world.options = { openReader: (): Promise<IStatusReader> => Promise.resolve(reader) };
+    const waiting = await findOne();
+
+    expect(waiting).toMatchObject({ code: 'Status/EmergencyConflict', severity: 'error' });
+    expect(waiting.problem).toContain('5 changes');
+    expect(waiting.problem).toContain('2025-12-31 23:50 UTC: Payments API is archived.');
+    expect(waiting.problem).toContain('There are 2 more.');
+    expect(waiting.nextStep).toContain(`${doctorAdminUrl}/log`);
+    expect(queries.find((sql) => sql.includes('emergencyEntry'))).toContain("state = 'conflict'");
+  });
+
   it('warns about a disk that is nearly full, and refuses a network disk', async () => {
     world.disk = { freeBytes: 100 * 1024 ** 2, networkKind: null };
     const low = await findOne();
-    expect(low.severity).toBe('warning');
+    expect(low).toMatchObject({ code: 'Status/DiskNearlyFull', severity: 'warning' });
     expect(low.problem).toContain('Only 100 MB are free');
     world.disk = { freeBytes: 20 * 1024 ** 3, networkKind: 'NFS' };
     expect(await findOne()).toMatchObject({ code: 'Status/DatabaseUnusable', severity: 'error' });
@@ -228,9 +276,13 @@ describe('DoctorService (F50, task 1774)', () => {
   ])('knows a clock that is %s', async (_name, change, problem) => {
     world.rule = ({ hostname }, { headers }): SiteAnswer | null =>
       hostname === adminHost ? null : { headers: { ...headers, ...change } };
-    const problems = (await world.findAll()).map((finding) => finding.problem);
+    const found = await world.findAll();
 
-    expect(problems).toEqual(problem === null ? [] : [expect.stringContaining(problem)]);
+    expect(found.map((finding) => finding.problem)).toEqual(
+      problem === null ? [] : [expect.stringContaining(problem)],
+    );
+    const code = change.date === '' ? 'Status/CheckNotMade' : 'Status/ClockWrong';
+    expect(found.every((finding) => finding.code === code)).toBe(true);
   });
 });
 
@@ -256,7 +308,19 @@ describe('the stores of DoctorService (F50, task 1774)', () => {
     expect((await findOne()).problem).toContain('no backup');
   });
 
-  // The drill joins this test with task 1741, which records it.
+  it('says that nobody has ever rehearsed, once there is a page', async () => {
+    // One that a wrong clock has dated for the future, and one that is damaged, are none.
+    for (const at of ['2027-01-01T00:00:00.000Z', 'yesterday']) {
+      await world.recordDrill(at);
+      expect((await findOne()).problem, at).toContain('Nobody has rehearsed');
+    }
+    world.pageTarget.files.delete('drill.json');
+    expect(await findOne()).toMatchObject({ code: 'Status/DrillDue', severity: 'note' });
+
+    world.pageTarget.files.clear();
+    expect((await world.findAll()).map(({ code }) => code)).not.toContain('Status/DrillDue');
+  });
+
   it('says how old the last backup and the last drill are', async () => {
     const reader: IStatusReader = {
       readAll: <TRow>({ sql }: IStatusStatement): Promise<TRow[]> =>
@@ -286,11 +350,21 @@ describe('the stores of DoctorService (F50, task 1774)', () => {
     await keep('page/2025-12-31T01-00-00Z.sqlite');
     expect(await world.findAll()).toEqual([]);
 
+    await world.recordDrill('2025-10-01T08:30:00.000Z');
+    const due = await findOne();
+    expect(due).toMatchObject({ code: 'Status/DrillDue', severity: 'note' });
+    expect(due.problem).toContain('91 days ago, on 2025-10-01 08:30 UTC');
+    expect(due.nextStep).toContain(
+      'stainlex status publish --without-admin --drill --store s3://larkmoor-status',
+    );
+    await world.recordDrill('2025-10-04T00:00:00.000Z');
+    expect(await world.findAll()).toEqual([]);
+
     // The store itself is one check, and what follows from it is a note of the other.
     world.backupTarget.fault = PublishTargetFault.refuseAll;
     expect(await world.findAll()).toMatchObject([
       { code: 'Status/BackupMissing', severity: 'warning' },
-      { code: null, severity: 'note' },
+      { code: 'Status/CheckNotMade', severity: 'note' },
     ]);
   });
 
@@ -325,7 +399,7 @@ describe('the stores of DoctorService (F50, task 1774)', () => {
 
     expect(found.filter(({ code }) => code === 'Status/SecretMissing')).toHaveLength(2);
     // What cannot be known without the news says so, and is not called fine.
-    expect(found.filter(({ code }) => code === null)).toHaveLength(2);
+    expect(found.filter(({ code }) => code === 'Status/CheckNotMade')).toHaveLength(2);
     expect(found).toHaveLength(4);
   });
 });
@@ -386,7 +460,7 @@ describe("the monitor's news in DoctorService (F50, task 1774)", () => {
     world.dns.silentNames.add('api.example.com');
     const unknown = await findOne();
 
-    expect(unknown.severity).toBe('note');
+    expect(unknown).toMatchObject({ code: 'Status/CheckNotMade', severity: 'note' });
     expect(unknown.problem).toContain('api.example.com');
   });
 

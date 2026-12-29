@@ -1,11 +1,10 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { emergencyLimits } from '../constants/emergency-limits.constant.js';
-import type { IOldStore } from '../interfaces/i-old-store.js';
+import type { IOldPageStore } from '../interfaces/i-page-move.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
-import { readEmergencyId } from './publish-key.function.js';
+import { isRecordedChange } from './publish-key.function.js';
 
 /** What came of looking for the changes in the old store. */
 interface IRecordedChangeCopy {
@@ -27,7 +26,7 @@ export class RecordedChangeCopyService {
    * @returns how many were copied. An old store that does not answer stops nothing, since that is why most pages move.
    * @throws {PublishFailedException} when the new store fails.
    */
-  async copy(oldStore: IOldStore, target: IPublishTarget): Promise<IRecordedChangeCopy> {
+  async copy(oldStore: IOldPageStore, target: IPublishTarget): Promise<IRecordedChangeCopy> {
     const files = await this.readFiles(oldStore).catch(() => null);
     if (files === null) return { copiedCount: 0, diagnostics: [buildNotLooked(oldStore.address)] };
     let copiedCount = 0;
@@ -42,10 +41,10 @@ export class RecordedChangeCopyService {
   }
 
   /** Reads every change that is on record in the old store. */
-  private async readFiles(oldStore: IOldStore): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+  private async readFiles(oldStore: IOldPageStore): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     const files = new Map<string, Uint8Array<ArrayBuffer>>();
-    for (const { key, sizeBytes } of await oldStore.list('emergency/')) {
-      if (readEmergencyId(key) === null || sizeBytes > emergencyLimits.maximumBytes) continue;
+    const stored = await oldStore.list('emergency/');
+    for (const { key } of stored.filter(isRecordedChange)) {
       const bytes = await oldStore.readBytes(key);
       if (bytes !== null) files.set(key, new Uint8Array(bytes));
     }

@@ -1,9 +1,7 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IMonitorHttpExchange } from '@stainlex/monitor';
 import { type ILiveDocument, thisMachineHosts } from '@stainlex/status';
-import type { IClock } from '@stainlex/writer-kit';
 
-import { doctorLimits } from '../constants/doctor-limits.constant.js';
 import { doctorWords } from '../constants/doctor-words.constant.js';
 import type { IDoctorCheck, IDoctorPart } from '../interfaces/i-doctor-check.js';
 import type { IDoctorFinding } from '../interfaces/i-doctor-finding.js';
@@ -14,17 +12,30 @@ import { parseLiveDocument } from './parse-live-document.function.js';
 
 const { error, note, warning } = DiagnosticSeverity;
 
+/** @returns what `/healthz` says, without the line's end. */
+function readHealth({ body }: IMonitorHttpExchange): string {
+  return new TextDecoder().decode(body).trim();
+}
+
+/** Whether our server answers, and does its work. Another program can answer here too, so its word counts. */
+function isHealthy(health: IMonitorHttpExchange): boolean {
+  return health.status === 200 && readHealth(health) === 'healthy';
+}
+
+/** Whether our server answers, but has not finished its work lately. */
+function isIdle(health: IMonitorHttpExchange): boolean {
+  return health.status === 503 && readHealth(health) === 'unhealthy';
+}
+
 /** The checks of `status doctor` about the admin: that it runs, that people can sign in, and its proxies (F50, part 3 §16.1). */
 export class DoctorAdminService implements IDoctorPart {
   /**
    * @param options - the addresses and the public store.
    * @param requests - opens the admin as a browser does.
-   * @param clock - the only source of now.
    */
   constructor(
     private readonly options: IDoctorOptions,
     private readonly requests: DoctorRequestService,
-    private readonly clock: IClock,
   ) {}
 
   /** @inheritdoc */
@@ -42,7 +53,7 @@ export class DoctorAdminService implements IDoctorPart {
       },
       {
         name: proxy.name,
-        failure: { code: null, severity: note, nextStep: proxy.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: note, nextStep: proxy.nextStep },
         run: () => Promise.resolve(this.checkProxies(adminUrl)),
       },
     ];
@@ -50,11 +61,10 @@ export class DoctorAdminService implements IDoctorPart {
 
   private async checkAdmin(adminUrl: string): Promise<IDoctorFinding[]> {
     const health = await this.requests.open(`${adminUrl}/healthz`);
-    const text = new TextDecoder().decode(health.body).trim();
-    if (health.status === 503 && text === 'unhealthy') {
+    if (isIdle(health)) {
       return [{ code: 'Status/AdminUnreachable', severity: error, ...doctorWords.admin.idle }];
     }
-    return health.status === 200 && text === 'healthy'
+    return isHealthy(health)
       ? this.checkSignIn(`${adminUrl}/sign-in`)
       : [await this.describeSilence(adminUrl, health)];
   }
@@ -76,25 +86,28 @@ export class DoctorAdminService implements IDoctorPart {
         ];
   }
 
-  /** Tells a server that does not run from an address that does not lead to it, by what it last wrote to the store. */
+  /**
+   * Tells a server that does not run from an address that does not lead to it: by asking the server itself, past every
+   * proxy. What it last wrote says nothing about now, since it can have stopped a moment ago.
+   */
   private async describeSilence(
     adminUrl: string,
     health: IMonitorHttpExchange,
   ): Promise<IDoctorFinding> {
     const { down, hidden, onlyHere } = doctorWords.admin;
     const reason = this.requests.describe(health);
-    const live = await this.readLiveDocument();
-    const seenAtMs = live?.writer === 'admin' ? Date.parse(live.checkedAt) : null;
-    const isAlive =
-      seenAtMs !== null && this.clock.now().getTime() - seenAtMs < doctorLimits.serverAliveForMs;
-    if (isAlive && thisMachineHosts.has(new URL(adminUrl).hostname)) {
-      return { code: null, severity: note, ...onlyHere(adminUrl) };
+    const ownHealth = await this.requests.open(`${this.options.serverUrl}/healthz`);
+    if (isIdle(ownHealth)) {
+      return { code: 'Status/AdminUnreachable', severity: error, ...doctorWords.admin.idle };
     }
-    const lastSeen = seenAtMs === null ? null : formatMoment(seenAtMs);
-    return {
-      ...{ code: 'Status/AdminUnreachable', severity: error },
-      ...(isAlive ? hidden(adminUrl, reason) : down(reason, lastSeen)),
-    };
+    if (!isHealthy(ownHealth)) {
+      const live = await this.readLiveDocument();
+      const lastSeen = live?.writer === 'admin' ? formatMoment(Date.parse(live.checkedAt)) : null;
+      return { code: 'Status/AdminUnreachable', severity: error, ...down(reason, lastSeen) };
+    }
+    return thisMachineHosts.has(new URL(adminUrl).hostname)
+      ? { code: 'Status/CheckNotMade', severity: note, ...onlyHere(adminUrl) }
+      : { code: 'Status/AdminUnreachable', severity: error, ...hidden(adminUrl, reason) };
   }
 
   /** @returns what the server writes to the store with every tick; `null` when there is none or the store cannot be read. */

@@ -5,7 +5,12 @@ import {
   toStatusFeedKey,
   toStatusFeedText,
 } from '@stainlex/monitor';
-import { type IStatusConfig, type IStatusReader, resolvePublishHeaders } from '@stainlex/status';
+import {
+  drillRecordKey,
+  type IStatusConfig,
+  type IStatusReader,
+  resolvePublishHeaders,
+} from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { FeedRecorder } from '@stainlex/status/test-support/recorded-feeds';
 
@@ -24,6 +29,9 @@ export const doctorPublicUrl = 'https://status.larkmoor.example';
 
 /** `adminUrl` of the page. */
 export const doctorAdminUrl = 'https://status-admin.larkmoor.example';
+
+/** Where the server itself listens, behind its proxy. */
+export const doctorServerUrl = 'http://127.0.0.1:8080';
 
 /** What a site answers: a part of an exchange over the usual one, or that it never does. */
 export type SiteAnswer = Partial<IMonitorHttpExchange> | 'hang';
@@ -83,6 +91,7 @@ export function createDoctorSources(
 ): IDoctorSources {
   return {
     config: { adminUrl: 'http://localhost:8480', trustedProxies: 0 },
+    serverUrl: doctorServerUrl,
     ...{ offParts: [], configDiagnostics: [], httpRequester },
     stores: { page: null, backup: null, monitorHistory: [] },
     dnsLookup: new FakeDns(),
@@ -134,6 +143,7 @@ export class DoctorWorld implements IHttpRequester {
     const world = new DoctorWorld();
     await world.publish(7);
     await world.writeFeed();
+    await world.recordDrill(world.clock.now().toISOString());
     world.dns.nameServers.set('larkmoor.example', ['ns1.page-dns.example.']);
     world.dns.nameServers.set('example.com', ['ns1.product-dns.example.']);
     world.dns.addresses.set('status.larkmoor.example', ['192.0.2.10']);
@@ -157,6 +167,11 @@ export class DoctorWorld implements IHttpRequester {
       this.write('live.json', JSON.stringify(live)),
       this.write('publish.json', JSON.stringify({ files })),
     ]);
+  }
+
+  /** Leaves what `--drill` leaves in the page's store. */
+  recordDrill(at: string): Promise<void> {
+    return this.write(drillRecordKey, JSON.stringify({ at, generator: '0.5.0' }));
   }
 
   /** Writes the news of a run of the monitor that ends now. */
@@ -190,7 +205,7 @@ export class DoctorWorld implements IHttpRequester {
     return createDoctor(
       {
         ...{ config, offParts: [], configDiagnostics: [], httpRequester: this },
-        ...{ dnsLookup: this.dns, isProxySeen: false },
+        ...{ dnsLookup: this.dns, isProxySeen: false, serverUrl: doctorServerUrl },
         hostDisk: { read: () => Promise.resolve(disk) },
         openReader: () => Promise.resolve(reader),
         stores: {
@@ -214,7 +229,7 @@ export class DoctorWorld implements IHttpRequester {
   }
 
   private answerUsually({ hostname, pathname }: URL): IMonitorHttpExchange {
-    if (hostname === new URL(doctorAdminUrl).hostname) {
+    if ([doctorAdminUrl, doctorServerUrl].some((url) => new URL(url).hostname === hostname)) {
       return pathname === '/healthz' ? answerWith(200, 'healthy\n') : answerWith(200, 'sign in');
     }
     if (hostname !== new URL(doctorPublicUrl).hostname) {

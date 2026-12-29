@@ -1,7 +1,7 @@
 ---
 title: stainlex status doctor
 description: "Say what is wrong with your page, and what to do."
-order: 5
+order: 24
 group: Status
 ---
 
@@ -17,6 +17,10 @@ stainlex status doctor [flags]
 ```
 
 **Flags**
+
+- `--admin-port <n>`
+
+  the port that status serve listens on (default: `8080`)
 
 - `--state <file>`
 
@@ -43,6 +47,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | The public store | A wrong name or key, half a key, a `gs://` store, and a store that ignores the conditions of a write. |
 | The store of the backups | No `backupTo`, or a store that cannot be written to and read from with its own key. |
 | The last backup | A last backup that is over a day old, with its time, or none at all. |
+| The last drill | More than 90 days without a rehearsal of writing without the admin, or none at all. It gives you the command. |
+| Changes made without the admin | Changes that did not fit and wait for a decision, with the reason of each. |
 | The public address | See below. |
 | The monitor's news, one check for each store | A monitor that has gone quiet, a clock that is ahead, and news that cannot be read. |
 | The monitor's news without a key | News that anybody can read. It names your checks and hosts. |
@@ -60,7 +66,7 @@ It opens the public address as a browser on another site does, and says which pi
 ## Rules
 
 - Run it where the server runs, so that it has the same `status.yml`, database and variables. With `compose.yml` that is `docker compose exec status stainlex status doctor`, or `docker compose run --rm status doctor` while the server is down.
-- It works when the server is down, and says so.
+- It works when the server is down, and says so. When the admin's address does not answer, it asks the server itself at `127.0.0.1`, on the port of `--admin-port`. So it can tell a server that is down from an address that leads nowhere. Use `docker compose exec` for this: another container cannot ask the server itself.
 - Every finding has one next step. When there are several, begin at the top.
 - All checks run at once, each for 18 seconds at most. One that fails or hangs is a finding, and the others go on.
 - It writes a small test file to the public store and to the store of the backups, and deletes it again. It changes nothing else.
@@ -84,7 +90,7 @@ error    The admin and its sign-in page
          The server does not run, or cannot be reached: the admin does not answer (HTTP 502). It last looked after the page at 2026-12-29 03:12 UTC. The page stays up, but nobody can change it in the admin. (Status/AdminUnreachable)
          Next: Start the server with `docker compose up -d`. If it runs, look at `docker compose logs status`.
 ...
-13 checks: 1 error.
+16 checks: 1 error.
 ```
 
 List only the errors in a script:
@@ -104,10 +110,11 @@ $ stainlex status doctor --format json | jq -r '.checks[] | .name as $name | .fi
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, checks, isFailing}`. Each check is `{name, findings}`, and `findings` is empty when all is well. A finding is `{code, severity, problem, nextStep}`. `severity` is `error`, `warning` or `note`. `code` is a `Status/*` code, or `null` where there is none, as for a full disk. There is no published schema.
+`--format json` prints `{schemaVersion, checks, isFailing}`. Each check is `{name, findings}`, and `findings` is empty when all is well. A finding is `{code, severity, problem, nextStep}`. `severity` is `error`, `warning` or `note`. `code` is a `Status/*` code, or `null` where there is none, as for a part of the server that has stopped. `Status/CheckNotMade` means that a check could not be made, so it says neither that all is well nor that something is wrong. There is no published schema.
 
 ## See also
 
 - [`stainlex status`](status.md)
 - [`stainlex status init`](status-init.md)
+- [`stainlex status publish`](status-publish.md), for the drill
 - [`stainlex status serve`](status-serve.md)

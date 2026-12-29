@@ -1,3 +1,6 @@
+import { emergencyLimits } from '../constants/emergency-limits.constant.js';
+import type { IListedFile } from '../interfaces/i-listed-file.js';
+
 /** The id of an incident or a component. */
 const id = '[a-z0-9]{12}';
 
@@ -60,6 +63,14 @@ export function toEmergencyKey(id: string): string {
  */
 export function readEmergencyId(key: string): string | null {
   return emergencyKeyPattern.exec(key)?.[1] ?? null;
+}
+
+/**
+ * @param file - a file of `emergency/`, as the store lists it.
+ * @returns whether it may be the record of a change: its name is one of ours, and it is not too large to be read.
+ */
+export function isRecordedChange({ key, sizeBytes }: IListedFile): boolean {
+  return readEmergencyId(key) !== null && sizeBytes <= emergencyLimits.maximumBytes;
 }
 
 /**

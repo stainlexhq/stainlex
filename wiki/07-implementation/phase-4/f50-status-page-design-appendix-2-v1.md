@@ -123,6 +123,9 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/SignInMethodInvalid` | Error | A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself |
 | `Status/BackupMissing` | Warning | No good backup in the last day |
 | `Status/DrillDue` | Note | No rehearsal of `--without-admin` in 90 days |
+| `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database |
+| `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server |
+| `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address |
 | `Status/ImportIncomplete` | Warning | Something could not be carried; the report lists it |
 | `Status/NotYetHonoured` | Warning | An imported setting belongs to a later release; names it |
 

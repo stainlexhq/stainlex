@@ -6,6 +6,9 @@ import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
 /** How long one file may take: the store behind the address may be down, and its CDN may still answer. */
 const fileTimeoutMs = 20_000;
 
+/** How long the list of the files may take. It is asked for first, and shows whether the address answers at all. */
+const listTimeoutMs = 8_000;
+
 /**
  * Reads the files of a page from where readers open it, which needs no key (F50, design appendix §B): the store itself may be
  * down, or its key gone.
@@ -37,7 +40,7 @@ export class PublicPageSourceService implements IPageFileSource {
         url: `${this.address}/${key}`,
         headers: {},
         body: null,
-        timeoutMs: fileTimeoutMs,
+        timeoutMs: key === 'publish.json' ? listTimeoutMs : fileTimeoutMs,
         allowedHosts: [],
       },
       new AbortController().signal,

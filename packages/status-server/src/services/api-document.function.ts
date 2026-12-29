@@ -2,6 +2,7 @@ import { apiAnswerSchemas, referToAnswer } from '../constants/api-answer-schemas
 import { apiComponentDocs, apiGroupDocs } from '../constants/api-component-docs.constant.js';
 import { apiDoctorDocs } from '../constants/api-doctor-docs.constant.js';
 import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.constant.js';
+import { apiPreviewDocs } from '../constants/api-preview-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { requestRates } from '../constants/request-rates.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -20,7 +21,8 @@ import type {
 } from '../interfaces/i-open-api-document.js';
 
 const resources: readonly IApiResourceDoc[] = [
-  ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs, apiDoctorDocs],
+  ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs],
+  ...[apiPreviewDocs, apiDoctorDocs],
 ];
 
 /** What the document begins with. It holds no address and no name of anybody's page. */
@@ -32,7 +34,11 @@ const pagePath = '/v1/pages/{page_id}';
 
 const pageParameter: IOpenApiParameter = {
   ...{ name: 'page_id', in: 'path', required: true, schema: { type: 'string' } },
-  ...{ description: 'The id of the status page.', example: 'PAGE_ID' },
+  ...{
+    description:
+      'The id of the status page. Your admin has one page, so `-` stands for its id too.',
+    example: 'PAGE_ID',
+  },
 };
 
 const repeatParameter: IOpenApiParameter = {
@@ -114,9 +120,16 @@ function toRequestBody({ body }: IApiCallDoc): { requestBody?: IOpenApiRequestBo
 }
 
 /** @returns the answers that say no which this call can give. */
-function listRefusals({ body, scope }: IApiCallDoc): Record<string, IOpenApiReference> {
+function listRefusals({
+  body,
+  otherRefusals = [],
+  scope,
+}: IApiCallDoc): Record<string, IOpenApiReference> {
   const possible = statuses
-    .filter((status) => body !== undefined || !bodyOnly.includes(status))
+    .filter(
+      (status) =>
+        body !== undefined || !bodyOnly.includes(status) || otherRefusals.includes(status),
+    )
     .filter((status) => scope !== RouteScope.read || !writeOnly.includes(status));
   return Object.fromEntries(
     possible.map((status) => [

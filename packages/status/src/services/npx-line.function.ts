@@ -20,7 +20,17 @@ export function toNpxLine(
   commandArguments: readonly string[],
 ): string | null {
   if (version === null || !versionPattern.test(version)) return null;
-  return ['npx', `@stainlex/cli@${version}`, ...commandArguments.map(quoteArgument)].join(' ');
+  return toShellLine('npx', `@stainlex/cli@${version}`, ...commandArguments);
+}
+
+/**
+ * Writes a line for a person to paste into a shell.
+ *
+ * @param words - the program and its arguments.
+ * @returns the line, with quotes where a shell needs them.
+ */
+export function toShellLine(...words: readonly string[]): string {
+  return words.map(quoteArgument).join(' ');
 }
 
 /** @returns an argument as a shell takes it back. */

@@ -7,6 +7,7 @@ import { PublishResult } from '../enums/publish-result.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
+import type { IDrillRecord } from '../interfaces/i-drill-record.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyMerge } from '../interfaces/i-emergency-merge.js';
 import type {
@@ -27,6 +28,7 @@ import { selectOldFiles } from './old-file.service.js';
 import { stagesInOrder } from './publish-write.service.js';
 import { resolveNextSerial } from './resolve-next-serial.function.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
+import { toPlainModel } from './to-plain-model.function.js';
 
 /** A change that fits the page, not yet written. */
 interface IPreparedChange {
@@ -57,6 +59,22 @@ export class EmergencyPublishService {
     private readonly clock: IClock,
     private readonly settings: IEmergencySettings,
   ) {}
+
+  /**
+   * Reads the page as it is now, with the changes in `emergency/` that nobody has published yet. It writes nothing.
+   *
+   * @returns the page: its components, its events and its zone, which a person names in a change.
+   * @throws {ModelTooNewException} when a newer stainlex published the page.
+   * @throws {PublishFailedException} when the store cannot be read, or holds no page.
+   */
+  readPage(): Promise<ISiteModel> {
+    return this.nameNewerVersion(this.settings.commandArguments, async () => {
+      const { files, listing, model } = await this.readSettledStart(createRun());
+      const storedIds = listing.emergencyFileIds;
+      const nowMs = this.clock.now().getTime();
+      return this.services.merges.merge({ model, files, storedIds, nowMs }).model;
+    });
+  }
 
   /**
    * Makes a change and publishes it.
@@ -92,7 +110,7 @@ export class EmergencyPublishService {
 
   /**
    * Finds out what {@link write} would do. It reads all that `write` reads, checks all that it checks, and draws the page. **It
-   * writes nothing**, because everything in the store is public; so it does not find out whether the key may write.
+   * writes nothing**; {@link recordDrill} finds out whether the key may write.
    *
    * @param request - the change.
    * @returns the file, and the keys that would be written.
@@ -112,19 +130,34 @@ export class EmergencyPublishService {
         ...{ file, publicAddress: toPublicAddress(file, merge.model) },
         keys: [...recordKeys, ...pageKeys, 'publish.json', 'live.json'],
         waitingFileIds: listWaiting(start, merge.model),
+        page: merge.model,
       };
     });
   }
 
   /**
+   * Ends a drill: leaves its time in the store, which shows that the key may write.
+   *
+   * @returns the record, which no page shows.
+   * @throws {DrillFailedException} when the store cannot be written to.
+   */
+  recordDrill(): Promise<IDrillRecord> {
+    return this.services.files.recordDrill(this.clock.now().getTime());
+  }
+
+  /**
    * Publishes the page with every change in `emergency/` it lacks: after a connection broke, or when somebody else's stopped.
    *
+   * @param isPlain - whether to leave out the team's own CSS, header and footer. They stay out until the admin publishes,
+   *   which has them in its database.
    * @returns how it ended. A page that lacks nothing is only confirmed.
    * @throws {ModelTooNewException} when a newer stainlex published the page.
    * @throws {PublishFailedException} when the store failed. Readers keep the last good page.
    */
-  publish(): Promise<IEmergencyPublication> {
-    return this.nameNewerVersion(this.settings.commandArguments, () => this.runRounds(createRun()));
+  publish(isPlain = false): Promise<IEmergencyPublication> {
+    return this.nameNewerVersion(this.settings.commandArguments, () =>
+      this.runRounds(createRun(), isPlain),
+    );
   }
 
   /** Reads the page, makes the file, and finds out whether it fits. Nothing is written. */
@@ -153,25 +186,32 @@ export class EmergencyPublishService {
   }
 
   /** Publishes, and starts again while others publish too. */
-  private async runRounds({ knownFiles }: IEmergencyRun): Promise<IEmergencyPublication> {
+  private async runRounds(
+    { knownFiles }: IEmergencyRun,
+    isPlain = false,
+  ): Promise<IEmergencyPublication> {
     let waitingFileIds: readonly string[] = [];
+    let page: ISiteModel | null = null;
     const outcome = await this.services.contention.runRounds(async (ownSerials) => {
       const start = await this.services.starts.readStart({ ownSerials, knownFiles });
       if (start === null) {
         const { overtaken } = PublishResult;
         return { result: overtaken, serial: 0, isSettled: false, diagnostics: [] };
       }
-      const { isChanged, model } = this.services.merges.merge({
+      const merge = this.services.merges.merge({
         ...{ model: start.model, files: start.files },
         ...{ storedIds: start.listing.emergencyFileIds, nowMs: this.clock.now().getTime() },
       });
+      const model = isPlain ? toPlainModel(merge.model) : merge.model;
+      const isChanged = merge.isChanged || model !== merge.model;
       waitingFileIds = listWaiting(start, model);
+      page = model;
       const isSameDay = model.days.lastDay === start.model.days.lastDay;
       const isLeft =
         !isChanged && isSameDay && isStoreRight(start, start.state.manifest, ownSerials);
       return isLeft ? this.confirm(start, ownSerials) : this.writePage(start, model, ownSerials);
     });
-    return { ...outcome, waitingFileIds };
+    return { ...outcome, waitingFileIds, page };
   }
 
   /** Tells the open pages that what they show is still so. */

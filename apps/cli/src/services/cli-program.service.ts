@@ -135,6 +135,7 @@ export class CliProgramService {
     this.commandRegistrationService.register(program, {
       stainlexCore,
       startDirectory: '',
+      commandArguments: [],
       exitCode: ExitCode.success,
       interruptSignal: new AbortController().signal,
       hostProcess: this.hostProcess,
@@ -207,6 +208,7 @@ export class CliProgramService {
     const commandRun: ICommandRun = {
       stainlexCore,
       startDirectory: scope.startDirectory,
+      commandArguments: scope.argv.slice(2),
       exitCode: ExitCode.success,
       interruptSignal: scope.interruptSignal,
       hostProcess: this.hostProcess,

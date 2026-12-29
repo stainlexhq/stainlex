@@ -799,7 +799,562 @@
     "effect": "unservable",
     "optionEffects": [
       {
+        "long": "--admin-port",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status incident open",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--component",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--started-at",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--backfill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident update",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--component",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident resolve",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident show",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status draft list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft publish",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--component",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft dismiss",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status downtime",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status downtime add",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--start",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--for",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--component",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status downtime change",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--start",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--for",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--extend",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status downtime start",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status downtime finish",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status downtime cancel",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status component",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status component list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status component set",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
         "effect": "read",
         "omittedEffect": null
       }
@@ -828,6 +1383,21 @@
         "long": "--state",
         "effect": "read",
         "omittedEffect": null
+      },
+      {
+        "long": "--without-admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--drill",
+        "effect": "read",
+        "omittedEffect": null
       }
     ]
   },
@@ -842,6 +1412,11 @@
       },
       {
         "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       }

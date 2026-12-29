@@ -330,6 +330,7 @@ export class AdminAccess {
       publishTarget: this.publishTarget,
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
+      generator: '0.0.0-test',
       trustedProxies: 0,
       catchUpGate: new SettableGate(),
       reportFailure: () => undefined,

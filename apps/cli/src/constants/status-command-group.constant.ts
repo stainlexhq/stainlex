@@ -1,4 +1,5 @@
 import { CommandEffect } from '../enums/command-effect.enum.js';
+import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import type { ICliOptionEffect } from '../interfaces/i-cli-option-effect.js';
 
@@ -9,6 +10,68 @@ const notServedYet = 'the status commands have no toolset yet';
 function readOptions(...longs: readonly string[]): ICliOptionEffect[] {
   return longs.map((long) => ({ long, effect: CommandEffect.read, omittedEffect: null }));
 }
+
+/** Why writing without the admin is never a tool: it goes past everything that says who may do what (part 3 §12). */
+const notWithoutAdmin =
+  'with --without-admin it writes with the key of the store. Run it in a terminal';
+
+/** The flags of every command that changes the page. */
+const writeFlags = ['--admin', '--without-admin', '--store', '--dry-run', '--drill', '--tell'];
+
+/** @returns the entry of a command that only groups others. */
+function describeGroup(path: string): ICliCommandEntry {
+  return { path, effect: null, optionEffects: [] };
+}
+
+/** @returns the entry of a command that changes the page, with its flags besides those all of them have. */
+function describeWrite(path: string, ...longs: readonly string[]): ICliCommandEntry {
+  return {
+    ...{ path, effect: CommandEffect.unservable, unservedReason: notWithoutAdmin },
+    optionEffects: readOptions(...longs, ...writeFlags),
+  };
+}
+
+/** @returns the entry of a command that works only through the admin, with its flags besides `--admin`. */
+function describeAdminCall(path: string, ...longs: readonly string[]): ICliCommandEntry {
+  return {
+    ...{ path, effect: CommandEffect.unservable, unservedReason: notServedYet },
+    optionEffects: readOptions(...longs, '--admin'),
+  };
+}
+
+/** The everyday commands. */
+const everydayCommands: readonly ICliCommandEntry[] = [
+  describeGroup('status incident'),
+  describeWrite(
+    ...(['status incident open', '--component', '--message', '--state'] as const),
+    ...['--started-at', '--backfill'],
+  ),
+  describeWrite('status incident update', '--component', '--message', '--state'),
+  describeWrite('status incident resolve', '--message'),
+  describeAdminCall('status incident list'),
+  describeAdminCall('status incident show'),
+  describeGroup('status draft'),
+  describeAdminCall('status draft list'),
+  describeAdminCall(
+    ...(['status draft publish', '--component', '--message', '--state'] as const),
+    ...['--dry-run', '--tell'],
+  ),
+  describeAdminCall('status draft dismiss', '--dry-run'),
+  describeGroup('status downtime'),
+  describeWrite('status downtime add', '--start', '--for', '--component', '--message'),
+  describeWrite('status downtime change', '--start', '--for', '--extend', '--message'),
+  describeWrite('status downtime start', '--message'),
+  describeWrite('status downtime finish', '--message'),
+  describeWrite('status downtime cancel', '--message'),
+  describeGroup('status component'),
+  {
+    path: 'status component list',
+    effect: CommandEffect.unservable,
+    unservedReason: notServedYet,
+    optionEffects: readOptions('--admin', '--without-admin', '--store'),
+  },
+  describeWrite('status component set'),
+];
 
 /**
  * The `stainlex status` commands (F50, design appendix §C), one group of `cliCommandGroups`. In a file of its own so that
@@ -41,23 +104,26 @@ export const statusCommandGroup: ICliCommandGroup = {
       unservedReason: 'it runs until it is stopped',
       optionEffects: readOptions('--admin-port', '--state'),
     },
+    ...everydayCommands,
     {
       path: 'status doctor',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
-      optionEffects: readOptions('--state'),
+      optionEffects: readOptions('--admin-port', '--state'),
     },
     {
       path: 'status publish',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
-      optionEffects: readOptions('--to', '--dry-run', '--plain', '--state'),
+      optionEffects: readOptions(
+        ...['--to', '--dry-run', '--plain', '--state', '--without-admin', '--store', '--drill'],
+      ),
     },
     {
       path: 'status preview',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
-      optionEffects: readOptions('--out', '--state'),
+      optionEffects: readOptions('--out', '--state', '--admin'),
     },
     {
       path: 'status backup',

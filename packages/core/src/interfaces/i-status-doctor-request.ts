@@ -13,4 +13,6 @@ export interface IStatusDoctorRequest {
   configDirectory: string;
   /** The absolute path of the database. */
   databasePath: string;
+  /** The port that the server listens on. */
+  adminPort: number;
 }

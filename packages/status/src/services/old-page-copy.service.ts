@@ -204,8 +204,13 @@ function isJsonFile(file: IPlannedFile): boolean {
   }
 }
 
-/** Tells whether an asset has the bytes its name was made from. */
-function isNamedByHash({ key, sha256 }: IPlannedFile): boolean {
+/**
+ * Tells whether an image or another asset has the bytes its name was made from.
+ *
+ * @param file - the file as it was read.
+ * @returns whether it is the published one.
+ */
+export function isNamedByHash({ key, sha256 }: IPlannedFile): boolean {
   return key.startsWith(`${assetFolder}${sha256.slice(0, 32)}.`);
 }
 

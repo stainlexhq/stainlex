@@ -79,6 +79,25 @@ order: 1
 | [`stainlex status init`](status-init.md) | Set up a status page in this folder, never over a file. |
 | [`stainlex status schema`](status-schema.md) | Print the JSON schema of status.yml. |
 | [`stainlex status serve`](status-serve.md) | Run the admin and publish the page, until stopped. |
+| [`stainlex status incident`](status-incident.md) | Put an incident on the page, update it and resolve it. |
+| [`stainlex status incident open`](status-incident-open.md) | Put a new incident on the page. |
+| [`stainlex status incident update`](status-incident-update.md) | Add an update to an incident. |
+| [`stainlex status incident resolve`](status-incident-resolve.md) | Resolve an incident. |
+| [`stainlex status incident list`](status-incident-list.md) | List the incidents that are open or recent. |
+| [`stainlex status incident show`](status-incident-show.md) | Show an incident with its updates. |
+| [`stainlex status draft`](status-draft.md) | List the drafts of incidents, and publish or dismiss them. |
+| [`stainlex status draft list`](status-draft-list.md) | List the drafts that wait for a decision. |
+| [`stainlex status draft publish`](status-draft-publish.md) | Publish a draft as an incident. |
+| [`stainlex status draft dismiss`](status-draft-dismiss.md) | Dismiss a draft, which readers never see. |
+| [`stainlex status downtime`](status-downtime.md) | Plan downtime, move it, start it and end it. |
+| [`stainlex status downtime add`](status-downtime-add.md) | Plan downtime. |
+| [`stainlex status downtime change`](status-downtime-change.md) | Move a downtime, or make it longer or shorter. |
+| [`stainlex status downtime start`](status-downtime-start.md) | Start a planned downtime now. |
+| [`stainlex status downtime finish`](status-downtime-finish.md) | Finish a downtime that is running. |
+| [`stainlex status downtime cancel`](status-downtime-cancel.md) | Call a downtime off. |
+| [`stainlex status component`](status-component.md) | List the components of the page, and set the status of one. |
+| [`stainlex status component list`](status-component-list.md) | List the components with what they show. |
+| [`stainlex status component set`](status-component-set.md) | Set the status of a component, without an incident. |
 | [`stainlex status doctor`](status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |

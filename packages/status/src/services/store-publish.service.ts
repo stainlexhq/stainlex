@@ -3,7 +3,7 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import { StatusPageMissingException } from '../exceptions/status-page-missing.exception.js';
 import type { IOldPageCopy } from '../interfaces/i-old-page-copy.js';
-import type { IOldStore } from '../interfaces/i-old-store.js';
+import type { IOldPageStore } from '../interfaces/i-page-move.js';
 import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishPassParts } from '../interfaces/i-publish-pass-parts.js';
@@ -128,7 +128,7 @@ export class StorePublishService {
 
   /** Copies the changes that are on record in the old store. */
   private copyRecorded(
-    oldStore: IOldStore | null,
+    oldStore: IOldPageStore | null,
     target: IPublishTarget,
   ): ReturnType<RecordedChangeCopyService['copy']> {
     return oldStore === null
@@ -156,8 +156,15 @@ export class StorePublishService {
   }
 }
 
-/** @returns the warning that the new store lacks files; nothing when it has all that is known of. */
-function buildMissingWarning(
+/**
+ * Builds the warning that the new store lacks files.
+ *
+ * @param missingKeys - the files.
+ * @param isListRead - whether the list of the published files could be read, without which there may be more.
+ * @param address - from where they were to be copied.
+ * @returns the warning; nothing when the store has all that is known of.
+ */
+export function buildMissingWarning(
   missingKeys: readonly string[],
   isListRead: boolean,
   address: string,

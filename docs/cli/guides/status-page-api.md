@@ -988,6 +988,27 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
 
 **Answers** `200`: The dismissed draft. It is one [Incident](#incident).
 
+## The whole page
+
+What readers would get if the page were published now.
+
+### Preview the page
+
+`GET /v1/pages/{page_id}/preview` · Any key
+
+Gives every file of the page as it would be published now, and publishes nothing. `stainlex status preview` writes them to a folder. A large page takes some seconds, and one is drawn at a time: another call meanwhile gets a 429. With `files=false` nothing is drawn, and only `model` comes back. It answers 422 when `status.yml` has no `publicUrl` that can be used. Statuspage has no such call.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/preview' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `files` (boolean, after the ?): Whether to draw the files. Without them the answer is small and fast.
+
+**Answers** `200`: The page as it would be published now. It is one [PagePreview](#pagepreview).
+
 ## The server itself
 
 Whether everything around the page is in order: its settings, stores, addresses, proxies and clock.
@@ -1208,6 +1229,25 @@ An incident as it would be. Nothing was written.
 - `id` (string or null): Always `null`: it is nowhere yet.
 - `shortlink` (string or null): Always `null`: it is nowhere yet.
 - `html` (string): What readers would see, as HTML.
+
+### PagePreview
+
+The page as it would be published now.
+
+- `page_id` (string): The page.
+- `generator` (string): The version of stainlex that drew it.
+- `model` (object): Everything the page shows, in the form of the public file `site/<hash>.json`, with its own `schemaVersion`.
+- `files` (list of [PreviewFile](#previewfile)): Every file, in the order of their keys; empty with `files=false`.
+- `missing_keys` (list of string): The images and old pages that could not be read from the public store.
+
+### PreviewFile
+
+One file of the page.
+
+- `key` (string): Its place in the public store.
+- `content_type` (string): The media type readers get it with.
+- `encoding` (string): How `content` is written: as itself, or in Base64 for an image. One of `utf-8`, `base64`.
+- `content` (string): What is in it.
 
 ### DoctorReport
 

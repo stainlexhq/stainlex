@@ -40,6 +40,7 @@ export function createDoctorSourcesFactory(
   const variables = new EnvService().resolveStatusStoreVariables();
   const credentials = new StoreCredentialsService({ read: (): typeof variables => variables });
   return ({
+    adminPort,
     config,
     configDiagnostics,
     configDirectory,
@@ -61,6 +62,7 @@ export function createDoctorSourcesFactory(
     const { backupTo, monitorHistory = [], publishTo } = config;
     return {
       ...{ config, configDiagnostics, offParts, httpRequester },
+      serverUrl: `http://127.0.0.1:${String(adminPort)}`,
       stores: {
         page: publishTo === undefined ? null : toStore('page', publishTo),
         backup: backupTo === undefined ? null : toStore('backup', backupTo),

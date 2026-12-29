@@ -13,7 +13,6 @@ export { listImageKeys } from './services/list-image-keys.function.js';
 export type { IPageFileSource } from './interfaces/i-page-file-source.js';
 export type { IStoreChanges } from './interfaces/i-store-changes.js';
 export type { IStorePublishOutcome } from './interfaces/i-store-publish-outcome.js';
-export type { IOldStore } from './interfaces/i-old-store.js';
 export type { IStorePublishRequest } from './interfaces/i-store-publish-request.js';
 export { StatusPageMissingException } from './exceptions/status-page-missing.exception.js';
 export { PublicPageSourceService } from './services/public-page-source.service.js';

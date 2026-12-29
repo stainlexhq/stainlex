@@ -48,7 +48,13 @@ export class DoctorProviderService implements IDoctorPart {
     const { name, nextStep } = doctorWords.providers;
     return this.options.stores.monitorHistory.length === 0 || this.listOwnHosts().length === 0
       ? []
-      : [{ name, failure: { code: null, severity: note, nextStep }, run: () => this.compare() }];
+      : [
+          {
+            name,
+            failure: { code: 'Status/CheckNotMade', severity: note, nextStep },
+            run: () => this.compare(),
+          },
+        ];
   }
 
   private async compare(): Promise<IDoctorFinding[]> {
@@ -58,7 +64,7 @@ export class DoctorProviderService implements IDoctorPart {
       (host) => !thisMachineHosts.has(host) && !ownHosts.some(([, own]) => own === host),
     );
     if (productHosts.length === 0) {
-      return [{ code: null, severity: note, ...doctorWords.noFeed }];
+      return [{ code: 'Status/CheckNotMade', severity: note, ...doctorWords.noFeed }];
     }
     const [own, product] = await Promise.all([
       Promise.all(ownHosts.map(([, host]) => this.lookUp(host))),
@@ -74,7 +80,13 @@ export class DoctorProviderService implements IDoctorPart {
       ),
       ...(unknown.length === 0
         ? []
-        : [{ code: null, severity: note, ...doctorWords.providers.unknown(nameSome(unknown)) }]),
+        : [
+            {
+              code: 'Status/CheckNotMade',
+              severity: note,
+              ...doctorWords.providers.unknown(nameSome(unknown)),
+            },
+          ]),
     ];
   }
 
