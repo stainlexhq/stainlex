@@ -157,7 +157,7 @@ export class SettingsFormService {
     const rows = Array.from({ length: rowCount }, (_, index) => {
       const { label = '', url = '' } = links[index] ?? {};
       const place = index + 1;
-      return safeHtml`<div class="link-row"><input class="input" type="text" name="linkLabel" value="${label}" maxlength="${settingsLimits.linkLabel}" aria-label="${labels.linkLabelOf(place)}"><input class="input" type="text" inputmode="url" name="linkUrl" value="${url}" maxlength="${settingsLimits.linkUrl}" aria-label="${labels.linkUrlOf(place)}"></div>
+      return safeHtml`<div class="link-row"><input class="input" type="text" name="linkLabel" value="${label}" maxlength="${settingsLimits.linkLabel}" aria-label="${labels.linkLabelOf(place)}"><input class="input" type="text" inputmode="url" name="linkUrl" value="${url}" maxlength="${settingsLimits.linkUrl}" aria-label="${labels.linkUrlOf(place)}"${error !== undefined && index === 0 ? ' autofocus' : ''}></div>
 `;
     });
     return safeHtml`<fieldset aria-describedby="links-hint${error === undefined ? '' : ' links-error'}"><legend class="label">${labels.links}</legend>

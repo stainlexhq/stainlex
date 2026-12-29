@@ -15,6 +15,7 @@ const { title, link, end } = peopleWords.signInAgain;
 export function renderSignInAgain(path: string): SafeHtml {
   return renderMessage({
     tone: 'ask',
+    isQuiet: true,
     title,
     text: safeHtml`<a href="${toSignInAddress(path)}">${link}</a> ${end}`,
   });

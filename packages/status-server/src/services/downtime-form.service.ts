@@ -121,8 +121,10 @@ ${renderDowntimeEnd(view, state)}
       return '';
     }
     const ticked = new Set(values.parts.split(' '));
+    const error = check.errors.get('part');
+    const focusedId = error === undefined ? null : offered[0]?.id;
     const renderChoice = ({ id, name }: IComponent): SafeHtml =>
-      safeHtml`<label class="choice" data-filter-item="${name}"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}>${name}</label>
+      safeHtml`<label class="choice" data-filter-item="${name}"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}${id === focusedId ? ' autofocus' : ''}>${name}</label>
 `;
     const isAll = offered.every(({ id }) => ticked.has(id));
     const everything =
@@ -135,7 +137,6 @@ ${renderDowntimeEnd(view, state)}
       folded.length === 0
         ? ''
         : safeHtml`<details class="form-more"${isUnfolded ? ' open' : ''}><summary class="hint">${renderIcon('chevron')}${labels.moreParts(folded.length)}</summary><div class="part-choices">${folded.map(renderChoice)}</div></details>`;
-    const error = check.errors.get('part');
     return safeHtml`<fieldset class="form-section" data-filter-scope${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
 <div><p class="label" aria-hidden="true">${labels.parts}</p>
 ${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;

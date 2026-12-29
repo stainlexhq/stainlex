@@ -40,6 +40,14 @@ function formatNames(names: readonly string[]): string {
   return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names);
 }
 
+/** @returns the component whose list has the focus while something is wrong with the components; `undefined` for none. */
+function findFirstToMend(
+  error: string | undefined,
+  components: readonly IComponent[],
+): IComponent | undefined {
+  return error === undefined ? undefined : components[0];
+}
+
 /** Draws the fields of the forms about an incident (F50, look guide §6). None needs a script. */
 export class IncidentFormService {
   /**
@@ -135,9 +143,10 @@ export class IncidentFormService {
     if (named.length + others.length === 0) {
       return '';
     }
-    const renderPairs = (some: readonly IComponent[]): SafeHtml =>
-      safeHtml`${some.map((one) => this.renderPart(one, state, components.indexOf(one)))}`;
     const error = notes.errors.get('parts');
+    const focused = findFirstToMend(error, [...named, ...others]);
+    const renderPairs = (some: readonly IComponent[]): SafeHtml =>
+      safeHtml`${some.map((one) => this.renderPart(one, state, components.indexOf(one), one === focused))}`;
     // While nothing is chosen a few are in sight, so that the message stays near on a phone too.
     const inSight = named.length > 0 ? named : others.slice(0, componentsInSight);
     const folded = named.length > 0 ? others : others.slice(componentsInSight);
@@ -188,6 +197,7 @@ ${pairs}</details>`;
     { id, name }: IComponent,
     { values, seen }: IIncidentFormState,
     place: number,
+    hasFocus: boolean,
   ): SafeHtml {
     const chosen = values.statuses.get(id) ?? '';
     // A status that only planned downtime gives, where something else gave it to an incident.
@@ -201,7 +211,7 @@ ${pairs}</details>`;
         safeHtml`<option value="${status}"${String(status) === chosen ? safeHtml` selected` : ''} data-state="${stateByStatus[status]}">${pageWords.statuses[status].label}</option>`,
     );
     const field = toPartField(id);
-    return safeHtml`<div class="pair" data-filter-item="${name}"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
+    return safeHtml`<div class="pair" data-filter-item="${name}"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}"${hasFocus ? ' autofocus' : ''}>${notAffected}${options}</select></div>
 `;
   }
 

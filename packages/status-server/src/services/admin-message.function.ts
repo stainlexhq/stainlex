@@ -11,13 +11,15 @@ const tones: Record<IAdminMessage['tone'], readonly [string, AdminIconName]> = {
 };
 
 /**
- * Draws a message above the content of a screen.
+ * Draws a message above the content of a screen. It has the focus, so that a screen reader reads it first and the Tab key
+ * goes on from there; the browser gives it to the first element of the page that asks for it.
  *
  * @param message - what to say.
  * @returns the message.
  */
-export function renderMessage({ tone, title, text }: IAdminMessage): SafeHtml {
+export function renderMessage({ tone, title, text, isQuiet = false }: IAdminMessage): SafeHtml {
   const [className, icon] = tones[tone];
-  return safeHtml`<div class="${className}" role="${tone === 'done' ? 'status' : 'alert'}">${renderIcon(icon)}<div class="message-body"><p><b>${title}</b> ${text}</p></div></div>
+  const focus = isQuiet ? '' : safeHtml` tabindex="-1" autofocus`;
+  return safeHtml`<div class="${className}" role="${tone === 'done' ? 'status' : 'alert'}"${focus}>${renderIcon(icon)}<div class="message-body"><p><b>${title}</b> ${text}</p></div></div>
 `;
 }
