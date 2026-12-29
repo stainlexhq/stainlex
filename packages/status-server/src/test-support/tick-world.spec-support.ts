@@ -9,6 +9,7 @@ import {
 } from '@stainlex/status/test-support/full-database';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 
+import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
@@ -110,9 +111,11 @@ export class TickWorld {
    * Builds a server with its own connection, its own admin and its own loop.
    *
    * @param config - the parts of `status.yml` that are on.
+   * @param feedStores - the stores of the monitor's history.
    */
   async buildServer(
     config: Pick<IStatusConfig, 'heartbeatUrl' | 'teamAlerts'> = {},
+    feedStores: readonly IFeedStore[] = [],
   ): Promise<IWorkingServer> {
     const server = await this.access.openServer();
     const serverModule = this.access.buildServerModule();
@@ -126,6 +129,7 @@ export class TickWorld {
     const loop = serverModule.createTickLoop({
       ...shared,
       target,
+      feedStores,
       publicUrl,
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),

@@ -83,11 +83,11 @@ export interface IS3ObjectClient {
   listKeys(bucket: string, prefix: string): Promise<string[]>;
 
   /**
-   * Lists every object under a prefix with its ETag and modification time (F50, tasks 1730 and 1732).
+   * Lists every object under a prefix with its ETag, modification time and size (F50, tasks 1730 and 1732).
    *
    * @param bucket - the bucket's name.
    * @param prefix - the key prefix; empty for the whole bucket.
-   * @returns every object, across every page; rejects when the store names one without an ETag or a modification time.
+   * @returns every object, across every page; rejects when the store names one without one of them.
    */
   listObjects(bucket: string, prefix: string): Promise<IS3ListedObject[]>;
 

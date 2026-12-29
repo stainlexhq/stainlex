@@ -79,6 +79,21 @@ function requireModificationTime(lastModified: Date | undefined, key: string): D
 }
 
 /**
+ * Narrows a listed object's size, by which a reader decides whether it may be read into memory.
+ *
+ * @param size - the size the store listed.
+ * @param key - the object's key, for the message.
+ * @returns the size in bytes.
+ * @throws Error when the store gave none.
+ */
+function requireSize(size: number | undefined, key: string): number {
+  if (size === undefined) {
+    throw new Error(`The store listed ${key} without a size`);
+  }
+  return size;
+}
+
+/**
  * The S3 object client over `@aws-sdk/client-s3` (F48, M16 design S-3): the Lambda entry's binding of
  * `IS3ObjectClient`. Nothing on the Workers path imports it.
  *
@@ -193,6 +208,7 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
               key: object.Key,
               etag: requireEntityTag(object.ETag, object.Key),
               modifiedAt: requireModificationTime(object.LastModified, object.Key),
+              sizeBytes: requireSize(object.Size, object.Key),
             },
           ],
     );

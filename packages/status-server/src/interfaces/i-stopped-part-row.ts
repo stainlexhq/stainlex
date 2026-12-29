@@ -1,5 +1,7 @@
 /** A row of `stoppedPart` (F50, design appendix §A). */
 export interface IStoppedPartRow {
+  /** The part, or one thing about it. */
+  part: string;
   /** When the part was first found not working. */
   stoppedAt: number;
   /** 1 once the team was told. */

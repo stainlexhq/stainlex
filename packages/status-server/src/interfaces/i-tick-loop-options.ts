@@ -7,6 +7,7 @@ import type {
   LogLine,
 } from '@stainlex/status';
 
+import type { IFeedStore } from './i-feed-store.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 
 /** What the host gives to have the work of the server done (F50, design part 1 §1). */
@@ -16,6 +17,8 @@ export interface ITickLoopOptions
   store: IStatusStore;
   /** The public store: `publishTo` of `status.yml`. */
   target: IPublishTarget;
+  /** The stores of the monitor's history: `monitorHistory` of `status.yml`; none when it is off. */
+  feedStores: readonly IFeedStore[];
   /** Tells the team of a part that stops or is back. */
   alerts: TeamAlertService;
   /** Sends the heartbeat. */

@@ -1,6 +1,12 @@
+import { ComponentSignalService } from '@stainlex/status';
+
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
+import { FeedPartService } from './services/feed-part.service.js';
+import { FeedReaderService } from './services/feed-reader.service.js';
+import { FeedSourceService } from './services/feed-source.service.js';
+import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
@@ -19,7 +25,8 @@ export function createTickLoop(
   health: AdminHealthService,
   { clock, random, statusModule }: IStatusServerModuleParts,
 ): TickLoopService {
-  const { alerts, generator, heartbeatUrl, publicUrl, reportFailure, store, target } = options;
+  const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure, store, target } =
+    options;
   const publishing = new PublishingPartService(
     store,
     (pageId) =>
@@ -27,11 +34,19 @@ export function createTickLoop(
     clock,
     random,
   );
+  const feeds = new FeedPartService({
+    reader: store.reader,
+    feeds: new FeedReaderService(feedStores),
+    sources: new FeedSourceService(store, clock),
+    signals: new ComponentSignalService(store, clock),
+    troubles: new FeedTroubleService(clock),
+    alerts,
+  });
   const heartbeat =
     heartbeatUrl === undefined
       ? null
       : new HeartbeatService(heartbeatUrl, options.httpRequester, alerts, reportFailure);
-  const ticks = new TickService([publishing], {
+  const ticks = new TickService([publishing, feeds], {
     leases: store.leases,
     alerts,
     health,

@@ -1,8 +1,10 @@
 import type { IComponent } from '@stainlex/status';
 
+import { checkWords } from '../constants/check-words.constant.js';
 import { componentWords } from '../constants/component-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IComponentDetails } from '../interfaces/i-component-details.js';
+import type { IComponentForms } from '../interfaces/i-component-forms.js';
 import type { IComponentScreenTools } from '../interfaces/i-component-screen-tools.js';
 import type { IComponentScreenView } from '../interfaces/i-component-screen-view.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
@@ -10,10 +12,8 @@ import type { Route } from '../interfaces/i-route.js';
 import type { IScreenBody } from '../interfaces/i-screen-body.js';
 import { renderMessage } from './admin-message.function.js';
 import { type ComponentContentService, listOwnClaims } from './component-content.service.js';
-import type { ComponentDetailsFormService } from './component-details-form.service.js';
 import { renderStatus, renderStatusSet, toComponentPath } from './component-facts.function.js';
 import { createScreenRoutes } from './component-routes.function.js';
-import type { ComponentStatusFormService } from './component-status-form.service.js';
 import { assertRecentSignIn } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readList, readText } from './sent-form.function.js';
@@ -25,14 +25,12 @@ export class ComponentScreenService {
   /**
    * @param tools - what the screens of the components work with.
    * @param content - draws the screen.
-   * @param statusForms - sets the status.
-   * @param detailsForms - reads the rest.
+   * @param forms - reads what is sent.
    */
   constructor(
     private readonly tools: IComponentScreenTools,
     private readonly content: ComponentContentService,
-    private readonly statusForms: ComponentStatusFormService,
-    private readonly detailsForms: ComponentDetailsFormService,
+    private readonly forms: IComponentForms,
   ) {}
 
   /** @returns the lines for the route table. */
@@ -51,9 +49,9 @@ export class ComponentScreenService {
     const view = await this.tools.views.readView(member);
     const component = this.tools.views.requireListed(view.components, parameters.get('id'));
     const done = new URL(request.url).searchParams.get('done');
-    const content = view.isEditor
+    const content = await (view.isEditor
       ? this.content.renderForms(view, component)
-      : this.content.renderFacts(view, component);
+      : this.content.renderFacts(view, component));
     return this.toResponse(view, component, { content, message: this.renderDone(component, done) });
   }
 
@@ -64,12 +62,14 @@ export class ComponentScreenService {
     const form = await request.formData();
     const view = await this.tools.views.readView(member);
     const component = this.tools.views.requireListed(view.components, parameters.get('id'));
-    if (this.statusForms.isStatusForm(form)) {
-      return this.statusForms.setStatus(form, view, toComponentPath(component));
+    if (this.forms.statusForms.isStatusForm(form)) {
+      return this.forms.statusForms.setStatus(form, view, toComponentPath(component));
     }
     switch (readText(form, 'action')) {
       case 'save':
         return this.save(form, view, component);
+      case 'checks':
+        return this.saveChecks(form, view, component);
       case 'archive':
         return this.archive(form, view, component);
       default:
@@ -85,9 +85,9 @@ export class ComponentScreenService {
   ): Promise<Response> {
     const { changeForms, content, pages } = this.tools;
     const { page, member } = view;
-    const { details, fields, errors } = this.detailsForms.readDetails(form, page.timeZone);
+    const { details, fields, errors } = this.forms.detailsForms.readDetails(form, page.timeZone);
     if (errors.size > 0) {
-      const forms = this.content.renderForms(view, component, details, errors);
+      const forms = await this.content.renderForms(view, component, details, errors);
       return this.toResponse(view, component, { content: forms, status: 422 });
     }
     const request = changeForms.readRequest(form, page, member);
@@ -107,16 +107,39 @@ export class ComponentScreenService {
     details: IComponentDetails,
   ): Promise<Response> {
     const { views, setbacks } = this.tools;
-    const refusal = this.detailsForms.readRefusal(error);
+    const refusal = this.forms.detailsForms.readRefusal(error);
     const setback = refusal.size > 0 ? null : await setbacks.describe(error, name, member);
     // Read again: the change that came first may be newer than what this request began with.
     const view = await views.readView(member);
     const component = views.requireListed(view.components, id);
     const content =
       setback === null
-        ? this.content.renderForms(view, component, details, refusal)
+        ? await this.content.renderForms(view, component, details, refusal)
         : this.content.renderBothVersions(view, component, details, setback);
     return this.toResponse(view, component, { content, status: setback === null ? 422 : 409 });
+  }
+
+  /** Saves which checks watch the component; or shows them as they were ticked, ready to be sent again. */
+  private async saveChecks(
+    form: FormData,
+    view: IComponentScreenView,
+    component: IComponent,
+  ): Promise<Response> {
+    const { changeForms, content, pages, setbacks, views } = this.tools;
+    const { member } = view;
+    const checks = this.forms.checkForms.readChecks(form);
+    const request = changeForms.readRequest(form, view.page, member);
+    try {
+      await content.componentChecks.setChecks(request, component.id, checks);
+    } catch (error) {
+      const { title } = await setbacks.describe(error, component.name, member);
+      const viewNow = await views.readView(member);
+      const componentNow = views.requireListed(viewNow.components, component.id);
+      const message = renderMessage({ tone: 'ask', title, text: checkWords.notSaved });
+      const panel = await this.forms.checkForms.renderPanel(viewNow, componentNow, checks);
+      return this.toResponse(viewNow, componentNow, { content: panel, message, status: 409 });
+    }
+    return pages.toRedirect(toComponentPath(component), { done: 'checks' });
   }
 
   /**
@@ -170,6 +193,9 @@ export class ComponentScreenService {
   private renderDone(component: IComponent, done: string | null): SafeHtml | string {
     if (done === 'saved') {
       return renderMessage({ tone: 'done', title: doneWords.saved, text: componentWords.soon });
+    }
+    if (done === 'checks') {
+      return renderMessage({ tone: 'done', title: checkWords.saved, text: checkWords.savedText });
     }
     return done === 'status' ? renderStatusSet(component) : '';
   }

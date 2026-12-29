@@ -10,6 +10,7 @@ import {
 } from '@stainlex/status';
 
 import { MemberRole } from '../enums/member-role.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
 import { readSentForm } from './sent-page.spec-support.js';
 
@@ -33,8 +34,12 @@ export class ComponentScreens {
     private readonly cookies: ReadonlyMap<string, string>,
   ) {}
 
-  /** Opens an admin whose page has the mockups' components; close it after the test. */
-  static async open(): Promise<ComponentScreens> {
+  /**
+   * Opens an admin whose page has the mockups' components; close it after the test.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<ComponentScreens> {
     const access = await AdminAccess.open();
     const { store } = access.server;
     await store.contentWrites.write({
@@ -61,7 +66,7 @@ export class ComponentScreens {
       cookies.set(role, await access.signIn(role));
     }
     const content = createStatusModule(access.parts).createContentServices(store);
-    const screens = new ComponentScreens(access, content, await access.openAdmin(), cookies);
+    const screens = new ComponentScreens(access, content, await access.openAdmin(options), cookies);
     await screens.addParts();
     return screens;
   }
