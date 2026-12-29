@@ -136,7 +136,7 @@ is complete, and unsubscribe links from last year still work after a move.
 **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
 A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
-code and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
+JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team
 

@@ -57,6 +57,8 @@ from Statuspage.
   old page keep working.
 - **An API and a CLI for agents,** in the shapes of Statuspage's Manage API, for components, incidents and maintenances.
   Keys can be read-only. Every command is non-interactive and prints JSON.
+- **Professional by default, yours when you want.** The page wears the approved stainlex look. Name, logo and accent are
+  settings; your own CSS, and your own HTML header and footer, change everything else.
 - **A log of every change,** with who and when.
 - **Looks after itself.** Backups, schema upgrades, retries and retention need no person. One command says what is
   wrong.
@@ -78,7 +80,7 @@ table](../07-implementation/phase-4/f50-status-page-coverage-v1.md):
 |---|---|
 | **R2, Cloudflare, channels and comforts** | The same product on Cloudflare; SMS, webhook, Slack and Teams subscribers; single-incident subscriptions; bounce handling; a second provider; the embed and badge; a calendar file; uptime corrections; template folders and ready-made texts; the rest of the API; more reminder times; repeating downtime; MCP tools |
 | **R3, integrations and metrics** | Alerts from PagerDuty, Opsgenie and others; email automation; third-party components; metric charts, from the monitor too; Jira, Zendesk, Intercom; posts to X |
-| **R4, teams and look** | Several pages, finer roles, passkeys, custom CSS, HTML and JavaScript, languages, page analytics |
+| **R4, teams and look** | Several pages, finer roles, passkeys, custom JavaScript, languages, page analytics |
 | **R5, private and audience pages** | Viewer sign-in, SAML, IP allowlist, viewer groups, each viewer's own page |
 
 ## The rules that shape it

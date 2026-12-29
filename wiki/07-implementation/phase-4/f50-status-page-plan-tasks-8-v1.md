@@ -82,11 +82,11 @@ means the row is already done in part.
 | 1882 | Roles per page: incidents, downtime, configuration | 1880 | [2 §9.3][d2] | SP-128, SP-129, SP-130, SP-131 | M |
 | 1883 | Passkeys, and codes for the email link | 1873 | [2 §9.4][d2] | SP-134 | M |
 | 1884 | Each person's own notifications | 1880 | [coverage][cv] | SP-136 | S |
-| 1885 | Custom CSS and fonts kept in the store | 1873 | [3 §15][d3] | SP-153, SP-156 | S |
-| 1886 | Custom HTML and JavaScript, on the public host only; a sandboxed preview; Google Analytics through it | 1885 | [3 §15][d3] | SP-154, SP-155, SP-163 | M |
+| 1885 | Font files kept in the store, for the custom CSS of 1781 | 1873 | [3 §15][d3] | SP-156 | S |
+| 1886 | Custom JavaScript, on the public host only; a sandboxed preview; Google Analytics through it | 1885 | [3 §15][d3] | SP-155, SP-163 | M |
 | 1887 | Languages: the fixed words, and a second text per incident | 1873 | [3 §11][d3] | SP-158 | M |
 | 1888 | Page analytics: subscriber counts; an optional counter without cookies | 1873 | [coverage][cv] | SP-164 | M |
-| 1889 | R4 gate: a person's security review of custom code, proof | 1881–1888 | [3 §15][d3] | — | S |
+| 1889 | R4 gate: a person's security review of custom JavaScript, proof | 1881–1888 | [3 §15][d3] | — | S |
 
 ### M31 — R5, private and audience pages
 
