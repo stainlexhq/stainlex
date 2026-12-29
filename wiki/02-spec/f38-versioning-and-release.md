@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 · Stainless parity: full · Advanced release management free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature turns the commit history of each SDK repo into **versions and releases**. Commits
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature turns the commit history of each SDK repo into **versions and releases**. Commits
 follow Conventional Commits; a release pull request stays open from the integrated branch to the release
 branch with the next version and changelog; merging it tags a release, which triggers publishing
 ([F39](f39-publishing.md)). SDK owners review and merge; nothing is released without that merge.

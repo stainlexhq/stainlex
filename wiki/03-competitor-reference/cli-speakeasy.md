@@ -13,8 +13,7 @@ retrieved: 2026-12-24
 
 # CLI generation, Speakeasy
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records how Speakeasy generates a **CLI for an API owner's
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records how Speakeasy generates a **CLI for an API owner's
 users** from an OpenAPI document. It is the closest like-for-like competitor to Stainless's CLI target.
 Research per principles [P11 and P12](../01-principles/principles.md). Compared in
 [the matrix](cli-comparison.md).

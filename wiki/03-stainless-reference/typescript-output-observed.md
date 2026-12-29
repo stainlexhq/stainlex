@@ -15,8 +15,7 @@ retrieved: 2026-11-02
 
 # TypeScript output observed in public Stainless SDKs
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless that reads an unchanged
-`stainless.yml`. The Stainless docs describe what a key means, but they rarely show the TypeScript it
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. The Stainless docs describe what a key means, but they rarely show the TypeScript it
 produces. This page records the TypeScript shapes seen in public Stainless-generated SDKs, so the
 TypeScript target ([F21](../02-spec/f21-typescript.md)) can match them. Everything here is paraphrased:
 it describes the generated code and does not copy it.

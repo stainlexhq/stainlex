@@ -34,7 +34,7 @@ Stainlex is a local-first, open-source rebuild of the whole product:
 - custom-code preservation, releases and publishing, and preview builds;
 - a CLI and a self-hosted Studio.
 
-It accepts `stainless.yml` unchanged, and it adopts existing SDK repositories with their custom code
+It imports `stainless.yml` once, with `stainlex init`, and it adopts existing SDK repositories with their custom code
 intact.
 
 ---

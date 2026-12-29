@@ -12,8 +12,7 @@ stainless_keys: [client_settings.default_timeout, client_settings.default_retrie
 
 **Area: runtime · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. Every generated SDK retries transient failures with exponential backoff, bounds each attempt
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Every generated SDK retries transient failures with exponential backoff, bounds each attempt
 with a timeout, and can send an idempotency key that stays the same across retries. A user switching
 languages must get exactly the same retry behaviour, so the numbers below are a contract, not a
 suggestion (P7).

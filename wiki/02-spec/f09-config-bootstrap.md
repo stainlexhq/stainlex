@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: core · Phase 2 · Stainless parity: functional (deterministic in place of LLM-drafted)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. Someone starting from a bare OpenAPI spec needs a first config. This feature writes one:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Someone starting from a bare OpenAPI spec needs a first config. This feature writes one:
 `stainlex init` reads the spec and proposes the resources, methods, models, pagination, auth and
 environments. The user then refines the result with diagnostics. Stainless customers who are migrating
 already have a config and use [F46](f46-stainless-migration.md) instead.

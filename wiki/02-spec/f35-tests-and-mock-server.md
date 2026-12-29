@@ -12,8 +12,7 @@ stainless_keys: [settings.mock_server, settings.disable_mock_tests, organization
 
 **Area: artefact · Phase 1 · Stainless parity: full · Mock-server tests free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates each SDK's **test suite** and the **mock server** it runs against: unit
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates each SDK's **test suite** and the **mock server** it runs against: unit
 tests for the client core and a test for every endpoint, served by an HTTP mock built from the OpenAPI
 spec. The tests run in the generated repo's CI and as part of every stainlex build, so a broken SDK never
 reaches the `generated` branch unnoticed.

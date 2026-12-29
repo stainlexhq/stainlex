@@ -18,8 +18,7 @@ retrieved: 2026-12-24
 
 # Docs sites and code samples, Mintlify
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records **Mintlify**, a hosted docs platform that is a
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records **Mintlify**, a hosted docs platform that is a
 common target for Stainless's `code_samples: mintlify`. It is competitor research for phase 3
 ([P11, P12](../01-principles/principles.md)). Stainlex's docs output is [F45](../02-spec/f45-docs-site.md)
 and its code samples are [F36](../02-spec/f36-code-samples.md). Matrix: [docs-comparison](docs-comparison.md).

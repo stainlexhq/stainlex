@@ -22,8 +22,7 @@ open_in_later_phase:
 
 **Area: core · Phase 1 · Stainless parity: full (v1 naming parity is the main risk)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. The **normalizer** is the stage that names every schema, deduplicates shared shapes, resolves
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. The **normalizer** is the stage that names every schema, deduplicates shared shapes, resolves
 unions and discriminators, and applies casing rules. It runs after [transforms (F5)](f05-openapi-transforms.md).
 Type names are the largest part of an SDK's **public surface**, so this feature is where
 [P2](../01-principles/principles.md) is won or lost. A Stainless customer's regenerated SDK must keep

@@ -14,8 +14,7 @@ retrieved: 2026-10-28
 
 # PHP target
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records what the Stainless `php` target did, so stainlex's
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records what the Stainless `php` target did, so stainlex's
 [F27](../../02-spec/f27-php.md) can match it.
 
 **Sources** (all retrieved 2026-10-28):

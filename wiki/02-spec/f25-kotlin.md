@@ -12,8 +12,7 @@ stainless_keys: [targets.kotlin, targets.kotlin.reverse_domain, targets.kotlin.p
 
 **Area: target · Phase 4 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the Kotlin target writer: it produces the same multi-module Gradle shape as the
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the Kotlin target writer: it produces the same multi-module Gradle shape as the
 [Java target](f24-java.md), with a Kotlin-native surface — nullable types instead of `Optional`,
 `suspend` functions for the async client, `Sequence` and `Flow` for paging
 ([P4](../01-principles/principles.md)).

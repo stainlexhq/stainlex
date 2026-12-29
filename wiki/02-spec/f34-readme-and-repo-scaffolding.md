@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: artefact · Phase 1 · Stainless parity: full · Removing attribution free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature writes everything in an SDK repository that is not SDK code: the README with
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature writes everything in an SDK repository that is not SDK code: the README with
 runnable examples, `api.md`, the contributor and security documents, the licence, the developer scripts,
 the CI workflows, and `.stats.yml`. Every file is generated deterministically and lands on the
 `generated` branch ([F37](f37-custom-code-preservation.md)).

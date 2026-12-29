@@ -12,8 +12,7 @@ retrieved: 2026-10-28
 
 # Terraform provider target — `targets.terraform`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively; this page records exactly what the Stainless **Terraform** target
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on; this page records exactly what the Stainless **Terraform** target
 generated and how it was configured, so that [F29](../../02-spec/f29-terraform.md) can reproduce it.
 
 **Sources** (all retrieved 2026-10-28):

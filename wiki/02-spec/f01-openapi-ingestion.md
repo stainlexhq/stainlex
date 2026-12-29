@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: core · Phase 1 · Stainless parity: full, plus built-in Swagger 2 upgrade and spec combining**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the first stage of every run. It loads the OpenAPI document, upgrades Swagger 2,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the first stage of every run. It loads the OpenAPI document, upgrades Swagger 2,
 combines several spec files into one, and resolves every `$ref`. The result is a single in-memory document
 in which every node remembers where it came from. Every later stage reads that document:
 [transforms (F5)](f05-openapi-transforms.md), [normalisation (F7)](f07-models-and-naming.md) and the SDK model

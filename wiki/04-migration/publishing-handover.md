@@ -15,8 +15,7 @@ sources:
 
 # Publishing handover — replacing every hosted Stainless piece
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. Stainless was a hosted service, so much of the publishing machinery
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Stainless was a hosted service, so much of the publishing machinery
 around a customer's SDKs ran on Stainless infrastructure or under Stainless identities. This page lists
 every one of those pieces and the local replacement that stainlex uses for each. Every replacement runs
 on the customer's machine or in the customer's own CI, with no hosted stainlex service and no telemetry

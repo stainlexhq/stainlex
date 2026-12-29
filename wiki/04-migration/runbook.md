@@ -7,8 +7,7 @@ sources:
 
 # Migration runbook — one customer, export to first release
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. This runbook is the checklist for moving **one** Stainless customer
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This runbook is the checklist for moving **one** Stainless customer
 onto stainlex, from export to the first stainlex release. Work through it in order. Each step has a
 **Verify** check, and a step is done only when its check passes. The reasons behind each step are on the
 pages it links to: [overview](overview.md), [compatibility mode](compatibility-mode.md),

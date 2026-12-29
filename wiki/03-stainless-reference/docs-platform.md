@@ -18,8 +18,7 @@ retrieved: 2026-10-28
 
 # Docs platform
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page covers the documentation products Stainless offered:
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page covers the documentation products Stainless offered:
 
 - the Astro-based **Stainless Docs Platform**, with its SDKJSON-driven API reference;
 - **code samples** written back into the OpenAPI spec for third-party docs tools.

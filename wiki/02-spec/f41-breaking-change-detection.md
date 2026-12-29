@@ -19,8 +19,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 · Stainless parity: full · Free in stainlex (P10); Stainless reserved it for Enterprise**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature tells an SDK owner, before release, **whether a regeneration would break code
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature tells an SDK owner, before release, **whether a regeneration would break code
 their users have already written**. It keeps Stainless's definition of "breaking" — the previous SDK's
 public-API tests no longer compile against the new SDK — and adds a precise surface diff that names each
 change ([P2](../01-principles/principles.md)).
