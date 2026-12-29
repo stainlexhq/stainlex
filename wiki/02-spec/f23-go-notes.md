@@ -350,3 +350,21 @@ and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python
 - **Debug log (CB-2).** The OAuth2 token request runs through the request's middlewares, so `option.WithDebugLog` shows
   it, and a caller's own middleware sees it too (F18 contract 7). The log hides more: see [F18](f18-escape-hatches.md).
 - **`cursor_id` pages back (R-G).** See [F13 notes](f13-pagination-notes.md).
+
+## Shapes below a named body object, on v2 (2026-12-30)
+
+The status page's API (F50) sends one named object as its body. On v2 the shapes below it are written now, each an
+UNCONFIRMED composition of pinned rules; the spec is `go-nested-body-shapes.process.spec.ts`. v1 still refuses them.
+- **`format: date`** is a `time.Time` tagged `format:"date"` in a response, a JSON body and the query string: v1's rule
+  (L `authrulev2.go:9786@008aeaf`, O `scheduleforroute.go:215@f279718`) in v2's form.
+- **A map of maps** is `map[string]map[string]any` and **a list of maps** `[]map[string]any`, in a response and a JSON body.
+- **A map of an inline enum's values** in a JSON body is `map[string]string`, its values in the field's comment, as a list of
+  them is `[]string` (A `message.go:1039-1040@80df704`).
+- **A nullable inline enum** in a JSON body is written as one that is not nullable. Its Go type holds no null, so `null` is
+  sent with the struct's `SetExtraFields`.
+
+In the query string a map of maps, a map of enum values and a list of maps stay refused.
+
+**What v1 still refuses of that API** (44 findings before this work, on the surface without `enable_v2`): a path parameter that
+is not positional (20), which CG shows as `AccountID param.Field[string]` with a `path` tag (CG `r2/bucketobject.go:377-395@08b721e2`),
+an inline object in a JSON body (15), a nullable body field (3), the shapes above in responses (5), and one clash of names (1, since closed by `init`). `init` starts a new Go SDK on v2 ([F9](f09-config-bootstrap.md)).

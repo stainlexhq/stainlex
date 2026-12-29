@@ -21,7 +21,8 @@ import type { IGoFormat } from '../interfaces/i-go-format.js';
  *     pin shows a params field); v1 L:account.go:131, authrulev2backtest.go:206@008aeaf and
  *     O:arrivalanddeparture.go:779@f279718.
  *   - `date` is a `time.Time` on v1: L:authrulev2.go:9786@008aeaf (a response field),
- *     O:scheduleforroute.go:215@f279718 (a query field). The v2 pins write none from a spec.
+ *     O:scheduleforroute.go:215@f279718 (a query field); on v2 the same, UNCONFIRMED: the v2 pins
+ *     write none from a spec, and their runtime reads and sends the tag (`dateLayout`).
  *   - `uuid` stays a `string` on v1: L:card.go:1203, account.go:129@008aeaf.
  *   - `byte` stays a `string` on v2: A:message.go:135@80df704 (a response field), A:message.go:109
  *     (a required params field).
@@ -38,7 +39,7 @@ export const goFormats: ReadonlyMap<string, IGoFormat> = new Map([
     'string/date-time',
     { goType: 'time.Time', isTagged: true, surfaces: [GoSurface.v1, GoSurface.v2] },
   ],
-  ['string/date', { goType: 'time.Time', isTagged: true, surfaces: [GoSurface.v1] }],
+  ['string/date', { goType: 'time.Time', isTagged: true, surfaces: [GoSurface.v1, GoSurface.v2] }],
   ['string/uuid', { goType: 'string', isTagged: true, surfaces: [GoSurface.v1] }],
   ['string/byte', { goType: 'string', isTagged: true, surfaces: [GoSurface.v2] }],
   ['file/binary', { goType: 'io.Reader', isTagged: true, surfaces: [] }],

@@ -441,12 +441,13 @@ export class GoTypeService {
    * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf), and so are unknown
    * values (`map[string]any`, OG:shared/shared.go:899@a157b3db; `map[string]interface{}`,
    * K:integrationcensus.go:46@4b86a0d; M18 task 1421, `toGoUnknownType`). Nullable values
-   * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
-   * the map, and (v1-type) a list of maps have no pin, so they are refused.
+   * (`nullable_map_items`), tagged formats and declared models as values, properties beside the map, and
+   * on v1 a map or a list of maps have no pin, so they are refused.
    *
    * UNCONFIRMED, each written as a composition of pinned rules (controller rule, task 636 fix round 1):
    * - values of `bool`, `float64` (a plain or `double` number), and on v1 `int32` and `float`: the
    *   surface's pinned scalar rule (`goFormats`, the four primitives) inside the pinned map rule;
+   * - a map of maps on v2, `map[string]map[string]any`: the pinned map rule inside itself;
    * - a required or nullable map on v2 (`api:"required"`, `api:"nullable"`): v2's pinned field-tag
    *   rule (H:build.go:115, 123@8dd4897) on L's required and nullable v1 maps (L:transaction.go:449,
    *   authrulev2.go:6281@008aeaf); every H map field is optional;
@@ -462,8 +463,24 @@ export class GoTypeService {
     if (values === null || values.isNullable || this.toFormatTag(values) !== '') {
       return null;
     }
-    const valueType = this.toFormattedType(values, surface);
+    const nestedMapType = surface === GoSurface.v2 ? this.toMapType(values, surface) : null;
+    const valueType = nestedMapType ?? this.toFormattedType(values, surface);
     return valueType === null ? null : `map[string]${valueType}`;
+  }
+
+  /**
+   * Writes a v2 list's item that is no model, enum, list or inline object: a primitive with no format, an
+   * unknown value (`any`) or a map (`map[string]any`), UNCONFIRMED: no pin shows a list of maps.
+   *
+   * @param items - the list's item type, not nullable.
+   * @returns the Go type, or `null` for anything else.
+   */
+  toListItemType(items: TypeReference): string | null {
+    return (
+      toGoUnknownType(items, GoSurface.v2) ??
+      this.toPrimitiveType(items) ??
+      this.toMapType(items, GoSurface.v2)
+    );
   }
 
   /**

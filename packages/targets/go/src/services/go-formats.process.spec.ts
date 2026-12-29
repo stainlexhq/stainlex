@@ -403,10 +403,9 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method disks.create: body parameter note',
-      'method disks.list: query parameter day',
       'method disks.list: query parameter lon',
-      // A date-time query field (`since`) is written since M18 task 1422 (UNCONFIRMED on v2).
-      'model Disk: property day',
+      // A date-time query field (`since`) is written since M18 task 1422, and a date one and a date
+      // property (`day`) by the same rules (UNCONFIRMED on v2).
     ]);
   });
 
@@ -485,7 +484,7 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     },
   );
 
-  it('GH1: refuses the maps no pin shows: nullable, formatted or object values, properties beside them, a list of maps, a v1 query map', async () => {
+  it('GH1: refuses the maps no pin shows: nullable, formatted or object values, properties beside them, a v1 list of maps, a v1 query map', async () => {
     const refusedSpec = mapsSpec.replace(
       '        labels: { type: object, nullable: true, additionalProperties: { type: string } }\n',
       [
@@ -504,8 +503,8 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
         .shapes.map(({ description }) => description);
 
     // Since M18 task 1423 a response map of inline objects (`policies`) is written, not refused (both surfaces).
+    // A list of maps (`listed`) is written on v2 (UNCONFIRMED).
     expect(await describeShapes(true)).toEqual([
-      'model Pool: property listed',
       'model Pool: property maybe',
       'model Pool: property mixed',
       'model Pool: property stamps',

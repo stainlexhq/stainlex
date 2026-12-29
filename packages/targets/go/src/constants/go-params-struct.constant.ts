@@ -253,16 +253,21 @@ export function toFileFieldType(field: IGoParamsField, encoding: GoParamsEncodin
 }
 
 /**
- * The type whose values a params field's doc lists: a list's inline enum items, whose `[]string`
- * names no enum (`AllowedCallers`, A:message.go:1039-1040@80df704), else the field's own type
+ * The type whose values a params field's doc lists: a list's inline enum items or a map's inline enum
+ * values, whose `[]string` or `map[string]string` names no enum (`AllowedCallers`,
+ * A:message.go:1039-1040@80df704; the map by the same rule, UNCONFIRMED), else the field's own type
  * (`ParamStructService`; moved here in task 639, unchanged).
  *
  * @param type - the field's type.
  * @returns the type whose enum values the doc lists.
  */
 export function toDocumentedEnumType(type: TypeReference): TypeReference {
-  return type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.enum
-    ? type.items
+  if (type.kind === TypeReferenceKind.array && type.items.kind === TypeReferenceKind.enum) {
+    return type.items;
+  }
+  return type.kind === TypeReferenceKind.object &&
+    type.additionalProperties?.kind === TypeReferenceKind.enum
+    ? type.additionalProperties
     : type;
 }
 

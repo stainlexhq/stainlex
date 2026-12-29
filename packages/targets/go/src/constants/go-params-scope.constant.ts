@@ -171,8 +171,8 @@ export const isFieldOfScope = (
 
 /**
  * Whether v2 writes a list field in a params struct's encoding: in a JSON body, or in the query
- * string when its items are no declared model and no unknown value (no pin shows `any` in a
- * query), as v1's `[]string` query field
+ * string when its items are no declared model, no map and no unknown value (no pin shows `any` or a
+ * list of maps in a query), as v1's `[]string` query field
  * (L:externalbankaccount.go:1623@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a query list
  * (M18 task 1338, design 2 §8.10).
  *
@@ -184,12 +184,13 @@ export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEn
   encoding === GoParamsEncoding.json ||
   (encoding === GoParamsEncoding.query &&
     items.kind !== TypeReferenceKind.model &&
+    items.kind !== TypeReferenceKind.object &&
     !isGoUnknownType(items));
 
 /**
  * Whether v2 writes a map field in a params struct's encoding: in a JSON body, or in the query
- * string when its values are no unknown value (no pin shows `any` in a query; H's query map is
- * `map[string]string`, H:build.go:299@8dd4897).
+ * string when its values are no unknown value, map or enum (no pin shows one in a query; H's query map
+ * is `map[string]string`, H:build.go:299@8dd4897).
  *
  * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
  * @param encoding - the params struct's encoding.
@@ -200,13 +201,18 @@ export const isWrittenMapEncoding = (
   encoding: GoParamsEncoding,
 ): boolean =>
   encoding === GoParamsEncoding.json ||
-  (encoding === GoParamsEncoding.query && !isGoUnknownType(values));
+  (encoding === GoParamsEncoding.query &&
+    values?.kind !== TypeReferenceKind.object &&
+    values?.kind !== TypeReferenceKind.enum &&
+    !isGoUnknownType(values));
 
 /**
- * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map in a
- * JSON body, which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
- * (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs a nullable spec list or map
- * with its params field (M18 task 1422, ruling R37). Null is sent in a JSON body only: `URLQuery`
+ * Whether v2 refuses a params field for being nullable: anything nullable but a list, a map or an
+ * inline enum in a JSON body. A list or a map is the plain slice or map set to null with
+ * `param.NullSlice` / `param.NullMap` (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs
+ * a nullable spec list or map with its params field (M18 task 1422, ruling R37). An enum is written as
+ * one that is not nullable, UNCONFIRMED for the same reason: its Go type is a string type, which holds
+ * no null, so null is sent through the struct's `SetExtraFields`. Null is sent in a JSON body only: `URLQuery`
  * writes no null, so a nullable list or map in the query string stays refused (the `parameter`
  * row; ruling R49). A nullable primitive is `param.Opt[T]`, typed before this check
  * (`ParamTypeService.toParamsFieldType`).
@@ -221,10 +227,12 @@ export const isUnwrittenV2Nullable = (
   mapValues: TypeReference | null,
   encoding: GoParamsEncoding,
 ): boolean => {
-  const isJsonContainer =
+  const isWrittenInJson =
     encoding === GoParamsEncoding.json &&
-    (type.kind === TypeReferenceKind.array || mapValues !== null);
-  return type.isNullable && !isJsonContainer;
+    (type.kind === TypeReferenceKind.array ||
+      type.kind === TypeReferenceKind.enum ||
+      mapValues !== null);
+  return type.isNullable && !isWrittenInJson;
 };
 
 /**

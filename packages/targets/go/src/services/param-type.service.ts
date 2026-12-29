@@ -84,7 +84,7 @@ import type { ResponseTypeService } from './response-type.service.js';
  * - **An inline object** in a JSON body, plainly, as a list's items or as a map's values, is its
  *   own params struct, and an enum inside one a validated `string` (`ParamInlineObjectService`,
  *   H:instance.go:1444, 1453, 1632@8dd4897; task 639).
- * - Everything else is refused: a nullable model, enum or inline object (only a doc comment
+ * - Everything else is refused: a nullable model or inline object (only a doc comment
  *   names `param.NullStruct`), a list of nullable items, unions (`Of*` request unions), an inline
  *   object outside a method's JSON body, a required enum inside one, maps beyond
  *   `GoTypeService.toMapType`'s, and formats beyond `GoTypeService.toParamsPrimitiveType`'s; a list
