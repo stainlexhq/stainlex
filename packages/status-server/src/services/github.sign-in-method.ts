@@ -42,6 +42,9 @@ const scopes = 'read:org user:email';
 /** The scope of the membership, or one that includes it, in the list that GitHub gives with a token. */
 const membershipScopePattern = /(?:^|[\s,])(?:read|write|admin):org(?:$|[\s,])/;
 
+/** The scope of the email addresses, or `user`, which includes it. GitHub then names only `user`. */
+const emailScopePattern = /(?:^|[\s,])user(?::email)?(?:$|[\s,])/;
+
 /** The name of an organisation in its address, such as `acme`. */
 const organisationPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 
@@ -209,9 +212,13 @@ export class GithubSignInMethod implements IProviderSignInMethod {
     } catch (error) {
       throw toSignInRefusal(error);
     }
-    // A person can take a scope away. GitHub would then answer as if it blocked the app.
-    if (!membershipScopePattern.test(tokens.scope ?? '')) {
-      throw new SignInRefusedException(SignInRefusal.notAllowed, 'missing_read_org');
+    // A person can take a scope away. GitHub would then answer as if it blocked the app, or were down.
+    const { scope = '' } = tokens;
+    if (!membershipScopePattern.test(scope)) {
+      throw new SignInRefusedException(SignInRefusal.membershipHidden, 'missing_read_org');
+    }
+    if (!emailScopePattern.test(scope)) {
+      throw new SignInRefusedException(SignInRefusal.emailHidden, 'missing_user_email');
     }
     return tokens.access_token;
   }
@@ -256,7 +263,7 @@ export class GithubSignInMethod implements IProviderSignInMethod {
   private async assertActiveMember(accessToken: string, path: string): Promise<void> {
     const answer = await this.callApi(accessToken, path);
     if (answer.status === 404) {
-      throw new SignInRefusedException(SignInRefusal.notAllowed);
+      throw new SignInRefusedException(SignInRefusal.membershipNotShown);
     }
     if (answer.status === 403 && !(await isRateLimited(answer))) {
       throw new SignInMethodInvalidException(

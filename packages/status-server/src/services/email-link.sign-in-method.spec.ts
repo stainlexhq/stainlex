@@ -212,10 +212,11 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
   });
 
   it('limits links per address', async () => {
-    // From one place: five tries, for an address that nobody has too.
-    for (const email of ['editor@example.com', 'nobody@example.com']) {
+    // From one place: five an hour, in whatever capitals, and for an address that nobody has too.
+    for (const name of ['editor', 'nobody']) {
       const statuses = [];
       for (let count = 0; count < 6; count += 1) {
+        const email = `${count % 2 === 0 ? name : name.toUpperCase()}@example.com`;
         statuses.push((await send('/sign-in/emailLink', '', { email })).status);
       }
       expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
@@ -223,16 +224,49 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
     await finishWork();
     expect(mails).toHaveLength(5);
 
-    // From anywhere: five mails an hour for one mailbox. The page does not tell, only the host's log does.
+    // Somebody else's tries do not shut the person out.
     clientAddress = '198.51.100.7';
-    const cookie = await askForLink('EDITOR@example.com');
-    expect(cookie).not.toBe('');
-    expect(mails).toHaveLength(5);
-    expect(reports).toEqual(['A sign-in mail was not sent: one mailbox gets 5 an hour']);
-
-    access.clock.advance(60 * minuteMs);
     await askForLink();
     expect(mails).toHaveLength(6);
+    access.clock.advance(60 * minuteMs);
+    clientAddress = '192.0.2.1';
+    await askForLink();
+    expect(mails).toHaveLength(7);
+    expect(reports).toEqual([]);
+  });
+
+  it('stops a flood of one mailbox from many places, and tells the host once', async () => {
+    for (let place = 1; place <= 23; place += 1) {
+      clientAddress = `198.51.100.${String(place)}`;
+      // The page does not tell: it would say that the address is known.
+      await askForLink();
+    }
+    const report = 'A sign-in mail was not sent: one mailbox gets 20 an hour';
+    expect(mails).toHaveLength(20);
+    expect(reports).toEqual([report]);
+
+    await askForLink('owner@example.com');
+    expect(mails).toHaveLength(21);
+    access.clock.advance(60 * minuteMs);
+    await askForLink();
+    expect([mails.length, reports]).toEqual([22, [report]]);
+  });
+
+  it('gives the browser a cookie that no script and no other host can read', async () => {
+    const answer = await send('/sign-in/emailLink', '', { email: 'editor@example.com' });
+
+    expect(answer.headers.get('Set-Cookie')).toMatch(
+      /^__Host-email-link=[\w-]{43}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=900$/,
+    );
+  });
+
+  it('ends the session that the browser had before', async () => {
+    const before = await access.signIn('reader');
+    const cookie = await askForLink();
+
+    expect((await send(readLinkPath(), `${cookie}; ${before}`, {})).status).toBe(303);
+    expect((await access.server.send({ path: '/me', cookie: before })).status).toBe(401);
+    expect(await readRows('session')).toHaveLength(1);
   });
 
   it('works once and for 15 minutes', async () => {

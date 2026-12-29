@@ -86,7 +86,7 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
    */
   renderTextArea(field: ITextField): SafeHtml {
     // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="3" ${this.renderTextRules(field)}>
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
 ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   }
 

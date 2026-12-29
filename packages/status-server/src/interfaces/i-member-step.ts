@@ -10,4 +10,6 @@ export interface IMemberStep {
   isNew?: boolean;
   /** The role it gives them, when it gives one. */
   role?: MemberRole;
+  /** The API keys it ends, by `apiToken.id`. */
+  endedKeyIds?: readonly string[];
 }

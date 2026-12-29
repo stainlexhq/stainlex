@@ -9,6 +9,7 @@ import type { IIssuerRow } from '../interfaces/i-issuer-row.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
 import type { IListedMember } from '../interfaces/i-listed-member.js';
 import type { IMemberGrant } from '../interfaces/i-member-grant.js';
+import type { IMemberNameRow } from '../interfaces/i-member-name-row.js';
 import type { ISignInLinkRequest } from '../interfaces/i-sign-in-link-request.js';
 import { toEmailAddress } from './email-address.function.js';
 
@@ -54,6 +55,20 @@ export class MemberService {
       values: [email],
     });
     return row ?? null;
+  }
+
+  /**
+   * Reads what people are called.
+   *
+   * @param ids - the people, each any number of times.
+   * @returns their names by their ids. Somebody who is no longer there is left out.
+   */
+  async readNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const rows = await this.reader.readAll<IMemberNameRow>({
+      sql: 'SELECT id, name FROM member WHERE id IN (SELECT value FROM json_each(?1))',
+      values: [JSON.stringify([...new Set(ids)])],
+    });
+    return new Map(rows.map(({ id, name }) => [id, name]));
   }
 
   /**

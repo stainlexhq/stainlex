@@ -31,6 +31,8 @@ export const incidentMoves: readonly IIncidentMove[] = [
   { from: [draft], to: [draft], makers: [member, token, monitor] },
   { from: [draft], to: publicIncidentStates, makers: [member, token] },
   { from: [draft], to: [dismissed], makers: [member, token] },
+  // A person who waved a draft away may still change their mind. The monitor may not.
+  { from: [dismissed], to: publicIncidentStates, makers: [member, token] },
   { from: [draft], to: [withdrawn], makers: [monitor] },
   { from: [withdrawn], to: [draft], makers: [monitor], withinMs: comingBackMs },
   // Published as a past incident.

@@ -10,6 +10,7 @@ export const refusalWords = {
     title: 'Sign in first',
     text: 'This needs somebody who is signed in.',
     isSignInNext: true,
+    heldForm: 'signedOut',
   },
   403: { title: 'You cannot open this', text: 'Ask an owner of this status page if you need it.' },
   404: { title: 'There is nothing here', text: 'Check the address, or start again from Home.' },
@@ -29,11 +30,15 @@ export const forgedRequestWords: IRefusalWords = {
   text: 'This did not come from an open page of this admin. Open the page again, then try once more.',
 };
 
+/** Said when a form comes from our own page but not from the session that sends it, as after a new sign-in. */
+export const otherSessionWords: IRefusalWords = { ...forgedRequestWords, heldForm: 'signedInAnew' };
+
 /** Said instead of the words for 401 when somebody is signed in, but has been for more than an hour. */
 export const recentSignInWords: IRefusalWords = {
   title: 'Sign in again first',
   text: 'This change needs a sign-in from the last hour. Sign in again, then repeat it.',
   isSignInNext: true,
+  heldForm: 'signInTooOld',
 };
 
 /** Makes a sign-in link, in the container that the design's compose file names `status` (F50, design part 2 §9.5). */
@@ -45,6 +50,7 @@ export const noOwnerWords: IRefusalWords = {
   title: 'Nobody can sign in yet',
   text: 'Someone who can open a terminal on the server can make you a link:',
   command: signInLinkCommand,
+  isWithoutSignIn: true,
 };
 
 /** Said for a sign-in link that is used, too old or was never made. Which one it is, the page does not say. */

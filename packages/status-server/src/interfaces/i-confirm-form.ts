@@ -15,6 +15,8 @@ export interface IConfirmForm {
   question: string;
   /** What will happen. */
   text: SafeHtml | string;
+  /** What the person fills in first, such as a name to type; left out when a press is enough. */
+  field?: SafeHtml;
   /** What the button does. */
   buttonLabel: string;
   /** Whether the question is open already, because it is what the screen is about now. */

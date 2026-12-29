@@ -16,6 +16,7 @@ export const englishDateTimeWords: IDateTimeWords = {
   weekdayAndDayOfSameYear: ({ weekday, dayOfMonth, month }) => `${weekday} ${dayOfMonth} ${month}`,
   timeWithOffset: (time, offset) => `${time} (${offset})`,
   timeOnDay: (time, day) => `${time} on ${day}`,
+  moment: (day, time) => `${day}, ${time}.`,
   window: (day, start, end) => `${day}, ${start} to ${end}.`,
   startInUtc: (time, weekday) => `${time} UTC${onWeekday(weekday)}.`,
   startInUtcOfPage: (time, weekday) => `${time} UTC${onWeekday(weekday)}, the page's time.`,

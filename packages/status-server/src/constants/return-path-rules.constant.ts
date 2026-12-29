@@ -2,6 +2,8 @@
 export const returnPathRules = {
   /** The name of the field, in a form and in the query of `/sign-in`. */
   fieldName: 'returnTo',
+  /** The page that says to go back to the tab whose form waits, for somebody who signed in in another one. */
+  signedInPath: '/signed-in',
   /** The name of the cookie that keeps it for the link of the host, which is opened from a terminal. */
   cookieName: '__Host-return-to',
   /** Half an hour: enough to wake a colleague, and for the 15 minutes of the link they make. */
