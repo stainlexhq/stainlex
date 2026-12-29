@@ -49,6 +49,11 @@ export class RequestHandlerService {
     private readonly options: IRequestHandlerOptions,
   ) {}
 
+  /** Every route of the listener, so that a test can walk them all. */
+  get routes(): readonly Route[] {
+    return this.table.routes;
+  }
+
   /**
    * Answers one request.
    *

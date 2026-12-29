@@ -221,6 +221,11 @@ async function toRequest(request: ITestRequest): Promise<Request> {
   return new Request(address, { method, headers, body: await sent.arrayBuffer() });
 }
 
+/** @returns a way to send requests to a handler, all through the one proxy that every client of a test shares. */
+export function createSender(handler: RequestHandlerService): ITestServer['send'] {
+  return async (request) => handler.handle(await toRequest(request), '10.0.0.2');
+}
+
 /**
  * The admin's access rules over a real SQLite file: the guard of `AccessGuardService` behind the whole request handler,
  * with one member of each role. A spec opens it, sends requests as a browser would, and closes it.
@@ -302,8 +307,7 @@ export class AdminAccess {
         },
       },
     );
-    const send = async (request: ITestRequest): Promise<Response> =>
-      handler.handle(await toRequest(request), '10.0.0.2');
+    const send = createSender(handler);
     const server: ITestServer = { database, store, sessions, rateLimits, send };
     this.servers.push(server);
     return server;
@@ -344,8 +348,7 @@ export class AdminAccess {
    * @returns a way to send requests to it.
    */
   async openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<ITestServer['send']> {
-    const handler = await this.buildAdminHandler(options);
-    return async (request) => handler.handle(await toRequest(request), '10.0.0.2');
+    return createSender(await this.buildAdminHandler(options));
   }
 
   /**
