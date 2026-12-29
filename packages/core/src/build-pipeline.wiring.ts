@@ -117,6 +117,7 @@ function createBuildService(
   const buildInputService = new BuildInputService();
   return new BuildService({
     ...buildParts,
+    referenceResolverService: sourceParts.openapiModule.referenceResolverService,
     buildSourceService: new BuildSourceService({
       ...sourceParts,
       shippedTargets: writers.map((writer) => writer.target),

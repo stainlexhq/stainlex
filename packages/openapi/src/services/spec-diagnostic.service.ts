@@ -12,8 +12,9 @@ import {
  * place.
  *
  * @remarks
- * `OAS/NotValid` is the one code raised at two severities: an Error for a node with the wrong shape,
- * and a Warning for a missing `info.version` alone (D28). Each has its own method here.
+ * Two codes are raised at two severities. `OAS/NotValid` is an Error for a node with the wrong shape
+ * and a Warning for a missing `info.version` alone (D28), each with its own method here.
+ * `OAS/ReferenceNotFound` is an Error, and a Warning for a reference nothing generated reads (D240).
  */
 export class SpecDiagnosticService {
   /**
@@ -102,15 +103,15 @@ export class SpecDiagnosticService {
    * @param location - the `$ref` key (its spec half `null` when it cannot be placed), and the
    *   transform that wrote it, if any (F5).
    * @param message - what the reference is and why it does not resolve.
+   * @param severity - an Error, or a Warning when nothing generated reads the reference (D240).
    */
   reportReferenceNotFound(
     collector: DiagnosticCollector,
     location: IDiagnosticLocation,
     message: string,
+    severity: DiagnosticSeverity.error | DiagnosticSeverity.warning = DiagnosticSeverity.error,
   ): void {
-    collector.add(
-      this.buildLocated('OAS/ReferenceNotFound', DiagnosticSeverity.error, location, message),
-    );
+    collector.add(this.buildLocated('OAS/ReferenceNotFound', severity, location, message));
   }
 
   /**

@@ -56,6 +56,8 @@ func TestMain(m *testing.M) {
 		playStalledList()
 	case "stalled download":
 		playStalledDownload()
+	case "piped command":
+		playPipedCommand()
 	}
 	os.Exit(m.Run())
 }

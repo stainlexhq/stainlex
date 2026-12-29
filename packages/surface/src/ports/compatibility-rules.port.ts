@@ -18,9 +18,9 @@ export interface ICompatibilityRules {
    * Judges one change.
    *
    * @param change - a change of this target's surfaces.
-   * @param surfaces - the two surfaces the change was found between, for a rule that needs the
-   *   declaration a member belongs to (Go: whether an interface is sealed). A rule that judges the
-   *   change alone, as TypeScript's does, ignores it.
+   * @param surfaces - the two surfaces the change was found between, for a rule that needs more than
+   *   the changed symbol (Go: whether an interface is sealed; TypeScript and Python: whether an added
+   *   property is a resource).
    * @returns what the change means for existing callers.
    */
   judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict;

@@ -27,6 +27,7 @@ import {
   RoutingMonitorStateStore,
   RoutingRunHistoryStore,
   RoutingRunReportStore,
+  S3RunReportStore,
 } from '@stainlex/monitor-runners';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
@@ -48,7 +49,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
  * @returns the pipeline field.
  * @remarks
- * Each port is bound to its adapter; the state and report stores route a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the history store an `s3://` path to S3, a `gs://` path to Cloud Storage and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment, and the S3-compatible endpoint when one is set, when a history call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
+ * Each port is bound to its adapter; the state store routes a `gs://` path to Cloud Storage and any other path to disk (M16 design §8), and the report and history stores an `s3://` path to S3, a `gs://` path to Cloud Storage and any other path to disk (M17 appendix §C.1); the S3 client reads the AWS credentials and region of the environment, and the S3-compatible endpoint when one is set, when a call first needs them. `monitorPartOverrides` is spread over the bound parts, so a spec's part wins; the Slack notifier
  * and the Runscope API client are built over the effective `httpRequester`, so an overriding requester reaches them; `alertChannels` builds each channel over the
  * final parts, so an overriding Slack notifier reaches it.
  */
@@ -91,6 +92,7 @@ export function createMonitorMethods(
     createRunHistoryStore: (history) => new RoutingRunHistoryStore(history, historySources),
     reportStore: new RoutingRunReportStore(
       new GcsRunReportStore(gcsClient),
+      new S3RunReportStore(historySources.s3Client),
       new FileRunReportStore(options.startDirectory),
     ),
     ...createScriptParts(pipelineParts, envService),

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -52,6 +53,37 @@ func isTerminalPipe(file *os.File) bool {
 		return false
 	}
 	return terminalPipeName.MatchString(windows.UTF16ToString(info.name[:info.length/2]))
+}
+
+// peekNamedPipe tells how much a pipe, named or not, has to read. It fails for a pipe whose writer is gone, once
+// everything is read, and for what is no pipe.
+var peekNamedPipe = windows.NewLazySystemDLL("kernel32.dll").NewProc("PeekNamedPipe")
+
+// inputCheckTime is how often a silent pipe is looked at. Windows has no call that waits for a pipe and reads nothing.
+const inputCheckTime = 10 * time.Millisecond
+
+// hasInput waits until a pipe or a file has a byte to read or has ended, and tells whether it did within a time limit.
+// It reads nothing, so whoever reads next gets every byte. A file that cannot tell counts as ready: reading it says
+// what is wrong.
+func hasInput(file *os.File, limit time.Duration) bool {
+	connection, err := file.SyscallConn()
+	if err != nil {
+		return true
+	}
+	isReady := true
+	deadline := time.Now().Add(limit)
+	_ = connection.Control(func(handle uintptr) {
+		for {
+			var waiting uint32
+			succeeded, _, _ := peekNamedPipe.Call(handle, 0, 0, 0, uintptr(unsafe.Pointer(&waiting)), 0)
+			isReady = succeeded == 0 || waiting > 0
+			if isReady || time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(inputCheckTime)
+		}
+	})
+	return isReady
 }
 
 // isClosedReader tells whether a write failed because the program reading the output has ended. Once a pager has

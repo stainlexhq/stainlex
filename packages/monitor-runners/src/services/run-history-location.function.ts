@@ -2,10 +2,7 @@ import { MonitorHistoryInvalidException } from '@stainlex/monitor';
 
 import type { IS3Location } from '../interfaces/i-s3-location.js';
 import { parseGcsPath } from './gcs-path.function.js';
-import { parseS3Location } from './s3-location.function.js';
-
-/** The scheme of an S3 history location. */
-const s3HistoryScheme = 's3://';
+import { isS3Path, parseS3Location } from './s3-location.function.js';
 
 /** An S3 path that is a bucket alone, with no slash after it. */
 const bareBucketPattern = /^s3:\/\/[^/]+$/;
@@ -36,7 +33,7 @@ export function parseS3HistoryLocation(history: string): IS3Location {
  * @returns `true` when it names a bucket in that form.
  */
 export function isS3HistoryLocation(history: string): boolean {
-  if (!history.startsWith(s3HistoryScheme)) {
+  if (!isS3Path(history)) {
     return false;
   }
   try {

@@ -1,4 +1,10 @@
-import { type ISdkModel, jsonMediaType, toMediaTypeEssence } from '@stainlex/sdk-model';
+import {
+  HttpMethod,
+  type IMethodModel,
+  type ISdkModel,
+  jsonMediaType,
+  toMediaTypeEssence,
+} from '@stainlex/sdk-model';
 import { toGoStringLiteral } from '@stainlex/target-go/naming';
 
 import { listGlobalFlagNames } from '../constants/cli-client-flag.constant.js';
@@ -141,20 +147,30 @@ export class CliCommandRenderer {
    * - The media type of a JSON body, when it is not `application/json`.
    * - What a body field with no flag is: refused, or taken with no note. When the spec says neither, the
    *   runtime sends the field and names it in a note (ruling R52).
+   * - Whether the request changes nothing. Only then may the command run without piped data when standard input
+   *   is open but silent.
    */
   private listMetadataFields({ bodyKind, method }: ICliCommandLeaf, model: ISdkModel): string[] {
     const mediaType = method.requestMediaType ?? jsonMediaType;
     const isOtherJson =
       bodyKind === CliBodyKind.applicationJson && toMediaTypeEssence(mediaType) !== jsonMediaType;
-    const refusesExtraFields = this.cliFlagTypeService.refusesExtraFields(method, model);
-    const allowsExtraFields =
-      !refusesExtraFields && this.cliFlagTypeService.allowsExtraFields(method, model);
+    const onlyReads = [HttpMethod.get, HttpMethod.head].includes(method.httpMethod);
     const entries = [
+      ...(onlyReads ? ['"onlyReads": true'] : []),
       ...(isOtherJson ? [`"bodyMediaType": ${toGoStringLiteral(mediaType)}`] : []),
-      ...(refusesExtraFields ? ['"refusesExtraFields": true'] : []),
-      ...(allowsExtraFields ? ['"allowsExtraFields": true'] : []),
+      ...this.listExtraFieldEntries(method, model),
     ];
     return entries.length === 0 ? [] : [`Metadata: map[string]any{${entries.join(', ')}},`];
+  }
+
+  /** Whether a method's body refuses or allows fields with no flag; none when the spec says neither. */
+  private listExtraFieldEntries(method: IMethodModel, model: ISdkModel): string[] {
+    if (this.cliFlagTypeService.refusesExtraFields(method, model)) {
+      return ['"refusesExtraFields": true'];
+    }
+    return this.cliFlagTypeService.allowsExtraFields(method, model)
+      ? ['"allowsExtraFields": true']
+      : [];
   }
 
   /**

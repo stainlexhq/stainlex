@@ -1,6 +1,19 @@
 import type { IS3Location } from '../interfaces/i-s3-location.js';
 
+/** The scheme of an S3 path. */
+const s3PathScheme = 's3://';
+
 const s3PathPattern = /^s3:\/\/([^/]+)\/(.*)$/;
+
+/**
+ * Whether a path points into S3; the routing report store sends these to it.
+ *
+ * @param path - a report file or report directory.
+ * @returns `true` for a path that starts with `s3://`.
+ */
+export function isS3Path(path: string): boolean {
+  return path.startsWith(s3PathScheme);
+}
 
 /**
  * Splits an `s3://<bucket>/<key>` path, the form both S3 stores take for their `path` and `directory`.

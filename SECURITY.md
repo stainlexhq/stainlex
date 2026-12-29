@@ -4,10 +4,10 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
-| Earlier than 0.1 | No |
+| 0.4.x | Yes |
+| Earlier than 0.4 | No |
 
-Only the latest `0.1.x` release receives security fixes.
+Only the latest `0.4.x` release receives security fixes.
 
 ## Reporting a vulnerability
 
