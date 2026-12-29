@@ -100,7 +100,7 @@ describe('init --target in a fresh project (task 738)', () => {
     expect(listGuesses(outcome.diagnostics)).toEqual(['targets.python.package_name']);
   });
 
-  it('guesses the Go package name and module path and names each in a Note', async () => {
+  it('guesses the Go package name, module path and generator, V2, and names each in a Note', async () => {
     const { outcome, config } = await initProject(
       ['go'],
       ['servers: [{ url: https://api.acme.com }]'],
@@ -109,8 +109,10 @@ describe('init --target in a fresh project (task 738)', () => {
     expect(listErrors(outcome.diagnostics)).toEqual([]);
     expect(config).toContain('package_name: acmepayments');
     expect(config).toContain('go_module_path_override: github.com/acme-payments/acme-payments-go');
+    expect(config).toContain('enable_v2: true');
     expect(config).not.toContain('production_repo');
     expect(listGuesses(outcome.diagnostics).sort()).toEqual([
+      'targets.go.options.enable_v2',
       'targets.go.options.go_module_path_override',
       'targets.go.package_name',
     ]);

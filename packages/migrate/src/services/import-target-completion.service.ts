@@ -111,6 +111,7 @@ export class ImportTargetCompletionService {
       ...this.guessTypescriptName(config, collector),
       ...this.guessNames(config, collector),
       ...this.guessGoModule(config, collector),
+      ...this.guessGoSurface(config, collector),
       ...this.guessCliModule(config, collector),
       ...this.guessEnvironment(config, collector),
     ]);
@@ -189,6 +190,26 @@ export class ImportTargetCompletionService {
       'the path Go code imports, so set it to your repository before you publish',
       collector,
     );
+  }
+
+  /**
+   * The Go generator of a new project: `enable_v2: true`. A Go target with no key gets V1 (the config
+   * reference's default, P9), but the two are not compatible, so an SDK that began on V1 could leave
+   * it only by breaking its users. An import keeps what its project has.
+   */
+  private guessGoSurface(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const { go } = this.readObject(config, 'targets');
+    return !isJsonObject(go) || this.readObject(go, 'options').enable_v2 !== undefined
+      ? []
+      : this.guess(
+          ['targets', 'go', 'options', 'enable_v2'],
+          true,
+          'the current form of a Go SDK, and a later change breaks the code that uses it',
+          collector,
+        );
   }
 
   /**
@@ -285,7 +306,7 @@ export class ImportTargetCompletionService {
   /** One guessed key, with its Note. */
   private guess(
     keyPath: readonly string[],
-    value: string,
+    value: string | boolean,
     meaning: string,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
@@ -293,7 +314,7 @@ export class ImportTargetCompletionService {
     reportImportFinding(collector, {
       code: importDiagnosticCodes.guessed,
       severity: DiagnosticSeverity.note,
-      message: `${key} is \`${value}\`, a guess: nothing in the project names it.`,
+      message: `${key} is \`${String(value)}\`, a guess: nothing in the project names it.`,
       fix: `Check ${key} in ${stainlexConfigFileName}: it is ${meaning}.`,
       reason: completionReason,
     });
