@@ -26,18 +26,25 @@ interface IPairRow {
   rowCount: number;
 }
 
-/** Preview's tables: the checks page §3, task 1722. */
+/** Preview's tables: the checks page §3, tasks 1722 and 1725. */
 const previewTables = [
-  ...['apiToken', 'change', 'component', 'componentCheck', 'componentDay', 'componentGroup'],
-  ...['componentStatusSpan', 'emergencyEntry', 'feedSource', 'incident', 'incidentComponent'],
+  ...['apiToken', 'change', 'component', 'componentCheck', 'componentClaim', 'componentDay'],
+  ...[
+    'componentGroup',
+    'componentStatusSpan',
+    'emergencyEntry',
+    'feedSource',
+    'incident',
+    'incidentComponent',
+  ],
   ...['incidentUpdate', 'lease', 'member', 'memberIdentity', 'page', 'publication', 'rateCount'],
   ...['schemaStep', 'session', 'signInAttempt', 'signal'],
 ];
 
 /** The indexes appendix §A names on those tables. */
 const previewIndexes = [
-  ...['changeByTime', 'incidentByStart', 'incidentByState', 'memberByEmail', 'openSpan'],
-  ...['spanByTime', 'updateByIncident'],
+  ...['changeByTime', 'claimByTime', 'incidentByStart', 'incidentByState', 'memberByEmail'],
+  ...['openClaim', 'openSpan', 'spanByTime', 'updateByIncident'],
 ];
 
 /** Pairs written before the copy starts: enough for a copy of several steps. */

@@ -10,15 +10,40 @@ const badness: Record<`${ComponentStatus}`, number> = {
   major_outage: 4,
 };
 
-/** An incident or a downtime of the model. */
+/** A status by hand or a downtime's: it holds from when it was set until it is changed. */
+interface IModelHold {
+  maker: string;
+  componentId: string;
+  status: ComponentStatus;
+  fromMs: number;
+  toMs: number;
+}
+
+/** A downtime of the model. */
 interface IModelEvent {
   isOpen: boolean;
   claims: Map<string, ComponentStatus>;
 }
 
+/** One update of the model's incidents: what it says, and from when on. */
+export interface IModelUpdate {
+  atMs: number;
+  isOpen: boolean;
+  said: ReadonlyMap<string, ComponentStatus>;
+}
+
+/** An incident of the model. */
+export interface IModelIncident {
+  startedAt: number;
+  updates: IModelUpdate[];
+  /** When it was deleted, for each component; its record stays until then. */
+  deletedAt: Map<string, number> | null;
+}
+
 /**
- * What the components should show (F50, design part 1 §4.3), in plain maps: the random sequences compare the database with
- * it. It shares nothing with the package's own rule.
+ * What the components should show (F50, design part 1 §4.3, part 2 §8.4), the slow way: the random sequences compare the
+ * database with it. For every moment at which anything happened it asks everything what it claimed then. It shares nothing
+ * with the package's own rule.
  */
 export class ComponentModel {
   /** The status set by hand of each component. */
@@ -27,36 +52,164 @@ export class ComponentModel {
   /** The components that are archived. */
   readonly archivedIds = new Set<string>();
 
-  /** The incidents and the downtime. */
+  /** The planned downtime. */
   readonly events = new Map<string, IModelEvent>();
 
-  /** What each component showed. */
-  readonly spans = new Map<string, IShownSpan[]>();
+  /** The incidents, deleted ones included. */
+  readonly incidents = new Map<string, IModelIncident>();
 
-  /** Adds a component and what it showed first; {@link settle} then adds what it shows now. */
-  addComponent(id: string, ownStatus: ComponentStatus, firstSpan: IShownSpan): void {
+  /** Since when there is a record of each component. */
+  private readonly recordStarts = new Map<string, number>();
+
+  private readonly holds: IModelHold[] = [];
+
+  /** Adds a component and since when it worked; {@link settle} then adds what is claimed for it now. */
+  addComponent(id: string, ownStatus: ComponentStatus, recordStartMs: number): void {
     this.ownStatuses.set(id, ownStatus);
-    this.spans.set(id, [firstSpan]);
+    this.recordStarts.set(id, recordStartMs);
   }
 
-  /** Records what each component shows from a moment on. */
+  /** Marks an incident as deleted. */
+  deleteIncident(id: string, atMs: number): void {
+    const incident = this.incidents.get(id);
+    if (incident === undefined) return;
+    const deletedAt = new Map<string, number>();
+    for (const componentId of this.ownStatuses.keys()) {
+      const settledMs = this.findSettledTime(componentId, atMs);
+      const status = findClaimAt(incident, componentId, settledMs);
+      deletedAt.set(componentId, settledMs);
+      if (status === undefined) continue;
+      // The claim ends here, which counts as a change even when it began at this very moment.
+      this.holds.push({ maker: id, componentId, status, fromMs: settledMs, toMs: settledMs });
+    }
+    incident.deletedAt = deletedAt;
+  }
+
+  /** Records what is claimed by hand and by downtime from a moment on. */
   settle(atMs: number): void {
-    for (const [id, spans] of this.spans) {
-      const last = spans.at(-1);
-      const status = this.findWorst(id);
-      if (last === undefined || last.status === status) continue;
-      last.endedAt = Math.max(atMs, last.startedAt);
-      spans.push({ status, startedAt: last.endedAt, endedAt: null });
+    for (const [componentId, ownStatus] of this.ownStatuses) {
+      const wanted = new Map([['hand', ownStatus]]);
+      for (const [eventId, { isOpen, claims }] of this.events) {
+        const status = claims.get(componentId);
+        if (isOpen && status !== undefined) wanted.set(eventId, status);
+      }
+      this.settleComponent(componentId, wanted, atMs);
+    }
+    for (const [id, startMs] of this.recordStarts) {
+      this.recordStarts.set(id, Math.min(startMs, ...this.listMoments(id)));
     }
   }
 
-  /** @returns the worst status anything claims for a component. */
-  private findWorst(id: string): ComponentStatus {
-    let worst = this.ownStatuses.get(id) ?? ComponentStatus.operational;
-    for (const { isOpen, claims } of this.events.values()) {
-      const claimed = claims.get(id);
-      if (isOpen && claimed !== undefined && badness[claimed] > badness[worst]) worst = claimed;
-    }
-    return worst;
+  /** @returns what each component showed, without spans that took no time and with equal neighbours as one. */
+  listSpans(): Map<string, IShownSpan[]> {
+    return new Map(
+      [...this.recordStarts].map(([id, startMs]) => {
+        const moments = this.listMoments(id).filter((moment) => moment > startMs);
+        const spans = [startMs, ...moments].map((moment, index) => ({
+          status: this.findWorstAt(id, moment),
+          startedAt: moment,
+          endedAt: moments[index] ?? null,
+        }));
+        return [id, joinSpans(spans)];
+      }),
+    );
   }
+
+  /** Ends what is no longer claimed for a component, and starts what is new. */
+  private settleComponent(
+    componentId: string,
+    wanted: ReadonlyMap<string, ComponentStatus>,
+    atMs: number,
+  ): void {
+    const settledMs = this.findSettledTime(componentId, atMs);
+    const open = this.holds.filter(
+      (hold) => hold.componentId === componentId && hold.toMs === Infinity,
+    );
+    for (const hold of open) {
+      if (wanted.get(hold.maker) !== hold.status) hold.toMs = settledMs;
+    }
+    for (const [maker, status] of wanted) {
+      const isHeld = open.some((hold) => hold.maker === maker && hold.toMs === Infinity);
+      if (!isHeld) {
+        this.holds.push({ maker, componentId, status, fromMs: settledMs, toMs: Infinity });
+      }
+    }
+  }
+
+  /** @returns the moment, or the last one something changed for the component, if a clock was ahead then. */
+  private findSettledTime(componentId: string, atMs: number): number {
+    return Math.max(atMs, ...this.listMoments(componentId));
+  }
+
+  /** @returns every moment at which a claim for the component started or ended, in order. */
+  private listMoments(componentId: string): number[] {
+    const holdTimes = this.holds
+      .filter((hold) => hold.componentId === componentId)
+      .flatMap(({ fromMs, toMs }) => [fromMs, toMs]);
+    const incidentTimes = [...this.incidents.values()].flatMap((incident) =>
+      listChanges(incident, componentId),
+    );
+    const times = new Set([...holdTimes, ...incidentTimes]);
+    return [...times].filter(Number.isFinite).sort((a, b) => a - b);
+  }
+
+  /** @returns the worst status anything claimed for a component at a moment. */
+  private findWorstAt(componentId: string, atMs: number): ComponentStatus {
+    const held = this.holds
+      .filter((hold) => hold.componentId === componentId && hold.fromMs <= atMs && atMs < hold.toMs)
+      .map(({ status }) => status);
+    const claimed = [...this.incidents.values()].map((incident) =>
+      findClaimAt(incident, componentId, atMs),
+    );
+    return [...held, ...claimed].reduce<ComponentStatus>(
+      (worst, status) =>
+        status !== undefined && badness[status] > badness[worst] ? status : worst,
+      ComponentStatus.operational,
+    );
+  }
+}
+
+/** @returns the moments at which what an incident claims for a component changed. */
+function listChanges(incident: IModelIncident, componentId: string): number[] {
+  const deletedAt = incident.deletedAt?.get(componentId) ?? Infinity;
+  const times = [incident.startedAt, ...incident.updates.map(({ atMs }) => atMs), deletedAt];
+  const changes: number[] = [];
+  let present: ComponentStatus | undefined;
+  for (const time of [...new Set(times)].filter(Number.isFinite).sort((a, b) => a - b)) {
+    const status = findClaimAt(incident, componentId, time);
+    if (status !== present) changes.push(time);
+    present = status;
+  }
+  return changes;
+}
+
+/** @returns what an incident claimed for a component at a moment, by reading its updates from the first to that moment. */
+function findClaimAt(
+  { startedAt, updates, deletedAt }: IModelIncident,
+  componentId: string,
+  atMs: number,
+): ComponentStatus | undefined {
+  if (atMs < startedAt || atMs >= (deletedAt?.get(componentId) ?? Infinity)) return undefined;
+  const [first] = updates;
+  if (first === undefined) return undefined;
+  // Before the first update it claims what that one says, and so does a past incident until its end.
+  if (atMs < first.atMs) return first.said.get(componentId);
+  let isOpen = false;
+  let status: ComponentStatus | undefined;
+  for (const update of updates.filter((candidate) => candidate.atMs <= atMs)) {
+    isOpen = update.isOpen;
+    status = update.said.get(componentId) ?? status;
+  }
+  return isOpen ? status : undefined;
+}
+
+/** Leaves out the spans that took no time, and makes one of two neighbours with the same status. */
+export function joinSpans(spans: readonly IShownSpan[]): IShownSpan[] {
+  const joined: IShownSpan[] = [];
+  for (const span of spans.filter(({ startedAt, endedAt }) => startedAt !== endedAt)) {
+    const last = joined.at(-1);
+    if (last?.status === span.status) last.endedAt = span.endedAt;
+    else joined.push({ ...span });
+  }
+  return joined;
 }

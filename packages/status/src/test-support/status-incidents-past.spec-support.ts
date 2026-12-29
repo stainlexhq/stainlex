@@ -1,0 +1,296 @@
+import { expect, it } from 'vitest';
+
+import { ComponentStatus } from '../enums/component-status.enum.js';
+import type { IncidentState } from '../enums/incident-state.enum.js';
+import {
+  createComponents,
+  describeRequest,
+  type IShownSpan,
+  openComponentServers,
+  readSpans,
+} from './status-components-fixture.spec-support.js';
+import {
+  countRows,
+  describeOpening,
+  requestAs,
+  requireRead,
+  say,
+} from './status-incidents-fixture.spec-support.js';
+import { type IStatusStoreDatabases, startMs } from './status-store-fixture.spec-support.js';
+
+/** @returns the moment some hours after the clocks' start. */
+function hour(number: number): number {
+  return startMs + number * 3_600_000;
+}
+
+/** @returns a span from one hour to another. */
+function span(status: `${ComponentStatus}`, from: number, to: number | null): IShownSpan {
+  return {
+    status: status as ComponentStatus,
+    startedAt: hour(from),
+    endedAt: to === null ? null : hour(to),
+  };
+}
+
+/** The tests of past incidents. */
+function defineBackfillTests(databases: IStatusStoreDatabases): void {
+  it('counts a backfilled incident in uptime and tells nobody', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const [api = ''] = await createComponents(firstContent, 'API');
+    firstClock.nowMs = hour(24);
+
+    const opening = describeOpening('resolved', {
+      ...{ startedAt: hour(2), displayAt: hour(5) },
+      components: [say(api, 'partial_outage')],
+    });
+    const { target } = await firstContent.incidents.open(requestAs('token', 'past'), opening);
+
+    expect(await readSpans(first, api)).toEqual([
+      span('operational', 0, 2),
+      span('partial_outage', 2, 5),
+      span('operational', 5, null),
+    ]);
+    expect(await requireRead(firstContent, target.id)).toMatchObject({
+      ...{ state: 'resolved', isBackfilled: true, impact: 'major' },
+      ...{ startedAt: hour(2), resolvedAt: hour(5), createdAt: hour(24), publishedAt: hour(24) },
+      updates: [{ components: [{ oldStatus: 'partial_outage', newStatus: 'operational' }] }],
+    });
+    expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(0);
+
+    const reopening = { state: 'investigating' as IncidentState, message: 'It is back.' };
+    await firstContent.incidents.update(describeRequest('again'), target.id, reopening);
+    expect((await requireRead(firstContent, target.id)).isBackfilled).toBe(false);
+  });
+
+  it('starts the record of a component earlier when an incident was before it', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const [api = ''] = await createComponents(firstContent, 'API');
+
+    const opening = describeOpening('resolved', {
+      ...{ startedAt: hour(-9), displayAt: hour(-8) },
+      components: [say(api, 'major_outage')],
+    });
+    await firstContent.incidents.open(describeRequest('past'), opening);
+
+    expect(await readSpans(first, api)).toEqual([
+      span('major_outage', -9, -8),
+      span('operational', -8, null),
+    ]);
+  });
+}
+
+/** The test of claims that meet in the past. */
+function defineMeetingTests(databases: IStatusStoreDatabases): void {
+  it('shows the worst status where a past incident meets others, one that was deleted too', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { components, incidents } = firstContent;
+    const { target: api } = await components.create(describeRequest('c'), {
+      ...{ name: 'API', ownStatus: ComponentStatus.degradedPerformance },
+    });
+    firstClock.nowMs = hour(4);
+    const outage = { components: [say(api.id, 'major_outage')] };
+    const { target: deleted } = await incidents.open(
+      describeRequest('i'),
+      describeOpening('investigating', outage),
+    );
+    firstClock.nowMs = hour(6);
+    await incidents.delete(describeRequest('d'), deleted.id);
+    firstClock.nowMs = hour(24);
+
+    const opening = describeOpening('resolved', {
+      ...{ startedAt: hour(3), displayAt: hour(8), updateId: 'theendtheend' },
+      components: [say(api.id, 'partial_outage')],
+    });
+    const { target: past } = await incidents.open(describeRequest('past'), opening);
+    expect(await readSpans(first, api.id)).toEqual([
+      span('degraded_performance', 0, 3),
+      span('partial_outage', 3, 4),
+      span('major_outage', 4, 6),
+      span('partial_outage', 6, 8),
+      span('degraded_performance', 8, null),
+    ]);
+
+    const end = { displayAt: hour(5) };
+    await incidents.editUpdate(describeRequest('e'), past.id, 'theendtheend', end);
+    expect(await readSpans(first, api.id)).toEqual([
+      span('degraded_performance', 0, 3),
+      span('partial_outage', 3, 4),
+      span('major_outage', 4, 6),
+      span('degraded_performance', 6, null),
+    ]);
+  });
+}
+
+/** The tests of drafts that are published later. */
+function defineDraftTests(databases: IStatusStoreDatabases): void {
+  it('counts a published draft from its first failure', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const draft = { startedAt: hour(1), components: [say(api, 'partial_outage')] };
+    firstClock.nowMs = hour(2);
+    const { target } = await firstContent.incidents.open(
+      requestAs('monitor', 'd'),
+      describeOpening('draft', draft),
+    );
+    expect(await readSpans(first, api)).toEqual([span('operational', 0, null)]);
+
+    firstClock.nowMs = hour(3);
+    const state = 'investigating' as IncidentState;
+    await firstContent.incidents.update(describeRequest('p'), target.id, { state });
+
+    expect(await readSpans(first, api)).toEqual([
+      span('operational', 0, 1),
+      span('partial_outage', 1, null),
+    ]);
+  });
+
+  it('publishes a withdrawn draft as a past incident that ended when the checks passed', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const draft = { startedAt: hour(1), components: [say(api, 'partial_outage')] };
+    firstClock.nowMs = hour(2);
+    const { id } = (
+      await incidents.open(requestAs('monitor', 'd'), describeOpening('draft', draft))
+    ).target;
+    firstClock.nowMs = hour(4);
+    const withdrawal = { state: 'withdrawn' as IncidentState, displayAt: hour(3) };
+    await incidents.update(requestAs('monitor', 'w'), id, withdrawal);
+
+    firstClock.nowMs = hour(24);
+    const publishing = { state: 'resolved' as IncidentState, message: 'It failed for two hours.' };
+    await incidents.update(describeRequest('p'), id, publishing);
+
+    expect(await requireRead(firstContent, id)).toMatchObject({
+      ...{ state: 'resolved', isBackfilled: true, resolvedAt: hour(3) },
+    });
+    expect(await readSpans(first, api)).toEqual([
+      span('operational', 0, 1),
+      span('partial_outage', 1, 3),
+      span('operational', 3, null),
+    ]);
+  });
+}
+
+/** The tests of times that are corrected or come late. */
+function defineCorrectionTests(databases: IStatusStoreDatabases): void {
+  it('moves the downtime with the start and the end of an incident', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    firstClock.nowMs = hour(4);
+    const opening = describeOpening('investigating', { components: [say(api, 'major_outage')] });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    firstClock.nowMs = hour(9);
+    const end = { state: 'resolved' as IncidentState, message: 'Over.', updateId: 'theendtheend' };
+    await incidents.update(describeRequest('r'), id, end);
+
+    const record = await incidents.change(describeRequest('s'), id, { startedAt: hour(3) });
+    const edit = { displayAt: hour(6) };
+    await incidents.editUpdate(describeRequest('e'), id, 'theendtheend', edit);
+
+    expect(record.replacedTexts).toEqual([{ name: 'startedAt', text: '2026-12-29T04:00:00.000Z' }]);
+    expect(await readSpans(first, api)).toEqual([
+      span('operational', 0, 3),
+      span('major_outage', 3, 6),
+      span('operational', 6, null),
+    ]);
+    expect((await requireRead(firstContent, id)).resolvedAt).toBe(hour(6));
+  });
+
+  it('puts a late update in its place, and works out the state from the whole timeline', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    firstClock.nowMs = hour(1);
+    const opening = describeOpening('investigating', { components: [say(api, 'major_outage')] });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    firstClock.nowMs = hour(6);
+    const end = { state: 'resolved' as IncidentState, message: 'Over.' };
+    await incidents.update(describeRequest('r'), id, end);
+
+    await incidents.update(requestAs('emergency', 'late'), id, {
+      ...{ state: 'monitoring' as IncidentState, message: 'Better.', displayAt: hour(2) },
+      components: [say(api, 'degraded_performance')],
+    });
+
+    const incident = await requireRead(firstContent, id);
+    expect(incident).toMatchObject({ state: 'resolved', monitoringAt: hour(2) });
+    const story = incident.updates.map(({ body, components }) => [body, components[0]?.oldStatus]);
+    expect(story).toEqual([
+      ['We are looking.', 'operational'],
+      ['Better.', 'major_outage'],
+      ['Over.', 'degraded_performance'],
+    ]);
+    expect(await readSpans(first, api)).toEqual([
+      span('operational', 0, 1),
+      span('major_outage', 1, 2),
+      span('degraded_performance', 2, 6),
+      span('operational', 6, null),
+    ]);
+  });
+
+  it('puts an update last when a server with a faster clock wrote the one before', async () => {
+    const { firstClock, firstContent, secondContent } = await openComponentServers(databases);
+    firstClock.nowMs = hour(1);
+    const opening = describeOpening('investigating');
+    const { id } = (await firstContent.incidents.open(describeRequest('i'), opening)).target;
+
+    const end = { state: 'resolved' as IncidentState, message: 'Over.' };
+    await secondContent.incidents.update(describeRequest('r'), id, end);
+
+    expect(await requireRead(firstContent, id)).toMatchObject({
+      ...{ state: 'resolved', resolvedAt: hour(1) },
+    });
+  });
+}
+
+/** The test of times that cannot be. */
+function defineRefusedTimeTests(databases: IStatusStoreDatabases): void {
+  it('refuses a time that is still to come or does not fit the others', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    firstClock.nowMs = hour(4);
+    const parts = { startedAt: hour(0), updateId: 'firstupdate1' };
+    const opening = describeOpening('investigating', parts);
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    firstClock.nowMs = hour(9);
+    const message = 'More.';
+    await incidents.update(describeRequest('u'), id, { message, updateId: 'secondupdate' });
+    const request = describeRequest('x');
+    const edit = (updateId: string, displayAt: number): Promise<unknown> =>
+      incidents.editUpdate(request, id, updateId, { displayAt });
+    const cases: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+      ['timeInFuture', () => incidents.update(request, id, { message, displayAt: hour(10) })],
+      ['timeInFuture', () => incidents.change(request, id, { startedAt: hour(10) })],
+      [
+        'timeInFuture',
+        () => incidents.open(request, describeOpening('identified', { displayAt: hour(10) })),
+      ],
+      ['timeInFuture', () => edit('secondupdate', hour(10))],
+      ['timeOutOfOrder', () => incidents.update(request, id, { message, displayAt: hour(3) })],
+      ['timeOutOfOrder', () => incidents.change(request, id, { startedAt: hour(5) })],
+      ['timeOutOfOrder', () => edit('firstupdate1', hour(-1))],
+      ['timeOutOfOrder', () => edit('firstupdate1', hour(9))],
+      ['timeOutOfOrder', () => edit('secondupdate', hour(4))],
+    ];
+
+    for (const [number, [refusal, attempt]] of cases.entries()) {
+      await expect(attempt(), `case ${String(number)}`).rejects.toMatchObject({ refusal });
+    }
+  });
+}
+
+/**
+ * The tests of times in the past (F50, SP-44; design part 2 §7 and §8.4). The random sequences of the components test the
+ * same against a slow model.
+ *
+ * @param databases - opens the adapter's databases.
+ */
+export function defineIncidentPastTests(databases: IStatusStoreDatabases): void {
+  defineBackfillTests(databases);
+  defineMeetingTests(databases);
+  defineDraftTests(databases);
+  defineCorrectionTests(databases);
+  defineRefusedTimeTests(databases);
+}

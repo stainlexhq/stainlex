@@ -144,7 +144,8 @@ function defineRefusedTests(databases: IStatusStoreDatabases): void {
 
     // A table missing here is one somebody opened to writes that are neither guarded nor logged.
     expect(contentTables).toEqual([
-      ...['component', 'componentCheck', 'componentDay', 'componentGroup', 'componentStatusSpan'],
+      ...['component', 'componentCheck', 'componentClaim', 'componentDay', 'componentGroup'],
+      'componentStatusSpan',
       ...['incident', 'incidentComponent', 'incidentUpdate', 'page', 'schemaStep'],
     ]);
     for (const table of contentTables) {
