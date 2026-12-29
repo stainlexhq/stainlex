@@ -15,6 +15,7 @@ export type { FixedPageTheme } from './constants/accent-backgrounds.constant.js'
 export { toAssetKey } from './services/to-asset-key.function.js';
 export { toDataAddress } from './services/to-data-address.function.js';
 export { isSafeLink } from './services/page-address.function.js';
+export { CustomHtmlService } from './services/custom-html.service.js';
 export { CustomStyleService } from './services/custom-style.service.js';
 export { CustomTextFault } from './enums/custom-text-fault.enum.js';
 export { customTextLimits } from './constants/custom-text-limits.constant.js';

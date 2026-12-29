@@ -28,4 +28,8 @@ export interface IPublicPageSettings {
   isHiddenFromSearch?: boolean;
   /** See `ISitePage.customCss`. */
   customCss?: string | null;
+  /** See `ISitePage.customHeaderHtml`. */
+  customHeaderHtml?: string | null;
+  /** See `ISitePage.customFooterHtml`. */
+  customFooterHtml?: string | null;
 }

@@ -24,7 +24,7 @@ export interface ISettingsScreenTools {
   previews: PagePreviewService;
   /** Keeps the logos and the icon. */
   images: TeamImageService;
-  /** Keeps the team's own CSS for a preview. */
+  /** Keeps the team's own CSS and HTML for a preview. */
   customTextDrafts: CustomTextDraftService;
   /** Draws forms and their fields. */
   forms: AdminFormService;

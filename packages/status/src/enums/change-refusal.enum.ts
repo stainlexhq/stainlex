@@ -40,4 +40,6 @@ export enum ChangeRefusal {
   updateMissing = 'updateMissing',
   /** The page's own CSS cannot be on the page. */
   customCssUnusable = 'customCssUnusable',
+  /** The page's own header or footer cannot be on the page. */
+  customHtmlUnusable = 'customHtmlUnusable',
 }

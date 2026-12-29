@@ -6,6 +6,7 @@ import type { IPageAssetKeys } from '../interfaces/i-page-asset-keys.js';
 import type { IPageFrame } from '../interfaces/i-page-frame.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import { renderBrand } from './brand.function.js';
+import type { CustomHtmlService } from './custom-html.service.js';
 import { isSafeLink, toPageAddress } from './page-address.function.js';
 import { renderPageIcon } from './page-icon.function.js';
 import { toPageTitle } from './page-name.function.js';
@@ -32,15 +33,22 @@ const inlineContentPolicy =
 const updatesAnchor = '#get-updates';
 
 /**
- * The frame of every public page (F50 look §4): the header, the notices about the page itself, and the footer.
+ * The frame of every public page (F50 look §4): the header, the notices about the page itself, and the footer. A team can
+ * have its own header and footer (D263); everything between them stays ours.
  *
  * @remarks
  * The page works in full without its script. What it carries for it, the `data-status-*` attributes, is the contract in
  * the design appendix, §E.
  */
 export class PageShellService {
-  /** @param time - writes days and times. */
-  constructor(private readonly time: PageTimeService) {}
+  /**
+   * @param time - writes days and times.
+   * @param customHtml - draws the header and the footer of the team's own.
+   */
+  constructor(
+    private readonly time: PageTimeService,
+    private readonly customHtml: CustomHtmlService,
+  ) {}
 
   /**
    * @param frame - the page.
@@ -49,6 +57,7 @@ export class PageShellService {
   renderPage(frame: IPageFrame): SafeHtml {
     const { assets, content, model, title } = frame;
     const { page } = model;
+    const { customFooterHtml, customHeaderHtml } = page;
     const script =
       assets.scriptKey === null
         ? ''
@@ -58,11 +67,11 @@ export class PageShellService {
         ? ''
         : safeHtml`<link rel="stylesheet" href="${toFileAddress(frame, assets.customStyleKey)}">\n`;
     const body = safeHtml`<a class="skip-link" href="#main">${words.skipLink}</a>
-${renderHeader(frame)}
+${customHeaderHtml === null ? renderHeader(frame) : this.customHtml.renderHtml(customHeaderHtml)}
 ${renderNotices()}
 <main id="main">
 ${content}</main>
-${this.renderFooter(frame)}`;
+${customFooterHtml === null ? this.renderFooter(frame) : this.customHtml.renderHtml(customFooterHtml)}`;
     return safeHtml`<!doctype html>
 <html ${this.renderRootAttributes(frame)}>
 <head>

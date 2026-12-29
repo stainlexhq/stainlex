@@ -28,7 +28,7 @@ const { preview: words } = settingsWords;
 /** Where a link of a preview says it leads. The frame opens no window, so nothing ever asks for it. */
 const nowhere = 'https://preview.invalid/';
 
-/** Stands in the address of a preview for the team's own CSS as it is on the page. */
+/** Stands in the address of a preview for the team's own CSS and HTML as they are on the page. */
 const savedTextsKey = 'saved';
 
 /** Shows the page as it would look, before anything is saved (F50, design appendix §D, screen 8). */
@@ -68,7 +68,7 @@ ${frame}
 </div></section>`;
   }
 
-  /** @returns the page in its frame; or why there is none, when the store does not keep the team's own CSS for it. */
+  /** @returns the page in its frame; or why there is none, when the store does not keep the team's own CSS and HTML for it. */
   private async renderFrame(fields: PageFields, isSaved: boolean): Promise<SafeHtml> {
     try {
       const textKey = isSaved ? savedTextsKey : await this.tools.customTextDrafts.keep(fields);
@@ -120,14 +120,15 @@ ${frame}
     return new Response(markup, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
 
-  /** @returns the team's own CSS for a preview; rejects with 404 when its draft is gone. */
+  /** @returns the team's own CSS and HTML for a preview; rejects with 404 when their draft is gone. */
   private async readCustomTexts(pageId: string, key: string | null): Promise<CustomTexts> {
     if (key === null) {
-      return { customCss: null };
+      return { customCss: null, customHeaderHtml: null, customFooterHtml: null };
     }
     if (key === savedTextsKey) {
-      const { customCss } = await this.tools.settings.read(pageId);
-      return { customCss };
+      const { customCss, customFooterHtml, customHeaderHtml } =
+        await this.tools.settings.read(pageId);
+      return { customCss, customHeaderHtml, customFooterHtml };
     }
     const texts = await this.tools.customTextDrafts.read(key);
     if (texts === null) {

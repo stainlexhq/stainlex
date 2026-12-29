@@ -6,12 +6,12 @@ import type { CustomTexts } from '../interfaces/i-custom-texts.js';
 const draftKeyPattern = /^assets\/[\da-f]{32}\.json$/;
 
 /**
- * Keeps a team's own CSS between the form and the frame of its preview, where it is not saved yet (F50, D263). It is too long
+ * Keeps a team's own CSS and HTML between the form and the frame of its preview, where they are not saved yet (F50, D263). They are too long
  * for the frame's address.
  *
  * @remarks
- * It goes where an image goes that was chosen and not saved: into the public store, at the hash of its content. Nothing names
- * it, and the publisher deletes it after a day.
+ * They go where an image goes that was chosen and not saved: into the public store, at the hash of their content. Nothing names
+ * them there, and the publisher deletes them after a day.
  */
 export class CustomTextDraftService {
   /** @param target - the public store. */
@@ -23,11 +23,16 @@ export class CustomTextDraftService {
    * @param texts - the texts.
    * @returns the key to read them by; `null` when there are none. Rejects when the store fails.
    */
-  async keep({ customCss }: CustomTexts): Promise<string | null> {
-    if (customCss === null) {
+  async keep({
+    customCss,
+    customFooterHtml,
+    customHeaderHtml,
+  }: CustomTexts): Promise<string | null> {
+    if (customCss === null && customHeaderHtml === null && customFooterHtml === null) {
       return null;
     }
-    const bytes = new TextEncoder().encode(JSON.stringify({ customCss }));
+    const texts: CustomTexts = { customCss, customHeaderHtml, customFooterHtml };
+    const bytes = new TextEncoder().encode(JSON.stringify(texts));
     const key = await toAssetKey(bytes, 'json');
     await this.target.write(key, bytes, resolvePublishHeaders(key));
     return key;

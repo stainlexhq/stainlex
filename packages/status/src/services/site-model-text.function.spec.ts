@@ -33,6 +33,8 @@ const model: ISiteModel = {
     faviconKey: null,
     isHiddenFromSearch: false,
     customCss: null,
+    customHeaderHtml: null,
+    customFooterHtml: null,
   },
   groups: [],
   components: [],

@@ -19,7 +19,7 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL)`,
     `CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 )`,
     `CREATE TABLE publication (

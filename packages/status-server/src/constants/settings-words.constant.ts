@@ -89,28 +89,59 @@ export const settingsWords = {
   },
 
   custom: {
-    title: 'Your own CSS',
+    title: 'Your own CSS and HTML',
     intro:
-      'It changes the public page only, never this admin. Press Show preview and look before you save.',
+      'They change the public page only, never this admin. Press Show preview and look before you save.',
     css: 'Your own CSS',
     cssHint:
       "It is loaded after ours, so yours wins. Up to 100 KB. It can use files of the page's own host, written like /brand/font.woff2, and none from anywhere else. The preview leaves those files out.",
+    header: 'HTML of your own header',
+    headerHint:
+      'It takes the place of ours, which has the name and the links to /history and /uptime. Up to 20 KB. Texts, lists, pictures, drawings (SVG) and links; no scripts, forms, frames or style attributes. Give a tag a class and style it in your CSS. The class container makes it as wide as the page.',
+    footer: 'HTML of your own footer',
+    footerHint:
+      'It takes the place of ours, which has your links, the time zone and when the page last changed. The same rules.',
     names: 'Names you can rely on, and an example',
     properties: 'Set these on :root to change the whole page:',
     classes: 'Use these classes for one part of it:',
     example: 'Paste this and press Show preview to see how it works:',
     wayBack: 'Did your CSS hide the news? Clear the field and save. Or run',
     wayBackCommand: 'stainlex status publish --plain',
-    wayBackResult: 'It publishes the page without your CSS.',
+    wayBackResult: 'It publishes the page without your CSS and HTML.',
     showText: 'Show it',
     place: (line: number, column: number): string =>
       `Line ${String(line)}, character ${String(column)}:`,
     faults: {
-      [CustomTextFault.tooLong]: (): string => 'This is longer than 100 KB. Shorten it.',
+      [CustomTextFault.tooLong]: (kilobytes: string): string =>
+        `This is longer than ${kilobytes} KB. Shorten it.`,
       [CustomTextFault.tagInCss]: (): string =>
         'this is a tag of HTML. Paste only the CSS, without <style> and </style>.',
       [CustomTextFault.otherHost]: (address: string): string =>
         `"${address}" is on another host, and the page loads nothing from there. Put the file on the page's own host, and write its address without the host, like /brand/logo.png.`,
+      [CustomTextFault.script]: (tag: string): string =>
+        `<${tag}> cannot be here, because the page runs no script but its own. Take it out.`,
+      [CustomTextFault.eventAttribute]: (name: string): string =>
+        `"${name}" runs a script, and the page runs none but its own. Take it out.`,
+      [CustomTextFault.unsafeAddress]: (address: string): string =>
+        `"${address}" is not an address that a link can open here. Write it like https://example.com, /history or mailto:help@example.com.`,
+      [CustomTextFault.frame]: (tag: string): string =>
+        `<${tag}> shows something else inside the page, which is not possible here. Use a link to it.`,
+      [CustomTextFault.form]: (tag: string): string =>
+        `<${tag}> belongs to a form, and nothing can be sent from here. Use a link to a page with your form.`,
+      [CustomTextFault.style]: (name: string): string =>
+        `"${name}" does nothing here. Put the style into your own CSS, and give the tag a class.`,
+      [CustomTextFault.unknownTag]: (tag: string): string =>
+        `<${tag}> cannot be in a header or a footer. Take it out, or use a <div>.`,
+      [CustomTextFault.unknownAttribute]: (name: string): string =>
+        `the attribute "${name}" cannot be here. Take it out.`,
+      [CustomTextFault.takenId]: (id: string): string =>
+        `the page uses the id "${id}" itself. Choose another one.`,
+      [CustomTextFault.openTag]: (tag: string): string =>
+        `this <${tag}> is not closed where it should be. Add </${tag}>.`,
+      [CustomTextFault.strayEnd]: (tag: string): string =>
+        `</${tag}> closes nothing. Take it out, or open <${tag}> before it.`,
+      [CustomTextFault.unreadable]: (): string =>
+        'this is not finished, or not HTML. Look for a quote or a ">" that is missing. Write "<" in a text as &lt;.',
     } satisfies Record<CustomTextFault, (subject: string) => string>,
   },
 

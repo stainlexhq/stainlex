@@ -20,6 +20,16 @@ const otherBrand = readFileSync(
   'utf8',
 );
 
+const mockup = readFileSync(
+  new URL(
+    '../../../../wiki/07-implementation/phase-4/f50-status-page-mockups-v1/overrides.html',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const [otherHeader = ''] = /<header class="haverstock-header">.*?<\/header>/s.exec(mockup) ?? [];
+const [otherFooter = ''] = /<footer class="haverstock-footer">.*?<\/footer>/s.exec(mockup) ?? [];
+
 let screens: ComponentScreens;
 let settings: SettingsForm;
 
@@ -183,5 +193,83 @@ describe("the team's own CSS on the settings screen (F50, task 1781)", () => {
     for (const name of customStyleHelp.classes) {
       expect(style).toMatch(new RegExp(String.raw`\.${name}[\s,:>{]`));
     }
+  });
+});
+
+describe("the team's own header and footer on the settings screen (F50, task 1782)", () => {
+  it('publishes them as they were typed, and logs the old text', async () => {
+    const texts = { customHeaderHtml: otherHeader, customFooterHtml: otherFooter };
+    expect((await settings.save(texts)).status).toBe(303);
+
+    await publish();
+
+    for (const key of ['index.html', 'history', 'uptime', '404.html']) {
+      const page = await readPublic(key);
+      expect(page).toContain(otherHeader);
+      expect(page).toContain(otherFooter);
+    }
+    await settings.save({ customHeaderHtml: '' });
+    expect(await settings.readSettings()).toMatchObject({ ...texts, customHeaderHtml: null });
+    const query = { targetKinds: [ChangeTargetKind.page], limit: 1 };
+    const [change] = await screens.content.changeLog.list('page', query);
+    expect(change?.replacedTexts).toContainEqual({ name: 'customHeaderHtml', text: otherHeader });
+  });
+
+  it('refuses a script with its place, and changes nothing of the text', async () => {
+    const html = '<header>\n  <a href="/" onclick="run()">Haverstock</a>\n</header>';
+
+    const answer = await settings.save({ customHeaderHtml: html, customFooterHtml: '<p>Hi' });
+
+    expect(answer.status).toBe(422);
+    const page = await answer.text();
+    expect(readWords(page)).toContain('Line 2, character 15: "onclick" runs a script,');
+    expect(readWords(page)).toContain('Line 1, character 1: this &lt;p&gt; is not closed');
+    expect(readSentForm(page, 'name="linkUrl"').form.get('customHeaderHtml')).toBe(html);
+    expect((await settings.readSettings()).customHeaderHtml).toBeNull();
+    await expect(
+      screens.content.pageSettings.change(screens.asMember(owner), { customHeaderHtml: html }),
+    ).rejects.toThrow('your own header or footer');
+  });
+
+  it('never draws the own HTML inside the admin', async () => {
+    const drawn = /<header class="haverstock|<footer class="haverstock/;
+    const texts = { customHeaderHtml: otherHeader, customFooterHtml: otherFooter };
+    const open = await screens.openScreen('/settings', owner);
+
+    const preview = await (await settings.submit(open, { ...texts, showPreview: 'yes' })).text();
+    await settings.submit(preview, {});
+    const other = await settings.submit(open, { customHeaderHtml: '<p>Mine</p>' });
+    const conflict = await other.text();
+    const log = await screens.openScreen('/change-log', owner);
+    screens.access.clock.advance(hourMs + 1000);
+    const readOnly = await screens.openScreen('/settings', owner);
+
+    for (const page of [preview, conflict, readOnly]) {
+      expect(page).toContain('&lt;header class=&quot;haverstock-header&quot;&gt;');
+      expect(page).toMatch(/<iframe [^>]*sandbox=""/);
+    }
+    for (const page of [preview, conflict, readOnly, log]) {
+      expect(page).not.toMatch(drawn);
+    }
+    // It is in the frame alone, which `sandbox` gives an origin of its own and no script.
+    const frame = await settings.openFrame(readOnly);
+    expect(frame.headers.get('Content-Security-Policy')?.split('; ')).toContain('sandbox');
+    expect(await frame.text()).toMatch(drawn);
+  });
+
+  it('lets only an owner change it', async () => {
+    const open = await screens.openScreen('/settings', owner);
+    const change = { customHeaderHtml: '<p>Hi</p>', customFooterHtml: '<p>Bye</p>' };
+    for (const role of ['reader', 'editor']) {
+      const [, formToken = ''] =
+        / name="formToken" value="([^"]+)"/.exec(await screens.openScreen('/components', role)) ??
+        [];
+      expect((await settings.submit(open, { ...change, formToken }, role)).status).toBe(403);
+    }
+    screens.access.clock.advance(hourMs + 1000);
+    expect((await settings.submit(open, change)).status).toBe(401);
+    expect(await settings.readSettings()).toMatchObject({
+      ...{ customHeaderHtml: null, customFooterHtml: null },
+    });
   });
 });

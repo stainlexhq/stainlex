@@ -1,4 +1,5 @@
 import {
+  CustomHtmlService,
   CustomStyleService,
   CustomTextFault,
   type ICustomTextProblem,
@@ -10,6 +11,7 @@ import {
   resolveReadableAccent,
 } from '@stainlex/status';
 
+import { customTextFields } from '../constants/custom-text-fields.constant.js';
 import { imageSlots } from '../constants/image-slots.constant.js';
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { settingsWords } from '../constants/settings-words.constant.js';
@@ -31,6 +33,7 @@ type Errors = Map<string, string>;
 /** Reads the sent form of the settings, its images included, and says what does not fit (F50, SP-150 to SP-162). */
 export class SettingsReadingService {
   private readonly styles = new CustomStyleService();
+  private readonly htmls = new CustomHtmlService();
   private readonly uploads: ImageUploadService;
 
   /** @param tools - what the screen works with. */
@@ -61,6 +64,8 @@ export class SettingsReadingService {
       accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
       isNameInLogo: hasLogo && form.has('isNameInLogo'),
       customCss: readCode(form, 'customCss'),
+      customHeaderHtml: readCode(form, 'customHeaderHtml'),
+      customFooterHtml: readCode(form, 'customFooterHtml'),
       ...images,
     };
     checkTexts(fields, errors);
@@ -96,10 +101,13 @@ export class SettingsReadingService {
   }
 
   /** Refuses a text of the team's own that cannot be on the page. */
-  private checkCustomTexts({ customCss }: PageFields, errors: Errors): void {
-    const problem = customCss === null ? null : this.styles.findProblem(customCss);
-    if (problem !== null) {
-      errors.set('customCss', describeProblem(problem));
+  private checkCustomTexts(fields: PageFields, errors: Errors): void {
+    for (const { name } of customTextFields) {
+      const checker = name === 'customCss' ? this.styles : this.htmls;
+      const problem = checker.findProblem(fields[name] ?? '');
+      if (problem !== null) {
+        errors.set(name, describeProblem(problem));
+      }
     }
   }
 

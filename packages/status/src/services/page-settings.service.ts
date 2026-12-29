@@ -16,6 +16,7 @@ import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { mergeFields, toChangeTexts } from './change-texts.function.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { CustomHtmlService } from './custom-html.service.js';
 import { CustomStyleService } from './custom-style.service.js';
 import { readPageFields } from './read-page-fields.function.js';
 import { createStatusId } from './status-id.function.js';
@@ -35,6 +36,7 @@ const noPageCondition: IContentWriteCondition = {
 /** Makes the page, and reads and changes its own name, look and links (F50, design part 1 §0.1, SP-150, SP-151, SP-160 to SP-162). */
 export class PageSettingsService {
   private readonly styles = new CustomStyleService();
+  private readonly htmls = new CustomHtmlService();
 
   /**
    * @param store - reads and writes the page.
@@ -147,9 +149,17 @@ export class PageSettingsService {
   }
 
   /** Refuses a text of the team's own that is new and cannot be on the page, whatever door it comes through. */
-  private assertUsable({ customCss = null }: Partial<PageFields>): void {
-    if (customCss !== null && this.styles.findProblem(customCss) !== null) {
+  private assertUsable({
+    customCss,
+    customFooterHtml,
+    customHeaderHtml,
+  }: Partial<PageFields>): void {
+    if (this.styles.findProblem(customCss ?? '') !== null) {
       throw new ChangeRefusedException(ChangeRefusal.customCssUnusable);
+    }
+    const htmls = [customHeaderHtml ?? '', customFooterHtml ?? ''];
+    if (htmls.some((html) => this.htmls.findProblem(html) !== null)) {
+      throw new ChangeRefusedException(ChangeRefusal.customHtmlUnusable);
     }
   }
 

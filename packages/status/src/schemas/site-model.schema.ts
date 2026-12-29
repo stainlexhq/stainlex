@@ -54,6 +54,8 @@ const pageSchema = buildObjectSchema({
   faviconKey: optionalTextSchema,
   isHiddenFromSearch: switchSchema,
   customCss: optionalTextSchema,
+  customHeaderHtml: optionalTextSchema,
+  customFooterHtml: optionalTextSchema,
 });
 
 const uptimeSchema: SchemaObject = {

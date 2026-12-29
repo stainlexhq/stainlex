@@ -8,7 +8,7 @@ import type { IPreviewFields } from '../interfaces/i-preview-fields.js';
  * a preview works with several servers and on Workers.
  *
  * @param fields - the settings.
- * @param customTextKey - where the team's own CSS is, see {@link IPreviewFields}.
+ * @param customTextKey - where the team's own CSS and HTML are, see {@link IPreviewFields}.
  * @returns the last part of the address.
  */
 export function toPreviewKey(fields: PageFields, customTextKey: string | null): string {

@@ -79,6 +79,8 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
       faviconKey: null,
       isHiddenFromSearch: false,
       customCss: null,
+      customHeaderHtml: null,
+      customFooterHtml: null,
     });
     const [change] = await screens.access.server.store.reader.readAll<{ detailJson: string }>({
       sql: 'SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1',

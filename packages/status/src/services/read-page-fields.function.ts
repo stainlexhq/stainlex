@@ -58,6 +58,12 @@ function readLook(
 }
 
 /** @returns what the team wrote for the page itself. */
-function readCustomTexts(settings: IPublicPageSettings): Pick<PageFields, 'customCss'> {
-  return { customCss: settings.customCss ?? null };
+function readCustomTexts(
+  settings: IPublicPageSettings,
+): Pick<PageFields, 'customCss' | 'customHeaderHtml' | 'customFooterHtml'> {
+  return {
+    customCss: settings.customCss ?? null,
+    customHeaderHtml: settings.customHeaderHtml ?? null,
+    customFooterHtml: settings.customFooterHtml ?? null,
+  };
 }

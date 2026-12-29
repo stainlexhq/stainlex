@@ -16,6 +16,7 @@ import {
 import { customTextLimits } from '../constants/custom-text-limits.constant.js';
 import { CustomTextFault } from '../enums/custom-text-fault.enum.js';
 import type { ICustomTextProblem, ITextPlace } from '../interfaces/i-custom-text-problem.js';
+import { findLengthProblem } from './find-length-problem.function.js';
 import { isOwnFileAddress } from './own-file-address.function.js';
 
 /** The functions in which a text is the address of a file. */
@@ -53,9 +54,8 @@ export class CustomStyleService {
    * @returns the problem and its place; `null` when there is none.
    */
   findProblem(css: string): ICustomTextProblem | null {
-    if (new TextEncoder().encode(css).length > customTextLimits.cssBytes) {
-      return { fault: CustomTextFault.tooLong, subject: '', line: 1, column: 1 };
-    }
+    const lengthProblem = findLengthProblem(css, customTextLimits.cssBytes);
+    if (lengthProblem !== null) return lengthProblem;
     const context: ITokenContext = { openFunctions: [], isImporting: false };
     const tokens = tokenize({ css });
     for (const [index, token] of tokens.entries()) {

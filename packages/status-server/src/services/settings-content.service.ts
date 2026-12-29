@@ -1,5 +1,6 @@
 import type { PageFields } from '@stainlex/status';
 
+import { customTextFields } from '../constants/custom-text-fields.constant.js';
 import { settingsWords } from '../constants/settings-words.constant.js';
 import type { IAdminForm } from '../interfaces/i-admin-form.js';
 import type { IChangeSetback } from '../interfaces/i-change-setback.js';
@@ -138,7 +139,9 @@ ${await this.previews.renderPanel(view.fields, true)}
         labels.search,
         fields.isHiddenFromSearch ? labels.searchAway : labels.searchWelcome,
       ),
-      renderFact(customWords.css, renderCustomText(fields.customCss)),
+      ...customTextFields.map(({ label, name }) =>
+        renderFact(label, renderCustomText(fields[name])),
+      ),
     ];
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${settingsWords.onPageNow}</h2></div>
 <dl class="details settings-facts">${facts}</dl></section>`;

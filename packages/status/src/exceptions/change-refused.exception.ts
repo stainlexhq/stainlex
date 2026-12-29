@@ -35,6 +35,8 @@ const reasonTexts: Record<ChangeRefusal, string> = {
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
   [ChangeRefusal.customCssUnusable]:
     'your own CSS is longer than 100 KB, has a tag of HTML in it, or loads a file from another host.',
+  [ChangeRefusal.customHtmlUnusable]:
+    'your own header or footer is longer than 20 KB, or has something in it that cannot be there, such as a script, a form or a tag that is never closed.',
 };
 
 /**

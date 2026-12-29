@@ -12,6 +12,6 @@ export interface ITextPlace {
 export interface ICustomTextProblem extends ITextPlace {
   /** What is wrong. */
   fault: CustomTextFault;
-  /** What it is about, such as the address; empty when the fault says it all. */
+  /** What it is about, such as the address or the tag, or how many KB there may be; empty when the fault says it all. */
   subject: string;
 }

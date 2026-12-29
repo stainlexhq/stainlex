@@ -140,6 +140,8 @@ export function createGoodDayModel(): ISiteModel {
       faviconKey: null,
       isHiddenFromSearch: false,
       customCss: null,
+      customHeaderHtml: null,
+      customFooterHtml: null,
     },
     groups: ['Payments', 'Your account', 'Connections'].map((name, position) => ({
       id: ['payments', 'account', 'connections'][position] ?? '',

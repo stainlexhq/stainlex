@@ -1,6 +1,7 @@
 import { type PageFields, PageTheme } from '@stainlex/status';
 
 import { customStyleHelp } from '../constants/custom-style-help.constant.js';
+import { customTextFields } from '../constants/custom-text-fields.constant.js';
 import { imageSlots } from '../constants/image-slots.constant.js';
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { settingsWords } from '../constants/settings-words.constant.js';
@@ -185,16 +186,19 @@ ${rows}${problem}<p class="hint" id="links-hint">${labels.linksHint(settingsLimi
     return safeHtml`${timeZone}${search}`;
   }
 
-  /** @returns the team's own CSS, folded away: most teams never need it. It is open while something is wrong with it. */
+  /** @returns the team's own CSS and HTML, folded away: most teams never need them. They are open while one has a problem. */
   private renderCustomTexts({ fields, errors }: ISettingsReading): SafeHtml {
-    const css = this.tools.forms.renderTextArea({
-      ...{ name: 'customCss', label: customWords.css, hint: customWords.cssHint },
-      ...{ value: fields.customCss ?? '', isRequired: false, isCode: true, rowCount: 10 },
-      ...toError(errors, 'customCss'),
-    });
-    return safeHtml`<details class="form-more"${errors.has('customCss') ? ' open' : ''}><summary>${renderIcon('chevron')}${customWords.title}</summary>
+    const areas = customTextFields.map((field) =>
+      this.tools.forms.renderTextArea({
+        ...field,
+        ...{ value: fields[field.name] ?? '', isRequired: false, isCode: true },
+        ...toError(errors, field.name),
+      }),
+    );
+    const isOpen = customTextFields.some(({ name }) => errors.has(name));
+    return safeHtml`<details class="form-more"${isOpen ? ' open' : ''}><summary>${renderIcon('chevron')}${customWords.title}</summary>
 <div class="form-more-body custom-texts"><p class="hint">${customWords.intro}</p>
-${css}
+${areas}
 ${renderStyleHelp()}
 <p class="hint">${customWords.wayBack} <code>${customWords.wayBackCommand}</code>. ${customWords.wayBackResult}</p></div></details>`;
   }

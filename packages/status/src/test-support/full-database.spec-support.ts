@@ -50,6 +50,8 @@ const settings = {
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
   customCss: ':root { --status-radius: 2px; }',
+  customHeaderHtml: '<header>Larkmoor</header>',
+  customFooterHtml: '<footer>Bye</footer>',
   reminderHours: `${privateTextMark}ReminderHours`,
 };
 
