@@ -287,15 +287,14 @@ export class ParamStructService {
     context: IGoTypeContext,
   ): IGoParamsField[] {
     const { paramTypeService } = this.parts;
-    return struct.isDeclaringInlineEnums
-      ? fields.filter((field) =>
-          field.type.kind === TypeReferenceKind.enum
-            ? !struct.isInlineObject &&
-              paramTypeService.toParamsFieldType(field, struct, context) !== null
-            : paramTypeService.paramInlineObjectService.findInlineObject(field, struct, context) !==
-              null,
-        )
-      : [];
+    return fields.filter((field) =>
+      field.type.kind === TypeReferenceKind.enum
+        ? struct.isDeclaringInlineEnums &&
+          !struct.isInlineObject &&
+          paramTypeService.toParamsFieldType(field, struct, context) !== null
+        : paramTypeService.paramInlineObjectService.findInlineObject(field, struct, context) !==
+          null,
+    );
   }
 
   /**
@@ -321,7 +320,7 @@ export class ParamStructService {
     const target = {
       ...struct,
       typeName: inlineObject.name,
-      inlineEnumOwner: inlineObject.name,
+      inlineEnumOwner: inlineObject.ownerName,
       isInlineObject: true,
       isBesideRawBody: false,
       wholeBodyFieldName: null,

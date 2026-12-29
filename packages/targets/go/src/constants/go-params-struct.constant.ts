@@ -197,6 +197,7 @@ export const toParamsStructFields = (
     description: null,
     deprecation: null,
     location: ParameterLocation.body,
+    isWholeBody: true,
   };
   const otherFields = fields.filter(({ location }) => location !== ParameterLocation.body);
   return [...otherFields.slice(0, bodyIndex), wholeBodyField, ...otherFields.slice(bodyIndex)];

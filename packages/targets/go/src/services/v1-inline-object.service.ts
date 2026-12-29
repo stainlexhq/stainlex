@@ -18,7 +18,7 @@ import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoV1InlineObject } from '../interfaces/i-go-v1-inline-object.js';
-import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
+import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { V1TypeService } from './v1-type.service.js';
@@ -147,7 +147,7 @@ export class V1InlineObjectService {
    * @returns the struct or map, or `null` when the method answers with no such object or v1 does
    *   not write it.
    */
-  toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoV1MethodResponse | null {
+  toMethodResponse(method: IMethodModel, context: IGoTypeContext): IGoMethodResponse | null {
     const mapResponse = findMethodResponseMap(method);
     const type = findMethodResponseObject(method) ?? findPageItemObject(method) ?? mapResponse;
     const name = this.goNamingService.resolveMethodResponseTypeName(
@@ -170,7 +170,7 @@ export class V1InlineObjectService {
     type: IObjectTypeReference,
     name: string,
     context: IGoTypeContext,
-  ): IGoV1MethodResponse | null {
+  ): IGoMethodResponse | null {
     if (!this.isMethodObject(type)) {
       return null;
     }

@@ -4,6 +4,7 @@ import {
   isWrittenListEncoding,
   isWrittenMapEncoding,
 } from '../constants/go-params-scope.constant.js';
+import { isGoUnknownType, toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { toFormMapType } from '../constants/go-params-struct.constant.js';
 import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
@@ -52,7 +53,7 @@ export class ParamContainerTypeService {
    * @param type - the field's type.
    * @param encoding - its struct's encoding.
    * @param context - the SDK model and its naming.
-   * @param seen - the params forms already on the path, so a cycle is refused.
+   * @param seen - the params forms already on the path, so a cycle ends.
    * @returns the Go type, or `null` when v2 does not write it as a list or a map.
    */
   toContainerType(
@@ -62,7 +63,9 @@ export class ParamContainerTypeService {
     seen: readonly string[],
   ): string | null {
     if (type.kind === TypeReferenceKind.object) {
-      return this.toMapType(type, encoding, context, seen);
+      return isGoUnknownType(type) && encoding === GoParamsEncoding.json
+        ? toGoUnknownType(type, GoSurface.v2)
+        : this.toMapType(type, encoding, context, seen);
     }
     return type.kind === TypeReferenceKind.array && isWrittenListEncoding(type.items, encoding)
       ? this.toListType(type.items, context, seen)

@@ -33,7 +33,7 @@ import { GoParamsEncoding } from '../enums/go-params-encoding.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoV1ResourceFileParts } from '../interfaces/i-go-v1-resource-file-parts.js';
-import type { IGoV1MethodResponse } from '../interfaces/i-go-v1-method-response.js';
+import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
 import type { IGoV1Union } from '../interfaces/i-go-v1-union.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
 
@@ -161,7 +161,7 @@ export class V1ResourceFileService {
   private listMethodResponses(
     resource: IGoWrittenResource,
     context: IGoSdkContext,
-  ): IGoV1MethodResponse[] {
+  ): IGoMethodResponse[] {
     const { v1InlineObjectService } = this.parts.v1TypeService;
     return listWrittenMethods(resource.methods).flatMap((method) => {
       const response = v1InlineObjectService.toMethodResponse(method, context);
@@ -175,7 +175,7 @@ export class V1ResourceFileService {
    * 399, 756@f279718); a map response is its named map type there, with no doc comment
    * (WG:store.go:52-54@21c4647e).
    */
-  private renderMethodResponse(response: IGoV1MethodResponse, context: IGoSdkContext): string {
+  private renderMethodResponse(response: IGoMethodResponse, context: IGoSdkContext): string {
     const { name, type, mapType, embeddedTypeName } = response;
     if (mapType !== null) {
       return `type ${name} ${mapType}`;
@@ -198,7 +198,7 @@ export class V1ResourceFileService {
    * any depth. A named map type uses none (`toMapType` writes only untagged primitive values).
    */
   private listMethodResponseImports(
-    responses: readonly IGoV1MethodResponse[],
+    responses: readonly IGoMethodResponse[],
     context: IGoSdkContext,
   ): string[] {
     const { v1InlineObjectService } = this.parts.v1TypeService;

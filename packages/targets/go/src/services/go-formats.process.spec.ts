@@ -391,22 +391,18 @@ describe('formats and maps on both Go surfaces (M7 task 636, GH1, GA1, GO2)', ()
     },
   );
 
-  it('GH1: refuses an optional byte params field on v2 (no pin shows one), and writes a date-time one since M18 task 1338', async () => {
-    const refusedSpec = formatsSpec.replace(
-      '                data: { type: string, format: byte }\n',
-      '                data: { type: string, format: byte }\n                starts_at: { type: string, format: date-time }\n                note: { type: string, format: byte }\n',
-    );
+  it('GH1: writes every format v1 does on v2, required or not (UNCONFIRMED beyond a required byte in a body)', async () => {
+    const dataLine = '                data: { type: string, format: byte }\n';
+    const optionalLines = [
+      '                starts_at: { type: string, format: date-time }\n',
+      '                note: { type: string, format: byte }\n',
+    ];
     const model = await buildModel(
-      refusedSpec,
+      formatsSpec.replace(dataLine, [dataLine, ...optionalLines].join('')),
       buildFormatsConfig('      create: post /disks\n      list: get /disks\n', true),
     );
 
-    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
-      'method disks.create: body parameter note',
-      'method disks.list: query parameter lon',
-      // A date-time query field (`since`) is written since M18 task 1422, and a date one and a date
-      // property (`day`) by the same rules (UNCONFIRMED on v2).
-    ]);
+    expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([]);
   });
 
   it(

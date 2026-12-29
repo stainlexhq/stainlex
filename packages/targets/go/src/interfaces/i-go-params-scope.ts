@@ -18,4 +18,9 @@ export interface IGoParamsScope {
    * `string` with a field validator in `init()` (H:instance.go:1632, 1644-1648@8dd4897).
    */
   isInlineObject: boolean;
+  /**
+   * What the name of an inline object's struct ends with: `Param` in a declared model's params form
+   * (`ToolInputSchemaParam`, A:message.go@80df704, go-output-observed-v1-6), nothing in a method's params.
+   */
+  inlineObjectSuffix: string;
 }

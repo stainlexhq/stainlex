@@ -291,10 +291,9 @@ describe('inline objects on the v2 Go surface (M7 task 636 part B, GH1, GA1)', (
       'method machines.create: body parameter credentials',
       'method machines.create: body parameter gpu',
       'method machines.create: body parameter spare_gpu',
-      'method machines.create_template: body parameter template',
       'method machines.search: query parameter filter',
       'method machines.upload: body parameter meta',
-      'model Template: its params form',
+      // `Template`'s own inline object is written as its params form's struct (`ToolInputSchemaParam`, A).
     ]);
     // Since task 636 B3-v1, v1 writes response inline objects; a body inline object stays refused.
     expect(goWriter.inspect(v1Model).shapes.map(({ description }) => description)).toEqual([

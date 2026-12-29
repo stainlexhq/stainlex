@@ -12,6 +12,7 @@ import { joinGoDoc } from '../constants/go-deprecation.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { toGoStringLiteral, toGoStructTag } from '../constants/go-string-literal.constant.js';
+import type { IGoResponseStruct } from '../interfaces/i-go-response-struct.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoStructField } from '../interfaces/i-go-struct-field.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -76,10 +77,9 @@ export class ResponseStructService {
    * @returns the declarations.
    */
   renderModel(definition: IModelDefinition, context: IGoSdkContext): string {
+    const { name, description, properties } = definition;
     const [struct = '', ...inlineTypes] = this.renderStruct(
-      definition.name,
-      definition.description,
-      definition.properties,
+      { name, description, properties, embeddedTypeName: null },
       context,
     );
     const toParam =
@@ -92,16 +92,13 @@ export class ResponseStructService {
    * or a method's own (`HealthCheckResponse`, H:health.go:43-64@8dd4897), then the inline types its
    * fields name, in field order; a model's `ToParam` goes between them.
    *
-   * @param name - the struct's type name.
-   * @param description - its doc, or `null`.
-   * @param declared - its properties.
+   * @param struct - its name, doc and properties, and the model it embeds after its `JSON` field, as v1's
+   *   method response does (O:agency.go:49-53@f279718).
    * @param context - the SDK.
    * @returns the struct, then each inline type.
    */
   renderStruct(
-    name: string,
-    description: string | null,
-    declared: readonly IPropertyModel[],
+    { name, description, properties: declared, embeddedTypeName }: IGoResponseStruct,
     context: IGoSdkContext,
   ): string[] {
     const properties = listResponseProperties(declared);
@@ -121,6 +118,7 @@ export class ResponseStructService {
         '\tJSON struct {',
         ...this.goSourceService.alignColumns(metadataRows, '\t\t'),
         '\t} `json:"-"`',
+        ...(embeddedTypeName === null ? [] : [`\t${embeddedTypeName}`]),
         '}',
         '',
         '// Returns the unmodified JSON received from the API',
@@ -224,8 +222,10 @@ export class ResponseStructService {
       }
       if (inlineObject !== null) {
         const { name, typePrefix } = inlineObject;
+        const { properties: nested } = inlineObject.type;
         const doc = typePrefix === '' ? description : null;
-        return this.renderStruct(name, doc, inlineObject.type.properties, context);
+        const struct = { name, description: doc, properties: nested, embeddedTypeName: null };
+        return this.renderStruct(struct, context);
       }
       return type.kind === TypeReferenceKind.union
         ? [this.unionService.renderUnion(`${inlineName}Union`, type, context)]

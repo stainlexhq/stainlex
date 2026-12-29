@@ -70,10 +70,13 @@ export class GoResourceFileService {
     const sections = [
       this.parts.goServiceRenderer.renderService(resource, context),
       ...this.renderModels(models, context),
-      ...methodResponses.map(({ name, type, mapType }) =>
+      ...methodResponses.map(({ name, type, mapType, embeddedTypeName }) =>
         mapType === null
           ? this.parts.responseStructService
-              .renderStruct(name, null, type.properties, context)
+              .renderStruct(
+                { name, description: null, properties: type.properties, embeddedTypeName },
+                context,
+              )
               .join('\n\n')
           : `type ${name} ${mapType}`,
       ),

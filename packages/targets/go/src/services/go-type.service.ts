@@ -15,6 +15,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
+import { paramFormSuffix } from '../constants/go-params-scope.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
@@ -27,7 +28,6 @@ import { GoComposedBodyService } from './go-composed-body.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 
 /** What a declared object model's params form is named with (H:ingress.go:149@8dd4897). */
-const paramFormSuffix = 'Param';
 
 /**
  * The Go type of each primitive the skeleton writes: `int64` and `float64` for numbers, as every
@@ -511,26 +511,17 @@ export class GoTypeService {
   }
 
   /**
-   * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
-   * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
-   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). A
-   * `time.Time` in a JSON body, required or not, is v1's `date-time` field
-   * (L:authrulev2backtest.go:206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a `time.Time`
-   * params field (M18 task 1338). No v2 pin shows a query field with a format tag.
+   * Writes a v2 params field's primitive: an untagged format in any encoding (H:resource.go:199,
+   * build.go:253@8dd4897), and a tagged one in a JSON body or the query string (`isWrittenV2TaggedParam`).
    *
    * @param type - the field's type.
-   * @param isRequired - whether the field is required.
    * @param encoding - the params struct's encoding.
    * @returns the Go type, or `null` when v2 does not write it.
    */
-  toParamsPrimitiveType(
-    type: TypeReference,
-    isRequired: boolean,
-    encoding: GoParamsEncoding,
-  ): string | null {
-    const goType = this.toFormattedType(type, GoSurface.v2);
-    const isTagWritten = isWrittenV2TaggedParam(goType, isRequired && !type.isNullable, encoding);
-    return this.toFormatTag(type) === '' || isTagWritten ? goType : null;
+  toParamsPrimitiveType(type: TypeReference, encoding: GoParamsEncoding): string | null {
+    return this.toFormatTag(type) === '' || isWrittenV2TaggedParam(encoding)
+      ? this.toFormattedType(type, GoSurface.v2)
+      : null;
   }
 
   /**

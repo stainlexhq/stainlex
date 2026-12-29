@@ -296,8 +296,7 @@ export class NameCollisionService {
             ...(response === null
               ? []
               : this.parts.responseDeclaredNameService.listResponseStructNames(
-                  response.name,
-                  response.type.properties,
+                  { ...response, properties: response.type.properties },
                   `method ${resource.resourcePath.join('.')}.${method.name} (its response)`,
                   context,
                 )),

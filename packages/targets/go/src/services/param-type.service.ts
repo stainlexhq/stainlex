@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IModelDefinition,
   type IParameterModel,
+  type IPropertyModel,
   ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
@@ -12,6 +13,7 @@ import {
   goMethodRefusalRows,
   toParameterRefusal,
 } from '../constants/go-method-refusal-rows.constant.js';
+import { toModelFieldGoType } from '../constants/go-self-holding-model.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isStreamSwitch, listRequestProperties } from '../constants/go-written-scope.constant.js';
 import {
@@ -134,7 +136,7 @@ export class ParamTypeService {
    * @param field - the field.
    * @param scope - the struct's encoding and inline-enum owner.
    * @param context - the SDK model and its naming.
-   * @param seen - the params forms already on the path, so a cycle is refused.
+   * @param seen - the params forms already on the path, so a cycle ends.
    * @returns the Go type, or `null` when v2 does not write it.
    */
   toParamsFieldType(
@@ -167,11 +169,12 @@ export class ParamTypeService {
 
   /**
    * Whether a declared object model's params form is written: every property it sends has a type
-   * v2 writes in a JSON body.
+   * v2 writes in a JSON body. A model met again on the way to itself counts as written there, as it is
+   * judged by its own properties once.
    *
    * @param definition - a declared object model used in requests.
    * @param context - the SDK model and its naming.
-   * @param seen - the models already on the path, so a cycle is refused, never followed forever.
+   * @param seen - the models already on the path, so a cycle ends.
    * @returns whether it is written.
    */
   isWrittenParamForm(
@@ -179,19 +182,35 @@ export class ParamTypeService {
     context: IGoTypeContext,
     seen: readonly string[] = [],
   ): boolean {
-    const scope = toParamFormScope(definition);
     return (
-      this.responseTypeService.toModelKind(definition, context) === GoModelKind.object &&
-      !seen.includes(definition.name) &&
-      listRequestProperties(definition.properties).every(
-        (property) =>
-          this.toParamsFieldType(
-            { ...property, name: property.wireName, location: ParameterLocation.body },
-            scope,
-            context,
-            [...seen, definition.name],
-          ) !== null,
-      )
+      seen.includes(definition.name) ||
+      (this.responseTypeService.toModelKind(definition, context) === GoModelKind.object &&
+        this.listUnwrittenFormProperties(definition, context, seen).length === 0)
+    );
+  }
+
+  /**
+   * Lists the properties v2 cannot write in a declared object model's params form.
+   *
+   * @param definition - a declared object model used in requests.
+   * @param context - the SDK model and its naming.
+   * @param seen - the models already on the path (`isWrittenParamForm`).
+   * @returns the properties, in model order.
+   */
+  listUnwrittenFormProperties(
+    definition: IModelDefinition,
+    context: IGoTypeContext,
+    seen: readonly string[] = [],
+  ): IPropertyModel[] {
+    const scope = toParamFormScope(definition);
+    return listRequestProperties(definition.properties).filter(
+      (property) =>
+        this.toParamsFieldType(
+          { ...property, name: property.wireName, location: ParameterLocation.body },
+          scope,
+          context,
+          [...seen, definition.name],
+        ) === null,
     );
   }
 
@@ -316,9 +335,15 @@ export class ParamTypeService {
   ): string | null {
     const { type } = field;
     if (type.kind === TypeReferenceKind.model) {
-      return this.goTypeService.isOpenEnumField(type, field.isRequired, scope.encoding, context)
+      const goType = this.goTypeService.isOpenEnumField(
+        type,
+        field.isRequired,
+        scope.encoding,
+        context,
+      )
         ? this.goTypeService.qualifyModelName(type.name, type.name, context)
         : this.toModelFieldType(type.name, scope.encoding, context, seen);
+      return field.isWholeBody === true ? goType : toModelFieldGoType(goType, type, true, context);
     }
     return (
       this.paramContainerTypeService.toContainerType(type, scope.encoding, context, seen) ??
@@ -328,14 +353,14 @@ export class ParamTypeService {
 
   /** A primitive: bare, `param.Opt[T]` or a bare unknown value (`toV2ScalarFieldType`), or a multipart file. */
   private toPrimitiveFieldType(field: IGoParamsField, encoding: GoParamsEncoding): string | null {
-    const { type, isRequired } = field;
+    const { type } = field;
     if (type.kind !== TypeReferenceKind.primitive) {
       return null;
     }
     if (type.primitive === PrimitiveKind.file) {
       return toFileFieldType(field, encoding);
     }
-    const primitiveType = this.goTypeService.toParamsPrimitiveType(type, isRequired, encoding);
+    const primitiveType = this.goTypeService.toParamsPrimitiveType(type, encoding);
     return primitiveType === null ? null : toV2ScalarFieldType(primitiveType, field, encoding);
   }
 
