@@ -306,6 +306,7 @@ export class AdminAccess {
     return this.buildServerModule().createAdminHandler({
       store: this.server.store,
       adminUrl,
+      publicUrl: 'https://status.example.com',
       trustedProxies: 0,
       reportFailure: () => undefined,
     });

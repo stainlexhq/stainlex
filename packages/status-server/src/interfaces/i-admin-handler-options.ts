@@ -8,4 +8,6 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   store: IStatusStore;
   /** `adminUrl` of `status.yml`: the only address whose pages may change anything. */
   adminUrl: string;
+  /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */
+  publicUrl: string | null;
 }

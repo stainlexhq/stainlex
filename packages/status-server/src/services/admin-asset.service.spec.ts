@@ -34,7 +34,7 @@ describe('AdminAssetService (F50, task 1745)', () => {
       ([, path]) => path,
     );
     expect(fontPaths).toHaveLength(2);
-    for (const path of [...fontPaths, assets.iconPath, '/favicon.ico']) {
+    for (const path of [...fontPaths, assets.scriptPath, assets.iconPath, '/favicon.ico']) {
       expect((await get(path ?? '')).status).toBe(200);
     }
 

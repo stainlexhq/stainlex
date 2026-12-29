@@ -1,0 +1,71 @@
+import type { IStatusReader } from '@stainlex/status';
+
+import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
+import type { IAdminPage } from '../interfaces/i-admin-page.js';
+import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
+import type { AdminShellService } from './admin-shell.service.js';
+
+/** What every screen of the admin begins and ends with (F50, design appendix §D): the status page, and the answer. */
+export class AdminPageService {
+  /**
+   * @param reader - reads the page.
+   * @param shell - frames the screens.
+   * @param publicUrl - where readers go; `null` when `status.yml` does not say.
+   */
+  constructor(
+    private readonly reader: IStatusReader,
+    private readonly shell: AdminShellService,
+    private readonly publicUrl: string | null,
+  ) {}
+
+  /**
+   * Reads the status page. Read it before what the screen shows, so that its revision is never newer than that.
+   *
+   * @returns the page.
+   * @throws {RequestRefusedException} 404 before the set-up has made one.
+   */
+  async requirePage(): Promise<IAdminPage> {
+    const [page] = await this.reader.readAll<IAdminPage>({
+      sql: 'SELECT id, name, timeZone, revision FROM page LIMIT 1',
+      values: [],
+    });
+    if (page === undefined) {
+      throw new RequestRefusedException(404);
+    }
+    return page;
+  }
+
+  /**
+   * Answers with a screen.
+   *
+   * @param page - the status page.
+   * @param screen - the screen, without what is the same on every one.
+   * @param status - the HTTP status: 409 when a change is not saved because something else came first, 422 for a form with
+   *   a value that does not fit.
+   * @returns the answer.
+   */
+  toResponse(
+    page: IAdminPage,
+    screen: Omit<IAdminScreen, 'pageName' | 'publicUrl'>,
+    status = 200,
+  ): Response {
+    const { publicUrl } = this;
+    const markup = this.shell.renderScreen({ ...screen, pageName: page.name, publicUrl });
+    return new Response(markup.toString(), {
+      status,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+  }
+
+  /**
+   * Answers a form that did its work: the browser goes on with a GET, so that loading the screen again sends nothing.
+   *
+   * @param path - the screen to go on with.
+   * @param values - what the screen is told, by name.
+   * @returns the answer.
+   */
+  toRedirect(path: string, values: Readonly<Record<string, string>>): Response {
+    const query = new URLSearchParams(values).toString();
+    return new Response(null, { status: 303, headers: { Location: `${path}?${query}` } });
+  }
+}

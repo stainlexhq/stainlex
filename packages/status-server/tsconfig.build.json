@@ -9,7 +9,7 @@
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.spec-support.ts"],
+  "exclude": ["src/browser", "src/**/*.spec.ts", "src/**/*.spec-support.ts"],
   "references": [
     { "path": "../diagnostics/tsconfig.build.json" },
     { "path": "../monitor/tsconfig.build.json" },

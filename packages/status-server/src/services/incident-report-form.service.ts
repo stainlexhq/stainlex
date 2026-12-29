@@ -1,0 +1,98 @@
+import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
+import type { IIncidentReport } from '../interfaces/i-incident-report.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import type { IIncidentTimesReading } from '../interfaces/i-incident-times-reading.js';
+import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
+import { renderIcon } from './admin-icon.function.js';
+import type { IncidentFormService } from './incident-form.service.js';
+import { describeValues, renderMarkTemplates, renderPreview } from './incident-preview.function.js';
+import type { IncidentTimesService } from './incident-times.service.js';
+import { checkMessage, checkName } from './incident-values.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+
+const { report: words, fields: labels } = incidentWords;
+
+/**
+ * The form that puts an incident on the page, with what readers will see beside it (F50, design appendix §D, screen 2). The
+ * screen of a draft uses it too, for another text.
+ */
+export class IncidentReportFormService {
+  /**
+   * @param fields - draws the fields.
+   * @param times - reads the typed times.
+   */
+  constructor(
+    private readonly fields: IncidentFormService,
+    private readonly times: IncidentTimesService,
+  ) {}
+
+  /**
+   * Draws the form and the preview.
+   *
+   * @param view - who looks, and the page.
+   * @param report - the form.
+   * @returns both, side by side where there is room.
+   */
+  renderReport(view: IIncidentScreenView, report: IIncidentReport): SafeHtml {
+    const { path, state, action = 'report', wayOut } = report;
+    const end = {
+      consequence: incidentWords.soon,
+      buttonLabel: words.publish,
+      confirmLabel: incidentWords.confirm.publish,
+      ...(wayOut === undefined ? {} : { wayOut }),
+    };
+    return safeHtml`<div class="columns">
+<form class="panel" method="post" action="${path}" autocomplete="off" data-incident>
+${this.fields.renderHidden(view, state, { action })}
+<div class="form-section">
+${this.fields.renderName(state)}
+${this.fields.renderParts(view, state)}
+</div>
+<div class="form-section">
+<div class="when-open">${this.fields.renderState(state)}</div>
+${this.fields.renderMessage(state)}
+</div>
+${this.renderWhen(view, state)}
+${this.fields.renderEnd(state.notes, end)}
+${this.fields.renderPreviewButton()}
+</form>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">${incidentWords.readersSee}</h2></div>
+<div class="panel-body"><div class="preview" data-preview>${renderPreview(describeValues(view, state.values))}</div>${renderMarkTemplates()}</div>
+</section>
+</div>`;
+  }
+
+  /**
+   * Checks what a report needs.
+   *
+   * @param sent - the form.
+   * @param timeZone - the page's zone, in which times are typed.
+   * @returns the times, and everything that is wrong or asked.
+   */
+  checkReport(sent: ISentIncidentForm, timeZone: string): IIncidentTimesReading {
+    const reading = this.times.readTimes(sent, timeZone);
+    const errors = new Map([
+      ...checkName(sent.values),
+      ...checkMessage(sent.values),
+      ...reading.errors,
+    ]);
+    // One thing after the other: first what is wrong, then whether a time was read right.
+    return { ...reading, errors, isTimeAsked: reading.isTimeAsked && errors.size === 0 };
+  }
+
+  /** @returns when it was, folded away until somebody has use for it or something about it needs an answer. */
+  private renderWhen(view: IIncidentScreenView, { values, notes }: IIncidentFormState): SafeHtml {
+    const isTimeWrong = [...notes.errors.keys()].some((name) => /^(start|end)/.test(name));
+    const isOpen = [values.isOver, isTimeWrong, notes.question !== null, notes.isTimeAsked].some(
+      Boolean,
+    );
+    return safeHtml`<details class="form-section form-more"${isOpen ? safeHtml` open` : ''}><summary>${renderIcon('chevron')}${words.earlier}</summary>
+<div class="form-more-body">
+<div>${this.fields.renderTime('start', labels.startedOn, values.start, notes)}${this.fields.renderZone(view)}</div>
+<div><label class="choice"><input type="checkbox" name="isOver" value="yes"${values.isOver ? safeHtml` checked` : ''}>${words.isOver}</label>
+<p class="hint">${words.nobodyTold}</p></div>
+<div class="when-over">${this.fields.renderTime('end', labels.endedOn, values.end, notes)}</div>
+</div></details>`;
+  }
+}

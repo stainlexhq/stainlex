@@ -1,0 +1,61 @@
+import { LocalTimeService, TypedWindowService, WindowReadBackService } from '@stainlex/status';
+
+import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { IIncidentScreenTools } from './interfaces/i-incident-screen-tools.js';
+import type { Route } from './interfaces/i-route.js';
+import { IncidentContentService } from './services/incident-content.service.js';
+import { IncidentCorrectionService } from './services/incident-correction.service.js';
+import { IncidentCorrectionFormService } from './services/incident-correction-form.service.js';
+import { IncidentDraftService } from './services/incident-draft.service.js';
+import { IncidentFormService } from './services/incident-form.service.js';
+import { IncidentListScreenService } from './services/incident-list-screen.service.js';
+import { IncidentLogService } from './services/incident-log.service.js';
+import { IncidentNewScreenService } from './services/incident-new-screen.service.js';
+import { IncidentPageService } from './services/incident-page.service.js';
+import { IncidentPanelService } from './services/incident-panel.service.js';
+import { IncidentReportFormService } from './services/incident-report-form.service.js';
+import { IncidentScreenService } from './services/incident-screen.service.js';
+import { IncidentSetbackService } from './services/incident-setback.service.js';
+import { IncidentTimesService } from './services/incident-times.service.js';
+import { IncidentUpdateService } from './services/incident-update.service.js';
+
+/** @returns what every screen of the incidents works with. */
+function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
+  const { pages, content, forms, changeForms, setbacks, members, clock } = parts;
+  const fields = new IncidentFormService(forms, changeForms);
+  const times = new IncidentTimesService(
+    new TypedWindowService(clock, new LocalTimeService(clock)),
+    new WindowReadBackService(),
+  );
+  const reports = new IncidentReportFormService(fields, times);
+  const panels = new IncidentPanelService(fields);
+  const log = new IncidentLogService(content, members);
+  return {
+    ...{ content, changeForms, fields, times, reports, panels },
+    pages: new IncidentPageService(pages, content, clock),
+    contents: new IncidentContentService(panels, reports, fields, log),
+    setbacks: new IncidentSetbackService(members, setbacks),
+  };
+}
+
+/**
+ * Builds the screens of the incidents (F50, design appendix §D, screens 2 and 3).
+ *
+ * @param parts - what every screen of the admin is built from.
+ * @returns their lines for the route table.
+ */
+export function createIncidentRoutes(parts: IIncidentScreenParts): readonly Route[] {
+  const tools = createTools(parts);
+  const reports = new IncidentNewScreenService(tools);
+  const updates = new IncidentUpdateService(tools);
+  const drafts = new IncidentDraftService(tools, updates);
+  const corrections = new IncidentCorrectionService(
+    tools,
+    new IncidentCorrectionFormService(tools.fields),
+  );
+  return [
+    ...new IncidentListScreenService(tools).buildRoutes(),
+    ...reports.buildRoutes(),
+    ...new IncidentScreenService(tools, { updates, drafts, corrections, reports }).buildRoutes(),
+  ];
+}

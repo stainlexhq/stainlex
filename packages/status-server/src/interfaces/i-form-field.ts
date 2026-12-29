@@ -18,6 +18,18 @@ export interface ITextField extends IFormField {
   maxLength: number;
   /** Whether it may not stay empty. */
   isRequired: boolean;
+  /** How many lines a field for several lines shows; three when left out. */
+  rowCount?: number;
+}
+
+/** A box to tick that stands by itself. */
+export interface ISwitchField {
+  /** The name it is sent by; nothing is sent while it is off. */
+  name: string;
+  /** What it does when it is on. */
+  label: string;
+  /** Whether it is on. */
+  isOn: boolean;
 }
 
 /** One value to choose. */

@@ -47,10 +47,13 @@ export class ChangeLogService {
    * Lists what was done to one thing after a revision of its page.
    *
    * @param change - a change to the same thing, which names the page and the target.
-   * @param revision - the page's revision the maker of that change saw.
+   * @param revision - the page's revision the maker of that change saw; 0 for all that was ever done to it.
    * @returns the content changes after it, oldest first.
    */
-  async readChangesSince(change: IChange, revision: number): Promise<IChangeRecord[]> {
+  async readChangesSince(
+    change: Pick<IChange, 'pageId' | 'target'>,
+    revision: number,
+  ): Promise<IChangeRecord[]> {
     const rows = await this.reader.readAll<IChangeRow>({
       sql: `SELECT ${rowColumns} FROM change
   WHERE pageId = ?1 AND targetKind = ?2 AND targetId = ?3 AND json_extract(detailJson, '$.revision') > ?4

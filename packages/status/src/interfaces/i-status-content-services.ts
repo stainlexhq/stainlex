@@ -1,3 +1,4 @@
+import type { ChangeLogService } from '../services/change-log.service.js';
 import type { ComponentService } from '../services/component.service.js';
 import type { ComponentGroupService } from '../services/component-group.service.js';
 import type { ComponentOrderService } from '../services/component-order.service.js';
@@ -13,4 +14,6 @@ export interface IStatusContentServices {
   readonly componentOrder: ComponentOrderService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
+  /** What was done to each of them. */
+  readonly changeLog: Pick<ChangeLogService, 'readChangesSince'>;
 }

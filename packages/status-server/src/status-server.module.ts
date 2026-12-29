@@ -1,6 +1,7 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
+import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
@@ -8,7 +9,10 @@ import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
+import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
+import { ChangeFormService } from './services/change-form.service.js';
+import { ChangeSetbackService } from './services/change-setback.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -52,17 +56,30 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
-      const shell = new AdminShellService(assets, new AdminFormService());
-      const { store, adminUrl } = options;
+      const forms = new AdminFormService();
+      const shell = new AdminShellService(assets, forms);
+      const { store, adminUrl, publicUrl } = options;
+      const members = createMembers(store);
       const sessions = new SessionService(store, secretSource, clock);
       const guard = new AccessGuardService(
         sessions,
         new RequestForgeryGuardService(adminUrl),
         new RateLimitService(store, clock),
-        createMembers(store),
+        members,
       );
       const signInRoutes = new SignInRoutesService(createSignInLinkService(store), sessions, shell);
-      const table = new RouteTableService([...assets.buildRoutes(), ...signInRoutes.buildRoutes()]);
+      const incidentRoutes = createIncidentRoutes({
+        pages: new AdminPageService(store.reader, shell, publicUrl),
+        content: parts.statusModule.createContentServices(store),
+        ...{ forms, members, clock },
+        changeForms: new ChangeFormService(random),
+        setbacks: new ChangeSetbackService(store.reader),
+      });
+      const table = new RouteTableService([
+        ...assets.buildRoutes(),
+        ...signInRoutes.buildRoutes(),
+        ...incidentRoutes,
+      ]);
       return new RequestHandlerService(table, guard, shell, options);
     },
     createTeamAlertService: (options) =>

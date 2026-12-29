@@ -11,6 +11,8 @@ import type { IContentWrite } from '../interfaces/i-content-write.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
 import type { IIncident } from '../interfaces/i-incident.js';
 import type { IIncidentFields } from '../interfaces/i-incident-fields.js';
+import type { IIncidentListEntry } from '../interfaces/i-incident-list-entry.js';
+import type { IIncidentListQuery } from '../interfaces/i-incident-list-query.js';
 import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IIncidentUpdateFields } from '../interfaces/i-incident-update-fields.js';
@@ -31,6 +33,7 @@ import type { IncidentRecordService } from './incident-record.service.js';
 import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { readIncident } from './read-incident.function.js';
+import { readIncidentList } from './read-incident-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
 
 /**
@@ -64,6 +67,17 @@ export class IncidentService {
    */
   read(pageId: string, incidentId: string): Promise<IIncident | null> {
     return readIncident(this.store.reader, pageId, incidentId);
+  }
+
+  /**
+   * Lists incidents without their timelines.
+   *
+   * @param pageId - the page.
+   * @param query - which ones. Drafts are among them when it asks for them, and must not reach a reader of the page.
+   * @returns the incidents, the one that began last first.
+   */
+  list(pageId: string, query: IIncidentListQuery): Promise<IIncidentListEntry[]> {
+    return readIncidentList(this.store.reader, pageId, query);
   }
 
   /**

@@ -1,0 +1,207 @@
+import {
+  ComponentStatus,
+  IncidentImpact,
+  IncidentState,
+  renderUpdateText,
+  resolveIncidentState,
+  stateByStatus,
+} from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { chooseWorstMark, splitParagraphs } from '../browser/preview-words.js';
+import { fillForm, IncidentScreens } from '../test-support/incident-screens.spec-support.js';
+import { readPublicPage } from '../test-support/public-page.spec-support.js';
+import { readWords } from '../test-support/sent-page.spec-support.js';
+
+/** What stands in the form alone. */
+const marker = 'name="action" value="report"';
+
+const report = { name: 'Card payments fail', message: 'We are looking.' };
+
+let screens: IncidentScreens;
+beforeEach(async () => {
+  screens = await IncidentScreens.open();
+});
+afterEach(async () => {
+  await screens.close();
+});
+
+/** Fills in the form of a new report and sends it. */
+async function send(values: Readonly<Record<string, string>>): Promise<Response> {
+  return screens.submit(await screens.open('/incidents/new'), marker, { ...report, ...values });
+}
+
+describe('the screen that reports a problem (F50, task 1751)', () => {
+  it('shows the exact public text before it is published', async () => {
+    const api = await screens.findPart('Payments API');
+    const message = 'One <b>line</b>.\r\n\r\nAnother & more.';
+    const values = { ...report, message, [api]: 'major_outage' };
+
+    const previewed = await (await send({ ...values, isPreview: 'yes' })).text();
+    const preview = previewed.slice(previewed.indexOf('data-preview>'));
+    const [text = ''] = /<p>One .*?more\.<\/p>/.exec(preview) ?? [];
+    const words = ['Investigating', 'Card payments fail', 'Payments API Major outage'];
+    words.forEach((word) => expect(readWords(preview)).toContain(word));
+    expect(await screens.content.incidents.list('page', publicOnes)).toEqual([]);
+
+    await screens.submit(previewed, marker, {});
+
+    const publicPage = await readPublicPage(
+      screens.access.server.store.reader,
+      screens.access.parts,
+    );
+    expect(text).toBe('<p>One &lt;b&gt;line&lt;/b&gt;.</p><p>Another &amp; more.</p>');
+    expect(publicPage).toContain(text);
+    words.forEach((word) => expect(readWords(publicPage)).toContain(word));
+  });
+
+  it('publishes a report with its parts, and shows its screen', async () => {
+    const api = await screens.findPart('Payments API');
+
+    const shown = await screens.follow(
+      await send({ [api]: 'partial_outage', state: 'identified' }),
+    );
+
+    const words = readWords(shown);
+    expect(words).toContain('Published. It is on the page in about a minute.');
+    expect(words).toContain('Card payments fail Identified');
+    expect(words).toContain(
+      "Started 29 Dec, 14:12, the page's time (London). Major impact, worked out from the parts.",
+    );
+    expect(words).toContain('The editor reported this incident.');
+  });
+
+  it('makes one incident from a double click', async () => {
+    const { form } = fillForm(await screens.open('/incidents/new'), marker, report);
+
+    const answers = [
+      await screens.send('/incidents/new', form),
+      await screens.send('/incidents/new', form),
+    ];
+
+    expect(answers[0]?.headers.get('Location')).toBe(answers[1]?.headers.get('Location'));
+    expect(await screens.content.incidents.list('page', publicOnes)).toHaveLength(1);
+  });
+
+  it('says what is wrong beside the field, and keeps every value', async () => {
+    const api = await screens.findPart('Payments API');
+    const values = { message: 'My text', [api]: 'major_outage', startDate: 'next week' };
+
+    const answer = await send({ ...values, name: ' ' });
+    const shown = await answer.text();
+
+    expect(answer.status).toBe(422);
+    const words = readWords(shown);
+    expect(words).toContain('Nothing is saved yet.');
+    expect(words).toContain('Give it a name.');
+    expect(words).toContain('"next week" is not a date we can read.');
+    expect(words).toContain('Write it like 22:00.');
+    const { form } = fillForm(shown, marker, {});
+    expect(Object.keys(values).map((name) => form.get(name))).toEqual(Object.values(values));
+  });
+
+  it('asks once whether a typed start was read right, as the latest such day', async () => {
+    const asked = await send({ startDate: '28 Dec', startTime: '10 pm' });
+    const question = await asked.text();
+    expect(asked.status).toBe(422);
+    expect(readWords(question)).toContain(
+      'We read this as Monday 28 December 2026, 22:00. 22:00 UTC. Is that right?',
+    );
+
+    const changed = await screens.submit(question, marker, { startTime: '21:00' });
+    expect(changed.status).toBe(422);
+    const answer = await screens.submit(question, marker, {});
+
+    const { startedAt } = await screens.read(answer.headers.get('Location') ?? '');
+    expect(new Date(startedAt).toISOString()).toBe('2026-12-28T22:00:00.000Z');
+  });
+
+  it('asks which day a date with two readings is', async () => {
+    const question = await (await send({ startDate: '10/01/2026', startTime: '22:00' })).text();
+    expect(readWords(question)).toContain('Which day is 10/01/2026?');
+
+    const chosen = await screens.submit(question, marker, { startDay: '2026-01-10' });
+
+    expect(readWords(await chosen.text())).toContain('We read this as Saturday 10 January 2026');
+  });
+
+  it('refuses a start that is still to come', async () => {
+    const answer = await send({ startDate: 'today', startTime: '23:00' });
+
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('This is still to come.');
+  });
+
+  it('offers backfill and says nobody is told', async () => {
+    const html = readWords(await screens.open('/incidents/new'));
+    expect(html).toContain('It is already over. Add it to the history.');
+    expect(html).toContain('Nobody is told about an incident that is already over.');
+    const api = await screens.findPart('Payments API');
+    const times = { startDate: '27 Dec', startTime: '22:00', endDate: '28 Dec', endTime: '1:30' };
+
+    const asked = await send({ ...times, [api]: 'major_outage', isOver: 'yes' });
+    const answer = await screens.submit(await asked.text(), marker, {});
+    const words = readWords(await screens.follow(answer));
+
+    expect(words).toContain('Nobody was told.');
+    expect(words).toContain('It lasted 3 hours 30 minutes');
+    const incident = await screens.read(answer.headers.get('Location') ?? '');
+    expect(incident).toMatchObject({ state: 'resolved', isBackfilled: true });
+    const [component] = await screens.content.components.list('page');
+    expect(component?.shownStatus).toBe('operational');
+  });
+
+  it('asks for the end of an incident that is over', async () => {
+    const answer = await send({ startDate: '27 Dec', startTime: '22:00', isOver: 'yes' });
+
+    expect(answer.status).toBe(422);
+    expect(await answer.text()).toContain('id="endDate-error"');
+  });
+
+  it('keeps the text when a part was archived meanwhile', async () => {
+    const api = await screens.findPart('Payments API');
+    const html = await screens.open('/incidents/new');
+    await screens.content.components.archive(screens.asMember('owner'), api.slice(5));
+
+    const answer = await screens.submit(html, marker, { ...report, [api]: 'major_outage' });
+    const shown = await answer.text();
+
+    expect(answer.status).toBe(422);
+    expect(readWords(shown)).toContain('A part was archived in the meantime.');
+    expect(fillForm(shown, marker, {}).form.get('message')).toBe(report.message);
+  });
+
+  it('opens for an editor only', async () => {
+    expect((await screens.request('/incidents/new', 'reader')).status).toBe(403);
+    expect(await screens.open('/incidents', 'reader')).not.toContain('/incidents/new');
+  });
+});
+
+/** Every incident that readers see. */
+const publicOnes = { states: [IncidentState.investigating, IncidentState.resolved], limit: 9 };
+
+describe('the preview the script draws (F50, task 1751)', () => {
+  it.each([
+    'One line',
+    'One\nstill one\n\nTwo',
+    ' \r\n\r\n Spaces \r\n \t \r\n\r\nbetween',
+    '# Head\n\n- a and b',
+    '\n\n',
+  ])('splits %j into the paragraphs of the page', (text) => {
+    const drawn = splitParagraphs(text).map((paragraph) => `<p>${paragraph}</p>`);
+
+    expect(drawn.join('')).toBe(renderUpdateText(text).toString());
+  });
+
+  it('gives an open incident the mark the page gives it', () => {
+    const statuses = [undefined, ...Object.values(ComponentStatus)];
+    for (const one of statuses) {
+      for (const other of statuses) {
+        const chosen = [one, other].filter((status) => status !== undefined);
+        const components = chosen.map((status) => ({ status }));
+        const mark = resolveIncidentState({ components, impact: IncidentImpact.none });
+        expect(chooseWorstMark(chosen.map((status) => stateByStatus[status]))).toBe(mark);
+      }
+    }
+  });
+});

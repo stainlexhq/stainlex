@@ -6,7 +6,9 @@ import type { ILocalTimeReading } from '../interfaces/i-local-time-reading.js';
 import type { IPossibleDay } from '../interfaces/i-possible-day.js';
 import type { IReadMomentFields } from '../interfaces/i-read-moment-fields.js';
 import type { ITypedMoment } from '../interfaces/i-typed-moment.js';
+import type { TypedMomentReading } from '../interfaces/i-typed-moment-reading.js';
 import type { ITypedWindow } from '../interfaces/i-typed-window.js';
+import type { ITypedWindowContext } from '../interfaces/i-typed-window-context.js';
 import type { TypedWindowReading } from '../interfaces/i-typed-window-reading.js';
 import type { IWindowFieldProblem } from '../interfaces/i-window-field-problem.js';
 import type { IWindowMoment } from '../interfaces/i-window-moment.js';
@@ -48,17 +50,42 @@ export class TypedWindowService {
    */
   read(typed: ITypedWindow): TypedWindowReading {
     const words = resolveDateTimeWords(typed.language);
-    const now = this.clock.now();
-    if (this.localTime.readTime(toTimeText(now.getTime()), typed.zoneId).problem !== null) {
-      return toProblem(WindowField.zone, words.unknownZone(typed.zoneId));
-    }
-    const today = toLocalDayTime(now, typed.zoneId).day;
-    const start = readFields(typed.start, WindowField.date, today, typed.language);
+    const today = this.findToday(typed.zoneId);
+    if (today === null) return toProblem(WindowField.zone, words.unknownZone(typed.zoneId));
+    const start = readFields(typed.start, WindowField.date, today, typed);
     if ('lengthText' in typed.end) {
       return this.readWithLength(typed, start, typed.end.lengthText, words);
     }
-    const end = readFields(typed.end, WindowField.endDate, today, typed.language);
+    const end = readFields(typed.end, WindowField.endDate, today, typed);
     return this.readWithEnd(typed.zoneId, start, end, words);
+  }
+
+  /**
+   * Reads one date and time, where no window is asked for, such as the start of an incident.
+   *
+   * @param typed - the two fields as typed.
+   * @param context - the zone and the language of the person, and which day one without a year is.
+   * @returns the moment; or a question, when the date has two readings and the time is right; or every problem at once.
+   */
+  readMoment(typed: ITypedMoment, context: ITypedWindowContext): TypedMomentReading {
+    const { zoneId } = context;
+    const words = resolveDateTimeWords(context.language);
+    const today = this.findToday(zoneId);
+    if (today === null) return toProblem(WindowField.zone, words.unknownZone(zoneId));
+    const fields = readFields(typed, WindowField.date, today, context);
+    const unread = findUnread([fields], [], words);
+    if (unread !== null) return unread;
+    const at = this.toMoment(fields, zoneId);
+    return at === null
+      ? toUnreadableDate(fields, words)
+      : { outcome: TypedWindowOutcome.moment, zoneId, at };
+  }
+
+  /** @returns the day it is in a zone, or `null` when the runtime does not know the zone. */
+  private findToday(zoneId: string): string | null {
+    const now = this.clock.now();
+    const isKnown = this.localTime.readTime(toTimeText(now.getTime()), zoneId).problem === null;
+    return isKnown ? toLocalDayTime(now, zoneId).day : null;
   }
 
   /** Reads a window that says how long it is. The length is real time, also when the clocks change inside it. */
@@ -127,13 +154,13 @@ function readFields(
   typed: ITypedMoment,
   dateField: IReadMomentFields['dateField'],
   today: string,
-  language: string,
+  { language, yearlessDay }: ITypedWindowContext,
 ): IReadMomentFields {
   return {
     typed,
     dateField,
     timeField: dateField === WindowField.date ? WindowField.time : WindowField.endTime,
-    days: readTypedDate(typed.dateText, today, language),
+    days: readTypedDate(typed.dateText, today, language, yearlessDay),
     time: readTypedTime(typed.timeText),
   };
 }
