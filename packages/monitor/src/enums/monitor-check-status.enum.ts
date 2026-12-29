@@ -8,4 +8,9 @@ export enum MonitorCheckStatus {
   failed = 'failed',
   /** The check did not run, such as when an `{{env.NAME}}` it uses is unset. */
   skipped = 'skipped',
+  /**
+   * The run's deadline came before the check had an answer (F50, appendix 2 §G). Neither a failure nor a recovery: it
+   * alerts nobody, leaves the check's state as it was and counts nowhere.
+   */
+  notRun = 'notRun',
 }

@@ -143,6 +143,7 @@ async function runAt(
       repositoryRoot: directory,
       reportPath: null,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       location,
       history: 'shared-history',
       dashboard: null,

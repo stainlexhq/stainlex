@@ -41,6 +41,8 @@ export interface IMonitorRunOnceRequest {
   includesDashboardExcerpts: boolean;
   /** The most checks the run executes at once, a whole number from 1; `defaultMonitorConcurrency` on the bundled runners. */
   concurrency: number;
+  /** How long the runtime lets the run take before it kills it, in milliseconds; see `IMonitorRunRequest`. */
+  hostTimeLimitMs: number;
   /** A fixed placeholder on the bundled runners, whose model comes from `BundledApiModelLoader`. */
   buildSource: IMonitorBuildSource;
 }

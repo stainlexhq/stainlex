@@ -228,8 +228,8 @@ stainlex --format json monitor run --no-notify > report.json
 Read it top down:
 
 - `isFailing`: `true` when any check failed or was skipped, or a message was not delivered.
-- `checks[]`, sorted by name: `name`, `file`, `status` (`passed`, `failed` or `skipped`), `attempts`, `durationMs`,
-  `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`.
+- `checks[]`, sorted by name: `name`, `file`, `status` (`passed`, `failed`, `skipped` or `notRun`), `attempts`, `durationMs`,
+  `recovered`, `missedRuns`, `overlapSkipped`, and `steps[]`. `notRun`: a serverless run's time limit came first; it alerts nobody, and the check is due next run.
 - `steps[]`: `index`, `label`, `status` (`passed`, `failed`, `skipped` or `notRun`), `failure`, `request`, `response`,
   `assertions[]`, `extracted`.
 - `failure` is `{ kind, reason }`. `kind` is `assertion`, `timeout`, `network`, `unresolvedVariable`, `script`,

@@ -4,6 +4,7 @@ import type { IMonitorSettingsFile } from './i-monitor-settings-file.js';
 import type { IMonitorState } from './i-monitor-state.js';
 import type { IQuorumOutcome } from './i-quorum-outcome.js';
 import type { ISlackRunLinks } from './i-slack-run-links.js';
+import type { RunDeadlineService } from '../services/run-deadline.service.js';
 
 /**
  * What `MonitorRunService` resolved before the checks ran and reads again after them, for design §5 steps 6–8 and
@@ -34,4 +35,6 @@ export interface IRunCompletionScope {
    * absent or `null` when no quorum applies, and every channel alerts as before M17.
    */
   quorum?: IQuorumOutcome | null;
+  /** When the run must stop its alerts (F50, appendix 2 §G); absent when its host sets no time limit. */
+  deadline?: RunDeadlineService | undefined;
 }

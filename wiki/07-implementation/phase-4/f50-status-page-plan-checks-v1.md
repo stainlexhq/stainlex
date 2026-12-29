@@ -82,6 +82,8 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 | Task | Codes |
 |---|---|
 | 1721 | `Status/ConfigInvalid` (1739), `Status/LiteralSecret` (1739), `Status/SecretMissing` (1739), `Status/HostsNotSeparate` (1739), `Status/SharedProvider` (1774), `Status/NodeTooOld` (1722), `Status/DatabaseUnusable` (1722), `Status/SchemaStepFailed` (1722), `Status/StoreWithoutConditions` (1731), `Status/StoreOnlyFromGoogle` (1771), `Status/PublishFailed` (1735), `Status/PublishContended` (1736), `Status/PublicAddressWrong` (1771), `Status/ForeignFile` (1736), `Status/EmergencyTakenIn` (1742), `Status/EmergencyConflict` (1742), `Status/EmergencyFieldRefused` (1738), `Status/NotCaughtUp` (1754), `Status/DatabaseBehind` (1742), `Status/OldPagesMissing` (1740), `Status/ModelTooNew` (1738), `Status/AdminUnreachable` (1762), `Status/FeedQuiet` (1763), `Status/CheckUnknown` (1763), `Status/ProxyNotTrusted` (1774), `Status/AlwaysOnline` (1774), `Status/AlertFailed` (1755), `Status/SignInMethodInvalid` (1756), `Status/BackupMissing` (1769), `Status/DrillDue` (1774) |
+| 1723 | `Status/EditedMeanwhile` (1723), `Status/ChangeIdReused` (1723) |
+| 1724 | `Status/TargetMissing` (1724), `Status/ChangeRefused` (1724) |
 | 1785 | `Status/MailPaused` (1791), `Status/MailLimitLow` (1793), `Status/SenderNotVerified` (1793), `Status/ImportIncomplete` (1802), `Status/NotYetHonoured` (1802) |
 
 ### Commands

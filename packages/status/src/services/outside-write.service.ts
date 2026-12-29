@@ -1,0 +1,85 @@
+import type { IClock } from '@stainlex/writer-kit';
+
+import {
+  outsideContentColumns,
+  outsideContentTables,
+} from '../constants/outside-content-tables.constant.js';
+import { DatabaseUnusableException } from '../exceptions/database-unusable.exception.js';
+import type { IChange } from '../interfaces/i-change.js';
+import type { IChangeRecord } from '../interfaces/i-change-record.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { ChangeLogService } from './change-log.service.js';
+import { findUpdatedColumns, findWrittenTable } from './find-written-table.function.js';
+
+/**
+ * Writes what no reader of the page could see: sessions, people, keys, leases, the monitor's signals (F50, design part 1
+ * §4.2).
+ *
+ * @remarks
+ * It neither reads nor moves the page's revision, so nothing written here can make an incident post fail or retry. It
+ * refuses a statement that writes anything else, with a plain error, because that is a fault in stainlex. Of the page's
+ * own tables it may update only the columns that note who was already told.
+ */
+export class OutsideWriteService {
+  /**
+   * @param database - the database.
+   * @param changeLog - makes and reads the log's rows.
+   * @param clock - the only source of now, for when a change was made.
+   */
+  constructor(
+    private readonly database: IStatusDatabase,
+    private readonly changeLog: ChangeLogService,
+    private readonly clock: IClock,
+  ) {}
+
+  /**
+   * Runs statements that need no log row, all or none.
+   *
+   * @param statements - inserts, updates and deletes outside the page content.
+   * @returns how many rows each changed, in order; rejects with the cause, nothing written, when one fails.
+   */
+  async write(statements: readonly IStatusStatement[]): Promise<number[]> {
+    statements.forEach(assertOutsideContent);
+    return this.database.writeBatch(statements);
+  }
+
+  /**
+   * Makes a change that belongs in the change log, such as an owner's to a person or a key, once.
+   *
+   * @param change - who does what to what.
+   * @param statements - the statements that do it.
+   * @returns the change as logged; for a repeated id, the record of the first request.
+   * @throws {ChangeIdReusedException} when the id belongs to a different change.
+   * @throws {DatabaseUnusableException} when the database failed; the change may be sent again with the same id.
+   */
+  async writeLogged(
+    change: IChange,
+    statements: readonly IStatusStatement[],
+  ): Promise<IChangeRecord> {
+    const atMs = this.clock.now().getTime();
+    const record: IChangeRecord = { ...change, atMs, revision: null, replacedTexts: [] };
+    try {
+      await this.write([this.changeLog.toUnguardedInsert(record), ...statements]);
+      return record;
+    } catch (error) {
+      if (error instanceof DatabaseUnusableException) throw error;
+      const earlier = await this.changeLog.findEarlier(change);
+      if (earlier === null) throw error;
+      return earlier;
+    }
+  }
+}
+
+/** Refuses a statement that writes page content, or of which nobody can say what it writes. */
+function assertOutsideContent({ sql }: IStatusStatement): void {
+  const table = findWrittenTable(sql) ?? '';
+  const allowedColumns = outsideContentColumns.get(table);
+  const isOutside =
+    allowedColumns === undefined
+      ? outsideContentTables.has(table)
+      : findUpdatedColumns(sql)?.every((column) => allowedColumns.has(column)) === true;
+  if (!isOutside) {
+    throw new Error(`Page content is written through ContentWriteService only: ${sql}`);
+  }
+}

@@ -274,6 +274,7 @@ async function runMonitor(
     repositoryRoot: directory,
     reportPath: null,
     overlapSkippedByName: new Map(),
+    hostTimeLimitMs: null,
     location: 'default',
     history: null,
     dashboard: null,

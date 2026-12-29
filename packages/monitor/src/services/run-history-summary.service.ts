@@ -32,7 +32,8 @@ export class RunHistorySummaryService {
    * Each of the record's checks gains a result in `recent` (the newest `historyRecentKept` kept, oldest first) and is
    * counted in its UTC day; days older than `keepDays` before the record's day are dropped. A failed check becomes the
    * `lastFailure`, and the run's deliveries that name a check are kept with it (ruling R29). A check the run did
-   * not select (the daemon runs only the due ones) keeps its entry unchanged. A check's `lastClaimSeq` is the quorum's,
+   * not select (the daemon runs only the due ones) or did not reach (`notRun`) keeps its entry unchanged, so its newest
+   * result stays the last real one for the quorum, the streaks and the uptime. A check's `lastClaimSeq` is the quorum's,
    * from `lastClaimSeqs`, else carried over, and its `openClaim` follows from it.
    *
    * @param summary - the location's summary, or `null` when it has none.
@@ -49,7 +50,8 @@ export class RunHistorySummaryService {
     lastClaimSeqs: ReadonlyMap<string, number> = new Map(),
   ): IRunHistorySummary {
     const checksByName = new Map((summary?.checks ?? []).map((check) => [check.name, check]));
-    for (const check of record.checks) {
+    const answered = record.checks.filter(({ status }) => status !== MonitorCheckStatus.notRun);
+    for (const check of answered) {
       const folded = this.foldCheck(checksByName.get(check.name), check, record, keepDays);
       const seq = lastClaimSeqs.get(check.name) ?? checksByName.get(check.name)?.lastClaimSeq;
       checksByName.set(

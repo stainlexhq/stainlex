@@ -26,9 +26,9 @@ import {
 import {
   createScriptedServer,
   FakeClock,
-  FakeTimer,
   type IScriptedServerHandle,
   LoopbackOnlyHttpRequester,
+  RetryOnlyTimer,
   ScriptedAction,
   SecretSentinelScanner,
 } from '@stainlex/monitor/test-support';
@@ -108,7 +108,7 @@ async function startCore(): Promise<ICoreHarness> {
     monitorPartOverrides: {
       clock,
       monotonicClock: new FakeClock(),
-      timer: new FakeTimer(clock),
+      timer: new RetryOnlyTimer(clock),
       httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
       generatorVersion: stainlexVersion,
       stateStore: new RoutingMonitorStateStore(

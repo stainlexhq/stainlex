@@ -30,3 +30,9 @@ export const workersD1HistoryLocation = `d1://${runnerEnvironmentVariables.state
  * storage calls.
  */
 export const workersMonitorConcurrency = 4;
+
+/**
+ * How long Cloudflare lets one cron run take, in milliseconds: 15 minutes of wall time
+ * (https://developers.cloudflare.com/workers/platform/limits/, `wiki/99-method/raw/12-serverless-runner-facts.md`).
+ */
+export const workersHostTimeLimitMs = 900_000;

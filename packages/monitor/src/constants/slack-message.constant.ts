@@ -4,6 +4,9 @@ export const slackFailedColor = '#D93F0B';
 /** The bar colour of a passed or recovered check's card. */
 export const slackPassedColor = '#2EB67D';
 
+/** The bar colour of the card of a check the run did not reach: neither good nor bad. */
+export const slackNotRunColor = '#8D8D8D';
+
 /** The most cards one message carries; the rest become `…and <n> more` (design §6). */
 export const maxSlackCards = 5;
 
@@ -24,6 +27,7 @@ export const slackStatusLabels = {
   passed: 'Passed',
   failed: 'Failed',
   skipped: 'Skipped',
+  notRun: 'Not run',
 } as const;
 
 /** The field headings of a card, in column order: two per row. */

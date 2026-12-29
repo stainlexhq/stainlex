@@ -197,6 +197,7 @@ async function runImported(
       repositoryRoot: directory,
       reportPath: null,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       environment: {},
       buildSource: {
         startDirectory: directory,

@@ -57,10 +57,10 @@ describe('RateLimitService (F50, task 1746)', () => {
     }
   });
 
-  it('allows ten requests to sign in in ten minutes for an address', async () => {
+  it('allows sixty requests to sign in in ten minutes for an address, which an office may share', async () => {
     const signIn = { path: '/sign-in', address: '203.0.113.5' };
 
-    expect((await sendTimes(11, signIn)).lastIndexOf(200)).toBe(9);
+    expect((await sendTimes(61, signIn)).lastIndexOf(200)).toBe(59);
     access.clock.advance(10 * minuteMs - 1);
     expect((await access.server.send(signIn)).status).toBe(429);
     access.clock.advance(1);
@@ -84,7 +84,7 @@ describe('RateLimitService (F50, task 1746)', () => {
     const signIn = { path: '/sign-in' };
     const readCounts = (): Promise<object[]> =>
       access.server.database.readAll({ sql: 'SELECT * FROM rateCount', values: [] });
-    await sendTimes(10, signIn);
+    await sendTimes(60, signIn);
     const counts = await readCounts();
     access.clock.advance(1_000);
 
@@ -104,7 +104,7 @@ describe('RateLimitService (F50, task 1746)', () => {
       { method: 'POST', path: '/sign-in/test', form: { memberId: 'editor' }, headers: forged },
     ];
     for (const stranger of strangers) {
-      expect(new Set(await sendTimes(31, stranger))).toEqual(new Set([403]));
+      expect(new Set(await sendTimes(61, stranger))).toEqual(new Set([403]));
     }
     expect(
       new Set(await sendTimes(31, { path: '/me', cookie: `${cookie.slice(0, -4)}AAAA` })),
@@ -136,12 +136,12 @@ describe('RateLimitService (F50, task 1746)', () => {
 
   it('counts the whole network of an IPv6 address as one', async () => {
     const networkStatuses: number[] = [];
-    for (let host = 1; host <= 11; host += 1) {
+    for (let host = 1; host <= 61; host += 1) {
       const address = `2001:db8:0:1::${host.toString(16)}`;
       networkStatuses.push((await access.server.send({ path: '/sign-in', address })).status);
     }
 
-    expect(networkStatuses.indexOf(429)).toBe(10);
+    expect(networkStatuses.indexOf(429)).toBe(60);
     const sameNetwork = { path: '/sign-in', address: '2001:0db8:0000:0001:ffff::' };
     expect((await access.server.send(sameNetwork)).status).toBe(429);
     const nextNetwork = { path: '/sign-in', address: '2001:db8:0:2::1' };
@@ -150,9 +150,9 @@ describe('RateLimitService (F50, task 1746)', () => {
 
   it('goes on after the clock was set back', async () => {
     const signIn = { path: '/sign-in' };
-    await sendTimes(10, signIn);
+    await sendTimes(60, signIn);
     access.clock.advance(-60 * minuteMs);
 
-    expect((await sendTimes(11, signIn)).lastIndexOf(200)).toBe(9);
+    expect((await sendTimes(61, signIn)).lastIndexOf(200)).toBe(59);
   });
 });

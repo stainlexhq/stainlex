@@ -149,10 +149,35 @@ const statusServerImportRestriction = {
 };
 
 /**
+ * Who may hold the status database itself (F50, design part 1 §4.2): the services that keep the rule for every write, and
+ * the wiring that gives them to the others as an `IStatusStore`. A service that needs one of its own, such as the
+ * backup's, is added here, where a reviewer sees it.
+ */
+const statusDatabaseHolders = [
+  'packages/status/src/index.ts',
+  'packages/status/src/status-store.module.ts',
+  'packages/status/src/interfaces/i-status-module.ts',
+  'packages/status/src/services/content-write.service.ts',
+  'packages/status/src/services/outside-write.service.ts',
+  'packages/status/src/services/schema-step.service.ts',
+];
+const statusDatabaseMessage =
+  'Read and write through IStatusStore: page content goes through its contentWrites, so that no change is lost or unlogged.';
+const statusDatabasePortRestriction = {
+  regex: String.raw`\bstatus-database\.port\b`,
+  message: statusDatabaseMessage,
+};
+const statusDatabaseNameRestriction = {
+  regex: '^@stainlex/status$',
+  importNames: ['IStatusDatabase'],
+  message: statusDatabaseMessage,
+};
+
+/**
  * Refuses modules by name, imported or exported from (`no-restricted-imports`) and loaded with `import()`, which that
- * rule does not see (`no-restricted-syntax`).
+ * rule does not see (`no-restricted-syntax`). A restriction of single names is about types, which `import()` cannot load.
  *
- * @param {Array<typeof nodeImportRestriction>} restrictions what to refuse, and why
+ * @param {Array<{ regex: string, message: string, importNames?: string[] }>} restrictions what to refuse, and why
  * @returns {Record<string, unknown>} an ESLint rules object
  */
 function importRestrictionRules(restrictions) {
@@ -160,10 +185,12 @@ function importRestrictionRules(restrictions) {
     'no-restricted-imports': ['error', { patterns: restrictions }],
     'no-restricted-syntax': [
       'error',
-      ...restrictions.map(({ regex, message }) => ({
-        selector: `ImportExpression > Literal[value=/${regex}/]`,
-        message,
-      })),
+      ...restrictions
+        .filter(({ importNames }) => importNames === undefined)
+        .map(({ regex, message }) => ({
+          selector: `ImportExpression > Literal[value=/${regex}/]`,
+          message,
+        })),
     ],
   };
 }
@@ -379,6 +406,14 @@ export default tseslint.config(
   // The status packages' layers (F50, task 1720). Specs and their support run on Node only, so they may use its built-ins.
   {
     files: ['packages/status/src/**/*.ts'],
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      statusDatabasePortRestriction,
+    ]),
+  },
+  {
+    files: statusDatabaseHolders,
     rules: importRestrictionRules([nodeImportRestriction, statusServerImportRestriction]),
   },
   {
@@ -388,7 +423,7 @@ export default tseslint.config(
   {
     files: ['packages/status-server/src/**/*.ts'],
     ignores: ['**/*.{spec,spec-support}.ts'],
-    rules: importRestrictionRules([nodeImportRestriction]),
+    rules: importRestrictionRules([nodeImportRestriction, statusDatabaseNameRestriction]),
   },
 
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and

@@ -11,6 +11,7 @@ export {
   defaultMonitorLocation,
   runLeaseHeldCode,
 } from './constants/monitor-defaults.constant.js';
+export { serverlessHostTimeLimitMs } from './constants/run-deadline.constant.js';
 export { runnerLabels } from './constants/monitor-run-links.constant.js';
 export { heartbeatFailedCode } from './constants/heartbeat.constant.js';
 export { requireMonitorLocation } from './services/monitor-location.function.js';

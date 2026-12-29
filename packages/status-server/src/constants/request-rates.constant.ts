@@ -11,8 +11,11 @@ export const requestRates: Readonly<Record<RouteLimit, IRequestRate>> = {
   [RouteLimit.write]: { maxRequests: 30, windowMs: minuteMs },
   /** For an IP address. */
   [RouteLimit.open]: { maxRequests: 300, windowMs: minuteMs },
-  /** For an IP address; {@link accountSignInRate} is the one for an account. */
-  [RouteLimit.signIn]: { maxRequests: 10, windowMs: 10 * minuteMs },
+  /**
+   * For an IP address, which a whole office shares, and one sign-in at a provider is about three requests.
+   * {@link accountSignInRate} is the one for an account.
+   */
+  [RouteLimit.signIn]: { maxRequests: 60, windowMs: 10 * minuteMs },
   /** For an IP address. */
   [RouteLimit.signUp]: { maxRequests: 10, windowMs: 60 * minuteMs },
   /** For an API key. */

@@ -1,0 +1,13 @@
+import type { ComponentService } from '../services/component.service.js';
+import type { ComponentGroupService } from '../services/component-group.service.js';
+import type { ComponentOrderService } from '../services/component-order.service.js';
+
+/** The services that read and change what the page shows (F50, design part 1 §3). Later tasks add theirs. */
+export interface IStatusContentServices {
+  /** The components. */
+  readonly components: ComponentService;
+  /** Their groups. */
+  readonly componentGroups: ComponentGroupService;
+  /** The order of both. */
+  readonly componentOrder: ComponentOrderService;
+}

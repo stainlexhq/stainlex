@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { SchemaStepService } from '@stainlex/status';
+import { createStatusModule, type IStatusModuleParts, SchemaStepService } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
@@ -263,10 +263,10 @@ export class AdminAccess {
 
   /** @returns the handler of the admin as the module builds it, over the first server's database. */
   async buildAdminHandler(): Promise<RequestHandlerService> {
+    const parts: IStatusModuleParts = { clock: this.clock, random: { nextFloat: () => 0.5 } };
     const serverModule = createStatusServerModule({
-      statusModule: { services: [] },
-      clock: this.clock,
-      random: { nextFloat: () => 0.5 },
+      ...parts,
+      statusModule: createStatusModule(parts),
       secretSource: new WebCryptoSecretSource(),
     });
     return serverModule.createAdminHandler({
