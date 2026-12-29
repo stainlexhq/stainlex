@@ -7,6 +7,7 @@ import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fiel
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import { mergeFields } from './change-texts.function.js';
 import {
+  assertComponentsPlanned,
   assertDowntimeFields,
   assertSettledFieldsKept,
   describeDowntimeParts,
@@ -15,6 +16,7 @@ import {
 import { assertDowntimeMoveAllowed, assertNextMoveKept } from './downtime-move.function.js';
 import { assertUpdateText, orderIncidentUpdates } from './incident-check.function.js';
 import { describeNextUpdate } from './incident-update.function.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 
 /**
  * What readers are told when a move has no text. `/api/v2` has no state for a cancelled downtime, so there only this text
@@ -36,6 +38,7 @@ export type NewDowntimeUpdate = IDowntimeUpdateFields &
  * @param maker - who asks for it.
  * @param present - the downtime as it is.
  * @param fields - what is to change; a field left out stays.
+ * @param spokenOfIds - the components the maker speaks of, which the downtime must be about.
  * @returns the downtime with its new fields. What follows from them is still to be worked out.
  * @throws {ChangeRefusedException} when it is over, or has begun and something settled was to change, or a field does not
  *   fit.
@@ -44,11 +47,15 @@ export function describeChangedDowntime(
   maker: ChangeActorKind,
   present: IDowntime,
   fields: Partial<IDowntimeFields>,
+  spokenOfIds: readonly string[] = [],
 ): IDowntime {
   assertDowntimeMoveAllowed(maker, present, [present.state, present.state]);
+  const { scheduledFor, scheduledUntil } = fields;
+  assertMomentsInRange({ scheduledFor, scheduledUntil });
   const presentFields = toDowntimeFields(present);
   const changedFields = mergeFields(presentFields, fields);
   assertDowntimeFields(changedFields);
+  assertComponentsPlanned(changedFields, spokenOfIds);
   assertSettledFieldsKept(present, presentFields, changedFields);
   return { ...present, ...describeDowntimeParts(changedFields) };
 }
@@ -69,6 +76,7 @@ export function addDowntimeUpdate(
   fields: NewDowntimeUpdate,
   atMs: number,
 ): IIncidentUpdate[] {
+  assertMomentsInRange({ displayAt: fields.displayAt });
   const fitting = withFittingTime(maker, present, fields);
   const { update: described, from } = describeNextUpdate(present, fitting, atMs);
   const update = withUsualText(described, from);

@@ -1,4 +1,4 @@
-import { type IIncident, IncidentOrigin, IncidentState } from '@stainlex/status';
+import { type IIncident, IncidentOrigin, IncidentState, joinNames } from '@stainlex/status';
 
 import { updateStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
@@ -27,12 +27,14 @@ export class IncidentPanelService {
    * @param view - who looks, and the page.
    * @param incident - the incident, which readers see already.
    * @param state - the form.
+   * @param failingNames - the components whose checks fail now.
    * @returns the panel. After somebody else came first it says so on its buttons.
    */
   renderUpdateForm(
     view: IIncidentScreenView,
     incident: IIncident,
     state: IIncidentFormState,
+    failingNames: readonly string[],
   ): SafeHtml {
     const path = toIncidentPath(incident);
     const isFresh = state.values.message === '' && !state.isConflict;
@@ -55,6 +57,7 @@ ${this.fields.renderMessage(state)}
 ${this.fields.renderTextPreview(state)}
 <div class="when-unresolved">${this.fields.renderParts(view, state)}</div>
 ${this.fields.renderReleasedParts(view, state)}
+${renderStillFailing(failingNames)}
 </div>
 ${this.fields.renderEnd(state.notes, end)}
 </form>
@@ -118,6 +121,12 @@ function renderPostLabel({ state }: IIncident): SafeHtml {
     ? [updateWords.reopen, updateWords.post]
     : [updateWords.post, updateWords.resolve];
   return safeHtml`<span class="when-unresolved">${open}</span><span class="when-resolved">${resolved}</span>`;
+}
+
+/** @returns what a person should know who resolves an incident while its checks fail; the style shows it then. */
+function renderStillFailing(names: readonly string[]): SafeHtml | string {
+  const text = updateWords.stillFailing(joinNames(names), names.length === 1);
+  return names.length === 0 ? '' : safeHtml`<p class="hint when-resolved">${text}</p>`;
 }
 
 /** @returns where a draft comes from, or what became of it. */

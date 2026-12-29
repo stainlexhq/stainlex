@@ -28,6 +28,8 @@ export enum ChangeRefusal {
   claimAfterResolving = 'claimAfterResolving',
   /** A past incident does not say when it started and when it ended. */
   pastTimesMissing = 'pastTimesMissing',
+  /** A time is not in the years 2000 to 2100. */
+  momentOutOfRange = 'momentOutOfRange',
   /** The time is still to come. */
   timeInFuture = 'timeInFuture',
   /** The time is before the incident started, or another update would change its place. */
@@ -38,6 +40,8 @@ export enum ChangeRefusal {
   downtimeBegun = 'downtimeBegun',
   /** The status a check's failure is to mean is not one of trouble. */
   checkStatusInvalid = 'checkStatusInvalid',
+  /** What is said of a downtime names a component that it is not about. */
+  componentNotInDowntime = 'componentNotInDowntime',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
   /** The page's own CSS cannot be on the page. */

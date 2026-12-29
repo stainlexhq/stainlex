@@ -21,7 +21,7 @@ export class PageTimeService {
       month: '2-digit',
       day: '2-digit',
     });
-    return `${parts.get('year') ?? ''}-${parts.get('month') ?? ''}-${parts.get('day') ?? ''}`;
+    return `${(parts.get('year') ?? '').padStart(4, '0')}-${parts.get('month') ?? ''}-${parts.get('day') ?? ''}`;
   }
 
   /** @returns the day a number of days later, or earlier when it is negative. */

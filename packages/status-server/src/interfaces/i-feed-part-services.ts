@@ -1,5 +1,6 @@
-import type { ComponentSignalService, IStatusReader } from '@stainlex/status';
+import type { ComponentSignalService, IStatusClockServices, IStatusReader } from '@stainlex/status';
 
+import type { DraftAlertService } from '../services/draft-alert.service.js';
 import type { FeedReaderService } from '../services/feed-reader.service.js';
 import type { FeedSourceService } from '../services/feed-source.service.js';
 import type { FeedTroubleService } from '../services/feed-trouble.service.js';
@@ -15,7 +16,11 @@ export interface IFeedPartServices {
   sources: FeedSourceService;
   /** Judges them. */
   signals: ComponentSignalService;
-  /** Finds what the team must know. */
+  /** Prepares the drafts, and withdraws them. */
+  drafts: IStatusClockServices['drafts'];
+  /** Tells the team of them. */
+  draftAlerts: DraftAlertService;
+  /** Finds what else the team must know. */
   troubles: FeedTroubleService;
   /** Tells it. */
   alerts: TeamAlertService;

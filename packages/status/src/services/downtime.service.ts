@@ -38,6 +38,7 @@ import { assertComponentsKnown, assertUpdateText } from './incident-check.functi
 import type { IncidentRecordService } from './incident-record.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { applyUpdateEdit } from './incident-update.function.js';
+import { assertMomentsInRange } from './moment-range.function.js';
 import { readDowntime } from './read-downtime.function.js';
 import { readDowntimeList } from './read-downtime-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
@@ -112,6 +113,7 @@ export class DowntimeService {
     const change = { action: 'create', target, writtenTexts: toDowntimeTexts(opening) };
     return this.write(request, change, async (context) => {
       const { reader, atMs } = context;
+      assertMomentsInRange(opening);
       await assertIdsFree(reader, [id, updateId]);
       const downtime = describeNewDowntime({ ...opening, id, updateId }, actor.kind, atMs);
       assertDowntimeMoveAllowed(actor.kind, null, [null, downtime.state]);
@@ -197,7 +199,7 @@ export class DowntimeService {
     fields: IDowntimeChange,
   ): Promise<IChangeRecord> {
     const { message, state, displayAt, isTellingWanted, updateId, ...others } = fields;
-    const { metadataJson, ...parts } = others;
+    const { metadataJson, spokenOfIds = [], ...parts } = others;
     const said = { message, state, displayAt, isTellingWanted };
     const newUpdateId = updateId ?? createStatusId(this.random);
     const { pageId, actor } = request.change;
@@ -208,7 +210,7 @@ export class DowntimeService {
     return this.write(request, change, async (context) => {
       const present = await requireDowntime(context.reader, pageId, downtimeId);
       const changed = {
-        ...describeChangedDowntime(actor.kind, present, parts),
+        ...describeChangedDowntime(actor.kind, present, parts, spokenOfIds),
         metadataJson: metadataJson === undefined ? present.metadataJson : metadataJson,
       };
       await assertComponentsKnown(context.reader, pageId, changed.components, present.components);
@@ -254,6 +256,7 @@ export class DowntimeService {
     return this.write(request, change, async (context) => {
       const { reader, atMs } = context;
       const present = await requireDowntime(reader, pageId, downtimeId);
+      assertMomentsInRange({ displayAt: edit.displayAt });
       const { updates, replaced } = applyUpdateEdit(present.updates, updateId, edit, atMs);
       updates.forEach(assertUpdateText);
       const changed = { ...present, updates: orderDowntimeUpdates(updates, atMs, edit.displayAt) };

@@ -8,7 +8,7 @@ export interface ISignalSource {
   previous: ISignal;
   /** What each of its checks says. */
   verdicts: readonly ICheckVerdict[];
-  /** Whether a draft or an incident of the signal is open. */
+  /** Whether a draft or an incident of the signal is open, or its failure was waved away and is not over yet. */
   isIncidentOpen: boolean;
   /** The time, and the component's waiting times. */
   rule: ICheckRule;
