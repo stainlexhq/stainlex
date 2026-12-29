@@ -94,6 +94,7 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
       accentColour: '#3b2fb8',
       logoKey: null,
       darkLogoKey: null,
+      isNameInLogo: false,
       faviconKey: null,
       isHiddenFromSearch: false,
     });
@@ -291,6 +292,29 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     expect(await screens.openScreen('/components', owner)).toMatch(
       /<link rel="icon" href="\/assets\/[\da-f]{32}\.ico">/,
     );
+  });
+
+  it('hides the name beside a logo that shows it, and gives it back with the logo gone', async () => {
+    expect(await screens.openScreen('/settings', owner)).not.toContain('name="isNameInLogo"');
+    await save({ logoFile: createFile(png), isNameInLogo: 'on' });
+    const send = await screens.access.openAdmin();
+    const openAll = async (): Promise<string[]> => [
+      await screens.openScreen('/components', owner),
+      await (await send({ path: '/sign-in' })).text(),
+      await (await send({ path: '/nothing-here' })).text(),
+      await (await openFrame(await screens.openScreen('/settings', owner))).text(),
+    ];
+    for (const page of await openAll()) {
+      expect(page).toMatch(/<img src="[^"]+" alt="Larkmoor status" height="28">/);
+      expect(page).not.toContain('class="status-name"');
+    }
+
+    await save({ removeLogo: 'on' });
+
+    expect((await readSettings()).isNameInLogo).toBe(false);
+    for (const page of await openAll()) {
+      expect(page).toContain('<span class="status-name">Larkmoor status</span>');
+    }
   });
 
   it('takes an image away', async () => {

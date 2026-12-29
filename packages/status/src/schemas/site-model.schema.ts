@@ -50,6 +50,7 @@ const pageSchema = buildObjectSchema({
   accentColour: optionalTextSchema,
   logoKey: optionalTextSchema,
   darkLogoKey: optionalTextSchema,
+  isNameInLogo: switchSchema,
   faviconKey: optionalTextSchema,
   isHiddenFromSearch: switchSchema,
 });

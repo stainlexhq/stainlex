@@ -25,6 +25,8 @@ export interface ISitePage {
   logoKey: string | null;
   /** The key of the logo for a dark page; `null` when the logo is good on both. */
   darkLogoKey: string | null;
+  /** Whether the logo shows the name already, so that the name is not written beside it. */
+  isNameInLogo: boolean;
   /** The key of the favicon's file; `null` for the first letter of the name. */
   faviconKey: string | null;
   /** Whether search engines are asked to stay away. */

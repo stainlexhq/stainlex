@@ -54,7 +54,7 @@ export const settingsWords = {
     linkLabelOf: (place: number): string => `Text of link ${String(place)}`,
     linkUrlOf: (place: number): string => `Address of link ${String(place)}`,
     linksHint: (most: number): string =>
-      `Such as your website, or help@example.com. Up to ${String(most)}. Clear both fields to take a link away.`,
+      `Such as your website, or help@example.com. Up to ${String(most)}. Clear both fields to remove a link.`,
     timeZone: 'Time zone of the page',
     timeZoneHint: 'Its days begin at midnight there.',
     isHiddenFromSearch: 'Ask search engines not to list the page',
@@ -72,7 +72,8 @@ export const settingsWords = {
     icon: "Icon in the browser's tab",
     iconHint:
       'A square PNG of 64 by 64 pixels, or an ICO file. Without it, the tab shows the first letter of the name.',
-    remove: 'Take it away',
+    nameInLogo: 'The logo shows our name already',
+    remove: 'Remove',
     removeNamed: (label: string): string => ` (${label})`,
     now: (label: string): string => `${label} as chosen now`,
     tooLarge: (megabytes: string): string =>

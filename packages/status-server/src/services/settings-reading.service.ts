@@ -44,6 +44,8 @@ export class SettingsReadingService {
   async readForm(form: FormData, view: ISettingsView): Promise<ISettingsReading> {
     const errors: Errors = new Map();
     const theme = Object.entries(PageTheme).find(([name]) => name === readText(form, 'theme'))?.[1];
+    const images = await this.readImages(form, errors);
+    const hasLogo = images.logoKey !== null || images.darkLogoKey !== null;
     const fields: PageFields = {
       name: readText(form, 'name'),
       headline: readOptionalText(form, 'headline'),
@@ -53,7 +55,8 @@ export class SettingsReadingService {
       isHiddenFromSearch: form.has('isHiddenFromSearch'),
       theme: theme ?? view.fields.theme,
       accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
-      ...(await this.readImages(form, errors)),
+      isNameInLogo: hasLogo && form.has('isNameInLogo'),
+      ...images,
     };
     checkTexts(fields, errors);
     checkLinks(fields, errors);

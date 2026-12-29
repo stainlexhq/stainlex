@@ -23,7 +23,7 @@ const shell = new AdminShellService(assets, new AdminFormService(), {
   readBrand: (): Promise<PageBrand> =>
     Promise.resolve({
       ...{ name: 'Larkmoor', theme: PageTheme.dark },
-      ...{ logoKey: null, darkLogoKey: null, faviconKey: null },
+      ...{ logoKey: null, darkLogoKey: null, isNameInLogo: false, faviconKey: null },
     }),
 });
 const quickLimits: IRequestLimits = {

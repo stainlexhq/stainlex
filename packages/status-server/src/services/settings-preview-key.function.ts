@@ -11,9 +11,19 @@ import type { IPreviewFields } from '../interfaces/i-preview-fields.js';
  * @returns the last part of the address.
  */
 export function toPreviewKey(fields: PageFields): string {
-  const { name, headline, timeZone, theme, accentColour, logoKey, darkLogoKey, links } = fields;
+  const {
+    name,
+    headline,
+    timeZone,
+    theme,
+    accentColour,
+    logoKey,
+    darkLogoKey,
+    isNameInLogo,
+    links,
+  } = fields;
   const preview: IPreviewFields = {
-    ...{ name, headline, timeZone, theme, accentColour, logoKey, darkLogoKey },
+    ...{ name, headline, timeZone, theme, accentColour, logoKey, darkLogoKey, isNameInLogo },
     linkLabels: links.map(({ label }) => label),
   };
   const bytes = new TextEncoder().encode(JSON.stringify(preview));
@@ -53,9 +63,17 @@ function isPreviewFields(value: unknown): value is IPreviewFields {
   new Intl.DateTimeFormat('en', { timeZone });
   return (
     ['headline', 'logoKey', 'darkLogoKey'].every((key) => isTextOrNull(fields.get(key))) &&
-    isColourOrNull(fields.get('accentColour')) &&
-    Object.values<unknown>(PageTheme).includes(fields.get('theme')) &&
+    isLook(fields) &&
     isLabelList(fields.get('linkLabels'))
+  );
+}
+
+/** @returns whether the theme, the accent colour and the switch of the logo are what the settings can hold. */
+function isLook(fields: ReadonlyMap<string, unknown>): boolean {
+  return (
+    typeof fields.get('isNameInLogo') === 'boolean' &&
+    isColourOrNull(fields.get('accentColour')) &&
+    Object.values<unknown>(PageTheme).includes(fields.get('theme'))
   );
 }
 

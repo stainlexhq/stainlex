@@ -310,7 +310,8 @@ colours.
 
 **Name and logo** stand wherever ours could: in the header of the page, in the admin's menu, on its sign-in screen and on every
 page that says no. Without a logo the name stands alone, and without a favicon the tab shows its first letter. Our mark is in
-the "Powered by" line only. A logo is 28 px high. The admin follows the page's theme.
+the "Powered by" line only. A logo is 28 px high. For one that shows the name already, a switch
+hides the name beside it, and the name becomes the text of the image. The admin follows the page's theme.
 
 **The accent colour** is refused when links in it could not be read, with the nearest shade that can. With the theme `auto`, each
 look gets its own readable shade, since no one colour is readable on both.

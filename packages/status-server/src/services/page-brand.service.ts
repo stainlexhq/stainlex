@@ -13,6 +13,7 @@ const namelessBrand: PageBrand = {
   theme: PageTheme.dark,
   logoKey: null,
   darkLogoKey: null,
+  isNameInLogo: false,
   faviconKey: null,
 };
 

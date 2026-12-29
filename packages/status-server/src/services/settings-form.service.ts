@@ -85,7 +85,7 @@ export class SettingsFormService {
       tooLargeText: imageWords.tooLargeBeforeSending,
       ...toError(reading.errors, name),
     });
-    return safeHtml`<div>${field}${this.renderChosenImage(reading.fields, slot)}</div>`;
+    return safeHtml`<div>${field}${this.renderChosenImage(reading.fields, slot)}${this.renderNameSwitch(reading.fields, slot)}</div>`;
   }
 
   /** @returns the image that is chosen now, on the ground it is made for: the field for the file cannot say which it is. */
@@ -101,6 +101,21 @@ export class SettingsFormService {
       keyName === 'darkLogoKey' || (fields.theme === PageTheme.dark && fields.darkLogoKey === null);
     const theme = isForDark ? PageTheme.dark : PageTheme.light;
     return safeHtml`<div class="chosen-image"><span class="brand-sample" data-theme="${theme}"><img src="/${key}" alt="${imageWords.now(label)}"></span><label class="choice"><input type="checkbox" name="${removeName}"><span>${imageWords.remove}<span class="hidden-text">${imageWords.removeNamed(label)}</span></span></label></div>`;
+  }
+
+  /** @returns the box that hides the name beside the logo: under the first logo, once there is any. */
+  private renderNameSwitch(
+    { darkLogoKey, isNameInLogo, logoKey }: PageFields,
+    { keyName }: IImageSlot,
+  ): SafeHtml | string {
+    const hasLogo = logoKey !== null || darkLogoKey !== null;
+    return keyName === 'logoKey' && hasLogo
+      ? this.tools.forms.renderSwitch({
+          name: 'isNameInLogo',
+          label: imageWords.nameInLogo,
+          isOn: isNameInLogo,
+        })
+      : '';
   }
 
   private renderLook({ fields, errors }: ISettingsReading): SafeHtml {

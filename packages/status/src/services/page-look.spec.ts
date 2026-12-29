@@ -16,6 +16,7 @@ const brand: PageBrand = {
   theme: PageTheme.auto,
   logoKey: 'assets/a.png',
   darkLogoKey: 'assets/b.png',
+  isNameInLogo: false,
   faviconKey: null,
 };
 

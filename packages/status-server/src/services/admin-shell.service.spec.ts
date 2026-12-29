@@ -14,6 +14,7 @@ const brand: PageBrand = {
   theme: PageTheme.dark,
   logoKey: null,
   darkLogoKey: null,
+  isNameInLogo: false,
   faviconKey: null,
 };
 const shell = new AdminShellService(await AdminAssetService.create(), forms, {

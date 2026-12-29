@@ -37,12 +37,16 @@ function readWords(
 /** @returns the page's colours and images. */
 function readLook(
   settings: IPublicPageSettings,
-): Pick<PageFields, 'theme' | 'accentColour' | 'logoKey' | 'darkLogoKey' | 'faviconKey'> {
+): Pick<
+  PageFields,
+  'theme' | 'accentColour' | 'logoKey' | 'darkLogoKey' | 'isNameInLogo' | 'faviconKey'
+> {
   return {
     theme: settings.theme ?? PageTheme.dark,
     accentColour: settings.accentColour ?? null,
     logoKey: settings.logoKey ?? null,
     darkLogoKey: settings.darkLogoKey ?? null,
+    isNameInLogo: settings.isNameInLogo ?? false,
     faviconKey: settings.faviconKey ?? null,
   };
 }

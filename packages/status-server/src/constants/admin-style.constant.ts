@@ -158,6 +158,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }
 .input[type='file']::file-selector-button { min-height: calc(var(--status-control) - 0.625rem); margin: 0 var(--status-space-3) 0 0; padding: 0 var(--status-space-3); border: 1px solid var(--status-line-strong); border-radius: 4px; background: transparent; color: var(--status-text); font: 500 var(--status-size-small) / 1 var(--status-font); cursor: pointer; }
 .chosen-image { display: flex; flex-wrap: wrap; align-items: center; gap: var(--status-space-2) var(--status-space-4); margin-top: var(--status-space-3); }
+.chosen-image + .choice { margin-top: var(--status-space-2); }
 .chosen-image .brand-sample { min-height: 2.75rem; padding: var(--status-space-2) var(--status-space-3); }
 .chosen-image img { display: block; width: auto; height: 1.75rem; max-width: 10rem; object-fit: contain; }
 .colour-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
