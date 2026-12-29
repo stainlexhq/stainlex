@@ -6,6 +6,7 @@ import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
+import { createHomeRoutes } from './home-screens.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
@@ -28,8 +29,11 @@ import { ApiKeyService } from './services/api-key.service.js';
 import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
+import { DowntimeDueService } from './services/downtime-due.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
+import { FeedSourceService } from './services/feed-source.service.js';
 import { MemberService } from './services/member.service.js';
+import { MonitorViewService } from './services/monitor-view.service.js';
 import { PageBrandService } from './services/page-brand.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
@@ -72,7 +76,7 @@ function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): Team
 /** @returns what the screens of the components work with. */
 function createComponentTools(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl }: IAdminHandlerOptions,
+  { store, publicUrl, monitorHistory }: IAdminHandlerOptions,
   shell: AdminShellService,
 ): IComponentScreenTools {
   const content = statusModule.createContentServices(store);
@@ -80,6 +84,12 @@ function createComponentTools(
   return {
     pages,
     views: new ComponentViewService(pages, content),
+    monitorViews: new MonitorViewService(
+      new FeedSourceService(store, clock),
+      content.componentChecks,
+      clock,
+      monitorHistory !== undefined,
+    ),
     content,
     forms: new AdminFormService(),
     changeForms: new ChangeFormService(random),
@@ -88,24 +98,26 @@ function createComponentTools(
   };
 }
 
-/** @returns the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
   { statusModule, random, secretSource }: IStatusServerModuleParts,
-  options: IAdminHandlerOptions,
+  { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
   tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
 ): readonly Route[] {
-  const { store, publicUrl, publishTarget, reportFailure, isTeamTold, catchUpGate } = options;
-  const { waitingSteps } = statusModule.createClockServices(store, catchUpGate);
+  const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
+  const dues = new DowntimeDueService(waitingSteps);
   const { pageSettings } = tools.content;
   const setUpScreen = new SetUpScreenService({
     ...tools,
     ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
   });
+  const { offParts = [], hasTeamAlerts = false } = host;
   return [
+    ...createHomeRoutes({ ...tools, reader: store.reader, dues, offParts, hasTeamAlerts }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
-    ...createDowntimeRoutes(tools, { waitingSteps, isTeamTold }),
+    ...createDowntimeRoutes(tools, { dues, hasTeamAlerts }),
     ...createSettingsRoutes({
       ...tools,
       settings: pageSettings,
@@ -168,7 +180,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell }),
-        ...createApiRoutes(store, tools.content, random),
+        ...createApiRoutes(store, tools, publicUrl, random),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },

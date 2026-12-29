@@ -25,10 +25,10 @@ is [part 1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.
 | Escaping, bars and theme are not exported | Exported |
 
 ```text
-history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
+history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, nextRunBy, isRunFinished, minFailingLocations,
   hosts: [ "api.example.com" ],     the host names the checks called, each once, at most 50
   checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs,
-                         recent: "pfppsppknp" (the last ten runs, newest last) } },
+                         nextRunBy, recent: "pfppsppknp" (the last ten runs, newest last) } },
   outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
 history/days/<location>/<yyyy-mm-dd>.json
   { schemaVersion, countedRuns: [ { runId, write } ], movedFromSummaryAt?,
@@ -112,7 +112,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number |
 | `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use |
 | `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` |
-| `Status/FeedQuiet` | Warning | The monitor's feed is older than three intervals |
+| `Status/FeedQuiet` | Warning | The monitor's feed says nothing after `nextRunBy`, the time by which its next run was due |
 | `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run |
 | `Status/MailPaused` | Error | The provider refused the login or the rate; the queue waits |
 | `Status/MailLimitLow` | Warning | One update to everyone would pass `email.perDay` |

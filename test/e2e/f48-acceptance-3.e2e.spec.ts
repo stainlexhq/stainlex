@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { createStainlexCore, stainlexVersion } from '@stainlex/core';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,10 +9,13 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type IMonitorDaemonRequest,
   type IMonitorRunReport,
+  type IMonitorRunRequest,
   type IMonitorState,
   type ISlackWebhookBody,
   MonitorCheckStatus,
   NodeHttpRequester,
+  parseStatusFeedText,
+  StatusFeedState,
 } from '../../packages/monitor/src/index.js';
 import {
   createScriptedServer,
@@ -21,6 +25,8 @@ import {
   LoopbackOnlyHttpRequester,
   ScriptedAction,
 } from '../../packages/monitor/src/test-support/monitor.spec-support.js';
+import { GlobalClock } from '../../packages/monitor/src/services/global.clock.js';
+import { GlobalMonotonicClock } from '../../packages/monitor/src/services/global.monotonic-clock.js';
 import { repositoryRoot, runCli, testTimeoutMs } from './e2e-support.js';
 
 /**
@@ -48,6 +54,7 @@ const runsPerDay = 1440;
 const dayStart = new Date('2026-12-11T00:00:00.000Z');
 const scratchDirectory = mkdtempSync(join(tmpdir(), 'stainlex-f48-acceptance-3-'));
 const stops: Array<() => Promise<void>> = [];
+const feedWaitLimitMs = 40_000;
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -253,6 +260,89 @@ describe('f48-acceptance-3', () => {
       expect((JSON.parse(posts[0]?.body ?? '') as ISlackWebhookBody).text).toMatch(
         /Missed runs: \*heartbeat\* last ran .*, 17 min ago; about 2 runs missed \(every 5m\)/u,
       );
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    'has the outage in the feed after a killed run',
+    async () => {
+      const failing = await createScriptedServer().start([
+        {
+          method: 'GET',
+          path: '/ok',
+          responses: [{ action: ScriptedAction.respond, status: 500, body: {} }],
+        },
+        { method: 'GET', path: '/stuck', responses: [{ action: ScriptedAction.hang }] },
+      ]);
+      stops.push(() => failing.stop());
+      const { directory, statePath } = writeWorkspace(
+        'killed-run',
+        buildCheckText('broken', failing.origin, '1m', []),
+      );
+      writeFileSync(
+        join(directory, 'stuck.monitor.yml'),
+        buildCheckText('stuck', failing.origin, '1m', []).replace('/ok', '/stuck'),
+      );
+      const historyRoot = join(scratchDirectory, 'killed-run', 'history');
+      const feedPath = join(historyRoot, 'history', 'feed', 'default.json');
+      const core = createStainlexCore({
+        clock: new GlobalClock(),
+        random: { nextFloat: () => 0.5 },
+        monitorPartOverrides: {
+          httpRequester: new LoopbackOnlyHttpRequester(
+            new NodeHttpRequester(new GlobalMonotonicClock()),
+          ),
+          generatorVersion: stainlexVersion,
+        },
+      });
+      const request: IMonitorRunRequest = {
+        checkDirectory: directory,
+        statePath,
+        names: [],
+        isDueOnly: false,
+        environmentName: null,
+        label: null,
+        concurrency: 16,
+        runnerIntervalMs: null,
+        runnerLabel: null,
+        isNotifying: false,
+        repositoryRoot: directory,
+        reportPath: null,
+        overlapSkippedByName: new Map(),
+        hostTimeLimitMs: null,
+        location: 'default',
+        history: historyRoot,
+        dashboard: null,
+        includesDashboardExcerpts: true,
+        environment: {},
+        buildSource: {
+          startDirectory: directory,
+          configOverride: null,
+          specOverrides: [],
+          isVerbose: false,
+          allowRemoteRefs: false,
+        },
+      };
+      const stopHost = new AbortController();
+      const run = core.monitor.run(request, stopHost.signal).catch(() => null);
+
+      // The check that hangs keeps the run open past its first partial write; the host then stops it.
+      for (let waitedMs = 0; !existsSync(feedPath) && waitedMs < feedWaitLimitMs; waitedMs += 500) {
+        await delay(500);
+      }
+      const feedRead = parseStatusFeedText(readFileSync(feedPath, 'utf8'), 'default');
+      stopHost.abort();
+      await run;
+
+      expect(feedRead.problem).toBeNull();
+      expect(feedRead.feed?.isRunFinished).toBe(false);
+      expect(feedRead.feed?.checks.broken?.state).toBe(StatusFeedState.failing);
+      expect(feedRead.feed?.checks.broken?.recent).toBe('f');
+      expect(feedRead.feed?.checks.stuck).toBeUndefined();
+      expect(feedRead.feed?.outages).toMatchObject([
+        { check: 'broken', endedAt: null, failedRuns: 1, isSlowOnly: false },
+      ]);
     },
     testTimeoutMs,
   );

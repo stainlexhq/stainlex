@@ -29,4 +29,5 @@ export type { TeamAlertService } from './services/team-alert.service.js';
 export type { ITeamAlert } from './interfaces/i-team-alert.js';
 export type { ITeamAlertOutcome } from './interfaces/i-team-alert-outcome.js';
 export type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
+export type { IFeedStore } from './interfaces/i-feed-store.js';
 export type { TickLoopService } from './services/tick-loop.service.js';

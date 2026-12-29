@@ -45,6 +45,26 @@ function defineEditTests(databases: IStatusStoreDatabases): void {
     });
   });
 
+  it('starts with its components in any order, and gives it another end, in one change', async () => {
+    const { firstClock, firstContent } = await openComponentServers(databases);
+    const { downtimes } = firstContent;
+    const componentIds = await createComponents(firstContent, 'API', 'Web');
+    const id = await planDowntime(firstContent, { componentIds });
+    firstClock.nowMs = hour(2);
+    await downtimes.change(describeRequest('s'), id, {
+      ...{ ...goTo('in_progress'), message: undefined, scheduledUntil: hour(5) },
+    });
+    const same = { componentIds: componentIds.toReversed(), name: 'Longer upgrade' };
+
+    await downtimes.change(describeRequest('n'), id, same);
+
+    const downtime = await requireDowntimeRead(firstContent, id);
+    expect(downtime).toMatchObject({ name: 'Longer upgrade', state: 'in_progress' });
+    expect([downtime.scheduledUntil, downtime.updates.length]).toEqual([hour(5), 2]);
+    const fewer = { componentIds: componentIds.slice(1) };
+    await expectRefused([['downtimeBegun', downtimes.change(describeRequest('f'), id, fewer)]]);
+  });
+
   it('refuses a correction that does not fit', async () => {
     const { firstContent } = await openComponentServers(databases);
     const { downtimes } = firstContent;

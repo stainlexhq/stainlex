@@ -98,6 +98,7 @@ function scopeOf(
     },
     selected: [],
     loadedCheckNames: [],
+    schedulesByCheck: new Map(),
     previous,
     previousRevision: null,
     isStateUnreadable: false,

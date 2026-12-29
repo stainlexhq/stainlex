@@ -22,11 +22,11 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 export class DowntimePreviewService {
   /**
    * @param pageTime - writes days and times.
-   * @param isTeamTold - whether the team is told of downtime on any channel.
+   * @param hasTeamAlerts - whether the team is told of downtime on any channel.
    */
   constructor(
     private readonly pageTime: PageTimeService,
-    private readonly isTeamTold: boolean,
+    private readonly hasTeamAlerts: boolean,
   ) {}
 
   /**
@@ -63,7 +63,7 @@ export class DowntimePreviewService {
       zoneText: personZoneWords.short(zone.place),
     };
     return safeHtml`${this.renderPreview(view, state)}
-${renderSteps(shown, this.isTeamTold)}`;
+${renderSteps(shown, this.hasTeamAlerts)}`;
   }
 
   /** @returns the downtime as readers will see it, with the window in the page's time. */

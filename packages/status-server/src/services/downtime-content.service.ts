@@ -6,14 +6,16 @@ import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IDowntimeClock } from '../interfaces/i-downtime-clock.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
+import type { IDueAct } from '../interfaces/i-due-act.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
+import { renderMessage } from './admin-message.function.js';
 import { renderFact } from './component-facts.function.js';
 import {
   isEnded,
-  toUpdateDraftName,
   isRunning,
   listComponentNames,
   toDowntimePath,
+  toUpdateDraftName,
 } from './downtime-facts.function.js';
 import { formatTeamTime, renderSteps } from './downtime-steps.function.js';
 import type { DowntimeTapService } from './downtime-tap.service.js';
@@ -59,19 +61,49 @@ export class DowntimeContentService {
     if (isEnded(downtime) || (isRunning(downtime) && !view.isEditor)) {
       return facts;
     }
-    const due = await this.clock.dues.renderDue(view, downtime);
-    const first = isRunning(downtime)
-      ? safeHtml`<div class="stack">
-${due.hasButtons ? '' : this.taps.renderFinish(view, downtime)}
-${this.renderUpdateForm(view, downtime, update)}
-</div>
+    const due = await this.findDue(view, downtime);
+    const panels = isRunning(downtime)
+      ? safeHtml`${this.renderRunning(view, downtime, update, due?.by === 'heldEnd')}
 ${facts}`
       : safeHtml`${facts}
 ${this.renderNext(view, downtime)}`;
-    return safeHtml`${due.message}<div class="columns columns-even">
-${first}
+    return safeHtml`${this.renderDue(view, downtime, due)}<div class="columns columns-even">
+${panels}
 </div>
 ${view.isEditor ? this.taps.renderCancel(view, downtime) : ''}`;
+  }
+
+  /** @returns what a person can do while it runs. While its end is held, the buttons to finish are in the message. */
+  private renderRunning(
+    view: IDowntimeScreenView,
+    downtime: IDowntime,
+    update: IIncidentFormState,
+    isHeld: boolean,
+  ): SafeHtml {
+    return safeHtml`<div class="stack">
+${isHeld ? '' : this.taps.renderFinish(view, downtime)}
+${this.renderUpdateForm(view, downtime, update)}
+</div>`;
+  }
+
+  /** @returns what follows from a passed time. A reader can do nothing about it, so for one there is nothing. */
+  private async findDue(view: IDowntimeScreenView, downtime: IDowntime): Promise<IDueAct | null> {
+    return view.isEditor ? this.clock.dues.findDue(view, downtime) : null;
+  }
+
+  /** @returns what a passed time means. While checks still fail, the choice is right there. */
+  private renderDue(
+    view: IDowntimeScreenView,
+    downtime: IDowntime,
+    due: IDueAct | null,
+  ): SafeHtml | string {
+    if (due === null) {
+      return '';
+    }
+    const { title, text, by } = due;
+    return by === 'heldEnd'
+      ? this.taps.renderHeld(view, downtime, title)
+      : renderMessage({ tone: 'ask', title, text });
   }
 
   /**
@@ -123,7 +155,7 @@ ${message}</textarea></div>`,
       isReleasing: steps.release.isOn,
       ...{ zoneText: personZoneWords.short(view.zone.place), isNew: false },
     };
-    return renderSteps(shown, this.clock.isTeamTold);
+    return renderSteps(shown, this.clock.hasTeamAlerts);
   }
 
   /** @returns the form for an update. Checking follows the work, and there is no way back from it. */

@@ -3,17 +3,71 @@ import { expect, it } from 'vitest';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
 import type { IIncidentListEntry } from '../interfaces/i-incident-list-entry.js';
+import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import {
   createComponents,
   describeRequest,
   openComponentServers,
 } from './status-components-fixture.spec-support.js';
+import { planDowntime } from './status-downtimes-fixture.spec-support.js';
 import { describeOpening, requestAs, say } from './status-incidents-fixture.spec-support.js';
 import { type IStatusStoreDatabases, startMs } from './status-store-fixture.spec-support.js';
+
+/** A page with an incident and a downtime. */
+interface IBothKinds {
+  content: IStatusContentServices;
+  id: string;
+  plannedId: string;
+}
 
 /** The names of a list, in its order. */
 function listNames(entries: readonly IIncidentListEntry[]): string[] {
   return entries.map(({ name }) => name);
+}
+
+/** Opens an incident with a second update, a draft, and a downtime that is cancelled. */
+async function openBothKinds(databases: IStatusStoreDatabases): Promise<IBothKinds> {
+  const { firstContent: content } = await openComponentServers(databases);
+  const { downtimes, incidents } = content;
+  const [api = ''] = await createComponents(content, 'API');
+  const opening = describeOpening('identified', { components: [say(api, 'major_outage')] });
+  const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+  await incidents.update(describeRequest('u'), id, { message: 'The CACHE is full.' });
+  await incidents.open(requestAs('monitor', 'd'), describeOpening('draft'));
+  const plannedId = await planDowntime(content, { componentIds: [api] });
+  await downtimes.update(describeRequest('c'), plannedId, { state: IncidentState.cancelled });
+  return { content, id, plannedId };
+}
+
+/** The tests of incidents and downtime in one list. */
+function defineTogetherTests(databases: IStatusStoreDatabases): void {
+  const states = [IncidentState.identified, IncidentState.cancelled];
+
+  it('reads incidents and downtime together, whole ones, the newest start first', async () => {
+    const { content, id, plannedId } = await openBothKinds(databases);
+    const { downtimes, events, incidents } = content;
+    const incident = await incidents.read('page', id);
+    const downtime = await downtimes.read('page', plannedId);
+
+    expect(await events.list('page', { states, offset: 0, limit: 9 })).toEqual([
+      ...[downtime, incident],
+    ]);
+    expect(await events.list('page', { states, offset: 1, limit: 9 })).toEqual([incident]);
+    expect(await events.read('page', id)).toEqual(incident);
+    expect(await events.read('page', plannedId)).toEqual(downtime);
+    expect(await events.read('elsewhere', id)).toBeNull();
+  });
+
+  it('finds them by a text in any case, and takes no pattern', async () => {
+    const { content, id, plannedId } = await openBothKinds(databases);
+    const find = async (text: string): Promise<string[]> => {
+      const found = await content.events.list('page', { states, text, offset: 0, limit: 9 });
+      return found.map((event) => event.id);
+    };
+
+    expect([await find('cache'), await find('completed')]).toEqual([[id], [plannedId]]);
+    expect([await find('100%'), await find('_')]).toEqual([[], []]);
+  });
 }
 
 /**
@@ -83,4 +137,5 @@ export function defineIncidentListTests(databases: IStatusStoreDatabases): void 
       ['u', 'addUpdate'],
     ]);
   });
+  defineTogetherTests(databases);
 }

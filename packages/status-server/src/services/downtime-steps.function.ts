@@ -34,16 +34,16 @@ export function formatTeamTime(
  * Draws what happens next, and when (F50, look guide §6, `.steps`): what happens by itself, and what a person has to do.
  *
  * @param view - the times, and what is on.
- * @param isTeamTold - whether the team is told on any channel. If not, the panel does not speak of it.
+ * @param hasTeamAlerts - whether the team is told on any channel. If not, the panel does not speak of it.
  * @returns the panel.
  */
-export function renderSteps(view: IDowntimeStepsView, isTeamTold: boolean): SafeHtml {
+export function renderSteps(view: IDowntimeStepsView, hasTeamAlerts: boolean): SafeHtml {
   const { start, end, team, isStarting, isEnding, isReleasing, zoneText, isNew } = view;
   const first = isNew
     ? safeHtml`<li><time>${words.now}</time><span>${words.nowText}</span></li>
 `
     : '';
-  const teamRow = isTeamTold
+  const teamRow = hasTeamAlerts
     ? safeHtml`<li data-team${team === '' ? ' hidden' : ''}><time data-time="team">${team}</time><span>${words.team}</span></li>
 `
     : '';

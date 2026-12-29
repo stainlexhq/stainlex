@@ -3,6 +3,7 @@ import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import type { IStatusStore } from './interfaces/i-status-store.js';
 import { ChangeLogService } from './services/change-log.service.js';
 import { ComponentService } from './services/component.service.js';
+import { ComponentCheckService } from './services/component-check.service.js';
 import { ComponentGroupService } from './services/component-group.service.js';
 import { ComponentHistoryService } from './services/component-history.service.js';
 import { ComponentOrderService } from './services/component-order.service.js';
@@ -10,6 +11,7 @@ import { ComponentStartDateService } from './services/component-start-date.servi
 import { ComponentStatusService } from './services/component-status.service.js';
 import { DowntimeService } from './services/downtime.service.js';
 import { DowntimeOverlapService } from './services/downtime-overlap.service.js';
+import { EventReadService } from './services/event-read.service.js';
 import { IncidentService } from './services/incident.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
@@ -34,9 +36,11 @@ export function createStatusContentServices(
   return {
     pageSettings: new PageSettingsService(store, statuses, random),
     components: new ComponentService(store, statuses, startDates, random),
+    componentChecks: new ComponentCheckService(store),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, random),
+    events: new EventReadService(store),
     changeLog: new ChangeLogService(store.reader),
     downtimes: new DowntimeService(store, records, random),
     downtimeOverlaps: new DowntimeOverlapService(store),

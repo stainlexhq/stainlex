@@ -32,7 +32,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     adminUrl: adminOrigin,
     publicUrl: null,
     trustedProxies: 0,
-    ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
+    catchUpGate: new NothingToTakeInService(),
     signIn: { emailLink: true },
     mail: {
       mailer: {

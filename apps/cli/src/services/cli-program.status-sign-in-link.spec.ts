@@ -87,7 +87,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
         adminUrl,
         publicUrl: null,
         trustedProxies: 0,
-        ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
+        catchUpGate: new NothingToTakeInService(),
         reportFailure: () => undefined,
       });
       const press = new Request(address, { method: 'POST', headers: { Origin: adminUrl } });

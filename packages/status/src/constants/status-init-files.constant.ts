@@ -6,6 +6,9 @@ export const statusInitFiles = {
   pageCheck: 'monitors/status-page.monitor.yml',
 } as const;
 
+/** The user of the status page's image, `node`: a page's folder that belongs to someone else needs `user` in Compose. */
+export const statusImageUserId = 1000;
+
 /** Only the owner may read `.env`, since it holds a key. */
 export const environmentFileMode = 0o600;
 

@@ -19,7 +19,7 @@ beforeEach(async () => {
   isCaughtUp = true;
   screens = await IncidentScreens.open({
     catchUpGate: { isCaughtUp: () => Promise.resolve(isCaughtUp) },
-    isTeamTold: true,
+    hasTeamAlerts: true,
   });
 });
 afterEach(async () => {

@@ -9,6 +9,10 @@ export interface ITickPart {
   /** What the log and the team call it. */
   readonly configPart: ServerPart;
   /**
+   * The lease of the part whose run comes first in a tick, because this one goes by what it finds; left out for none.
+   */
+  readonly runsAfter?: LeaseName;
+  /**
    * Does the job once.
    *
    * @returns once it is done, or there was nothing to do; rejects when it failed. The lease saves work and proves

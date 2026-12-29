@@ -1,104 +1,68 @@
 import {
   DowntimeStep,
-  type IDowntime,
-  type IDowntimeStanding,
-  type IStepReading,
+  type IDowntimeListEntry,
   joinNames,
   type WaitingStepsService,
 } from '@stainlex/status';
 
 import { downtimeWords } from '../constants/downtime-words.constant.js';
-import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
-import { renderMessage } from './admin-message.function.js';
-import { isEnded, isRunning } from './downtime-facts.function.js';
-import type { DowntimeTapService } from './downtime-tap.service.js';
-import type { SafeHtml } from './safe-html.function.js';
+import type { IAdminMessage } from '../interfaces/i-admin-message.js';
+import type { IDueAct } from '../interfaces/i-due-act.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { findDueAct } from './downtime-facts.function.js';
 
 const { due: words } = downtimeWords;
 
-/** What stands above the panels of a downtime because a planned time has passed (F50, design part 2 §8.2). */
-export interface IDueMessage {
-  /** The message; empty while no planned time has passed. */
-  message: SafeHtml | string;
-  /** Whether it has the buttons to finish and to give more time itself. */
-  hasButtons: boolean;
-}
+/** The words of a message, by the step that is due. */
+type StepWords = Record<DowntimeStep, Omit<IAdminMessage, 'tone'>>;
+
+/** What the clock is about to do. */
+const nextSteps: StepWords = {
+  [DowntimeStep.start]: { title: words.startTitle, text: words.startsSoon },
+  [DowntimeStep.end]: { title: words.endTitle, text: words.endsSoon },
+};
+
+/** What the clock would do if it had read the changes made without the admin. */
+const waitingSteps: StepWords = {
+  [DowntimeStep.start]: { title: words.waitingStartTitle, text: words.waitingStartText },
+  [DowntimeStep.end]: { title: words.waitingEndTitle, text: words.waitingEndText },
+};
 
 /** Says what a passed time means now: what the clock is about to do, why it waits, or what a person has to do. */
 export class DowntimeDueService {
-  /**
-   * @param steps - looks at what the clock would do.
-   * @param taps - draws the buttons for downtime that cannot be finished yet.
-   */
-  constructor(
-    private readonly steps: Pick<WaitingStepsService, 'readDueStep'>,
-    private readonly taps: DowntimeTapService,
-  ) {}
+  /** @param steps - looks at what the clock would do. */
+  constructor(private readonly steps: Pick<WaitingStepsService, 'readDueStep'>) {}
 
   /**
-   * Draws the message.
+   * Finds what follows from a planned time that has passed.
    *
-   * @param view - who looks. A reader can do nothing about it and gets none.
+   * @param view - the page, and now.
    * @param downtime - the downtime.
-   * @returns the message, and whether it has the buttons.
+   * @returns what follows and who does it; `null` while no planned time has passed.
    */
-  async renderDue(view: IDowntimeScreenView, downtime: IDowntime): Promise<IDueMessage> {
-    if (!view.isEditor || !isStartPassed(view, downtime)) {
-      return { message: '', hasButtons: false };
+  async findDue(
+    { page, nowMs }: Pick<IIncidentScreenView, 'page' | 'nowMs'>,
+    downtime: IDowntimeListEntry,
+  ): Promise<IDueAct | null> {
+    const act = findDueAct(downtime, nowMs);
+    if (act === null) {
+      return null;
     }
-    const reading = await this.steps.readDueStep(view.page.id, downtime.id);
-    const { due, standing } = reading;
-    if (due?.isHeld === true && standing !== null) {
-      return { message: this.renderHeld(view, standing), hasButtons: true };
+    const { due, standing, isWaiting } = await this.steps.readDueStep(page.id, downtime.id);
+    if (due === null) {
+      return { ...act, by: 'person' };
     }
-    const text = due === null ? describePassed(view, downtime) : describeStep(reading, due.step);
-    return { message: text === null ? '' : renderAsk(text), hasButtons: false };
-  }
-
-  private renderHeld(
-    view: IDowntimeScreenView,
-    { downtime, failingNames }: IDowntimeStanding,
-  ): SafeHtml {
-    const names = joinNames(failingNames);
-    const title = failingNames.length === 1 ? words.heldTitle(names) : words.heldTitleOfMany(names);
-    return this.taps.renderHeld(view, downtime, title);
-  }
-}
-
-/** The words of a message. */
-interface IDueText {
-  title: string;
-  text: string;
-}
-
-function renderAsk(text: IDueText): SafeHtml {
-  return renderMessage({ tone: 'ask', ...text });
-}
-
-/** @returns whether a downtime that is not over should have begun by now. */
-function isStartPassed({ nowMs }: IDowntimeScreenView, downtime: IDowntime): boolean {
-  return !isEnded(downtime) && downtime.scheduledFor <= nowMs;
-}
-
-/** @returns what the clock does about a passed time, or what it waits for. */
-function describeStep({ isWaiting }: IStepReading, step: DowntimeStep): IDueText {
-  if (step === DowntimeStep.start) {
+    if (due.isHeld) {
+      const title = describeFailing(standing?.failingNames ?? []);
+      return { title, text: words.heldText, by: 'heldEnd' };
+    }
     return isWaiting
-      ? { title: words.waitingStartTitle, text: words.waitingStartText }
-      : { title: words.startTitle, text: words.startsSoon };
+      ? { ...waitingSteps[due.step], by: 'person' }
+      : { ...nextSteps[due.step], by: 'clock' };
   }
-  return isWaiting
-    ? { title: words.waitingEndTitle, text: words.waitingEndText }
-    : { title: words.endTitle, text: words.endsSoon };
 }
 
-/** @returns what a person has to do about a passed time, where the clock does nothing; `null` for nothing. */
-function describePassed({ nowMs }: IDowntimeScreenView, downtime: IDowntime): IDueText | null {
-  const isOver = downtime.scheduledUntil <= nowMs;
-  if (isRunning(downtime)) {
-    return isOver ? { title: words.endTitle, text: words.endText } : null;
-  }
-  return isOver
-    ? { title: words.overTitle, text: words.overText }
-    : { title: words.startTitle, text: words.startText };
+function describeFailing(failingNames: readonly string[]): string {
+  const names = joinNames(failingNames);
+  return failingNames.length === 1 ? words.heldTitle(names) : words.heldTitleOfMany(names);
 }

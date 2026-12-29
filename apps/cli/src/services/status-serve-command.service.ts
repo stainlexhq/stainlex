@@ -72,6 +72,7 @@ export class StatusServeCommandService {
     await commandRun.stainlexCore.status.serve(
       {
         config,
+        offParts: file.offParts,
         configDirectory: file.directory,
         databasePath: resolve(commandRun.startDirectory, state),
         adminPort,

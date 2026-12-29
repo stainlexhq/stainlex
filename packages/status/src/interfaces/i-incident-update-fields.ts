@@ -14,6 +14,8 @@ export interface IIncidentUpdateFields {
    * timeline, and what follows from the timeline is worked out again.
    */
   displayAt?: number;
+  /** Whether people are to be told of it; without it, they are. */
+  isTellingWanted?: boolean;
   /** Its public id, when it was chosen before. */
   updateId?: string;
 }

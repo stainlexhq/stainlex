@@ -24,7 +24,7 @@ async function openHealth({
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
     trustedProxies: 0,
-    ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
+    catchUpGate: new NothingToTakeInService(),
     reportFailure: () => undefined,
   });
   return async () =>

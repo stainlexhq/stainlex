@@ -5,5 +5,5 @@ export interface IDowntimeClock {
   /** Says what a planned time that has passed means. */
   dues: DowntimeDueService;
   /** Whether the team is told of downtime on any channel. */
-  isTeamTold: boolean;
+  hasTeamAlerts: boolean;
 }

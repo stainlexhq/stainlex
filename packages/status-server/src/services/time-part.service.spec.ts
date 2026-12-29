@@ -6,6 +6,7 @@ import {
   IncidentState,
   type IStatusStore,
 } from '@stainlex/status';
+import { recordedFeeds, recordingStartMs } from '@stainlex/status/test-support/recorded-feeds';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -15,6 +16,7 @@ import {
   readDowntimeAt,
 } from '../test-support/downtime-screens.spec-support.js';
 import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
+import { FeedWorld } from '../test-support/feed-world.spec-support.js';
 import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 import { TimePartService } from './time-part.service.js';
 
@@ -77,17 +79,6 @@ function listUpdates({ updates }: IDowntime): Array<[string, string, string]> {
   ]);
 }
 
-/** Says how the checks of the downtime's component do, as the monitor will (task 1763). */
-async function setSignal(state: string): Promise<void> {
-  await screens.access.server.store.outsideWrites.write([
-    {
-      sql: `INSERT INTO signal (componentId, state) SELECT id, ?1 FROM component WHERE name = 'Payments API'
-  ON CONFLICT (componentId) DO UPDATE SET state = excluded.state`,
-      values: [state],
-    },
-  ]);
-}
-
 /** Plans the downtime of the tests, on 10 January from 22:00 to 23:00, and gives it as it is. */
 async function plan(parts: Partial<IDowntimeOpening> = {}): Promise<() => Promise<IDowntime>> {
   const address = await planDowntime(screens, parts);
@@ -139,34 +130,6 @@ describe('the steps of the clock (F50, task 1754)', () => {
     );
     expect(message).toContain('End: planned for 2027-01-10 23:00 UTC');
     await (await startServer()).run();
-    expect(takeMessages()).toEqual([]);
-  });
-
-  it('stays in progress and asks when the checks still fail at the end', async () => {
-    const read = await plan();
-    goToTime(plannedStart);
-    const server = await startServer();
-    await server.run();
-    await setSignal('failing');
-    goToTime(plannedStart + hourMs + 60_000);
-
-    await server.run();
-    await server.run();
-
-    expect((await read()).state).toBe('in_progress');
-    const messages = takeMessages();
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('The time is over, but checks still fail: Database upgrade');
-    expect(messages[0]).toContain(
-      'Payments API still fails. Planned to end at 2027-01-10 23:00 UTC.',
-    );
-
-    await setSignal('passing');
-    goToTime(plannedStart + 2 * hourMs);
-    await server.run();
-    expect(listUpdates(await read()).at(-1)).toEqual([
-      ...['completed', '00:00', 'The maintenance is finished.'],
-    ]);
     expect(takeMessages()).toEqual([]);
   });
 
@@ -335,5 +298,62 @@ describe('what the team is told as time goes by (F50, task 1754)', () => {
     await (await startServer()).run();
 
     expect(takeMessages()).toEqual([]);
+  });
+});
+
+describe('the end of downtime over the checks of the monitor (F50, task 1754)', () => {
+  const [startMinute, endMinute] = [5, 35];
+  const at = (minute: number): number => recordingStartMs + minute * 60_000;
+  let world: FeedWorld;
+  beforeEach(async () => {
+    world = await FeedWorld.open();
+  });
+  afterEach(async () => {
+    await world.close();
+  });
+
+  /** Plans downtime that the failure outlasts, and gives it as it is. */
+  async function planUpgrade(): Promise<() => Promise<IDowntime>> {
+    const { content } = world.screens;
+    const { id: componentId } = await world.screens.find('Payments API');
+    const { target } = await content.downtimes.open(world.screens.asMember('owner'), {
+      ...{ name: 'Database upgrade', message: 'Planned.', componentIds: [componentId] },
+      ...{ scheduledFor: at(startMinute), scheduledUntil: at(endMinute) },
+    });
+    return async () => {
+      const downtime = await content.downtimes.read('page', target.id);
+      if (downtime === null) throw new Error('the downtime is missing');
+      return downtime;
+    };
+  }
+
+  it('stays in progress and asks when the checks still fail at the end', async () => {
+    const read = await planUpgrade();
+    await world.play(recordedFeeds.outlastsMaintenance, 1, endMinute + 2);
+
+    expect((await read()).state).toBe('in_progress');
+    const messages = world.takeMessages();
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('The time is over, but checks still fail: Database upgrade');
+    expect(messages[0]).toContain('Payments API still fails. Planned to end at 2026-12-29 10:35');
+
+    await world.play(recordedFeeds.outlastsMaintenance, endMinute + 3, 72);
+    // The first run that passes is at 11:10, and the server looks 20 seconds later.
+    expect((await read()).updates.at(-1)).toMatchObject({
+      ...{ state: 'completed', body: 'The maintenance is finished.' },
+      displayAt: at(70) + 20_000,
+    });
+    expect(world.takeMessages()).toEqual([]);
+  });
+
+  it('reads the monitor before it ends anything after a stop', async () => {
+    const read = await planUpgrade();
+    await world.play(recordedFeeds.outlastsMaintenance, 1, 9);
+    expect((await world.readSignal())?.state).toBe('passing');
+
+    // The server was off from then until after the planned end.
+    await world.play(recordedFeeds.outlastsMaintenance, endMinute + 1, endMinute + 1);
+
+    expect((await read()).state).toBe('in_progress');
   });
 });

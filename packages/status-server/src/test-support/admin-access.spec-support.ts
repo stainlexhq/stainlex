@@ -331,7 +331,7 @@ export class AdminAccess {
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       trustedProxies: 0,
-      ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
+      catchUpGate: new NothingToTakeInService(),
       reportFailure: () => undefined,
       ...options,
     });

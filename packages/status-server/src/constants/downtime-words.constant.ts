@@ -120,7 +120,7 @@ export const downtimeWords = {
       'Changes made without the admin are not read yet, so it does not start by itself. Press "Start now" to do it now.',
     waitingEndTitle: 'The end is waiting.',
     waitingEndText:
-      'Changes made without the admin are not read yet, so it does not end by itself. Do it now with the buttons here, or wait.',
+      'Changes made without the admin are not read yet, so it does not end by itself. Press "Finish now" to do it now.',
     heldTitle: (names: string): string => `The time is over, but ${names} still fails.`,
     heldTitleOfMany: (names: string): string => `The time is over, but ${names} still fail.`,
     heldText: 'The page goes on saying "In progress" until the checks pass or you choose.',

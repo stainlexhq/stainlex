@@ -18,6 +18,9 @@ export class TimePartService implements ITickPart {
 
   readonly configPart = ServerJob.clock;
 
+  /** After a stop, the last states of the checks are old: they are read before downtime is ended over them. */
+  readonly runsAfter = LeaseName.feed;
+
   /** @param parts - what changes the page, and what tells the team. */
   constructor(private readonly parts: ITimePartParts) {}
 

@@ -15,4 +15,6 @@ export interface IGcsListedObject {
    * (https://docs.cloud.google.com/storage/docs/json_api/v1/objects, retrieved 2026-12-29).
    */
   modifiedAt: Date;
+  /** How many bytes the object has (`size`, a decimal string there). */
+  sizeBytes: number;
 }

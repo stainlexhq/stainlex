@@ -8,6 +8,7 @@ import {
 import {
   environmentFileMode,
   localTryUrls,
+  statusImageUserId,
   statusInitFiles,
 } from '../constants/status-init-files.constant.js';
 import type { IInitPlanSources } from '../interfaces/i-init-plan-sources.js';
@@ -89,6 +90,7 @@ trustedProxies: 1
       ...this.renderStoreSet(storeKeyVariables.backup, {}),
       '',
       "# The store of the monitor's history: monitorHistory in status.yml. Give it a key that may only read.",
+      '# It is an S3 store, one like it, Cloud Storage or a folder. A history in Cloudflare D1 has no status feed to read.',
       ...this.renderStoreSet(storeKeyVariables.monitorHistory, {}),
       '',
     ].join('\n');
@@ -114,6 +116,7 @@ trustedProxies: 1
     const isLocalTry = addresses.publicUrl === localTryUrls.page;
     const folder = this.toFolderPath(addresses.publishTo);
     const linesBySlot: Readonly<Record<string, readonly string[]>> = {
+      __STAINLEX_STATUS_USER__: folder === null ? [] : this.listUserLines(),
       __STAINLEX_STATUS_PAGE_FOLDER__: folder === null ? [] : [`- ./${folder}:/work/${folder}`],
       __STAINLEX_PROXY_PAGE_FOLDER__: folder === null ? [] : [`- ./${folder}:/page:ro`],
       // The proxy's own network, so that the check reaches the page at the address that this machine uses.
@@ -127,6 +130,18 @@ trustedProxies: 1
       .replace(/^( *)# (__STAINLEX_\w+__)\n/gm, (_line, indent: string, slot: string) =>
         (linesBySlot[slot] ?? []).map((line) => `${indent}${line}\n`).join(''),
       );
+  }
+
+  /** The container runs as the owner of the page's folder, or it could not write there. */
+  private listUserLines(): string[] {
+    const { hostUser } = this.sources;
+    if (hostUser === null || hostUser.userId === statusImageUserId) {
+      return [];
+    }
+    return [
+      '# You, the owner of the folder of the page.',
+      `user: '${String(hostUser.userId)}:${String(hostUser.groupId)}'`,
+    ];
   }
 
   private listPorts(isLocalTry: boolean): string[] {

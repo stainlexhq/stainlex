@@ -67,7 +67,7 @@ async function useComponents(content: IStatusContentServices): Promise<string> {
 
 /** Uses every method of the incidents' service. */
 async function useIncidents(
-  { incidents }: IStatusContentServices,
+  { events, incidents }: IStatusContentServices,
   componentId: string,
 ): Promise<void> {
   const components = [say(componentId, 'major_outage')];
@@ -80,6 +80,9 @@ async function useIncidents(
   await incidents.update(describeRequest('i3'), other, end);
   await incidents.change(describeRequest('i4'), other, { startedAt });
   await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', { message: 'New.' });
+  await incidents.preview(describeRequest('p'), past, startMs);
+  await events.read('page', other);
+  await events.list('page', { states: [end.state], text: 'over', offset: 0, limit: 9 });
   await incidents.delete(describeRequest('i6'), id);
   await incidents.delete(describeRequest('i7'), other);
 }

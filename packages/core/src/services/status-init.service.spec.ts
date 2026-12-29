@@ -14,7 +14,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import { CheckFileWriterService, MonitorRunnerTarget } from '@stainlex/monitor';
 import { s3StoreVariables } from '@stainlex/monitor-runners';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { InitPlanService } from '@stainlex/status';
+import { type IHostUser, InitPlanService } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -65,7 +65,10 @@ afterEach(() => {
 });
 
 /** The service over a real folder, with a store and an address that are right. */
-function createService(changes: Partial<IStatusInitParts> = {}): StatusInitService {
+function createService(
+  changes: Partial<IStatusInitParts> = {},
+  hostUser: IHostUser | null = null,
+): StatusInitService {
   const fileWriterService = new CheckFileWriterService(folder);
   return new StatusInitService({
     initPlanService: new InitPlanService({
@@ -73,6 +76,7 @@ function createService(changes: Partial<IStatusInitParts> = {}): StatusInitServi
       stainlexVersion: '0.5.1',
       storeKeyVariables: s3StoreVariables,
       regionVariable: s3StoreVariables.page.region,
+      hostUser,
       checkRenderer: fileWriterService,
     }),
     initStoreCheckService: { check: () => Promise.resolve([]) },
@@ -284,6 +288,19 @@ describe('StatusInitService (F50, task 1771)', () => {
       },
     });
     expect(compose).not.toHaveProperty('services.monitor.env_file');
+    expect(read('compose.yml')).not.toContain('__STAINLEX');
+  });
+
+  it.each([
+    ['another user and a folder', { userId: 1001, groupId: 118 }, localTry, '1001:118'],
+    ['the user of the image', { userId: 1000, groupId: 1000 }, localTry, undefined],
+    ['no user that is known', null, localTry, undefined],
+    ['another user and a store', { userId: 1001, groupId: 118 }, request, undefined],
+  ])('writes who owns the folder of the page, with %s', async (_name, hostUser, asked, user) => {
+    await createService({}, hostUser).init(asked);
+
+    const compose = parse('compose.yml') as { services: { status: { user?: string } } };
+    expect(compose.services.status.user).toBe(user);
     expect(read('compose.yml')).not.toContain('__STAINLEX');
   });
 

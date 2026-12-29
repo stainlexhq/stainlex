@@ -6,4 +6,6 @@ export interface IS3ListedObject {
   etag: string;
   /** When the object was last written (`LastModified`). */
   modifiedAt: Date;
+  /** How many bytes the object has (`Size`). */
+  sizeBytes: number;
 }

@@ -147,6 +147,7 @@ function scopeOf(
     request,
     selected: load.checks,
     loadedCheckNames: load.checks.map(({ file }) => file.name),
+    schedulesByCheck: new Map(),
     previous: { schemaVersion: 1, checks: [] },
     previousRevision: null,
     isStateUnreadable: false,

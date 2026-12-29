@@ -12,9 +12,9 @@ name: Release
 # has no inputs, so it is a real release: its version is the tag's name without the `v`.
 #
 # `rehearse` (default false) is a private rehearsal of the image push and signing (runbook 1173). With it ticked, the
-# image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate repository
-# `ghcr.io/stainlexhq/stainlex-monitor-rehearsal`, under the one tag `rehearsal-<run id>`; it never touches the real
-# repository. The npm and github-release jobs run their dry-run paths, so one run checks every job: a rehearsal never
+# image job logs in, pushes, checks the layers, signs and verifies for real, but only to the separate repositories
+# `ghcr.io/stainlexhq/stainlex-monitor-rehearsal` and `ghcr.io/stainlexhq/stainlex-status-rehearsal`, under the one tag
+# `rehearsal-<run id>`; it never touches the real repositories. The npm and github-release jobs run their dry-run paths, so one run checks every job: a rehearsal never
 # publishes to npm and never un-drafts. It must run with `dry-run` ticked: the `version` job refuses `rehearse` with
 # `dry-run` unticked.
 #
@@ -29,8 +29,9 @@ name: Release
 #   handles the one file `build` packed, from the tagged commit;
 # - `npm` checks `SHA256SUMS` and publishes that tarball with provenance (`tools/release/publish-cli-npm.sh`), in
 #   the `npm-first-publish` Environment, through npm trusted publishing (OIDC): no token is stored;
-# - `image` builds the monitor image from that tarball, smoke-tests and scans it, then pushes it to GHCR with an
-#   SBOM and provenance and signs its digest with keyless cosign. A dry run builds and checks, and pushes nothing.
+# - `image` builds the monitor image and the status page image (F50) from that tarball, one run of the job for each. It
+#   smoke-tests and scans the image, then pushes it to GHCR with an SBOM and provenance and signs its digest with keyless
+#   cosign. A dry run builds and checks, and pushes nothing.
 # - `github-release` attaches the tarball and `SHA256SUMS` to release-please's draft Release and publishes it last,
 #   once `npm` and `image` have succeeded. A dry run uploads nothing and leaves the draft.
 #
@@ -51,7 +52,7 @@ on:
         type: boolean
         default: true
       rehearse:
-        description: 'Push and sign the image for real, but only to the private rehearsal repository; skip npm and the Release. Needs dry-run ticked.'
+        description: 'Push and sign the image for real, but only to the private rehearsal repositories; skip npm and the Release. Needs dry-run ticked.'
         required: true
         type: boolean
         default: false
@@ -220,21 +221,24 @@ jobs:
           fi
           bash tools/release/publish-cli-npm.sh "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${publish_flags[@]}"
 
-  # Builds the monitor image from the `build` job's tarball, checks it, then pushes it to GHCR with an SBOM and build
-  # provenance and signs it with a keyless cosign signature (R4, R5, R-10). In order:
-  # 1. `docker buildx build --load` into the runner's Docker, with no attestations, because the classic image store
-  #    cannot hold them (raw 13 (d));
-  # 2. `smoke-test.sh` (task 1134) and trivy on that loaded image; a critical CVE with a fix fails the job;
+  # Builds an image from the `build` job's tarball, checks it, then pushes it to GHCR with an SBOM and build provenance and
+  # signs it with a keyless cosign signature (R4, R5, R-10). The matrix has one line for each image: the monitor's, for
+  # amd64 alone (R-12), and the status page's (F50, task 1773), for amd64 and arm64. In order:
+  # 1. `docker buildx build --load` into the runner's Docker, once for each platform, with no attestations, because the
+  #    classic image store cannot hold them, nor an image of two platforms (raw 13 (d));
+  # 2. the image's own `smoke-test.sh` (task 1134) and trivy on the loaded amd64 image; a critical CVE with a fix fails
+  #    the job. An arm64 image has the same JavaScript and Debian packages, and the emulated Node is too slow for a whole
+  #    smoke test, so there one command must run to its end;
   # 3. unless `dry-run`, `docker buildx build --push` with an SBOM and `--provenance=mode=max`, the same build on the same
   #    `docker-container` builder, so every layer comes from step 1's cache and the pushed layers are the checked
   #    ones. That driver keeps attestations in the registry with `--push` (raw 13 (d));
-  # 4. unless `dry-run`, a check that the pushed image holds exactly the loaded image's layers (their diff IDs), so a
+  # 4. unless `dry-run`, a check that the pushed image holds exactly the loaded images' layers (their diff IDs), so a
   #    cache miss that rebuilt anything untested stops the job before it signs;
   # 5. unless `dry-run`, `cosign sign` on the digest the push reports, never on a tag, which can move, then
   #    `cosign verify` of that digest against the identity and issuer the docs give users.
   #
   # A rehearsal (`rehearse`, which always comes with `dry-run`) runs steps 3 to 5 too, to the rehearsal repository with
-  # its one tag instead of the real repository's three. `IMAGE_REPOSITORY` is the one place that choice is made.
+  # its one tag instead of the real repository's three tags. `IMAGE_REPOSITORY` is the one place that choice is made.
   #
   # cosign signs with the job's id-token (`id-token: write`), so the certificate's identity is this file at the run's
   # ref, `https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>` (the `version`
@@ -246,12 +250,13 @@ jobs:
   # `gh api repos/<owner>/<repository>/releases/latest` and `git/ref/tags/<tag>` (an annotated tag dereferenced to its
   # commit). The tools they install are pinned too: trivy to its latest release and cosign to the release
   # cosign-installer checks against a digest held in the action itself. The trivy database is not pinned: a scan
-  # against an old database would miss the CVEs it exists to catch. The two images BuildKit runs are pinned by the
+  # against an old database would miss the CVEs it exists to catch. `docker/setup-qemu-action` and its emulator
+  # `tonistiigi/binfmt:qemu-v10.2.3` were looked up the same way on 2026-12-29. The two images BuildKit runs are pinned by the
   # digest of their multi-arch image index, looked up 2026-12-14 with `docker buildx imagetools inspect <image>:<tag>`:
   # the builder `moby/buildkit:v0.35.2` and the SBOM generator `docker/buildkit-syft-scanner:1.13.0`. On that date
   # each digest equalled the floating tag buildx would otherwise use (`buildx-stable-1`, `stable-1`).
   image:
-    name: Build, check, push and sign the monitor image
+    name: Build, check, push and sign the ${{ matrix.image }} image
     needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -259,12 +264,25 @@ jobs:
       contents: read
       packages: write
       id-token: write
+    strategy:
+      # A fault in one image never stops the other half-way through its push.
+      fail-fast: false
+      matrix:
+        include:
+          - image: monitor
+            platforms: linux/amd64
+          - image: status
+            platforms: linux/amd64,linux/arm64
     env:
       # The repository the job pushes to, the one place it is chosen: the public image (R-4), or in a rehearsal the
       # separate rehearsal repository, so a rehearsal can never write the real one.
-      IMAGE_REPOSITORY: ${{ inputs.rehearse && 'ghcr.io/stainlexhq/stainlex-monitor-rehearsal' || 'ghcr.io/stainlexhq/stainlex-monitor' }}
-      # The loaded image the checks run on. It has no registry, so nothing can push it by mistake.
-      LOCAL_IMAGE: stainlex-monitor:release-check
+      IMAGE_REPOSITORY: ghcr.io/stainlexhq/stainlex-${{ matrix.image }}${{ inputs.rehearse && '-rehearsal' || '' }}
+      # The loaded images the checks run on, each with `-<architecture>` after its tag. They have no registry, so nothing
+      # can push one by mistake.
+      LOCAL_IMAGE: stainlex-${{ matrix.image }}:release-check
+      # The folder with the image's Dockerfile and smoke test.
+      IMAGE_FOLDER: docker/${{ matrix.image }}
+      PLATFORMS: ${{ matrix.platforms }}
       # The image that writes the SBOM attestation on push, pinned (see above) instead of BuildKit's floating default.
       SBOM_GENERATOR: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
     steps:
@@ -290,7 +308,13 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" docker/monitor/stainlex-cli.tgz
+          cp "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${IMAGE_FOLDER}/stainlex-cli.tgz"
+      # Lets this amd64 runner run a command of an arm64 image. The emulator is pinned (see above).
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: ${{ contains(matrix.platforms, 'arm64') }}
+        with:
+          image: tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          platforms: arm64
       # A `docker-container` builder: BuildKit for the Dockerfile's bind mount, and attestations kept on push. Its
       # BuildKit image is pinned (see above): it runs every `RUN` and writes the provenance that is signed.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -305,21 +329,29 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           set -euo pipefail
-          docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
-            --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
-            --tag "${LOCAL_IMAGE}" docker/monitor
-      # Offline, as non-root and under 600 MB, with a scripted check run to exit 0.
+          for platform in ${PLATFORMS//,/ }; do
+            docker buildx build --platform "${platform}" --load --provenance=false --sbom=false \
+              --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
+              --tag "${LOCAL_IMAGE}-${platform#linux/}" "${IMAGE_FOLDER}"
+          done
+      # As non-root and under 600 MB. The monitor's runs a scripted check offline; the status page's publishes a page.
       - name: Smoke-test the image
         shell: bash
         run: |
           set -euo pipefail
-          bash docker/monitor/smoke-test.sh "${LOCAL_IMAGE}"
+          bash "${IMAGE_FOLDER}/smoke-test.sh" "${LOCAL_IMAGE}-amd64"
+      - name: Run a command of the arm64 image
+        if: ${{ contains(matrix.platforms, 'arm64') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/arm64 --network none --entrypoint stainlex "${LOCAL_IMAGE}-arm64" --version
       # Every flag is explicit (raw 13 (f)): exit 1 on a critical CVE that has a fix. The action's own trivy cache is
       # off, so each release scans with a freshly downloaded database.
       - name: Scan the image with trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.LOCAL_IMAGE }}
+          image-ref: ${{ env.LOCAL_IMAGE }}-amd64
           version: v0.77.0
           severity: CRITICAL
           ignore-unfixed: 'true'
@@ -333,7 +365,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # The same platform, build arguments and context as the loaded build, so it is served from that build's cache.
+      # The same platforms, build arguments and context as the loaded build, so it is served from their cache.
       # A real release pushes the version, minor and latest tags; a rehearsal pushes only `rehearsal-<run id>`.
       # The digest is the image index the push wrote, read from buildx's metadata file and checked for its shape.
       - name: Push the image with its SBOM and provenance
@@ -352,10 +384,10 @@ jobs:
           else
             tags=(--tag "${IMAGE_REPOSITORY}:${VERSION}" --tag "${IMAGE_REPOSITORY}:${VERSION%.*}" --tag "${IMAGE_REPOSITORY}:latest")
           fi
-          docker buildx build --platform linux/amd64 --push \
+          docker buildx build --platform "${PLATFORMS}" --push \
             --attest "type=sbom,generator=${SBOM_GENERATOR}" --provenance=mode=max \
             --build-arg "VERSION=${VERSION}" --build-arg "REVISION=${REVISION}" \
-            "${tags[@]}" --metadata-file "${metadata}" docker/monitor
+            "${tags[@]}" --metadata-file "${metadata}" "${IMAGE_FOLDER}"
           digest="$(jq -r '."containerimage.digest"' "${metadata}")"
           if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "The push reported no image digest ('${digest}')." >&2
@@ -363,7 +395,7 @@ jobs:
           fi
           echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
       # The push is served from the loaded build's cache, but a cache miss would rebuild with the network and push an
-      # image nobody tested. Its layers' diff IDs must equal the loaded image's, or the job stops and nothing is
+      # image nobody tested. Each platform's diff IDs must equal the loaded image's, or the job stops and nothing is
       # signed. The config and index digests differ by design (attestations, a fresh `created` time); the layers do
       # not. buildx reports `.image` as the image itself for one platform, or keyed by platform for several.
       - name: Check the pushed image holds the tested layers
@@ -373,15 +405,18 @@ jobs:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           set -euo pipefail
-          tested="$(docker image inspect "${LOCAL_IMAGE}" | jq -c '.[0].RootFS.Layers')"
-          pushed="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}' \
-            | jq -c '.image | if has("rootfs") then . else .["linux/amd64"] end | .rootfs.diff_ids')"
-          if [[ "${tested}" == 'null' || "${tested}" == '[]' || "${pushed}" != "${tested}" ]]; then
-            echo "The pushed image ${DIGEST} does not hold the tested layers, so it is not signed." >&2
-            echo "Tested: ${tested}" >&2
-            echo "Pushed: ${pushed}" >&2
-            exit 1
-          fi
+          manifest="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}@${DIGEST}" --format '{{json .}}')"
+          for platform in ${PLATFORMS//,/ }; do
+            tested="$(docker image inspect "${LOCAL_IMAGE}-${platform#linux/}" | jq -c '.[0].RootFS.Layers')"
+            pushed="$(jq -c --arg platform "${platform}" \
+              '.image | if has("rootfs") then . else .[$platform] end | .rootfs.diff_ids' <<<"${manifest}")"
+            if [[ "${tested}" == 'null' || "${tested}" == '[]' || "${pushed}" != "${tested}" ]]; then
+              echo "The pushed image ${DIGEST} does not hold the tested layers for ${platform}, so it is not signed." >&2
+              echo "Tested: ${tested}" >&2
+              echo "Pushed: ${pushed}" >&2
+              exit 1
+            fi
+          done
       # Installed in a dry run too, so the dry run proves the install.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
