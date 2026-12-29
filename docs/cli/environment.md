@@ -50,13 +50,14 @@ The CLI does not read these.
 
 ## Status page
 
-Each store of `status.yml` that begins with `s3://` has four variables of its own. `status init` writes them all into `.env`.
+`compose.yml` gives these to the admin from the `.env` beside it. Each store of `status.yml` that begins with `s3://` has four variables of its own. `status init` writes them all into `.env`. [The store's keys](guides/status-page-hosting.md#the-stores-keys) says which key needs what.
 
 | Variable | Default | Meaning | Commands |
 |---|---|---|---|
 | `STAINLEX_STATUS_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `publishTo`, or in `--to`. | `status init`, `status serve`, `status publish`, `status preview` |
 | `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `backupTo`. | `status serve`, `status backup` |
 | `STAINLEX_MONITOR_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `monitorHistory`. The monitor reads the same four for its own `s3://` history. | `status serve`, `monitor run`, `monitor daemon`, `monitor serve`, the runner for Lambda |
+| `{{env.NAME}}` | n/a | A secret that `status.yml` names, such as the client secret of a sign-in provider. If it is not set, only its part is switched off. | `status serve` |
 
 - **Endpoint.** Unset: Amazon S3.
 - **Key.** Unset: the standard AWS credentials. Set both halves or neither. The key of the monitor's history counts only with an endpoint.
@@ -76,3 +77,4 @@ Each store of `status.yml` that begins with `s3://` has four variables of its ow
 - [Global flags](global-flags.md)
 - [`stainlex build`](commands/build.md)
 - [`stainlex conformance`](commands/conformance.md)
+- [`stainlex status serve`](commands/status-serve.md)
