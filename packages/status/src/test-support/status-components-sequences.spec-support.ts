@@ -19,10 +19,13 @@ import {
 } from './status-store-fixture.spec-support.js';
 
 /** The sequences that are run. To repeat a failed one alone, leave only its seed here. */
-const seeds = [1, 22, 333, 4444, 55_555, 666_666, 197_975];
+const seeds = [1, 22, 333, 4444, 55_555, 666_666, 197_975, 340_530];
 
 /** How many changes each sequence makes. */
 const stepsPerSequence = 80;
+
+/** Why a start date is refused. */
+const hidesDowntime = { refusal: 'startDateAfterDowntime' };
 
 /** A span with the component it belongs to. */
 interface IComponentSpan extends IShownSpan {
@@ -77,6 +80,7 @@ class RandomSequence {
       (): Promise<void> => this.createComponent(clock.nowMs),
       (): Promise<void> => this.setByHand(),
       (): Promise<void> => this.setByHand(),
+      (): Promise<void> => this.moveStartDate(),
       (): Promise<void> => this.archive(),
       (): Promise<void> => this.changeGroups(),
       (): Promise<void> => this.reorder(),
@@ -114,9 +118,7 @@ class RandomSequence {
     const { target } = await this.content.components.create(request, fields);
     // The same request again must not make a second component.
     await this.content.components.create(request, fields);
-    // With a start date in the past it worked from that day until now.
-    const workedSinceMs = startDate === null ? null : Date.UTC(2026, 10, 1);
-    this.model.addComponent(target.id, ownStatus, workedSinceMs);
+    this.model.addComponent(target.id, ownStatus, startDate);
     this.model.settle(nowMs);
   }
 
@@ -128,6 +130,16 @@ class RandomSequence {
       ownStatus,
     });
     this.model.ownStatuses.set(id, ownStatus);
+  }
+
+  private async moveStartDate(): Promise<void> {
+    const id = this.pickCurrent();
+    if (id === undefined) return;
+    const startDate = this.pick(['2026-10-01', '2026-10-20', '2026-12-01', '2026-12-30']);
+    const request = describeRequest(this.note('start date', id, startDate));
+    const isAllowed = this.model.moveStartDate(id, startDate);
+    const attempt = this.content.components.change(request, id, { startDate });
+    await (isAllowed ? attempt : expect(attempt).rejects.toMatchObject(hidesDowntime));
   }
 
   private async archive(): Promise<void> {
@@ -190,7 +202,8 @@ function expectInOrder(spans: readonly IShownSpan[], message: string): void {
 
 /**
  * The test of the invariant (F50, design part 1 §4.3): whatever happens, each component has one open span with the worst
- * claimed status, and spans that never overlap before it, with a gap only where the model has one. Incidents start, end and are corrected in the past too.
+ * claimed status, and spans that never overlap before it, with a gap only where the model has one. Incidents
+ * start, end and are corrected in the past too, and the two servers' clocks differ.
  *
  * @param databases - opens the adapter's databases.
  */
