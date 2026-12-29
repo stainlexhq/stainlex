@@ -2,6 +2,7 @@ import type { IStatusReader, RestoreCatchUpService, StatusConfigPart } from '@st
 
 import type { DowntimeDueService } from '../services/downtime-due.service.js';
 import type { LastBackupService } from '../services/last-backup.service.js';
+import type { MonitorViewService } from '../services/monitor-view.service.js';
 import type { RestoreMarkService } from '../services/restore-mark.service.js';
 import type { IIncidentScreenParts } from './i-incident-screen-parts.js';
 
@@ -12,6 +13,8 @@ export interface IHomeScreenParts extends Pick<
 > {
   /** Reads what the tick and the change log keep. */
   reader: IStatusReader;
+  /** Reads the monitor's checks. */
+  monitorViews: MonitorViewService;
   /** Says what follows from a planned time of downtime that has passed. */
   dues: DowntimeDueService;
   /** The parts that a fault in `status.yml` switches off. */

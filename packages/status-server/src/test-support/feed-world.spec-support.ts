@@ -4,11 +4,11 @@ import {
   createStatusModule,
   type IStatusTeamAlertsConfig,
   type IWatchingCheck,
-  NothingToTakeInService,
   type SignalState,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { type IRecordedFeed, recordingStartMs } from '@stainlex/status/test-support/recorded-feeds';
+import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 
 import { DraftAlertService } from '../services/draft-alert.service.js';
 import { FeedPartService } from '../services/feed-part.service.js';
@@ -44,6 +44,9 @@ export class FeedWorld {
 
   /** What the server logged. */
   readonly logLines: string[] = [];
+
+  /** Says whether what was written without the admin is taken in. */
+  readonly gate = new SettableGate();
 
   /** The stores of the monitor's history, by address. */
   readonly stores = new Map([['s3://acme-monitor/history', new InMemoryPublishTarget()]]);
@@ -93,9 +96,8 @@ export class FeedWorld {
     const alerts = this.screens.access.buildServerModule().createTeamAlertService({
       ...{ store, config: { teamAlerts }, httpRequester, mailer: null, reportFailure },
     });
-    const gate = new NothingToTakeInService();
     const statusModule = createStatusModule(this.screens.access.parts);
-    const clockServices = statusModule.createClockServices(store, gate);
+    const clockServices = statusModule.createClockServices(store, this.gate);
     const part = new FeedPartService({
       drafts: clockServices.drafts,
       draftAlerts: new DraftAlertService({ alerts, adminUrl: feedAdminUrl, clockServices }),

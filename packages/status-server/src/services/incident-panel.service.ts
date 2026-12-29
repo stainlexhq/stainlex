@@ -5,6 +5,7 @@ import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderIcon } from './admin-icon.function.js';
 import { renderDraftData, toIncidentDraftName } from './form-draft.function.js';
 import { toIncidentPath } from './incident-facts.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
@@ -125,8 +126,12 @@ function renderPostLabel({ state }: IIncident): SafeHtml {
 
 /** @returns what a person should know who resolves an incident while its checks fail; the style shows it then. */
 function renderStillFailing(names: readonly string[]): SafeHtml | string {
-  const text = updateWords.stillFailing(joinNames(names), names.length === 1);
-  return names.length === 0 ? '' : safeHtml`<p class="hint when-resolved">${text}</p>`;
+  if (names.length === 0) {
+    return '';
+  }
+  const title = updateWords.stillFailing(joinNames(names));
+  const text = updateWords.stillFailingText(names.length === 1);
+  return safeHtml`<div class="message message-ask when-resolved" role="status">${renderIcon('degraded')}<div class="message-body"><p><b>${title}</b> ${text}</p></div></div>`;
 }
 
 /** @returns where a draft comes from, or what became of it. */

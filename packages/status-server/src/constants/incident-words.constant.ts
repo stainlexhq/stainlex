@@ -110,8 +110,9 @@ export const incidentWords = {
     reopen: 'Reopen incident',
     resolvedParts: (names: string): string =>
       `The page then shows ${names} as Operational again, unless something else that is open says otherwise.`,
-    stillFailing: (names: string, isOne: boolean): string =>
-      `The checks of ${names} still fail. If you resolve it now, ${isOne ? 'it gets' : 'they get'} no new draft until the checks have passed and fail again.`,
+    stillFailing: (names: string): string => `The checks of ${names} still fail.`,
+    stillFailingText: (isOne: boolean): string =>
+      `If you resolve it now, ${isOne ? 'it gets' : 'they get'} no new draft until the checks have passed and fail again.`,
     postAnyway: 'Post it anyway',
     leaveMineOut: 'Discard my update',
     leaveChangeOut: 'Discard my change',

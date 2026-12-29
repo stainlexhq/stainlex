@@ -5,6 +5,7 @@ import type { Route } from './interfaces/i-route.js';
 import { ChangeLogScreenService } from './services/change-log-screen.service.js';
 import { ChangeThingsService } from './services/change-things.service.js';
 import { HomeChecklistService } from './services/home-checklist.service.js';
+import { HomeCheckTroubleService } from './services/home-check-trouble.service.js';
 import { HomeContextService } from './services/home-context.service.js';
 import { HomeRestoredService } from './services/home-restored.service.js';
 import { HomeScreenService } from './services/home-screen.service.js';
@@ -27,7 +28,7 @@ export function createHomeRoutes(parts: IHomeScreenParts): readonly Route[] {
   const home = new HomeScreenService(parts, {
     views: new IncidentPageService(pages, content, clock),
     restored: new HomeRestoredService(parts),
-    troubles: new HomeTroubleService(parts),
+    troubles: new HomeTroubleService(parts, new HomeCheckTroubleService(parts)),
     waiting: new HomeWaitingService(content, drafts),
     context: new HomeContextService(parts, new HomeChecklistService(parts), pageTime),
   });
