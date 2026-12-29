@@ -8,7 +8,7 @@ import {
   type IStorePublishOutcome,
 } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IStatusServerModule } from '@stainlex/status-server';
+import type { IDoctorReport, IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
@@ -76,6 +76,16 @@ export function createStatusMethods(
         (await loadPublishService()).publish(request),
       preview: async (request): Promise<IStorePublishOutcome> =>
         (await loadPublishService()).preview(request),
+      doctor: async (request): Promise<IDoctorReport> => {
+        const { createStatusDoctorService } = await import('./status-doctor.wiring.js');
+        const serverModule = await loadServerModule();
+        return createStatusDoctorService(
+          options,
+          httpRequester,
+          statusModule,
+          serverModule,
+        ).examine(request);
+      },
       init: async (request): Promise<IStatusInitOutcome> => {
         const { createStatusInitService } = await import('./status-init.wiring.js');
         return createStatusInitService(options, httpRequester).init(request);

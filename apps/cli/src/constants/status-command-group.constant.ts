@@ -85,6 +85,12 @@ export const statusCommandGroup: ICliCommandGroup = {
     },
     ...writeCommands,
     {
+      path: 'status doctor',
+      effect: CommandEffect.unservable,
+      unservedReason: notServedYet,
+      optionEffects: readOptions('--state'),
+    },
+    {
       path: 'status publish',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,

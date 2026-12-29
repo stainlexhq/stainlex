@@ -92,6 +92,7 @@ order: 1
 | [`stainlex status component`](status-component.md) | List the components of the page, and set the status of one. |
 | [`stainlex status component list`](status-component-list.md) | List the components with what they show. |
 | [`stainlex status component set`](status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status doctor`](status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status export`](status-export.md) | Print everything as JSON, without secrets. |

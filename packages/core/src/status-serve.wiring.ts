@@ -11,6 +11,7 @@ import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusServeService } from './services/status-serve.service.js';
+import { createDoctorSourcesFactory } from './status-doctor.wiring.js';
 import { createPageStoreService, createStatusStoreClients } from './status-store-clients.wiring.js';
 
 /**
@@ -40,6 +41,7 @@ export function createStatusServeService(
         ...createStatusStoreClients('monitorHistory', storeVariables, httpRequester, options.clock),
         startDirectory,
       }),
+    createDoctorSources: createDoctorSourcesFactory(options, httpRequester),
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,

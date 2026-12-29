@@ -1,7 +1,7 @@
 ---
 title: stainlex status publish
 description: "Publish the page once, also to another store."
-order: 18
+order: 19
 group: Status
 ---
 
