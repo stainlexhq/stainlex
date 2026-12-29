@@ -62,12 +62,18 @@ export class StatusEmergencyService {
     const { clock, httpRequester, pageStoreService, validators } = this.parts;
     const publisher = this.createPublisher(request, target);
     if (request.movedFrom === null) {
-      return { ...(await publisher.publish()), copiedCount: 0, copiedFrom: null, missingKeys: [] };
+      return {
+        ...(await publisher.publish(request.isPlain)),
+        copiedCount: 0,
+        copiedFrom: null,
+        missingKeys: [],
+      };
     }
     if (!request.isDryRun) await pageStoreService.assertFits(target, request.storeAddress);
     const { publicUrl } = request.movedFrom;
     return new PageMoveService(validators.siteModel, clock).move({
-      ...{ publisher, target, targetAddress: request.storeAddress },
+      publisher: { publish: () => publisher.publish(request.isPlain) },
+      ...{ target, targetAddress: request.storeAddress },
       oldStore: this.openOldStore(request.movedFrom),
       publicSource:
         publicUrl === null ? null : new PublicPageSourceService(publicUrl, httpRequester),

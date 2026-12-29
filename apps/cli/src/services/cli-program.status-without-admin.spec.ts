@@ -234,6 +234,39 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
   });
 });
 
+describe('stainlex status publish --plain --without-admin (F50, task 1741)', () => {
+  it("leaves the team's own CSS, header and footer out while the admin is down", async () => {
+    await page.close();
+    page = await AbandonedPage.open(undefined, {
+      customCss: 'body { display: none; }',
+      customHeaderHtml: '<p>Own header</p>',
+      customFooterHtml: '<p>Own footer</p>',
+    });
+    const readFront = async (): Promise<string> =>
+      (await page.readFolder()).get('index.html') ?? '';
+    const countStyles = (front: string): number => front.split('rel="stylesheet"').length - 1;
+    await page.runWithoutAdmin('incident', 'open', 'Card payments fail');
+    const styled = await readFront();
+    expect([styled.includes('Own header'), countStyles(styled)]).toEqual([true, 2]);
+
+    const [, dryRun] = await page.runWithoutAdmin('publish', '--plain', '--dry-run');
+    expect(dryRun.stdout).toContain('Would write index.html');
+    expect(await readFront()).toBe(styled);
+
+    const [exitCode, { stderr, stdout }] = await page.runWithoutAdmin('publish', '--plain');
+    expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
+    const plain = await readFront();
+    expect(plain).not.toMatch(/Own (?:header|footer)/);
+    expect([plain.includes('Card payments fail'), countStyles(plain)]).toEqual([true, 1]);
+    expect(stdout).toContain('without your own CSS, header and footer');
+    expect(stdout).toContain('unless you clear those fields under Look and settings');
+
+    // The next change from the laptop does not hide the news again.
+    await page.runWithoutAdmin('incident', 'resolve');
+    expect(await readFront()).not.toContain('Own header');
+  });
+});
+
 describe('stainlex status downtime --without-admin (F50, task 1741)', () => {
   const add = ['downtime', 'add', 'Database upgrade', '--component', 'payments-api', '--for', '1h'];
 

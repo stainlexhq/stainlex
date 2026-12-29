@@ -57,6 +57,7 @@ describe('createStatusMethods (F50, task 1720)', () => {
         movedFrom: null,
         isDryRun: false,
         isDrill: false,
+        isPlain: false,
       }),
     ).rejects.toThrow('publish.json');
     expect(serverLoads.count).toBe(0);

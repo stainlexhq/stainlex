@@ -67,6 +67,8 @@ export const statusCommandWords = {
       `The page was not published to ${store}, because others kept publishing at the same moment. Run the command again.`,
     unchanged: (address: string): string => `The page at ${address} has every change on record.`,
     published: (place: string): string => `The page is published to ${place}`,
+    plain:
+      'It is without your own CSS, header and footer. When the admin is back, its next publishing brings them back, unless you clear those fields under Look and settings.',
     copied: (count: number, from: string): string =>
       `${String(count)} files were copied from ${from}.`,
     notCopied: 'Nothing was copied. The new store had the page already.',

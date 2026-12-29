@@ -18,6 +18,8 @@ export interface IStatusEmergencyRequest {
 export interface IStatusEmergencyPublishRequest extends IStatusEmergencyRequest {
   /** Where the page is, when it moves to a new store, which `storeAddress` then is; else `null`. */
   movedFrom: IStatusPagePlaces | null;
+  /** Whether to leave out the team's own CSS, header and footer, when they hide the news. */
+  isPlain: boolean;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
   /** Whether that is a drill, which leaves its time in the store. */
