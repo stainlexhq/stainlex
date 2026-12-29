@@ -171,7 +171,8 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     const form = new FormData();
     form.set('logoFile', createFile(new Uint8Array(300 * 1024)));
     const stranger = await send({ method: 'POST', path: '/settings', form });
-    expect(stranger.status).toBe(401);
+    expect(stranger.status).toBe(413);
+    expect(readWords(await stranger.text())).toContain('You are signed out by now');
 
     const flood = await save({ logoFile: createFile(new Uint8Array(4 * 1024 * 1024)) });
     expect(flood.status).toBe(413);
@@ -375,6 +376,25 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     expect(readWords(page)).toContain('Sign in again to change anything here.');
     expect(page).not.toContain('name="linkUrl"');
     expect((await submit(open, { name: 'Tidewick' })).status).toBe(401);
+  });
+
+  it('keeps what was written over a sign-in, with the name and the logo on the page', async () => {
+    await save({ logoFile: createFile(png) });
+    const { logoKey } = await readSettings();
+    const send = await screens.access.openAdmin();
+    const form = new FormData();
+    form.set('name', 'Tidewick Payments');
+    const signedOut = await (await send({ method: 'POST', path: '/settings', form })).text();
+    expect(readWords(signedOut)).toContain('Sign in to go on');
+    expect(signedOut).toContain('name="name" value="Tidewick Payments"');
+
+    screens.access.clock.advance(hourMs + 1000);
+    const tooOld = await screens.send('/settings', form, owner);
+    const missing = await screens.request('/nothing-here', owner);
+    for (const page of [signedOut, await tooOld.text(), await missing.text()]) {
+      expect(page).toContain(`<img src="/${logoKey ?? ''}" alt="" height="28">`);
+      expect(page).toContain('<span class="status-name">Larkmoor status</span>');
+    }
   });
 
   it('keeps the form when the store does not take an image', async () => {

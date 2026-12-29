@@ -10,6 +10,7 @@ export const refusalWords = {
     title: 'Sign in first',
     text: 'This needs somebody who is signed in.',
     isSignInNext: true,
+    heldForm: 'signedOut',
   },
   403: { title: 'You cannot open this', text: 'Ask an owner of this status page if you need it.' },
   404: { title: 'There is nothing here', text: 'Check the address, or start again from Home.' },
@@ -29,10 +30,21 @@ export const forgedRequestWords: IRefusalWords = {
   text: 'This did not come from an open page of this admin. Open the page again, then try once more.',
 };
 
+/** Said when a form comes from our own page but not from the session that sends it, as after a new sign-in. */
+export const otherSessionWords: IRefusalWords = { ...forgedRequestWords, heldForm: 'signedInAnew' };
+
 /** Said instead of the words for 401 when somebody is signed in, but has been for more than an hour. */
 export const recentSignInWords: IRefusalWords = {
   title: 'Sign in again first',
   text: 'This change needs a sign-in from the last hour. Sign in again, then repeat it.',
+  isSignInNext: true,
+  heldForm: 'signInTooOld',
+};
+
+/** Said for a form with images whose session is over. The page can keep texts, but no files. */
+export const signedOutUploadWords: IRefusalWords = {
+  title: 'Sign in first',
+  text: 'You are signed out by now, and images cannot be kept. Nothing was changed. Sign in, then choose them again.',
   isSignInNext: true,
 };
 
@@ -45,13 +57,15 @@ export const noOwnerWords: IRefusalWords = {
   title: 'Nobody can sign in yet',
   text: 'Someone who can open a terminal on the server can make you a link:',
   command: signInLinkCommand,
+  isWithoutSignIn: true,
 };
 
 /** Said for a sign-in link that is used, too old or was never made. Which one it is, the page does not say. */
 export const deadSignInLinkWords: IRefusalWords = {
   title: 'This link does not work any more',
-  text: 'A link works once, for 15 minutes. Someone who can open a terminal on the server can make you a new one:',
+  text: 'A link works once, for 15 minutes, and one from a mail only in the browser that asked for it. Someone who can open a terminal on the server can make you a new one:',
   command: signInLinkCommand,
+  isSignInNext: true,
 };
 
 /** The HTTP statuses the admin refuses with. */

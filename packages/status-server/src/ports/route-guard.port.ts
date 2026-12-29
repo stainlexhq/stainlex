@@ -21,12 +21,12 @@ export interface IRouteGuard {
   assertHasOwner(route: Route | undefined): Promise<void>;
 
   /**
-   * Refuses somebody who is not signed in, before the body of a form with files is read.
+   * Tells whether somebody is signed in, before the body of a form with files is read: only they may send that much.
    *
    * @param request - the request, its body still on the way.
-   * @returns nothing; rejects with `RequestRefusedException` to refuse. {@link identifyCaller} still checks everything.
+   * @returns whether it has a session. {@link identifyCaller} still checks everything.
    */
-  assertSignedIn(request: Request): Promise<void>;
+  isSignedIn(request: Request): Promise<boolean>;
 
   /**
    * Checks one request.

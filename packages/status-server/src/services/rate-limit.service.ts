@@ -1,7 +1,12 @@
 import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
-import { accountSignInRate, requestRates } from '../constants/request-rates.constant.js';
+import {
+  accountSignInRate,
+  fullMailboxReportRate,
+  requestRates,
+  signInMailRate,
+} from '../constants/request-rates.constant.js';
 import type { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRateWindowRow } from '../interfaces/i-rate-window-row.js';
@@ -81,12 +86,36 @@ export class RateLimitService {
     await this.count(accountSignInRate, ['account', account, toAddressBlock(clientAddress)]);
   }
 
-  /** Counts one request, or refuses it. The bucket is a hash, so that no address can be read in the database. */
-  private async count(
+  /**
+   * Counts a mail with a sign-in link, for the mailbox alone, whoever asks for it.
+   *
+   * @param memberId - the person it goes to, `member.id`.
+   * @returns whether it may go out. Do not show a no to whoever asked: it tells that the address is known.
+   */
+  async countSignInMail(memberId: string): Promise<boolean> {
+    return this.isWithinRate(signInMailRate, await this.toBucket(['signInMail', memberId]));
+  }
+
+  /**
+   * Counts a report to the host that a mailbox has had all its mails.
+   *
+   * @param memberId - the person whose mailbox it is, `member.id`.
+   * @returns whether it is the first in an hour, so that a flood does not fill the log.
+   */
+  async countFullMailboxReport(memberId: string): Promise<boolean> {
+    return this.isWithinRate(fullMailboxReportRate, await this.toBucket(['fullMailbox', memberId]));
+  }
+
+  /** @returns the key of a count: a hash, so that no address can be read in the database. */
+  private toBucket(bucketParts: readonly string[]): Promise<string> {
+    return hashText(JSON.stringify(bucketParts));
+  }
+
+  /** @returns whether one more request, which it counts, is within the limit. */
+  private async isWithinRate(
     { maxRequests, windowMs }: IRequestRate,
-    bucketParts: readonly string[],
-  ): Promise<void> {
-    const bucket = await hashText(JSON.stringify(bucketParts));
+    bucket: string,
+  ): Promise<boolean> {
     const nowMs = this.clock.now().getTime();
     const [countedRequests] = await this.store.outsideWrites.write([
       {
@@ -94,9 +123,17 @@ export class RateLimitService {
         values: [bucket, nowMs, nowMs - windowMs, nowMs + windowMs, maxRequests],
       },
     ]);
-    if (countedRequests === 1) {
+    return countedRequests === 1;
+  }
+
+  /** Counts one request, or refuses it. */
+  private async count(rate: IRequestRate, bucketParts: readonly string[]): Promise<void> {
+    const bucket = await this.toBucket(bucketParts);
+    if (await this.isWithinRate(rate, bucket)) {
       return;
     }
+    const { windowMs } = rate;
+    const nowMs = this.clock.now().getTime();
     const [row] = await this.store.reader.readAll<IRateWindowRow>({
       sql: 'SELECT windowStart FROM rateCount WHERE bucket = ?1',
       values: [bucket],

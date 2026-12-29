@@ -6,4 +6,6 @@ export interface IReturnedSignIn {
   attempt: ISignInAttempt;
   /** Who started it while signed in, to add a way to sign in: `member.id`; `null` for a plain sign-in. */
   memberId: string | null;
+  /** The page the person wanted, a path of our own admin; `null` for Home. */
+  returnPath: string | null;
 }

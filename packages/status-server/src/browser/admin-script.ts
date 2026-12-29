@@ -1,3 +1,5 @@
+import { keepElapsedTimes } from './elapsed-time.js';
+import { enableIncidentPreview } from './incident-preview.js';
 import { enableDragging } from './row-dragging.js';
 import { helpSettingsFields } from './settings-fields.js';
 
@@ -49,3 +51,5 @@ document.addEventListener('input', ({ target }) => {
 document.querySelectorAll<HTMLFormElement>('form[data-order]').forEach(enableDragging);
 helpSettingsFields();
 document.querySelector('.drag-hint')?.toggleAttribute('hidden', false);
+document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
+keepElapsedTimes();

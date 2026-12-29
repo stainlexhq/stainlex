@@ -286,7 +286,7 @@ scope is the session: no API key opens it.
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
 | `open` | 300 a minute for an IP address |
-| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 in 15 minutes for an account from one address |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 an hour for an account from one address. A mailbox gets 20 sign-in links an hour at most |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 
@@ -316,6 +316,7 @@ Screens have `read` for a GET and `write` for a POST.
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
 | `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
+| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
 | `POST /sign-out` | Ends the session | reader | `write` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 

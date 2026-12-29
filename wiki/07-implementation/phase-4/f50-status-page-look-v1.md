@@ -227,7 +227,7 @@ and `22:00`.
 
 | | Accepted | Refused |
 |---|---|---|
-| Date | `10 Jan 2027`, `10 January 2027`, `Jan 10, 2027`, `10th Jan`, with a weekday before it if it is the right one; `10 Jan` (the next one); `2027-01-10`; `today`, `tomorrow`; `13/01/2027`, `01/13/2027` and `13.01.2027`, where only one reading exists | `10/01/2027` (two readings), a year of two digits, a weekday alone, a day that does not exist |
+| Date | `10 Jan 2027`, `10 January 2027`, `Jan 10, 2027`, `10th Jan`, with a weekday before it if it is the right one; `10 Jan` (the next one; for an incident, which has happened, the latest past day, today included); `2027-01-10`; `today`, `tomorrow`; `13/01/2027`, `01/13/2027` and `13.01.2027`, where only one reading exists | `10/01/2027` (two readings), a year of two digits, a weekday alone, a day that does not exist |
 | Time | `22:00`, `22.00`, `2200`, `9:30`, `10 pm`, `10:30pm` | `22` alone, `24:00`, `noon`, `midnight` |
 
 Case, commas and extra spaces do not matter. Month and weekday names are those of the admin's language, and English.

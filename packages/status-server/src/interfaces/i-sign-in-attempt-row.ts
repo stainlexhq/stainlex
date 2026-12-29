@@ -6,4 +6,6 @@ export interface ISignInAttemptRow {
   nonce: string;
   /** `signInAttempt.memberId`. */
   memberId: string | null;
+  /** `signInAttempt.returnTo`. */
+  returnTo: string | null;
 }
