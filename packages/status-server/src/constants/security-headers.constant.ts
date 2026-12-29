@@ -36,6 +36,14 @@ export const securityHeaders: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * What replaces the policy on the page `/api` alone, where a person tries a call of the API (F50, D264): its script may also
+ * call our own host, and nobody else's.
+ */
+export const ownHostCallHeaders: ReadonlyMap<string, string> = new Map([
+  ['Content-Security-Policy', `${contentSecurityPolicy}; connect-src 'self'`],
+]);
+
+/**
  * What replaces some of them for the preview of the public page (F50, design part 3 §15). It is shown in a frame of our own,
  * and `sandbox` gives it an origin that is nobody's: it runs no script, sends no form, opens no window and cannot reach the
  * admin around it. It loads nothing, because all it needs is in it.

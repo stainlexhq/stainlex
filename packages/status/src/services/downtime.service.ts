@@ -22,6 +22,7 @@ import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { toChangeTexts } from './change-texts.function.js';
 import {
+  assertComponentsPlanned,
   assertDowntimeFields,
   toDowntimeFields,
   toDowntimeTexts,
@@ -210,7 +211,7 @@ export class DowntimeService {
     return this.write(request, change, async (context) => {
       const present = await requireDowntime(context.reader, pageId, downtimeId);
       const changed = {
-        ...describeChangedDowntime(actor.kind, present, parts, spokenOfIds),
+        ...describeChangedDowntime(actor.kind, present, parts),
         metadataJson: metadataJson === undefined ? present.metadataJson : metadataJson,
       };
       assertComponentsPlanned(toDowntimeFields(changed), spokenOfIds);

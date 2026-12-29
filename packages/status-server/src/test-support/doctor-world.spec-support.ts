@@ -12,7 +12,7 @@ import { FeedRecorder } from '@stainlex/status/test-support/recorded-feeds';
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import { createDoctor } from '../doctor.module.js';
 import type { IDoctorFinding } from '../interfaces/i-doctor-finding.js';
-import type { IDoctorOptions } from '../interfaces/i-doctor-options.js';
+import type { IDoctorOptions, IDoctorSources } from '../interfaces/i-doctor-options.js';
 import type { IDoctorReport } from '../interfaces/i-doctor-report.js';
 import type { IDoctorStore } from '../interfaces/i-doctor-store.js';
 import type { IDnsLookup } from '../ports/dns-lookup.port.js';
@@ -68,6 +68,27 @@ export class FakeDns implements IDnsLookup {
       ? Promise.reject(new Error('ETIMEOUT'))
       : Promise.resolve(records.get(name) ?? []);
   }
+}
+
+/**
+ * Makes what `GET P/doctor` looks at on a host without stores, where nothing answers at the admin's address.
+ *
+ * @param reader - reads the page's database.
+ * @param httpRequester - answers the doctor's calls.
+ * @returns the sources.
+ */
+export function createDoctorSources(
+  reader: IStatusReader,
+  httpRequester: IHttpRequester,
+): IDoctorSources {
+  return {
+    config: { adminUrl: 'http://localhost:8480', trustedProxies: 0 },
+    ...{ offParts: [], configDiagnostics: [], httpRequester },
+    stores: { page: null, backup: null, monitorHistory: [] },
+    dnsLookup: new FakeDns(),
+    hostDisk: { read: () => Promise.resolve({ freeBytes: 2 ** 40, networkKind: null }) },
+    openReader: () => Promise.resolve(reader),
+  };
 }
 
 /** @returns a store as the doctor gets it, whose key is as it should be. */

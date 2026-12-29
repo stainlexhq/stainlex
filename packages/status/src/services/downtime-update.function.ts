@@ -7,7 +7,6 @@ import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fiel
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import { mergeFields } from './change-texts.function.js';
 import {
-  assertComponentsPlanned,
   assertDowntimeFields,
   assertSettledFieldsKept,
   describeDowntimeParts,
@@ -39,7 +38,6 @@ export type NewDowntimeUpdate = IDowntimeUpdateFields &
  * @param maker - who asks for it.
  * @param present - the downtime as it is.
  * @param fields - what is to change; a field left out stays.
- * @param spokenOfIds - the components the maker speaks of, which the downtime must be about.
  * @returns the downtime with its new fields. What follows from them is still to be worked out.
  * @throws {ChangeRefusedException} when it is over, or has begun and something settled was to change, or a field does not
  *   fit.
@@ -48,7 +46,6 @@ export function describeChangedDowntime(
   maker: ChangeActorKind,
   present: IDowntime,
   fields: Partial<IDowntimeFields>,
-  spokenOfIds: readonly string[] = [],
 ): IDowntime {
   assertDowntimeMoveAllowed(maker, present, [present.state, present.state]);
   const { scheduledFor, scheduledUntil } = fields;
@@ -56,7 +53,6 @@ export function describeChangedDowntime(
   const presentFields = toDowntimeFields(present);
   const changedFields = mergeFields(presentFields, fields);
   assertDowntimeFields(changedFields);
-  assertComponentsPlanned(changedFields, spokenOfIds);
   assertSettledFieldsKept(present, presentFields, changedFields);
   return { ...present, ...describeDowntimeParts(changedFields) };
 }

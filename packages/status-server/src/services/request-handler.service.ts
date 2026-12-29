@@ -3,7 +3,7 @@ import { logLine } from '@stainlex/status';
 
 import { signedOutUploadWords } from '../constants/refusal-words.constant.js';
 import { requestLimits } from '../constants/request-limits.constant.js';
-import { securityHeaders } from '../constants/security-headers.constant.js';
+import { ownHostCallHeaders, securityHeaders } from '../constants/security-headers.constant.js';
 import { AnswerTimedOutException } from '../exceptions/answer-timed-out.exception.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiKeyCaller } from '../interfaces/i-api-key-caller.js';
@@ -50,6 +50,11 @@ export class RequestHandlerService {
     private readonly options: IRequestHandlerOptions,
   ) {}
 
+  /** Every route of the listener, so that a test can walk them all. */
+  get routes(): readonly Route[] {
+    return this.table.routes;
+  }
+
   /**
    * Answers one request.
    *
@@ -75,12 +80,23 @@ export class RequestHandlerService {
     if (!headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'no-store');
     }
-    const isFramed = response.ok && route !== undefined && 'frameHeaders' in route;
-    const frameHeaders = isFramed ? (route.frameHeaders ?? []) : [];
-    for (const [name, value] of [...securityHeaders, ...frameHeaders]) {
+    const ownHeaders =
+      response.ok && route !== undefined && 'isCallingOwnHost' in route
+        ? ownHostCallHeaders
+        : this.listFrameHeaders(response, route);
+    for (const [name, value] of [...securityHeaders, ...ownHeaders]) {
       headers.set(name, value);
     }
     return headers;
+  }
+
+  /** @returns the security headers that a page in a frame of ours has in place of the usual ones. */
+  private listFrameHeaders(
+    { ok }: Response,
+    route: Route | undefined,
+  ): ReadonlyMap<string, string> {
+    const isFramed = ok && route !== undefined && 'frameHeaders' in route;
+    return (isFramed ? route.frameHeaders : undefined) ?? new Map();
   }
 
   /** @returns what the route answers, or what the refusal or the failure looks like. */

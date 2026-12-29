@@ -1,10 +1,9 @@
 import { NothingToTakeInService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { IDoctorSources } from '../interfaces/i-doctor-options.js';
 import { adminOrigin } from '../test-support/admin-access.spec-support.js';
 import { ApiCalls } from '../test-support/api-calls.spec-support.js';
-import { FakeDns } from '../test-support/doctor-world.spec-support.js';
+import { createDoctorSources } from '../test-support/doctor-world.spec-support.js';
 import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 import type { RequestHandlerService } from './request-handler.service.js';
 
@@ -20,15 +19,7 @@ let handler: RequestHandlerService;
 beforeEach(async () => {
   api = await ApiCalls.open();
   const { access } = api.screens;
-  const doctor: IDoctorSources = {
-    config: { adminUrl: 'http://localhost:8480', trustedProxies: 0 },
-    ...{ offParts: [], configDiagnostics: [] },
-    stores: { page: null, backup: null, monitorHistory: [] },
-    httpRequester: new FakeHttpRequester(),
-    dnsLookup: new FakeDns(),
-    hostDisk: { read: () => Promise.resolve({ freeBytes: 2 ** 40, networkKind: null }) },
-    openReader: () => Promise.resolve(access.server.store.reader),
-  };
+  const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
   handler = await access.buildAdminHandler({ doctor, catchUpGate: new NothingToTakeInService() });
 });
 
