@@ -30,6 +30,7 @@ import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
+import { ExportService } from './services/export.service.js';
 import { MemberService } from './services/member.service.js';
 import { PageBrandService } from './services/page-brand.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -135,6 +136,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
+    createExportService: ({ reader }) => new ExportService(reader),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const { store, adminUrl, publicUrl, publishTarget } = options;

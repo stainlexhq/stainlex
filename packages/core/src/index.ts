@@ -113,7 +113,7 @@ export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
-export type { ISignInLink } from '@stainlex/status-server';
+export type { ISignInLink, IStatusExport } from '@stainlex/status-server';
 // `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
 export {
   AdoptionCheckOutcome,

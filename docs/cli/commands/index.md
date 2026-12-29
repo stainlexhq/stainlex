@@ -81,6 +81,7 @@ order: 1
 | [`stainlex status serve`](status-serve.md) | Run the admin and publish the page, until stopped. |
 | [`stainlex status publish`](status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
+| [`stainlex status export`](status-export.md) | Print everything as JSON, without secrets. |
 | [`stainlex status sign-in-link`](status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 
 ### Agents

@@ -832,6 +832,17 @@
     ]
   },
   {
+    "path": "status export",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status sign-in-link",
     "effect": "unservable",
     "optionEffects": [
