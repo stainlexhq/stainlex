@@ -835,6 +835,16 @@
         "omittedEffect": null
       },
       {
+        "long": "--backfill",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -881,6 +891,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -917,6 +932,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -938,6 +958,96 @@
       },
       {
         "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status incident show",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status draft list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft publish",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--component",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--tell",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status draft dismiss",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       }
@@ -969,6 +1079,11 @@
       },
       {
         "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       },
@@ -1024,6 +1139,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -1056,6 +1176,11 @@
     "optionEffects": [
       {
         "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       },
@@ -1096,6 +1221,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -1128,6 +1258,11 @@
     "optionEffects": [
       {
         "long": "--message",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       },
@@ -1168,6 +1303,11 @@
     "effect": "unservable",
     "optionEffects": [
       {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--without-admin",
         "effect": "read",
         "omittedEffect": null
@@ -1183,6 +1323,11 @@
     "path": "status component set",
     "effect": "unservable",
     "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      },
       {
         "long": "--without-admin",
         "effect": "read",
@@ -1257,6 +1402,11 @@
       },
       {
         "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
         "effect": "read",
         "omittedEffect": null
       }

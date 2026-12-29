@@ -77,7 +77,9 @@ export function describeShownChange(
     const intro = [words.drill, words.drillKey(drillRecordKey), words.drillWould, ...planned];
     return [...(drill === null ? [words.dryRun] : [...intro, words.drillPage]), ...onPage];
   }
-  const next = listNextCommands(file, page, store.storeArguments).map(indent);
+  const next = listNextCommands(file, page, ['--without-admin', ...store.storeArguments]).map(
+    indent,
+  );
   return [
     ...[words.published(publicAddress), ...onPage],
     ...listChangeNotes(file, page, waitingFileIds),
@@ -98,6 +100,7 @@ export function toChangeJsonReport(change: IReportedStatusChange): IStatusChange
   const isRecorded = plannedKeys === null;
   return {
     ...{ schemaVersion: cliResultSchemaVersion, storeAddress: store.storeAddress },
+    adminAddress: null,
     ...{ isRecorded, isPublished: isRecorded && isShown, result: publication?.result ?? null },
     ...{ publicAddress, change: file, readBack, ...describeReportedPage(result) },
     ...{ plannedKeys, drill, waitingFileIds },

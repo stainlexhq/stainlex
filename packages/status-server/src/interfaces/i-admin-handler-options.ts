@@ -21,6 +21,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   adminUrl: string;
   /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */
   publicUrl: string | null;
+  /** The version of stainlex, which `GET P/preview` names. */
+  generator: string;
   /** `signIn` of `status.yml`, the parts that are on; without it only the link of the host signs in. */
   signIn?: IStatusSignInConfig | undefined;
   /** `monitorHistory` of `status.yml`, for what the screens say about the monitor; without it none is read. */

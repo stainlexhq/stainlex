@@ -4,22 +4,30 @@ import type { Command } from 'commander';
 
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
+import { StatusCommandRefusedException } from '../exceptions/status-command-refused.exception.js';
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IStatusComponentListJsonReport } from '../interfaces/i-status-component-list-json-report.js';
 import type { IStatusWriteCommandOptions } from '../interfaces/i-status-write-command-options.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { findStatusComponent, readComponentStatus } from './find-status-component.function.js';
+import { runStatusAction } from './run-status-action.function.js';
+import type { StatusAdminService } from './status-admin.service.js';
+import type { StatusChangeService } from './status-change.service.js';
 import type { StatusEmergencyService } from './status-emergency.service.js';
 
 /** Adds `stainlex status component` to the `status` group (F50, design appendix §C): list components, and set one's status. */
 export class StatusComponentCommandService {
   /**
    * @param reporter - prints the list.
-   * @param emergencyService - opens the store, writes the change and reports it.
+   * @param changeService - makes the change and reports it.
+   * @param adminService - opens the admin, for the list.
+   * @param emergencyService - opens the store without it.
    */
   constructor(
     private readonly reporter: DiagnosticsReporterService,
+    private readonly changeService: StatusChangeService,
+    private readonly adminService: StatusAdminService,
     private readonly emergencyService: StatusEmergencyService,
   ) {}
 
@@ -34,7 +42,7 @@ export class StatusComponentCommandService {
       .command('component')
       .summary('List the components of the page, and set the status of one.')
       .description(
-        'List the components of your status page with what they show, and set the status of one. For now this works only with `--without-admin`: straight to the store of the page, also while your admin is down.',
+        'List the components of your status page with what they show, and set the status of one. The commands work through your admin, with an API key. While it is down, add `--without-admin`: they then write straight to the store of the page.',
       );
     this.registerList(component, commandRun);
     this.registerSet(component, commandRun);
@@ -47,14 +55,35 @@ export class StatusComponentCommandService {
       .description(
         'List the components of your status page with what they show now. The names are what the other commands take.',
       );
-    this.emergencyService.addStoreOptions(command).action(async () => {
-      const options = command.optsWithGlobals<IStatusWriteCommandOptions & ICliOptions>();
+    this.emergencyService
+      .addStoreOptions(this.adminService.addAdminOption(command))
+      .action(async () => {
+        await runStatusAction(command, commandRun, this.reporter, () =>
+          this.list(command, commandRun),
+        );
+      });
+  }
+
+  /** Reads the page from the admin, or with `--without-admin` from the store, and prints its components. */
+  private async list(command: Command, commandRun: ICommandRun): Promise<void> {
+    const options = command.optsWithGlobals<IStatusWriteCommandOptions & ICliOptions>();
+    if (options.withoutAdmin === true) {
       const store = await this.emergencyService.openStore(options, commandRun);
       store.diagnostics.forEach((diagnostic) =>
         this.reporter.writeErr(`${this.reporter.renderDiagnostic(diagnostic, options.debug)}\n`),
       );
       const page = await this.emergencyService.readPage(store);
-      this.reportList(page, store.storeAddress, options.format);
+      const { storeAddress } = store;
+      this.reportList(page, { storeAddress, adminAddress: null }, options.format);
+      return;
+    }
+    if (options.store !== undefined) {
+      throw new StatusCommandRefusedException(statusCommandWords.refusals.flagNeedsNoAdmin);
+    }
+    await this.adminService.use(command, commandRun, async ({ client }) => {
+      const { model } = await client.readPage();
+      const place = { storeAddress: null, adminAddress: client.adminAddress };
+      this.reportList(model, place, options.format);
     });
   }
 
@@ -73,10 +102,10 @@ export class StatusComponentCommandService {
         '<status>',
         'operational, under_maintenance, degraded_performance, partial_outage or major_outage; the beginning is enough',
       );
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (name: string, typedStatus: string) => {
-        await this.emergencyService.change(command, commandRun, ({ components }) => ({
+        await this.changeService.change(command, commandRun, ({ components }) => ({
           change: {
             action: EmergencyAction.setComponent,
             fields: {
@@ -93,13 +122,13 @@ export class StatusComponentCommandService {
   /** Prints the components: under `json` as {@link IStatusComponentListJsonReport}. */
   private reportList(
     { components, overallStatus }: ISiteModel,
-    storeAddress: string,
+    place: Pick<IStatusComponentListJsonReport, 'storeAddress' | 'adminAddress'>,
     format: OutputFormat,
   ): void {
     if (format === OutputFormat.json) {
       const report: IStatusComponentListJsonReport = {
         schemaVersion: cliResultSchemaVersion,
-        ...{ storeAddress, overallStatus, components },
+        ...{ ...place, overallStatus, components },
       };
       this.reporter.writeOut(`${JSON.stringify(report, null, 2)}\n`);
       return;

@@ -174,8 +174,13 @@ function toFileKey(id: string): string {
  * Chooses the time of a new file: now, but later than the last change of the page, than every file its writer has seen, and
  * than the last update of its incident. If not, a laptop whose clock is five minutes behind would put its "resolved" before
  * the update it answers, and the incident would stay open.
+ *
+ * @param view - what the writer has read.
+ * @param incidentId - the incident or downtime it is about, if there is one.
+ * @param nowMs - the present moment.
+ * @returns the time, in milliseconds since 1970.
  */
-function resolveFileTime(
+export function resolveFileTime(
   { files, model }: IEmergencyView,
   incidentId: string | null,
   nowMs: number,

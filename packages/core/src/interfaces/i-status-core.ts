@@ -8,6 +8,8 @@ import type {
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IDoctorReport, IStatusServerModule } from '@stainlex/status-server';
 
+import type { StatusAdminClientService } from '../services/status-admin-client.service.js';
+import type { IStatusAdminRequest } from './i-status-admin-client.js';
 import type { IStatusDoctorRequest } from './i-status-doctor-request.js';
 import type { IStatusEmergencyPublishOutcome } from './i-status-emergency-publish-outcome.js';
 import type {
@@ -16,7 +18,10 @@ import type {
 } from './i-status-emergency-request.js';
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
-import type { IStatusPreviewRequest } from './i-status-preview-request.js';
+import type {
+  IStatusAdminPreviewRequest,
+  IStatusPreviewRequest,
+} from './i-status-preview-request.js';
 import type { IStatusPublishRequest } from './i-status-publish-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
 
@@ -30,6 +35,22 @@ export interface IStatusCore {
 
   /** Reads the times a command is given: in the page's zone, and never with a question. */
   readonly commandTimeService: ICommandTimes;
+
+  /**
+   * Opens the API of the admin for a command (design part 3 §12). It makes no call yet. The key is `STAINLEX_STATUS_TOKEN`.
+   *
+   * @param request - which admin, and the command.
+   * @returns the client; rejects without a key, or when the address cannot be called.
+   */
+  openAdminClient(request: IStatusAdminRequest): Promise<StatusAdminClientService>;
+
+  /**
+   * Writes the page that the admin drew to a folder (`status preview --admin`).
+   *
+   * @param request - the folder and the files.
+   * @returns once they are written; rejects when the folder is not one for a preview.
+   */
+  writePreview(request: IStatusAdminPreviewRequest): Promise<void>;
 
   /**
    * Opens the public store for a command that changes the page without the admin (design part 1 §5.4). It loads neither the

@@ -1,14 +1,14 @@
 ---
 title: stainlex status downtime
 description: "Plan downtime, move it, start it and end it."
-order: 9
+order: 15
 group: Status
 ---
 
 # stainlex status downtime
 
 <!-- generated:start -->
-Plan downtime on your status page, move it, start it and end it. For now this works only with `--without-admin`: straight to the store of the page, also while your admin is down.
+Plan downtime on your status page, move it, start it and end it. The commands work through your admin, with an API key. While it is down, add `--without-admin`: they then write straight to the store of the page.
 
 **Usage**
 
@@ -33,7 +33,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- For now the subcommands need `--without-admin`: they write to the page's store directly, also while your admin is down.
+- The subcommands work through your admin, with an API key in `STAINLEX_STATUS_TOKEN`. While it is down, add `--without-admin`: they then write to the page's store directly.
 - While the admin is down, no downtime starts or ends by itself. Start and finish it with these commands.
 
 ## Examples

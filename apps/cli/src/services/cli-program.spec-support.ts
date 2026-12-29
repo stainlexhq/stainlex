@@ -121,6 +121,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       createStorePublish: failUncalled,
       createPagePreview: failUncalled,
       createEmergencyPublisher: failUncalled,
+      createChangeRehearsal: failUncalled,
     },
     statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
     commandTimeService: {
@@ -128,6 +129,8 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
       moveWindow: failUncalled,
       readPastMoment: failUncalled,
     },
+    openAdminClient: failUncalled,
+    writePreview: failUncalled,
     openEmergencyPublisher: failUncalled,
     publishWithoutAdmin: failUncalled,
     openDatabase: failUncalled,

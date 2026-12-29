@@ -1,14 +1,14 @@
 ---
 title: stainlex status component
 description: "List the components of the page, and set the status of one."
-order: 15
+order: 21
 group: Status
 ---
 
 # stainlex status component
 
 <!-- generated:start -->
-List the components of your status page with what they show, and set the status of one. For now this works only with `--without-admin`: straight to the store of the page, also while your admin is down.
+List the components of your status page with what they show, and set the status of one. The commands work through your admin, with an API key. While it is down, add `--without-admin`: they then write straight to the store of the page.
 
 **Usage**
 
@@ -30,7 +30,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- For now the subcommands need `--without-admin`: they work on the page's store directly, also while your admin is down.
+- The subcommands work through your admin, with an API key in `STAINLEX_STATUS_TOKEN`. While it is down, add `--without-admin`: they then write to the page's store directly.
 
 ## Examples
 

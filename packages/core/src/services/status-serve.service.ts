@@ -77,6 +77,7 @@ export class StatusServeService {
       publishTarget: target,
       adminUrl,
       publicUrl,
+      generator,
       trustedProxies,
       signIn,
       monitorHistory,

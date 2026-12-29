@@ -186,7 +186,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell }),
-        ...createApiRoutes(store, tools, publicUrl, random),
+        ...createApiRoutes(parts, options, tools),
         ...createDoctorRoutes(store, options.doctor, parts),
       ]);
       const refusals = new RefusalPageService({

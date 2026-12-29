@@ -1,9 +1,10 @@
-import { type IStatusStore, LocalTimeService } from '@stainlex/status';
-import type { IRandom } from '@stainlex/writer-kit';
+import { LocalTimeService } from '@stainlex/status';
 
+import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IApiIncidentTools } from './interfaces/i-api-incident-tools.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { IApiRoute } from './interfaces/i-route.js';
+import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import { ApiComponentGroupService } from './services/api-component-group.service.js';
 import { ApiComponentService } from './services/api-component.service.js';
 import { ApiDraftService } from './services/api-draft.service.js';
@@ -13,23 +14,24 @@ import { ApiFrameService } from './services/api-frame.service.js';
 import { ApiIncidentUpdateService } from './services/api-incident-update.service.js';
 import { ApiIncidentService } from './services/api-incident.service.js';
 import { ApiListService } from './services/api-list.service.js';
+import { ApiPreviewService } from './services/api-preview.service.js';
 
 /**
  * Builds the API (F50, design part 3 §12 and appendix §D). A new resource is one service with `listCalls`, and one line here.
  *
- * @param store - the store of the open status database.
- * @param tools - what reads and changes the page, and the clock.
- * @param publicUrl - where readers open the page; `null` when `status.yml` does not say.
- * @param random - for the ids of the changes.
+ * @param parts - the page's rules, the clock, and the randomness for the ids of the changes.
+ * @param options - the stores, and where readers open the page.
+ * @param tools - what reads and changes the page.
  * @returns its lines for the route table.
  */
 export function createApiRoutes(
-  { reader }: IStatusStore,
-  { content, pages, clock }: Pick<IComponentScreenTools, 'content' | 'pages' | 'clock'>,
-  publicUrl: string | null,
-  random: IRandom,
+  { clock, random, statusModule }: IStatusServerModuleParts,
+  options: IAdminHandlerOptions,
+  { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
 ): readonly IApiRoute[] {
-  const frame = new ApiFrameService(reader, random);
+  const { generator, publicUrl, publishTarget, store } = options;
+  const previews = statusModule.createPagePreview(store);
+  const frame = new ApiFrameService(store.reader, random);
   const lists = new ApiListService();
   const mapper = new ApiEventMapperService(content, publicUrl);
   const incidentTools: IApiIncidentTools = {
@@ -42,5 +44,8 @@ export function createApiRoutes(
     ...new ApiIncidentService(incidentTools, new LocalTimeService(clock)).listCalls(),
     ...new ApiIncidentUpdateService(incidentTools).listCalls(),
     ...new ApiDraftService(incidentTools).listCalls(),
+    ...new ApiPreviewService({
+      ...{ store, publishTarget, publicUrl, generator, clock, statusModule, previews },
+    }).listCalls(),
   ].map((line) => frame.buildRoute(line));
 }

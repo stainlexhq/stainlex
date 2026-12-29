@@ -4,12 +4,17 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
+import { StatusAdminChangeService } from './status-admin-change.service.js';
+import { StatusAdminService } from './status-admin.service.js';
+import { StatusChangeService } from './status-change.service.js';
 import { StatusComponentCommandService } from './status-component-command.service.js';
 import { StatusDowntimeCommandService } from './status-downtime-command.service.js';
 import { StatusDoctorCommandService } from './status-doctor-command.service.js';
+import { StatusDraftCommandService } from './status-draft-command.service.js';
 import { StatusEmergencyService } from './status-emergency.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
 import { StatusIncidentCommandService } from './status-incident-command.service.js';
+import { StatusIncidentReadCommandService } from './status-incident-read-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusPreviewCommandService } from './status-preview-command.service.js';
 import { StatusPublishCommandService } from './status-publish-command.service.js';
@@ -58,23 +63,39 @@ export class StatusCommandService {
       commandRun,
     );
     const emergencyService = new StatusEmergencyService(this.diagnosticsReporterService);
-    new StatusIncidentCommandService(emergencyService).register(status, commandRun);
-    new StatusDowntimeCommandService(emergencyService).register(status, commandRun);
-    new StatusComponentCommandService(this.diagnosticsReporterService, emergencyService).register(
-      status,
-      commandRun,
-    );
+    this.registerEverydayCommands(status, commandRun, emergencyService);
     new StatusPublishCommandService(
       this.diagnosticsReporterService,
       this.exitCodeService,
       emergencyService,
     ).register(status, commandRun);
-    new StatusPreviewCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+    new StatusPreviewCommandService(
+      this.diagnosticsReporterService,
+      this.exitCodeService,
+      new StatusAdminService(),
+    ).register(status, commandRun);
+    new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
       status,
       commandRun,
     );
-    new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
-    new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
+  }
+
+  /** Adds the commands that work through the admin, and those of them that also work without it. */
+  private registerEverydayCommands(
+    status: Command,
+    commandRun: ICommandRun,
+    emergencyService: StatusEmergencyService,
+  ): void {
+    const reporter = this.diagnosticsReporterService;
+    const adminService = new StatusAdminService();
+    const adminChanges = new StatusAdminChangeService(reporter, adminService);
+    const changes = new StatusChangeService(reporter, adminService, adminChanges, emergencyService);
+    const reads = new StatusIncidentReadCommandService(reporter, adminService);
+    new StatusIncidentCommandService(changes, reads).register(status, commandRun);
+    new StatusDraftCommandService(reporter, adminService).register(status, commandRun);
+    new StatusDowntimeCommandService(changes).register(status, commandRun);
+    new StatusComponentCommandService(reporter, changes, adminService, emergencyService).register(
       status,
       commandRun,
     );

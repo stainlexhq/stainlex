@@ -60,7 +60,7 @@ export class StatusEmergencyService {
           'rehearse --without-admin: all of it but the change; leaves only the time of the drill in the store',
         ).conflicts('dryRun'),
       )
-      .option('--tell <whom>', 'whom to email; needs the admin');
+      .option('--tell <whom>', 'whom to email: everyone or none; needs the admin');
   }
 
   /**
@@ -114,15 +114,11 @@ export class StatusEmergencyService {
    * @param options - the flags.
    * @param commandRun - the run.
    * @returns the store.
-   * @throws {StatusCommandRefusedException} without `--without-admin`.
    */
   async openStore(
-    { config, store, withoutAdmin }: IStatusWriteCommandOptions & ICliOptions,
+    { config, store }: IStatusWriteCommandOptions & ICliOptions,
     commandRun: ICommandRun,
   ): Promise<IOpenedStore> {
-    if (withoutAdmin !== true) {
-      throw new StatusCommandRefusedException(statusCommandWords.refusals.adminNeeded);
-    }
     const choice = await resolveStatusStore(store, config, commandRun);
     const { directory, storeAddress, storeArguments } = choice;
     const publishArguments = ['status', 'publish', '--without-admin', ...storeArguments];

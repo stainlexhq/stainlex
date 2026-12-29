@@ -1,6 +1,3 @@
-import { readdir } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
-
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import {
   type IPageFileSource,
@@ -10,13 +7,13 @@ import {
   leaseTimes,
   PublicPageSourceService,
 } from '@stainlex/status';
-import { FolderPublishTarget, parseStoreAddress } from '@stainlex/status-runners';
+import { FolderPublishTarget } from '@stainlex/status-runners';
 
-import { PreviewFolderRefusedException } from '../exceptions/preview-folder-refused.exception.js';
 import { PublishLeaseHeldException } from '../exceptions/publish-lease-held.exception.js';
 import type { IStatusPreviewRequest } from '../interfaces/i-status-preview-request.js';
 import type { IStatusPublishParts } from '../interfaces/i-status-publish-parts.js';
 import type { IStatusPublishRequest } from '../interfaces/i-status-publish-request.js';
+import { assertPreviewFolder } from './preview-folder.function.js';
 
 /** The row of the lease somebody else holds. */
 interface ILeaseRow {
@@ -73,7 +70,7 @@ export class StatusPublishService {
    */
   async preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome> {
     const { databasePath, folder, publicUrl } = request;
-    await this.assertPreviewFolder(request);
+    await assertPreviewFolder(request);
     return this.withStore(databasePath, (store) =>
       this.parts.statusModule.createStorePublish().publish({
         store,
@@ -94,28 +91,6 @@ export class StatusPublishService {
           .open(publishTo, configDirectory, () => undefined)
           .readBytes(key),
     };
-  }
-
-  /** Refuses a folder in which a preview would change what readers get, or write among somebody's own files. */
-  private async assertPreviewFolder({
-    configDirectory,
-    folder,
-    publishTo,
-  }: IStatusPreviewRequest): Promise<void> {
-    if (parseStoreAddress(publishTo) === null) {
-      const pageFolder = resolve(configDirectory, publishTo);
-      if (isInside(folder, pageFolder) || isInside(pageFolder, folder)) {
-        throw new PreviewFolderRefusedException(folder, 'Readers get the page from there.');
-      }
-    }
-    const names = await readdir(folder).catch((error: NodeJS.ErrnoException): string[] => {
-      if (error.code === 'ENOENT') return [];
-      throw new PreviewFolderRefusedException(folder, 'It is not a folder that can be read.');
-    });
-    // An earlier preview has a publish.json, and is brought up to date.
-    if (names.length > 0 && !names.includes('publish.json')) {
-      throw new PreviewFolderRefusedException(folder, 'There are other files in it.');
-    }
   }
 
   /** Opens the database for as long as some work takes. */
@@ -157,10 +132,4 @@ export class StatusPublishService {
     const heldUntil = row === undefined ? this.parts.clock.now() : new Date(row.expiresAt);
     return new PublishLeaseHeldException(row?.holder ?? 'given up just now', heldUntil);
   }
-}
-
-/** Whether a folder is another one, or somewhere in it. */
-function isInside(folder: string, outerFolder: string): boolean {
-  const path = relative(outerFolder, folder);
-  return path.split(sep)[0] !== '..' && !isAbsolute(path);
 }

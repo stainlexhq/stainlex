@@ -1,8 +1,6 @@
 /** The sentences the commands that change the status page print (F50, design part 1 §5.4). */
 export const statusCommandWords = {
   refusals: {
-    adminNeeded:
-      'This version of stainlex changes the page only without the admin. Add --without-admin, or make the change in the admin.',
     flagNeedsNoAdmin: '--store and --drill go with --without-admin.',
     tell: '--tell needs the admin, which has the list of your subscribers. Without the admin nobody is emailed. Leave --tell out.',
     nothingToChange: 'Say what to change: --start, --for, --extend or --message.',
@@ -23,7 +21,7 @@ export const statusCommandWords = {
     stateUnknown: (typed: string, states: string): string =>
       `"${typed}" is not a state of an open incident. The states are: ${states}.`,
     eventUnknown: (typed: string, kind: string, events: string): string =>
-      `The page has no ${kind} "${typed}". ${events}`,
+      `The page has no ${kind} "${typed}" that is open or recent. ${events}`,
     eventNotNamed: (kind: string, events: string): string =>
       `Name the ${kind} by its id. ${events}`,
     eventsOpen: (events: string): string => `Open now: ${events}.`,

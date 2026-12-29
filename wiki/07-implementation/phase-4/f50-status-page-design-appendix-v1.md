@@ -385,6 +385,10 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 - **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
   a `read` key may ask. It does not preview downtime.
 
+As built (task 1762, 2026-12-29): `GET P/preview` answers `{ page_id, generator, model, files, missing_keys }`; `model` is
+that of `site/<hash>.json`, a file `{ key, content_type, encoding, content }`. `files=false` draws nothing. A second drawing at
+the same time answers 429. `-` stands for the page's id in every address. The CLI's words and JSON are those without the admin.
+
 ## E. Public files
 
 Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.

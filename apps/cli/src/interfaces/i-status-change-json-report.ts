@@ -12,11 +12,13 @@ import type {
 export interface IStatusChangeJsonReport {
   /** The result schema's version, `cliResultSchemaVersion`. */
   schemaVersion: number;
-  /** The store that was written to. */
-  storeAddress: string;
+  /** The store that was written to; `null` when the admin made the change. */
+  storeAddress: string | null;
+  /** The admin that made the change; `null` for one without the admin. */
+  adminAddress: string | null;
   /** Whether the change is on record. With `--dry-run` and `--drill` it is not. */
   isRecorded: boolean;
-  /** Whether readers see it. */
+  /** Whether readers see it. Always `false` with the admin, which publishes a moment later. */
   isPublished: boolean;
   /** How it was published; `null` when it was not. */
   result: PublishResult | null;
@@ -34,7 +36,7 @@ export interface IStatusChangeJsonReport {
   overallStatus: OverallStatus | null;
   /** What a person should know: what is not certain, and what happens when the admin is back. */
   notes: readonly string[];
-  /** The files that would be written; `null` when they were. */
+  /** The files that would be written; `null` when they were, and empty with the admin, which writes them itself. */
   plannedKeys: readonly string[] | null;
   /** What `--drill` left in the store; `null` without it. */
   drill: IDrillRecord | null;

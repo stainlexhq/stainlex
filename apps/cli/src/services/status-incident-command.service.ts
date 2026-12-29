@@ -10,6 +10,7 @@ import {
 } from '@stainlex/status';
 import type { Command } from 'commander';
 
+import { statusAdminWords } from '../constants/status-admin-words.constant.js';
 import { statusCommandWords } from '../constants/status-command-words.constant.js';
 import { StatusCommandRefusedException } from '../exceptions/status-command-refused.exception.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
@@ -18,27 +19,29 @@ import type { IStatusIncidentCommandOptions } from '../interfaces/i-status-incid
 import { collectValues } from './collect-values.function.js';
 import { readStatusClaims } from './find-status-component.function.js';
 import { findStatusEvent } from './find-status-event.function.js';
-import { readCommandZones, type StatusEmergencyService } from './status-emergency.service.js';
+import { readOpenState } from './read-open-state.function.js';
+import type { StatusChangeService } from './status-change.service.js';
+import { readCommandZones } from './status-emergency.service.js';
+import type { StatusIncidentReadCommandService } from './status-incident-read-command.service.js';
 
 const componentFlag = '--component <name=status>';
 const componentHelp =
   'a component and its status, such as "Payments API=major outage"; repeat it for more';
 const idHelp = 'its id or the address of its page; not needed while only one is open';
 
-/** The states of an incident that is not over. */
-const openStates: readonly IncidentState[] = [
-  IncidentState.investigating,
-  IncidentState.identified,
-  IncidentState.monitoring,
-];
-
 /** What an update says, by its state, when nobody writes a text. */
 const usualTexts: ReadonlyMap<string, string> = new Map(Object.entries(pageWords.usualUpdates));
 
 /** Adds `stainlex status incident` to the `status` group (F50, design appendix §C): open, update and resolve an incident. */
 export class StatusIncidentCommandService {
-  /** @param emergencyService - writes the change and reports it. */
-  constructor(private readonly emergencyService: StatusEmergencyService) {}
+  /**
+   * @param changeService - makes the change and reports it.
+   * @param readCommandService - adds the commands that only read.
+   */
+  constructor(
+    private readonly changeService: StatusChangeService,
+    private readonly readCommandService: StatusIncidentReadCommandService,
+  ) {}
 
   /**
    * Adds `incident` with its subcommands.
@@ -51,11 +54,12 @@ export class StatusIncidentCommandService {
       .command('incident')
       .summary('Put an incident on the page, update it and resolve it.')
       .description(
-        'Put an incident on your status page, update it and resolve it. For now this works only with `--without-admin`: straight to the store of the page, also while your admin is down.',
+        'Put an incident on your status page, update it and resolve it. The commands work through your admin, with an API key. While it is down, add `--without-admin`: they then write straight to the store of the page.',
       );
     this.registerOpen(incident, commandRun);
     this.registerUpdate(incident, commandRun);
     this.registerResolve(incident, commandRun);
+    this.readCommandService.register(incident, commandRun);
   }
 
   private registerOpen(incident: Command, commandRun: ICommandRun): void {
@@ -75,14 +79,17 @@ export class StatusIncidentCommandService {
       .option(
         '--started-at <time>',
         "when it began, such as 14:05 or 2027-01-10T14:05, on the page's clock (default: now)",
-      );
-    this.emergencyService
+      )
+      .option('--backfill', 'record a past incident, which is resolved; needs --started-at');
+    this.changeService
       .addWriteOptions(command)
       .action(async (title: string, options: IStatusIncidentCommandOptions) => {
         const { commandTimeService } = commandRun.stainlexCore.status;
-        await this.emergencyService.change(command, commandRun, (page) =>
-          planOpening(title, options, page, commandTimeService),
-        );
+        const isStateTyped = command.getOptionValueSource('state') === 'cli';
+        await this.changeService.change(command, commandRun, (page) => {
+          assertBackfillFits(options, isStateTyped);
+          return planOpening(title, options, page, commandTimeService);
+        });
       });
   }
 
@@ -100,10 +107,10 @@ export class StatusIncidentCommandService {
         'what readers should know, in Markdown (default: a usual sentence)',
       )
       .option('--state <state>', 'investigating, identified or monitoring (default: as it is)');
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, options: IStatusIncidentCommandOptions) => {
-        await this.emergencyService.change(command, commandRun, (page) =>
+        await this.changeService.change(command, commandRun, (page) =>
           planUpdate(id, options, page),
         );
       });
@@ -118,10 +125,10 @@ export class StatusIncidentCommandService {
       )
       .argument('[id]', idHelp)
       .option('--message <text>', 'the last update, in Markdown (default: a usual sentence)');
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, options: IStatusIncidentCommandOptions) => {
-        await this.emergencyService.change(command, commandRun, ({ events }) => ({
+        await this.changeService.change(command, commandRun, ({ events }) => ({
           change: {
             action: EmergencyAction.resolve,
             fields: { message: options.message ?? pageWords.usualUpdates.resolved },
@@ -136,11 +143,12 @@ export class StatusIncidentCommandService {
 /** Works out a new incident. */
 function planOpening(
   title: string,
-  { component, message, startedAt, state: typedState }: IStatusIncidentCommandOptions,
+  { backfill, component, message, startedAt, state: typedState }: IStatusIncidentCommandOptions,
   page: ISiteModel,
   times: ICommandTimes,
 ): IStatusChangePlan {
-  const state = readOpenState(typedState ?? IncidentState.investigating);
+  const isBackfilled = backfill === true;
+  const state = isBackfilled ? IncidentState.resolved : readOpenState(typedState);
   const start =
     startedAt === undefined ? null : times.readPastMoment(startedAt, readCommandZones(page));
   return {
@@ -154,7 +162,20 @@ function planOpening(
     },
     incidentId: null,
     readBack: start?.readBack ?? [],
+    isBackfilled,
   };
+}
+
+/** Refuses what does not go with `--backfill`. */
+function assertBackfillFits(
+  { backfill, startedAt, withoutAdmin }: IStatusIncidentCommandOptions,
+  isStateTyped: boolean,
+): void {
+  if (backfill !== true) return;
+  const { backfillIsOver, backfillNeedsAdmin, backfillNeedsStart } = statusAdminWords.refusals;
+  if (withoutAdmin === true) throw new StatusCommandRefusedException(backfillNeedsAdmin);
+  if (startedAt === undefined) throw new StatusCommandRefusedException(backfillNeedsStart);
+  if (isStateTyped) throw new StatusCommandRefusedException(backfillIsOver);
 }
 
 /** Works out an update. Without a text it says the usual sentence of its state. */
@@ -186,12 +207,4 @@ function toClaims(
   components: readonly ISiteComponent[],
 ): Pick<IAddUpdateFields, 'components'> {
   return typed.length === 0 ? {} : { components: readStatusClaims(typed, components) };
-}
-
-/** Reads the state of an incident that is not over. */
-function readOpenState(typed: string): IncidentState {
-  const state = openStates.find((open) => String(open) === typed.trim().toLowerCase());
-  if (state !== undefined) return state;
-  const { stateUnknown } = statusCommandWords.refusals;
-  throw new StatusCommandRefusedException(stateUnknown(typed, openStates.join(', ')));
 }

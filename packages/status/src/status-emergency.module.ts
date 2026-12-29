@@ -1,6 +1,7 @@
 import type { IEmergencyParts } from './interfaces/i-emergency-parts.js';
 import type { ISiteDocumentSource } from './interfaces/i-site-document-source.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+import { ChangeRehearsalService } from './services/change-rehearsal.service.js';
 import { EmergencyEventService } from './services/emergency-event.service.js';
 import { EmergencyFileService } from './services/emergency-file.service.js';
 import { EmergencyMergeService } from './services/emergency-merge.service.js';
@@ -37,6 +38,20 @@ export function createEmergencyMerge({
     new SiteFiguresService(new OverallStatusService(), new UptimeDayService(), new UptimeService()),
     new LocalTimeService(clock),
   );
+}
+
+/**
+ * Builds what works out a change of a page that the admin keeps (F50, design appendix §C).
+ *
+ * @param generator - the version of stainlex.
+ * @param parts - the clock and the randomness.
+ * @returns the service, which reads and writes nothing.
+ */
+export function createChangeRehearsal(
+  generator: string,
+  { clock, random }: IStatusModuleParts,
+): ChangeRehearsalService {
+  return new ChangeRehearsalService(createEmergencyMerge({ clock }), clock, random, generator);
 }
 
 /**

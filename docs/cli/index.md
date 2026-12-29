@@ -108,6 +108,12 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status incident open`](commands/status-incident-open.md) | Put a new incident on the page. |
 | [`stainlex status incident update`](commands/status-incident-update.md) | Add an update to an incident. |
 | [`stainlex status incident resolve`](commands/status-incident-resolve.md) | Resolve an incident. |
+| [`stainlex status incident list`](commands/status-incident-list.md) | List the incidents that are open or recent. |
+| [`stainlex status incident show`](commands/status-incident-show.md) | Show an incident with its updates. |
+| [`stainlex status draft`](commands/status-draft.md) | List the drafts of incidents, and publish or dismiss them. |
+| [`stainlex status draft list`](commands/status-draft-list.md) | List the drafts that wait for a decision. |
+| [`stainlex status draft publish`](commands/status-draft-publish.md) | Publish a draft as an incident. |
+| [`stainlex status draft dismiss`](commands/status-draft-dismiss.md) | Dismiss a draft, which readers never see. |
 | [`stainlex status downtime`](commands/status-downtime.md) | Plan downtime, move it, start it and end it. |
 | [`stainlex status downtime add`](commands/status-downtime-add.md) | Plan downtime. |
 | [`stainlex status downtime change`](commands/status-downtime-change.md) | Move a downtime, or make it longer or shorter. |

@@ -1,5 +1,6 @@
 import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import type { ChangeRehearsalService } from '../services/change-rehearsal.service.js';
 import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
 import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
@@ -66,6 +67,14 @@ export interface IStatusModule {
    * @returns the writer, for one command.
    */
   createEmergencyPublisher(emergency: IEmergencyParts): EmergencyPublishService;
+
+  /**
+   * Makes what works out a change of a page that the admin keeps, before it is sent there (F50, design appendix §C).
+   *
+   * @param generator - the version of stainlex.
+   * @returns the service, which reads and writes nothing.
+   */
+  createChangeRehearsal(generator: string): ChangeRehearsalService;
 
   /**
    * Makes the services that draw the public page from its model (F50, design part 3 §11). They need no database, so the CLI

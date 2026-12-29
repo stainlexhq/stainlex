@@ -26,7 +26,8 @@ import type {
 import { collectValues } from './collect-values.function.js';
 import { findStatusComponent } from './find-status-component.function.js';
 import { findStatusEvent } from './find-status-event.function.js';
-import { readCommandZones, type StatusEmergencyService } from './status-emergency.service.js';
+import type { StatusChangeService } from './status-change.service.js';
+import { readCommandZones } from './status-emergency.service.js';
 
 const idHelp = 'its id or the address of its page; not needed while there is only one';
 const messageHelp = 'what readers should know, in Markdown (default: a usual sentence)';
@@ -68,8 +69,8 @@ const steps: readonly IDowntimeStepCommand[] = [
 
 /** Adds `stainlex status downtime` to the `status` group (F50, design appendix §C): plan downtime, move it and end it. */
 export class StatusDowntimeCommandService {
-  /** @param emergencyService - writes the change and reports it. */
-  constructor(private readonly emergencyService: StatusEmergencyService) {}
+  /** @param changeService - makes the change and reports it. */
+  constructor(private readonly changeService: StatusChangeService) {}
 
   /**
    * Adds `downtime` with its subcommands.
@@ -82,7 +83,7 @@ export class StatusDowntimeCommandService {
       .command('downtime')
       .summary('Plan downtime, move it, start it and end it.')
       .description(
-        'Plan downtime on your status page, move it, start it and end it. For now this works only with `--without-admin`: straight to the store of the page, also while your admin is down.',
+        'Plan downtime on your status page, move it, start it and end it. The commands work through your admin, with an API key. While it is down, add `--without-admin`: they then write straight to the store of the page.',
       );
     this.registerAdd(downtime, commandRun);
     this.registerChange(downtime, commandRun);
@@ -106,11 +107,11 @@ export class StatusDowntimeCommandService {
         [],
       )
       .option('--message <text>', messageHelp);
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (title: string, options: IStatusDowntimeAddOptions) => {
         const { commandTimeService } = commandRun.stainlexCore.status;
-        await this.emergencyService.change(command, commandRun, (page) =>
+        await this.changeService.change(command, commandRun, (page) =>
           planDowntime(title, options, page, commandTimeService),
         );
       });
@@ -133,11 +134,11 @@ export class StatusDowntimeCommandService {
         ]),
       )
       .option('--message <text>', 'what readers should know, in Markdown (default: nothing)');
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, options: IStatusDowntimeChangeOptions) => {
         const { commandTimeService } = commandRun.stainlexCore.status;
-        await this.emergencyService.change(command, commandRun, (page) =>
+        await this.changeService.change(command, commandRun, (page) =>
           planMove(id, options, page, commandTimeService),
         );
       });
@@ -154,11 +155,11 @@ export class StatusDowntimeCommandService {
       .description(description)
       .argument('[id]', idHelp)
       .option('--message <text>', messageHelp);
-    this.emergencyService
+    this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, { message }: IStatusDowntimeStepOptions) => {
         const fields = message === undefined ? {} : { message };
-        await this.emergencyService.change(command, commandRun, (page) => ({
+        await this.changeService.change(command, commandRun, (page) => ({
           change: toChange(fields),
           incidentId: findDowntime(id, page).id,
           readBack: [],

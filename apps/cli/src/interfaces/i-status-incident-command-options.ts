@@ -10,4 +10,6 @@ export interface IStatusIncidentCommandOptions extends IStatusWriteCommandOption
   state?: string;
   /** `--started-at`: when the trouble began. */
   startedAt?: string;
+  /** `--backfill`: whether it is over already. */
+  backfill?: boolean;
 }

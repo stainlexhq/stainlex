@@ -42,12 +42,17 @@ export function findChangeSubject(file: EmergencyFile, page: ISiteModel): IStatu
  *
  * @param file - the change.
  * @param page - the page after it.
+ * @param updateId - the update that came with it. Without the admin it has the id of the change.
  * @returns the lines.
  */
-export function describeOnPage(file: EmergencyFile, page: ISiteModel): string[] {
+export function describeOnPage(
+  file: EmergencyFile,
+  page: ISiteModel,
+  updateId: string | null = file.id,
+): string[] {
   const { components, event } = findChangeSubject(file, page);
   const words = statusCommandWords;
-  const text = event?.updates.find(({ id }) => id === file.id)?.text;
+  const text = event?.updates.find(({ id }) => id === updateId)?.text;
   const isIncident = event?.kind === EventKind.incident;
   return [
     ...(event === null ? [] : [`${event.name}: ${pageWords.eventStates[event.state]}`]),
@@ -90,21 +95,18 @@ export function listChangeNotes(
  *
  * @param file - the change.
  * @param page - the page after it.
- * @param storeArguments - what names the same store.
+ * @param placeArguments - what names the same store or the same admin.
  * @returns the lines to paste into a shell; none when the matter is closed.
  */
 export function listNextCommands(
   file: EmergencyFile,
   page: ISiteModel,
-  storeArguments: readonly string[],
+  placeArguments: readonly string[],
 ): string[] {
   const { event } = findChangeSubject(file, page);
   if (event?.resolvedAtMs !== null) return [];
   const toLine = (group: string, verb: string, ...options: readonly string[]): string =>
-    toShellLine(
-      ...['stainlex', 'status', group, verb, event.id, ...options],
-      ...['--without-admin', ...storeArguments],
-    );
+    toShellLine(...['stainlex', 'status', group, verb, event.id, ...options, ...placeArguments]);
   if (event.kind === EventKind.incident) {
     return [
       toLine('incident', 'update', '--message', 'What readers should know now'),
@@ -116,8 +118,14 @@ export function listNextCommands(
     : [toLine('downtime', 'finish')];
 }
 
-/** Says so when a component does not show the status it was given. */
-function describeHiddenStatus(file: EmergencyFile, page: ISiteModel): string[] {
+/**
+ * Says so when a component does not show the status it was given.
+ *
+ * @param file - the change.
+ * @param page - the page after it.
+ * @returns the sentence, if there is one to say.
+ */
+export function describeHiddenStatus(file: EmergencyFile, page: ISiteModel): string[] {
   if (file.action !== EmergencyAction.setComponent) return [];
   const { componentId, status } = file.fields;
   const component = page.components.find(({ id }) => id === componentId);

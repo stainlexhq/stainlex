@@ -4,6 +4,8 @@ import type { IEmergencyRequest, ISiteModel } from '@stainlex/status';
 export interface IStatusChangePlan extends IEmergencyRequest {
   /** What was understood of the times that were typed. It is printed before anything is written. */
   readBack: readonly string[];
+  /** Whether it records an incident that is over, which only the admin can; not, when left out. */
+  isBackfilled?: boolean;
 }
 
 /** Works out the change of a command. It refuses a name or a time it cannot read. */

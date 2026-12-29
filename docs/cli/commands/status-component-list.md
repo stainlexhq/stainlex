@@ -1,7 +1,7 @@
 ---
 title: stainlex status component list
 description: "List the components with what they show."
-order: 16
+order: 22
 group: Status
 ---
 
@@ -17,6 +17,10 @@ stainlex status component list [flags]
 ```
 
 **Flags**
+
+- `--admin <url>`
+
+  the admin, in place of adminUrl of status.yml; the API key is in STAINLEX_STATUS_TOKEN
 
 - `--without-admin`
 
@@ -35,14 +39,16 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- For now it needs `--without-admin`. It then reads the page's store directly, and needs only the store's address and key.
-- The store is `--store`, or `publishTo` of `status.yml`. The command reads nothing else in that file.
+- It works through your admin: `--admin`, or `adminUrl` of `status.yml`. The key is an API key with the scope `read`, in `STAINLEX_STATUS_TOKEN` and never in an argument. An owner makes one in the admin, under People. Use an `https` address, because the key goes with every call.
+- **When the admin does not answer,** the command prints the same line with `--without-admin`, ready to paste into a Unix shell or PowerShell. It tries three times, for about 20 seconds at most.
+- With `--without-admin` it reads the page's store directly, and needs only the store's address and key.
+- That store is `--store`, or `publishTo` of `status.yml`. The command reads nothing else in that file.
 - It shows the page with every change on record, also one that is not published yet. It writes nothing.
 
 ## Examples
 
 ```sh
-$ stainlex status component list --without-admin
+$ stainlex status component list
 Payments API: Major outage
 Webhooks: Operational
 The whole page: Partial System Outage
@@ -53,13 +59,13 @@ The whole page: Partial System Outage
 | Code | Meaning |
 |---|---|
 | 0 | The list was printed. |
-| 1 | The store cannot be read, or holds no page. |
+| 1 | The admin does not answer or refuses the call, or the store cannot be read or holds no page. |
 | 2 | Invalid usage: an argument, an option, `status.yml` or the address of the store does not fit. Nothing was written. |
 | 3 | An internal fault in stainlex. |
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, storeAddress, overallStatus, components}`. A component has its `id`, `name`, `groupId`, `shownStatus`, `ownStatus` and uptime, as in the public `site/<hash>.json`. There is no published schema.
+`--format json` prints `{schemaVersion, storeAddress, adminAddress, overallStatus, components}`. A component has its `id`, `name`, `groupId`, `shownStatus`, `ownStatus` and uptime, as in the public `site/<hash>.json`. With the admin `storeAddress` is `null` and `adminAddress` is set. When the command does not do it, the document is `{schemaVersion, error}`, and `error` has `code`, `message`, `exitCode` and `commandLines`: the line to run without the admin, as `unixShell` and `powerShell`, else `null`. There is no published schema.
 
 ## See also
 

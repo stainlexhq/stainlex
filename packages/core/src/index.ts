@@ -91,6 +91,11 @@ export type { IAppliedPatch } from './interfaces/i-applied-patch.js';
 export type { ISkippedMember } from './interfaces/i-skipped-member.js';
 export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
+export type {
+  IStatusAdminCall,
+  IStatusAdminPage,
+  IStatusAdminRequest,
+} from './interfaces/i-status-admin-client.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
 export type { IStatusDoctorRequest } from './interfaces/i-status-doctor-request.js';
 export type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
@@ -116,11 +121,16 @@ export { CryptoRandom } from './services/crypto.random.js';
 export { DiagnosticsDeltaService } from './services/diagnostics-delta.service.js';
 export { PreviewBaseNotFoundException } from './exceptions/preview-base-not-found.exception.js';
 export { DiffReportService } from './services/diff-report.service.js';
+export { StatusAdminUnreachableException } from './exceptions/status-admin-unreachable.exception.js';
+export type { StatusAdminClientService } from './services/status-admin-client.service.js';
 export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
 export type {
+  IApiComponent,
+  IApiIncident,
+  IApiPreview,
   IDoctorFinding,
   IDoctorReport,
   IDoctorResult,
