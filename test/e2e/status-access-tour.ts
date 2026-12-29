@@ -1,6 +1,8 @@
 import { AdminAccess } from '../../packages/status-server/src/test-support/admin-access.spec-support.js';
+import { FeedWorld } from '../../packages/status-server/src/test-support/feed-world.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
 import { doorOptions, listDoorStates, listSetUpStates } from './status-access-doors.ts';
+import { listDraftStates, listWithdrawnStates } from './status-access-drafts.ts';
 import { StatusAccessPages } from './status-access-pages.ts';
 import { fillAdmin, type IAdminState, listAdminStates } from './status-access-screens.ts';
 import { AdminVisitor } from './status-access-visitor.ts';
@@ -84,6 +86,23 @@ export class StatusAccessTour {
       await emptyAdmin.close();
       await access.close();
       await stage.close();
+    }
+    return tour.faults;
+  }
+
+  /** Looks at what the monitor's own drafts add to the screens. */
+  static async visitDrafts(browser: HeadlessBrowser, look: AccessLook): Promise<AccessFaults> {
+    const tour = new StatusAccessTour(browser, look);
+    for (const listStates of [listDraftStates, listWithdrawnStates]) {
+      const world = await FeedWorld.open();
+      const admin = await serveAdmin(world.screens.access);
+      try {
+        await tour.visitStates(listStates(world), new AdminVisitor(browser, admin.address));
+      } finally {
+        await browser.goTo('about:blank');
+        await admin.close();
+        await world.close();
+      }
     }
     return tour.faults;
   }

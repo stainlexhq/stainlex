@@ -15,7 +15,7 @@ is yours, and you sign in §3.
 
 ## 1. Prepare it (whoever built it, 10 minutes)
 
-In the root of the repository, on the branch to be proved once this task is merged into it, with Node.js 24.15 or newer:
+In the root of the repository, on the branch to be proved, with Node.js 24.15 or newer:
 
 ```sh
 pnpm install --frozen-lockfile && pnpm build
@@ -111,6 +111,7 @@ Two specs, on 2026-12-29: `test/e2e/f50-accessibility.e2e.spec.ts` looks at ever
 |---|---|
 | Public: front page, history, one month, uptime, an event's own page, not found | A good day, an open incident, downtime planned and running; an incident that is over, with a postmortem; the front page also with a pink and a yellow accent colour |
 | Home, incidents, one incident, a draft, reporting | With trouble; nothing found; errors; the confirm open; its details; one update; somebody else was faster |
+| What the monitor finds by itself (task 1764) | A draft; Home with it; resolving while its checks fail; the offer to resolve once all pass; a draft that was withdrawn |
 | Downtime: the list, a new one, one that is planned, one that runs | Errors; no component; a date with two readings; the confirm open; its details; somebody else was faster; everything unfolded |
 | Components: the list, their order, one, a group | Errors; the confirm open; after a status was set; somebody else was faster |
 | People and keys, one person, your account, look and settings, change log | Errors; a new key; the confirm before a key ends; the preview with the team's own CSS |
