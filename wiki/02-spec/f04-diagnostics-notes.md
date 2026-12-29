@@ -135,3 +135,5 @@ empty for every other run; the result schema stays version 7 (additive, as `skip
 **Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
 
 2026-12-29 (F50, task 1721): thirty `Status/*` codes added, owner [F50](f50-status-page.md), from the status page's design appendix 2 §H; the rest are added by the tasks that raise them.
+
+2026-12-29 (F50, tasks 1707 and 1709): `Monitor/UpgradeStepNeeded` added (Note), raised for a D1 history that has no table for daily files and for one that has no status feed; name to confirm.

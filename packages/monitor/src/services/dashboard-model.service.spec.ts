@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { ICheckDayRead } from '../interfaces/i-check-day-read.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
@@ -55,6 +56,24 @@ class SummaryOnlyStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   writeSummary(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readDay(_location: string, date: string): Promise<ICheckDayRead> {
+    return Promise.resolve({
+      date,
+      day: null,
+      problem: null,
+      revision: null,
+      isAccessFailure: false,
+    });
+  }
+
+  readDays(): Promise<ICheckDayRead[]> {
+    return Promise.resolve([]);
+  }
+
+  writeDay(): Promise<IMonitorStateWriteOutcome> {
     return Promise.resolve(written);
   }
 

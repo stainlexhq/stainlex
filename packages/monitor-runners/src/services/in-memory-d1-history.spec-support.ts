@@ -1,4 +1,8 @@
-import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
+import {
+  d1DayStatements,
+  d1DayTableSql,
+  d1HistoryStatements,
+} from '../constants/d1-statements.constant.js';
 import type { ID1AllResult } from '../interfaces/i-d1-all-result.js';
 import type { ID1ClaimRow } from '../interfaces/i-d1-claim-row.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
@@ -9,6 +13,7 @@ import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
 import { byColumn, selectFailuresBeyond } from './d1-row-selection.spec-support.js';
+import { SqliteD1Database } from './sqlite-d1.spec-support.js';
 
 /** What a bound statement runs with: its values, as text. */
 type D1Values = string[];
@@ -18,6 +23,8 @@ type D1Values = string[];
  * a drift between the store and the SQL constant fails a spec (F48 M17, task 1212).
  *
  * @remarks
+ * The statements of the daily files (F50) run in SQLite, as their guards are SQL.
+ *
  * It counts the rows each write changes, deletes included (the conservative reading of D1's billing), and a `batch`
  * runs its statements in order and stops at the first that rejects, leaving the earlier ones applied.
  */
@@ -39,6 +46,8 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   readonly summaryChunks: ID1SummaryChunkRow[] = [];
   /** `_stainlex_monitor_claim` rows. */
   readonly claims: ID1ClaimRow[] = [];
+  /** `_stainlex_monitor_day`; give another database to a spec whose D1 lacks the table. */
+  dayTable = new SqliteD1Database(d1DayTableSql);
   /** A statement's SQL that rejects while set, as D1 does when a call fails midway; `null` for none. */
   failingSql: string | null = null;
 
@@ -48,6 +57,10 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
    * @throws Error when the SQL is not one of `d1HistoryStatements`.
    */
   prepare(sql: string): ID1Statement {
+    if (Object.values<string>(d1DayStatements).includes(sql)) {
+      this.dayTable.isFailing = this.isFailing;
+      return this.dayTable.prepare(sql);
+    }
     if (!Object.values<string>(d1HistoryStatements).includes(sql)) {
       throw new Error(`InMemoryD1HistoryDatabase does not answer: ${sql}`);
     }
@@ -60,6 +73,9 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
    */
   async batch(statements: ID1Statement[]): Promise<ID1RunResult[]> {
     this.batchCalls += 1;
+    if (statements.some((statement) => 'execute' in statement)) {
+      return this.dayTable.batch(statements);
+    }
     const results: ID1RunResult[] = [];
     for (const statement of statements) {
       results.push(await statement.run());
@@ -246,39 +262,35 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
   }
 
   private insertRun(row: ID1RunRow): ID1RunResult {
-    if (this.runs.some((stored) => stored.runId === row.runId)) {
-      return { meta: { changes: 0 } };
-    }
-    this.runs.push(row);
-    return this.result(1);
+    return this.insertOnce(this.runs, row, ({ runId }) => runId === row.runId);
   }
 
   private insertFailure(row: ID1FailureRow): ID1RunResult {
-    const exists = this.failures.some(
-      (stored) => stored.runId === row.runId && stored.checkName === row.checkName,
+    return this.insertOnce(
+      this.failures,
+      row,
+      ({ runId, checkName }) => runId === row.runId && checkName === row.checkName,
     );
-    if (exists) {
-      return { meta: { changes: 0 } };
-    }
-    this.failures.push(row);
-    return this.result(1);
   }
 
   private insertClaim(row: ID1ClaimRow): ID1RunResult {
-    if (
-      this.claims.some((stored) => stored.checkName === row.checkName && stored.seq === row.seq)
-    ) {
-      return { meta: { changes: 0 } };
-    }
-    this.claims.push(row);
-    return this.result(1);
+    return this.insertOnce(
+      this.claims,
+      row,
+      ({ checkName, seq }) => checkName === row.checkName && seq === row.seq,
+    );
   }
 
   private insertHeader(row: ID1SummaryHeaderRow): ID1RunResult {
-    if (this.summaries.some((stored) => stored.location === row.location)) {
+    return this.insertOnce(this.summaries, row, ({ location }) => location === row.location);
+  }
+
+  /** Inserts a row unless one of its key exists. */
+  private insertOnce<R>(table: R[], row: R, hasSameKey: (stored: R) => boolean): ID1RunResult {
+    if (table.some(hasSameKey)) {
       return { meta: { changes: 0 } };
     }
-    this.summaries.push(row);
+    table.push(row);
     return this.result(1);
   }
 
@@ -333,9 +345,8 @@ export class InMemoryD1HistoryDatabase implements ID1Database {
 
   private deleteFrom<R>(table: R[], isDeleted: (row: R) => boolean): ID1RunResult {
     const kept = table.filter((row) => !isDeleted(row));
-    const changes = table.length - kept.length;
-    table.splice(0, table.length, ...kept);
-    return this.result(changes);
+    const before = table.splice(0, table.length, ...kept);
+    return this.result(before.length - kept.length);
   }
 
   private result(changes: number): ID1RunResult {
