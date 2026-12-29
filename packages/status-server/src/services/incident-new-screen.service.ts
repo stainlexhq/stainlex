@@ -12,6 +12,7 @@ import type { IIncidentTimesReading } from '../interfaces/i-incident-times-readi
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
+import { renderDraftData, renderDraftNote, toReportDraftName } from './form-draft.function.js';
 import {
   isFormHeld,
   renderHeldMessage,
@@ -45,7 +46,8 @@ export class IncidentNewScreenService {
         limit: RouteLimit.read,
         handle: async (request, { member }): Promise<Response> => {
           const view = await this.tools.pages.readView(request, member);
-          return this.toResponse(view, startForm(view, emptyValues), renderZoneMarker());
+          const message = safeHtml`${renderZoneMarker()}${renderDraftNote()}`;
+          return this.toResponse(view, startForm(view, emptyValues), message);
         },
       },
       {
@@ -127,7 +129,11 @@ export class IncidentNewScreenService {
     const screen = {
       title: incidentWords.report.title,
       actions: null,
-      content: safeHtml`${message}${this.tools.reports.renderReport(view, { path, state })}`,
+      content: safeHtml`${message}${this.tools.reports.renderReport(view, {
+        path,
+        state,
+        draft: renderDraftData(toReportDraftName(view), status === 200),
+      })}`,
     };
     return this.tools.pages.toResponse(view, screen, status);
   }

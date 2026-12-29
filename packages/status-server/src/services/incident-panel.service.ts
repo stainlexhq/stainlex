@@ -5,6 +5,7 @@ import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderDraftData, toIncidentDraftName } from './form-draft.function.js';
 import { toIncidentPath } from './incident-facts.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
 import { startForm } from './incident-form-state.function.js';
@@ -34,6 +35,7 @@ export class IncidentPanelService {
     state: IIncidentFormState,
   ): SafeHtml {
     const path = toIncidentPath(incident);
+    const isFresh = state.values.message === '' && !state.isConflict;
     const end = {
       consequence: incidentWords.soon,
       buttonLabel: state.isConflict ? updateWords.postAnyway : renderPostLabel(incident),
@@ -45,7 +47,7 @@ export class IncidentPanelService {
         : {}),
     };
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${state.isConflict ? updateWords.yours : updateWords.title}</h2></div>
-<form method="post" action="${path}" autocomplete="off" data-incident>
+<form method="post" action="${path}" autocomplete="off" data-incident${renderDraftData(toIncidentDraftName(view, incident.id), isFresh)}>
 ${this.fields.renderHidden(view, state, { action: 'update' })}
 <div class="form-section">
 ${this.fields.renderState(state, updateStates)}

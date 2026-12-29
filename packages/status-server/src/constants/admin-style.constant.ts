@@ -89,6 +89,8 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .row-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--status-space-2); }
 .row-wide[draggable='true'] { cursor: grab; }
 .row-wide > .actions .button { flex: 1; }
+.button[aria-busy] { opacity: 0.6; cursor: progress; }
+.key-hint { color: var(--status-text-muted); }
 .button:disabled { opacity: 0.45; cursor: default; }
 
 /* The monitor's checks: what a failure means is asked once a check is ticked */
@@ -239,9 +241,9 @@ figure { min-width: 0; margin: 0; }
 .settings-facts > div { grid-template-columns: 8rem minmax(0, 1fr); }
 .settings-facts dd { overflow-wrap: anywhere; }
 
-/* The script shows this line, and only a mouse can do what it says. */
+/* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {
-  .drag-hint { display: none; }
+  .drag-hint, .key-hint { display: none; }
 }
 /* On a phone a sentence needs the whole width, so its state stands under it. */
 @media (max-width: 39.99rem) {

@@ -93,6 +93,38 @@ describe("the incidents' screens in a browser (F50, task 1751)", options, () => 
     await browser.waitFor(`document.querySelector('h1')?.textContent === 'Read once'`);
   });
 
+  it('sends a form with Ctrl and Enter from its text, and brings a text back that was not sent', async () => {
+    const type = (values: Record<string, string>): Promise<void> =>
+      browser.evaluate(`(() => {
+        for (const [name, text] of Object.entries(${JSON.stringify(values)})) {
+          const field = document.querySelector('form[data-incident] [name="' + name + '"]');
+          field.value = text;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          field.focus();
+        }
+      })()`);
+    const readMessage = (): Promise<string> =>
+      browser.evaluate(`document.querySelector('[name="message"]').value`);
+    await browser.goTo(`${stage.address}/incidents/new`);
+    await browser.waitFor(`document.activeElement.name === 'name'`);
+    expect(await browser.evaluate(`document.querySelector('.key-hint').textContent`)).toContain(
+      'Enter',
+    );
+    await type({ name: 'Sent by key', message: 'Half a text' });
+
+    await browser.goTo('about:blank');
+    await browser.goTo(`${stage.address}/incidents/new`);
+
+    expect(await readMessage()).toBe('Half a text');
+    await type({ message: 'The whole text' });
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2 };
+    await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', ...enter });
+    await browser.waitFor(`document.querySelector('h1')?.textContent === 'Sent by key'`);
+    expect(await readMessage()).toBe('');
+    await browser.goTo(`${stage.address}/incidents/new`);
+    expect(await readMessage()).toBe('');
+  });
+
   it('asks for no component once Resolved is chosen, and says what the button does', async () => {
     const { content } = stage.screens;
     const [component] = await content.components.list('page');

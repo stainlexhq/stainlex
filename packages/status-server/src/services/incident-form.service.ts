@@ -75,8 +75,9 @@ export class IncidentFormService {
   /** @returns the field for the title. */
   renderName({ values, notes }: IIncidentFormState): SafeHtml {
     const field = { name: 'name', label: labels.name, value: values.name, isRequired: true };
+    const isFirst = values.name === '';
     return this.forms.renderTextField(
-      this.withError({ ...field, maxLength: incidentTextLimits.name }, notes),
+      this.withError({ ...field, isFirst, maxLength: incidentTextLimits.name }, notes),
     );
   }
 

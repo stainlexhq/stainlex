@@ -9,6 +9,8 @@ export interface IIncidentReport {
   state: IIncidentFormState;
   /** What it does, for the screen of a draft, which has several forms. */
   action?: string;
+  /** By which the browser keeps what is typed, as `renderDraftData` makes it; left out for a form that is not kept. */
+  draft?: SafeHtml;
   /** The way out beside the button. */
   wayOut?: SafeHtml;
 }

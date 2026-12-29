@@ -39,14 +39,14 @@ export class IncidentReportFormService {
    *   publishes what they have not passed.
    */
   renderReport(view: IIncidentScreenView, report: IIncidentReport): SafeHtml {
-    const { path, state, action = 'report', wayOut } = report;
+    const { path, state, action = 'report', wayOut, draft = '' } = report;
     const end = {
       consequence: safeHtml`${incidentWords.soon}<span class="when-none"> ${words.nothingAffected}</span>`,
       buttonLabel: words.publish,
       confirmLabel: incidentWords.confirm.publish,
       ...(wayOut === undefined ? {} : { wayOut }),
     };
-    return safeHtml`<form class="columns report" method="post" action="${path}" autocomplete="off" data-incident${renderZoneData(view)}>
+    return safeHtml`<form class="columns report" method="post" action="${path}" autocomplete="off" data-incident${renderZoneData(view)}${draft}>
 <div class="panel report-fields">
 ${this.fields.renderHidden(view, state, { action })}
 <div class="form-section">
