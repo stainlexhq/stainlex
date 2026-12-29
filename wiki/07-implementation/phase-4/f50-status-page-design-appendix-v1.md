@@ -370,7 +370,8 @@ site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay 
                           updates: [{ id, state, text, displayAtMs, createdAtMs, editedAtMs,
                                       components: [{ componentId, name, oldStatus, newStatus }] }] }],
                           open, planned, last 90 days, and at least the 50 newest
-                  emergencyIds[] (the files of emergency/ this model holds; an id leaves when its file is deleted) }
+                  emergencyIds[] (the files of emergency/ this model holds, or a person has decided about; one that
+                          waits in conflict is not in it; an id leaves when its file is deleted) }
 emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
                   incidentId (made by the CLI for the two actions that open something), action, fields }
 ```

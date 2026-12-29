@@ -21,7 +21,7 @@ export interface ISiteEvent {
   publishedAtMs: number;
   /** When it was last changed. */
   updatedAtMs: number;
-  /** When it began; for downtime that has not, when it is planned to. */
+  /** When it began. For downtime that has not, `scheduledForMs` says when it will. */
   startedAtMs: number;
   /** When it was first only watched; `null` if it never was. */
   monitoringAtMs: number | null;

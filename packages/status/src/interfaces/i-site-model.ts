@@ -30,7 +30,7 @@ export interface ISiteModel {
   page: ISitePage;
   /** The groups, by their position. */
   groups: ISiteGroup[];
-  /** The components, by their position; the order of a group's own is right when only they are taken. */
+  /** The components on the page, in its order, those of one group together. */
   components: ISiteComponent[];
   /** Open and planned events, those of the 90 days, and at least the 50 newest. The newest start is first. */
   events: ISiteEvent[];
