@@ -753,9 +753,51 @@
     "optionEffects": []
   },
   {
+    "path": "status init",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--page",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status schema",
     "effect": "unservable",
     "optionEffects": []
+  },
+  {
+    "path": "status sign-in-link",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--email",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--role",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
   },
   {
     "path": "mcp",

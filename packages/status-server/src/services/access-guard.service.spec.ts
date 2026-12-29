@@ -100,7 +100,9 @@ describe('AccessGuardService (F50, task 1746)', () => {
     const elsewhere = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'image' };
     const hidden = new Request(`${adminOrigin}${stylePath}`, { headers: elsewhere });
     expect((await handler.handle(hidden, '192.0.2.7')).status).toBe(403);
-    await expect(access.buildAdminHandler('no address')).rejects.toThrow('Invalid URL');
+    await expect(access.buildAdminHandler({ adminUrl: 'no address' })).rejects.toThrow(
+      'Invalid URL',
+    );
 
     const statuses: number[] = [];
     for (let sent = 0; sent < 301; sent += 1) {

@@ -11,6 +11,16 @@ import type { Route } from '../interfaces/i-route.js';
  */
 export interface IRouteGuard {
   /**
+   * Refuses everything but the routes of the limit `open`, which are the style, the icon and the health check, until the
+   * page has an owner (F50, design part 2 §9.5). It comes before all else, so an address that does not exist gets the same
+   * answer.
+   *
+   * @param route - the line of the table that would answer; `undefined` when there is none.
+   * @returns nothing; rejects with `RequestRefusedException` to refuse.
+   */
+  assertHasOwner(route: Route | undefined): Promise<void>;
+
+  /**
    * Checks one request.
    *
    * @param request - the request. Its body is whole and within the limit; read it from a `clone()`, because the route

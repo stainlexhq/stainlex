@@ -10,6 +10,7 @@ export { createStatusModule } from './status.module.js';
 export type { IStatusModule } from './interfaces/i-status-module.js';
 export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 export * from './status-config.exports.js';
+export * from './status-init.exports.js';
 export * from './site-model.exports.js';
 export * from './page.exports.js';
 export type { IPublishTarget } from './ports/publish-target.port.js';

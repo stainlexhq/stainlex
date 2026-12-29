@@ -16,12 +16,15 @@ import { sessionRules } from '../constants/session-rules.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { IOpenRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
+import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { AccessGuardService } from '../services/access-guard.service.js';
 import { AdminAssetService } from '../services/admin-asset.service.js';
 import { AdminFormService } from '../services/admin-form.service.js';
 import { AdminShellService } from '../services/admin-shell.service.js';
+import { MemberService } from '../services/member.service.js';
 import { RateLimitService } from '../services/rate-limit.service.js';
 import { RequestForgeryGuardService } from '../services/request-forgery-guard.service.js';
 import { RequestHandlerService } from '../services/request-handler.service.js';
@@ -224,13 +227,20 @@ export class AdminAccess {
 
   private constructor(private readonly folder: string) {}
 
-  /** @returns the access rules over a new database that has the members `reader`, `editor` and `owner`. */
-  static async open(): Promise<AdminAccess> {
+  /**
+   * Opens a new database.
+   *
+   * @param roles - the members it has, one for each role; a member's id is the role.
+   * @returns the access rules over it.
+   */
+  static async open(
+    roles: readonly MemberRole[] = Object.values(MemberRole),
+  ): Promise<AdminAccess> {
     const access = new AdminAccess(await mkdtemp(join(tmpdir(), 'admin-access-')));
     const { database } = await access.openServer();
     await new SchemaStepService(database, access.clock).applyPendingSteps();
     await database.writeBatch(
-      Object.values(MemberRole).map((role) => ({
+      roles.map((role) => ({
         sql: 'INSERT INTO member (id, name, email, role, createdAt) VALUES (?1, ?2, ?3, ?1, 0)',
         values: [role, `The ${role}`, `${role}@example.com`],
       })),
@@ -257,7 +267,12 @@ export class AdminAccess {
     const forgeryGuard = new RequestForgeryGuardService(`${adminOrigin}/`);
     const handler = new RequestHandlerService(
       new RouteTableService(createRoutes(sessions)),
-      new AccessGuardService(sessions, forgeryGuard, rateLimits),
+      new AccessGuardService(
+        sessions,
+        forgeryGuard,
+        rateLimits,
+        new MemberService(store.reader, this.parts.random),
+      ),
       new AdminShellService(await AdminAssetService.create(), new AdminFormService()),
       {
         trustedProxies: 1,
@@ -273,24 +288,40 @@ export class AdminAccess {
     return server;
   }
 
-  /**
-   * Builds the admin as the module does, over the first server's database.
-   *
-   * @param adminUrl - `adminUrl` of `status.yml`.
-   * @returns its handler.
-   */
-  async buildAdminHandler(adminUrl = adminOrigin): Promise<RequestHandlerService> {
-    const serverModule = createStatusServerModule({
+  /** @returns the module of the admin, as core builds it. */
+  buildServerModule(): IStatusServerModule {
+    return createStatusServerModule({
       ...this.parts,
       statusModule: createStatusModule(this.parts),
       secretSource: new WebCryptoSecretSource(),
     });
-    return serverModule.createAdminHandler({
+  }
+
+  /**
+   * Builds the admin as the module does, over the first server's database.
+   *
+   * @param options - what the host sets otherwise.
+   * @returns its handler.
+   */
+  buildAdminHandler(options: Partial<IAdminHandlerOptions> = {}): Promise<RequestHandlerService> {
+    return this.buildServerModule().createAdminHandler({
       store: this.server.store,
-      adminUrl,
+      adminUrl: adminOrigin,
       trustedProxies: 0,
       reportFailure: () => undefined,
+      ...options,
     });
+  }
+
+  /**
+   * Opens the admin that the module builds, instead of the test's own routes.
+   *
+   * @param options - what the host sets otherwise.
+   * @returns a way to send requests to it.
+   */
+  async openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<ITestServer['send']> {
+    const handler = await this.buildAdminHandler(options);
+    return (request) => handler.handle(toRequest(request), '10.0.0.2');
   }
 
   /**

@@ -9,6 +9,9 @@ import { isOneOrganisationTenant } from './microsoft-tenant.function.js';
 
 const issuerSetting = 'signIn.oidc.issuer';
 
+/** The hosts that only this machine can open: a try with a provider on it needs no HTTPS, as in all of `status.yml`. */
+const thisMachineHosts: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
 /** Where Google's issuer is, which knows everybody with a Google account. */
 const googleHost = 'accounts.google.com';
 
@@ -45,13 +48,17 @@ export class OtherProviderRuleService implements IOpenIdConnectRule {
 
   /**
    * @param config - `signIn.oidc` of `status.yml`.
-   * @throws {SignInMethodInvalidException} for an issuer that anybody can have an account with, or one without HTTPS.
+   * @throws {SignInMethodInvalidException} for an issuer that anybody can have an account with, or one without HTTPS
+   *   that is not on this machine.
    */
   constructor(config: IOpenIdConnectSignInConfig) {
     const { protocol, hostname, pathname } = new URL(config.issuer);
     const host = hostname.replace(/\.$/, '');
-    if (protocol !== 'https:') {
-      throw new SignInMethodInvalidException(issuerSetting, 'must begin with https://.');
+    if (protocol !== 'https:' && !thisMachineHosts.has(hostname)) {
+      throw new SignInMethodInvalidException(
+        issuerSetting,
+        'must begin with https://. Only an issuer on this machine may do without.',
+      );
     }
     if (host === googleHost) {
       throw new SignInMethodInvalidException(

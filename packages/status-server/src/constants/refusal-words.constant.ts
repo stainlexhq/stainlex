@@ -6,7 +6,11 @@ export const refusalWords = {
     title: 'That did not work',
     text: 'The request could not be read. Go back and try again.',
   },
-  401: { title: 'Sign in first', text: 'This needs somebody who is signed in.' },
+  401: {
+    title: 'Sign in first',
+    text: 'This needs somebody who is signed in.',
+    isSignInNext: true,
+  },
   403: { title: 'You cannot open this', text: 'Ask an owner of this status page if you need it.' },
   404: { title: 'There is nothing here', text: 'Check the address, or start again from Home.' },
   405: { title: 'That did not work', text: 'This address does not take that kind of request.' },
@@ -29,6 +33,25 @@ export const forgedRequestWords: IRefusalWords = {
 export const recentSignInWords: IRefusalWords = {
   title: 'Sign in again first',
   text: 'This change needs a sign-in from the last hour. Sign in again, then repeat it.',
+  isSignInNext: true,
+};
+
+/** Makes a sign-in link, in the container that the design's compose file names `status` (F50, design part 2 §9.5). */
+const signInLinkCommand =
+  'docker compose exec status stainlex status sign-in-link --email <your address>';
+
+/** The only answer of the admin until it has an owner (F50, design part 2 §9.5). */
+export const noOwnerWords: IRefusalWords = {
+  title: 'Nobody can sign in yet',
+  text: 'Someone who can open a terminal on the server can make you a link:',
+  command: signInLinkCommand,
+};
+
+/** Said for a sign-in link that is used, too old or was never made. Which one it is, the page does not say. */
+export const deadSignInLinkWords: IRefusalWords = {
+  title: 'This link does not work any more',
+  text: 'A link works once, for 15 minutes. Someone who can open a terminal on the server can make you a new one:',
+  command: signInLinkCommand,
 };
 
 /** The HTTP statuses the admin refuses with. */

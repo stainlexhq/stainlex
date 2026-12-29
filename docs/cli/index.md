@@ -101,7 +101,9 @@ The CLI needs Node 24.18 or later.
 | Command | What it does |
 |---|---|
 | [`stainlex status`](commands/status.md) | Run a status page on your own host. |
+| [`stainlex status init`](commands/status-init.md) | Set up a status page in this folder, never over a file. |
 | [`stainlex status schema`](commands/status-schema.md) | Print the JSON schema of status.yml. |
+| [`stainlex status sign-in-link`](commands/status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 
 ### Agents
 

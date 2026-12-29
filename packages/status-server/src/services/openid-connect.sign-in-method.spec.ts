@@ -17,6 +17,7 @@ import {
 } from '../test-support/sign-in-world.spec-support.js';
 import { GoogleRuleService } from './google-rule.service.js';
 import { MemberMatchService } from './member-match.service.js';
+import { MemberService } from './member.service.js';
 import { MicrosoftRuleService } from './microsoft-rule.service.js';
 import { OpenIdConnectSignInMethod } from './openid-connect.sign-in-method.js';
 import { OtherProviderRuleService } from './other-provider-rule.service.js';
@@ -154,7 +155,12 @@ describe('OpenIdConnectSignInMethod with Microsoft (F50, task 1756)', () => {
       await world.addMember({ id: 'boss', email: 'boss@example.com', role: 'owner' });
       const claims = { ...microsoftClaims, email: 'boss@example.com', email_verified: true };
       const identity = await signIn(microsoftRule, { claims });
-      const matches = new MemberMatchService(world.store, world.clock, random);
+      const matches = new MemberMatchService(
+        world.store,
+        new MemberService(world.store.reader, random),
+        world.clock,
+        random,
+      );
       const memberId = await matches.match(identity, NewMemberRole.reader);
 
       expect(identity).toEqual({
@@ -206,12 +212,19 @@ describe('OpenIdConnectSignInMethod with any provider (F50, task 1756)', () => {
       'https://login.microsoftonline.us/common/v2.0',
       'https://login.live.com',
       'https://sts.windows.net/common/',
-      'http://localhost:8080/realms/acme',
+      'http://sign-in.example.com/realms/acme',
+      'http://localhost.example.com',
     ];
 
     for (const issuer of issuerAddresses) {
       expect(() => createOtherRule(issuer), issuer).toThrow(expect.objectContaining(invalid));
     }
+  });
+
+  it('takes an issuer on this machine without https', async () => {
+    await expect(signIn(createOtherRule('http://localhost:8080'))).resolves.toMatchObject({
+      issuer: 'http://localhost:8080',
+    });
   });
 
   it('believes no address of a Microsoft tenant here either', async () => {
@@ -262,6 +275,7 @@ describe('OpenIdConnectSignInMethod and an answer that is not genuine (F50, task
     const faults: IFakeIssuerFaults[] = [
       { hasStrangeKey: true },
       { hasNoSignature: true },
+      { hasNoIdToken: true },
       { claims: { aud: 'another-app' } },
       { claims: { aud: [testClient.id, 'another-app'], azp: 'another-app' } },
       { claims: { nonce: 'of another attempt' } },
@@ -327,6 +341,7 @@ describe('OpenIdConnectSignInMethod and an answer that is not genuine (F50, task
 
     await expect(method.finish(attempt, `${answer}access_denied`)).rejects.toMatchObject({
       refusal: 'cancelled',
+      detail: 'access_denied',
     });
     await expect(method.finish(attempt, `${answer}server_error`)).rejects.toMatchObject({
       ...notGenuine,
@@ -346,6 +361,41 @@ describe('OpenIdConnectSignInMethod and an answer that is not genuine (F50, task
 
     issuer.faults = {};
     await expect(method.start(attempt)).resolves.toContain('/authorize?');
+  });
+
+  it('waits five seconds for a provider that says nothing', async () => {
+    issuer.faults = { isSilent: true };
+    const startedMs = performance.now();
+
+    await expect(method.start(attempt)).rejects.toMatchObject({
+      refusal: 'providerUnavailable',
+      detail: 'OAUTH_TIMEOUT',
+    });
+    expect(performance.now() - startedMs).toBeLessThan(10_000);
+  });
+
+  it('says that the provider is down when it answers with a fault, or without end', async () => {
+    const faults = [{ brokenStatus: 502 }, { brokenStatus: 200 }, { paddingLength: 256 * 1024 }];
+
+    for (const fault of faults) {
+      issuer.faults = fault;
+      await expect(method.start(attempt), JSON.stringify(fault)).rejects.toMatchObject({
+        refusal: 'providerUnavailable',
+      });
+    }
+    issuer.faults = { paddingLength: 200 * 1024 };
+    await expect(method.start(attempt)).resolves.toContain('/authorize?');
+  });
+
+  it('knows an app that is refused with a challenge', async () => {
+    const outdated = createMethod(rule, issuer, 'old secret');
+    const answer = issuer.authorize(await outdated.start(attempt));
+    issuer.faults = { hasChallenge: true };
+
+    await expect(outdated.finish(attempt, answer)).rejects.toMatchObject({
+      ...notGenuine,
+      detail: 'client_refused',
+    });
   });
 
   it('names a wrong app secret by its code, and carries no token in the error', async () => {
