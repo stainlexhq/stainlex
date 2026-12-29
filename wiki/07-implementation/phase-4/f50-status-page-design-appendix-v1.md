@@ -286,7 +286,7 @@ scope is the session: no API key opens it.
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
 | `open` | 300 a minute for an IP address |
-| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 in 15 minutes for an account from one address |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 an hour for an account from one address. A mailbox gets 20 sign-in links an hour at most |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 
