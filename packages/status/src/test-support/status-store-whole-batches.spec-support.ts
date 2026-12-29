@@ -57,6 +57,31 @@ function defineFailingBatchTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The test of plans that would write without a trace. */
+function defineUntracedPlanTests(databases: IStatusStoreDatabases): void {
+  it.each([
+    'DELETE FROM change',
+    'delete from"Change"',
+    "INSERT OR REPLACE INTO change (id) VALUES ('c1')",
+    'WITH old AS (SELECT 1) UPDATE change SET guard = 1',
+    'UPDATE main.change SET guard = 1',
+    'DROP TABLE change',
+  ])('refuses a plan with the statement %s', async (sql) => {
+    const { first } = await openTwoServers(databases);
+    const before = await readEverything(first);
+
+    await expect(
+      first.contentWrites.write({
+        change: describeChange('c1'),
+        seenRevision: null,
+        plan: () => Promise.resolve({ statements: [{ sql, values: [] }], replacedTexts: [] }),
+      }),
+    ).rejects.toThrow('A plan writes no log row');
+
+    expect(await readEverything(first)).toEqual(before);
+  });
+}
+
 /** The tests of plans that refuse, and of pages that do not exist. */
 function defineRefusedPlanTests(databases: IStatusStoreDatabases): void {
   it('gives the reason of a plan that refuses, and leaves nothing behind', async () => {
@@ -100,5 +125,6 @@ function defineRefusedPlanTests(databases: IStatusStoreDatabases): void {
  */
 export function defineWholeBatchTests(databases: IStatusStoreDatabases): void {
   defineFailingBatchTests(databases);
+  defineUntracedPlanTests(databases);
   defineRefusedPlanTests(databases);
 }

@@ -85,6 +85,8 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to |
 | `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept |
 | `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved |
+| `Status/TargetMissing` | Error | A change names something that is not there, or that was deleted or archived; nothing was saved |
+| `Status/ChangeRefused` | Error | A change does not fit what is there, such as a start date that would hide recorded downtime; names the reason, and nothing was saved |
 | `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write |
 | `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store |
 | `Status/PublishFailed` | Error | A file could not be written; the last good page stays |

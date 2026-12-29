@@ -1,3 +1,5 @@
+import type { StatusConfigPart } from '@stainlex/status';
+
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertOutcome } from '../interfaces/i-team-alert-outcome.js';
 
@@ -10,6 +12,9 @@ import type { ITeamAlertOutcome } from '../interfaces/i-team-alert-outcome.js';
 export interface ITeamAlerter {
   /** The channel's name in a log line and a diagnostic, such as `slack`; never its address. */
   readonly channel: string;
+
+  /** The part of `status.yml` it is, so that the team hears from the others when it fails. */
+  readonly part: StatusConfigPart;
 
   /**
    * Makes one attempt to tell the team.

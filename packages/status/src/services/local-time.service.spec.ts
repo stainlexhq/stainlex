@@ -171,6 +171,53 @@ describe('LocalTimeService', () => {
     });
   });
 
+  describe('the days of a zone', () => {
+    it.each([
+      ['Europe/London', '2025-03-30', 23],
+      ['Europe/London', '2025-10-26', 25],
+      ['Australia/Lord_Howe', '2025-10-05', 23.5],
+      ['Australia/Lord_Howe', '2025-04-06', 24.5],
+      ['America/Havana', '2025-03-09', 23],
+      ['America/Havana', '2025-11-02', 25],
+    ])('cuts the day of a clock change in %s on %s', (zoneId, date, hours) => {
+      const days = service.cutDaysSince(date, Date.parse(date) + 3 * 86_400_000, zoneId);
+
+      expect(days[0]?.date).toBe(date);
+      expect(((days[0]?.endsAt ?? 0) - (days[0]?.startsAt ?? 0)) / 3_600_000).toBe(hours);
+      expect(days[1]?.startsAt).toBe(days[0]?.endsAt);
+    });
+
+    it('starts a day after the jump when the clocks skip midnight', () => {
+      // Havana 2025-03-09: 00:00 jumps to 01:00, which is 05:00 UTC.
+      const [day] = service.cutDaysSince(
+        '2025-03-09',
+        Date.parse('2025-03-09T20:00Z'),
+        'America/Havana',
+      );
+
+      expect(day?.startsAt).toBe(Date.parse('2025-03-09T05:00Z'));
+    });
+
+    it('ends today now, and takes today from the zone', () => {
+      const now = Date.parse('2025-06-10T20:30Z');
+
+      expect(service.cutLatestDays(2, now, 'Asia/Tokyo')).toEqual([
+        {
+          date: '2025-06-10',
+          startsAt: Date.parse('2025-06-09T15:00Z'),
+          endsAt: Date.parse('2025-06-10T15:00Z'),
+        },
+        { date: '2025-06-11', startsAt: Date.parse('2025-06-10T15:00Z'), endsAt: now },
+      ]);
+    });
+
+    it('gives no day when the first date is after today', () => {
+      expect(service.cutDaysSince('2025-06-12', Date.parse('2025-06-10T20:30Z'), 'UTC')).toEqual(
+        [],
+      );
+    });
+  });
+
   describe('the clock', () => {
     it('says whether a moment is already past', () => {
       expect(service.readTime('2025-05-31T23:59Z', 'Asia/Kolkata').isPast).toBe(true);

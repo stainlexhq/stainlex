@@ -1,7 +1,9 @@
 import type { IClock } from '@stainlex/writer-kit';
 import { LocalTimeProblem } from '../enums/local-time-problem.enum.js';
+import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { ILocalTimeReading } from '../interfaces/i-local-time-reading.js';
 import type { ILocalWindowReading } from '../interfaces/i-local-window-reading.js';
+import type { IResolvedLocalTime } from '../interfaces/i-resolved-local-time.js';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -56,6 +58,55 @@ export class LocalTimeService {
     return { problem, start, end };
   }
 
+  /**
+   * Cuts the newest days of a zone, today last (F50, design part 2 §8.4).
+   *
+   * @param count - how many days, today included.
+   * @param now - the moment today ends for the caller, in milliseconds since 1970.
+   * @param zoneId - an IANA zone the runtime knows; the page's own zone was checked when it was saved.
+   * @returns the days, oldest first, each ending where the next one starts.
+   */
+  cutLatestDays(count: number, now: number, zoneId: string): ILocalDay[] {
+    const today = this.toWallClockDay(now, zoneId);
+    return this.cutDays(today - (count - 1) * MS_PER_DAY, now, zoneId);
+  }
+
+  /**
+   * Cuts the days of a zone from a date up to today, as the months of the uptime page need them.
+   *
+   * @param firstDate - the first day, as `YYYY-MM-DD`.
+   * @param now - as for `cutLatestDays`.
+   * @param zoneId - as for `cutLatestDays`.
+   * @returns the days, oldest first; none when the first date is after today.
+   */
+  cutDaysSince(firstDate: string, now: number, zoneId: string): ILocalDay[] {
+    return this.cutDays(Date.parse(`${firstDate}T00:00:00Z`), now, zoneId);
+  }
+
+  /** Cuts the days from a first one to today; a day is known here by its midnight, read as if it were UTC. */
+  private cutDays(firstDay: number, now: number, zoneId: string): ILocalDay[] {
+    const today = this.toWallClockDay(now, zoneId);
+    const days: ILocalDay[] = [];
+    let startsAt = this.resolveDayStart(firstDay, zoneId);
+    for (let day = firstDay; day <= today; day += MS_PER_DAY) {
+      const endsAt = day === today ? now : this.resolveDayStart(day + MS_PER_DAY, zoneId);
+      days.push({ date: new Date(day).toISOString().slice(0, 10), startsAt, endsAt });
+      startsAt = endsAt;
+    }
+    return days;
+  }
+
+  /** @returns the first moment of a day: its midnight, or the end of the jump when the clocks skip midnight. */
+  private resolveDayStart(day: number, zoneId: string): number {
+    return Date.parse(this.readWithoutOffset(day, zoneId).moment);
+  }
+
+  /** @returns the midnight that began the zone's day at an instant, read as if it were UTC. */
+  private toWallClockDay(instant: number, zoneId: string): number {
+    const wallClock = instant + this.offsetMinutesAt(instant, zoneId) * MS_PER_MINUTE;
+    return Math.floor(wallClock / MS_PER_DAY) * MS_PER_DAY;
+  }
+
   /** @returns `endBeforeStart` when both readings have a moment and the end is not after the start. */
   private orderProblem(start: ILocalTimeReading, end: ILocalTimeReading): LocalTimeProblem | null {
     if (start.moment === null || end.moment === null) return null;
@@ -65,7 +116,7 @@ export class LocalTimeService {
   }
 
   /** Resolves a time typed without an offset: gap moves forward, a repeat takes the first. */
-  private readWithoutOffset(wallClock: number, zoneId: string): ILocalTimeReading {
+  private readWithoutOffset(wallClock: number, zoneId: string): IResolvedLocalTime {
     const offsetBefore = this.offsetMinutesAt(wallClock - MS_PER_DAY, zoneId);
     const offsetAfter = this.offsetMinutesAt(wallClock + MS_PER_DAY, zoneId);
     const candidates = [...new Set([offsetBefore, offsetAfter])]
@@ -93,7 +144,7 @@ export class LocalTimeService {
     zoneId: string,
     movedForwardMinutes: number,
     second: number | null,
-  ): ILocalTimeReading {
+  ): IResolvedLocalTime {
     return {
       problem: null,
       moment: new Date(instant).toISOString(),
