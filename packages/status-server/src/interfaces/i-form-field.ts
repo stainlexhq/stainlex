@@ -32,6 +32,16 @@ export interface ISwitchField {
   isOn: boolean;
 }
 
+/** A box to tick that stands by itself. */
+export interface ISwitchField {
+  /** The name it is sent by; nothing is sent while it is off. */
+  name: string;
+  /** What it does when it is on. */
+  label: string;
+  /** Whether it is on. */
+  isOn: boolean;
+}
+
 /** One value to choose. */
 export interface IFormOption {
   /** What is sent. */

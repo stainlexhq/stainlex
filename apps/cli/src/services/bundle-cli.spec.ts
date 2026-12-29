@@ -123,6 +123,7 @@ describe('bundle-cli', () => {
       'tree/packages/monitor/sandbox/deno-ambient.d.ts',
       'tree/packages/monitor-runners/dist/runtime/aws-lambda/index.mjs',
       'tree/packages/monitor-runners/dist/runtime/cloudflare-workers/index.mjs',
+      'tree/packages/status/templates/compose.yml',
       'tree/packages/conformance/scenarios',
       'tree/packages/conformance/fixtures',
       'tree/packages/surface/readers/read_surface.py',

@@ -5,6 +5,8 @@ import { adminMenu } from '../constants/admin-menu.constant.js';
 import { roleLabels } from '../constants/role-labels.constant.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
+import type { IDoorOptions } from '../interfaces/i-door-options.js';
+import type { IDocumentOptions } from '../interfaces/i-document-options.js';
 import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
 import type { AdminAssetService } from './admin-asset.service.js';
 import type { AdminFormService } from './admin-form.service.js';
@@ -43,8 +45,7 @@ ${screen.message ?? ''}${this.renderHead(screen)}
 ${screen.content}
 </div></main>
 </div>`,
-      safeHtml`<script src="${this.assets.scriptPath}" defer></script>
-`,
+      { scriptPath: this.assets.scriptPath },
     );
   }
 
@@ -57,7 +58,14 @@ ${screen.content}
   renderRefusal(words: IRefusalWords): SafeHtml {
     const command =
       words.command === undefined ? '' : safeHtml`<pre tabindex="0">${words.command}</pre>`;
-    return this.renderDoor(words.title, safeHtml`<p class="lead">${words.text}</p>${command}`);
+    const signIn =
+      words.isSignInNext === true
+        ? safeHtml`<form action="/sign-in"><button class="button">Sign in</button></form>`
+        : '';
+    return this.renderDoor(
+      words.title,
+      safeHtml`<p class="lead">${words.text}</p>${command}${signIn}`,
+    );
   }
 
   /**
@@ -65,16 +73,22 @@ ${screen.content}
    *
    * @param title - the heading.
    * @param content - everything under it.
+   * @param options - the name of the page, and where to go on to.
    * @returns the whole page.
    */
-  renderDoor(title: string, content: SafeHtml): SafeHtml {
+  renderDoor(
+    title: string,
+    content: SafeHtml,
+    { pageName = 'Status page', nextAddress }: IDoorOptions = {},
+  ): SafeHtml {
     return this.renderDocument(
-      `${title} | Status page admin`,
+      `${title} | ${pageName} admin`,
       safeHtml`<main class="door"><div>
-<p class="status-brand">${brandMark}Status page</p>
+<p class="status-brand">${brandMark}${pageName}</p>
 <h1>${title}</h1>
 ${content}
 </div></main>`,
+      nextAddress === undefined ? {} : { nextAddress },
     );
   }
 
@@ -94,13 +108,27 @@ ${content}
     return safeHtml`${backLink}<div class="page-head">${text}${actions === null ? '' : safeHtml`<div class="actions">${actions}</div>`}</div>`;
   }
 
-  /** @returns a whole page; `script` is the tag of the admin's script, on the pages that have use for it. */
-  private renderDocument(title: string, body: SafeHtml, script: SafeHtml | string = ''): SafeHtml {
+  /** @returns a whole page. */
+  private renderDocument(
+    title: string,
+    body: SafeHtml,
+    { nextAddress, scriptPath }: IDocumentOptions,
+  ): SafeHtml {
+    const next =
+      nextAddress === undefined
+        ? ''
+        : safeHtml`
+<meta http-equiv="refresh" content="${`0;url=${nextAddress}`}">`;
+    const script =
+      scriptPath === undefined
+        ? ''
+        : safeHtml`<script src="${scriptPath}" defer></script>
+`;
     return safeHtml`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">${next}
 <title>${title}</title>
 <link rel="icon" href="${this.assets.iconPath}" type="image/svg+xml">
 <link rel="stylesheet" href="${this.assets.stylePath}">

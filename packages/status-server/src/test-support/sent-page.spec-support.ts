@@ -26,7 +26,7 @@ function readInputs(markup: string): Array<[string, string]> {
 function readLists(markup: string): Array<[string, string]> {
   return [...markup.matchAll(/(<select[^>]*>).*?<\/select>/gs)].map(([list, tag = '']) => {
     const chosen =
-      /<option value="([^"]*)" selected/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
+      / value="([^"]*)" selected/.exec(list) ?? /<option value="([^"]*)"/.exec(list);
     return [readAttribute(tag, 'name') ?? '', chosen?.[1] ?? ''];
   });
 }

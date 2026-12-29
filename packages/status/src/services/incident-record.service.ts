@@ -1,24 +1,37 @@
+import { EventKind } from '../enums/event-kind.enum.js';
+import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
+import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IIncident } from '../interfaces/i-incident.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { toKeptStatements } from './downtime-release.function.js';
+import { resolveDowntimeTimeline } from './downtime-timeline.function.js';
 import type { IncidentImpactService } from './incident-impact.service.js';
 import { resolveIncidentTimeline } from './incident-timeline.function.js';
+
+/** An incident or a downtime with all that follows from its timeline. */
+interface IResolvedEvent {
+  kind: EventKind;
+  event: IIncident;
+  claims: readonly IComponentClaim[];
+}
 
 /** The columns of `incident` that an {@link IIncident} fills, in the order an insert numbers its values. */
 const incidentColumns = [
   ...['id', 'pageId', 'state', 'name', 'impact', 'impactOverride', 'origin', 'isAutomatic'],
   ...['isBackfilled', 'startedAt', 'createdAt', 'updatedAt', 'publishedAt', 'monitoringAt'],
-  'resolvedAt',
+  ...['resolvedAt', 'kind'],
 ];
 
 /**
- * Turns an incident as it is to be into the statements that make it so (F50, design part 1 §4.3).
+ * Turns an incident or a planned downtime as it is to be into the statements that make it so (F50, design part 1 §4.3).
  *
  * @remarks
- * Whoever changes an incident changes its fields or its updates only. What follows from them is worked out here: its
+ * Whoever changes one changes its fields or its updates only. What follows from them is worked out here: its
  * state, its impact, its times, and what its components showed, in the past too.
  */
 export class IncidentRecordService {
@@ -42,24 +55,62 @@ export class IncidentRecordService {
    * @param present - the incident as it is; `null` for a new one.
    * @returns the statements.
    */
-  async planIncident(
-    { reader, atMs }: IContentWriteContext,
+  planIncident(
+    context: IContentWriteContext,
     pageId: string,
     incident: IIncident,
     present: IIncident | null,
   ): Promise<IStatusStatement[]> {
     const { claims, ...standing } = resolveIncidentTimeline(incident.startedAt, incident.updates);
-    const isPublic = standing.updates.some((update) => update.isPublic);
+    const impact = this.impacts.resolveImpact(standing.components.map(({ status }) => status));
+    const event = { ...incident, ...standing, impact };
+    return this.planEvent(context, pageId, { kind: EventKind.incident, event, claims }, present);
+  }
+
+  /**
+   * Plans the write of a planned downtime. Its impact is always that of maintenance, as in Statuspage (raw 15 §4.1).
+   *
+   * @param context - the write's reader and time.
+   * @param pageId - the page.
+   * @param downtime - the downtime with its new fields and updates, the updates in the order of their times.
+   * @param present - the downtime as it is; `null` for a new one.
+   * @returns the statements.
+   */
+  async planDowntime(
+    context: IContentWriteContext,
+    pageId: string,
+    downtime: IDowntime,
+    present: IDowntime | null,
+  ): Promise<IStatusStatement[]> {
+    const { claims, ...standing } = resolveDowntimeTimeline(downtime);
+    const event = { ...downtime, ...standing, impact: IncidentImpact.maintenance };
+    const resolved = { kind: EventKind.maintenance, event, claims };
+    return [
+      ...toKeptStatements(event, present, context.atMs),
+      ...(await this.planEvent(context, pageId, resolved, present)),
+      {
+        sql: 'UPDATE incident SET scheduledFor = ?2, scheduledUntil = ?3, stepsJson = ?4 WHERE id = ?1',
+        values: [event.id, event.scheduledFor, event.scheduledUntil, JSON.stringify(event.steps)],
+      },
+    ];
+  }
+
+  /** Plans what both kinds have in common. */
+  private async planEvent(
+    { reader, atMs }: IContentWriteContext,
+    pageId: string,
+    { kind, event, claims }: IResolvedEvent,
+    present: IIncident | null,
+  ): Promise<IStatusStatement[]> {
+    const isPublic = event.updates.some((update) => update.isPublic);
     const changed: IIncident = {
-      ...incident,
-      ...standing,
-      impact: this.impacts.resolveImpact(standing.components.map(({ status }) => status)),
+      ...event,
       updatedAt: atMs,
-      publishedAt: incident.publishedAt ?? (isPublic ? atMs : null),
+      publishedAt: event.publishedAt ?? (isPublic ? atMs : null),
     };
     const componentIds = changed.components.map(({ id }) => id);
     return [
-      toIncidentUpsert(pageId, changed),
+      toIncidentUpsert(pageId, kind, changed),
       ...toComponentStatements(changed),
       ...toUpdateUpserts(changed, present),
       ...(await this.history.planClaims(reader, changed.id, componentIds, claims)),
@@ -68,18 +119,19 @@ export class IncidentRecordService {
   }
 }
 
-/** @returns the statement that writes the incident's own row. What the team was told, and the downtime's columns, stay. */
-function toIncidentUpsert(pageId: string, incident: IIncident): IStatusStatement {
+/** @returns the statement that writes the event's own row. What the team was told, and the downtime's columns, stay. */
+function toIncidentUpsert(pageId: string, kind: EventKind, incident: IIncident): IStatusStatement {
   const places = incidentColumns.map((_, index) => `?${String(index + 1)}`).join(', ');
   const settings = incidentColumns.slice(2).map((column) => `${column} = excluded.${column}`);
   return {
-    sql: `INSERT INTO incident (${incidentColumns.join(', ')}, kind) VALUES (${places}, 'incident')
+    sql: `INSERT INTO incident (${incidentColumns.join(', ')}) VALUES (${places})
   ON CONFLICT (id) DO UPDATE SET ${settings.join(', ')}`,
     values: [
       ...[incident.id, pageId, incident.state, incident.name, incident.impact],
       ...[incident.impactOverride, incident.origin, Number(incident.isAutomatic)],
       ...[Number(incident.isBackfilled), incident.startedAt, incident.createdAt],
       ...[incident.updatedAt, incident.publishedAt, incident.monitoringAt, incident.resolvedAt],
+      kind,
     ],
   };
 }

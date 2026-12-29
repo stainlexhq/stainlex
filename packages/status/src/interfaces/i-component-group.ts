@@ -11,4 +11,8 @@ export interface IComponentGroup extends Omit<IComponentGroupFields, 'componentI
   id: string;
   /** Its place among the groups and the components without one. */
   position: number;
+  /** When it was made, in milliseconds since 1970. */
+  createdAt: number;
+  /** When its texts or its components were last set on it. */
+  updatedAt: number;
 }

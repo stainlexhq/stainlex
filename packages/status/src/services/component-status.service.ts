@@ -1,13 +1,9 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { claimingStates } from '../constants/claiming-states.constant.js';
+import { claimingIncidentsSql } from '../constants/claiming-states.constant.js';
 import { claimedByHand, statusBadnessSql } from '../constants/component-statuses.constant.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import { createStatusId } from './status-id.function.js';
-
-/** Both kinds are named so that the index `incidentByState` finds the few open ones among years of incidents. */
-const claimingIncidentsSql = `incident.pageId = ?1 AND incident.kind IN ('incident', 'maintenance')
-    AND incident.state IN (${claimingStates.map((state) => `'${state}'`).join(', ')})`;
 
 /** What is claimed for the components of page `?1` as the tables are now: by hand, and by what is open. */
 const presentClaimSql = `WITH claim (componentId, claimedBy, status) AS (

@@ -11,6 +11,7 @@ export { resolveIncidentState } from './services/event-state.function.js';
 export type { IIncidentMarkSource } from './interfaces/i-incident-mark-source.js';
 export { PageTimeService } from './services/page-time.service.js';
 export { renderUpdateText } from './services/update-text.function.js';
+export type { ApiV2SummaryService } from './services/api-v2-summary.service.js';
 export type { FrontPageService } from './services/front-page.service.js';
 export type { PageAssetService } from './services/page-asset.service.js';
 export type { IPageAssetKeys } from './interfaces/i-page-asset-keys.js';

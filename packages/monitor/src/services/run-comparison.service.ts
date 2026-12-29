@@ -1,9 +1,11 @@
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
+import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IRunComparison } from '../interfaces/i-run-comparison.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import { CheckTransitionService } from './check-transition.service.js';
+import { OutageLogService } from './outage-log.service.js';
 import { ScheduleService } from './schedule.service.js';
 
 /**
@@ -14,6 +16,8 @@ export class RunComparisonService {
   private readonly transitions = new CheckTransitionService();
 
   private readonly schedules = new ScheduleService();
+
+  private readonly outageLog = new OutageLogService();
 
   /**
    * Compares the results given.
@@ -37,6 +41,25 @@ export class RunComparisonService {
       transitions,
       intervals,
     };
+  }
+
+  /**
+   * The state the run leaves: every result folded in, and each check's outages (F50, appendix 2 §G).
+   *
+   * @param comparison - what {@link compareWithPrevious} gave for the results.
+   * @param scope - the request and the previous state.
+   * @returns the next state, before the alerts' incidents and claims are folded in.
+   */
+  buildNextState(
+    { input, transitions, intervals }: IRunComparison,
+    { previous, request }: IRunCompletionScope,
+  ): IMonitorState {
+    const { results, startedAt: now } = input;
+    return this.outageLog.recordOutages(
+      this.transitions.toNextState(previous, results, now, intervals),
+      { previous, results, now, runnerIntervalMs: request.runnerIntervalMs, intervals },
+      transitions,
+    );
   }
 
   /** Sets each result's `recovered` and `missedRuns` from its transition, their one owner (appendix 2 §K.4). */

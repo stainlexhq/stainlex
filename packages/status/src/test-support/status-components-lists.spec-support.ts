@@ -164,6 +164,25 @@ function defineGroupTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The test of a group's times. */
+function defineGroupTimeTests(databases: IStatusStoreDatabases): void {
+  it('says when a group was made and last changed', async () => {
+    const { firstContent, firstClock } = await openComponentServers(databases);
+    const { componentGroups } = firstContent;
+    const { target } = await componentGroups.create(describeRequest('g'), { name: 'EU' });
+    expect(await componentGroups.list('page')).toMatchObject([
+      { createdAt: startMs, updatedAt: startMs },
+    ]);
+
+    firstClock.nowMs += 1000;
+    await componentGroups.change(describeRequest('c'), target.id, { name: 'Europe' });
+
+    expect(await componentGroups.list('page')).toMatchObject([
+      { name: 'Europe', createdAt: startMs, updatedAt: startMs + 1000 },
+    ]);
+  });
+}
+
 /** The tests of the order. */
 function defineOrderTests(databases: IStatusStoreDatabases): void {
   it('orders a group, and the page with its groups', async () => {
@@ -232,5 +251,6 @@ function defineOrderTests(databases: IStatusStoreDatabases): void {
 export function defineComponentListTests(databases: IStatusStoreDatabases): void {
   defineFieldTests(databases);
   defineGroupTests(databases);
+  defineGroupTimeTests(databases);
   defineOrderTests(databases);
 }

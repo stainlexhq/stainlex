@@ -10,7 +10,7 @@ import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import { toUpdateComponents } from './incident-update.function.js';
 
 /** What a maker's incidents are said to come from; a person's when it is not here. */
-const originOfMaker: ReadonlyMap<ChangeActorKind, IncidentOrigin> = new Map([
+export const originOfMaker: ReadonlyMap<ChangeActorKind, IncidentOrigin> = new Map([
   [ChangeActorKind.monitor, IncidentOrigin.monitor],
   [ChangeActorKind.emergency, IncidentOrigin.emergency],
   [ChangeActorKind.import, IncidentOrigin.import],

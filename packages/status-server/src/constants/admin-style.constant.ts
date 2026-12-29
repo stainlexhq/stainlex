@@ -4,7 +4,8 @@
  *
  * @remarks
  * Taken over from `admin.css` of the approved mockups. Two things differ: the mockups' `.view` and `.views` are gone, with
- * `.admin-content` for the width, and the menu styles a button too, since a link must not end a session.
+ * `.admin-content` for the width, and the menu styles a button too, since a link must not end a session. `.door-next` is
+ * the link of the page that leads on to a sign-in provider; it has the room of a form.
  */
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
@@ -50,6 +51,19 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .rows .done { justify-content: flex-start; gap: var(--status-space-2); color: var(--status-text-muted); }
 .rows .done .icon { color: var(--status-ok); }
 
+/* A row with something to choose or to press: under each other on a phone */
+.row-wide > div:first-child { min-width: 0; }
+.rows > .row-wide { flex-wrap: wrap; row-gap: var(--status-space-1); }
+.row-wide a.row-title { display: flex; align-items: center; width: fit-content; min-height: var(--status-target); text-decoration: underline; text-decoration-color: var(--status-text-muted); text-decoration-thickness: 1px; }
+.row-wide a.row-title:hover { text-decoration-color: currentcolor; }
+.row-wide > .row-fields, .row-wide > .actions { flex: 1 0 100%; }
+.row-fields { display: flex; gap: var(--status-space-2); }
+.row-fields .input { flex: 1; min-width: 0; }
+.row-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--status-space-2); }
+.row-wide[draggable='true'] { cursor: grab; }
+.row-wide > .actions .button { flex: 1; }
+.button:disabled { opacity: 0.45; cursor: default; }
+
 /* Form */
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
@@ -62,7 +76,7 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .sub-label { display: block; margin-bottom: 0.375rem; font-size: var(--status-size-label); line-height: 1.25rem; }
 .form-section > .hint, .hint { margin-top: var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-label); line-height: 1.25rem; }
 .part-choices { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--status-line-strong); border-radius: var(--status-radius); }
-.part-choices .choice { align-items: center; min-height: var(--status-control); padding: 0 var(--status-space-3); transition: background-color var(--status-ease); }
+.part-choices .choice { align-items: center; min-height: var(--status-control); padding: var(--status-space-1) var(--status-space-3); transition: background-color var(--status-ease); }
 .part-choices .choice input { margin-top: 0; }
 .part-choices .choice:nth-child(even) { border-left: 1px solid var(--status-line); }
 .part-choices .choice:nth-child(n + 3) { border-top: 1px solid var(--status-line); }
@@ -148,6 +162,10 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
+/* The script shows this line, and only a mouse can do what it says. */
+@media (pointer: coarse) {
+  .drag-hint { display: none; }
+}
 @media (max-width: 63.99rem) {
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
@@ -161,6 +179,9 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
   .field-row-two { grid-template-columns: 1fr 1fr; }
   .segments { grid-auto-columns: 1fr; grid-auto-flow: column; grid-template-columns: none; }
   .switches { grid-template-columns: repeat(3, auto); }
+  .rows > .row-wide { flex-wrap: nowrap; }
+  .row-wide > .row-fields, .row-wide > .actions { flex: none; }
+  .row-fields .input { flex: none; width: 13.5rem; }
 }
 @media (min-width: 64rem) {
   .admin { grid-template: 1fr / 15rem minmax(0, 1fr); }
@@ -185,7 +206,7 @@ form > noscript > .preview-button { margin: 0 var(--status-space-5) var(--status
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
 .door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
 .door .lead { margin-top: var(--status-space-2); color: var(--status-text-muted); }
-.door form { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
+.door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }
 .door .button svg { width: 1rem; height: 1rem; }

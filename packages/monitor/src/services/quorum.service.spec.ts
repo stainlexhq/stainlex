@@ -97,6 +97,7 @@ function scopeOf(
       },
     },
     selected: [],
+    loadedCheckNames: [],
     previous,
     previousRevision: null,
     isStateUnreadable: false,

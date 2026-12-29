@@ -20,6 +20,7 @@ import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { RoutingRunHistoryStore } from './routing.run-history-store.js';
+import { buildFeed, specLocation } from './run-history.spec-support.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -204,6 +205,37 @@ describe('RoutingRunHistoryStore (F48 M17, task 1213)', () => {
     expect(s3.keys()).toEqual(keys);
     expect(file.keys()).toEqual(keys);
     expect(gcs.keys()).toEqual(keys);
+  });
+});
+
+describe('status feed (F50 task 1707)', () => {
+  const objectRigs = [
+    ['file', fileRig],
+    ['S3', s3Rig],
+    ['Cloud Storage', gcsRig],
+    ['R2', r2Rig],
+  ] as const;
+
+  it('writes the feed under the same key in every object store', async () => {
+    for (const [name, build] of objectRigs) {
+      const rig = await build();
+      expect(await rig.store.readFeed(specLocation), name).toEqual({
+        feed: null,
+        problem: null,
+        isAccessFailure: false,
+      });
+      for (const runId of ['r1', 'r2']) {
+        expect(await rig.store.writeFeed(buildFeed(runId)), name).toEqual({
+          isWritten: true,
+          problem: null,
+          isConflict: false,
+        });
+      }
+      expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
+      expect((await rig.store.readFeed(specLocation)).feed, name).toEqual(buildFeed('r2'));
+      await rig.store.prune(specLocation, '2027-12-29', 0);
+      expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
+    }
   });
 });
 

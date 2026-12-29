@@ -124,6 +124,41 @@ describe('D1MonitorStateStore', () => {
     expect((await store.read('monitor-state.json')).state).toEqual(buildState(2));
   });
 
+  it('keeps a state of 119 KB, which 500 outages of 150 checks make, as one bound value (F50 task 1707)', async () => {
+    const database = new InMemoryD1Database();
+    const [first, ...others] = buildState(150).checks;
+    const outages = Array.from({ length: 500 }, () => ({
+      startedAt: now.toISOString(),
+      endedAt: now.toISOString(),
+      failedRuns: 1,
+      isSlowOnly: false,
+    }));
+    const state: IMonitorState = {
+      schemaVersion: 1,
+      checks: first === undefined ? [] : [{ ...first, outages }, ...others],
+    };
+    const store = buildStore(database);
+
+    expect((await store.write('monitor-state.json', state, null)).isWritten).toBe(true);
+
+    expect(Buffer.byteLength(database.document ?? '')).toBeGreaterThan(119_000);
+    expect(toMonitorStateText((await store.read('monitor-state.json')).state)).toBe(
+      toMonitorStateText(state),
+    );
+    expect(database.rowsWritten).toBe(1);
+  });
+
+  it('answers not written when a value is over what D1 takes', async () => {
+    const [first] = buildState(1).checks;
+    const checks = first === undefined ? [] : [{ ...first, name: 'x'.repeat(2_000_001) }];
+    const store = buildStore(new InMemoryD1Database());
+    expect(await store.write('monitor-state.json', { schemaVersion: 1, checks }, null)).toEqual({
+      isWritten: false,
+      problem: 'D1_ERROR: string or blob too big: SQLITE_TOOBIG',
+      isConflict: false,
+    });
+  });
+
   it('reads a row that does not match the state format as empty state with a problem', async () => {
     const database = new InMemoryD1Database();
     database.document = '{"schemaVersion":2}';

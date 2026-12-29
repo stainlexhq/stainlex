@@ -1,10 +1,22 @@
-import { createStatusId, type IStatusStore, type NewMemberRole } from '@stainlex/status';
+import { DomainException } from '@stainlex/diagnostics';
+import {
+  ChangeActorKind,
+  ChangeTargetKind,
+  createStatusId,
+  type IChangeText,
+  type IStatusStatement,
+  type IStatusStore,
+  type NewMemberRole,
+} from '@stainlex/status';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
+import { memberActions } from '../constants/member-actions.constant.js';
 import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
+import type { IIssuerRow } from '../interfaces/i-issuer-row.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
+import { buildPageChange } from './build-page-change.function.js';
 import type { MemberService } from './member.service.js';
 
 /**
@@ -15,15 +27,16 @@ import type { MemberService } from './member.service.js';
  * person whom an owner added and who has no way to sign in yet, and only when the provider vouches for it. Otherwise
  * whoever controls the weakest provider could get into the account of anybody whose address they know.
  *
- * Every write repeats the condition it rests on. So two sign-ins at the same moment cannot both have the one place of an
- * added person, or make the same person twice.
+ * What was read can be old by the time of the write. So the database refuses each write that does not hold any more, its row
+ * in the change log with it, and the person is looked up once more: two sign-ins at the same moment cannot both have the
+ * one place of an added person, or make the same person twice.
  */
 export class MemberMatchService {
   /**
    * @param store - where the people are.
    * @param members - finds a person by their address.
    * @param clock - the only source of now.
-   * @param random - for the id of a new person.
+   * @param random - for the ids of a new person and of a change.
    */
   constructor(
     private readonly store: IStatusStore,
@@ -42,14 +55,7 @@ export class MemberMatchService {
    *   has a way to sign in.
    */
   async match(identity: ISignInIdentity, newMemberRole: NewMemberRole): Promise<string> {
-    const memberId =
-      (await this.matchOnce(identity, newMemberRole)) ??
-      // Another sign-in wrote first. Now its person can be read.
-      (await this.matchOnce(identity, newMemberRole));
-    if (memberId === null) {
-      throw new SignInRefusedException(SignInRefusal.attemptOver);
-    }
-    return memberId;
+    return this.repeatAfterRace(() => this.matchOnce(identity, newMemberRole));
   }
 
   /**
@@ -60,50 +66,62 @@ export class MemberMatchService {
    * @throws {SignInRefusedException} `usedByAnotherMember`, or `memberDisabled`.
    */
   async addMethod(identity: ISignInIdentity, memberId: string): Promise<void> {
-    const { issuer, subject } = identity;
-    await this.store.outsideWrites.write([
-      {
-        sql: `INSERT INTO memberIdentity (issuer, subject, memberId)
-          SELECT ?1, ?2, id FROM member WHERE id = ?3 AND disabledAt IS NULL
-            AND NOT EXISTS (SELECT 1 FROM memberIdentity WHERE issuer = ?1 AND subject = ?2)`,
-        values: [issuer, subject, memberId],
-      },
-    ]);
-    const owner = await this.findByIdentity(identity);
-    if (owner?.disabledAt !== null) {
-      throw new SignInRefusedException(SignInRefusal.memberDisabled);
-    }
-    if (owner.id !== memberId) {
-      throw new SignInRefusedException(SignInRefusal.usedByAnotherMember);
+    await this.repeatAfterRace(async () => {
+      const holder = await this.findByIdentity(identity);
+      if (holder !== null && holder.id !== memberId) {
+        throw new SignInRefusedException(SignInRefusal.usedByAnotherMember);
+      }
+      if (holder === null) {
+        const member = await this.findById(memberId);
+        await this.linkIdentity(identity, this.requireEnabled(member), '1');
+      }
+    });
+  }
+
+  /** Does something again when the database refused its write; a second refusal is a fault, and goes on up. */
+  private async repeatAfterRace<TResult>(work: () => Promise<TResult>): Promise<TResult> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof DomainException) throw error;
+      return work();
     }
   }
 
-  /** @returns the person; `null` when somebody else's write came between the reading and the writing. */
   private async matchOnce(
     identity: ISignInIdentity,
     newMemberRole: NewMemberRole,
-  ): Promise<string | null> {
+  ): Promise<string> {
     const known = await this.findByIdentity(identity);
     if (known !== null) {
       return this.requireEnabled(known);
     }
     const added = identity.email === null ? null : await this.members.findByEmail(identity.email);
-    return added === null
-      ? this.addMember(identity, newMemberRole)
-      : this.linkAddedMember(identity, this.requireEnabled(added));
+    if (added === null) {
+      return this.addMember(identity, newMemberRole);
+    }
+    const memberId = this.requireEnabled(added);
+    const issuers = await this.listIssuers(memberId);
+    if (issuers.length > 0) {
+      throw new SignInRefusedException(SignInRefusal.knownByAnotherMethod, null, issuers);
+    }
+    const hasNoMethod = 'NOT EXISTS (SELECT 1 FROM memberIdentity WHERE memberId = ?3)';
+    await this.linkIdentity(identity, memberId, hasNoMethod);
+    return memberId;
   }
 
-  private requireEnabled({ id, disabledAt }: IKnownMemberRow): string {
-    if (disabledAt !== null) {
+  /** @returns the person's id; refuses one who is switched off, or is gone. */
+  private requireEnabled(member: IKnownMemberRow | null): string {
+    if (member?.disabledAt !== null) {
       throw new SignInRefusedException(SignInRefusal.memberDisabled);
     }
-    return id;
+    return member.id;
   }
 
   private async findByIdentity({
     issuer,
     subject,
-  }: Pick<ISignInIdentity, 'issuer' | 'subject'>): Promise<IKnownMemberRow | null> {
+  }: ISignInIdentity): Promise<IKnownMemberRow | null> {
     const [row] = await this.store.reader.readAll<IKnownMemberRow>({
       sql: `SELECT member.id, member.role, member.disabledAt
         FROM memberIdentity JOIN member ON member.id = memberIdentity.memberId
@@ -113,48 +131,89 @@ export class MemberMatchService {
     return row ?? null;
   }
 
-  /** Gives an added person their first way to sign in, unless they have one. */
-  private async linkAddedMember(
-    { issuer, subject }: ISignInIdentity,
-    memberId: string,
-  ): Promise<string | null> {
-    const [linkedIdentities] = await this.store.outsideWrites.write([
-      {
-        sql: `INSERT INTO memberIdentity (issuer, subject, memberId)
-          SELECT ?1, ?2, id FROM member WHERE id = ?3 AND disabledAt IS NULL
-            AND NOT EXISTS (SELECT 1 FROM memberIdentity WHERE memberId = ?3)`,
-        values: [issuer, subject, memberId],
-      },
-    ]);
-    if (linkedIdentities === 1) {
-      return memberId;
-    }
-    if ((await this.findByIdentity({ issuer, subject })) === null) {
-      throw new SignInRefusedException(SignInRefusal.knownByAnotherMethod);
-    }
-    return null;
+  private async findById(memberId: string): Promise<IKnownMemberRow | null> {
+    const [row] = await this.store.reader.readAll<IKnownMemberRow>({
+      sql: 'SELECT id, role, disabledAt FROM member WHERE id = ?1',
+      values: [memberId],
+    });
+    return row ?? null;
   }
 
-  /** Makes a new person, unless one with the same identity or address was made meanwhile. */
+  private async listIssuers(memberId: string): Promise<string[]> {
+    const rows = await this.store.reader.readAll<IIssuerRow>({
+      sql: 'SELECT DISTINCT issuer FROM memberIdentity WHERE memberId = ?1 ORDER BY issuer',
+      values: [memberId],
+    });
+    return rows.map(({ issuer }) => issuer);
+  }
+
+  /**
+   * Gives an enabled person a way to sign in.
+   *
+   * @param identity - the way.
+   * @param memberId - the person.
+   * @param condition - what must hold for the person, `?3`, at the moment of the write. When it does not, the row would have
+   *   no person, which its column refuses.
+   */
+  private async linkIdentity(
+    { issuer, subject }: ISignInIdentity,
+    memberId: string,
+    condition: string,
+  ): Promise<void> {
+    await this.writeLogged(
+      memberId,
+      memberActions.addSignInMethod,
+      [{ name: 'issuer', text: issuer }],
+      [
+        {
+          sql: `INSERT INTO memberIdentity (issuer, subject, memberId)
+            VALUES (?1, ?2, (SELECT id FROM member WHERE id = ?3 AND disabledAt IS NULL AND ${condition}))`,
+          values: [issuer, subject, memberId],
+        },
+      ],
+    );
+  }
+
+  /** Makes a new person. The database takes no second one with the same address or the same way to sign in. */
   private async addMember(
     { issuer, subject, name, email }: ISignInIdentity,
     role: NewMemberRole,
-  ): Promise<string | null> {
+  ): Promise<string> {
     const id = createStatusId(this.random);
-    const [addedMembers] = await this.store.outsideWrites.write([
-      {
-        sql: `INSERT INTO member (id, name, email, role, createdAt)
-          SELECT ?1, ?2, lower(?3), ?4, ?5
-          WHERE NOT EXISTS (SELECT 1 FROM member WHERE lower(email) = lower(?3))
-            AND NOT EXISTS (SELECT 1 FROM memberIdentity WHERE issuer = ?6 AND subject = ?7)`,
-        values: [id, name, email, role, this.clock.now().getTime(), issuer, subject],
-      },
-      {
-        sql: `INSERT INTO memberIdentity (issuer, subject, memberId)
-          SELECT ?1, ?2, id FROM member WHERE id = ?3`,
-        values: [issuer, subject, id],
-      },
-    ]);
-    return addedMembers === 1 ? id : null;
+    await this.writeLogged(
+      id,
+      memberActions.join,
+      [
+        { name: 'issuer', text: issuer },
+        { name: 'role', text: role },
+      ],
+      [
+        {
+          sql: `INSERT INTO member (id, name, email, role, createdAt) VALUES (?1, ?2, lower(?3), ?4, ?5)`,
+          values: [id, name, email, role, this.clock.now().getTime()],
+        },
+        {
+          sql: 'INSERT INTO memberIdentity (issuer, subject, memberId) VALUES (?1, ?2, ?3)',
+          values: [issuer, subject, id],
+        },
+      ],
+    );
+    return id;
+  }
+
+  /** Makes a change that a person makes to themselves by signing in, and its row in the change log: both, or neither. */
+  private async writeLogged(
+    memberId: string,
+    action: string,
+    writtenTexts: readonly IChangeText[],
+    statements: readonly IStatusStatement[],
+  ): Promise<void> {
+    const change = await buildPageChange(this.store.reader, this.random, {
+      actor: { kind: ChangeActorKind.member, id: memberId },
+      action,
+      target: { kind: ChangeTargetKind.member, id: memberId },
+      writtenTexts,
+    });
+    await this.store.outsideWrites.writeLogged(change, statements);
   }
 }

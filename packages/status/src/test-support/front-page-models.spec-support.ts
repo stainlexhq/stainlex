@@ -142,6 +142,8 @@ export function createGoodDayModel(): ISiteModel {
       name,
       description: null,
       position,
+      createdAtMs: 0,
+      updatedAtMs: 0,
     })),
     components: createComponents(),
     events: createCalmEvents(),
