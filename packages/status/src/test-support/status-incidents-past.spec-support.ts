@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
+import { LocalTimeService } from '../services/local-time.service.js';
 import { UptimeService } from '../services/uptime.service.js';
 import { UptimeDayService } from '../services/uptime-day.service.js';
 import {
@@ -69,20 +70,61 @@ function defineBackfillTests(databases: IStatusStoreDatabases): void {
     await firstContent.incidents.update(describeRequest('again'), target.id, reopening);
     expect((await requireRead(firstContent, target.id)).isBackfilled).toBe(false);
   });
+}
 
-  it('starts the record of a component earlier when an incident was before it', async () => {
-    const { first, firstContent } = await openComponentServers(databases);
+/** The tests of an incident from before its component's record. */
+function defineGapTests(databases: IStatusStoreDatabases): void {
+  it('knows nothing between a past incident and the record of its component', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
     const [api = ''] = await createComponents(firstContent, 'API');
+    firstClock.nowMs = hour(24);
+    const threeWeeksEarlier = -21 * 24;
 
     const opening = describeOpening('resolved', {
-      ...{ startedAt: hour(-9), displayAt: hour(-8) },
+      ...{ startedAt: hour(threeWeeksEarlier), displayAt: hour(threeWeeksEarlier + 1) },
       components: [say(api, 'major_outage')],
     });
     await firstContent.incidents.open(describeRequest('past'), opening);
 
+    const spans = await readSpans(first, api);
+    expect(spans).toEqual([
+      span('major_outage', threeWeeksEarlier, threeWeeksEarlier + 1),
+      span('operational', 0, null),
+    ]);
+    const days = new LocalTimeService(firstClock).cutLatestDays(23, hour(24) - 1, 'UTC');
+    const known = new UptimeDayService()
+      .workOutDays({ startDate: null, spans, storedDays: [] }, days)
+      .map(({ date, state }) => [date, state]);
+    expect(known).toEqual([
+      ['2026-12-07', null],
+      ['2026-12-08', 'major_outage'],
+      ...days.slice(2, -1).map(({ date }) => [date, null]),
+      ['2026-12-29', 'operational'],
+    ]);
+  });
+
+  it('fills the gap when a person sets a start date before it', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const opening = describeOpening('resolved', {
+      ...{ startedAt: hour(-48), displayAt: hour(-47) },
+      components: [say(api, 'major_outage')],
+    });
+    await firstContent.incidents.open(describeRequest('past'), opening);
+    const { components } = firstContent;
+
+    await expectRefused([
+      [
+        'startDateAfterDowntime',
+        components.change(describeRequest('x'), api, { startDate: '2026-12-28' }),
+      ],
+    ]);
+    await components.change(describeRequest('s'), api, { startDate: '2026-12-26' });
+
     expect(await readSpans(first, api)).toEqual([
-      span('major_outage', -9, -8),
-      span('operational', -8, null),
+      span('operational', -72, -48),
+      span('major_outage', -48, -47),
+      span('operational', -47, null),
     ]);
   });
 }
@@ -297,6 +339,7 @@ function defineRefusedTimeTests(databases: IStatusStoreDatabases): void {
  */
 export function defineIncidentPastTests(databases: IStatusStoreDatabases): void {
   defineBackfillTests(databases);
+  defineGapTests(databases);
   defineMeetingTests(databases);
   defineDraftTests(databases);
   defineCorrectionTests(databases);

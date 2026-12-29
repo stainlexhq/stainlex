@@ -130,8 +130,8 @@ class RandomSequence {
     // The same request again must not make a second component.
     await this.content.components.create(request, fields);
     // With a start date in the past it worked from that day until now.
-    const recordStartMs = startDate === null ? nowMs : Date.UTC(2026, 10, 1);
-    this.model.addComponent(target.id, ownStatus, recordStartMs);
+    const workedSinceMs = startDate === null ? null : Date.UTC(2026, 10, 1);
+    this.model.addComponent(target.id, ownStatus, workedSinceMs);
     this.model.settle(nowMs);
   }
 
@@ -242,9 +242,18 @@ async function readAllSpans({ reader }: IStatusStore): Promise<Map<string, IShow
   return spans;
 }
 
+/** Checks that no two spans overlap, and that only the last one is open. */
+function expectInOrder(spans: readonly IShownSpan[], message: string): void {
+  const ends = spans.map(({ endedAt }) => endedAt);
+  const nextStarts = spans.slice(1).map(({ startedAt }) => startedAt);
+  const isInOrder = nextStarts.every((nextStart, at) => (ends[at] ?? Infinity) <= nextStart);
+  expect(isInOrder, message).toBe(true);
+  expect(ends.indexOf(null), message).toBe(ends.length - 1);
+}
+
 /**
  * The test of the invariant (F50, design part 1 §4.3): whatever happens, each component has one open span with the worst
- * claimed status, and spans without a gap or an overlap before it. Incidents start, end and are corrected in the past too.
+ * claimed status, and spans that never overlap before it, with a gap only where the model has one. Incidents start, end and are corrected in the past too.
  *
  * @param databases - opens the adapter's databases.
  */
@@ -260,11 +269,7 @@ export function defineComponentSequenceTests(databases: IStatusStoreDatabases): 
         const spans = await readAllSpans(servers.first);
         const message = `seed ${String(seed)}, after: ${sequence.story.join('; ')}`;
         for (const shown of spans.values()) {
-          const nextStarts = [...shown.slice(1).map(({ startedAt }) => startedAt), null];
-          expect(
-            shown.map(({ endedAt }) => endedAt),
-            message,
-          ).toEqual(nextStarts);
+          expectInOrder(shown, message);
         }
         const joined = new Map([...spans].map(([id, shown]) => [id, joinSpans(shown)]));
         expect(joined, message).toEqual(sequence.model.listSpans());

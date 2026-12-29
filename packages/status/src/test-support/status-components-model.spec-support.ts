@@ -58,15 +58,16 @@ export class ComponentModel {
   /** The incidents, deleted ones included. */
   readonly incidents = new Map<string, IModelIncident>();
 
-  /** Since when there is a record of each component. */
-  private readonly recordStarts = new Map<string, number>();
-
   private readonly holds: IModelHold[] = [];
 
-  /** Adds a component and since when it worked; {@link settle} then adds what is claimed for it now. */
-  addComponent(id: string, ownStatus: ComponentStatus, recordStartMs: number): void {
+  /** Adds a component; {@link settle} then adds what is claimed for it now. */
+  addComponent(id: string, ownStatus: ComponentStatus, workedSinceMs: number | null): void {
     this.ownStatuses.set(id, ownStatus);
-    this.recordStarts.set(id, recordStartMs);
+    if (workedSinceMs === null) return;
+    this.holds.push({
+      ...{ maker: 'hand', componentId: id, status: ComponentStatus.operational },
+      ...{ fromMs: workedSinceMs, toMs: Infinity },
+    });
   }
 
   /** Marks an incident as deleted. */
@@ -95,21 +96,20 @@ export class ComponentModel {
       }
       this.settleComponent(componentId, wanted, atMs);
     }
-    for (const [id, startMs] of this.recordStarts) {
-      this.recordStarts.set(id, Math.min(startMs, ...this.listMoments(id)));
-    }
   }
 
   /** @returns what each component showed, without spans that took no time and with equal neighbours as one. */
   listSpans(): Map<string, IShownSpan[]> {
     return new Map(
-      [...this.recordStarts].map(([id, startMs]) => {
-        const moments = this.listMoments(id).filter((moment) => moment > startMs);
-        const spans = [startMs, ...moments].map((moment, index) => ({
-          status: this.findWorstAt(id, moment),
-          startedAt: moment,
-          endedAt: moments[index] ?? null,
-        }));
+      [...this.ownStatuses.keys()].map((id) => {
+        const moments = this.listMoments(id);
+        const spans = moments.flatMap((startedAt, index) => {
+          const status = this.findWorstAt(id, startedAt);
+          // Nobody claimed anything, so nothing is known.
+          return status === undefined
+            ? []
+            : [{ status, startedAt, endedAt: moments[index + 1] ?? null }];
+        });
         return [id, joinSpans(spans)];
       }),
     );
@@ -154,18 +154,16 @@ export class ComponentModel {
   }
 
   /** @returns the worst status anything claimed for a component at a moment. */
-  private findWorstAt(componentId: string, atMs: number): ComponentStatus {
+  private findWorstAt(componentId: string, atMs: number): ComponentStatus | undefined {
     const held = this.holds
       .filter((hold) => hold.componentId === componentId && hold.fromMs <= atMs && atMs < hold.toMs)
       .map(({ status }) => status);
     const claimed = [...this.incidents.values()].map((incident) =>
       findClaimAt(incident, componentId, atMs),
     );
-    return [...held, ...claimed].reduce<ComponentStatus>(
-      (worst, status) =>
-        status !== undefined && badness[status] > badness[worst] ? status : worst,
-      ComponentStatus.operational,
-    );
+    return [...held, ...claimed]
+      .filter((status) => status !== undefined)
+      .sort((a, b) => badness[b] - badness[a])[0];
   }
 }
 
@@ -209,7 +207,8 @@ export function joinSpans(spans: readonly IShownSpan[]): IShownSpan[] {
   const joined: IShownSpan[] = [];
   for (const span of spans.filter(({ startedAt, endedAt }) => startedAt !== endedAt)) {
     const last = joined.at(-1);
-    if (last?.status === span.status) last.endedAt = span.endedAt;
+    if (last?.status === span.status && last.endedAt === span.startedAt)
+      last.endedAt = span.endedAt;
     else joined.push({ ...span });
   }
   return joined;

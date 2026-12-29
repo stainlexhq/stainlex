@@ -24,12 +24,9 @@ export function createStatusContentServices(
   { clock, random }: IStatusModuleParts,
 ): IStatusContentServices {
   const statuses = new ComponentStatusService(random);
-  const startDates = new ComponentStartDateService(new LocalTimeService(clock), random);
-  const records = new IncidentRecordService(
-    new IncidentImpactService(),
-    new ComponentHistoryService(random),
-    statuses,
-  );
+  const history = new ComponentHistoryService(random);
+  const startDates = new ComponentStartDateService(new LocalTimeService(clock), history);
+  const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
   return {
     components: new ComponentService(store, statuses, startDates, random),
     componentGroups: new ComponentGroupService(store, random),
