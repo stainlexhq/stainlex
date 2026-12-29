@@ -81,7 +81,7 @@ export class StatusServeService {
 
   /** Answers requests and does the work of the tick until the signal comes. */
   private async run(
-    { config, adminPort, onListening, reportFailure }: IStatusServeRequest,
+    { config, offParts, adminPort, onListening, reportFailure }: IStatusServeRequest,
     store: IStatusStore,
     target: IPublishTarget,
     signal: AbortSignal,
@@ -90,6 +90,13 @@ export class StatusServeService {
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email } = config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
     const afterAnswer = new AfterAnswerService();
+    const alerts = serverModule.createTeamAlertService({
+      store,
+      config,
+      httpRequester,
+      mailer,
+      reportFailure,
+    });
     const handler = await serverModule.createAdminHandler({
       store,
       publishTarget: target,
@@ -99,6 +106,8 @@ export class StatusServeService {
       signIn,
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
+      offParts,
+      hasTeamAlerts: alerts.hasChannels,
       reportFailure,
     });
     const loop = serverModule.createTickLoop({
@@ -107,13 +116,7 @@ export class StatusServeService {
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      alerts: serverModule.createTeamAlertService({
-        store,
-        config,
-        httpRequester,
-        mailer,
-        reportFailure,
-      }),
+      alerts,
       httpRequester,
       reportFailure,
     });

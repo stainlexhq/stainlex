@@ -1,9 +1,11 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import { publishManifestVersion } from '../constants/publish-manifest-version.constant.js';
+import { publishTimes } from '../constants/publish-times.constant.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import type { ILiveDocument } from '../interfaces/i-live-document.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
+import type { IPublishOptions } from '../interfaces/i-publish-options.js';
 import type { IPublishedState } from '../interfaces/i-published-state.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
@@ -43,6 +45,20 @@ export class PublishManifestService {
   }
 
   /**
+   * Completes a `publish.json`.
+   *
+   * @param content - what is live.
+   * @returns the document, dated now.
+   */
+  createManifest(content: Omit<IPublishManifest, 'schemaVersion' | 'writtenAt'>): IPublishManifest {
+    return {
+      schemaVersion: publishManifestVersion,
+      writtenAt: this.clock.now().toISOString(),
+      ...content,
+    };
+  }
+
+  /**
    * Commits a pass: from here on its files are the page.
    *
    * @param manifest - what is live now.
@@ -50,21 +66,11 @@ export class PublishManifestService {
    * @returns false when somebody else has written it since, and nothing was committed.
    * @throws {PublishFailedException} when the store fails.
    */
-  async commit(
-    manifest: Omit<IPublishManifest, 'schemaVersion' | 'writtenAt'>,
-    replacedTag: string | null,
-  ): Promise<boolean> {
-    const document: IPublishManifest = {
-      schemaVersion: publishManifestVersion,
-      writtenAt: this.clock.now().toISOString(),
-      ...manifest,
-    };
-    const condition =
-      replacedTag === null ? ({ ifNoneMatch: '*' } as const) : { ifMatch: replacedTag };
+  async commit(manifest: IPublishManifest, replacedTag: string | null): Promise<boolean> {
     const entityTag = await callPublishStore(`write "${manifestKey}"`, () =>
-      this.target.write(manifestKey, toBody(document), {
+      this.target.write(manifestKey, toBody(manifest), {
         ...resolvePublishHeaders(manifestKey),
-        ...condition,
+        ...toCondition(replacedTag),
       }),
     );
     return entityTag !== null;
@@ -73,16 +79,45 @@ export class PublishManifestService {
   /**
    * Tells the open pages which serial number is live, and that somebody still looks after the page.
    *
+   * @remarks
+   * A writer that was held up after its commit must not take back what a later one has said since. So the file is replaced
+   * only as it was seen, or when it names a lower number.
+   *
    * @param serial - the committed serial number.
    * @param writer - who confirms it.
+   * @param seenTag - the entity tag of `live.json` when the pass began; `null` when there was none.
    * @throws {PublishFailedException} when the store fails.
    */
-  async confirm(serial: number, writer: ILiveDocument['writer']): Promise<void> {
+  async confirm(
+    serial: number,
+    writer: ILiveDocument['writer'],
+    seenTag: string | null,
+  ): Promise<void> {
     const document: ILiveDocument = { serial, checkedAt: this.clock.now().toISOString(), writer };
-    await callPublishStore(`write "${liveKey}"`, () =>
-      this.target.write(liveKey, toBody(document), resolvePublishHeaders(liveKey)),
-    );
+    let replacedTag = seenTag;
+    for (let tries = 0; tries < publishTimes.maximumRounds; tries += 1) {
+      const options = { ...resolvePublishHeaders(liveKey), ...toCondition(replacedTag) };
+      const entityTag = await callPublishStore(`write "${liveKey}"`, () =>
+        this.target.write(liveKey, toBody(document), options),
+      );
+      if (entityTag !== null) return;
+      const stored = await callPublishStore(`read "${liveKey}"`, () => this.target.read(liveKey));
+      if (stored !== null && readSerial(stored.text) >= serial) return;
+      replacedTag = stored?.entityTag ?? null;
+    }
   }
+}
+
+/** @returns the condition of a write that replaces the version with that tag, or creates the file when there was none. */
+function toCondition(replacedTag: string | null): Pick<IPublishOptions, 'ifMatch' | 'ifNoneMatch'> {
+  return replacedTag === null ? { ifNoneMatch: '*' } : { ifMatch: replacedTag };
+}
+
+/** @returns the serial number a `live.json` names; -1 when it cannot be read. */
+function readSerial(text: string): number {
+  const document = parseJson(text);
+  const isNumbered = typeof document === 'object' && document !== null && 'serial' in document;
+  return isNumbered && Number.isSafeInteger(document.serial) ? Number(document.serial) : -1;
 }
 
 /** @returns a document as the bytes of its file. */
@@ -117,8 +152,23 @@ function isManifest(document: object): document is IPublishManifest {
     Number.isSafeInteger(document.serial) &&
     'changedAtMs' in document &&
     Number.isSafeInteger(document.changedAtMs) &&
-    'files' in document &&
-    typeof document.files === 'object' &&
-    document.files !== null
+    hasFileLists(document)
   );
+}
+
+/** Tells whether an object says which files are published, and which not any more. */
+function hasFileLists(document: object): boolean {
+  return (
+    'files' in document &&
+    isObject(document.files) &&
+    'dropped' in document &&
+    isObject(document.dropped) &&
+    'images' in document &&
+    Array.isArray(document.images)
+  );
+}
+
+/** Tells whether a value is an object. */
+function isObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
 }

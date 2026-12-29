@@ -6,7 +6,7 @@ import {
   createStatusId,
 } from '@stainlex/status';
 
-import { alreadySetUpWords, notSetUpWords } from '../constants/refusal-words.constant.js';
+import { alreadySetUpWords } from '../constants/refusal-words.constant.js';
 import { setUpWords as words } from '../constants/set-up-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -44,18 +44,13 @@ export class SetUpScreenService {
 
   /** @returns the lines for the route table. */
   buildRoutes(): readonly Route[] {
-    const read = { method: 'GET', limit: RouteLimit.read, scope: RouteScope.session } as const;
     return [
       {
-        ...read,
-        path: '/',
-        role: MemberRole.reader,
-        handle: (_request, { member }) => this.leadOn(member),
-      },
-      {
-        ...read,
+        method: 'GET',
         path,
         role: MemberRole.owner,
+        limit: RouteLimit.read,
+        scope: RouteScope.session,
         handle: (request, context) => this.show(request, context),
       },
       {
@@ -69,24 +64,6 @@ export class SetUpScreenService {
         handle: (request, context) => this.publish(request, context),
       },
     ];
-  }
-
-  /**
-   * Answers at Home, where every sign-in ends, while there is no page: an owner goes on to the set-up, and anybody else
-   * reads who does it.
-   *
-   * @remarks
-   * Home itself is task 1768, which takes this route over and keeps this for a page that is not there.
-   */
-  private async leadOn({ role }: ISignedInMember): Promise<Response> {
-    if ((await readPage(this.parts.reader)) !== null) {
-      throw new RequestRefusedException(404);
-    }
-    if (role !== MemberRole.owner) {
-      const { title, text } = notSetUpWords;
-      throw new RequestRefusedException(404, new Map(), { title, text });
-    }
-    return new Response(null, { status: 303, headers: { Location: path } });
   }
 
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {

@@ -9,11 +9,12 @@ import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js'
 import { renderMessage } from './admin-message.function.js';
 import { renderFact } from './component-facts.function.js';
 import {
+  findDueAct,
   isEnded,
-  toUpdateDraftName,
   isRunning,
   listComponentNames,
   toDowntimePath,
+  toUpdateDraftName,
 } from './downtime-facts.function.js';
 import { renderSteps } from './downtime-steps.function.js';
 import type { DowntimeTapService } from './downtime-tap.service.js';
@@ -25,7 +26,7 @@ import { emptyValues } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { renderUpdateText } from './update-text.function.js';
 
-const { facts: words, update: updateWords, due: dueWords } = downtimeWords;
+const { facts: words, update: updateWords } = downtimeWords;
 
 /** Puts the panels of the screen of one downtime together (F50, design appendix §D, screen 5). */
 export class DowntimeContentService {
@@ -168,16 +169,6 @@ export function startUpdate(view: IDowntimeScreenView, downtime: IDowntime): IIn
 
 /** @returns what somebody has to do because a planned time has passed; nothing while it has not. */
 function renderDue({ nowMs }: IDowntimeScreenView, downtime: IDowntime): SafeHtml | string {
-  const isOver = downtime.scheduledUntil <= nowMs;
-  if (isRunning(downtime)) {
-    return isOver
-      ? renderMessage({ tone: 'ask', title: dueWords.endTitle, text: dueWords.endText })
-      : '';
-  }
-  if (isOver) {
-    return renderMessage({ tone: 'ask', title: dueWords.overTitle, text: dueWords.overText });
-  }
-  return downtime.scheduledFor <= nowMs
-    ? renderMessage({ tone: 'ask', title: dueWords.startTitle, text: dueWords.startText })
-    : '';
+  const due = findDueAct(downtime, nowMs);
+  return due === null ? '' : renderMessage({ tone: 'ask', ...due });
 }

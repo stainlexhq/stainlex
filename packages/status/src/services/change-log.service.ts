@@ -1,9 +1,11 @@
 import { ChangeIdReusedException } from '../exceptions/change-id-reused.exception.js';
 import type { IChange } from '../interfaces/i-change.js';
 import type { IChangeDetail } from '../interfaces/i-change-detail.js';
+import type { IChangeListQuery } from '../interfaces/i-change-list-query.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IChangeRow } from '../interfaces/i-change-row.js';
 import type { IContentWriteCondition } from '../interfaces/i-content-write-condition.js';
+import type { IListedChange } from '../interfaces/i-listed-change.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
@@ -61,6 +63,33 @@ export class ChangeLogService {
       values: [change.pageId, change.target.kind, change.target.id, revision],
     });
     return rows.map((row) => this.readRecord(row));
+  }
+
+  /**
+   * Lists the log of a page, the newest first. What was done before the page was set up belongs to no page yet, and is in
+   * the list too.
+   *
+   * @remarks
+   * Each half reads its own stretch of `changeByTime` and stops at the limit, so a long log costs no more than a short one.
+   *
+   * @param pageId - the page.
+   * @param query - which changes.
+   * @returns the changes.
+   */
+  async list(
+    pageId: string,
+    { targetKinds, limit, after }: IChangeListQuery,
+  ): Promise<IListedChange[]> {
+    const toHalf = (page: string): string => `SELECT * FROM (
+    SELECT rowid AS place, ${rowColumns} FROM change
+    WHERE pageId = ${page} AND targetKind IN (SELECT value FROM json_each(?2)) AND (at, rowid) < (?3, ?4)
+    ORDER BY at DESC, rowid DESC LIMIT ?5)`;
+    const { atMs, place } = after ?? { atMs: Number.MAX_SAFE_INTEGER, place: 0 };
+    const rows = await this.reader.readAll<IChangeRow & Pick<IListedChange, 'place'>>({
+      sql: `${toHalf('?1')} UNION ALL ${toHalf("''")} ORDER BY at DESC, place DESC LIMIT ?5`,
+      values: [pageId, JSON.stringify(targetKinds), atMs, place, limit],
+    });
+    return rows.map((row) => ({ ...this.readRecord(row), place: row.place }));
   }
 
   /**

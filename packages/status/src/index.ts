@@ -32,7 +32,9 @@ export type { IContentWriteCondition } from './interfaces/i-content-write-condit
 export type { IContentWritePlan } from './interfaces/i-content-write-plan.js';
 export type { IChange } from './interfaces/i-change.js';
 export type { IChangeActor } from './interfaces/i-change-actor.js';
+export type { IChangeListQuery } from './interfaces/i-change-list-query.js';
 export type { IChangeRecord } from './interfaces/i-change-record.js';
+export type { IListedChange } from './interfaces/i-listed-change.js';
 export type { IChangeTarget } from './interfaces/i-change-target.js';
 export type { IChangeText } from './interfaces/i-change-text.js';
 export { ChangeActorKind } from './enums/change-actor-kind.enum.js';

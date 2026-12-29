@@ -16,10 +16,8 @@
  * A tab that has seen a higher number then keeps its old content, without a notice, until the numbers pass it. A page
  * opened anew is right all the same.
  *
- * **Within one second** a single writer still gives different numbers, because it knows its last. Two writers that began
- * from the same `publish.json` may give the same one. The entity tag lets one commit through, and the other's next pass
- * takes a higher number and writes every file, which puts right what readers saw. The tag does not cover the time until
- * then: files of both may be mixed in the store under one number, and stay so if the refused writer dies first.
+ * **Within one second** two writers that began from the same `publish.json` get the same answer here. `PublishNumberService`
+ * lets one of them have it, and gives the other the next one.
  *
  * @param lastSerial - the highest serial number this writer knows of; 0 before the first.
  * @param nowMs - the present moment, in milliseconds since 1970.

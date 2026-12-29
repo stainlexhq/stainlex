@@ -6,6 +6,7 @@ import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
+import { createHomeRoutes } from './home-screens.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
@@ -88,10 +89,10 @@ function createComponentTools(
   };
 }
 
-/** @returns the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
   { statusModule, random, secretSource }: IStatusServerModuleParts,
-  { store, publicUrl, publishTarget, reportFailure }: IAdminHandlerOptions,
+  { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
   tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
 ): readonly Route[] {
   const { pageSettings } = tools.content;
@@ -99,7 +100,9 @@ function createContentRoutes(
     ...tools,
     ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
   });
+  const { offParts = [], hasTeamAlerts = false } = host;
   return [
+    ...createHomeRoutes({ ...tools, reader: store.reader, offParts, hasTeamAlerts }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
