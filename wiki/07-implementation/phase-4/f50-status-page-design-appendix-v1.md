@@ -66,6 +66,13 @@ CREATE TABLE componentStatusSpan (
 );
 CREATE UNIQUE INDEX openSpan ON componentStatusSpan (componentId) WHERE endedAt IS NULL;
 CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
+CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
+  componentId TEXT NOT NULL REFERENCES component(id),
+  claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+);
+CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL;
+CREATE INDEX claimByTime ON componentClaim (componentId, startedAt);
 CREATE TABLE componentDay (              -- an imported whole day; it wins over the spans of that day
   componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
   partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (componentId, day)
@@ -80,8 +87,7 @@ CREATE TABLE incident (                  -- incidents and planned downtime, as i
   monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
   stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
   postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT,
-  teamRemindersJson TEXT,                -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
-  revision INTEGER NOT NULL DEFAULT 1
+  teamRemindersJson TEXT                 -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
 );
 CREATE INDEX incidentByState ON incident (pageId, kind, state);
 CREATE INDEX incidentByStart ON incident (pageId, startedAt);
@@ -92,7 +98,7 @@ CREATE TABLE incidentComponent (         -- the status an open incident claims f
 CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
-  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus }]
+  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 );
 CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
 CREATE TABLE template (
@@ -182,6 +188,9 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 `change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
+`componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
+component would have shown without that incident, and the spans hold only the worst status of each moment.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.

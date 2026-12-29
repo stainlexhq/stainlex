@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 
 import { describeStatusComponentsContract } from '@stainlex/status/test-support/status-components-contract';
+import { describeStatusIncidentsContract } from '@stainlex/status/test-support/status-incidents-contract';
 import { describeStatusStoreContract } from '@stainlex/status/test-support/status-store-contract';
 import type { IStatusStoreDatabases } from '@stainlex/status/test-support/status-store-fixture';
 
@@ -43,3 +44,4 @@ const databases: IStatusStoreDatabases = {
 
 describeStatusStoreContract('NodeSqliteStatusDatabase', databases);
 describeStatusComponentsContract('NodeSqliteStatusDatabase', databases);
+describeStatusIncidentsContract('NodeSqliteStatusDatabase', databases);

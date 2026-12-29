@@ -1,0 +1,24 @@
+import { describe } from 'vitest';
+
+import { defineIncidentMoveTests } from './status-incidents-moves.spec-support.js';
+import { defineIncidentPastTests } from './status-incidents-past.spec-support.js';
+import { defineIncidentRecordTests } from './status-incidents-records.spec-support.js';
+import type { IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
+
+/**
+ * What the incidents must do on every database (F50, design part 2 §7): what follows from their past is worked out by SQL,
+ * so the same tests run on `node:sqlite` and on D1.
+ *
+ * @param adapterName - the adapter under test, for the suite's title.
+ * @param databases - opens the adapter's databases.
+ */
+export function describeStatusIncidentsContract(
+  adapterName: string,
+  databases: IStatusStoreDatabases,
+): void {
+  describe(`incidents move by the table and count from their start on ${adapterName} (F50, task 1725)`, () => {
+    defineIncidentMoveTests(databases);
+    defineIncidentRecordTests(databases);
+    defineIncidentPastTests(databases);
+  });
+}

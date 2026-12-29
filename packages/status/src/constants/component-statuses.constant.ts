@@ -20,3 +20,11 @@ export const downtimeStatuses: readonly ComponentStatus[] = [
   ComponentStatus.majorOutage,
   ComponentStatus.partialOutage,
 ];
+
+/** SQL that turns the column `status` into a number, 0 for the worst. */
+export const statusBadnessSql = `CASE status ${componentStatusesFromWorst
+  .map((status, place) => `WHEN '${status}' THEN ${String(place)}`)
+  .join(' ')} END`;
+
+/** What `componentClaim.claimedBy` holds for a status set by hand; else it holds an incident's id, which is longer. */
+export const claimedByHand = 'hand';

@@ -8,4 +8,26 @@ export enum ChangeRefusal {
   startDateAfterDowntime = 'startDateAfterDowntime',
   /** The new order names something that is not in the list any more. */
   orderOutdated = 'orderOutdated',
+  /** The name is longer than Statuspage's limit. */
+  nameTooLong = 'nameTooLong',
+  /** An update readers will see has no text. */
+  messageMissing = 'messageMissing',
+  /** An update is longer than Statuspage's limit. */
+  messageTooLong = 'messageTooLong',
+  /** The id a new incident or update brings is not 12 lower-case letters and digits. */
+  idUnreadable = 'idUnreadable',
+  /** The id a new incident or update brings belongs to another one. */
+  idTaken = 'idTaken',
+  /** The move is not in the table of appendix 2 §I. */
+  moveNotAllowed = 'moveNotAllowed',
+  /** An update that resolves an incident says that a component is still not well. */
+  claimAfterResolving = 'claimAfterResolving',
+  /** A past incident does not say when it started and when it ended. */
+  pastTimesMissing = 'pastTimesMissing',
+  /** The time is still to come. */
+  timeInFuture = 'timeInFuture',
+  /** The time is before the incident started, or another update would change its place. */
+  timeOutOfOrder = 'timeOutOfOrder',
+  /** The incident has no such update. */
+  updateMissing = 'updateMissing',
 }
