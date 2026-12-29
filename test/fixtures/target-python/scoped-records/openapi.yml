@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Scoped records
+  version: 1.0.0
+paths:
+  /v1/pages/{page_id}/components:
+    parameters:
+      - { name: page_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listComponents
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: The components.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Component' } }
+    post:
+      operationId: createComponent
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A word of your own for this one change.
+          schema: { type: string, maxLength: 255 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [component]
+              properties:
+                component:
+                  type: object
+                  required: [name]
+                  properties:
+                    name: { type: string }
+                    start_date: { type: [string, 'null'], format: date }
+      responses:
+        '201':
+          description: The component.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Component' }
+  /v1/pages/{page_id}/components/{component_id}:
+    parameters:
+      - { name: page_id, in: path, required: true, schema: { type: string } }
+      - { name: component_id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteComponent
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      responses:
+        '204':
+          description: Deleted.
+components:
+  schemas:
+    Component:
+      type: object
+      required: [id, created_at, start_date]
+      properties:
+        id: { type: string }
+        created_at: { type: string, format: date-time }
+        start_date: { type: [string, 'null'], format: date }
+        holiday:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+            date: { type: string, format: date }
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+security:
+  - BearerAuth: []

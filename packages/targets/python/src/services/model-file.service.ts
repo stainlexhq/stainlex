@@ -11,6 +11,7 @@ import {
 } from '@stainlex/sdk-model';
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
+import { holdsDate } from '../constants/date-types.constant.js';
 import { toNamingOverrideRefusals } from '../constants/naming-override-refusals.constant.js';
 import {
   findPageItemClassName,
@@ -62,7 +63,8 @@ import type { IRefusalCheck } from '../interfaces/i-refusal-check.js';
  * object, which no pinned response alias shows, a recursive model, an alias model, a model composing others
  * through `allOf`, a model with a map of additional properties, a model whose `python`
  * `x-stainless-naming` override is not a writable `type_name` (`toNamingOverrideRefusals`, task 479),
- * and a model holding a `date` string, on both its sides (task 477). A `type_name` is applied before
+ * and a model that is itself a type holding a `date` string (task 477; a date among its properties is
+ * written since `PythonAnnotationService` types one). A `type_name` is applied before
  * this service sees the model (`PythonNamingOverrideService`).
  */
 export class ModelFileService {
@@ -326,6 +328,7 @@ export class ModelFileService {
     const scope = this.parts.pythonClassService.toModuleScope(
       fields.map(({ type }) => type),
       ownerScope,
+      fields.map(({ name }) => name),
     );
     const nested = this.parts.pythonClassService.renderNestedClasses(fields, scope);
     const root = this.parts.pythonClassService.renderClass(header, fields, scope);
@@ -418,9 +421,7 @@ export class ModelFileService {
       { isRefused: definition.additionalProperties !== null, row: typeRows.additionalProperties },
       ...toNamingOverrideRefusals(definition),
       {
-        isRefused: this.listOwnTypes(definition).some((type) =>
-          this.parts.pythonAnnotationService.holdsDate(type),
-        ),
+        isRefused: definition.nonObjectType !== null && holdsDate(definition.nonObjectType),
         row: typeRows.dateFormat,
       },
     ];

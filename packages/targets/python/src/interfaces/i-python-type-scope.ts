@@ -29,6 +29,12 @@ export interface IPythonTypeScope {
    */
   nestedClassNames?: readonly string[];
   /**
+   * Whether the model module being written holds a date and a field named `date`, whose value would hide
+   * the type of that name, so its dates and date-times are `datetime.date` and `datetime.datetime`, the
+   * module imported whole (`isDatetimeModuleUsed`). Absent where no module is written.
+   */
+  isDatetimeModuleUsed?: boolean;
+  /**
    * Whether a params class and a method's keyword arguments sort each group of their fields by name
    * (`orderRequestFields`): `false` under `settings.sort_schema_properties: false`, which keeps spec
    * order (`I resources/rerankings.py:50-56@12b6674`). Read on the params and argument sides only;

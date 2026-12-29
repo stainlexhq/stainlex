@@ -309,7 +309,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | `type.boundName` | its name is taken by a name the SDK already uses | No Stainless SDK shows this shape |
 | `type.composition` | models composed with allOf are not supported | No Stainless SDK checked yet |
 | `type.constValue` | x-stainless-const values are not supported here | No Stainless SDK checked yet |
-| `type.dateFormat` | strings of the date format are not supported here | No Stainless SDK shows this shape |
+| `type.dateFormat` | strings of the date format inside a map or a union are not supported | No Stainless SDK shows this shape |
 | `type.emptyObject` | an object with no properties is not supported | No Stainless SDK checked yet |
 | `type.excludedModel` | it uses a model that is excluded from this SDK | A mistake in the spec or settings, not an SDK shape |
 | `type.fieldName` | a field name that does not become a Python identifier is not supported | No Stainless SDK checked yet |
