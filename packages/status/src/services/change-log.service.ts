@@ -46,6 +46,24 @@ export class ChangeLogService {
   }
 
   /**
+   * Tells whether a change was made to a thing.
+   *
+   * @param change - the change's id, the page and the thing.
+   * @returns whether the log has it. It reads one row, however long the thing's history is.
+   */
+  async hasChange({
+    id,
+    pageId,
+    target,
+  }: Pick<IChange, 'id' | 'pageId' | 'target'>): Promise<boolean> {
+    const rows = await this.reader.readAll<Pick<IChangeRow, 'id'>>({
+      sql: 'SELECT id FROM change WHERE id = ?1 AND pageId = ?2 AND targetKind = ?3 AND targetId = ?4',
+      values: [id, pageId, target.kind, target.id],
+    });
+    return rows.length > 0;
+  }
+
+  /**
    * Lists what was done to one thing after a revision of its page.
    *
    * @param change - a change to the same thing, which names the page and the target.

@@ -183,6 +183,14 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     expect(component?.shownStatus).toBe('operational');
   });
 
+  it('says beside the start that its year cannot be', async () => {
+    const asked = await send({ startDate: '27 Dec 0999', startTime: '22:00' });
+    const answer = await screens.submit(await asked.text(), marker, {});
+
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('Write a year from 2000 to 2100.');
+  });
+
   it('asks for the end of an incident that is over', async () => {
     const answer = await send({ startDate: '27 Dec', startTime: '22:00', isOver: 'yes' });
 

@@ -83,6 +83,16 @@ export function assertDowntimeFields({
   }
 }
 
+/** Refuses to speak of a component that the downtime is not about (F50, SP-53). */
+export function assertComponentsPlanned(
+  { componentIds }: IDowntimeFields,
+  spokenOfIds: readonly string[],
+): void {
+  if (spokenOfIds.some((id) => !componentIds.includes(id))) {
+    throw new ChangeRefusedException(ChangeRefusal.componentNotInDowntime);
+  }
+}
+
 /** Refuses to change, once a downtime has begun, what was settled then (F50, SP-53). */
 export function assertSettledFieldsKept(
   { state }: IDowntime,

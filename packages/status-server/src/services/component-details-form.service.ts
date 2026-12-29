@@ -20,6 +20,12 @@ import { formatTypedDay, readPastDay } from './typed-day.function.js';
 
 const { errors: errorWords, fields: labels } = componentWords;
 
+/** The words for each refusal of the first day. */
+const dayErrors: ReadonlyMap<ChangeRefusal, string> = new Map([
+  [ChangeRefusal.startDateAfterDowntime, errorWords.dayAfterDowntime],
+  [ChangeRefusal.momentOutOfRange, errorWords.yearOutOfRange],
+]);
+
 /** Draws and reads the fields of a component and of a group (F50, SP-9, SP-11, SP-12, SP-24). */
 export class ComponentDetailsFormService {
   /** @param tools - what the screens of the components work with. */
@@ -180,10 +186,9 @@ export class ComponentDetailsFormService {
     ) {
       return new Map([['groupId', errorWords.groupGone]]);
     }
-    const isAfterDowntime =
-      error instanceof ChangeRefusedException &&
-      error.refusal === ChangeRefusal.startDateAfterDowntime;
-    return new Map(isAfterDowntime ? [['startDate', errorWords.dayAfterDowntime]] : []);
+    const dayError =
+      error instanceof ChangeRefusedException ? dayErrors.get(error.refusal) : undefined;
+    return new Map(dayError === undefined ? [] : [['startDate', dayError]]);
   }
 
   private renderText(field: ITextField, error: string | undefined): SafeHtml {
