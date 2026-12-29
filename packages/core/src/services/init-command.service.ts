@@ -232,12 +232,17 @@ export class InitCommandService {
       request.org ?? document.info.title,
       collector,
     );
+    const sdkWriters = writers.filter(isSdkTargetWriter);
     const resourceGuess = bootstrap.resourceGuessService.guess(document, positions);
     const methods = bootstrap.methodGuessService.nameMethods(resourceGuess, collector);
     const text = bootstrap.initYamlEmitterService.emit({
       organizationName,
       methods,
-      models: bootstrap.modelGuessService.guessModels(document, methods),
+      models: bootstrap.modelGuessService.guessModels(document, methods, (className) =>
+        sdkWriters.every(
+          ({ languageProfile }) => languageProfile.isModelNameFree?.(className) ?? true,
+        ),
+      ),
       pagination: bootstrap.paginationGuessService.guessPagination(document, methods),
       auth: bootstrap.authGuessService.guess(document, {
         org: organizationName,
@@ -245,11 +250,9 @@ export class InitCommandService {
         positions,
         targets: writers.map(({ target }) => target),
         isClientOptionNameFree: (optionName, schemeNames) =>
-          writers
-            .filter(isSdkTargetWriter)
-            .every(({ languageProfile }) =>
-              languageProfile.isClientOptionNameFree(optionName, schemeNames),
-            ),
+          sdkWriters.every(({ languageProfile }) =>
+            languageProfile.isClientOptionNameFree(optionName, schemeNames),
+          ),
       }),
       unspecifiedOperations: resourceGuess.unspecifiedOperations,
       assistProviders: this.parts.assistProviders,

@@ -171,3 +171,13 @@ but it was so on the Petstore only: a model that one resource uses stayed there 
 next `build` refused the config with `Model/SharedUsesUnshared`. Now every declared model that a `$shared` model uses,
 directly or through other components, goes to `$shared` as well. `init` still declares no further models, and one whose
 name clashes with a top-level resource class is still left undeclared.
+
+**Note (2026-12-30): a new Go SDK starts on V2, and no guessed model takes a name of the SDK itself.** Two details, both
+stainlex's own choices.
+- `init` writes `targets.go.options.enable_v2: true`, with an `Import/Guessed` Note, when `--target go` starts a new
+  project. The key's default is `false` and stays so: a config without it still gets V1 (P9). V2 is the current
+  generator, and it is not backward compatible ([Go](../03-stainless-reference/targets/go.md)), so an SDK that began on V1 could leave it only by breaking its users.
+  An import adds no such key.
+- A model whose name an enabled target's SDK declares itself (`ILanguageProfile.isModelNameFree`) gets `_model` added. In Go
+  that is a schema named `Error`, `File`, `Client` or another name of the root package: `error` becomes `error_model`, class
+  `ErrorModel`. With no Go target the name is as before.

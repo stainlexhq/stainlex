@@ -10,4 +10,11 @@ export interface IModelContext {
   componentResponses: Record<string, IOpenApiResponse>;
   /** Each resource's class name, by family: the dotted path of its parent resource, `''` at the top. */
   classNamesByFamily: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
+   * Whether every enabled target can declare a model of this class name.
+   *
+   * @param className - the model's PascalCase name.
+   * @returns `true` when each can.
+   */
+  isModelNameFree(className: string): boolean;
 }
