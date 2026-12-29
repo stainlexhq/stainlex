@@ -51,6 +51,7 @@ import { assertIdsFree, createStatusId } from './status-id.function.js';
  */
 const usualTexts: ReadonlyMap<IncidentState, string> = new Map([
   [IncidentState.inProgress, pageWords.events.maintenanceBegun],
+  [IncidentState.verifying, pageWords.events.maintenanceChecked],
   [IncidentState.completed, pageWords.events.maintenanceFinished],
   [IncidentState.cancelled, pageWords.events.maintenanceCancelled],
 ]);
@@ -145,7 +146,7 @@ export class DowntimeService {
    *
    * @remarks
    * An update with an earlier time is put in its place, such as a start that was written without the admin; a step of the
-   * clock never comes before the last update. A start, an end and a cancellation need no text: without one, a usual sentence
+   * clock never comes before the last update. A start, a check, an end and a cancellation need no text: without one, a usual sentence
    * says it.
    *
    * @param request - who asks.
