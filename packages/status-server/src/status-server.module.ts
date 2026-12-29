@@ -91,9 +91,11 @@ function createComponentTools(
 /** @returns the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
   { statusModule, random, secretSource }: IStatusServerModuleParts,
-  { store, publicUrl, publishTarget, reportFailure }: IAdminHandlerOptions,
+  options: IAdminHandlerOptions,
   tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
 ): readonly Route[] {
+  const { store, publicUrl, publishTarget, reportFailure, isTeamTold, catchUpGate } = options;
+  const { waitingSteps } = statusModule.createClockServices(store, catchUpGate);
   const { pageSettings } = tools.content;
   const setUpScreen = new SetUpScreenService({
     ...tools,
@@ -103,7 +105,7 @@ function createContentRoutes(
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
-    ...createDowntimeRoutes(tools),
+    ...createDowntimeRoutes(tools, { waitingSteps, isTeamTold }),
     ...createSettingsRoutes({
       ...tools,
       settings: pageSettings,

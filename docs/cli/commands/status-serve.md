@@ -40,6 +40,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It makes the database when there is none, in a folder that must exist, on a local disk. It needs Node.js 24.15 or newer.
 - Until something was published, it tests at every start that the store keeps the conditions of a write, and refuses a store that does not.
 - It publishes when it starts, within a second of a change in the database, and once a minute. When publishing fails, readers keep the last page, and the next minute tries again. The log says why, and so do your `teamAlerts`: once when it stops, and once when it is back.
+- Once a minute it starts and ends planned downtime whose time has come, unless you switched that off for it. After a stop, it records the steps it missed with their planned times, and tells your `teamAlerts`. Downtime whose checks still fail at its planned end stays in progress, and your team is asked.
+- It reminds your `teamAlerts` three hours before downtime starts, and of an incident that is still open after 3, 6, 12 and 24 hours, then daily.
 - `GET /healthz` answers 200 when the work of a minute was finished in the last three minutes, and 503 otherwise. A store that is down does not make it unhealthy.
 - With `heartbeatUrl`, it calls that address after each minute in which nothing failed. Use a service that tells you when the calls stop.
 - It listens on every address of the machine with plain HTTP. Put a proxy with HTTPS in front, as `compose.yml` does, because browsers keep a session only over HTTPS, or on `localhost`. Set `trustedProxies` to the number of your proxies.

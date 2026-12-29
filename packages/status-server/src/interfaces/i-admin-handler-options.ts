@@ -1,4 +1,9 @@
-import type { IPublishTarget, IStatusSignInConfig, IStatusStore } from '@stainlex/status';
+import type {
+  ICatchUpGate,
+  IPublishTarget,
+  IStatusSignInConfig,
+  IStatusStore,
+} from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
@@ -18,6 +23,10 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   signIn?: IStatusSignInConfig | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
+  /** Says whether the clock may change the page now, for the screens of the downtime. */
+  catchUpGate: ICatchUpGate;
+  /** Whether the team is told on any channel, so that a screen may say so. */
+  isTeamTold: boolean;
   /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
   fetchFromProvider?: CustomFetch;
 }

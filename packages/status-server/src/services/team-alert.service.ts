@@ -1,16 +1,13 @@
-import {
-  logLine,
-  type StatusConfigPart,
-  statusConfigPartRules,
-  toSafeText,
-} from '@stainlex/status';
+import { logLine, statusConfigPartRules, toSafeText } from '@stainlex/status';
 
-import { teamAlertWords } from '../constants/team-alert-words.constant.js';
+import { serverJobLabels, teamAlertWords } from '../constants/team-alert-words.constant.js';
+import type { ServerPart } from '../interfaces/i-server-part.js';
 import type { IStoppedPartClaim } from '../interfaces/i-stopped-part-claim.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertDelivery } from '../interfaces/i-team-alert-delivery.js';
 import type { ITeamAlertOptions } from '../interfaces/i-team-alert-options.js';
 import type { ITeamAlerter } from '../ports/team-alerter.port.js';
+import { formatMoment } from './format-moment.function.js';
 import type { StoppedPartService } from './stopped-part.service.js';
 
 /**
@@ -35,6 +32,11 @@ export class TeamAlertService {
     private readonly reportFailure: ITeamAlertOptions['reportFailure'],
   ) {}
 
+  /** Whether there is any channel to tell the team by. */
+  get hasChannels(): boolean {
+    return this.alerters.length > 0;
+  }
+
   /**
    * Sends one message on every channel, one attempt each.
    *
@@ -55,7 +57,7 @@ export class TeamAlertService {
    * @remarks
    * Call it each time the part is found not working. That repeats a message that no channel took.
    */
-  async tellStopped(part: StatusConfigPart, reason: string): Promise<void> {
+  async tellStopped(part: ServerPart, reason: string): Promise<void> {
     await this.noteChannels(await this.announceStop(part, reason, this.alerters));
   }
 
@@ -66,13 +68,13 @@ export class TeamAlertService {
    * @remarks
    * Call it each time the part is found working; without a stop it costs one read.
    */
-  async tellBack(part: StatusConfigPart): Promise<void> {
+  async tellBack(part: ServerPart): Promise<void> {
     await this.noteChannels(await this.announceBack(part));
   }
 
   /** Tells some channels of a stop, and gives their answers; none when there was nothing to tell. */
   private announceStop(
-    part: StatusConfigPart,
+    part: ServerPart,
     reason: string,
     alerters: readonly ITeamAlerter[],
   ): Promise<ITeamAlertDelivery[]> {
@@ -81,7 +83,7 @@ export class TeamAlertService {
       if (claim === null) {
         return [];
       }
-      const text = `Since ${this.formatTime(claim.stoppedAtMs)}.\n${toSafeText(reason)}`;
+      const text = `Since ${formatMoment(claim.stoppedAtMs)}.\n${toSafeText(reason)}`;
       const alert = this.buildPartAlert(teamAlertWords.stopped, part, text);
       const deliveries = await this.deliver(alert, alerters);
       if (this.isHeard(deliveries)) {
@@ -92,7 +94,7 @@ export class TeamAlertService {
   }
 
   /** Tells every channel that a part is back, and gives their answers; none when there was nothing to tell. */
-  private announceBack(part: StatusConfigPart): Promise<ITeamAlertDelivery[]> {
+  private announceBack(part: ServerPart): Promise<ITeamAlertDelivery[]> {
     return this.guard(part, async () => {
       const claim = await this.stoppedParts.claimBack(part);
       if (claim === null) {
@@ -147,7 +149,7 @@ export class TeamAlertService {
 
   /** Runs what needs the database. When it fails, that is logged, and there is nothing more to follow. */
   private async guard(
-    part: StatusConfigPart,
+    part: ServerPart,
     announce: () => Promise<ITeamAlertDelivery[]>,
   ): Promise<ITeamAlertDelivery[]> {
     try {
@@ -166,19 +168,14 @@ export class TeamAlertService {
   }
 
   /** @returns the message about a part, with the way to the admin. */
-  private buildPartAlert(state: string, part: StatusConfigPart, text: string): ITeamAlert {
-    const label = statusConfigPartRules.find((rule) => rule.part === part)?.label ?? part;
-    return { title: `${state}: ${label}`, text, link: this.adminUrl };
+  private buildPartAlert(state: string, part: ServerPart, text: string): ITeamAlert {
+    const label = [...statusConfigPartRules, ...serverJobLabels].find((rule) => rule.part === part);
+    return { title: `${state}: ${label?.label ?? part}`, text, link: this.adminUrl };
   }
 
   /** @returns from when to when a part did not work. */
   private describeOutage({ stoppedAtMs, claimedAtMs }: IStoppedPartClaim): string {
-    return `It did not work from ${this.formatTime(stoppedAtMs)} to ${this.formatTime(claimedAtMs)}.`;
-  }
-
-  /** @returns an instant as `2026-12-29 03:12 UTC`: the team may sit in several time zones. */
-  private formatTime(atMs: number): string {
-    return `${new Date(atMs).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    return `It did not work from ${formatMoment(stoppedAtMs)} to ${formatMoment(claimedAtMs)}.`;
   }
 
   /** @returns the name of an error, and never its text, which can hold a secret. */

@@ -6,6 +6,7 @@ import {
   createStatusModule,
   type IStatusModuleParts,
   type IStatusStore,
+  NothingToTakeInService,
   SchemaStepService,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
@@ -330,6 +331,7 @@ export class AdminAccess {
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       trustedProxies: 0,
+      ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
       reportFailure: () => undefined,
       ...options,
     });

@@ -1,6 +1,7 @@
-import type { IStatusStatement, IStatusStore, StatusConfigPart } from '@stainlex/status';
+import type { IStatusStatement, IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import type { ServerPart } from '../interfaces/i-server-part.js';
 import type { IStoppedPartClaim } from '../interfaces/i-stopped-part-claim.js';
 import type { IStoppedPartRow } from '../interfaces/i-stopped-part-row.js';
 
@@ -34,7 +35,7 @@ export class StoppedPartService {
    * @param part - the part.
    * @returns the claim; `null` when the team knows already or somebody else is telling it.
    */
-  async claimStop(part: StatusConfigPart): Promise<IStoppedPartClaim | null> {
+  async claimStop(part: ServerPart): Promise<IStoppedPartClaim | null> {
     const row = await this.read(part);
     if (row?.isTold === 1) {
       return null;
@@ -55,7 +56,7 @@ export class StoppedPartService {
    * @param part - the part.
    * @returns the claim; `null` when there is nothing to tell or somebody else is telling it.
    */
-  async claimBack(part: StatusConfigPart): Promise<IStoppedPartClaim | null> {
+  async claimBack(part: ServerPart): Promise<IStoppedPartClaim | null> {
     const row = await this.read(part);
     if (row === null) {
       return null;
@@ -75,7 +76,7 @@ export class StoppedPartService {
    *
    * @param part - the part.
    */
-  async confirmStopTold(part: StatusConfigPart): Promise<void> {
+  async confirmStopTold(part: ServerPart): Promise<void> {
     await this.store.outsideWrites.write([
       {
         sql: 'UPDATE stoppedPart SET isTold = 1, claimedAt = NULL WHERE part = ?1',
@@ -89,14 +90,14 @@ export class StoppedPartService {
    *
    * @param part - the part.
    */
-  async confirmBackTold(part: StatusConfigPart): Promise<void> {
+  async confirmBackTold(part: ServerPart): Promise<void> {
     await this.store.outsideWrites.write([
       { sql: 'DELETE FROM stoppedPart WHERE part = ?1', values: [part] },
     ]);
   }
 
   /** @returns the part's row, or `null` when it works as far as anybody knows. */
-  private async read(part: StatusConfigPart): Promise<IStoppedPartRow | null> {
+  private async read(part: ServerPart): Promise<IStoppedPartRow | null> {
     const [row] = await this.store.reader.readAll<IStoppedPartRow>({
       sql: 'SELECT stoppedAt, isTold FROM stoppedPart WHERE part = ?1',
       values: [part],
@@ -106,7 +107,7 @@ export class StoppedPartService {
 
   /** Claims a row that is still as it was read; of two callers one gets it. */
   private async claim(
-    part: StatusConfigPart,
+    part: ServerPart,
     isTold: 0 | 1,
     stoppedAtMs: number,
   ): Promise<IStoppedPartClaim | null> {
@@ -122,7 +123,7 @@ export class StoppedPartService {
   }
 
   /** Limits a statement to a row that nobody has claimed; it adds the placeholders `?2` and `?3`. */
-  private guardByClaim(sql: string, part: StatusConfigPart): IStatusStatement {
+  private guardByClaim(sql: string, part: ServerPart): IStatusStatement {
     const nowMs = this.clock.now().getTime();
     return {
       sql: `${sql} AND ${isUnclaimed}`,

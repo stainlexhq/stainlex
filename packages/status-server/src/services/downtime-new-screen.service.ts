@@ -149,7 +149,7 @@ function toOpening(
   { values, isRunning }: ISentDowntimeForm,
   { reading: { window } }: IDowntimeCheck,
 ): IDowntimeOpening {
-  const { name, message, parts, isReleasing } = values;
+  const { name, message, parts, isStarting, isEnding, isReleasing } = values;
   const usual = buildUsualMessage(listChosenNames(components, values));
   return {
     name,
@@ -157,6 +157,8 @@ function toOpening(
     componentIds: parts === '' ? [] : parts.split(' '),
     scheduledFor: Date.parse(window?.start.moment ?? ''),
     scheduledUntil: Date.parse(window?.end.moment ?? ''),
+    isStartAutomatic: isStarting !== '',
+    isEndAutomatic: isEnding !== '',
     isReleasingComponents: isReleasing !== '',
     ...(isRunning ? { state: IncidentState.inProgress } : {}),
   };

@@ -9,7 +9,7 @@ import {
   type IStainlexCore,
 } from '@stainlex/core';
 import { FakeClock } from '@stainlex/monitor/test-support';
-import { SchemaStepService } from '@stainlex/status';
+import { SchemaStepService, NothingToTakeInService } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -87,6 +87,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
         adminUrl,
         publicUrl: null,
         trustedProxies: 0,
+        ...{ catchUpGate: new NothingToTakeInService(), isTeamTold: false },
         reportFailure: () => undefined,
       });
       const press = new Request(address, { method: 'POST', headers: { Origin: adminUrl } });

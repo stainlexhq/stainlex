@@ -50,7 +50,7 @@ ${this.renderHidden(view, state)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}
 ${this.parts.whens.renderWhen(view, state, isBegun)}
-${isBegun ? safeHtml`<div class="form-section">${this.renderReleasing(state.values)}</div>` : this.renderMore(view, state)}
+${isBegun ? safeHtml`<div class="form-section">${this.renderSwitches(state.values, isBegun)}</div>` : this.renderMore(view, state)}
 ${renderDowntimeEnd(view, state)}
 </form>
 <div class="stack">${state.aside ?? this.parts.previews.renderBeside(view, state)}</div>
@@ -75,7 +75,12 @@ ${renderDowntimeEnd(view, state)}
         ...(changeId === undefined ? {} : { changeId }),
         // What is settled is sent all the same, so that the window reads as a whole.
         ...(isBegun
-          ? { part: values.parts, startDate: values.startDate, startTime: values.startTime }
+          ? {
+              part: values.parts,
+              startDate: values.startDate,
+              startTime: values.startTime,
+              isStarting: values.isStarting,
+            }
           : {}),
       },
     );
@@ -153,15 +158,20 @@ ${renderDowntimeEnd(view, state)}
     });
     return safeHtml`<details class="form-section form-more"${error === undefined ? '' : ' open'}><summary>${renderIcon('chevron')}${labels.more}</summary>
 <div class="form-more-body">${message}
-${this.renderReleasing(values)}</div></details>`;
+${this.renderSwitches(values, false)}</div></details>`;
   }
 
-  /** @returns the switch for the end. Off, a person sets the components back. */
-  private renderReleasing({ isReleasing }: IDowntimeValues): SafeHtml {
-    const field = {
-      ...{ name: 'isReleasing', label: labels.isReleasing },
-      isOn: isReleasing !== '',
-    };
-    return safeHtml`<div>${this.parts.forms.renderSwitch(field)}<p class="hint">${labels.isReleasingHint}</p></div>`;
+  /** @returns what happens by itself, each with its switch. Once it has begun, only the end is left. */
+  private renderSwitches(values: IDowntimeValues, isBegun: boolean): SafeHtml {
+    const renderSwitch = (name: 'isStarting' | 'isEnding' | 'isReleasing'): SafeHtml =>
+      this.parts.forms.renderSwitch({ name, label: labels[name], isOn: values[name] !== '' });
+    const start = isBegun
+      ? ''
+      : safeHtml`<div><p class="sub-label">${labels.atStart}</p>${renderSwitch('isStarting')}</div>
+`;
+    return safeHtml`<fieldset><legend class="label">${labels.byItself}</legend>
+<div class="switches">
+${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}${renderSwitch('isReleasing')}<p class="hint">${labels.isReleasingHint}</p></div>
+</div></fieldset>`;
   }
 }

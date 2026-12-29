@@ -1,5 +1,10 @@
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
-import { type IPublishTarget, type IStatusStore, SchemaStepService } from '@stainlex/status';
+import {
+  type IPublishTarget,
+  type IStatusStore,
+  NothingToTakeInService,
+  SchemaStepService,
+} from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
 
 import { StatusStoreRefusedException } from '../exceptions/status-store-refused.exception.js';
@@ -89,6 +94,10 @@ export class StatusServeService {
     const { serverModule, runnersModule, httpRequester, generator } = this.parts;
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email } = config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
+    const alerts = serverModule.createTeamAlertService({
+      ...{ store, config, httpRequester, mailer, reportFailure },
+    });
+    const catchUpGate = new NothingToTakeInService();
     const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
@@ -100,6 +109,7 @@ export class StatusServeService {
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       reportFailure,
+      ...{ catchUpGate, isTeamTold: alerts.hasChannels },
     });
     const loop = serverModule.createTickLoop({
       store,
@@ -107,13 +117,7 @@ export class StatusServeService {
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      alerts: serverModule.createTeamAlertService({
-        store,
-        config,
-        httpRequester,
-        mailer,
-        reportFailure,
-      }),
+      ...{ adminUrl, alerts, catchUpGate },
       httpRequester,
       reportFailure,
     });

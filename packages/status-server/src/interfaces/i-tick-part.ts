@@ -1,11 +1,13 @@
-import type { LeaseName, StatusConfigPart } from '@stainlex/status';
+import type { LeaseName } from '@stainlex/status';
+
+import type { ServerPart } from './i-server-part.js';
 
 /** One job of the tick (F50, design part 1 §1): a named part with a lease. */
 export interface ITickPart {
   /** The lease that keeps the job from running twice at once. */
   readonly leaseName: LeaseName;
   /** What the log and the team call it. */
-  readonly configPart: StatusConfigPart;
+  readonly configPart: ServerPart;
   /**
    * Does the job once.
    *

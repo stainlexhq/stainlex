@@ -116,6 +116,11 @@ export class DowntimePageService {
     return this.toResponse(view, screen, status);
   }
 
+  /** @returns the answer to somebody who finished downtime to report a problem instead: the form for that. */
+  toReport(): Response {
+    return new Response(null, { status: 303, headers: { Location: '/incidents/new' } });
+  }
+
   /** @returns the answer to a form that did its work: the browser goes on with a GET. */
   toRedirect(downtime: Pick<IDowntime, 'id'>, done: DowntimeDeed): Response {
     return this.pages.toRedirect(toDowntimePath(downtime), { done });

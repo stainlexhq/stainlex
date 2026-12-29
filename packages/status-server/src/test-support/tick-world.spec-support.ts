@@ -84,6 +84,9 @@ export class TickWorld {
   /** What the servers logged. */
   readonly logLines: string[] = [];
 
+  /** Says whether the clock may change the page; a test may shut it. */
+  isCaughtUp = true;
+
   private readonly target: InMemoryPublishTarget;
 
   private constructor(readonly access: AdminAccess) {
@@ -129,6 +132,7 @@ export class TickWorld {
       publicUrl,
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),
+      catchUpGate: { isCaughtUp: () => Promise.resolve(this.isCaughtUp) },
       alerts: serverModule.createTeamAlertService({ ...shared, config, mailer: null }),
     });
     return { server, target, serverModule, loop };

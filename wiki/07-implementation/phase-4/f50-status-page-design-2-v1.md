@@ -187,6 +187,11 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **The server was down at the start time.** On return the admin first catches up (§5.4). Then each missed step is
   recorded with its planned time. Notices more than 15 minutes late are not sent: "starts in one hour" after the start
   is worse than nothing.
+- **As built (task 1754, 2026-12-29).** Only the state `failing` holds the end back. An end that waited for the checks has the
+  time at which it came, and no other step does. A step more than 15 minutes late, and the end of downtime that nobody
+  started, says on the page only that the planned time has passed. Downtime that somebody starts by hand after its planned
+  end goes on until it is given a new end or finished. The team's reminders are not public, so they do not wait for the
+  catch-up of §5.4.
 - **Meanwhile the page is still right,** because it prints the window, and its script marks a window that has begun as
   "planned window now".
 
