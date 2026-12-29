@@ -117,6 +117,8 @@ export const pageWords = {
     fullHistory: 'Full history',
     nothingElse: 'Nothing else happened in these 14 days.',
     nothingHappened: 'Nothing happened in these 14 days.',
+    /** What `/api/v2` says of a cancelled maintenance, for which Statuspage has no state. */
+    wasCancelled: 'This maintenance was cancelled.',
   },
 
   parts: {
