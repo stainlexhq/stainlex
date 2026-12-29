@@ -20,8 +20,7 @@ import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
-import { mergeFields, toChangeTexts } from './change-texts.function.js';
-import type { ComponentStatusService } from './component-status.service.js';
+import { mergeFields } from './change-texts.function.js';
 import {
   assertDowntimeFields,
   assertSettledFieldsKept,
@@ -68,13 +67,11 @@ export class DowntimeService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns a downtime as it is to be into statements.
-   * @param statuses - keeps the record of what each component shows.
    * @param random - for the ids of downtime and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
-    private readonly statuses: ComponentStatusService,
     private readonly random: IRandom,
   ) {}
 
@@ -252,22 +249,11 @@ export class DowntimeService {
     const { pageId } = request.change;
     const target = { kind: ChangeTargetKind.incident, id: downtimeId };
     const change = { action: 'delete', target, writtenTexts: [] };
-    return this.write(request, change, async ({ reader, atMs }) => {
-      const present = await requireDowntime(reader, pageId, downtimeId);
-      const { name, state, scheduledFor, scheduledUntil, updates } = present;
-      return {
-        statements: [
-          { sql: 'DELETE FROM incident WHERE id = ?1', values: [downtimeId] },
-          ...this.statuses.toSpanStatements(pageId, atMs),
-        ],
-        replacedTexts: [
-          ...toChangeTexts({ name, state }),
-          ...toDowntimeTexts({ scheduledFor, scheduledUntil }),
-          ...updates.flatMap(({ body, displayAt }) =>
-            toIncidentTexts({ displayAt, message: body }),
-          ),
-        ],
-      };
+    return this.write(request, change, async (context) => {
+      const present = await requireDowntime(context.reader, pageId, downtimeId);
+      const { scheduledFor, scheduledUntil } = present;
+      const windowTexts = toDowntimeTexts({ scheduledFor, scheduledUntil });
+      return this.records.planDeletion(context, pageId, present, windowTexts);
     });
   }
 

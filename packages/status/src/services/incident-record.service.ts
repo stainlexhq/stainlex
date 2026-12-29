@@ -1,16 +1,20 @@
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
+import type { IContentWritePlan } from '../interfaces/i-content-write-plan.js';
 import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IIncident } from '../interfaces/i-incident.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import { toChangeTexts } from './change-texts.function.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
 import { toKeptStatements } from './downtime-release.function.js';
 import { resolveDowntimeTimeline } from './downtime-timeline.function.js';
 import type { IncidentImpactService } from './incident-impact.service.js';
+import { toIncidentTexts } from './incident-texts.function.js';
 import { resolveIncidentTimeline } from './incident-timeline.function.js';
 
 /** An incident or a downtime with all that follows from its timeline. */
@@ -61,8 +65,12 @@ export class IncidentRecordService {
     incident: IIncident,
     present: IIncident | null,
   ): Promise<IStatusStatement[]> {
-    const { claims, ...standing } = resolveIncidentTimeline(incident.startedAt, incident.updates);
-    const impact = this.impacts.resolveImpact(standing.components.map(({ status }) => status));
+    const { claims, troubledStatuses, ...standing } = resolveIncidentTimeline(
+      incident.startedAt,
+      incident.updates,
+    );
+    // Not from where its components stand now: once all of them work again, the history would call an outage harmless.
+    const impact = this.impacts.resolveImpact(troubledStatuses);
     const event = { ...incident, ...standing, impact };
     return this.planEvent(context, pageId, { kind: EventKind.incident, event, claims }, present);
   }
@@ -93,6 +101,40 @@ export class IncidentRecordService {
         values: [event.id, event.scheduledFor, event.scheduledUntil, JSON.stringify(event.steps)],
       },
     ];
+  }
+
+  /**
+   * Plans the deletion of an incident or a downtime with its updates and its components.
+   *
+   * @remarks
+   * What the page showed stays in the components' record. A past incident was never shown while it happened: its hours are
+   * there only because somebody wrote them down, so they go with it.
+   *
+   * @param context - the write's reader and time.
+   * @param pageId - the page.
+   * @param event - the incident or the downtime as it is.
+   * @param windowTexts - the window of a downtime, for the change log.
+   * @returns the statements, and its texts for the change log, its oldest update first.
+   */
+  async planDeletion(
+    { reader, atMs }: IContentWriteContext,
+    pageId: string,
+    { id, name, state, isBackfilled, components, updates }: IIncident,
+    windowTexts: readonly IChangeText[] = [],
+  ): Promise<IContentWritePlan> {
+    const componentIds = isBackfilled ? components.map((component) => component.id) : [];
+    return {
+      statements: [
+        { sql: 'DELETE FROM incident WHERE id = ?1', values: [id] },
+        ...(await this.history.planClaims(reader, id, componentIds, [])),
+        ...this.statuses.toSpanStatements(pageId, atMs),
+      ],
+      replacedTexts: [
+        ...toChangeTexts({ name, state }),
+        ...windowTexts,
+        ...updates.flatMap(({ body, displayAt }) => toIncidentTexts({ displayAt, message: body })),
+      ],
+    };
   }
 
   /** Plans what both kinds have in common. */

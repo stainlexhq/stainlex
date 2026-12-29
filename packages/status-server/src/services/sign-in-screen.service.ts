@@ -56,12 +56,14 @@ export class SignInScreenService {
             ? new Response()
             : this.answerSignIn(context, (provider) => this.comeBack(provider, request)),
       },
+      ...(this.parts.emailLink?.buildRoutes() ?? []),
     ];
   }
 
-  /** The buttons of the providers, and the way in without them. */
+  /** The buttons of the providers, the form for a link by email, and the way in without them. */
   private async showProviders(): Promise<Response> {
-    const { providers } = this.parts;
+    const { providers, emailLink } = this.parts;
+    const isHostLinkOnlyWay = providers.length === 0 && emailLink === null;
     const buttons = providers.map(
       (provider) =>
         safeHtml`<button class="button button-secondary" formaction="/sign-in/${provider.method.name}">${this.renderButtonText(provider)}</button>
@@ -73,7 +75,8 @@ export class SignInScreenService {
       'Sign in',
       safeHtml`<p class="lead">For the team that writes the status page.</p>
 ${form}
-<details${providers.length === 0 ? ' open' : ''}><summary>${renderIcon('chevron')}None of these works</summary><p>${noOwnerWords.text}</p><pre tabindex="0">${noOwnerWords.command ?? ''}</pre></details>`,
+${emailLink?.renderForm() ?? ''}
+<details${isHostLinkOnlyWay ? ' open' : ''}><summary>${renderIcon('chevron')}None of these works</summary><p>${noOwnerWords.text}</p><pre tabindex="0">${noOwnerWords.command ?? ''}</pre></details>`,
     );
   }
 

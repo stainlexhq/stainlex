@@ -44,8 +44,8 @@ const previewTables = [
 
 /** The indexes appendix §A names on those tables. */
 const previewIndexes = [
-  ...['changeByTime', 'claimByTime', 'incidentByStart', 'incidentByState', 'memberByEmail'],
-  ...['openClaim', 'openSpan', 'spanByTime', 'updateByIncident'],
+  ...['changeByTime', 'claimByMaker', 'claimByTime', 'incidentByStart', 'incidentByState'],
+  ...['memberByEmail', 'openClaim', 'openSpan', 'spanByTime', 'updateByIncident'],
 ];
 
 /** Pairs written before the copy starts: enough for a copy of several steps. */

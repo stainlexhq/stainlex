@@ -17,7 +17,11 @@ const dayClasses = [
  * Taken over from `status.css` of the approved mockups. What a mockup opens by `:target` follows the script's `hidden` here,
  * and the parts that stand in no group have a list of their own. The sign-up form's style comes with sign-up.
  */
-export const pageStyle = `/* Header */
+export const pageStyle = `/* The footer of a short page stands at the foot of the window */
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.status-footer { margin-top: auto; }
+
+/* Header */
 .status-header { position: relative; z-index: 2; border-bottom: 1px solid var(--status-line); }
 .status-header .container { display: flex; align-items: center; gap: var(--status-space-6); min-height: 3.5rem; }
 .status-nav { display: flex; gap: var(--status-space-1); }
@@ -63,6 +67,10 @@ body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: va
 .event-parts { border-block: 1px solid var(--status-line); }
 .event-parts li { display: flex; align-items: center; justify-content: space-between; gap: var(--status-space-4); padding: 0.625rem var(--status-space-5); font-size: var(--status-size-small); }
 .event-parts li + li { border-top: 1px solid var(--status-line); }
+
+/* An event's own page: its state over its name, and a title over each half of the panel */
+.status-hero .state { margin-bottom: var(--status-space-2); }
+.event-story .panel-header + .event-parts { border-top: 0; }
 
 /* An open incident takes the whole width: what it is on the left, what was said on the right */
 .event-wide > .timeline { border-top: 0; }
@@ -116,6 +124,29 @@ ${dayClasses}
 .past .state { margin-top: var(--status-space-1); }
 .past time { flex: none; color: var(--status-text-muted); }
 
+/* What the team wrote, in Markdown. Its parts look like the rest of the page, whatever is around them. */
+.written { display: grid; gap: var(--status-space-2); min-width: 0; overflow-wrap: anywhere; }
+.written > * { min-width: 0; max-width: 42rem; }
+.written ul, .written ol { display: grid; gap: var(--status-space-1); padding-left: 1.375rem; }
+.written ul { list-style: disc; }
+.written ol { list-style: decimal; }
+.written li::marker { color: var(--status-text-muted); }
+.written :is(h3, h4, h5, h6) { margin-top: var(--status-space-2); color: var(--status-text); font-size: var(--status-size-body); }
+.written > :first-child { margin-top: 0; }
+.written blockquote { padding-left: var(--status-space-4); border-left: 1px solid var(--status-line-strong); color: var(--status-text-muted); }
+.written code { font-family: var(--status-font-mono); font-size: var(--status-size-label); }
+.written pre { padding: var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); white-space: pre-wrap; }
+.written table { justify-self: start; border-collapse: collapse; font-size: var(--status-size-small); }
+.written :is(th, td) { padding: var(--status-space-2) var(--status-space-4) var(--status-space-2) 0; border-bottom: 1px solid var(--status-line); font-weight: 400; text-align: left; vertical-align: top; }
+.written th { font-weight: 500; }
+.written hr { width: 100%; margin: var(--status-space-2) 0; border: 0; border-top: 1px solid var(--status-line); }
+.past .written :is(ul, ol, blockquote, table) { color: var(--status-text-muted); font-size: var(--status-size-small); }
+
+/* Uptime by month: the figures of a month stand under its name */
+.uptime-months { display: grid; grid-auto-columns: 4.5rem; grid-auto-flow: column; text-align: right; }
+.uptime-month { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.uptime-month-names { color: var(--status-text-muted); }
+
 /* Get updates */
 .feeds { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
 .feeds a { display: inline-flex; align-items: center; min-height: var(--status-target); color: var(--status-text); }
@@ -139,6 +170,10 @@ ${dayClasses}
   .event-head, .event-parts li, .part, .part-group > summary, .past { padding-inline: var(--status-space-3); }
   .part-group > summary { padding-block: 0; }
   .part-with-uptime { column-gap: var(--status-space-2); }
+  .part-with-months { grid-template-columns: minmax(0, 1fr); }
+  .part-with-months .uptime-months { grid-auto-columns: 1fr; text-align: left; }
+  .uptime-month { position: static; display: block; width: auto; height: auto; clip-path: none; color: var(--status-text-muted); }
+  .uptime-month-names { display: none; }
 }
 
 /* The line over the parts is the header's own where the dates over the bars are not shown */
@@ -156,9 +191,10 @@ ${dayClasses}
   .event-wide > .event-side { border-right: 1px solid var(--status-line); }
   .event-wide .event-parts { border-bottom: 0; }
   .event-head { padding: var(--status-space-6); }
-  .event-parts li { padding-inline: var(--status-space-6); }
+  .event-parts li, .event-story .panel-header { padding-inline: var(--status-space-6); }
   .uptime-bars { --bar: 3px; --step: 6px; margin-top: -0.375rem; }
   .status-main .columns { align-items: stretch; }
+  .status-links { margin-left: auto; }
   .past-panel { display: flex; flex-direction: column; }
   .past-panel > .panel-footer { margin-top: auto; }
   .updates-panel { align-self: start; }

@@ -1,7 +1,11 @@
 import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
-import { accountSignInRate, requestRates } from '../constants/request-rates.constant.js';
+import {
+  accountSignInRate,
+  requestRates,
+  signInMailRate,
+} from '../constants/request-rates.constant.js';
 import type { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRateWindowRow } from '../interfaces/i-rate-window-row.js';
@@ -79,6 +83,17 @@ export class RateLimitService {
    */
   async countAccountSignIn(account: string, clientAddress: string): Promise<void> {
     await this.count(accountSignInRate, ['account', account, toAddressBlock(clientAddress)]);
+  }
+
+  /**
+   * Counts a mail with a sign-in link, for the mailbox alone, whoever asks for it.
+   *
+   * @param memberId - the person it goes to, `member.id`.
+   * @throws {RequestRefusedException} 429 when the limit is reached. Do not show it to whoever asked: it tells that the
+   *   address is known.
+   */
+  async countSignInMail(memberId: string): Promise<void> {
+    await this.count(signInMailRate, ['signInMail', memberId]);
   }
 
   /** Counts one request, or refuses it. The bucket is a hash, so that no address can be read in the database. */

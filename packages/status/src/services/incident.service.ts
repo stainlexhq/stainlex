@@ -17,8 +17,7 @@ import type { IIncidentUpdateFields } from '../interfaces/i-incident-update-fiel
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
-import { mergeFields, toChangeTexts } from './change-texts.function.js';
-import type { ComponentStatusService } from './component-status.service.js';
+import { mergeFields } from './change-texts.function.js';
 import {
   assertComponentsKnown,
   assertIncidentName,
@@ -45,13 +44,11 @@ export class IncidentService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns an incident as it is to be into statements.
-   * @param statuses - keeps the record of what each component shows.
    * @param random - for the ids of incidents and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
-    private readonly statuses: ComponentStatusService,
     private readonly random: IRandom,
   ) {}
 
@@ -213,8 +210,8 @@ export class IncidentService {
    *
    * @remarks
    * What its components showed stays in their record and in their uptime, because it was so on the page; Statuspage's uptime
-   * follows the components' states as well, and not the incidents (raw 15 §2.3). If the outage itself is wrong, its times
-   * or components are corrected first.
+   * follows the components' states as well, and not the incidents (raw 15 §2.3). Only an incident that was over before it
+   * was on the page takes its hours with it: a mistake in one could not be put right otherwise.
    *
    * @param request - who asks.
    * @param incidentId - the incident.
@@ -224,20 +221,9 @@ export class IncidentService {
   delete(request: IContentRequest, incidentId: string): Promise<IChangeRecord> {
     const { pageId } = request.change;
     const change = toIncidentChange(incidentId, 'delete', []);
-    return this.write(request, change, async ({ reader, atMs }) => {
-      const { name, state, updates } = await requireIncident(reader, pageId, incidentId);
-      return {
-        statements: [
-          { sql: 'DELETE FROM incident WHERE id = ?1', values: [incidentId] },
-          ...this.statuses.toSpanStatements(pageId, atMs),
-        ],
-        replacedTexts: [
-          ...toChangeTexts({ name, state }),
-          ...updates.flatMap(({ body, displayAt }) =>
-            toIncidentTexts({ displayAt, message: body }),
-          ),
-        ],
-      };
+    return this.write(request, change, async (context) => {
+      const present = await requireIncident(context.reader, pageId, incidentId);
+      return this.records.planDeletion(context, pageId, present);
     });
   }
 

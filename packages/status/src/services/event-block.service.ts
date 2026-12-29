@@ -7,17 +7,23 @@ import type { ISiteEventComponent } from '../interfaces/i-site-event-component.j
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import { resolveEventState } from './event-state.function.js';
+import type { IncidentMarkdownService } from './incident-markdown.service.js';
 import { toEventAddress } from './page-address.function.js';
 import { readPlannedStart } from './page-events.service.js';
 import { renderPageState } from './page-icon.function.js';
 import type { PageTimeService } from './page-time.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
-import { renderUpdateText } from './update-text.function.js';
 
 /** Draws one incident or downtime in full: its state, its name, what it affects and everything that was said (F50 look §6). */
 export class EventBlockService {
-  /** @param time - writes days and times. */
-  constructor(private readonly time: PageTimeService) {}
+  /**
+   * @param time - writes days and times.
+   * @param markdown - draws the texts.
+   */
+  constructor(
+    private readonly time: PageTimeService,
+    private readonly markdown: IncidentMarkdownService,
+  ) {}
 
   /**
    * @param event - the event.
@@ -33,9 +39,18 @@ ${this.renderState(event)}
 ${event.kind === EventKind.maintenance ? safeHtml`<p class="event-when">${this.describeWindow(event, page)}</p>\n` : ''}</header>
 ${this.renderComponents(event)}`;
     return safeHtml`<article class="panel${isWide ? ' event-wide' : ''}" data-status-key="event:${event.id}" aria-labelledby="${titleId}"${renderPlannedWindow(event)}>
-${isWide ? safeHtml`<div class="event-side">\n${head}</div>\n` : head}<ol class="timeline" data-status-key="updates:${event.id}">
-${event.updates.map((update) => this.renderUpdate(update, page))}</ol>
-</article>
+${isWide ? safeHtml`<div class="event-side">\n${head}</div>\n` : head}${this.renderUpdates(event, page)}</article>
+`;
+  }
+
+  /**
+   * @param event - an event.
+   * @param page - the page, for its zone.
+   * @returns everything that was said about it, the newest first.
+   */
+  renderUpdates({ id, updates }: ISiteEvent, page: ISitePage): SafeHtml {
+    return safeHtml`<ol class="timeline" data-status-key="updates:${id}">
+${updates.map((update) => this.renderUpdate(update, page))}</ol>
 `;
   }
 
@@ -56,16 +71,22 @@ ${event.updates.map((update) => this.renderUpdate(update, page))}</ol>
         );
   }
 
-  /** @returns the state; planned work has two, and the page's script changes to the second when the time has come. */
-  private renderState(event: ISiteEvent): SafeHtml {
+  /**
+   * @param event - an event.
+   * @returns its state; planned work has two, and the page's script changes to the second when the time has come.
+   */
+  renderState(event: ISiteEvent): SafeHtml {
     const state = renderPageState(resolveEventState(event), pageWords.eventStates[event.state]);
     return event.state === PublicEventState.scheduled
       ? safeHtml`<span data-status-window="planned">${state}</span>${renderWindowNow()}`
       : state;
   }
 
-  /** @returns the parts it names, with what it says about each; planned work has not changed any yet. */
-  private renderComponents({ components, state }: ISiteEvent): SafeHtml | string {
+  /**
+   * @param event - an event.
+   * @returns the parts it names, with what it says about each; planned work has not changed any yet.
+   */
+  renderComponents({ components, state }: ISiteEvent): SafeHtml | string {
     if (components.length === 0) return '';
     const renderStatus = ({ status }: ISiteEventComponent): SafeHtml | string =>
       state === PublicEventState.scheduled
@@ -84,7 +105,7 @@ ${components.map((one) => safeHtml`<li><b>${one.name}</b>${renderStatus(one)}</l
       editedAtMs === null ? '' : safeHtml` <span class="muted">${pageWords.events.edited}</span>`;
     return safeHtml`<li class="timeline-item" data-status-key="update:${id}">
 <p class="timeline-state">${pageWords.eventStates[state]}${edited}</p><time datetime="${new Date(displayAtMs).toISOString()}">${day}, ${this.time.formatClock(displayAtMs, timeZone)}</time>
-<div class="timeline-text">${renderUpdateText(text)}</div>
+<div class="timeline-text written">${this.markdown.renderText(text, 3)}</div>
 </li>
 `;
   }

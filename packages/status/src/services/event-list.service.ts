@@ -10,12 +10,12 @@ import {
   renderWindowNow,
 } from './event-block.service.js';
 import { resolveEventState } from './event-state.function.js';
+import type { IncidentMarkdownService } from './incident-markdown.service.js';
 import { toEventAddress, toPageAddress } from './page-address.function.js';
-import { readEnd } from './page-events.service.js';
+import { readEnd, readListedMoment } from './page-events.service.js';
 import { renderPageState } from './page-icon.function.js';
 import type { PageTimeService } from './page-time.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
-import { renderUpdateText } from './update-text.function.js';
 
 const words = pageWords.events;
 
@@ -24,10 +24,12 @@ export class EventListService {
   /**
    * @param time - writes days and times.
    * @param blocks - writes planned windows.
+   * @param markdown - draws the texts.
    */
   constructor(
     private readonly time: PageTimeService,
     private readonly blocks: EventBlockService,
+    private readonly markdown: IncidentMarkdownService,
   ) {}
 
   /**
@@ -60,7 +62,7 @@ ${list}</section>
     const list =
       pastEvents.length === 0
         ? safeHtml`<p class="panel-body small muted">${words.nothingHappened}</p>\n`
-        : safeHtml`${pastEvents.map((event) => this.renderPastEvent(event, page))}<p class="panel-footer">${words.nothingElse}</p>\n`;
+        : safeHtml`${pastEvents.map((event) => this.renderListed(event, page))}<p class="panel-footer">${words.nothingElse}</p>\n`;
     return safeHtml`<section class="panel past-panel" data-status-key="past" aria-labelledby="past">
 <div class="panel-header"><h2 class="panel-title" id="past">${words.pastDays}</h2><a class="panel-link" href="${toPageAddress(page, 'history')}">${words.fullHistory}</a></div>
 ${list}</section>
@@ -77,27 +79,34 @@ ${renderWindowNow()}
 `;
   }
 
-  /** @returns one past event with the last thing that was said about it. */
-  private renderPastEvent(event: ISiteEvent, page: ISitePage): SafeHtml {
-    const isCancelled = event.state === PublicEventState.cancelled;
-    const moment = isCancelled ? readEnd(event) : event.startedAtMs;
-    const day = this.time.toDay(moment, page.timeZone);
+  /**
+   * @param event - an event that has begun, or was cancelled.
+   * @param page - the page.
+   * @returns it in a few lines, with the last thing that was said about it.
+   */
+  renderListed(event: ISiteEvent, page: ISitePage): SafeHtml {
+    const day = this.time.toDay(readListedMoment(event), page.timeZone);
+    const lead =
+      event.kind === EventKind.maintenance
+        ? `${words.plannedMaintenance}, ${this.describeWork(event, page)}.`
+        : '';
     const lastWords = event.updates[0]?.text ?? '';
     const text =
-      event.kind === EventKind.maintenance
-        ? `${words.plannedMaintenance}, ${this.describePastWindow(event, page)}. ${lastWords}`
-        : lastWords;
+      `${lead}${lastWords}` === ''
+        ? ''
+        : safeHtml`<div class="written">${this.markdown.renderText(lastWords, 4, lead)}</div>
+`;
     return safeHtml`<article class="past" data-status-key="event:${event.id}">
 <div class="past-head"><h3><a href="${toEventAddress(page, event.id)}">${event.name}</a></h3> <time datetime="${day}">${this.time.formatShortDay(day)}</time></div>
-${renderUpdateText(text)}
-${renderPageState(resolveEventState(event), pageWords.eventStates[event.state])}
+${text}${renderPageState(resolveEventState(event), pageWords.eventStates[event.state])}
 </article>
 `;
   }
 
-  /** @returns when the work was: only the times when the day stands beside the name already. */
-  private describePastWindow(event: ISiteEvent, page: ISitePage): string {
-    if (event.state === PublicEventState.cancelled) return this.blocks.describeWindow(event, page);
+  /** @returns when the work was, or is planned: only the times when the day stands beside the name already. */
+  private describeWork(event: ISiteEvent, page: ISitePage): string {
+    const hasRun = event.resolvedAtMs !== null && event.state !== PublicEventState.cancelled;
+    if (!hasRun) return this.blocks.describeWindow(event, page);
     const { timeZone } = page;
     const startDay = this.time.toDay(event.startedAtMs, timeZone);
     return words.window(
