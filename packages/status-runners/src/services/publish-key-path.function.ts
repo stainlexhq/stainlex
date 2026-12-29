@@ -9,9 +9,27 @@ const keyPattern = /^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
 /** Names that Windows gives to devices, with any ending; refused everywhere, so a page is the same on every system. */
 const deviceNamePattern = /(?:^|\/)(?:con|prn|aux|nul|com\d|lpt\d)(?:[./]|$)/i;
 
-/** @returns whether a key has a path of its own in a published folder. */
-function isPublishKey(key: string): boolean {
+/**
+ * Whether a key can name a file of the page. Every target takes these keys and no others, so a page can move from one
+ * store to another.
+ *
+ * @param key - the key.
+ * @returns whether it has a path of its own in a published folder.
+ */
+export function isPublishKey(key: string): boolean {
   return keyPattern.test(key) && !deviceNamePattern.test(key) && !key.endsWith(`/${indexFile}`);
+}
+
+/**
+ * @param key - the file's key.
+ * @returns the same key.
+ * @throws PublishKeyInvalidException when it cannot name a file of the page.
+ */
+export function requirePublishKey(key: string): string {
+  if (!isPublishKey(key)) {
+    throw new PublishKeyInvalidException(key);
+  }
+  return key;
 }
 
 /**
@@ -27,9 +45,7 @@ function isPublishKey(key: string): boolean {
  * @throws PublishKeyInvalidException when the key cannot be a file of the folder.
  */
 export function toPublishPath(key: string): string {
-  if (!isPublishKey(key)) {
-    throw new PublishKeyInvalidException(key);
-  }
+  requirePublishKey(key);
   const name = key.slice(key.lastIndexOf('/') + 1);
   return name.includes('.') ? key : `${key}/${indexFile}`;
 }

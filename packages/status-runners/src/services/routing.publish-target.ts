@@ -1,0 +1,65 @@
+import { resolve } from 'node:path';
+
+import type {
+  IListedFile,
+  IPublishedFile,
+  IPublishOptions,
+  IPublishTarget,
+} from '@stainlex/status';
+
+import type { IPublishTargetSources } from '../interfaces/i-publish-target-sources.js';
+import { FolderPublishTarget } from './folder.publish-target.js';
+import { GcsPublishTarget } from './gcs.publish-target.js';
+import { S3PublishTarget } from './s3.publish-target.js';
+import { parseStoreAddress } from './store-address.function.js';
+
+/**
+ * Publishes to the store an address names (F50, appendix §B): `s3://` to S3 and every store that speaks its protocol,
+ * `gs://` to Cloud Storage, and any other path to a folder.
+ *
+ * @remarks
+ * The store is chosen once, and nothing is opened until the first call.
+ */
+export class RoutingPublishTarget implements IPublishTarget {
+  private readonly target: IPublishTarget;
+
+  /**
+   * @param address - the address, as in `publishTo`.
+   * @param sources - the clients the object stores are opened with.
+   * @throws StoreAddressInvalidException when the address names no store.
+   */
+  constructor(address: string, sources: IPublishTargetSources) {
+    this.target = RoutingPublishTarget.selectTarget(address, sources);
+  }
+
+  /** @returns the target of the store the address names. */
+  private static selectTarget(address: string, sources: IPublishTargetSources): IPublishTarget {
+    const store = parseStoreAddress(address);
+    if (store === null) {
+      return new FolderPublishTarget(resolve(sources.startDirectory ?? '.', address));
+    }
+    return store.scheme === 's3'
+      ? new S3PublishTarget(sources.s3Client, store)
+      : new GcsPublishTarget(sources.gcsClient, store);
+  }
+
+  /** @inheritdoc */
+  read(key: string): Promise<IPublishedFile | null> {
+    return this.target.read(key);
+  }
+
+  /** @inheritdoc */
+  write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
+    return this.target.write(key, body, options);
+  }
+
+  /** @inheritdoc */
+  list(prefix: string): Promise<IListedFile[]> {
+    return this.target.list(prefix);
+  }
+
+  /** @inheritdoc */
+  delete(key: string): Promise<void> {
+    return this.target.delete(key);
+  }
+}

@@ -176,6 +176,8 @@ anything, to a release at least seven days old, since several of its advisories 
   (N-SQL26). Not yet "stable". We accept it: it is SQLite itself behind a thin API, our pinned Node (24.22.2) and image
   (26.15.0) both have it, and only one adapter file touches it. `status serve` refuses a Node older than 24.15 with a
   clear message. The way out is `better-sqlite3`, behind the same port.
+- **A database with a newer schema than the code** is refused before anything is written, with `Status/DatabaseUnusable`:
+  a newer stainlex wrote it, so use that version or a newer one.
 - **Cloudflare:** D1. It has no `BEGIN`, only `batch()`, which runs statements in one transaction, all or none
   (D1-BATCH). **So every write everywhere is one batch.** Code that runs on D1 also runs on SQLite, never the reverse,
   and the same contract tests run on both.
@@ -193,10 +195,12 @@ allowed there, so the whole batch rolls back.
 
 ```sql
 INSERT INTO change (id, pageId, guard, ...)
-VALUES (:changeId, :pageId, (SELECT 1 FROM page WHERE id = :pageId AND revision = :seen), ...);
-UPDATE page SET revision = revision + 1 WHERE id = :pageId;
+VALUES (?1, ?2, (SELECT 1 FROM page WHERE id = ?2 AND revision = ?3), ...);  -- change, page, revision seen
+UPDATE page SET revision = revision + 1 WHERE id = ?1;
 -- the real work follows
 ```
+
+Values are numbered (`?1`, `?2`) in every statement, since D1 has no named ones.
 
 - **No lost update.** If someone else changed a *different* thing, the service reads again and retries by itself, up to
   three times. If it was the *same* incident, the person is asked.

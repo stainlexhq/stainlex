@@ -187,10 +187,19 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
       {},
       null,
     );
-    const bytesProblem = this.describeProblem(bytes, 'read');
-    return bytesProblem === null
-      ? { text: new TextDecoder().decode(bytes.body), generation, problem: null }
-      : { text: null, generation: null, problem: bytesProblem };
+    const problem = this.describeProblem(bytes, 'read');
+    if (problem === null) {
+      return { text: new TextDecoder().decode(bytes.body), generation, problem: null };
+    }
+    const isChangedMeanwhile =
+      bytes.failure === null &&
+      (bytes.status === preconditionFailedStatus || bytes.status === notFoundStatus);
+    return {
+      text: null,
+      generation: null,
+      problem,
+      ...(isChangedMeanwhile ? { isChangedMeanwhile } : {}),
+    };
   }
 
   private async send(
