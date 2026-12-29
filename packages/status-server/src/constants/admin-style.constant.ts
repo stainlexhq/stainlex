@@ -41,6 +41,9 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .message-ask { --message-color: var(--status-degraded); }
 .message-bad { --message-color: var(--status-major); }
 
+/* What the script or the server has nothing to say with yet */
+.admin [hidden] { display: none; }
+
 /* Rows in a panel */
 .rows > li { display: flex; align-items: center; justify-content: space-between; gap: var(--status-space-3) var(--status-space-4); padding: var(--status-space-3) var(--status-space-5); font-size: var(--status-size-small); line-height: 1.375rem; }
 .rows > li + li { border-top: 1px solid var(--status-line); }
@@ -112,6 +115,9 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
+.zone-choice { margin-bottom: var(--status-space-3); }
+.tap { display: contents; }
+.draft-note { align-items: center; justify-content: space-between; }
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }

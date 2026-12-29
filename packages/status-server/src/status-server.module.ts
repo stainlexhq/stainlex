@@ -2,6 +2,7 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
@@ -106,6 +107,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...createSignInScreen(options, signInParts, members, parts).buildRoutes(),
         ...createComponentRoutes(tools),
         ...createIncidentRoutes({ ...tools, members }),
+        ...createDowntimeRoutes({ ...tools, members }),
       ]);
       return new RequestHandlerService(table, guard, shell, options);
     },

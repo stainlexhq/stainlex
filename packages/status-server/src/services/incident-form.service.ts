@@ -184,8 +184,16 @@ ${renderPairs(named)}${isUnfolded ? renderPairs(others) : more}${this.renderErro
     return safeHtml`<div><div class="field-row field-row-two">${this.renderTimeField(dateName, dateLabel, typed.dateText, dateError)}${this.renderTimeField(timeName, labels.at, typed.timeText, timeError)}</div>${this.renderError(dateName, dateError)}${this.renderError(timeName, timeError)}${isAsked && notes.question !== null ? this.renderQuestion(prefix, notes.question.text, notes.question.days) : ''}</div>`;
   }
 
-  /** @returns one field of a typed time. It is plain text: a browser's own date field has the device's format. */
-  private renderTimeField(name: string, label: string, value: string, error?: string): SafeHtml {
+  /**
+   * Draws one field of a typed time. It is plain text: a browser's own date field has the device's format.
+   *
+   * @param name - the name it is sent by.
+   * @param label - what to type, with an example.
+   * @param value - what was typed.
+   * @param error - what is wrong with it.
+   * @returns the field; its error is drawn by {@link renderError}.
+   */
+  renderTimeField(name: string, label: string, value: string, error?: string): SafeHtml {
     const invalid =
       error === undefined
         ? ''
@@ -193,8 +201,15 @@ ${renderPairs(named)}${isUnfolded ? renderPairs(others) : more}${this.renderErro
     return safeHtml`<div><label class="sub-label" for="${name}">${label}</label><input class="input" id="${name}" name="${name}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${incidentTextLimits.time}" value="${value}"${invalid}></div>`;
   }
 
-  /** @returns the question about a date with two readings. */
-  private renderQuestion(prefix: string, text: string, days: readonly IPossibleDay[]): SafeHtml {
+  /**
+   * Draws the question about a date with two readings.
+   *
+   * @param prefix - which date it is; the answer is sent as this with `Day`.
+   * @param text - the question.
+   * @param days - the days to choose from.
+   * @returns the question.
+   */
+  renderQuestion(prefix: string, text: string, days: readonly IPossibleDay[]): SafeHtml {
     const choices = days.map(
       ({ day, label }) =>
         safeHtml`<label class="choice"><input type="radio" name="${prefix}Day" value="${day}" required>${label}</label>`,

@@ -60,15 +60,7 @@ ${updates.map((update) => this.renderUpdate(update, page))}</ol>
    * @returns its planned window, such as `Sunday 10 January, 17:00 to 18:00`.
    */
   describeWindow(event: ISiteEvent, { timeZone }: ISitePage): string {
-    const start = readPlannedStart(event);
-    const startDay = this.time.toDay(start, timeZone);
-    const startText = `${this.time.formatWeekday(startDay)}, ${this.time.formatClock(start, timeZone)}`;
-    return event.scheduledUntilMs === null
-      ? startText
-      : pageWords.events.window(
-          startText,
-          this.time.formatEnd(event.scheduledUntilMs, timeZone, startDay),
-        );
+    return this.time.formatWindow(readPlannedStart(event), event.scheduledUntilMs, timeZone);
   }
 
   /**

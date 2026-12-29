@@ -14,8 +14,9 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
  */
 export function renderConfirm(forms: AdminFormService, form: IConfirmForm): SafeHtml {
   const { path, member, summary, question, text, buttonLabel, isOpen } = form;
+  const isAllowed = member.hasRecentSignIn || form.isRecentSignInNeeded === false;
   const keep = safeHtml`<a class="button button-secondary" href="${path}" data-keep>${componentWords.keepIt}</a>`;
-  const actions = member.hasRecentSignIn
+  const actions = isAllowed
     ? safeHtml`<div class="actions"><button class="button button-destructive">${buttonLabel}</button>${keep}</div>`
     : safeHtml`<p>${componentWords.signInFirst}</p>`;
   return safeHtml`<details class="confirm"${isOpen ? ' open' : ''}><summary>${renderIcon('chevron')}${summary}</summary>

@@ -20,6 +20,9 @@ const componentNames = ['Payments API', 'Webhooks', 'Dashboard'];
 
 /** The admin over a page with components, and people of each role who are signed in, at half a minute past 14:12. */
 export class IncidentScreens {
+  /** The zone the browser has told, as the admin's script does; `null` for a browser without a script. */
+  zoneCookie: string | null = null;
+
   private changeCount = 0;
 
   private constructor(
@@ -134,7 +137,7 @@ export class IncidentScreens {
 
   /** Opens a screen and gives the answer. */
   request(path: string, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ path, cookie: this.cookies.get(role) ?? '' });
+    return this.sendRequest({ path, cookie: this.buildCookie(role) });
   }
 
   /** Opens a screen and gives its HTML. */
@@ -144,7 +147,7 @@ export class IncidentScreens {
 
   /** Sends a form as it is. */
   send(path: string, form: URLSearchParams, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ method: 'POST', path, form, cookie: this.cookies.get(role) ?? '' });
+    return this.sendRequest({ method: 'POST', path, form, cookie: this.buildCookie(role) });
   }
 
   /**
@@ -171,6 +174,12 @@ export class IncidentScreens {
       throw new Error(`answered with ${String(response.status)}`);
     }
     return this.open(path);
+  }
+
+  /** @returns the cookies of the browser of somebody with a role. */
+  private buildCookie(role: string): string {
+    const session = this.cookies.get(role) ?? '';
+    return this.zoneCookie === null ? session : `${session}; stainlex_zone=${this.zoneCookie}`;
   }
 }
 
