@@ -4,6 +4,10 @@ import type { IIncidentRow, IIncidentUpdateRow } from '../interfaces/i-incident-
 import type { IIncidentUpdateComponent } from '../interfaces/i-incident-update.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
+/** The columns every query of {@link IIncidentRow} names. */
+export const incidentColumnsSql = `id, state, name, impact, impactOverride, origin, isAutomatic, isBackfilled, startedAt,
+    createdAt, updatedAt, publishedAt, monitoringAt, resolvedAt`;
+
 /**
  * Reads one incident with its components and its timeline (F50, appendix §A).
  *
@@ -18,20 +22,32 @@ export async function readIncident(
   incidentId: string,
 ): Promise<IIncident | null> {
   const [row] = await reader.readAll<IIncidentRow>({
-    sql: `SELECT id, state, name, impact, impactOverride, origin, isAutomatic, isBackfilled, startedAt, createdAt, updatedAt,
-    publishedAt, monitoringAt, resolvedAt FROM incident WHERE id = ?1 AND pageId = ?2 AND kind = 'incident'`,
+    sql: `SELECT ${incidentColumnsSql} FROM incident WHERE id = ?1 AND pageId = ?2 AND kind = 'incident'`,
     values: [incidentId, pageId],
   });
-  if (row === undefined) return null;
+  return row === undefined ? null : completeIncident(reader, row);
+}
+
+/**
+ * Reads what belongs to an incident or a downtime besides its row: its components and its timeline.
+ *
+ * @param reader - the store's reader, or a content write's own.
+ * @param row - the row, with no column but those of {@link incidentColumnsSql}.
+ * @returns the whole incident.
+ */
+export async function completeIncident(
+  reader: IStatusReader,
+  row: IIncidentRow,
+): Promise<IIncident> {
   const components = await reader.readAll<IClaimedStatus>({
     sql: 'SELECT componentId AS id, status FROM incidentComponent WHERE incidentId = ?1 ORDER BY rowid',
-    values: [incidentId],
+    values: [row.id],
   });
   // Of two updates with the same time, the one written later comes later.
   const updates = await reader.readAll<IIncidentUpdateRow>({
     sql: `SELECT id, state, body, displayAt, createdAt, editedAt, isPublic, componentsJson
   FROM incidentUpdate WHERE incidentId = ?1 ORDER BY displayAt, rowid`,
-    values: [incidentId],
+    values: [row.id],
   });
   return {
     ...row,

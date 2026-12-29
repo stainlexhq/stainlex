@@ -28,6 +28,10 @@ export enum ChangeRefusal {
   timeInFuture = 'timeInFuture',
   /** The time is before the incident started, or another update would change its place. */
   timeOutOfOrder = 'timeOutOfOrder',
+  /** A downtime does not end after it starts. */
+  windowBackwards = 'windowBackwards',
+  /** A downtime has begun, so its start, its components and what happens at the start are settled. */
+  downtimeBegun = 'downtimeBegun',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
 }
