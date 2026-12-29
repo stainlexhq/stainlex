@@ -13,6 +13,9 @@ export interface IStatusServerModuleParts {
   statusModule: IStatusModule;
   /** The only source of the current time. */
   clock: IClock;
-  /** The only source of randomness; tokens and ids are made from it. */
+  /**
+   * For ids and for spreading times only. It never makes a secret: session, sign-in, API and unsubscribe tokens come from
+   * a cryptographic source, which this port does not promise to be.
+   */
   random: IRandom;
 }

@@ -2,10 +2,20 @@
  * Entry point of `@stainlex/status`, the rules, the store statements, the renderer and the publisher of the status page
  * (F50, design part 1 §3).
  *
- * Exports `createStatusModule`, which core's `status.wiring.ts` calls, and the types of its parts. The package runs on
+ * Exports `createStatusModule`, which core's `status.wiring.ts` calls, the ports and their types. The package runs on
  * Node and on Workers, so it imports no Node built-in, and never `@stainlex/status-server`: writing without the admin
  * must work without a server.
  */
 export { createStatusModule } from './status.module.js';
 export type { IStatusModule } from './interfaces/i-status-module.js';
 export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+export type { IPublishTarget } from './ports/publish-target.port.js';
+export type { IListedFile } from './interfaces/i-listed-file.js';
+export type { IPublishedFile } from './interfaces/i-published-file.js';
+export type { IPublishOptions } from './interfaces/i-publish-options.js';
+export type { IStatusDatabase } from './ports/status-database.port.js';
+export type { IStatusStatement } from './interfaces/i-status-statement.js';
+export type { IStatusMailer } from './ports/status-mailer.port.js';
+export { StatusMailVerdict } from './enums/status-mail-verdict.enum.js';
+export type { IStatusMail } from './interfaces/i-status-mail.js';
+export type { IStatusMailOutcome } from './interfaces/i-status-mail-outcome.js';
