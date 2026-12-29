@@ -117,7 +117,7 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
-    new StatusCommandService(this.diagnosticsReporterService).register(program);
+    new StatusCommandService(this.diagnosticsReporterService).register(program, commandRun);
     new McpCommandService(this.diagnosticsReporterService).register(program, commandRun);
     this.addLaterPhaseCommands(program);
   }

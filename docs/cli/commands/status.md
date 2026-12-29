@@ -19,6 +19,7 @@ stainlex status <command>
 **Subcommands**
 
 - [`stainlex status schema`](status-schema.md): Print the JSON schema of status.yml.
+- [`stainlex status sign-in-link`](status-sign-in-link.md): Print a link that signs one person in to the admin.
 
 **Global flags**
 
@@ -30,7 +31,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - The settings of your host are in one file, `status.yml`. [`status schema`](status-schema.md) prints its schema.
-- Only `status schema` exists so far.
+- Only `status schema` and `status sign-in-link` exist so far.
 
 ## Examples
 
@@ -50,3 +51,4 @@ $ stainlex status schema > status.schema.json
 ## See also
 
 - [`stainlex status schema`](status-schema.md)
+- [`stainlex status sign-in-link`](status-sign-in-link.md)

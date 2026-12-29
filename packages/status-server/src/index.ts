@@ -13,6 +13,9 @@ export type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.
 export type { IRequestHandlerOptions } from './interfaces/i-request-handler-options.js';
 export type { IRequestLimits } from './interfaces/i-request-limits.js';
 export { securityHeaders } from './constants/security-headers.constant.js';
+export type { SignInLinkService } from './services/sign-in-link.service.js';
+export type { ISignInLink } from './interfaces/i-sign-in-link.js';
+export type { ISignInLinkRequest } from './interfaces/i-sign-in-link-request.js';
 export type { ISecretSource } from './ports/secret-source.port.js';
 export { WebCryptoSecretSource } from './services/web-crypto.secret-source.js';
 export type { IDnsLookup } from './ports/dns-lookup.port.js';
