@@ -1,5 +1,8 @@
 import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
+import type { ICheckDay } from '../interfaces/i-check-day.js';
+import type { ICheckDayFigures } from '../interfaces/i-check-day-figures.js';
+import type { ICheckDayRead } from '../interfaces/i-check-day-read.js';
 import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import type { IMonitorState } from '../interfaces/i-monitor-state.js';
 import type { IMonitorStateRead } from '../interfaces/i-monitor-state-read.js';
@@ -14,6 +17,7 @@ import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
+import { parseCheckDayText, toCheckDayText } from './check-day-text.function.js';
 import { parseMonitorStateText, toMonitorStateText } from './monitor-state-text.function.js';
 import { parseStatusFeedText, toStatusFeedText } from './status-feed-text.function.js';
 
@@ -157,6 +161,12 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
 
   readonly summary = new VersionedText();
 
+  /** The daily files by UTC day. */
+  readonly days = new Map<string, VersionedText>();
+
+  /** How often a daily file was read. */
+  dayReads = 0;
+
   /** The stored text of the status feed; `null` before the first write. */
   feedText: string | null = null;
 
@@ -172,12 +182,15 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
 
   readonly feedScript: WriteScript;
 
+  readonly dayScript: WriteScript;
+
   prunes = 0;
 
   constructor(host: SpecHost) {
     this.recordScript = new WriteScript(host);
     this.summaryScript = new WriteScript(host);
     this.feedScript = new WriteScript(host);
+    this.dayScript = new WriteScript(host);
   }
 
   /** The stored summary. */
@@ -250,6 +263,46 @@ export class VersionedHistoryStore implements IRunHistoryStore, IAlertClaimStore
     revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
     return this.summaryScript.run(() => this.summary.replace(JSON.stringify(summary), revision));
+  }
+
+  /** The stored daily files, oldest first. */
+  get dayValues(): Array<[string, ICheckDay]> {
+    return [...this.days]
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([date, { text }]) => [date, JSON.parse(text ?? '') as ICheckDay]);
+  }
+
+  /** What the newest daily file counts of a check; `undefined` when it has none. */
+  figuresOf(check: string): ICheckDayFigures | undefined {
+    return this.dayValues.at(-1)?.[1].checks[check];
+  }
+
+  readDay(_location: string, date: string): Promise<ICheckDayRead> {
+    this.dayReads += 1;
+    const stored = this.days.get(date) ?? new VersionedText();
+    return Promise.resolve(
+      stored.text === null
+        ? { date, day: null, problem: null, revision: null, isAccessFailure: false }
+        : parseCheckDayText(stored.text, date, stored.revision),
+    );
+  }
+
+  readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    const dates = [...this.days.keys()].filter((date) => date >= firstDate && date <= lastDate);
+    return Promise.all(dates.sort().map((date) => this.readDay(location, date)));
+  }
+
+  writeDay(
+    _location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.dayScript.run(() => {
+      const stored = this.days.get(date) ?? new VersionedText();
+      this.days.set(date, stored);
+      return stored.replace(toCheckDayText(day), revision);
+    });
   }
 
   /** The stored feed, read by the reader a status page uses. */

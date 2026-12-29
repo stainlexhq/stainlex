@@ -45,6 +45,13 @@ export const recentSignInWords: IRefusalWords = {
   heldForm: 'signInTooOld',
 };
 
+/** Said for a form with images whose session is over. The page can keep texts, but no files. */
+export const signedOutUploadWords: IRefusalWords = {
+  title: 'Sign in first',
+  text: 'You are signed out by now, and images cannot be kept. Nothing was changed. Sign in, then choose them again.',
+  isSignInNext: true,
+};
+
 /** Makes a sign-in link, in the container that the design's compose file names `status` (F50, design part 2 §9.5). */
 const signInLinkCommand =
   'docker compose exec status stainlex status sign-in-link --email <your address>';
@@ -63,6 +70,20 @@ export const deadSignInLinkWords: IRefusalWords = {
   text: 'A link works once, for 15 minutes, and one from a mail only in the browser that asked for it. Someone who can open a terminal on the server can make you a new one:',
   command: signInLinkCommand,
   isSignInNext: true,
+};
+
+/** Said on every screen but Home while there is no status page; Home leads an owner to the set-up. */
+export const notSetUpWords: IRefusalWords = {
+  title: 'This status page is not set up yet',
+  text: 'An owner gives it a name and its components first.',
+  next: { path: '/', label: 'Go on' },
+};
+
+/** Said on the set-up screen once there is a status page, also to the second of two owners who set it up at once. */
+export const alreadySetUpWords: IRefusalWords = {
+  title: 'This status page is set up already',
+  text: 'Nothing was changed. You can look at its components, and change them there.',
+  next: { path: '/components', label: 'Open the components' },
 };
 
 /** The HTTP statuses the admin refuses with. */

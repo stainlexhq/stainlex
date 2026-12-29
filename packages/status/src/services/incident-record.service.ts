@@ -142,12 +142,11 @@ export class IncidentRecordService {
 
   /** @returns an incident with its state, its impact and what it claimed when. */
   private resolveEvent(incident: IIncident): IResolvedEvent {
-    const { claims, troubledStatuses, ...standing } = resolveIncidentTimeline(
+    const { claims, saidStatuses, ...standing } = resolveIncidentTimeline(
       incident.startedAt,
       incident.updates,
     );
-    // Not from where its components stand now: once all of them work again, the history would call an outage harmless.
-    const impact = this.impacts.resolveImpact(troubledStatuses);
+    const impact = this.impacts.resolveIncidentImpact(saidStatuses, standing.resolvedAt !== null);
     return { kind: EventKind.incident, event: { ...incident, ...standing, impact }, claims };
   }
 

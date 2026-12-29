@@ -2,6 +2,8 @@
 export interface IPublishNote {
   /** The highest serial number a pass was given, whether or not it got to its end; 0 before the first. */
   serial: number;
+  /** The page's revision that was last known to be public; 0 before the first. */
+  publishedRevision: number;
   /** When a pass began that did not get to its end, in milliseconds since 1970; `null` when the last one did. */
   passStartedAt: number | null;
 }

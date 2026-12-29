@@ -1,12 +1,17 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
+import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import type { Route } from './interfaces/i-route.js';
+import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -16,6 +21,7 @@ import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
 import { AdminAssetService } from './services/admin-asset.service.js';
 import { AdminFormService } from './services/admin-form.service.js';
+import { AdminHealthService } from './services/admin-health.service.js';
 import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
 import { ApiKeyService } from './services/api-key.service.js';
@@ -24,18 +30,23 @@ import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
+import { PageBrandService } from './services/page-brand.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SessionService } from './services/session.service.js';
+import { SetUpScreenService } from './services/set-up-screen.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
 import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
+import { TeamImageService } from './services/team-image.service.js';
+import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
+import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
 function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions): ITeamAlerter[] {
@@ -46,6 +57,16 @@ function createTeamAlerters({ config, httpRequester, mailer }: ITeamAlertOptions
       : [new SlackTeamAlerter(new WebhookSlackNotifier(httpRequester), slackWebhook)]),
     ...(mailer === null || email.length === 0 ? [] : [new EmailTeamAlerter(mailer, email)]),
   ];
+}
+
+/** @returns what tells the team over those channels, and remembers what it told. */
+function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): TeamAlertService {
+  return new TeamAlertService(
+    createTeamAlerters(options),
+    new StoppedPartService(options.store, clock),
+    options.config.adminUrl ?? null,
+    options.reportFailure,
+  );
 }
 
 /** @returns what the screens of the components work with. */
@@ -67,6 +88,32 @@ function createComponentTools(
   };
 }
 
+/** @returns the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+function createContentRoutes(
+  { statusModule, random, secretSource }: IStatusServerModuleParts,
+  { store, publicUrl, publishTarget, reportFailure }: IAdminHandlerOptions,
+  tools: IIncidentScreenParts & Pick<ISetUpScreenParts, 'shell'> & IComponentScreenTools,
+): readonly Route[] {
+  const { pageSettings } = tools.content;
+  const setUpScreen = new SetUpScreenService({
+    ...tools,
+    ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
+  });
+  return [
+    ...setUpScreen.buildRoutes(),
+    ...createComponentRoutes(tools),
+    ...createIncidentRoutes(tools),
+    ...createDowntimeRoutes(tools),
+    ...createSettingsRoutes({
+      ...tools,
+      settings: pageSettings,
+      previews: statusModule.createPagePreview(store),
+      images: new TeamImageService(publishTarget),
+      reportFailure,
+    }),
+  ];
+}
+
 /**
  * Builds the admin of the status page from its parts (F50, design part 1 §3).
  *
@@ -78,6 +125,7 @@ function createComponentTools(
  */
 export function createStatusServerModule(parts: IStatusServerModuleParts): IStatusServerModule {
   const { clock, random, secretSource } = parts;
+  const health = new AdminHealthService(clock);
   const createMembers = ({ reader }: IStatusStore): MemberService =>
     new MemberService(reader, random);
   const createSignInLinkService = (store: IStatusStore): SignInLinkService =>
@@ -86,9 +134,10 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     createSignInLinkService,
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
+      const { store, adminUrl, publicUrl, publishTarget } = options;
       const forms = new AdminFormService();
-      const shell = new AdminShellService(assets, forms);
-      const { store, adminUrl, publicUrl } = options;
+      const brands = new PageBrandService(store.reader);
+      const shell = new AdminShellService(assets, forms, brands);
       const members = createMembers(store);
       const sessions = new SessionService(store, secretSource, clock);
       const guard = new AccessGuardService({
@@ -103,7 +152,6 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         emailLinks: createEmailLinks(options, sessions, members, parts),
         sessions,
         shell,
-        reader: store.reader,
       };
       const signInScreen = createSignInScreen(options, signInParts, members, parts);
       const tools = createComponentTools(parts, options, shell);
@@ -112,26 +160,21 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         parts,
       );
       const table = new RouteTableService([
-        ...assets.buildRoutes(),
+        ...assets.buildRoutes(new TeamImageService(publishTarget), brands),
+        ...health.buildRoutes(),
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createComponentRoutes(tools),
-        ...createIncidentRoutes({ ...tools, members }),
+        ...createContentRoutes(parts, options, { ...tools, members, shell }),
         ...createApiRoutes(store, tools, publicUrl, random),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },
-        reader: store.reader,
+        brands,
       });
       return new RequestHandlerService(table, guard, refusals, options);
     },
-    createTeamAlertService: (options) =>
-      new TeamAlertService(
-        createTeamAlerters(options),
-        new StoppedPartService(options.store, parts.clock),
-        options.config.adminUrl ?? null,
-        options.reportFailure,
-      ),
+    createTeamAlertService: (options) => createTeamAlertService(options, clock),
+    createTickLoop: (options) => createTickLoop(options, health, parts),
   };
 }

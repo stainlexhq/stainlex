@@ -4,6 +4,11 @@ import type { IIncidentListQuery } from '../interfaces/i-incident-list-query.js'
 import type { IIncidentListRow } from '../interfaces/i-incident-list-row.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
+/** The components an incident or a downtime is about, as JSON in the order they were named. */
+export const componentsJsonSql = `(SELECT json_group_array(json_object('id', componentId, 'status', status)) FROM (
+      SELECT componentId, status FROM incidentComponent WHERE incidentId = incident.id ORDER BY rowid
+    )) AS componentsJson`;
+
 /**
  * Reads some incidents of a page without their timelines (F50, design appendix §D, screen 3). Planned downtime is not among
  * them.
@@ -21,9 +26,7 @@ export async function readIncidentList(
   const rows = await reader.readAll<IIncidentListRow>({
     sql: `SELECT id, name, state, impact, impactOverride, startedAt, resolvedAt,
     (SELECT max(displayAt) FROM incidentUpdate WHERE incidentId = incident.id AND isPublic = 1) AS lastUpdateAt,
-    (SELECT json_group_array(json_object('id', componentId, 'status', status)) FROM (
-      SELECT componentId, status FROM incidentComponent WHERE incidentId = incident.id ORDER BY rowid
-    )) AS componentsJson
+    ${componentsJsonSql}
   FROM incident
   WHERE pageId = ?1 AND kind = 'incident' AND state IN (SELECT value FROM json_each(?2))
     AND (?3 IS NULL OR (startedAt, id) < (?3, ?4))

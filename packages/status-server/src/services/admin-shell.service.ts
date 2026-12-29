@@ -1,4 +1,4 @@
-import { brandMark } from '@stainlex/status';
+import { type PageBrand, PageTheme, renderBrand } from '@stainlex/status';
 
 import { type AdminIconName, adminIcons } from '../constants/admin-icons.constant.js';
 import { adminMenu } from '../constants/admin-menu.constant.js';
@@ -11,18 +11,26 @@ import type { IDocumentOptions } from '../interfaces/i-document-options.js';
 import type { AdminAssetService } from './admin-asset.service.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
+import type { PageBrandService } from './page-brand.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { isRoleEnough } from './route-permission.function.js';
+
+/** @returns the team's logo and name; without a logo the name alone, and never our own mark. */
+function renderOwnBrand(brand: PageBrand): SafeHtml {
+  return renderBrand(brand, brand.name, (key) => `/${key}`);
+}
 
 /** The frame of every page of the admin (F50, look guide §4): the menu, the head of the page, and the plain page without the menu. */
 export class AdminShellService {
   /**
-   * @param assets - where the style and the icon are served.
+   * @param assets - where the style is served.
    * @param forms - draws the token in the form that signs out.
+   * @param brands - knows whose admin it is, for the pages of somebody who is not signed in.
    */
   constructor(
     private readonly assets: AdminAssetService,
     private readonly forms: AdminFormService,
+    private readonly brands: Pick<PageBrandService, 'readBrand'>,
   ) {}
 
   /**
@@ -33,11 +41,12 @@ export class AdminShellService {
    */
   renderScreen(screen: IAdminScreen): SafeHtml {
     return this.renderDocument(
-      `${screen.title} | ${screen.pageName} admin`,
+      screen.title,
+      screen.brand,
       safeHtml`<a class="skip-link" href="#main">Skip to content</a>
 <div class="admin">
 <header class="admin-side">
-<div class="admin-bar"><a class="status-brand" href="/">${brandMark}${screen.pageName}</a><button class="button button-secondary button-small admin-menu-button" type="button" popovertarget="menu">Menu</button></div>
+<div class="admin-bar"><a class="status-brand" href="/">${renderOwnBrand(screen.brand)}</a><button class="button button-secondary button-small admin-menu-button" type="button" popovertarget="menu">Menu</button></div>
 ${this.renderMenu(screen)}
 </header>
 <main class="admin-main" id="main"><div class="admin-content">
@@ -66,22 +75,27 @@ ${screen.content}
    *
    * @param title - the heading.
    * @param content - everything under it.
-   * @param options - the name of the page, and where to go on to.
+   * @param options - where to go on to, and whether it needs the script.
    * @returns the whole page.
    */
-  renderDoor(
+  async renderDoor(
     title: string,
     content: SafeHtml,
-    { pageName = 'Status page', nextAddress }: IDoorOptions = {},
-  ): SafeHtml {
+    { nextAddress, hasScript = false }: IDoorOptions = {},
+  ): Promise<SafeHtml> {
+    const brand = await this.brands.readBrand();
     return this.renderDocument(
-      `${title} | ${pageName} admin`,
+      title,
+      brand,
       safeHtml`<main class="door"><div>
-<p class="status-brand">${brandMark}${pageName}</p>
+<p class="status-brand">${renderOwnBrand(brand)}</p>
 <h1>${title}</h1>
 ${content}
 </div></main>`,
-      nextAddress === undefined ? {} : { nextAddress },
+      {
+        ...(nextAddress === undefined ? {} : { nextAddress }),
+        ...(hasScript ? { scriptPath: this.assets.scriptPath } : {}),
+      },
     );
   }
 
@@ -104,6 +118,7 @@ ${content}
   /** @returns a whole page. */
   private renderDocument(
     title: string,
+    { faviconKey, name, theme }: PageBrand,
     body: SafeHtml,
     { nextAddress, scriptPath }: IDocumentOptions,
   ): SafeHtml {
@@ -117,13 +132,14 @@ ${content}
         ? ''
         : safeHtml`<script src="${scriptPath}" defer></script>
 `;
+    const themeName = theme === PageTheme.dark ? '' : safeHtml` data-theme="${theme}"`;
     return safeHtml`<!doctype html>
-<html lang="en">
+<html lang="en"${themeName}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">${next}
-<title>${title}</title>
-<link rel="icon" href="${this.assets.iconPath}" type="image/svg+xml">
+<title>${title} | ${name} admin</title>
+<link rel="icon" href="/${faviconKey ?? 'favicon.ico'}">
 <link rel="stylesheet" href="${this.assets.stylePath}">
 ${script}</head>
 <body>

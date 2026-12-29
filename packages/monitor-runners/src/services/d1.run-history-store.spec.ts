@@ -121,7 +121,7 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     await store.writeSummary({ ...buildSummary(['newer']), updatedAt: 'x' }, read.revision);
     database.failingSql = null;
 
-    await store.prune(specLocation, '2026-12-01', 100);
+    await store.prune(specLocation, '2026-12-01', 100, '2025-11-14');
 
     expect(database.summaryChunks.map((chunk) => chunk.version)).toEqual([1, 2]);
     expect((await store.readSummary(specLocation)).summary).toEqual(old);
@@ -313,7 +313,7 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     const newest = await store.readFailureDetails(specLocation, 'cards', 2);
     expect(newest.map((detail) => detail.runId)).toEqual(['r02', 'r01']);
 
-    await store.prune(specLocation, '2026-12-01', 1);
+    await store.prune(specLocation, '2026-12-01', 1, '2025-11-14');
 
     expect(database.runs.map((row) => row.runId)).toEqual(['new']);
     expect(database.failures.map((row) => row.runId)).toEqual(['r02']);

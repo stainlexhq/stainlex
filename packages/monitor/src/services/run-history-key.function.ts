@@ -114,6 +114,27 @@ export function toClaimKey(claim: IAlertClaim): string {
 }
 
 /**
+ * The prefix of one location's daily files (F50, appendix 2 §G): one file a UTC day sits directly below it.
+ *
+ * @param location - the location.
+ * @returns `history/days/<location>/`.
+ */
+export function toCheckDayPrefix(location: string): string {
+  return `${historyKeyRoot}/days/${location}/`;
+}
+
+/**
+ * The key of one location's daily file (F50, appendix 2 §G).
+ *
+ * @param location - the location.
+ * @param date - the UTC day, `yyyy-mm-dd`.
+ * @returns `history/days/<location>/<yyyy-mm-dd>.json`.
+ */
+export function toCheckDayKey(location: string, date: string): string {
+  return `${toCheckDayPrefix(location)}${date}.json`;
+}
+
+/**
  * The key of one location's status feed (F50, appendix 2 §G).
  *
  * @param location - the location.

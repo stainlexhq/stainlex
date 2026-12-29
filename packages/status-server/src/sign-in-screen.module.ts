@@ -20,7 +20,7 @@ import { createSignInProviders } from './sign-in-providers.module.js';
  */
 export function createSignInScreen(
   { store, adminUrl, reportFailure, signIn = {}, fetchFromProvider = fetch }: IAdminHandlerOptions,
-  { sessions, shell, reader, emailLinks }: ISignInRoutesParts,
+  { sessions, shell, emailLinks }: ISignInRoutesParts,
   members: MemberService,
   { clock, random, secretSource }: IStatusServerModuleParts,
 ): SignInScreenService {
@@ -30,13 +30,12 @@ export function createSignInScreen(
     emailLink:
       emailLinks === null
         ? null
-        : new EmailLinkScreenService(emailLinks, shell, reader, providers.length > 0),
+        : new EmailLinkScreenService(emailLinks, shell, providers.length > 0),
     signIns: new ProviderSignInService(
       new SignInAttemptService(store, secretSource, clock, adminUrl),
       new MemberMatchService(store, members, clock, random),
       sessions,
     ),
-    reader,
     shell,
     reportFailure,
   });

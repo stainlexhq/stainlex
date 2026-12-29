@@ -12,7 +12,7 @@ export interface IRunHistoryScope {
   store: IRunHistoryStore;
   /** The `--history` value, as the diagnostics' file. */
   history: string;
-  /** Whole UTC days a summary keeps: `history.keepDays`, else `defaultHistoryKeepDays`. */
+  /** Whole UTC days of run records kept and shown: `history.keepDays`, else `defaultHistoryKeepDays`. */
   keepDays: number;
   /** Failure details kept per check: `history.failureDetailKept`, else `defaultFailureDetailKept`. */
   failureDetailKept: number;

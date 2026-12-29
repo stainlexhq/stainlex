@@ -302,11 +302,19 @@ colours.
 
 | Level | What | From |
 |---|---|---|
-| Settings | Name, logo, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour, checked for contrast | Preview |
+| Settings | Name, logo, a second logo for a dark page, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour, checked for contrast | Preview |
 | Settings | The other colours of Statuspage's twelve; the "Powered by" line | Core |
 | Their own CSS | One stylesheet, loaded after ours, on the public page only (D263) | Preview |
 | Their own HTML | A header and a footer, in place of `.status-header` and `.status-footer`, without scripts (D263) | Preview |
 | Their own JavaScript | On the public page only, after a security review | R4 |
+
+**Name and logo** stand wherever ours could: in the header of the page, in the admin's menu, on its sign-in screen and on every
+page that says no. Without a logo the name stands alone, and without a favicon the tab shows its first letter. Our mark is in
+the "Powered by" line only. A logo is 28 px high. For one that shows the name already, a switch
+hides the name beside it, and the name becomes the text of the image. The admin follows the page's theme.
+
+**The accent colour** is refused when links in it could not be read, with the nearest shade that can. With the theme `auto`, each
+look gets its own readable shade, since no one colour is readable on both.
 
 **The twelve colours** set properties, for both themes at once. Their Statuspage names are UNCONFIRMED until task 1798
 reads them from the API: body background → `surface`; font → `text`; light font → `text-muted`; border → `line`; link →

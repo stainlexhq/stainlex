@@ -36,6 +36,7 @@ export class ProcessSwitch {
   wrapTarget(target: IPublishTarget): IPublishTarget {
     return {
       read: (key) => this.call(`read ${key}`, () => target.read(key)),
+      readBytes: (key) => this.call(`read ${key}`, () => target.readBytes(key)),
       list: (prefix) => this.call(`list ${prefix}`, () => target.list(prefix)),
       write: (key, body, options) =>
         this.call(`write ${key}`, () => {

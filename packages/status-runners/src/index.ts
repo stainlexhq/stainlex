@@ -5,6 +5,7 @@
  * Exports `createStatusRunnersModule`, which core's `status.wiring.ts` calls, and its type. The vendor SDKs and the Node
  * built-ins stay in this package.
  */
+export { AfterAnswerService } from './services/after-answer.service.js';
 export { FolderPublishTarget } from './services/folder.publish-target.js';
 export { NodeHttpServerService } from './services/node-http-server.service.js';
 export type { IRunningHttpServer } from './interfaces/i-running-http-server.js';

@@ -14,6 +14,8 @@ import type { IContentWriteContext } from '../interfaces/i-content-write-context
 import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeChange } from '../interfaces/i-downtime-change.js';
 import type { IDowntimeFields } from '../interfaces/i-downtime-fields.js';
+import type { IDowntimeListEntry } from '../interfaces/i-downtime-list-entry.js';
+import type { IDowntimeListQuery } from '../interfaces/i-downtime-list-query.js';
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fields.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
@@ -39,6 +41,7 @@ import type { IncidentRecordService } from './incident-record.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { readDowntime } from './read-downtime.function.js';
+import { readDowntimeList } from './read-downtime-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
 
 /**
@@ -84,6 +87,17 @@ export class DowntimeService {
    */
   read(pageId: string, downtimeId: string): Promise<IDowntime | null> {
     return readDowntime(this.store.reader, pageId, downtimeId);
+  }
+
+  /**
+   * Lists some planned downtime of a page, without the timelines.
+   *
+   * @param pageId - the page.
+   * @param query - which ones, and in which order.
+   * @returns the downtime, by its planned start.
+   */
+  list(pageId: string, query: IDowntimeListQuery): Promise<IDowntimeListEntry[]> {
+    return readDowntimeList(this.store.reader, pageId, query);
   }
 
   /**

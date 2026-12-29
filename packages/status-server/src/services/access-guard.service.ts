@@ -36,6 +36,11 @@ export class AccessGuardService implements IRouteGuard {
   }
 
   /** @inheritdoc */
+  async isSignedIn(request: Request): Promise<boolean> {
+    return (await this.parts.sessions.readSession(request)) !== null;
+  }
+
+  /** @inheritdoc */
   async identifyCaller(
     request: Request,
     route: Route,

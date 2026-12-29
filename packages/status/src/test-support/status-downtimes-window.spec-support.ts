@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
 
+import { IncidentState } from '../enums/incident-state.enum.js';
+import type { IDowntimeListEntry } from '../interfaces/i-downtime-list-entry.js';
+import type { IDowntimeListQuery } from '../interfaces/i-downtime-list-query.js';
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import {
   createComponents,
@@ -225,6 +228,50 @@ function defineOverlapTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The tests of the lists of the admin. */
+function defineListTests(databases: IStatusStoreDatabases): void {
+  it('lists what is planned from the soonest, without incidents', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const later = { name: 'later', scheduledFor: hour(5), scheduledUntil: hour(6) };
+    await planDowntime(firstContent, later);
+    const id = await planDowntime(firstContent, { name: 'soon', componentIds: [api] });
+    await firstContent.incidents.open(describeRequest('i'), describeOpening('investigating'));
+
+    const query = { states: [IncidentState.scheduled], limit: 9, isLatestFirst: false };
+    const listed = await firstContent.downtimes.list('page', query);
+
+    expect(listed.map(({ name }) => name)).toEqual(['soon', 'later']);
+    expect(listed[0]).toEqual({
+      ...{ id, name: 'soon', state: 'scheduled', startedAt: hour(2), resolvedAt: null },
+      ...{ scheduledFor: hour(2), scheduledUntil: hour(3) },
+      components: [{ id: api, status: 'under_maintenance' }],
+    });
+  });
+
+  it('lists what is over from the latest, and goes on after the last one', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { downtimes } = firstContent;
+    const later = { name: 'later', scheduledFor: hour(5), scheduledUntil: hour(6) };
+    for (const parts of [{ name: 'soon' }, later]) {
+      const id = await planDowntime(firstContent, parts);
+      await downtimes.update(describeRequest(`cancel ${parts.name}`), id, goTo('cancelled'));
+    }
+    const query = { states: [IncidentState.cancelled], isLatestFirst: true };
+
+    const first = await downtimes.list('page', { ...query, limit: 1 });
+    const second = await downtimes.list('page', { ...query, limit: 9, ...toCursor(first) });
+
+    expect([...first, ...second].map(({ name }) => name)).toEqual(['later', 'soon']);
+  });
+}
+
+/** @returns where the next list begins. */
+function toCursor(entries: readonly IDowntimeListEntry[]): Pick<IDowntimeListQuery, 'after'> {
+  const last = entries.at(-1);
+  return last === undefined ? {} : { after: { id: last.id, scheduledFor: last.scheduledFor } };
+}
+
 /**
  * The tests of the window of a downtime (F50, SP-52, SP-53; design part 2 §8.1 and §8.3).
  *
@@ -236,4 +283,5 @@ export function defineDowntimeWindowTests(databases: IStatusStoreDatabases): voi
   defineRefusalTests(databases);
   defineOneTapTests(databases);
   defineOverlapTests(databases);
+  defineListTests(databases);
 }

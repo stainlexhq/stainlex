@@ -12,7 +12,10 @@ import type { IRunHistoryDelivery } from '../interfaces/i-run-history-delivery.j
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 
+import { CheckDayService } from './check-day.service.js';
 import { toOpenClaim } from './open-claim.function.js';
+import { readDaysUpdatedAt } from './summary-days-mark.function.js';
+
 /** One UTC day in milliseconds. */
 const dayMs = 86_400_000;
 
@@ -21,16 +24,20 @@ const dayMs = 86_400_000;
  * §A.4, design §4.4): the run path folds one record per run, the dashboard reads p50 and p95.
  *
  * @remarks
- * Pure: no clock, no store. The summary's `updatedAt` is the folded record's `finishedAt`, and its days are cut by
- * the record's own UTC day, so the same records always fold to the same bytes.
+ * Pure: no clock, no store. The summary's `updatedAt` is the folded record's `finishedAt`, and the days it still holds
+ * are cut by the record's own UTC day, so the same records always fold to the same bytes. The days are in daily files
+ * (F50, appendix 2 §G); a summary counts them only where the store has no place for those.
  */
 export class RunHistorySummaryService {
+  private readonly dayFigures = new CheckDayService();
+
   /**
    * Folds a run record into its location's summary.
    *
    * @remarks
-   * Each of the record's checks gains a result in `recent` (the newest `historyRecentKept` kept, oldest first) and is
-   * counted in its UTC day; days older than `keepDays` before the record's day are dropped. A failed check becomes the
+   * Each of the record's checks gains a result in `recent` (the newest `historyRecentKept` kept, oldest first). With
+   * `keepDays` it is counted in its UTC day too, and days older than `keepDays` before the record's day are dropped;
+   * without, the days stay as they are, and the summary says since when. A failed check becomes the
    * `lastFailure`, and the run's deliveries that name a check are kept with it (ruling R29). A check the run did
    * not select (the daemon runs only the due ones) or did not reach (`notRun`) keeps its entry unchanged, so its newest
    * result stays the last real one for the quorum, the streaks and the uptime. A check's `lastClaimSeq` is the quorum's,
@@ -38,7 +45,8 @@ export class RunHistorySummaryService {
    *
    * @param summary - the location's summary, or `null` when it has none.
    * @param record - the run's record.
-   * @param keepDays - whole UTC days a check keeps, the record's day included.
+   * @param keepDays - whole UTC days a check keeps in the summary, the record's day included; `null` when the run is
+   *   counted in its daily file.
    * @param lastClaimSeqs - each check's newest quorum claim seen (design 2 §7.5); a check absent here, or every check
    *   when it is absent, keeps its `lastClaimSeq` and `openClaim`.
    * @returns a new summary for the record's location, checks sorted by name.
@@ -46,7 +54,7 @@ export class RunHistorySummaryService {
   foldRecordIntoSummary(
     summary: IRunHistorySummary | null,
     record: IRunHistoryRecord,
-    keepDays: number,
+    keepDays: number | null,
     lastClaimSeqs: ReadonlyMap<string, number> = new Map(),
   ): IRunHistorySummary {
     const checksByName = new Map((summary?.checks ?? []).map((check) => [check.name, check]));
@@ -59,12 +67,28 @@ export class RunHistorySummaryService {
         seq === undefined ? folded : { ...folded, openClaim: toOpenClaim(seq), lastClaimSeq: seq },
       );
     }
+    const checks = [...checksByName.values()].sort((left, right) =>
+      left.name < right.name ? -1 : 1,
+    );
     return {
       schemaVersion: 1,
       location: record.location,
       updatedAt: record.finishedAt,
-      checks: [...checksByName.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
+      ...this.markOldDays(summary, checks, keepDays),
+      checks,
     };
+  }
+
+  /** Since when the days the checks still hold are as they are; nothing when they hold none, or this run changed them. */
+  private markOldDays(
+    summary: IRunHistorySummary | null,
+    checks: readonly IRunHistoryCheckSummary[],
+    keepDays: number | null,
+  ): Pick<IRunHistorySummary, 'daysUpdatedAt'> {
+    const isHoldingOldDays = keepDays === null && checks.some(({ days }) => days.length > 0);
+    return summary !== null && isHoldingOldDays
+      ? { daysUpdatedAt: readDaysUpdatedAt(summary) }
+      : {};
   }
 
   /**
@@ -95,7 +119,7 @@ export class RunHistorySummaryService {
     previous: IRunHistoryCheckSummary | undefined,
     check: IRunHistoryCheck,
     record: IRunHistoryRecord,
-    keepDays: number,
+    keepDays: number | null,
   ): IRunHistoryCheckSummary {
     const base = previous ?? { recent: [], days: [], lastFailure: null, openClaim: null };
     const result = {
@@ -111,7 +135,10 @@ export class RunHistorySummaryService {
     return {
       name: check.name,
       recent: [...base.recent, result].slice(-historyRecentKept),
-      days: this.foldDay(base.days, check, record.startedAt.slice(0, 10), keepDays),
+      days:
+        keepDays === null
+          ? base.days
+          : this.foldDay(base.days, check, record.startedAt.slice(0, 10), keepDays),
       lastFailure,
       openClaim: base.openClaim,
       ...(deliveries.length > 0 ? { deliveries } : {}),
@@ -163,34 +190,13 @@ export class RunHistorySummaryService {
     const oldestKept = new Date(Date.parse(date) - (keepDays - 1) * dayMs)
       .toISOString()
       .slice(0, 10);
-    const day = days.find((candidate) => candidate.date === date) ?? {
-      date,
-      runs: 0,
-      failures: 0,
-      missedRuns: 0,
-      latencyBuckets: Array.from({ length: historyLatencyBucketBoundsMs.length + 1 }, () => 0),
-    };
-    const isFailed = check.status === MonitorCheckStatus.failed;
-    const folded: IRunHistoryDay = {
-      date,
-      runs: day.runs + 1,
-      failures: day.failures + (isFailed ? 1 : 0),
-      missedRuns: day.missedRuns + check.missedRuns,
-      latencyBuckets: this.countLatency(day.latencyBuckets, check),
-    };
+    const figures = this.dayFigures.addFigures(
+      this.dayFigures.mapToFigures(days.find((candidate) => candidate.date === date)),
+      this.dayFigures.readFigures(check),
+    );
     return [
       ...days.filter((candidate) => candidate.date !== date && candidate.date >= oldestKept),
-      folded,
+      this.dayFigures.mapToHistoryDay(date, figures),
     ].sort((left, right) => (left.date < right.date ? -1 : 1));
-  }
-
-  /** The buckets with the check's duration counted; a skipped check ran nothing and is not counted. */
-  private countLatency(latencyBuckets: readonly number[], check: IRunHistoryCheck): number[] {
-    if (check.status === MonitorCheckStatus.skipped) {
-      return [...latencyBuckets];
-    }
-    const boundIndex = historyLatencyBucketBoundsMs.findIndex((bound) => check.durationMs <= bound);
-    const index = boundIndex === -1 ? historyLatencyBucketBoundsMs.length : boundIndex;
-    return latencyBuckets.map((count, bucket) => (bucket === index ? count + 1 : count));
   }
 }

@@ -14,7 +14,7 @@ import { createStatusConfigReader } from './status-config.wiring.js';
  *
  * @param options - the front end's clock and randomness.
  * @param yamlSourceService - parses `status.yml` with source positions.
- * @param httpRequester - opens the page's address for `status init`.
+ * @param httpRequester - opens the page's address for `status init`, and calls Slack and the heartbeat for `status serve`.
  * @returns the pipeline field.
  * @remarks
  * The admin and the adapters are loaded only when a command asks for them, because writing without the admin must not
@@ -27,6 +27,12 @@ export function createStatusMethods(
 ): Pick<IStainlexCore, 'status'> {
   const parts: IStatusModuleParts = { clock: options.clock, random: options.random };
   const statusModule = createStatusModule(parts);
+  const loadServerModule = async (): Promise<IStatusServerModule> => {
+    const { createStatusServerModule, WebCryptoSecretSource } =
+      await import('@stainlex/status-server');
+    const secretSource = new WebCryptoSecretSource();
+    return createStatusServerModule({ ...parts, statusModule, secretSource });
+  };
   return {
     status: {
       statusModule,
@@ -35,11 +41,14 @@ export function createStatusMethods(
         const { createStatusRunnersModule } = await import('@stainlex/status-runners');
         return createStatusRunnersModule().openStatusDatabase(filePath);
       },
-      loadServerModule: async (): Promise<IStatusServerModule> => {
-        const { createStatusServerModule, WebCryptoSecretSource } =
-          await import('@stainlex/status-server');
-        const secretSource = new WebCryptoSecretSource();
-        return createStatusServerModule({ ...parts, statusModule, secretSource });
+      loadServerModule,
+      serve: async (request, signal): Promise<void> => {
+        const { createStatusServeService } = await import('./status-serve.wiring.js');
+        const serverModule = await loadServerModule();
+        await createStatusServeService(options, httpRequester, statusModule, serverModule).serve(
+          request,
+          signal,
+        );
       },
       init: async (request): Promise<IStatusInitOutcome> => {
         const { createStatusInitService } = await import('./status-init.wiring.js');

@@ -5,6 +5,8 @@ import {
   type ClaimCreateOutcome,
   type IAlertClaim,
   type IAlertClaimStore,
+  type ICheckDay,
+  type ICheckDayRead,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
@@ -95,6 +97,26 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
+  readDay(location: string, date: string): Promise<ICheckDayRead> {
+    return this.target.readDay(location, date);
+  }
+
+  /** @inheritdoc */
+  readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    return this.target.readDays(location, firstDate, lastDate);
+  }
+
+  /** @inheritdoc */
+  writeDay(
+    location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.target.writeDay(location, date, day, revision);
+  }
+
+  /** @inheritdoc */
   readFeed(location: string): Promise<IStatusFeedRead> {
     return this.target.readFeed(location);
   }
@@ -110,8 +132,13 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
-  prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    return this.target.prune(location, before, failureDetailKept);
+  prune(
+    location: string,
+    before: string,
+    failureDetailKept: number,
+    daysBefore: string,
+  ): Promise<void> {
+    return this.target.prune(location, before, failureDetailKept, daysBefore);
   }
 
   /** @inheritdoc */

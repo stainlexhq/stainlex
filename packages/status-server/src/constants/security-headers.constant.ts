@@ -12,6 +12,7 @@ const contentSecurityPolicy = [
   "img-src 'self' data:",
   "font-src 'self'",
   "form-action 'self'",
+  "frame-src 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
 ].join('; ');
@@ -32,4 +33,26 @@ export const securityHeaders: ReadonlyMap<string, string> = new Map([
   ['Strict-Transport-Security', 'max-age=31536000'],
   ['X-Content-Type-Options', 'nosniff'],
   ['X-Frame-Options', 'DENY'],
+]);
+
+/**
+ * What replaces some of them for the preview of the public page (F50, design part 3 §15). It is shown in a frame of our own,
+ * and `sandbox` gives it an origin that is nobody's: it runs no script, sends no form, opens no window and cannot reach the
+ * admin around it. It loads nothing, because all it needs is in it.
+ */
+export const previewHeaders: ReadonlyMap<string, string> = new Map([
+  [
+    'Content-Security-Policy',
+    [
+      "default-src 'none'",
+      'style-src data:',
+      'font-src data:',
+      'img-src data:',
+      "form-action 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'self'",
+      'sandbox',
+    ].join('; '),
+  ],
+  ['X-Frame-Options', 'SAMEORIGIN'],
 ]);

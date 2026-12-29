@@ -72,7 +72,7 @@ export class IncidentPageService {
    */
   toResponse(
     { page, member }: IIncidentScreenView,
-    screen: Omit<IAdminScreen, 'pageName' | 'publicUrl' | 'menuPath' | 'member'>,
+    screen: Omit<IAdminScreen, 'brand' | 'publicUrl' | 'menuPath' | 'member'>,
     status = 200,
   ): Response {
     return this.pages.toResponse(page, { ...screen, menuPath, member }, status);
