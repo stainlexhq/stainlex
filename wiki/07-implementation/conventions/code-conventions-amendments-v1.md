@@ -174,3 +174,8 @@ One tool makes both constants: after a change to either run `pnpm --filter @stai
 The script of the admin may also import `@stainlex/status/preview`, and nothing else from another package: the public page's own
 Markdown function and rule for marks, so that a preview cannot differ from the page. That entry imports nothing a browser
 lacks. The public page's script may not import it, because every reader would load it.
+
+## Amendment, 2026-12-29 (F50 task 1774)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`: `*.host-disk.ts` (the
+`IHostDisk` of `status doctor`, `node.host-disk.ts`). The placement checker has the row.

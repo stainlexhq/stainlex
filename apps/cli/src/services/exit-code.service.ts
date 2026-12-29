@@ -2,6 +2,7 @@ import type {
   IBuildOutcome,
   IConformanceReport,
   IDiffOutcome,
+  IDoctorReport,
   IMigrateOutcome,
   IPreviewOutcome,
   IReleaseStatusOutcome,
@@ -41,6 +42,16 @@ export class ExitCodeService {
    */
   resolveStatusPublishExitCode({ result }: Pick<IStorePublishOutcome, 'result'>): ExitCode {
     return result === PublishResult.overtaken ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of `stainlex status doctor` (F50).
+   *
+   * @param report - what was found.
+   * @returns `1` when there is an Error among the findings, else `0`: a Warning or a Note does not fail the command.
+   */
+  resolveStatusDoctorExitCode({ isFailing }: Pick<IDoctorReport, 'isFailing'>): ExitCode {
+    return isFailing ? ExitCode.failed : ExitCode.success;
   }
 
   /**

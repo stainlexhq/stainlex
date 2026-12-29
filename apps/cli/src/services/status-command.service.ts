@@ -4,6 +4,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
+import { StatusDoctorCommandService } from './status-doctor-command.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
 import { StatusPreviewCommandService } from './status-preview-command.service.js';
@@ -48,6 +49,10 @@ export class StatusCommandService {
     ).register(status, commandRun);
     new StatusSchemaCommandService(this.diagnosticsReporterService).register(status);
     new StatusServeCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusDoctorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+      status,
+      commandRun,
+    );
     new StatusPublishCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       status,
       commandRun,

@@ -128,6 +128,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     preview: failUncalled,
     loadServerModule: failUncalled,
     serve: failUncalled,
+    doctor: failUncalled,
     init: failUncalled,
   },
 };
