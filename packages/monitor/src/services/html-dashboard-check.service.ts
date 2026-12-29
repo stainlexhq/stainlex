@@ -88,7 +88,13 @@ export class HtmlDashboardCheckService {
       `<h2>Daily results, last ${dates.length} days</h2>`,
       '<p class="note">One bar per day. The red top is the share of runs that failed, drawn at least a quarter high ' +
         'so a single failure shows; a ring under a bar marks missed runs.</p>',
-      this.charts.renderDailyBars(check.locations, dates),
+      this.charts.renderDailyBars(
+        check.locations.map(({ location, summary }) => ({
+          label: location,
+          days: summary?.days ?? [],
+        })),
+        dates,
+      ),
       '<h3>Days with failures or missed runs</h3>',
       this.renderDayList(check.locations, dates),
       '<h2>Latency, p95 per day</h2>',
