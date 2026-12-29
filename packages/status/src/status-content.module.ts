@@ -10,6 +10,7 @@ import { ComponentStartDateService } from './services/component-start-date.servi
 import { ComponentStatusService } from './services/component-status.service.js';
 import { DowntimeService } from './services/downtime.service.js';
 import { DowntimeOverlapService } from './services/downtime-overlap.service.js';
+import { EventReadService } from './services/event-read.service.js';
 import { IncidentService } from './services/incident.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
@@ -35,6 +36,7 @@ export function createStatusContentServices(
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, random),
+    events: new EventReadService(store),
     changeLog: new ChangeLogService(store.reader),
     downtimes: new DowntimeService(store, records, random),
     downtimeOverlaps: new DowntimeOverlapService(store),

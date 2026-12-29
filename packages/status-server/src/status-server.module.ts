@@ -118,7 +118,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...peopleRoutes,
         ...createComponentRoutes(tools),
         ...createIncidentRoutes({ ...tools, members }),
-        ...createApiRoutes(store, tools.content, random),
+        ...createApiRoutes(store, tools, publicUrl, random),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },

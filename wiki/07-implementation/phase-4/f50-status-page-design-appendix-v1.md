@@ -100,6 +100,7 @@ CREATE TABLE incidentComponent (         -- the status an open incident claims f
 CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
+  isTellingWanted INTEGER NOT NULL DEFAULT 1,                        -- whether its maker wants people told
   isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 );
 CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
@@ -193,6 +194,9 @@ finds "the same incident changed" by it: a row with the same target and a later 
 
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.
+
+`incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
+Core, which sends the first mail. `isTold` says something else, that people were told.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
@@ -350,6 +354,24 @@ As built (task 1760, 2026-12-29): an address may end in `.json`, as those in the
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
 their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
 if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+
+As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
+
+- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
+  switches about telling people are taken, not kept, and come back as `false`. So are `metadata` (`{}`),
+  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
+- **A public update needs a text,** in `body`, unless it starts, completes or cancels downtime. A time needs its offset.
+- **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
+  all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
+  with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
+- **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
+- **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
+  in uptime.
+- **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
+- **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
+  a decision, not the dismissed and the withdrawn ones.
+- **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
+  a `read` key may ask. It does not preview downtime.
 
 ## E. Public files
 

@@ -17,6 +17,7 @@ import { readApiChoice, readApiObject, readApiSwitch, readApiText } from './api-
 import type { ApiListService } from './api-list.service.js';
 import { createDeletedSinceRefusal } from './api-refusal.function.js';
 import { toApiTime } from './api-time.function.js';
+import { toApiComponent } from './to-api-component.function.js';
 
 /**
  * The calls for components (F50, SP-173, appendix §D), in the shapes of the [REST API
@@ -108,7 +109,7 @@ export class ApiComponentService {
     if (component === undefined) {
       throw createDeletedSinceRefusal('component');
     }
-    return this.mapComponent(component, pageId);
+    return toApiComponent(component, pageId);
   }
 
   /** @returns the components and the groups in the page's order. */
@@ -120,35 +121,16 @@ export class ApiComponentService {
     const componentsByGroup = Map.groupBy(components, ({ groupId }) => groupId);
     const alone = componentsByGroup.get(null) ?? [];
     const sections = [
-      ...alone.map((component) => [this.mapComponent(component, pageId)]),
+      ...alone.map((component) => [toApiComponent(component, pageId)]),
       ...groups.map((group) => {
         const members = componentsByGroup.get(group.id) ?? [];
         return [
           this.mapGroup(group, members, pageId),
-          ...members.map((component) => this.mapComponent(component, pageId)),
+          ...members.map((component) => toApiComponent(component, pageId)),
         ];
       }),
     ];
     return sections.sort(([a], [b]) => (a?.position ?? 0) - (b?.position ?? 0)).flat();
-  }
-
-  private mapComponent(component: IComponent, pageId: string): IApiComponent {
-    return {
-      id: component.id,
-      page_id: pageId,
-      group_id: component.groupId,
-      created_at: toApiTime(component.createdAt),
-      updated_at: toApiTime(component.updatedAt),
-      group: false,
-      name: component.name,
-      description: component.description,
-      position: component.position,
-      status: component.shownStatus,
-      showcase: component.isUptimeShown,
-      only_show_if_degraded: component.isShownOnlyWhenDegraded,
-      automation_email: null,
-      start_date: component.startDate,
-    };
   }
 
   /** @returns a group as a component. UNCONFIRMED: that its status is the worst of its components'. */

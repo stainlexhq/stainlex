@@ -65,14 +65,17 @@ export class IncidentRecordService {
     incident: IIncident,
     present: IIncident | null,
   ): Promise<IStatusStatement[]> {
-    const { claims, troubledStatuses, ...standing } = resolveIncidentTimeline(
-      incident.startedAt,
-      incident.updates,
-    );
-    // Not from where its components stand now: once all of them work again, the history would call an outage harmless.
-    const impact = this.impacts.resolveImpact(troubledStatuses);
-    const event = { ...incident, ...standing, impact };
-    return this.planEvent(context, pageId, { kind: EventKind.incident, event, claims }, present);
+    return this.planEvent(context, pageId, this.resolveEvent(incident), present);
+  }
+
+  /**
+   * Works out all that follows from the updates of an incident, and writes nothing.
+   *
+   * @param incident - the incident with its fields and updates, the updates in the order of their times.
+   * @returns the incident as writing it would make it.
+   */
+  resolveIncident(incident: IIncident): IIncident {
+    return this.resolveEvent(incident).event;
   }
 
   /**
@@ -135,6 +138,17 @@ export class IncidentRecordService {
         ...updates.flatMap(({ body, displayAt }) => toIncidentTexts({ displayAt, message: body })),
       ],
     };
+  }
+
+  /** @returns an incident with its state, its impact and what it claimed when. */
+  private resolveEvent(incident: IIncident): IResolvedEvent {
+    const { claims, troubledStatuses, ...standing } = resolveIncidentTimeline(
+      incident.startedAt,
+      incident.updates,
+    );
+    // Not from where its components stand now: once all of them work again, the history would call an outage harmless.
+    const impact = this.impacts.resolveImpact(troubledStatuses);
+    return { kind: EventKind.incident, event: { ...incident, ...standing, impact }, claims };
   }
 
   /** Plans what both kinds have in common. */
@@ -201,13 +215,15 @@ function toUpdateUpserts(incident: IIncident, present: IIncident | null): IStatu
 /** @returns the statement that writes one update. Whether people were told of it stays. */
 function toUpdateUpsert(incidentId: string, update: IIncidentUpdate): IStatusStatement {
   return {
-    sql: `INSERT INTO incidentUpdate (id, incidentId, state, body, displayAt, createdAt, editedAt, isPublic, componentsJson)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+    sql: `INSERT INTO incidentUpdate (id, incidentId, state, body, displayAt, createdAt, editedAt, isPublic, componentsJson,
+    isTellingWanted)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
   ON CONFLICT (id) DO UPDATE SET body = excluded.body, displayAt = excluded.displayAt, editedAt = excluded.editedAt,
-    componentsJson = excluded.componentsJson`,
+    componentsJson = excluded.componentsJson, isTellingWanted = excluded.isTellingWanted`,
     values: [
       ...[update.id, incidentId, update.state, update.body, update.displayAt, update.createdAt],
       ...[update.editedAt, Number(update.isPublic), JSON.stringify(update.components)],
+      Number(update.isTellingWanted),
     ],
   };
 }

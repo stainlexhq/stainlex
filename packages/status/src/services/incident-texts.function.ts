@@ -1,4 +1,5 @@
 import type { IChangeText } from '../interfaces/i-change-text.js';
+import type { IIncidentChange } from '../interfaces/i-incident-change.js';
 import type { IIncidentOpening } from '../interfaces/i-incident-opening.js';
 import { toChangeTexts } from './change-texts.function.js';
 
@@ -13,7 +14,7 @@ export function toIncidentTexts({
   startedAt,
   displayAt,
   ...others
-}: Partial<IIncidentOpening>): IChangeText[] {
+}: Partial<IIncidentOpening & IIncidentChange>): IChangeText[] {
   return toChangeTexts({
     ...others,
     components: components?.map(({ id, status }) => `${id}=${status}`),

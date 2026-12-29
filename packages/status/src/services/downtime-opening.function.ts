@@ -39,10 +39,10 @@ export function describeNewDowntime(
   atMs: number,
 ): IDowntime {
   const { id, updateId, state = IncidentState.scheduled } = opening;
-  const { message = '', displayAt = atMs, scheduledFor } = opening;
+  const { message = '', displayAt = atMs, scheduledFor, isTellingWanted = true } = opening;
   const update: IIncidentUpdate = {
     ...{ id: updateId, state, body: message, displayAt, createdAt: atMs, editedAt: null },
-    ...{ isPublic: true, components: [] },
+    ...{ isPublic: true, isTellingWanted, components: [] },
   };
   return {
     ...describeDowntimeParts(resolveOpeningFields(opening)),

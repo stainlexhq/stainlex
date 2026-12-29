@@ -89,6 +89,7 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
+  isTellingWanted INTEGER NOT NULL DEFAULT 1,                        -- whether its maker wants people told
   isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 )`,
     `CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt)`,

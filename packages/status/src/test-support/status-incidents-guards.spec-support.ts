@@ -55,6 +55,90 @@ function defineOwnershipTests(databases: IStatusStoreDatabases): void {
   });
 }
 
+/** The test of what is kept for the release that tells people. */
+function defineTellingTest(databases: IStatusStoreDatabases): void {
+  it('keeps whether people are to be told of an update, and does not call it edited', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const opening = describeOpening('investigating', { updateId: 'firstupdate1' });
+    const quiet = { ...opening, isTellingWanted: false };
+    const { id } = (await incidents.open(describeRequest('i'), quiet)).target;
+    await incidents.update(describeRequest('u'), id, { message: 'More.' });
+    const { updates } = await requireRead(firstContent, id);
+    expect(updates.map(({ isTellingWanted }) => isTellingWanted)).toEqual([false, true]);
+
+    const edit = { isTellingWanted: true };
+    const record = await incidents.editUpdate(describeRequest('e'), id, 'firstupdate1', edit);
+
+    const [edited] = (await requireRead(firstContent, id)).updates;
+    expect(edited).toMatchObject({ isTellingWanted: true, editedAt: null });
+    expect(record.replacedTexts).toEqual([{ name: 'isTellingWanted', text: 'false' }]);
+    expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(0);
+  });
+}
+
+/** The tests of a change that also says something, and of one that is only tried. */
+function defineChangeTests(databases: IStatusStoreDatabases): void {
+  it('writes a change and what is said with it at once, or neither', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const { id } = (await incidents.open(describeRequest('i'), describeOpening('investigating')))
+      .target;
+    const before = await requireRead(firstContent, id);
+    const state = 'identified' as IncidentState;
+    const renamed = { name: 'Renamed', state };
+
+    await expectRefused([['messageMissing', incidents.change(describeRequest('x'), id, renamed)]]);
+    expect(await requireRead(firstContent, id)).toEqual(before);
+  });
+
+  it('names a component in a change without a word on its status, once', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = '', web = ''] = await createComponents(firstContent, 'API', 'Web');
+    const opening = describeOpening('investigating', { components: [say(api, 'major_outage')] });
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    const state = 'identified' as IncidentState;
+    const change = {
+      ...{ name: 'Renamed', state, message: 'We know why.', namedComponentIds: [api, web] },
+    };
+    const record = await incidents.change(describeRequest('c'), id, change);
+
+    // Web is said to work; what is said of the API stays.
+    const components = [say(api, 'major_outage'), say(web, 'operational')];
+    const changed = await requireRead(firstContent, id);
+    expect(changed).toMatchObject({ name: 'Renamed', state, components });
+    expect(changed.updates).toHaveLength(2);
+    expect(await incidents.change(describeRequest('c'), id, change)).toEqual(record);
+    await incidents.change(describeRequest('n'), id, { state, name: 'Again' });
+    expect((await requireRead(firstContent, id)).updates).toHaveLength(2);
+  });
+
+  it('works out a new incident as opening it would, and writes nothing', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { incidents } = firstContent;
+    const [api = ''] = await createComponents(firstContent, 'API');
+    const opening = describeOpening('investigating', { components: [say(api, 'major_outage')] });
+    const before = await readEverything(first);
+
+    const preview = await incidents.preview(describeRequest('p'), opening, startMs);
+
+    expect(preview).toMatchObject({ state: 'investigating', impact: 'critical' });
+    const nameless = { ...opening, name: '' };
+    await expectRefused([
+      ['nameMissing', incidents.preview(describeRequest('p'), nameless, startMs)],
+      [
+        'moveNotAllowed',
+        incidents.preview(describeRequest('p'), describeOpening('draft'), startMs),
+      ],
+    ]);
+    expect(await readEverything(first)).toEqual(before);
+    const { id } = (await incidents.open(describeRequest('i'), opening)).target;
+    const { name, state, impact, components } = await requireRead(firstContent, id);
+    expect(preview).toMatchObject({ name, state, impact, components });
+  });
+}
+
 /** The tests of what an edit may change, and what it leaves. */
 function defineEditGuardTests(databases: IStatusStoreDatabases): void {
   it('keeps when an incident was published and who was told, whatever is edited', async () => {
@@ -76,6 +160,9 @@ function defineEditGuardTests(databases: IStatusStoreDatabases): void {
     ]);
     expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(1);
   });
+
+  defineTellingTest(databases);
+  defineChangeTests(databases);
 
   it('refuses a text that does not fit in an edit, and a start that is still to come', async () => {
     const { first, firstContent } = await openComponentServers(databases);

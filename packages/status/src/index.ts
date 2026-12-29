@@ -56,9 +56,12 @@ export type { IIncidentUpdate, IIncidentUpdateComponent } from './interfaces/i-i
 export type { IIncidentListEntry } from './interfaces/i-incident-list-entry.js';
 export type { IIncidentListQuery } from './interfaces/i-incident-list-query.js';
 export type { IIncidentOpening } from './interfaces/i-incident-opening.js';
+export type { IIncidentChange } from './interfaces/i-incident-change.js';
 export type { IIncidentUpdateFields } from './interfaces/i-incident-update-fields.js';
 export type { IIncidentUpdateEdit } from './interfaces/i-incident-update-edit.js';
 export type { IIncidentFields } from './interfaces/i-incident-fields.js';
+export type { EventReadService } from './services/event-read.service.js';
+export type { IEventQuery } from './interfaces/i-event-query.js';
 export type { DowntimeService } from './services/downtime.service.js';
 export type { DowntimeOverlapService } from './services/downtime-overlap.service.js';
 export type { IDowntime } from './interfaces/i-downtime.js';

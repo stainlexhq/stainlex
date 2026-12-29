@@ -175,7 +175,9 @@ export class DowntimeService {
     downtimeId: string,
     fields: IDowntimeChange,
   ): Promise<IChangeRecord> {
-    const { message, displayAt, updateId = createStatusId(this.random), ...parts } = fields;
+    const { message, state, displayAt, isTellingWanted, updateId, ...parts } = fields;
+    const said = { message, state, displayAt, isTellingWanted };
+    const newUpdateId = updateId ?? createStatusId(this.random);
     const { pageId, actor } = request.change;
     const change = {
       ...{ action: 'change', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
@@ -190,8 +192,8 @@ export class DowntimeService {
       assertSettledFieldsKept(present, presentFields, changedFields);
       const changed = { ...present, ...describeDowntimeParts(changedFields) };
       await assertComponentsKnown(context.reader, pageId, changed.components, present.components);
-      if (message !== undefined) {
-        const update = { message, displayAt, updateId };
+      if (message !== undefined || (state ?? present.state) !== present.state) {
+        const update = { ...said, updateId: newUpdateId };
         changed.updates = await addUpdate(context, request, present, update);
       }
       return {

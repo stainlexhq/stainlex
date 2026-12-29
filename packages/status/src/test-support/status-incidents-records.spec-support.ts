@@ -45,7 +45,13 @@ function defineIdTests(databases: IStatusStoreDatabases): void {
       updates: [
         {
           ...{ id: 'abc123def456', state: 'identified', body: 'We are looking.' },
-          ...{ displayAt: startMs, createdAt: startMs, editedAt: null, isPublic: true },
+          ...{
+            displayAt: startMs,
+            createdAt: startMs,
+            editedAt: null,
+            isPublic: true,
+            isTellingWanted: true,
+          },
           components: [],
         },
       ],

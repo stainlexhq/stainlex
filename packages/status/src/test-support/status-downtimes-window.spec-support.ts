@@ -51,7 +51,13 @@ function defineOpeningTests(databases: IStatusStoreDatabases): void {
       updates: [
         {
           ...{ id: ids.updateId, state: 'scheduled', body: 'We are doing planned work.' },
-          ...{ displayAt: startMs, createdAt: startMs, editedAt: null, isPublic: true },
+          ...{
+            displayAt: startMs,
+            createdAt: startMs,
+            editedAt: null,
+            isPublic: true,
+            isTellingWanted: true,
+          },
           components: [],
         },
       ],

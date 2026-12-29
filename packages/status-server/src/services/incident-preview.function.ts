@@ -73,7 +73,7 @@ export function describeValues(
 }
 
 /**
- * Says what readers will see of a draft that is published as it is.
+ * Says what readers will see of a draft that is published as it is, or of an incident that a call of the API would make.
  *
  * @param view - the page.
  * @param incident - the draft.
@@ -81,7 +81,7 @@ export function describeValues(
  * @returns the preview.
  */
 export function describeDraft(
-  view: IIncidentScreenView,
+  view: Pick<IIncidentScreenView, 'page' | 'components' | 'nowMs'>,
   incident: IIncident,
   state: IncidentState,
 ): IIncidentPreview {

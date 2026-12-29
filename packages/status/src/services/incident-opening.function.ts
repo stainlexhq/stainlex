@@ -33,9 +33,10 @@ export function describeNewIncident(
   assertPastTimes(opening);
   const { id, updateId, state, name, message = '', components = [] } = opening;
   const { displayAt = atMs, startedAt = displayAt, impactOverride = null } = opening;
+  const { isTellingWanted = true } = opening;
   const update = {
     ...{ id: updateId, state, body: message, displayAt, createdAt: atMs, editedAt: null },
-    isPublic: publicIncidentStates.includes(state),
+    ...{ isPublic: publicIncidentStates.includes(state), isTellingWanted },
     components: toUpdateComponents(components, state),
   };
   return {
