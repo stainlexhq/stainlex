@@ -95,7 +95,8 @@ export class SiteRowsService {
   /** Reads the groups, empty ones included. */
   private readGroups(pageId: string): Promise<ISiteGroup[]> {
     return this.reader.readAll<ISiteGroup>({
-      sql: 'SELECT id, name, description, position FROM componentGroup WHERE pageId = ?1 ORDER BY position, id',
+      sql: `SELECT id, name, description, position, createdAt AS createdAtMs, updatedAt AS updatedAtMs
+  FROM componentGroup WHERE pageId = ?1 ORDER BY position, id`,
       values: [pageId],
     });
   }

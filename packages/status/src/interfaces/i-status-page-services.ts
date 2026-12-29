@@ -1,3 +1,4 @@
+import type { ApiV2SummaryService } from '../services/api-v2-summary.service.js';
 import type { FrontPageService } from '../services/front-page.service.js';
 import type { HistoryPageService } from '../services/history-page.service.js';
 import type { IncidentPageService } from '../services/incident-page.service.js';
@@ -19,4 +20,6 @@ export interface IStatusPageServices {
   readonly incidentPage: IncidentPageService;
   /** What an address without a file shows. */
   readonly notFoundPage: NotFoundPageService;
+  /** The `/api/v2` files, for tools that read Statuspage's. */
+  readonly apiV2: ApiV2SummaryService;
 }

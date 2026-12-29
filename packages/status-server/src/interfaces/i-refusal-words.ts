@@ -4,4 +4,6 @@ export interface IRefusalWords {
   title: string;
   /** One sentence on what to do. */
   text: string;
+  /** What to type in a terminal, when that is the way on. */
+  command?: string;
 }

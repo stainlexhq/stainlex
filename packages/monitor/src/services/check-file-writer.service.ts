@@ -17,6 +17,9 @@ import { monitorCheckFileSchema } from '../schemas/monitor-check-file.schema.js'
 /** The step scripts written as block scalars. */
 const scriptKeys = ['before', 'after'] as const;
 
+/** The permissions Node gives a new file, less the user's `umask`. */
+const usualFileMode = 0o666;
+
 /** How many Ajv errors a refusal names. */
 const reportedErrorCount = 3;
 
@@ -105,7 +108,11 @@ export class CheckFileWriterService {
       const absolutePath = resolve(this.targetDirectory, file.path);
       try {
         mkdirSync(dirname(absolutePath), { recursive: true });
-        writeFileSync(absolutePath, file.text, { encoding: 'utf8', flag: 'wx' });
+        writeFileSync(absolutePath, file.text, {
+          encoding: 'utf8',
+          flag: 'wx',
+          mode: file.mode ?? usualFileMode,
+        });
       } catch (error) {
         if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
           throw error;

@@ -41,7 +41,7 @@ export function readComponentGroups(
   pageId: string,
 ): Promise<IComponentGroup[]> {
   return reader.readAll<IComponentGroup>({
-    sql: 'SELECT id, name, description, position FROM componentGroup WHERE pageId = ?1 ORDER BY position, id',
+    sql: 'SELECT id, name, description, position, createdAt, updatedAt FROM componentGroup WHERE pageId = ?1 ORDER BY position, id',
     values: [pageId],
   });
 }

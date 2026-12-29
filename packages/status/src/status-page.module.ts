@@ -1,6 +1,9 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { IStatusPageServices } from './interfaces/i-status-page-services.js';
+import { ApiV2ComponentService } from './services/api-v2-component.service.js';
+import { ApiV2IncidentService } from './services/api-v2-incident.service.js';
+import { ApiV2SummaryService } from './services/api-v2-summary.service.js';
 import { ComponentListService } from './services/component-list.service.js';
 import { EventBlockService } from './services/event-block.service.js';
 import { EventListService } from './services/event-list.service.js';
@@ -59,5 +62,6 @@ export function createStatusPageServices(): IStatusPageServices {
     }),
     incidentPage: new IncidentPageService(shell, time, blocks, markdown),
     notFoundPage: new NotFoundPageService(shell),
+    apiV2: new ApiV2SummaryService(new ApiV2ComponentService(), new ApiV2IncidentService()),
   };
 }
