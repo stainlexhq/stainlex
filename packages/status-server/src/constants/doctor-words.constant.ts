@@ -136,6 +136,25 @@ export const doctorWords = {
       nextStep: 'First do what is said about the store of the backups, then run doctor again.',
     },
   },
+  drill: {
+    name: 'The last drill',
+    never: 'Nobody has rehearsed how to write to the page without the admin.',
+    old: (days: number, at: string): string =>
+      `The last drill was ${String(days)} days ago, on ${at}. A key or a habit can be gone by now.`,
+    why: 'In an outage of the admin that is the only way to tell your readers anything.',
+    nextStep: (address: string): string =>
+      `Run this where you would be in an outage, with the key of the store. Readers see nothing of it: \`stainlex status publish --without-admin --drill --store ${address}\``,
+    notReadable: 'First do what is said about the public store, then run doctor again.',
+  },
+  conflicts: {
+    name: 'Changes made without the admin',
+    waiting: (count: number, described: readonly string[], adminUrl: string): IDoctorAdvice => ({
+      problem: `${String(count)} ${count === 1 ? 'change' : 'changes'} made without the admin did not fit, and a person must decide. ${described.join(' ')}${count > described.length ? ` There are ${String(count - described.length)} more.` : ''}`,
+      nextStep: `Look at each in the admin, and decide: ${adminUrl}/log`,
+    }),
+    one: (seenAt: string, reason: string | null): string =>
+      reason === null ? `Found ${seenAt}.` : `Found ${seenAt}: ${reason}`,
+  },
   anyStore: {
     halfKey: `Set both variables in .env, ${restartText}`,
     onlyFromGoogle:
@@ -186,6 +205,7 @@ export const doctorWords = {
       nextStep: 'Run doctor again. If it fails again, check the DNS server of this machine.',
     }),
   },
+  notMade: 'This was not checked, because the public store cannot be read.',
   noFeed: {
     problem: 'This was not checked, because no news of the monitor could be read.',
     nextStep: "First do what is said about the monitor's news, then run doctor again.",

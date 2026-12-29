@@ -340,6 +340,9 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Status/SignInMethodInvalid` | Error | A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself | [F50](f50-status-page.md) |
 | `Status/BackupMissing` | Warning | No good backup in the last day | [F50](f50-status-page.md) |
 | `Status/DrillDue` | Note | No rehearsal of `--without-admin` in 90 days | [F50](f50-status-page.md) |
+| `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database | [F50](f50-status-page.md) |
+| `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server | [F50](f50-status-page.md) |
+| `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address | [F50](f50-status-page.md) |
 | `Import/AmbiguousSource` | Fatal | `init` / `migrate`: the markers of more than one import source were found; lists each source with its markers; fix "Pass `--from <source>`." (M19 design appendix §6.2) | [F46](f46-stainless-migration.md) |
 | `Import/UnsupportedSourceFormat` | Fatal | the import source's API is not OpenAPI (a Fern Definition, AsyncAPI, proto, OpenRPC or Conjure); names the vendor's export command | [F46](f46-stainless-migration.md) |
 | `Import/SpecNotLocal` | Error | the import source's spec is hosted or in a registry; fix "Export the spec into the repository and re-run with `--spec`." | [F46](f46-stainless-migration.md) |

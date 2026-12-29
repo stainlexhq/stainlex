@@ -36,7 +36,7 @@ export class DoctorHostService implements IDoctorPart {
     return [
       {
         name: config.name,
-        failure: { code: null, severity: error, nextStep: config.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: warning, nextStep: config.nextStep },
         run: () => Promise.resolve(this.listConfigFaults()),
       },
       {
@@ -46,12 +46,12 @@ export class DoctorHostService implements IDoctorPart {
       },
       {
         name: disk.name,
-        failure: { code: null, severity: warning, nextStep: disk.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: warning, nextStep: disk.nextStep },
         run: () => this.checkDisk(),
       },
       {
         name: work.name,
-        failure: { code: null, severity: warning, nextStep: work.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: warning, nextStep: work.nextStep },
         run: () => this.listStoppedParts(),
       },
       // The server of a folder is mostly this machine, whose clock says nothing about itself.
@@ -85,7 +85,7 @@ export class DoctorHostService implements IDoctorPart {
         : [{ code: 'Status/DatabaseUnusable', severity: error, ...network(networkKind) }]),
       ...(freeBytes >= doctorLimits.smallestFreeBytes
         ? []
-        : [{ code: null, severity: warning, ...low(freeMegabytes) }]),
+        : [{ code: 'Status/DiskNearlyFull', severity: warning, ...low(freeMegabytes) }]),
     ];
   }
 
@@ -94,7 +94,7 @@ export class DoctorHostService implements IDoctorPart {
     const { work, database } = doctorWords;
     const reader = await this.options.openReader().catch(() => null);
     if (reader === null) {
-      return [{ code: null, severity: note, ...database.notReadable }];
+      return [{ code: 'Status/CheckNotMade', severity: note, ...database.notReadable }];
     }
     const [publications, parts] = await Promise.all([
       reader.readAll<IPublicationRow>({
@@ -125,7 +125,7 @@ export class DoctorHostService implements IDoctorPart {
     const { name, nextStep } = doctorWords.clock;
     return {
       name,
-      failure: { code: null, severity: note, nextStep },
+      failure: { code: 'Status/CheckNotMade', severity: note, nextStep },
       run: () => this.checkClock(publicUrl),
     };
   }
@@ -140,7 +140,7 @@ export class DoctorHostService implements IDoctorPart {
     const { unknown, wrong } = doctorWords.clock;
     const sentAtMs = Date.parse(headers.date ?? '');
     if (Number.isNaN(sentAtMs)) {
-      return [{ code: null, severity: note, ...unknown }];
+      return [{ code: 'Status/CheckNotMade', severity: note, ...unknown }];
     }
     const ageSeconds = Number(headers.age ?? 0);
     const latestMs = sentAtMs + (Number.isFinite(ageSeconds) ? ageSeconds * 1000 : 0);
@@ -149,6 +149,12 @@ export class DoctorHostService implements IDoctorPart {
     const offMs = Math.max(aheadMs, behindMs);
     return offMs <= doctorLimits.clockToleranceMs
       ? []
-      : [{ code: null, severity: warning, ...wrong(Math.round(offMs / 60_000), aheadMs > 0) }];
+      : [
+          {
+            code: 'Status/ClockWrong',
+            severity: warning,
+            ...wrong(Math.round(offMs / 60_000), aheadMs > 0),
+          },
+        ];
   }
 }

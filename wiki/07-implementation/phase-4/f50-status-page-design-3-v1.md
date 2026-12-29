@@ -162,8 +162,10 @@ backup age, last drill, shared providers, disk, clock. DKIM is checked from the 
 **As built (task 1774, 2026-12-29).** All checks run at once, each for 18 seconds at most. The page and the admin are
 compared with the hosts in the feed by their name servers and by the network of their addresses (/24 or /48), since the
 DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-Forwarded-For` shows to the running
-server. Always Online is asked about each time: there is no place yet to keep the answer. A full disk, a wrong clock and
-a check that could not be made have no code, and `code` is `null`. Backup age (1769), last drill, mail (1793) and the
+server. Always Online is asked about each time: there is no place yet to keep the answer. A server counts as running only when
+it answers, at `adminUrl` or at its own port on the host; what it last wrote to the store proves nothing about now
+(corrected 2026-12-30). A full disk, a wrong clock and a check that could not be made have codes of their own (ruled
+2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. Mail (1793) and the
 check names of components are not in it yet.
 
 ### 16.2 Backup and restore

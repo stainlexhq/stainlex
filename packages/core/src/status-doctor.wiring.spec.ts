@@ -109,6 +109,7 @@ function examine(): Promise<IDoctorReport> {
     },
     ...{ offParts: [], configDiagnostics: [], configDirectory: folder },
     databasePath: join(folder, 'status.sqlite'),
+    adminPort: (server.address() as AddressInfo).port,
   });
 }
 

@@ -799,6 +799,11 @@
     "effect": "unservable",
     "optionEffects": [
       {
+        "long": "--admin-port",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--state",
         "effect": "read",
         "omittedEffect": null

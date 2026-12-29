@@ -292,6 +292,11 @@ switches off its own part and nothing else.
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
 | `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
+| `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
+| `Status/EmergencyConflict` | A change made without the admin did not fit. A person decides about it in the admin, under `/log`. |
+| `Status/DiskNearlyFull` | Less than 512 MB are free where the database is. Free some space, or your user gets a larger disk. |
+| `Status/ClockWrong` | The server's clock is more than a minute off. Switch on NTP. |
+| `Status/CheckNotMade` | `doctor` could not make a check. First do what its other findings say, then run it again. |
 | `Status/ChangeRefused`, `Status/ChangeIdReused`, `Status/EditedMeanwhile`, `Status/TargetMissing` | A change was not saved. Over the API you get their message as a 404, 422 or 429, without the code. |
 
 ## 8. The whole loop, in order

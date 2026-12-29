@@ -109,7 +109,7 @@ export const statusCommandGroup: ICliCommandGroup = {
       path: 'status doctor',
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
-      optionEffects: readOptions('--state'),
+      optionEffects: readOptions('--admin-port', '--state'),
     },
     {
       path: 'status publish',

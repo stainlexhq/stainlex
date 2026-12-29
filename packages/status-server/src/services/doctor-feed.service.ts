@@ -45,7 +45,7 @@ export class DoctorFeedService implements IDoctorPart {
       })),
       {
         name: openFeed.name,
-        failure: { code: null, severity: note, nextStep: openFeed.nextStep },
+        failure: { code: 'Status/CheckNotMade', severity: note, nextStep: openFeed.nextStep },
         run: () => this.checkOpenness(),
       },
     ];
@@ -118,7 +118,7 @@ export class DoctorFeedService implements IDoctorPart {
       }),
     );
     if (addresses.every((some) => some.length === 0)) {
-      return [{ code: null, severity: note, ...doctorWords.noFeed }];
+      return [{ code: 'Status/CheckNotMade', severity: note, ...doctorWords.noFeed }];
     }
     const open = await Promise.all(addresses.flat().map((one) => this.isOpen(one)));
     return addresses

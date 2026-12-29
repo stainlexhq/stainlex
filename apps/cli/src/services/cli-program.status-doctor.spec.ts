@@ -48,9 +48,15 @@ function start(args: readonly string[]): [Promise<ExitCode>, CapturingReporter, 
   return [program.run(line, folder), reporter, hostProcess];
 }
 
+/** Names the port of the server itself. While none runs it is the proxy's, so that no other program of the machine answers. */
+function ownPort(): string[] {
+  const { port } = proxy.address() as AddressInfo;
+  return ['--admin-port', String(adminPort ?? port)];
+}
+
 /** Runs the doctor and reads its JSON document. */
 async function examine(): Promise<[ExitCode, IStatusDoctorJsonReport]> {
-  const [exitCode, reporter] = start(['doctor', '--format', 'json']);
+  const [exitCode, reporter] = start(['doctor', ...ownPort(), '--format', 'json']);
   const code = await exitCode;
   expect(reporter.stderr).toBe('');
   return [code, JSON.parse(reporter.stdout) as IStatusDoctorJsonReport];
@@ -169,11 +175,16 @@ describe('stainlex status doctor (F50, task 1774)', () => {
       headers: { Authorization: `Bearer ${ownerKey}` },
     });
     const served = (await answer.json()) as IStatusDoctorJsonReport;
+    const [drill, drillReporter] = start(['publish', '--without-admin', '--drill']);
+    expect([await drill, drillReporter.stderr]).toEqual([ExitCode.success, '']);
+    const [, rehearsed] = await examine();
     await stop();
 
     expect(listFindings(report)).toMatchObject([
       { code: 'Status/BackupMissing', severity: 'warning' },
+      { code: 'Status/DrillDue', severity: 'note' },
     ]);
+    expect(listFindings(rehearsed)).toMatchObject([{ code: 'Status/BackupMissing' }]);
     expect([exitCode, report.isFailing]).toEqual([ExitCode.success, false]);
     expect(report.schemaVersion).toBe(cliResultSchemaVersion);
     expect(answer.status).toBe(200);
@@ -187,21 +198,15 @@ describe('stainlex status doctor (F50, task 1774)', () => {
     await (
       await serve()
     )();
-    const file = join(folder, 'page', 'live.json');
-    const live = await readFile(file, 'utf8');
-    await writeFile(
-      file,
-      live.replace(/"checkedAt":\s*"[^"]*"/, '"checkedAt":"2026-01-02T03:04:05.000Z"'),
-    );
-    const [exitCode, reporter] = start(['doctor']);
+    const [exitCode, reporter] = start(['doctor', ...ownPort()]);
 
     expect(await exitCode).toBe(ExitCode.failed);
     expect(reporter.stderr).toBe('');
     expect(reporter.stdout).toContain('ok       The database\n');
     expect(reporter.stdout).toMatch(
-      /error {4}The admin and its sign-in page\n {9}The server does not run.*2026-01-02 03:04 UTC.*\(Status\/AdminUnreachable\)\n {9}Next: Start the server/,
+      /error {4}The admin and its sign-in page\n {9}The server does not run.*It last looked after the page at .* UTC.*\(Status\/AdminUnreachable\)\n {9}Next: Start the server/,
     );
-    expect(reporter.stdout).toMatch(/\n\d+ checks: 1 error, 1 warning\.\n$/);
+    expect(reporter.stdout).toMatch(/\n\d+ checks: 1 error, 1 warning, 1 note\.\n$/);
   });
 
   it('works before the first start, and leaves nothing behind', async () => {
@@ -210,10 +215,11 @@ describe('stainlex status doctor (F50, task 1774)', () => {
     expect(exitCode).toBe(ExitCode.failed);
     expect(listFindings(report).map(({ code }) => code)).toEqual([
       'Status/DatabaseUnusable',
-      null,
+      'Status/CheckNotMade',
       'Status/AdminUnreachable',
       'Status/BackupMissing',
-      null,
+      'Status/CheckNotMade',
+      'Status/CheckNotMade',
     ]);
     await expect(readFile(join(folder, 'status.sqlite'))).rejects.toThrow('ENOENT');
     // Every finding has one next step.
@@ -227,7 +233,7 @@ describe('stainlex status doctor (F50, task 1774)', () => {
 teamAlerts: { slackWebhook: "{{env.F50_WEBHOOK}}" }
 email: { smtpUrl: "smtp://ada:sentinel-literal@mail.example.com", from: "status@example.com" }
 `);
-    const [exitCode, reporter] = start(['doctor']);
+    const [exitCode, reporter] = start(['doctor', ...ownPort()]);
 
     expect(await exitCode).toBe(ExitCode.failed);
     expect(reporter.stdout).toContain('Status/LiteralSecret');
@@ -236,7 +242,7 @@ email: { smtpUrl: "smtp://ada:sentinel-literal@mail.example.com", from: "status@
 
   it('needs a status.yml that can be read', async () => {
     await rm(join(folder, 'status.yml'));
-    const [exitCode, reporter] = start(['doctor']);
+    const [exitCode, reporter] = start(['doctor', ...ownPort()]);
 
     expect(await exitCode).toBe(ExitCode.usage);
     expect(reporter.stderr).toContain('status.yml');
