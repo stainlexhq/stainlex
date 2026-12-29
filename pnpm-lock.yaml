@@ -706,6 +706,12 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      micromark:
+        specifier: 4.0.3
+        version: 4.0.3(supports-color@8.1.1)
+      micromark-extension-gfm:
+        specifier: 3.0.0
+        version: 3.0.0
     devDependencies:
       esbuild:
         specifier: 0.28.2

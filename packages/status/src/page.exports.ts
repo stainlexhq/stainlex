@@ -6,6 +6,10 @@ export { type HtmlValue, safeHtml, type SafeHtml } from './services/safe-html.fu
 export { brandIcon, brandMark } from './constants/brand-mark.constant.js';
 export { pageIcons } from './constants/page-icons.constant.js';
 export type { FrontPageService } from './services/front-page.service.js';
+export type { HistoryPageService } from './services/history-page.service.js';
+export type { IncidentPageService } from './services/incident-page.service.js';
+export type { NotFoundPageService } from './services/not-found-page.service.js';
+export type { UptimePageService } from './services/uptime-page.service.js';
 export type { PageAssetService } from './services/page-asset.service.js';
 export type { IPageAssetKeys } from './interfaces/i-page-asset-keys.js';
 export type { IPageAssets } from './interfaces/i-page-assets.js';

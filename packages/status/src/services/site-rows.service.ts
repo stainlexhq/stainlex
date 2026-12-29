@@ -1,3 +1,4 @@
+import { newestEventCount } from '../constants/newest-event-count.constant.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IEmergencyIdRow } from '../interfaces/i-emergency-id-row.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
@@ -24,9 +25,6 @@ const endedStatesJson = JSON.stringify([
   PublicEventState.completed,
   PublicEventState.cancelled,
 ]);
-
-/** How many events a model holds at least, as many as Statuspage's own files. */
-const newestEventCount = 50;
 
 /**
  * Reads the rows the public model is made from (F50, design part 1 §5.3).
