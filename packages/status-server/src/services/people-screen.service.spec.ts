@@ -41,6 +41,12 @@ async function listChanges(): Promise<string[]> {
   return rows.map((row) => Object.values(row).join(' '));
 }
 
+/** @returns the ids of the API keys that were ended. */
+async function listEndedKeys(): Promise<unknown[]> {
+  const rows = await read('SELECT id FROM apiToken WHERE revokedAt IS NOT NULL ORDER BY id');
+  return rows.map(({ id }) => id);
+}
+
 /** Does something to one person, from their own screen. */
 async function act(memberId: string, action: string, role = ''): Promise<Response> {
   await browser.open(`/people?person=${memberId}`);
@@ -219,26 +225,59 @@ describe('PeopleScreenService (F50, task 1759)', () => {
       addKey('ended', 'editor', nowMs + 1000, 5),
       addKey('mine', 'owner', nowMs + 1000, null),
     ]);
-    const listEnded = async (): Promise<unknown[]> =>
-      (await read('SELECT id FROM apiToken WHERE revokedAt IS NOT NULL ORDER BY id')).map(
-        ({ id }) => id,
-      );
 
     const html = await browser.open('/people?person=editor');
     expect(html).toMatch(/name="endKeys" checked>Also end the 2 API keys they made/);
 
     // Whoever takes the tick away keeps the keys.
     await browser.submit('/people', { action: 'switchOff', memberId: 'editor' });
-    expect(await listEnded()).toEqual(['ended']);
+    expect(await listEndedKeys()).toEqual(['ended']);
     await act('editor', 'letBackIn');
 
     await browser.open('/people?person=editor');
     const form = { action: 'switchOff', memberId: 'editor', endKeys: 'on' };
     const answer = await browser.submit('/people', form);
-    expect(await listEnded()).toEqual(['ended', 'first', 'second']);
+    expect(await listEndedKeys()).toEqual(['ended', 'first', 'second']);
     expect(await browser.open(answer.headers.get('Location') ?? '')).toContain('keys they made');
     const [change] = await read('SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1');
     expect(String(change?.detailJson)).toContain('first, second');
+  });
+
+  it('offers to end the keys that can do more than a lower role, ticked', async () => {
+    const nowMs = access.clock.now().getTime();
+    await access.server.database.writeBatch([
+      { sql: "UPDATE member SET role = 'owner' WHERE id = 'editor'", values: [] },
+      ...(['read', 'write', 'admin'] as const).map((scope) => ({
+        sql: `INSERT INTO apiToken (id, name, tokenHash, scope, createdBy, createdAt, expiresAt)
+          VALUES (?1, ?1, ?1, ?1, 'editor', 0, ?2)`,
+        values: [scope, nowMs + 1000],
+      })),
+    ]);
+    const lower = async (role: string, more: Record<string, string>): Promise<string> => {
+      const html = await browser.open('/people?person=editor');
+      expect(html).toMatch(/name="endKeys" checked>Also end the API keys they made that can do/);
+      const form = { action: 'changeRole', memberId: 'editor', role, ...more };
+      const answer = await browser.submit('/people', form);
+      return browser.open(answer.headers.get('Location') ?? '');
+    };
+
+    // Whoever takes the tick away keeps the keys, which then do no more than the role.
+    expect(await lower('editor', {})).toContain('has a new role.');
+    expect(await listEndedKeys()).toEqual([]);
+    expect(await browser.open('/people')).toContain('Does no more than an editor may');
+
+    // The keys can go later as well, with the role as it is.
+    expect(await lower('editor', { endKeys: 'on' })).toContain(
+      'could do more than that have ended',
+    );
+    expect(await listEndedKeys()).toEqual(['admin']);
+    const [change] = await read('SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1');
+    expect(String(change?.detailJson)).toContain('admin');
+
+    await lower('reader', { endKeys: 'on' });
+    expect(await listEndedKeys()).toEqual(['admin', 'write']);
+    // Nothing is left that a lower role would shorten.
+    expect(await browser.open('/people?person=editor')).not.toContain('that can do more');
   });
 
   it('signs a person out everywhere, and writes it into the log', async () => {

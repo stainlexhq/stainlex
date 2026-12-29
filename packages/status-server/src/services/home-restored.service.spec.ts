@@ -2,6 +2,7 @@ import {
   createStatusModule,
   IncidentState,
   type IRestoreFindings,
+  type IStatusStatement,
   NothingToTakeInService,
   RestoredGateService,
 } from '@stainlex/status';
@@ -102,14 +103,14 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(log).toContain('looked at the restored page, and let it go on');
   });
 
-  it('shows the panel to everybody and the button to an owner, and refuses the press of anybody else', async () => {
+  it('lets nobody but an owner see the panel or press its button', async () => {
+    const [html] = await openHome(MemberRole.owner);
+    const editorCookie = await screens.access.signIn(MemberRole.editor);
     await marks.markRestored('page');
     await noteCaughtUp();
-    const [html, cookie] = await openHome(MemberRole.editor);
 
-    expect(readWords(html)).toContain('Ask an owner to look at it.');
-    expect(html).not.toContain('I have looked');
-    expect((await press(html, cookie)).status).toBe(403);
+    await expect(screens.access.signIn(MemberRole.editor)).rejects.toThrow('403');
+    expect((await press(html, editorCookie)).status).toBe(401);
     await expect(marks.readMark('page')).resolves.not.toBeNull();
   });
 
@@ -150,6 +151,34 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(html).toContain('href="/downtime/downtime0001">Upgrade</a>');
     expect(html).toContain('href="/components/component001">Reports</a>');
     expect(readWords(html)).toContain('nothing of 3 older pages');
+  });
+
+  it('shows the people and the keys as the backup has them, each with the way to end it', async () => {
+    const { database } = screens.access.server;
+    const nowMs = screens.access.clock.now().getTime();
+    const addKey = (id: string, revokedAt: number | null): IStatusStatement => ({
+      sql: `INSERT INTO apiToken (id, name, tokenHash, scope, createdBy, createdAt, expiresAt, revokedAt)
+        VALUES (?1, ?2, ?1, 'write', 'editor', ?3, ?4, ?5)`,
+      values: [id, `Script <${id}>`, nowMs, nowMs + hourMs, revokedAt],
+    });
+    await database.writeBatch([
+      addKey('alive', null),
+      addKey('ended', 1),
+      { sql: "UPDATE member SET disabledAt = 1 WHERE id = 'reader'", values: [] },
+    ]);
+    await marks.markRestored('page');
+
+    const [html] = await openHome(MemberRole.owner);
+
+    // They are there before the public page was read, too: that is when a key has to go.
+    expect(html).toContain('href="/people?person=editor">The editor</a>');
+    expect(html).toContain('href="/people?person=owner">The owner</a>');
+    expect(html).not.toContain('The reader');
+    expect(html).toContain('href="/people#key-alive">Script &lt;alive&gt;</a>');
+    expect(html).not.toContain('Script &lt;ended&gt;');
+    const words = readWords(html);
+    expect(words).toContain('no API key works, and only owners can sign in');
+    expect(words).toContain('Write. Made by The editor');
   });
 
   it('says nothing about a page that was not restored', async () => {

@@ -343,8 +343,8 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
-and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's
-scope: `read`, `write` or `admin`, each holding the one before.
+and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's scope:
+`read`, `write` or `admin`, each holding the one before, never more than its maker's role, and none while a restore waits.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|

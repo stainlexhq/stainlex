@@ -277,7 +277,9 @@ never from the request's `Host` header. Any mix can be on at once.
 ### 9.3 Who may do what
 
 - **Three roles.** *Reader*: sees everything but subscriber addresses. *Editor*: incidents, downtime, components,
-  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further.
+  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further. An API key never does
+  more than the role that its maker has now; with a lower role, the keys that can do more are ended, unless the owner
+  takes the tick away.
 - **A person who passes a method's rule but is not yet known comes in as a reader.** A whole company domain should not
   be able to post to customers. Owners add on-call people by email before they are needed, with a role. The provider's
   setting `newMembers: editor` changes this, and suits a GitHub team or an Okta app that already means "on call".

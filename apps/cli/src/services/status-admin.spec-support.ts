@@ -142,6 +142,19 @@ export class ServedPage {
     await this.withContent(({ incidents }) => incidents.delete({ change, seenRevision: null }, id));
   }
 
+  /** Marks the page as `status restore` does; no owner has confirmed it yet. */
+  async markRestored(): Promise<void> {
+    await this.withContent((_content, { outsideWrites }) =>
+      outsideWrites.write([
+        {
+          sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES ('acme', 'p', 0, 1)
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = 1`,
+          values: [],
+        },
+      ]),
+    );
+  }
+
   /** Counts what is in the database. */
   async countRows(): Promise<IRowCounts> {
     const [row] = await this.withContent((_content, { reader }) =>

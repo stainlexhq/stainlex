@@ -127,6 +127,7 @@ function createContentRoutes(
     ...createHomeRoutes({
       ...tools,
       ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups },
+      keys: new ApiKeyService(store, { clock, random, secretSource }),
       restoreMarks: new RestoreMarkService(store, clock, random),
       restoreCatchUp: host.restoreCatchUp ?? null,
     }),

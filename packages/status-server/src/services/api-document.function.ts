@@ -51,7 +51,10 @@ const repeatParameter: IOpenApiParameter = {
 const refusals = {
   400: ['BadRequest', 'The call could not be read.'],
   401: ['Unauthorized', 'There is no key, or it has ended.'],
-  403: ['Forbidden', 'The scope of the key does not allow this call.'],
+  403: [
+    'Forbidden',
+    'The key may not make this call, or the page was restored from a backup and no owner has confirmed it yet.',
+  ],
   404: ['NotFound', 'The page, or what the address names, is not there.'],
   408: ['RequestTimeout', 'The body did not arrive in time.'],
   413: ['ContentTooLarge', 'The body is too large.'],
@@ -64,9 +67,8 @@ type DocumentedRefusal = keyof typeof refusals;
 
 const statuses = Object.keys(refusals).map((status) => Number(status) as DocumentedRefusal);
 
-/** Those that only a call with a body can get, and the one that no reading call can: any key may read. */
+/** Those that only a call with a body can get. */
 const bodyOnly: readonly number[] = [408, 413, 422];
-const writeOnly: readonly number[] = [403];
 
 /**
  * Finds the schema that a reference names.
@@ -123,14 +125,10 @@ function toRequestBody({ body }: IApiCallDoc): { requestBody?: IOpenApiRequestBo
 function listRefusals({
   body,
   otherRefusals = [],
-  scope,
 }: IApiCallDoc): Record<string, IOpenApiReference> {
-  const possible = statuses
-    .filter(
-      (status) =>
-        body !== undefined || !bodyOnly.includes(status) || otherRefusals.includes(status),
-    )
-    .filter((status) => scope !== RouteScope.read || !writeOnly.includes(status));
+  const possible = statuses.filter(
+    (status) => body !== undefined || !bodyOnly.includes(status) || otherRefusals.includes(status),
+  );
   return Object.fromEntries(
     possible.map((status) => [
       String(status),

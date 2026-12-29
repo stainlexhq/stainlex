@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { EmergencyAction } from '../../packages/status/src/enums/emergency-action.enum.js';
 import { createStatusModule } from '../../packages/status/src/status.module.js';
+import { fullDatabasePageId } from '../../packages/status/src/test-support/full-database.spec-support.js';
 import { emergencyValidators } from '../../packages/status/src/test-support/emergency-page.spec-support.js';
 import {
   innerAddress,
@@ -212,6 +213,26 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
       expect({ path, markup, ran, refused }).toEqual({ path, markup: [], ran: null, refused: [] });
       expect(text).toContain(title);
     }
+  });
+
+  it('shows the people and the keys of a restored page as text', async () => {
+    const { access } = stage.full;
+    const marks = access.buildServerModule().createRestoreMarkService(access.server.store);
+    await marks.markRestored(fullDatabasePageId);
+    // Those of the full database are switched off and ended, and Home shows only what works.
+    await access.server.database.writeBatch(
+      [
+        'UPDATE member SET disabledAt = NULL',
+        "UPDATE apiToken SET revokedAt = NULL, createdBy = 'owner'",
+      ].map((sql) => ({ sql, values: [] })),
+    );
+    await stage.signIn(browser);
+
+    const { markup, ran, refused, text } = await stage.visit(browser, `${stage.admin.address}/`);
+    expect({ markup, ran, refused }).toEqual({ markup: [], ran: null, refused: [] });
+    expect(text).toContain('restored from a backup');
+    expect(text).toContain(toHostileText('member.name'));
+    expect(text).toContain(toHostileText('apiToken.name'));
   });
 });
 

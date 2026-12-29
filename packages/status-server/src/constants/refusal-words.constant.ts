@@ -86,5 +86,25 @@ export const alreadySetUpWords: IRefusalWords = {
   next: { path: '/components', label: 'Open the components' },
 };
 
+/** What still works while a restored page waits for an owner, so that an outage waits for nobody. */
+const restoredWay = {
+  text: 'In an outage you can still write to the page, with the key of its store:',
+  command: 'stainlex status <command> --without-admin',
+};
+
+/** Said to everybody but an owner who signs in to a restored page before an owner has confirmed it (F50, design part 3 §16.2). */
+export const restoredSignInWords: IRefusalWords = {
+  title: 'An owner has to look first',
+  text: `This status page was restored from a backup, which may have brought back people who were removed. Only an owner can sign in until one has confirmed it on Home. ${restoredWay.text}`,
+  command: restoredWay.command,
+};
+
+/** The same for an API key. */
+export const restoredKeyWords: IRefusalWords = {
+  title: restoredSignInWords.title,
+  text: `This status page was restored from a backup, which may have brought back keys that were ended. No API key works until an owner has confirmed it on Home. ${restoredWay.text}`,
+  command: restoredWay.command,
+};
+
 /** The HTTP statuses the admin refuses with. */
 export type RefusalStatus = keyof typeof refusalWords;

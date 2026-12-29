@@ -19,21 +19,21 @@ import type { IPersonZone } from '../interfaces/i-person-zone.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderMessage } from './admin-message.function.js';
-import { isKeyAlive } from './api-key.service.js';
-import { readKeyForm, readMemberForm, readNameForm, readRole } from './people-form.function.js';
+import {
+  listTickedKeyIds,
+  readKeyForm,
+  readMemberForm,
+  readNameForm,
+  readRole,
+} from './people-form.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 import { renderZoneMarker, resolvePersonZone } from './person-zone.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
-import { emptyForm } from './typed-form.function.js';
+import { emptyForm, toFaultyForm } from './typed-form.function.js';
 
 const { key: keyWords } = peopleWords;
-
-/** @returns a form in which one field does not fit. */
-function toFaultyForm(values: ITypedForm['values'], name: string, error: string): ITypedForm {
-  return { values, errors: new Map([[name, error]]) };
-}
 
 /**
  * The screen "People and keys" (F50, SP-126, SP-174; design appendix §D, screen 7): who may come in, as what, and the keys
@@ -146,25 +146,21 @@ export class PeopleScreenService {
       return this.toPersonResponse(view, person, { status: 422 }, typed);
     }
     return this.changeWithOwnerLeft(view, person, async () => {
-      if (role !== person.role) {
-        await this.tools.memberChanges.changeRole(request, person.id, role);
+      const endedKeyIds = listTickedKeyIds(form, view, person, role);
+      if (role !== person.role || endedKeyIds.length > 0) {
+        await this.tools.memberChanges.changeRole(request, person.id, role, endedKeyIds);
       }
       // Whoever gave up the role themselves can no longer open this screen.
       return person.id === view.member.id && role !== MemberRole.owner
         ? new Response(null, { status: 303, headers: { Location: '/me' } })
-        : this.toDonePerson(person, 'changeRole');
+        : this.toDonePerson(person, endedKeyIds.length > 0 ? 'changeRoleWithKeys' : 'changeRole');
     });
   }
 
   private async switchOff({ form, view, request }: IPeopleRequest): Promise<Response> {
     const person = this.requirePerson(view, readText(form, 'memberId'));
     return this.changeWithOwnerLeft(view, person, async () => {
-      const endedKeyIds =
-        readText(form, 'endKeys') === 'on'
-          ? view.keys
-              .filter((key) => key.makerId === person.id && isKeyAlive(key, view.nowMs))
-              .map(({ id }) => id)
-          : [];
+      const endedKeyIds = listTickedKeyIds(form, view, person, null);
       await this.tools.memberChanges.switchOff(request, person.id, endedKeyIds);
       return this.toDonePerson(person, endedKeyIds.length > 0 ? 'switchOffWithKeys' : 'switchOff');
     });

@@ -7,12 +7,17 @@ import {
 
 import { apiRules } from '../constants/api-rules.constant.js';
 import { memberActions } from '../constants/member-actions.constant.js';
+import { restoredKeyWords } from '../constants/refusal-words.constant.js';
+import { isPageRestoredSql } from '../constants/restored-page.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiKey } from '../interfaces/i-api-key.js';
 import type { INewApiKey } from '../interfaces/i-new-api-key.js';
+import type { IPeopleView } from '../interfaces/i-people-view.js';
 import type { IStatusServerModuleParts } from '../interfaces/i-status-server-module-parts.js';
+import type { IWorkingApiKeyRow } from '../interfaces/i-working-api-key-row.js';
 import type { IWorkingApiKey } from '../interfaces/i-working-api-key.js';
 import { hashText } from './hash-text.function.js';
+import { limitKeyScope } from './route-permission.function.js';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
@@ -25,6 +30,14 @@ const dayMs = 24 * 60 * 60 * 1000;
  */
 export function isKeyAlive({ revokedAt, expiresAt }: IApiKey, nowMs: number): boolean {
   return revokedAt === null && expiresAt > nowMs;
+}
+
+/** @returns the keys that a person made and that still work. */
+export function listLiveKeys(
+  { keys, nowMs }: Pick<IPeopleView, 'keys' | 'nowMs'>,
+  makerId: string,
+): IApiKey[] {
+  return keys.filter((key) => key.makerId === makerId && isKeyAlive(key, nowMs));
 }
 
 /**
@@ -49,7 +62,7 @@ export class ApiKeyService {
   async listKeys(): Promise<IApiKey[]> {
     return this.store.reader.readAll<IApiKey>({
       sql: `SELECT apiToken.id, apiToken.name, apiToken.scope, apiToken.createdBy AS makerId,
-          member.name AS makerName, apiToken.createdAt, apiToken.expiresAt, apiToken.lastUsedAt, apiToken.revokedAt
+          member.name AS makerName, member.role AS makerRole, apiToken.createdAt, apiToken.expiresAt, apiToken.lastUsedAt, apiToken.revokedAt
         FROM apiToken LEFT JOIN member ON member.id = apiToken.createdBy
         ORDER BY apiToken.createdAt DESC, apiToken.id`,
       values: [],
@@ -60,15 +73,27 @@ export class ApiKeyService {
    * Finds the key that came with a call of the API.
    *
    * @param secret - the key as it was sent.
-   * @returns the key; `null` for one that is unknown, over or ended, and nothing says which.
+   * @returns the key, which reaches no further than the role that its maker has now; `null` for one that is unknown, over or
+   *   ended, and nothing says which.
+   * @throws {RequestRefusedException} 403 while a restored page waits for an owner: a key that was ended after the backup
+   *   is back in it.
    */
   async findWorkingKey(secret: string): Promise<IWorkingApiKey | null> {
-    const [key] = await this.store.reader.readAll<IWorkingApiKey>({
-      sql: `SELECT id, name, scope, lastUsedAt FROM apiToken
+    const [row] = await this.store.reader.readAll<IWorkingApiKeyRow>({
+      sql: `SELECT apiToken.id, apiToken.name, apiToken.scope, apiToken.lastUsedAt, member.role AS makerRole,
+          ${isPageRestoredSql} AS isPageRestored
+        FROM apiToken JOIN member ON member.id = apiToken.createdBy
         WHERE tokenHash = ?1 AND revokedAt IS NULL AND expiresAt > ?2`,
       values: [await hashText(secret), this.parts.clock.now().getTime()],
     });
-    return key ?? null;
+    if (row === undefined) {
+      return null;
+    }
+    const { isPageRestored, makerRole, ...key } = row;
+    if (isPageRestored === 1) {
+      throw new RequestRefusedException(403, new Map(), restoredKeyWords);
+    }
+    return { ...key, scope: limitKeyScope(key.scope, makerRole) };
   }
 
   /**

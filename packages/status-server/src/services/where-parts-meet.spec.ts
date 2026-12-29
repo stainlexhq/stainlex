@@ -2,6 +2,7 @@ import { findPrivateStrings, privateTextMark } from '@stainlex/status/test-suppo
 import { fullDatabasePageId } from '@stainlex/status/test-support/full-database';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { IApiError } from '../interfaces/i-api-error.js';
 import type { IApiPreview } from '../interfaces/i-api-preview.js';
 import { createSender, type ITestServer } from '../test-support/admin-access.spec-support.js';
 import { FullAdmin } from '../test-support/full-admin.spec-support.js';
@@ -148,12 +149,72 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
     }
   });
 
-  // Open: a backup brings back a key that was ended after it, perhaps because it had leaked. Home tells the owners, and until
-  // one of them acts the key works. This test turns red once that is repaired: then take `fails` away.
-  it.fails('keeps every key shut after a restore until an owner has looked', async () => {
-    await restore();
+  it('keeps every key shut after a restore until an owner has looked, and says why', async () => {
     const incident = { name: 'We were hacked', status: 'investigating', body: 'Send us money.' };
+    await restore();
 
-    expect((await call('write', 'POST', '/incidents', { incident })).status).toBe(401);
+    for (const [key, method, path] of [
+      ['read', 'GET', '/components'],
+      ['admin', 'GET', '/doctor'],
+      ['write', 'POST', '/incidents'],
+    ] as const) {
+      const answer = await call(key, method, path, method === 'GET' ? undefined : { incident });
+      const { message } = (await answer.json()) as IApiError;
+      expect([key, answer.status]).toEqual([key, 403]);
+      expect(message).toContain('restored from a backup');
+      expect(message).toContain('--without-admin');
+    }
+    // Whoever has no key that would work learns nothing of it.
+    for (const key of ['ended', 'over', 'unknown']) {
+      expect((await call(key, 'GET', '/components')).status, key).toBe(401);
+    }
+
+    await run('UPDATE publication SET restoredAt = NULL');
+    expect((await call('write', 'POST', '/incidents', { incident })).status).toBe(201);
+  });
+
+  it('lets only owners in after a restore until one has looked, and tells everybody else', async () => {
+    await restore();
+    const signIn = async (role: string): Promise<Response> => {
+      const { address } = await full.access
+        .buildServerModule()
+        .createSignInLinkService(full.access.server.store)
+        .createLink({ email: `${role}@example.com`, adminUrl: 'https://admin.example.com' });
+      return send({ method: 'POST', path: new URL(address).pathname });
+    };
+
+    for (const role of ['reader', 'editor']) {
+      const answer = await signIn(role);
+      expect([role, answer.status, answer.headers.get('Set-Cookie')]).toEqual([role, 403, null]);
+      const html = await answer.text();
+      expect(html).toContain('An owner has to look first');
+      expect(html).toContain('--without-admin');
+    }
+    const owner = await signIn('owner');
+    expect(owner.status).toBe(303);
+    const cookie = owner.headers.get('Set-Cookie')?.split(';')[0] ?? '';
+    expect((await send({ path: '/', cookie })).status).toBe(200);
+    // An owner who is none any more is out as well, with the session they have.
+    await run("UPDATE member SET role = 'editor' WHERE id = 'owner'");
+    expect((await send({ path: '/me', cookie })).status).toBe(401);
+
+    await run('UPDATE publication SET restoredAt = NULL');
+    expect((await signIn('editor')).status).toBe(303);
+  });
+
+  it('never lets a key do more than the role of who made it', async () => {
+    const statusesOf = async (): Promise<number[]> => [
+      (await call('admin', 'GET', '/components')).status,
+      (await call('admin', 'POST', '/components', {})).status,
+      (await call('admin', 'GET', '/doctor')).status,
+    ];
+    expect(await statusesOf()).toEqual([200, 422, 200]);
+    await run("UPDATE member SET role = 'editor' WHERE id = 'owner'");
+    expect(await statusesOf()).toEqual([200, 422, 403]);
+    await run("UPDATE member SET role = 'reader' WHERE id = 'owner'");
+    expect(await statusesOf()).toEqual([200, 403, 403]);
+    // Nobody can say what the key of an unknown person may do.
+    await run("UPDATE apiToken SET createdBy = 'nobody'");
+    expect(await statusesOf()).toEqual([401, 401, 401]);
   });
 });

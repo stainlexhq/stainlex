@@ -152,6 +152,8 @@ More on signing in, which has no row of its own in the design:
 | A sign-in never leads on to another site | `V/return-path.function.spec.ts`: `leaves no address that a browser reads as another host` | yes |
 | There is always an owner | `V/people-screen.service.spec.ts`: `never removes the last owner` | yes |
 | No secret in `status.yml` | `S/status-config.service.spec.ts`: `refuses a literal secret` | yes |
+| Nobody comes back through a restore: until an owner has confirmed the page, no API key works and only owners sign in | `V/where-parts-meet.spec.ts`: `keeps every key shut after a restore until an owner has looked, and says why`, `lets only owners in after a restore until one has looked, and tells everybody else`. `V/home-restored.service.spec.ts`: `shows the people and the keys as the backup has them, each with the way to end it`. `apps/cli/src/services/cli-program.status-admin-silent.spec.ts`: `says why no key works after a restore, and what does` | yes, for the first two |
+| An API key never does more than the role of who made it | `V/where-parts-meet.spec.ts`: `never lets a key do more than the role of who made it`. `V/people-screen.service.spec.ts`: `offers to end the keys that can do more than a lower role, ticked` | yes |
 | No setting of `status.yml` in an error text | `S/status-config.service.spec.ts`: `repeats no value of a setting, whichever a secret was typed into by mistake`. `apps/cli/src/services/cli-program.status-doctor.spec.ts`: `prints no secret, whatever is wrong` | yes, for the first |
 | No text of an unknown error in the log | `V/describe-failure.function.spec.ts`: `never repeats the text of an error, even one that looks like a place` | no |
 | The key of the command line stays in its header | `apps/cli/src/services/cli-program.status-admin-silent.spec.ts`: `never shows the key, and says what is wrong with it`, `sends no change to what is not the admin`, `warns on stderr that the key can be read on the way to another computer over http` | yes, for the first |
@@ -178,7 +180,7 @@ All of these tests failed, each on its own:
 | No call to an address in a text: one was added | `calls no address because a text names it` |
 | `Origin`, `Sec-Fetch-Site`, form token; hash, `HttpOnly`, end and change of the session; the limit; the size of a body; the count of proxies; the match by email; nonce and return address; browser and single use of links; the path after a sign-in; the hash of a key; the last owner; the sandbox of the preview; tags in the own HTML; one host for both; the history in the public store; a secret in `status.yml`; an address in the log | The test beside each file, as §6 names it |
 
-| Forgetting sessions at a restore; the hash of a session, seen from a stolen backup; private updates and notes in the API; the end of a key; `connect-src` on `/api` alone; the scope of `GET P/doctor`; the fields of an emergency file; a drill that writes; the key in an answer; the backup in the public store; a password in an address of `status.yml`; the open feed; the report of foreign files; escaping, seen from a planted file | The test that §6 names for each |
+| Forgetting sessions at a restore; the refusal of keys and of everybody but owners until a restored page is confirmed; the limit of a key by its maker's role, and the end of the keys beyond a lower one; the hash of a session, seen from a stolen backup; private updates and notes in the API; the end of a key; `connect-src` on `/api` alone; the scope of `GET P/doctor`; the fields of an emergency file; a drill that writes; the key in an answer; the backup in the public store; a password in an address of `status.yml`; the open feed; the report of foreign files; escaping, seen from a planted file | The test that §6 names for each |
 
 **A "no" in the column "Off" is work for you or for us:** those tests were seen to pass, not seen to fail for this page.
 
@@ -201,15 +203,17 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 
 | What | Task | What it means for you |
 |---|---|---|
-| **An ended API key works again after a restore,** and so does a person who was switched off, when that happened after the backup. Home and the guide tell the owners to look, but nothing waits for them: until then a key that leaked can put an incident on the page | Not decided. The smallest repair: no key works while the page is marked as restored. `V/where-parts-meet.spec.ts`: `keeps every key shut after a restore until an owner has looked` is marked as failing, and turns red when it is repaired | Ask for the decision before Preview |
-| Taking emergency files into the admin, showing planted ones to the team, and deciding conflicts on `/log` | 1742, being repaired after its review | `POST /log` is in appendix §D as "not built yet". Until it is there, files in `emergency/` stay public, also when what they say was deleted in the admin |
-| An owner who becomes an editor or a reader keeps the API keys they made, up to scope `admin`. Only switching a person off offers to end them | Not decided. The smallest repair: the same tick beside the role | Look at the keys when you change a role |
+| Taking emergency files into the admin, showing planted ones to the team, and deciding conflicts on `/log` | 1742, being repaired after its review | `POST /log` is in appendix §D as "not built yet". It also decides how long a file in `emergency/` stays public, see §9 |
 | Subscribers, email to them, the import and its two outside addresses | Core | They get their own review |
 
 ## 9. Known and accepted
 
 - **A leaked store key can change the page** until the next full look, within an hour. It gives no access to the admin.
   Then the admin writes its files again and tells the team.
+- **An owner who was removed after the backup is an owner again** in a restored page, and can sign in and confirm it. Whoever
+  restores should sign in first, with the link of the host, and look at the list of people on Home before pressing.
+- **Files in `emergency/` are public until the admin takes them in** (task 1742), also when the incident was corrected or
+  deleted meanwhile. The page of `status incident open` says so.
 - **After a restore the public store is believed** for what the backup lacks: incidents, components and, if newer, settings.
   Who had the store's key then gets their text into the database, where it stays after the key was replaced. So replace a
   leaked key first, and look at the page before the restore.
@@ -223,7 +227,8 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
   of the last hour. Deleting an incident or a component asks for it too, but inside the screen, not in the route table.
 - **Two changes of an owner ask for no recent sign-in:** the first set-up, when there is no page yet, and "I have looked"
   after a restore, which signed everybody out.
-- **A key outlives its maker** when an owner switches the person off and unticks "end their keys".
+- **A key outlives its maker's access** when an owner switches the person off and unticks "end their keys". It then does
+  no more than the role the person had.
 - **An owner's own CSS and HTML can make the page lie or unreadable.** It cannot run a script: the text is refused when it
   is saved, and the page's policy stops it if the check fails. The change is in the log.
 - **The policy of the public page is in a tag,** because an object store sends no such header. A tag cannot forbid other

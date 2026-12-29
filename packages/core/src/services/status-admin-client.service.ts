@@ -186,7 +186,9 @@ export class StatusAdminClientService {
     // Nothing of an answer may move the cursor of a terminal, and a key that comes back stays secret.
     const safe = words.replace(/\p{Cc}+/gu, ' ').replaceAll(this.parts.apiKey, '…');
     const hint =
-      status === 401 || status === 403 ? ` The key is the one in ${statusAdminKeyVariable}.` : '';
+      status === 401 || status === 403
+        ? ` The API key is the one in ${statusAdminKeyVariable}.`
+        : '';
     return new StatusAdminRefusedException(status, `${safe}${hint}`);
   }
 
