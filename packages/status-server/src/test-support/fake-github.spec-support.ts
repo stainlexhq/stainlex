@@ -40,7 +40,8 @@ function toChallenge(text: string): string {
  *   exchange comes in JSON:
  *   https://docs.github.com/en/apps/oauth-apps/maintaining-oauth-apps/troubleshooting-oauth-app-access-token-request-errors.
  *   Its status is not documented; this one sends the 200 that makes it hard to see.
- * - The person: https://docs.github.com/en/rest/users/users#get-the-authenticated-user.
+ * - The person: https://docs.github.com/en/rest/users/users#get-the-authenticated-user, and their addresses:
+ *   https://docs.github.com/en/rest/users/emails.
  * - The memberships: https://docs.github.com/en/rest/orgs/members and https://docs.github.com/en/rest/teams/members.
  */
 export class FakeGithub {
@@ -49,14 +50,15 @@ export class FakeGithub {
 
   /** The answers by path. A path that is not here answers 404, as GitHub does for whoever is not a member. */
   readonly answers = new Map<string, IRecordedAnswer>([
+    ['/user/emails', { body: [{ email: 'anna@example.com', primary: true, verified: true }] }],
     [
       '/user',
-      { body: { id: 1001, login: 'anna-example', name: 'Anna', email: 'anna@example.com' } },
+      { body: { id: 1001, login: 'anna-example', name: 'Anna', email: 'shown@example.com' } },
     ],
   ]);
 
   /** The scopes that the token gets. */
-  grantedScope = 'read:org';
+  grantedScope = 'read:org,user:email';
 
   /** What every call fails with instead of an answer; `null` for a GitHub that is up. */
   failure: Error | null = null;

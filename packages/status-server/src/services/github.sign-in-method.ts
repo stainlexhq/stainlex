@@ -4,16 +4,20 @@ import * as openid from 'openid-client';
 import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInMethodInvalidException } from '../exceptions/sign-in-method-invalid.exception.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
+import type { IGithubEmail } from '../interfaces/i-github-email.js';
 import type { IGithubMembership } from '../interfaces/i-github-membership.js';
 import type { IGithubUser } from '../interfaces/i-github-user.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 import type { ISignInMethod } from '../ports/sign-in-method.port.js';
-import { readDisplayName } from './id-token-claims.function.js';
+import { readDisplayName, readVerifiedEmail } from './id-token-claims.function.js';
 import { limitAnswerSize } from './limit-answer-size.function.js';
 import { toSignInRefusal } from './sign-in-refusal.function.js';
 
-/** How long one call to GitHub may take. A sign-in makes three, and a request of ours has 20 seconds. */
+/**
+ * How long one call to GitHub may take. The calls of a sign-in go out in two rounds, or three with a team, so it takes 15
+ * seconds at most. A request of ours has 20.
+ */
 const callTimeoutSeconds = 5;
 
 /** GitHub's addresses for signing in. GitHub names this issuer in its answers, and the library compares it. */
@@ -32,10 +36,10 @@ const apiHeaders = {
   'X-GitHub-Api-Version': '2026-03-10',
 } as const;
 
-/** The smallest scope that shows a private membership. It allows no writing, and no reading of code or of addresses. */
-const membershipScope = 'read:org';
+/** The smallest scopes that show a private membership and which address is verified. Neither allows any writing. */
+const scopes = 'read:org user:email';
 
-/** The scope, or one that includes it, in the list that GitHub gives with a token. */
+/** The scope of the membership, or one that includes it, in the list that GitHub gives with a token. */
 const membershipScopePattern = /(?:^|[\s,])(?:read|write|admin):org(?:$|[\s,])/;
 
 /** The name of an organisation in its address, such as `acme`. */
@@ -94,13 +98,16 @@ async function isRateLimited(answer: Response): Promise<boolean> {
  * Lets in the active members of one GitHub organisation, or of one team in it (F50, design part 2 §9.2).
  *
  * @remarks
- * GitHub signs people in with OAuth and gives no signed token about them, so this asks its API who came back and whether
- * they are a member. The code flow, the state and PKCE are `openid-client`'s work, as for the other providers. The token is
- * used for these two questions and then forgotten.
+ * GitHub signs people in with OAuth and gives no signed token about them, so this asks its API who came back, which
+ * address is theirs and whether they are a member. The code flow, the state and PKCE are `openid-client`'s work, as for the
+ * other providers. The token is used for these questions and then forgotten.
  *
  * A person is known by the number that GitHub gives them. The login is only used to ask for the team, right after GitHub
- * told it. The email address of a profile is not kept: the documentation does not say that it is verified, and the
- * addresses that are need one more scope.
+ * told it. The email address is their primary one, if GitHub has verified it; the one of the profile is not read, as the
+ * documentation does not say that it is verified.
+ *
+ * The questions that do not need each other are asked at once. With 5 seconds for a call, a sign-in takes 10 seconds at
+ * most, or 15 with a team.
  *
  * Sources, read on 2026-12-29:
  * https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps,
@@ -152,7 +159,7 @@ export class GithubSignInMethod implements ISignInMethod {
   /** @inheritdoc */
   async start(attempt: ISignInAttempt): Promise<string> {
     return openid.buildAuthorizationUrl(this.github, {
-      scope: membershipScope,
+      scope: scopes,
       redirect_uri: attempt.returnAddress,
       state: attempt.token,
       code_challenge: await openid.calculatePKCECodeChallenge(attempt.codeVerifier),
@@ -163,13 +170,26 @@ export class GithubSignInMethod implements ISignInMethod {
   /** @inheritdoc */
   async finish(attempt: ISignInAttempt, answerAddress: string): Promise<ISignInIdentity> {
     const accessToken = await this.exchangeCode(attempt, answerAddress);
-    const { id, login, name } = await this.readUser(accessToken);
-    await this.assertActiveMember(accessToken, login);
+    const { organisation, team } = this;
+    const [{ id, login, name }, email] = await Promise.all([
+      this.readUser(accessToken),
+      this.readPrimaryEmail(accessToken),
+      team === undefined
+        ? this.assertActiveMember(accessToken, `/user/memberships/orgs/${organisation}`)
+        : null,
+    ]);
+    if (team !== undefined) {
+      const teamPath = `/orgs/${organisation}/teams/${team}`;
+      await this.assertActiveMember(
+        accessToken,
+        `${teamPath}/memberships/${encodeURIComponent(login)}`,
+      );
+    }
     return {
       issuer: signInServer.issuer,
       subject: String(id),
       name: readDisplayName({ name: name ?? login }),
-      email: null,
+      email,
     };
   }
 
@@ -208,12 +228,28 @@ export class GithubSignInMethod implements ISignInMethod {
     return { id, login, name };
   }
 
-  /** Refuses everybody but an active member of the organisation, or of the team if there is one. */
-  private async assertActiveMember(accessToken: string, login: string): Promise<void> {
-    const path =
-      this.team === undefined
-        ? `/user/memberships/orgs/${this.organisation}`
-        : `/orgs/${this.organisation}/teams/${this.team}/memberships/${encodeURIComponent(login)}`;
+  /**
+   * Reads the address by which an owner may have added the person.
+   *
+   * @returns the primary address, if GitHub has verified it; `null` otherwise, and when the addresses cannot be read: a
+   *   person who may come in is not kept out for that.
+   */
+  private async readPrimaryEmail(accessToken: string): Promise<string | null> {
+    try {
+      const answer = await this.callApi(accessToken, '/user/emails?per_page=100');
+      if (answer.status !== 200) {
+        return null;
+      }
+      const emails = (await answer.json()) as Array<Partial<IGithubEmail>>;
+      const primary = emails.find((email) => email.primary === true);
+      return readVerifiedEmail({ email: primary?.email, email_verified: primary?.verified });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Refuses everybody but an active member, by the one membership that counts. */
+  private async assertActiveMember(accessToken: string, path: string): Promise<void> {
     const answer = await this.callApi(accessToken, path);
     if (answer.status === 404) {
       throw new SignInRefusedException(SignInRefusal.notAllowed, 'not_a_member');

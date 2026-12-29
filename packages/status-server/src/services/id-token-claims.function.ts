@@ -46,10 +46,12 @@ export function readDisplayName(claims: Readonly<Record<string, JsonValue | unde
 /**
  * Reads the email address, if the provider vouches for it.
  *
- * @param claims - the claims of a checked ID token.
+ * @param claims - the claims of a checked ID token, or these two alone from a provider without one.
  * @returns the address; `null` unless `email_verified` is exactly `true`.
  */
-export function readVerifiedEmail(claims: IDToken): string | null {
+export function readVerifiedEmail(
+  claims: Readonly<Record<string, JsonValue | undefined>>,
+): string | null {
   const { email, email_verified: isVerified } = claims;
   return isVerified === true && typeof email === 'string' && mailboxPattern.test(email)
     ? email

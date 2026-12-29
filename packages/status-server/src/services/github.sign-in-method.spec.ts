@@ -1,5 +1,5 @@
 import { type IGithubSignInConfig, NewMemberRole } from '@stainlex/status';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
@@ -47,6 +47,11 @@ function createMethod(config: IGithubSignInConfig = organisationConfig): GithubS
   return new GithubSignInMethod(config, github.fetch);
 }
 
+/** @returns the service that finds the person of a sign-in. */
+function createMatches({ store, clock }: SignInWorld): MemberMatchService {
+  return new MemberMatchService(store, new MemberService(store.reader, random), clock, random);
+}
+
 /** Signs in once, from the button to the identity. */
 async function signIn(config?: IGithubSignInConfig): Promise<ISignInIdentity> {
   const method = createMethod(config);
@@ -59,7 +64,7 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
       issuer: 'https://github.com/login/oauth',
       subject: '1001',
       name: 'Anna',
-      email: null,
+      email: 'anna@example.com',
     });
   });
 
@@ -106,17 +111,13 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
   it('knows a person by the GitHub id after a rename', async () => {
     const world = await SignInWorld.open();
     try {
-      const matches = new MemberMatchService(
-        world.store,
-        new MemberService(world.store.reader, random),
-        world.clock,
-        random,
-      );
+      const matches = createMatches(world);
       const before = await matches.match(await signIn(), NewMemberRole.reader);
       github.answers.set('/user', { body: { id: 1001, login: 'anna-new', name: 'Anna New' } });
       const after = await matches.match(await signIn(), NewMemberRole.reader);
       // Somebody else takes the name that is free now.
       github.answers.set('/user', { body: { id: 2002, login: 'anna-example', name: 'Anna' } });
+      github.answers.delete('/user/emails');
       const other = await matches.match(await signIn(), NewMemberRole.reader);
 
       expect(after).toBe(before);
@@ -153,8 +154,68 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
   });
 });
 
+describe('GithubSignInMethod and the email address (F50, task 1757)', () => {
+  it('recognises an added person by a verified primary email', async () => {
+    const world = await SignInWorld.open();
+    try {
+      await world.addMember({ id: 'anna', email: 'anna@example.com', role: 'editor' });
+      const memberId = await createMatches(world).match(await signIn(), NewMemberRole.reader);
+
+      expect(memberId).toBe('anna');
+      expect(await world.readTable('member')).toHaveLength(1);
+    } finally {
+      await world.close();
+    }
+  });
+
+  it('does not use an unverified or a secondary email', async () => {
+    const email = 'boss@example.com';
+    const lists = [
+      [{ email, primary: true, verified: false }],
+      [{ email, primary: true, verified: 'true' }],
+      [{ email, primary: true }],
+      [
+        { email, primary: false, verified: true },
+        { email: 'other@example.com', primary: true, verified: false },
+      ],
+      [],
+    ];
+
+    for (const body of lists) {
+      github.answers.set('/user/emails', { body });
+      await expect(signIn(), JSON.stringify(body)).resolves.toMatchObject({ email: null });
+    }
+  });
+
+  it('signs in without an email when the emails cannot be read', async () => {
+    const answers = [
+      { status: 403, body: {} },
+      { status: 500, body: '<html>' },
+      { body: '<html>' },
+      { body: {} },
+      { body: '[null]' },
+    ];
+    for (const answer of answers) {
+      github.answers.set('/user/emails', answer);
+      await expect(signIn(), JSON.stringify(answer)).resolves.toMatchObject({ email: null });
+    }
+
+    const { fetch } = github;
+    const method = new GithubSignInMethod(organisationConfig, (address, options) =>
+      address.includes('/user/emails')
+        ? Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
+        : fetch(address, options),
+    );
+    const answer = github.authorize(await method.start(attempt));
+    await expect(method.finish(attempt, answer)).resolves.toMatchObject({
+      subject: '1001',
+      email: null,
+    });
+  });
+});
+
 describe('GithubSignInMethod and the calls to GitHub (F50, task 1757)', () => {
-  it('sends the browser off with PKCE, the state and the one scope, and asks GitHub nothing', async () => {
+  it('sends the browser off with PKCE, the state and two scopes, and asks GitHub nothing', async () => {
     const { origin, pathname, searchParams } = new URL(await createMethod().start(attempt));
     const { code_challenge: challenge, ...others } = Object.fromEntries(searchParams);
 
@@ -165,21 +226,39 @@ describe('GithubSignInMethod and the calls to GitHub (F50, task 1757)', () => {
       code_challenge_method: 'S256',
       redirect_uri: attempt.returnAddress,
       response_type: 'code',
-      scope: 'read:org',
+      scope: 'read:org user:email',
       state: attempt.token,
     });
     expect(github.calls).toEqual([]);
   });
 
-  it('makes three calls, each with a time limit', async () => {
+  it('makes four calls, each with a time limit', async () => {
     await signIn();
 
     expect(github.calls.map(({ line }) => line)).toEqual([
       'POST https://github.com/login/oauth/access_token',
       'GET https://api.github.com/user',
+      'GET https://api.github.com/user/emails?per_page=100',
       `GET https://api.github.com${organisationPath}`,
     ]);
     expect(github.calls.every(({ options }) => options.signal instanceof AbortSignal)).toBe(true);
+  });
+
+  it('asks at once what does not need the login', async () => {
+    const { fetch, calls } = github;
+    // Who came back is told only after the other two questions are there. One after the other, this would never end.
+    const method = new GithubSignInMethod(organisationConfig, async (address, options) => {
+      const answer = await fetch(address, options);
+      if (address.endsWith('/user')) {
+        await vi.waitFor(() => {
+          expect(calls).toHaveLength(4);
+        });
+      }
+      return answer;
+    });
+    const answer = github.authorize(await method.start(attempt));
+
+    await expect(method.finish(attempt, answer)).resolves.toMatchObject({ subject: '1001' });
   });
 
   it('refuses another state, another browser and another issuer', async () => {
