@@ -6,12 +6,21 @@ import {
 } from '@stainlex/status';
 
 import { teamAlertWords } from '../constants/team-alert-words.constant.js';
+import type { IPartTrouble } from '../interfaces/i-part-trouble.js';
 import type { IStoppedPartClaim } from '../interfaces/i-stopped-part-claim.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertDelivery } from '../interfaces/i-team-alert-delivery.js';
 import type { ITeamAlertOptions } from '../interfaces/i-team-alert-options.js';
 import type { ITeamAlerter } from '../ports/team-alerter.port.js';
 import type { StoppedPartService } from './stopped-part.service.js';
+
+/** The most lines of one message, so that it stays one that is read. */
+const mostLines = 10;
+
+/** @returns the name under which one thing about a part is remembered. */
+function toTroubleName(part: StatusConfigPart, subject: string): string {
+  return `${part}: ${subject}`;
+}
 
 /**
  * Tells the team what it should know, on every channel it has (F50, design part 1 §2 and part 3 §16.1).
@@ -68,6 +77,87 @@ export class TeamAlertService {
    */
   async tellBack(part: StatusConfigPart): Promise<void> {
     await this.noteChannels(await this.announceBack(part));
+  }
+
+  /**
+   * Tells the team what is wrong with a part that works on the whole, such as a monitor that is silent at one location:
+   * once of each thing, and once when it is over.
+   *
+   * @param part - the part.
+   * @param troubles - everything that is wrong now.
+   * @param undecided - what may still be wrong although nobody can say so now: the team is not told that it is over.
+   * @remarks
+   * Call it each time the part was looked at. What is new since the last time goes out in one message, so that a hundred
+   * checks that lack the same variable are not a hundred messages.
+   */
+  async tellTroubles(
+    part: StatusConfigPart,
+    troubles: readonly IPartTrouble[],
+    undecided: ReadonlyArray<Pick<IPartTrouble, 'subject'>>,
+  ): Promise<void> {
+    await this.noteChannels(await this.guard(part, () => this.announceTroubles(part, troubles)));
+    const open = new Set([...troubles, ...undecided].map(({ subject }) => subject));
+    await this.noteChannels(await this.guard(part, () => this.announceEnds(part, open)));
+  }
+
+  /** Tells every channel of the troubles the team does not know, in one message. */
+  private async announceTroubles(
+    part: StatusConfigPart,
+    troubles: readonly IPartTrouble[],
+  ): Promise<ITeamAlertDelivery[]> {
+    const news: IPartTrouble[] = [];
+    for (const trouble of troubles) {
+      const claim = await this.stoppedParts.claimStop(toTroubleName(part, trouble.subject));
+      if (claim === null) continue;
+      news.push(trouble);
+      if (claim.stoppedAtMs === claim.claimedAtMs) {
+        this.reportFailure(logLine`${trouble.code}: ${trouble.subject}. ${trouble.reason}`);
+      }
+    }
+    const lines = news.map(
+      ({ subject, reason }) => `${toSafeText(subject)}: ${toSafeText(reason)}`,
+    );
+    return this.announceLines(teamAlertWords.troubled, part, lines, () =>
+      Promise.all(
+        news.map(({ subject }) => this.stoppedParts.confirmStopTold(toTroubleName(part, subject))),
+      ),
+    );
+  }
+
+  /** Tells every channel which troubles are over, in one message. */
+  private async announceEnds(
+    part: StatusConfigPart,
+    open: ReadonlySet<string>,
+  ): Promise<ITeamAlertDelivery[]> {
+    const start = toTroubleName(part, '');
+    const names = await this.stoppedParts.listStopped(start);
+    const overNames: string[] = [];
+    const lines: string[] = [];
+    for (const name of names.filter((one) => !open.has(one.slice(start.length)))) {
+      const claim = await this.stoppedParts.claimBack(name);
+      if (claim === null) continue;
+      overNames.push(name);
+      lines.push(`${toSafeText(name.slice(start.length))}: ${this.describeOutage(claim)}`);
+    }
+    return this.announceLines(teamAlertWords.untroubled, part, lines, () =>
+      Promise.all(overNames.map((name) => this.stoppedParts.confirmBackTold(name))),
+    );
+  }
+
+  /** Sends some lines as one message, and notes that the team was told once somebody took it. */
+  private async announceLines(
+    state: string,
+    part: StatusConfigPart,
+    lines: readonly string[],
+    confirm: () => Promise<unknown>,
+  ): Promise<ITeamAlertDelivery[]> {
+    if (lines.length === 0) return [];
+    const shown = lines.slice(0, mostLines);
+    const rest = lines.length > mostLines ? [teamAlertWords.andMore(lines.length - mostLines)] : [];
+    const alert = this.buildPartAlert(state, part, [...shown, ...rest].join('\n'));
+    const deliveries = await this.deliver(alert, this.alerters);
+    if (this.isHeard(deliveries)) await confirm();
+    return deliveries;
   }
 
   /** Tells some channels of a stop, and gives their answers; none when there was nothing to tell. */

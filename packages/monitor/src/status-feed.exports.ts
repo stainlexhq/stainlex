@@ -14,5 +14,5 @@ export {
   statusFeedRecentKept,
   statusFeedSchemaVersion,
 } from './constants/status-feed.constant.js';
-export { toStatusFeedKey } from './services/run-history-key.function.js';
+export { toStatusFeedKey, toStatusFeedPrefix } from './services/run-history-key.function.js';
 export { parseStatusFeedText, toStatusFeedText } from './services/status-feed-text.function.js';

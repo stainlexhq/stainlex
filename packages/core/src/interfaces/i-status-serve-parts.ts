@@ -23,6 +23,13 @@ export interface IStatusServeParts {
    * @param directory - the folder that a relative one is in.
    */
   openPageStore: (address: string, directory: string) => IPublishTarget;
+  /**
+   * Opens a store of the monitor's history, with the monitor's own variables. Nothing is ever written there.
+   *
+   * @param address - one of `monitorHistory` of `status.yml`.
+   * @param directory - the folder that a relative one is in.
+   */
+  openHistoryStore: (address: string, directory: string) => Pick<IPublishTarget, 'list' | 'read'>;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */

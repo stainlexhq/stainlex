@@ -48,6 +48,15 @@ export type { ComponentOrderService } from './services/component-order.service.j
 export type { IComponent } from './interfaces/i-component.js';
 export type { IComponentFields } from './interfaces/i-component-fields.js';
 export type { IIncidentClaim } from './interfaces/i-incident-claim.js';
+export type { ComponentCheckService } from './services/component-check.service.js';
+export type { IComponentCheck } from './interfaces/i-component-check.js';
+export type { IWatchingCheck } from './interfaces/i-watching-check.js';
+export { ComponentSignalService } from './services/component-signal.service.js';
+export type { IComponentSignal } from './interfaces/i-component-signal.js';
+export type { ICheckVerdict } from './interfaces/i-check-verdict.js';
+export { CheckProblem } from './enums/check-problem.enum.js';
+export { SignalState } from './enums/signal-state.enum.js';
+export { isFeedQuiet } from './services/quiet-time.function.js';
 export type { IComponentGroup } from './interfaces/i-component-group.js';
 export type { IComponentGroupFields } from './interfaces/i-component-group-fields.js';
 export type { IncidentService } from './services/incident.service.js';

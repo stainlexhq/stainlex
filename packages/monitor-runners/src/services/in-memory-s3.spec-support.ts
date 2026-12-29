@@ -116,6 +116,9 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
       key,
       etag: this.etags.get(`${bucket}/${key}`) ?? '',
       modifiedAt: this.modifiedAt.get(`${bucket}/${key}`) ?? firstWriteAt,
+      sizeBytes:
+        this.uploads.get(`${bucket}/${key}`)?.bytes.byteLength ??
+        Buffer.byteLength(this.objects.get(`${bucket}/${key}`) ?? ''),
     }));
   }
 

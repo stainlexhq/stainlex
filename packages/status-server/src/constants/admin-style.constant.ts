@@ -77,6 +77,18 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .row-wide > .actions .button { flex: 1; }
 .button:disabled { opacity: 0.45; cursor: default; }
 
+/* The monitor's checks: what a failure means is asked once a check is ticked */
+.check-note { padding: var(--status-space-4) var(--status-space-5); color: var(--status-text-muted); font-size: var(--status-size-small); line-height: 1.375rem; }
+.check-note b { color: var(--status-text); font-weight: 500; }
+.check-note + .rows, .rows + .check-note, .check-others { border-top: 1px solid var(--status-line); }
+.check-others > summary { padding-inline: var(--status-space-5); color: var(--status-text-muted); font-size: var(--status-size-small); }
+.check-others > .rows { border-top: 1px solid var(--status-line); }
+.check-row .choice { overflow-wrap: anywhere; }
+.check-row .row-trouble { padding-left: 1.625rem; }
+.check-row .row-fields { align-items: center; }
+.check-row .sub-label { margin-bottom: 0; }
+.check-row:not(:has(.choice :checked)) .row-fields { display: none; }
+
 /* Form */
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
@@ -175,7 +187,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
-  .form-section, .form-send, .rows > li, .details > div { padding-inline: var(--status-space-4); }
+  .form-section, .form-send, .rows > li, .details > div, .check-note, .check-others > summary { padding-inline: var(--status-space-4); }
 }
 @media (min-width: 40rem) {
   .field-row { grid-template-columns: 1.3fr 1fr 1fr; }

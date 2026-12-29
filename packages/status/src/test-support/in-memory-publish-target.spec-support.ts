@@ -118,7 +118,10 @@ export class InMemoryPublishTarget implements IPublishTarget {
     return this.answer({ operation: 'list', key: prefix }, () =>
       [...this.files]
         .filter(([key]) => key.startsWith(prefix))
-        .map(([key, { entityTag, modifiedAt }]) => ({ key, entityTag, modifiedAt }))
+        .map(([key, { entityTag, modifiedAt, bytes }]) => ({
+          ...{ key, entityTag, modifiedAt },
+          sizeBytes: bytes.byteLength,
+        }))
         .sort((left, right) => (left.key < right.key ? -1 : 1)),
     );
   }

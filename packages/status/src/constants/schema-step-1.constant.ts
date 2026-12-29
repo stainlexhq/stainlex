@@ -98,7 +98,10 @@ export const schemaStep1: ISchemaStep = {
   lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
   automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
 )`,
-    `CREATE TABLE feedSource (location TEXT PRIMARY KEY, writtenAt INTEGER, readAt INTEGER, isQuietTold INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE feedSource (                -- the last good feed of each location (design §6.2); private, as the feed is
+  store TEXT NOT NULL, location TEXT NOT NULL, writtenAt INTEGER NOT NULL, readAt INTEGER NOT NULL,
+  feedJson TEXT NOT NULL, PRIMARY KEY (store, location)
+)`,
     `CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/; a conflict stays until a person decides
   id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('takenIn','conflict','decided')), reason TEXT,
   documentJson TEXT NOT NULL, seenAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0

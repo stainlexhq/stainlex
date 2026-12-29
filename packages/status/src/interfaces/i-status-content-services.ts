@@ -1,4 +1,5 @@
 import type { ComponentService } from '../services/component.service.js';
+import type { ComponentCheckService } from '../services/component-check.service.js';
 import type { ComponentGroupService } from '../services/component-group.service.js';
 import type { ComponentOrderService } from '../services/component-order.service.js';
 import type { DowntimeService } from '../services/downtime.service.js';
@@ -9,6 +10,8 @@ import type { IncidentService } from '../services/incident.service.js';
 export interface IStatusContentServices {
   /** The components. */
   readonly components: ComponentService;
+  /** The checks that watch them. */
+  readonly componentChecks: ComponentCheckService;
   /** Their groups. */
   readonly componentGroups: ComponentGroupService;
   /** The order of both. */

@@ -22,7 +22,9 @@ import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
+import { FeedSourceService } from './services/feed-source.service.js';
 import { MemberService } from './services/member.service.js';
+import { MonitorViewService } from './services/monitor-view.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
 import { RefusalPageService } from './services/refusal-page.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
@@ -61,7 +63,7 @@ function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): Team
 /** @returns what the screens of the components work with. */
 function createComponentTools(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl }: IAdminHandlerOptions,
+  { store, publicUrl, monitorHistory }: IAdminHandlerOptions,
   shell: AdminShellService,
 ): IComponentScreenTools {
   const content = statusModule.createContentServices(store);
@@ -69,6 +71,12 @@ function createComponentTools(
   return {
     pages,
     views: new ComponentViewService(pages, content),
+    monitorViews: new MonitorViewService(
+      new FeedSourceService(store, clock),
+      content.componentChecks,
+      clock,
+      monitorHistory !== undefined,
+    ),
     content,
     forms: new AdminFormService(),
     changeForms: new ChangeFormService(random),

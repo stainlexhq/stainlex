@@ -268,7 +268,7 @@ function registerDeleteRules(writers: IContractWriters): void {
 
 /** Tests what a listing gives. */
 function registerListRules(writers: IContractWriters): void {
-  it('gives each file the tag of its last write and when that was', async () => {
+  it('gives each file the tag of its last write, when that was, and its size', async () => {
     const { target, otherWriter } = writers;
     const logo = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
     const logoTag = await target.write('assets/0f3a.png', logo, jsonOptions);
@@ -286,6 +286,7 @@ function registerListRules(writers: IContractWriters): void {
     for (const { modifiedAt } of files) {
       expect(modifiedAt.getTime()).toBeGreaterThan(0);
     }
+    expect(files.map(({ sizeBytes }) => sizeBytes)).toEqual([6, 8]);
   });
 
   it('lists the keys that begin with the prefix', async () => {

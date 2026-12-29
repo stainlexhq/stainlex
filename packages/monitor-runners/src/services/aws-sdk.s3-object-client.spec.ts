@@ -184,19 +184,19 @@ describe('AwsSdkS3ObjectClient', () => {
       .spyOn(sdk, 'send')
       .mockResolvedValueOnce({
         $metadata: {},
-        Contents: [{ Key: 'a', ETag: '"1"', LastModified: earlier }],
+        Contents: [{ Key: 'a', ETag: '"1"', LastModified: earlier, Size: 5 }],
         NextContinuationToken: 'next',
       } as never)
       .mockResolvedValueOnce({
         $metadata: {},
-        Contents: [{ Key: 'b', ETag: '"2"', LastModified: later }],
+        Contents: [{ Key: 'b', ETag: '"2"', LastModified: later, Size: 7 }],
       } as never);
 
     const objects = await new AwsSdkS3ObjectClient(sdk).listObjects('site', '');
 
     expect(objects).toEqual([
-      { key: 'a', etag: '"1"', modifiedAt: earlier },
-      { key: 'b', etag: '"2"', modifiedAt: later },
+      { key: 'a', etag: '"1"', modifiedAt: earlier, sizeBytes: 5 },
+      { key: 'b', etag: '"2"', modifiedAt: later, sizeBytes: 7 },
     ]);
     expect((send.mock.calls[1]?.[0] as ListObjectsV2Command).input.ContinuationToken).toBe('next');
   });

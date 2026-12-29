@@ -114,11 +114,20 @@ export function toClaimKey(claim: IAlertClaim): string {
 }
 
 /**
+ * The prefix every location's status feed sits under (F50, appendix 2 §G).
+ *
+ * @returns `history/feed/`.
+ */
+export function toStatusFeedPrefix(): string {
+  return `${historyKeyRoot}/feed/`;
+}
+
+/**
  * The key of one location's status feed (F50, appendix 2 §G).
  *
  * @param location - the location.
  * @returns `history/feed/<location>.json`.
  */
 export function toStatusFeedKey(location: string): string {
-  return `${historyKeyRoot}/feed/${location}.json`;
+  return `${toStatusFeedPrefix()}${location}.json`;
 }

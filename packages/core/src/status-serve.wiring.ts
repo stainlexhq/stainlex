@@ -11,7 +11,7 @@ import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
 import { StatusServeService } from './services/status-serve.service.js';
-import { createPageStoreClients } from './status-store-clients.wiring.js';
+import { createStatusStoreClients } from './status-store-clients.wiring.js';
 
 /**
  * Binds `status serve` (F50, design part 1 §1).
@@ -37,7 +37,12 @@ export function createStatusServeService(
     storeConditionCheckService: new StoreConditionCheckService(random),
     openPageStore: (address, startDirectory) =>
       new RoutingPublishTarget(address, {
-        ...createPageStoreClients(storeVariables, httpRequester, clock),
+        ...createStatusStoreClients('page', storeVariables, httpRequester, clock),
+        startDirectory,
+      }),
+    openHistoryStore: (address, startDirectory) =>
+      new RoutingPublishTarget(address, {
+        ...createStatusStoreClients('monitorHistory', storeVariables, httpRequester, clock),
         startDirectory,
       }),
     httpRequester,
