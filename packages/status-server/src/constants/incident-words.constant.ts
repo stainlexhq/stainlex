@@ -42,6 +42,7 @@ export const incidentWords = {
     messageMissing: 'Write what readers should know.',
     messageTooLong: 'The text is longer than 25,000 characters. Shorten it.',
     partGone: 'A component was archived in the meantime. Look at the components again.',
+    yearOutOfRange: 'Write a year from 2000 to 2100.',
     timeToCome: 'This is still to come. Write a time that has passed.',
     startTooLate: 'It started before its first update. Write an earlier time.',
     outOfOrder: 'An update keeps its place between the ones before and after it.',
@@ -109,6 +110,9 @@ export const incidentWords = {
     reopen: 'Reopen incident',
     resolvedParts: (names: string): string =>
       `The page then shows ${names} as Operational again, unless something else that is open says otherwise.`,
+    stillFailing: (names: string): string => `The checks of ${names} still fail.`,
+    stillFailingText: (isOne: boolean): string =>
+      `If you resolve it now, ${isOne ? 'it gets' : 'they get'} no new draft until the checks have passed and fail again.`,
     postAnyway: 'Post it anyway',
     leaveMineOut: 'Discard my update',
     leaveChangeOut: 'Discard my change',
@@ -121,6 +125,10 @@ export const incidentWords = {
     saveAnyway: 'Save it anyway',
     detailsTitle: 'Change title, start or impact',
     detailsWill: 'It is on the page in about a minute. The old values stay in the change log.',
+  },
+  recovery: {
+    title: (time: string): string => `All checks have passed since ${time}.`,
+    text: 'If it is over, resolve it with this text, or write your own below.',
   },
   conflict: {
     postedByOthers: (names: string): string => `${names} posted an update while you were writing.`,
@@ -184,6 +192,7 @@ export const incidentWords = {
     corrected: 'corrected an update.',
     changed: (what: string): string => `changed ${what}.`,
     fields: { name: 'the title', startedAt: 'the start', impactOverride: 'the impact' },
+    returned: 'opened the draft again, because the checks fail again.',
     changedSomething: 'this incident',
     onDay: (day: string): string => ` (${day})`,
   },

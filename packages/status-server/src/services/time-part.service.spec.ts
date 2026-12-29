@@ -327,12 +327,17 @@ describe('the end of downtime over the checks of the monitor (F50, task 1754)', 
     };
   }
 
+  /** @returns the messages about the downtime. The failure that outlasts it has a draft, with messages of its own. */
+  function takeDowntimeMessages(): string[] {
+    return world.takeMessages().filter((text) => text.includes('Database upgrade'));
+  }
+
   it('stays in progress and asks when the checks still fail at the end', async () => {
     const read = await planUpgrade();
     await world.play(recordedFeeds.outlastsMaintenance, 1, endMinute + 2);
 
     expect((await read()).state).toBe('in_progress');
-    const messages = world.takeMessages();
+    const messages = takeDowntimeMessages();
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('The time is over, but checks still fail: Database upgrade');
     expect(messages[0]).toContain('Payments API still fails. Planned to end at 2026-12-29 10:35');
@@ -343,7 +348,7 @@ describe('the end of downtime over the checks of the monitor (F50, task 1754)', 
       ...{ state: 'completed', body: 'The maintenance is finished.' },
       displayAt: at(70) + 20_000,
     });
-    expect(world.takeMessages()).toEqual([]);
+    expect(takeDowntimeMessages()).toEqual([]);
   });
 
   it('reads the monitor before it ends anything after a stop', async () => {

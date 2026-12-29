@@ -6,7 +6,7 @@ const steps: Record<DowntimeStep, string> = {
   [DowntimeStep.end]: 'End',
 };
 
-/** What the team is told as time goes by (F50, design part 2 §7 and §8.2). */
+/** What the team is told of incidents and downtime (F50, design part 2 §6.5, §7 and §8.2). */
 export const teamNoticeWords = {
   steps,
   waiting: {
@@ -36,6 +36,40 @@ export const teamNoticeWords = {
     neverStartedTitle: (name: string): string => `Ended, not confirmed: ${name}`,
     neverStarted: (end: string): string =>
       `Nobody started it, and its planned time was over at ${end}. The page says "Completed", and that the planned time is over.`,
+  },
+  draft: {
+    title: (name: string): string => `A draft waits for you: ${name}`,
+    repeatedTitle: (name: string): string => `A draft still waits for you: ${name}`,
+    check: (component: string, check: string, time: string): string =>
+      `${component}: the check ${check} has failed since ${time}.`,
+    checks: (component: string, checks: string, time: string): string =>
+      `${component}: the checks ${checks} have failed since ${time}.`,
+    noCheck: (component: string, time: string): string => `${component}: failing since ${time}.`,
+    choice: 'Nothing is public yet. Open the draft to publish or dismiss it.',
+    dayLimit: (names: string, count: number, isOne: boolean): string =>
+      `${names} ${isOne ? 'has' : 'have each'} had ${String(count)} incidents published by themselves today, so this one waits for you. After midnight, new ones are published by themselves again.`,
+    catchUp:
+      'Changes that were made without the admin are not read yet. It is published by itself once the changes are read, if it still fails then.',
+  },
+  automatic: {
+    title: (name: string): string => `Published by itself: ${name}`,
+    returnedTitle: (name: string): string => `Opened again by itself: ${name}`,
+    resolvedTitle: (name: string): string => `Resolved by itself: ${name}`,
+    choice:
+      'Readers see it now. It is resolved by itself once the checks pass. If you change it, it is yours, and nothing more happens to it by itself.',
+    resolvedText: (start: string, end: string): string =>
+      `It was open from ${start} to ${end}. Readers see that it is over.`,
+  },
+  withdrawn: {
+    title: (name: string): string => `Recovered before it was published: ${name}`,
+    text: (start: string, end: string): string => `It failed from ${start} to ${end}.`,
+    choice:
+      'The draft is withdrawn, and nothing was public. Open it to publish it as a past incident, or leave it.',
+  },
+  passing: {
+    title: (name: string): string => `All checks pass: ${name}`,
+    since: (time: string): string => `They have passed since ${time}.`,
+    choice: 'Readers still see the incident. Resolve it when it is over.',
   },
   open: {
     title: (length: string, name: string): string => `Open for ${length}: ${name}`,

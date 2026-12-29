@@ -79,6 +79,7 @@ order: 1
 | [`stainlex status init`](status-init.md) | Set up a status page in this folder, never over a file. |
 | [`stainlex status schema`](status-schema.md) | Print the JSON schema of status.yml. |
 | [`stainlex status serve`](status-serve.md) | Run the admin and publish the page, until stopped. |
+| [`stainlex status doctor`](status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](status-backup.md) | Copy the database to the store of the backups, now. |

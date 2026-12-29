@@ -5,7 +5,8 @@ import type { IBackup } from '../interfaces/i-backup.js';
 import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IMadeBackup } from '../interfaces/i-made-backup.js';
 import type { BackupKeepService } from './backup-keep.service.js';
-import { toBackup, toBackupKey, toBackupPrefix } from './backup-name.function.js';
+import { toBackupKey } from './backup-name.function.js';
+import { listBackups } from './list-backups.function.js';
 
 /**
  * Copies the database to the private store, and clears away what the copy supersedes (F50, design part 3 §16.2).
@@ -34,12 +35,8 @@ export class BackupService {
    * @param pageId - the page.
    * @returns its backups in the store, the newest first; rejects when the store cannot be read.
    */
-  async listBackups(pageId: string): Promise<IBackup[]> {
-    const files = await this.options.files.list(toBackupPrefix(pageId));
-    return files
-      .map((file) => toBackup(pageId, file))
-      .filter((backup) => backup !== null)
-      .sort((left, right) => right.atMs - left.atMs);
+  listBackups(pageId: string): Promise<IBackup[]> {
+    return listBackups(this.options.files, pageId);
   }
 
   /**

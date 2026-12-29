@@ -40,10 +40,11 @@ export class SchemaStepService {
   /**
    * Applies the steps the database lacks; does nothing when it lacks none.
    *
+   * @param copyPath - the copy that was made for it, which a failure names; `null` for none.
    * @throws {SchemaStepFailedException} when a step fails: nothing is changed, and it names the release to return to.
    * @throws {DatabaseUnusableException} when the database itself cannot be used.
    */
-  async applyPendingSteps(): Promise<void> {
+  async applyPendingSteps(copyPath: string | null = null): Promise<void> {
     const appliedVersion = await readSchemaVersion(this.database);
     const pendingSteps = this.steps.filter((step) => step.version > appliedVersion);
     const firstStep = pendingSteps[0];
@@ -56,7 +57,12 @@ export class SchemaStepService {
       // Two servers may start on one file at the same moment: the second finds the steps already taken.
       if ((await readSchemaVersion(this.database)) >= lastStep.version) return;
       const reason = error instanceof Error ? error.message : String(error);
-      throw new SchemaStepFailedException(lastStep.version, firstStep.lastReleaseBefore, reason);
+      throw new SchemaStepFailedException(
+        lastStep.version,
+        firstStep.lastReleaseBefore,
+        reason,
+        copyPath,
+      );
     }
   }
 

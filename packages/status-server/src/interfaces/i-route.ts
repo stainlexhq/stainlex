@@ -20,6 +20,8 @@ export interface IOpenRoute {
   role: 'none';
   /** Which limit counts the request. */
   limit: RouteLimit.open | RouteLimit.signIn | RouteLimit.signUp;
+  /** Whether nobody's requests are counted, because the answer comes from memory and counting it would cost more. */
+  isUncounted?: boolean;
   /** Nothing has to come with the request. */
   scope: RouteScope.none;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
@@ -43,6 +45,11 @@ export interface IScreenRoute {
    * says no has the usual ones.
    */
   frameHeaders?: ReadonlyMap<string, string>;
+  /**
+   * Whether the page's script may call our own host, which the policy of every other page forbids (F50, D264). A page that
+   * says no has the usual policy.
+   */
+  isCallingOwnHost?: true;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
   handle: (request: Request, context: IMemberRouteContext) => Response | Promise<Response>;
 }

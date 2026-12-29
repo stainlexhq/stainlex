@@ -6,4 +6,6 @@ export interface ICheckStanding {
   mark: AdminIconName;
   /** What it says, such as `Failing since 14:12`. */
   text: string;
+  /** Whether it fails, or answers too slowly, where there is news of it. */
+  isFailing: boolean;
 }

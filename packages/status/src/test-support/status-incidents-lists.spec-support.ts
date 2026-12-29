@@ -136,6 +136,8 @@ export function defineIncidentListTests(databases: IStatusStoreDatabases): void 
       ['i', 'create'],
       ['u', 'addUpdate'],
     ]);
+    const asked = ['i', 'u', 'j', 'never'].map((id) => changeLog.hasChange({ ...incident, id }));
+    expect(await Promise.all(asked)).toEqual([true, true, false, false]);
   });
   defineTogetherTests(databases);
 }

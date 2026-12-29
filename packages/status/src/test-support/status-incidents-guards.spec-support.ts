@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { IncidentState } from '../enums/incident-state.enum.js';
+import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import { SiteRowsService } from '../services/site-rows.service.js';
 import {
   createComponents,
@@ -20,6 +21,13 @@ import {
   readEverything,
   startMs,
 } from './status-store-fixture.spec-support.js';
+
+/** The empty time of a Go program, and the last moment before and the first after the years a page can show. */
+const [yearOne, tooEarly, tooLate] = [
+  Date.parse('0001-01-01T00:00:00Z'),
+  Date.UTC(2000, 0) - 1,
+  Date.UTC(2101, 0),
+];
 
 /** The tests of ids that belong to something else. */
 function defineOwnershipTests(databases: IStatusStoreDatabases): void {
@@ -52,6 +60,65 @@ function defineOwnershipTests(databases: IStatusStoreDatabases): void {
     const { target } = await incidents.open(describeRequest('i'), describeOpening('investigating'));
 
     expect(await incidents.read('other', target.id)).toBeNull();
+  });
+}
+
+/** Tries a moment of a wrong year in every place that takes one: the field, and what came of it. */
+async function tryWrongYears(
+  content: IStatusContentServices,
+): Promise<ReadonlyArray<readonly [string, Promise<unknown>]>> {
+  const { components, downtimes, incidents } = content;
+  const [api = ''] = await createComponents(content, 'API');
+  const opening = describeOpening('investigating');
+  const first = { ...opening, updateId: 'firstupdate1' };
+  const { id } = (await incidents.open(describeRequest('i'), first)).target;
+  const planned = { name: 'Upgrade', message: 'Planned.', scheduledFor: startMs };
+  const window = { ...planned, scheduledUntil: startMs + 1000 };
+  const { target } = await downtimes.open(describeRequest('d'), window);
+  const request = describeRequest('x');
+  const past = describeOpening('resolved', { startedAt: yearOne, displayAt: startMs });
+  const late = { message: 'Now.', displayAt: tooLate };
+  return [
+    ['startedAt', incidents.open(request, { ...opening, startedAt: yearOne })],
+    ['startedAt', incidents.open(request, past)],
+    ['startedAt', incidents.preview(request, { ...opening, startedAt: tooEarly }, startMs)],
+    ['displayAt', incidents.open(request, { ...opening, displayAt: tooEarly })],
+    ['startedAt', incidents.change(request, id, { startedAt: 0 })],
+    ['displayAt', incidents.change(request, id, late)],
+    ['displayAt', incidents.update(request, id, late)],
+    ['displayAt', incidents.editUpdate(request, id, 'firstupdate1', { displayAt: 0 })],
+    ['scheduledFor', downtimes.open(request, { ...window, scheduledFor: yearOne })],
+    ['scheduledUntil', downtimes.open(request, { ...window, scheduledUntil: tooLate })],
+    ['scheduledFor', downtimes.change(request, target.id, { scheduledFor: tooEarly })],
+    ['scheduledUntil', downtimes.change(request, target.id, { scheduledUntil: tooLate })],
+    ['displayAt', downtimes.update(request, target.id, late)],
+    ['startDate', components.change(request, api, { startDate: '0999-01-01' })],
+    ['startDate', components.create(request, { name: 'Web', startDate: '1970-01-01' })],
+  ];
+}
+
+/** The tests of the times that no page could be drawn with. */
+function defineMomentRangeTests(databases: IStatusStoreDatabases): void {
+  it('refuses a moment outside the years 2000 to 2100, whatever it is of, and names it', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+
+    const attempts = await tryWrongYears(firstContent);
+    const results = await Promise.allSettled(attempts.map(([, attempt]) => attempt));
+
+    expect(results).toMatchObject(
+      attempts.map(([field]) => ({ reason: { refusal: 'momentOutOfRange', field } })),
+    );
+    expect(await countRows(first, 'change', "id = 'x'")).toBe(0);
+  });
+
+  it('takes the first and the last moment of those years', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const oldest = describeOpening('resolved', { startedAt: tooEarly + 1, displayAt: startMs });
+    await firstContent.incidents.open(describeRequest('i'), oldest);
+    const window = { scheduledFor: startMs, scheduledUntil: tooLate - 1 };
+    const opening = { name: 'Upgrade', message: 'Planned.', ...window };
+    const { target } = await firstContent.downtimes.open(describeRequest('d'), opening);
+    expect(await firstContent.downtimes.read('page', target.id)).toMatchObject(window);
   });
 }
 
@@ -161,6 +228,7 @@ function defineEditGuardTests(databases: IStatusStoreDatabases): void {
     expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(1);
   });
 
+  defineMomentRangeTests(databases);
   defineTellingTest(databases);
   defineChangeTests(databases);
 

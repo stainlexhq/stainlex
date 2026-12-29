@@ -404,7 +404,7 @@ If it was not you, ignore this mail. Nobody was signed in.
 
     expect(reports).toEqual([
       'A sign-in mail was not sent: 550 no such mailbox',
-      'A sign-in mail was not sent: TypeError',
+      expect.stringMatching(/^A sign-in mail was not sent: TypeError at .+\.ts:\d+\)?$/),
     ]);
   });
 });

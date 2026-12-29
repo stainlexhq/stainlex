@@ -173,9 +173,11 @@ export class PublishPassService {
     emergencyFileIds: readonly string[],
   ): ISiteModel {
     const { days, figures, rows } = content;
-    const { publicUrl } = this.settings;
+    const { isPlain, publicUrl } = this.settings;
     const edition = { serial, changedAtMs, publicUrl, emergencyFileIds };
-    return this.services.mapper.mapSiteModel({ rows, days, figures, edition });
+    const model = this.services.mapper.mapSiteModel({ rows, days, figures, edition });
+    const noCustomTexts = { customCss: null, customHeaderHtml: null, customFooterHtml: null };
+    return isPlain === true ? { ...model, page: { ...model.page, ...noCustomTexts } } : model;
   }
 
   /**

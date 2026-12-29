@@ -29,6 +29,8 @@ export const heldFormWords = {
   ...reasons,
   /** Before the name of whoever is signed in. */
   signedInAs: 'You are signed in as',
+  /** After the text, when the form came with a file: a page cannot give one back. */
+  imageLost: 'The image you chose is not kept. Go on, then choose it again.',
   signIn: 'Sign in, in a new tab',
   goOn: 'I am signed in, go on',
   send: 'Go on',

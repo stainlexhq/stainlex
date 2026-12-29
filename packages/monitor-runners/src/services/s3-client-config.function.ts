@@ -1,19 +1,25 @@
 import type { S3ClientConfig } from '@aws-sdk/client-s3';
 
-import { s3StoreVariables } from '../constants/s3-store-variables.constant.js';
+import {
+  awsRegionVariable,
+  monitorS3StoreVariables,
+} from '../constants/s3-store-variables.constant.js';
 import type { IS3StoreVariables } from '../interfaces/i-s3-store-variables.js';
 
 /** The region an S3-compatible store is signed for when none is set (F50 design appendix §B). */
 const defaultEndpointRegion = 'auto';
+
+/** Where a store of Amazon's is asked first when no region is set: the client follows a bucket to its own from any. */
+const firstAmazonRegion = 'us-east-1';
 
 /**
  * Reads the S3 client's settings from a store's variables (F48 M17, design 2 §7.4, G-21; F50, X-1): the endpoint of an
  * S3-compatible store, and its credentials when the store has keys of its own.
  *
  * @remarks
- * The endpoint is the user's own: with none set the SDK keeps the default AWS endpoint and region, and its credential
- * chain unless the store's key pair is read without an endpoint. The monitor's is not, so its result is then empty, as
- * before; a store whose pair is read also follows a bucket to its own region. An endpoint is addressed path-style
+ * The endpoint is the user's own: with none set the SDK keeps the default AWS endpoint, and its credential chain unless the
+ * store's key pair is read without an endpoint. The monitor leaves the region to the SDK as well, so its result is then
+ * empty unless its region is set; a store of the status page has a region always, and follows a bucket to its own. An endpoint is addressed path-style
  * (`https://host/bucket/key`), which every S3-compatible store accepts. Keys apply only when both are set; one alone is
  * refused, so the AWS credential chain never signs a request in place of a half-set pair.
  *
@@ -25,32 +31,44 @@ const defaultEndpointRegion = 'auto';
  */
 export function readS3ClientConfig(
   variables: Readonly<Record<string, string>>,
-  storeVariables: IS3StoreVariables = s3StoreVariables.monitorHistory,
+  storeVariables: IS3StoreVariables = monitorS3StoreVariables,
 ): S3ClientConfig {
   const endpoint = variables[storeVariables.endpoint] ?? '';
   if (endpoint !== '') {
     return {
       endpoint,
       forcePathStyle: true,
-      ...readEndpointRegion(variables, storeVariables),
+      ...readRegion(variables, storeVariables),
       ...readS3Credentials(variables, storeVariables),
     };
   }
-  return storeVariables.isKeyPairReadWithoutEndpoint
-    ? { followRegionRedirects: true, ...readS3Credentials(variables, storeVariables) }
-    : {};
+  return {
+    ...(storeVariables.isRegionLeftToSdk ? {} : { followRegionRedirects: true }),
+    ...readRegion(variables, storeVariables),
+    ...(storeVariables.isKeyPairReadWithoutEndpoint
+      ? readS3Credentials(variables, storeVariables)
+      : {}),
+  };
 }
 
-/** @returns the `region` requests to the store's endpoint are signed for; empty when the store leaves it to the SDK. */
-function readEndpointRegion(
+/** @returns the `region` requests to the store are signed for; empty when the SDK is to find it. */
+function readRegion(
   variables: Readonly<Record<string, string>>,
   storeVariables: IS3StoreVariables,
 ): S3ClientConfig {
-  if (storeVariables.region === null) {
+  const ownRegion = variables[storeVariables.region] ?? '';
+  if (ownRegion !== '') {
+    return { region: ownRegion };
+  }
+  if (storeVariables.isRegionLeftToSdk) {
     return {};
   }
-  const region = variables[storeVariables.region] ?? '';
-  return { region: region === '' ? defaultEndpointRegion : region };
+  const sharedRegion = variables[awsRegionVariable] ?? '';
+  if (sharedRegion !== '') {
+    return { region: sharedRegion };
+  }
+  const hasEndpoint = (variables[storeVariables.endpoint] ?? '') !== '';
+  return { region: hasEndpoint ? defaultEndpointRegion : firstAmazonRegion };
 }
 
 /**

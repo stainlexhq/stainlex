@@ -5,6 +5,13 @@ export const homeWords = {
     title: 'Wrong now',
     nothing: 'Nothing is wrong',
     noIncidents: 'No open incidents',
+    checksFailing: 'Checks are failing',
+    failingChecks: (failing: number, count: number, time: string): string =>
+      count === 1
+        ? `Its check has failed since ${time}.`
+        : `${failing} of ${count} checks ${failing === 1 ? 'has' : 'have'} failed since ${time}.`,
+    failingOften: (time: string): string => `Its checks have failed again and again since ${time}.`,
+    pageStillSays: (status: string): string => `The page still says ${status}.`,
     byHand: 'Set by hand. It stays so until somebody sets it back.',
   },
   publishing: {

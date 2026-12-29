@@ -22,6 +22,7 @@ const { incidentDeeds, downtimeDeeds, members: memberDeeds } = words;
 
 /** What an update did to an incident that readers did not see before it, by its new state. */
 const draftDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
+  [IncidentState.draft, incidentDeeds.draftChanged],
   [IncidentState.withdrawn, incidentDeeds.withdrawn],
   [IncidentState.dismissed, incidentDeeds.dismissed],
 ]);
@@ -30,6 +31,13 @@ const draftDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
 const downtimeUpdateDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
   [IncidentState.completed, downtimeDeeds.finished],
   [IncidentState.cancelled, downtimeDeeds.cancelled],
+]);
+
+/** What was done to an incident or downtime, where its state does not matter. */
+const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  ['editUpdate', incidentDeeds.corrected],
+  ['delete', incidentDeeds.deleted],
+  [restoreActions.takeBack, words.tookBack],
 ]);
 
 /** What was done to the page, but for a change of its fields. */
@@ -134,6 +142,13 @@ function describeOpening(state: string, isDowntime: boolean): IChangeDeed {
   return state === String(IncidentState.inProgress) ? downtimeDeeds.started : downtimeDeeds.planned;
 }
 
+/** @returns what a change of the fields did. The monitor gives a draft another title, and says what else fails, in one change. */
+function describeIncidentChange(change: IChangeRecord, state: string): IChangeDeed {
+  return state === String(IncidentState.draft)
+    ? incidentDeeds.draftChanged
+    : describeFieldChange(change, words.changed);
+}
+
 function describeIncident(change: IChangeRecord, thing: IChangedThing | undefined): IChangeDeed {
   const state = readWritten(change, 'state');
   const isDowntime = thing?.isDowntime === true;
@@ -144,14 +159,8 @@ function describeIncident(change: IChangeRecord, thing: IChangedThing | undefine
       return isDowntime
         ? describeDowntimeUpdate(change, state)
         : describeIncidentUpdate(change, thing, state);
-    case 'editUpdate':
-      return incidentDeeds.corrected;
-    case 'delete':
-      return incidentDeeds.deleted;
-    case restoreActions.takeBack:
-      return words.tookBack;
     default:
-      return describeFieldChange(change, words.changed);
+      return incidentActionDeeds.get(change.action) ?? describeIncidentChange(change, state);
   }
 }
 

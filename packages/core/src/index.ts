@@ -93,6 +93,7 @@ export type { ISpecOutcome } from './interfaces/i-spec-outcome.js';
 export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { IStatusBackupRequest } from './interfaces/i-status-backup-request.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
+export type { IStatusDoctorRequest } from './interfaces/i-status-doctor-request.js';
 export type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';
 export type { IRunnableStatusConfig } from './interfaces/i-runnable-status-config.js';
@@ -116,7 +117,14 @@ export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
-export type { IMadeBackup, ISignInLink, IStatusExport } from '@stainlex/status-server';
+export type {
+  IDoctorFinding,
+  IDoctorReport,
+  IDoctorResult,
+  IMadeBackup,
+  ISignInLink,
+  IStatusExport,
+} from '@stainlex/status-server';
 // `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
 export {
   AdoptionCheckOutcome,

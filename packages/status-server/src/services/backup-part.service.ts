@@ -2,12 +2,12 @@ import { type IStatusReader, LeaseName, logLine, StatusConfigPart } from '@stain
 
 import { backupRules } from '../constants/backup-rules.constant.js';
 import { BackupMissingException } from '../exceptions/backup-missing.exception.js';
-import type { IBackup } from '../interfaces/i-backup.js';
 import type { IBackupPartServices } from '../interfaces/i-backup-part-services.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { BackupService } from './backup.service.js';
 import { describeFailure } from './describe-failure.function.js';
 import { formatMoment } from './format-moment.function.js';
+import { findNewestAtMs } from './list-backups.function.js';
 import { readPage } from './read-page.function.js';
 
 /** A try that failed. */
@@ -76,7 +76,8 @@ export class BackupPartService implements ITickPart {
   private async backUpWhenDue(backups: BackupService, pageId: string): Promise<void> {
     const { lastBackup, reportFailure } = this.services;
     if (this.hasAskedStore && !(await this.isDue(pageId))) return;
-    lastBackup.note(this.findNewestAtMs(await backups.listBackups(pageId)));
+    const nowMs = this.services.clock.now().getTime();
+    lastBackup.note(findNewestAtMs(await backups.listBackups(pageId), nowMs));
     this.hasAskedStore = true;
     if (!(await this.isDue(pageId))) return;
     const { backup, undeletedCount } = await backups.backUp(pageId);
@@ -86,12 +87,6 @@ export class BackupPartService implements ITickPart {
         logLine`The backup was made. Old backups that the store did not let be deleted: ${String(undeletedCount)}.`,
       );
     }
-  }
-
-  /** @returns the time of the newest backup. One from the future was named by a clock that was wrong, and would stand in the way. */
-  private findNewestAtMs(newestFirst: readonly IBackup[]): number | null {
-    const nowMs = this.services.clock.now().getTime();
-    return newestFirst.find(({ atMs }) => atMs <= nowMs)?.atMs ?? null;
   }
 
   private async isDue(pageId: string): Promise<boolean> {

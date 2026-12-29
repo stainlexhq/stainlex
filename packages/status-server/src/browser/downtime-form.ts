@@ -43,10 +43,10 @@ function setHiddenField(form: HTMLFormElement, name: string, value: string): voi
   }
 }
 
-/** Puts a text into an element that may not be there. */
+/** Puts a text into an element that may not be there, only when it changed: a screen reader reads out every change. */
 function setText(root: ParentNode, selector: string, text: string): void {
   const element = root.querySelector(selector);
-  if (element !== null) {
+  if (element !== null && element.textContent !== text) {
     element.textContent = text;
   }
 }
@@ -132,7 +132,10 @@ function showOverlaps(form: HTMLFormElement, window: IReadWindow | null): void {
     line.append(name, ` ${describeOverlap(time, { names, scheduledFor, scheduledUntil }, moment)}`);
     return [line];
   });
-  list.replaceChildren(...lines);
+  // As with every text here, a line that stays as it is must not be read out again.
+  if (list.textContent !== lines.map(({ textContent }) => textContent).join('')) {
+    list.replaceChildren(...lines);
+  }
   show(form, '[data-ask="overlaps"]', lines.length > 0);
   setHiddenField(form, 'seenOverlaps', ids.join(' '));
 }
@@ -241,18 +244,18 @@ function readForm(form: HTMLFormElement): IDowntimeWindowReading {
   return reading;
 }
 
-/** Takes the answer to "Which day is it?" into the date, where the person sees it and the reading follows. */
+/**
+ * Takes the answer to "Which day is it?" into the date, where the reading follows it. The focus stays on the answer, and so
+ * does the question: the arrow keys choose while they move, and may still be on the way to the other day.
+ */
 function takeChosenDay(form: HTMLFormElement, target: EventTarget | null): void {
   const date = form.querySelector<HTMLInputElement>('#startDate');
   if (date === null || !(target instanceof HTMLInputElement)) {
     return;
   }
-  const isAnswer = target.name === 'startDay';
-  if (isAnswer) {
+  if (target.name === 'startDay') {
     date.value = readLabel(target);
-    date.focus();
-  }
-  if (isAnswer || target === date) {
+  } else if (target === date) {
     form.querySelector('input[name="startDay"]')?.closest('.message')?.remove();
   }
 }

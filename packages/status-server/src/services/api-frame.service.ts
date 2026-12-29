@@ -77,6 +77,7 @@ export class ApiFrameService {
       parameters,
       query: new URL(request.url).searchParams,
       body: await this.readBody(request),
+      headers: request.headers,
       request: {
         seenRevision: null,
         change: { id: this.readChangeId(request), pageId: page.id, actor },

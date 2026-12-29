@@ -1,10 +1,11 @@
-import { type IIncident, IncidentOrigin, IncidentState } from '@stainlex/status';
+import { type IIncident, IncidentOrigin, IncidentState, joinNames } from '@stainlex/status';
 
 import { updateStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderIcon } from './admin-icon.function.js';
 import { renderDraftData, toIncidentDraftName } from './form-draft.function.js';
 import { toIncidentPath } from './incident-facts.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
@@ -27,12 +28,14 @@ export class IncidentPanelService {
    * @param view - who looks, and the page.
    * @param incident - the incident, which readers see already.
    * @param state - the form.
+   * @param failingNames - the components whose checks fail now.
    * @returns the panel. After somebody else came first it says so on its buttons.
    */
   renderUpdateForm(
     view: IIncidentScreenView,
     incident: IIncident,
     state: IIncidentFormState,
+    failingNames: readonly string[],
   ): SafeHtml {
     const path = toIncidentPath(incident);
     const isFresh = state.values.message === '' && !state.isConflict;
@@ -55,6 +58,7 @@ ${this.fields.renderMessage(state)}
 ${this.fields.renderTextPreview(state)}
 <div class="when-unresolved">${this.fields.renderParts(view, state)}</div>
 ${this.fields.renderReleasedParts(view, state)}
+${renderStillFailing(failingNames)}
 </div>
 ${this.fields.renderEnd(state.notes, end)}
 </form>
@@ -118,6 +122,16 @@ function renderPostLabel({ state }: IIncident): SafeHtml {
     ? [updateWords.reopen, updateWords.post]
     : [updateWords.post, updateWords.resolve];
   return safeHtml`<span class="when-unresolved">${open}</span><span class="when-resolved">${resolved}</span>`;
+}
+
+/** @returns what a person should know who resolves an incident while its checks fail; the style shows it then. */
+function renderStillFailing(names: readonly string[]): SafeHtml | string {
+  if (names.length === 0) {
+    return '';
+  }
+  const title = updateWords.stillFailing(joinNames(names));
+  const text = updateWords.stillFailingText(names.length === 1);
+  return safeHtml`<div class="message message-ask when-resolved" role="status">${renderIcon('degraded')}<div class="message-body"><p><b>${title}</b> ${text}</p></div></div>`;
 }
 
 /** @returns where a draft comes from, or what became of it. */

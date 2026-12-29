@@ -45,7 +45,7 @@ export class StatusPublishService {
    * @throws {PageRestoredException} for the page's own store, until an owner has looked at a restored page.
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
-    const { directory, isDryRun, isOtherStore, publicUrl, storeAddress } = request;
+    const { directory, isDryRun, isOtherStore, isPlain, publicUrl, storeAddress } = request;
     const { generator, httpRequester, isEmergencyFile, pageStoreService } = this.parts;
     const notes: IDiagnostic[] = [];
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
@@ -58,7 +58,7 @@ export class StatusPublishService {
       }
       return this.parts.statusModule.createStorePublish().publish({
         ...{ store, target, source, isDryRun, isEmergencyFile },
-        settings: { publicUrl, generator },
+        settings: { publicUrl, generator, isPlain },
       });
     };
     const outcome = await this.withStore(request.databasePath, (store) =>

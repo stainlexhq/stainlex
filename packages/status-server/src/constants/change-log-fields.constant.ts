@@ -49,6 +49,7 @@ const componentFields: Record<string, IChangeField> = {
     'Hidden while it works',
     answer,
   ),
+  isAutomatic: toField('whether it publishes without asking', 'Publishes without asking', answer),
 };
 
 const pageFields: Record<string, IChangeField> = {

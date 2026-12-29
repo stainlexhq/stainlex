@@ -1,3 +1,5 @@
+import { enableApiTrial } from './api-trial.js';
+import { enableCopying } from './copy-button.js';
 import { enableDowntimeForm } from './downtime-form.js';
 import { keepElapsedTimes } from './elapsed-time.js';
 import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
@@ -46,6 +48,18 @@ function closeQuestion(event: Event): void {
   }
 }
 
+/** Closes the menu of a phone when the Tab key leaves it: what comes next is behind it, where nobody sees the focus. */
+function closeLeftMenu({ target, relatedTarget }: FocusEvent): void {
+  const menu = target instanceof Element ? target.closest<HTMLElement>('#menu:popover-open') : null;
+  if (menu === null || !(relatedTarget instanceof HTMLElement) || menu.contains(relatedTarget)) {
+    return;
+  }
+  // The button closes it by itself, and would open it again.
+  if (relatedTarget.getAttribute('popovertarget') !== menu.id) {
+    menu.hidePopover();
+  }
+}
+
 tellZone();
 forgetSentDrafts();
 // What was typed before comes first, and is shown once everything else listens.
@@ -54,6 +68,7 @@ const restoredForms = [
 ].filter(restoreDraft);
 
 document.addEventListener('click', closeQuestion);
+document.addEventListener('focusout', closeLeftMenu);
 document.addEventListener('input', ({ target }) => {
   if (target instanceof HTMLSelectElement) {
     markChangedRow(target);
@@ -70,5 +85,7 @@ document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enable
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
+document.querySelectorAll<HTMLElement>('[data-copy]').forEach(enableCopying);
+document.querySelectorAll<HTMLElement>('[data-api-trial]').forEach(enableApiTrial);
 keepElapsedTimes();
 helpSending();

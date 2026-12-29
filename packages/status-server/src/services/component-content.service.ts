@@ -3,18 +3,16 @@ import type { IComponent, IIncidentClaim } from '@stainlex/status';
 import { componentWords } from '../constants/component-words.constant.js';
 import type { IChangeSetback } from '../interfaces/i-change-setback.js';
 import type { IComponentDetails } from '../interfaces/i-component-details.js';
+import type { IComponentForms } from '../interfaces/i-component-forms.js';
 import type { IComponentScreenTools } from '../interfaces/i-component-screen-tools.js';
 import type { IComponentScreenView } from '../interfaces/i-component-screen-view.js';
 import { renderMessage } from './admin-message.function.js';
-import type { ComponentCheckFormService } from './component-check-form.service.js';
-import type { ComponentDetailsFormService } from './component-details-form.service.js';
 import {
   renderClaimLinks,
   renderComponentFacts,
   renderComponentPreview,
   toComponentPath,
 } from './component-facts.function.js';
-import type { ComponentStatusFormService } from './component-status-form.service.js';
 import { renderConfirm } from './confirm-form.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -34,15 +32,11 @@ export function listOwnClaims(
 export class ComponentContentService {
   /**
    * @param tools - what the screens of the components work with.
-   * @param statusForms - draws the form with the status.
-   * @param detailsForms - draws the fields of the other one.
-   * @param checkForms - draws the checks that watch it.
+   * @param componentForms - draws the forms.
    */
   constructor(
     private readonly tools: IComponentScreenTools,
-    private readonly statusForms: ComponentStatusFormService,
-    private readonly detailsForms: ComponentDetailsFormService,
-    private readonly checkForms: ComponentCheckFormService,
+    private readonly componentForms: IComponentForms,
   ) {}
 
   /**
@@ -56,15 +50,16 @@ export class ComponentContentService {
     return safeHtml`<div class="columns">
 <div class="stack">
 ${renderComponentFacts(view, component, words.details)}
-${await this.checkForms.renderPanel(view, component)}
+${await this.componentForms.checkForms.renderPanel(view, component)}
+${this.componentForms.automaticForms.renderPanel(view, component)}
 </div>
 ${renderComponentPreview(component)}
 </div>`;
   }
 
   /**
-   * Draws the forms: the status first, because it is what most people come for, then the details, the checks, and the way
-   * off the page.
+   * Draws the forms: the status first, because it is what most people come for, then the details, the checks with
+   * what follows when they fail, and the way off the page.
    *
    * @param view - the components as they are.
    * @param component - the component.
@@ -75,7 +70,7 @@ ${renderComponentPreview(component)}
   async renderForms(
     view: IComponentScreenView,
     component: IComponent,
-    details: IComponentDetails = this.detailsForms.toDetails(component),
+    details: IComponentDetails = this.componentForms.detailsForms.toDetails(component),
     errors: ReadonlyMap<string, string> = noErrors,
   ): Promise<SafeHtml> {
     const detailsForm = this.tools.forms.renderForm({
@@ -83,16 +78,17 @@ ${renderComponentPreview(component)}
       path: toComponentPath(component),
       member: view.member,
       hiddenFields: this.createSaveFields(view),
-      sections: this.detailsForms.renderSections(view, details, errors),
+      sections: this.componentForms.detailsForms.renderSections(view, details, errors),
       consequence: words.saveWill,
       buttonLabel: words.save,
       isSecondary: true,
     });
     return safeHtml`<div class="columns">
 <div class="stack">
-${this.statusForms.renderForm(view, component)}
+${this.componentForms.statusForms.renderForm(view, component)}
 ${detailsForm}
-${await this.checkForms.renderPanel(view, component)}
+${await this.componentForms.checkForms.renderPanel(view, component)}
+${this.componentForms.automaticForms.renderPanel(view, component)}
 </div>
 ${renderComponentPreview(component)}
 </div>
@@ -126,7 +122,7 @@ ${this.renderArchive(view, component, true)}`;
     details: IComponentDetails,
     { title, text, untouchedFields }: IChangeSetback,
   ): SafeHtml {
-    const present = Object.entries(this.detailsForms.toDetails(component));
+    const present = Object.entries(this.componentForms.detailsForms.toDetails(component));
     const taken = Object.fromEntries(present.filter(([name]) => untouchedFields.has(name)));
     const path = toComponentPath(component);
     const form = this.tools.forms.renderForm({
@@ -134,7 +130,11 @@ ${this.renderArchive(view, component, true)}`;
       path,
       member: view.member,
       hiddenFields: this.createSaveFields(view),
-      sections: this.detailsForms.renderSections(view, { ...details, ...taken }, noErrors),
+      sections: this.componentForms.detailsForms.renderSections(
+        view,
+        { ...details, ...taken },
+        noErrors,
+      ),
       consequence: words.saveWill,
       buttonLabel: words.saveAnyway,
       wayOut: safeHtml`<a class="button button-quiet" href="${path}">${componentWords.leaveMineOut}</a>`,

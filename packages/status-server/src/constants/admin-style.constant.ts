@@ -1,5 +1,6 @@
 import { customTextStyle } from './custom-text-style.constant.js';
 import { adminDoorStyle } from './admin-door-style.constant.js';
+import { apiScreenStyle } from './api-screen-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
 
 /**
@@ -46,6 +47,9 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .message .actions { margin-top: var(--status-space-1); }
 .message-ask { --message-color: var(--status-degraded); }
 .message-bad { --message-color: var(--status-major); }
+
+/* It takes the focus, to be read first. Nothing in it can be pressed by that, so it has no ring. */
+.message[tabindex] { outline: none; }
 
 /* What the script or the server has nothing to say with yet */
 .admin [hidden] { display: none; }
@@ -111,7 +115,7 @@ ${checkPanelStyle}
 .sub-label { display: block; margin-bottom: 0.375rem; font-size: var(--status-size-label); line-height: 1.25rem; }
 .form-section > .hint, .hint { margin-top: var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-label); line-height: 1.25rem; }
 .part-choices { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--status-line-strong); border-radius: var(--status-radius); }
-.part-choices .choice { align-items: center; min-height: var(--status-control); padding: var(--status-space-1) var(--status-space-3); transition: background-color var(--status-ease); }
+.part-choices .choice { overflow-wrap: anywhere; align-items: center; min-height: var(--status-control); padding: var(--status-space-1) var(--status-space-3); transition: background-color var(--status-ease); }
 .part-choices .choice input { margin-top: 0; }
 .part-choices .choice:nth-child(even) { border-left: 1px solid var(--status-line); }
 .part-choices .choice:nth-child(n + 3) { border-top: 1px solid var(--status-line); }
@@ -148,7 +152,8 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
   select.input::picker-icon { display: none; }
   select.input::picker(select) { margin-top: var(--status-space-1); padding: var(--status-space-1); border: 1px solid var(--status-line-strong); border-radius: var(--status-radius-panel); background: var(--status-panel); box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6); color: var(--status-text); font-size: var(--status-size-small); }
   select.input option { min-height: 2.25rem; padding: 0 var(--status-space-3); border-radius: var(--status-radius); }
-  select.input option:is(:hover, :focus-visible) { outline: 0; background: color-mix(in srgb, var(--status-text) 8%, transparent); }
+  select.input option:focus-visible { outline-offset: -2px; }
+  select.input option:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--status-text) 8%, transparent); }
 }
 
 .segments { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--status-control-line); border-radius: var(--status-radius); background: var(--status-inset); }
@@ -159,10 +164,13 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .placeholder { color: var(--status-text-muted); }
 .segments label { position: relative; cursor: pointer; }
 .segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.segments span { display: grid; min-height: calc(var(--status-control) - 0.375rem); border: 1px solid transparent; border-radius: 4px; color: var(--status-text-muted); font-size: var(--status-size-small); place-items: center; transition: color var(--status-ease), background-color var(--status-ease); }
+.segments span { display: grid; min-height: max(calc(var(--status-control) - 0.375rem), var(--status-target)); border: 1px solid transparent; border-radius: 4px; color: var(--status-text-muted); font-size: var(--status-size-small); place-items: center; transition: color var(--status-ease), background-color var(--status-ease); }
 .segments label:hover span { color: var(--status-text); }
 .segments input:checked + span { border-color: var(--status-control-line); background: var(--status-panel); color: var(--status-text); font-weight: 500; }
 .segments input:focus-visible + span { outline: 2px solid var(--status-focus); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .segments input:checked + span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+}
 .list-filter { margin-bottom: var(--status-space-3); }
 .stack > .list-filter { max-width: 21rem; margin-bottom: 0; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13.5rem, 1.3fr); align-items: center; gap: var(--status-space-3); font-size: var(--status-size-small); }
@@ -190,7 +198,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .admin .timeline-item { padding-bottom: var(--status-space-4); }
 .admin .timeline-item:last-child { padding-bottom: 0; }
 .timeline-meta { display: flex; align-items: baseline; gap: var(--status-space-4); }
-.timeline-edit { display: inline-flex; align-items: center; min-height: max(1.5rem, var(--status-target)); margin-block: calc((1.5rem - max(1.5rem, var(--status-target))) / 2); color: var(--status-text-muted); font-size: var(--status-size-label); }
+.timeline-edit { display: inline-flex; align-items: center; min-height: max(1.5rem, var(--status-target)); margin: calc((1.5rem - max(1.5rem, var(--status-target))) / 2) -0.6875rem; padding-inline: 0.6875rem; color: var(--status-text-muted); font-size: var(--status-size-label); }
 .timeline-ago { color: var(--status-text-muted); font-size: var(--status-size-label); }
 .quiet-end-block { margin-top: var(--status-space-6); }
 .confirm { max-width: 36rem; margin-top: var(--status-space-6); }
@@ -243,6 +251,8 @@ figure { min-width: 0; margin: 0; }
 .settings-facts dd { overflow-wrap: anywhere; }
 
 ${customTextStyle}
+
+${apiScreenStyle}
 
 /* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {

@@ -48,6 +48,20 @@ The CLI does not read these.
 - `STAINLEX_MONITOR_STATE` and `STAINLEX_MONITOR_REPORTS`: the Cloud Run Dockerfile that `monitor init --target gcp-cloud-run` writes expands them into the flags of `monitor serve`.
 - `STAINLEX_MONITOR_BUCKET`, `STAINLEX_MONITOR_DB`, `STAINLEX_MONITOR_REPORT_BUCKET` and `STAINLEX_MONITOR_REPORT_BUCKET_NAME`: read by the generated Lambda and Workers entries.
 
+## Status page
+
+Each store of `status.yml` that begins with `s3://` has four variables of its own. `status init` writes them all into `.env`.
+
+| Variable | Default | Meaning | Commands |
+|---|---|---|---|
+| `STAINLEX_STATUS_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `publishTo`, or in `--to`. | `status init`, `status serve`, `status publish`, `status preview` |
+| `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `backupTo`. | `status serve`, `status backup` |
+| `STAINLEX_MONITOR_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `monitorHistory`. The monitor reads the same four for its own `s3://` history. | `status serve`, `monitor run`, `monitor daemon`, `monitor serve`, the runner for Lambda |
+
+- **Endpoint.** Unset: Amazon S3.
+- **Key.** Unset: the standard AWS credentials. Set both halves or neither. The key of the monitor's history counts only with an endpoint.
+- **Region.** Unset: `AWS_REGION`. When that is unset too, a store with an endpoint gets `auto`, which suits Cloudflare R2, and a bucket at Amazon is found from `us-east-1`. For a bucket in China or GovCloud, set the region. The monitor itself leaves an unset region to the AWS SDK.
+
 ## Postman
 
 | Variable | Default | Meaning | Commands |

@@ -46,7 +46,7 @@ export class StoppedPartService {
         values: [part, atMs],
       },
     ]);
-    return this.claim(part, 0, row?.stoppedAt ?? atMs);
+    return this.claim(row ?? { part, stoppedAt: atMs, isTold: 0, claimedAt: null });
   }
 
   /**
@@ -61,7 +61,7 @@ export class StoppedPartService {
       return null;
     }
     if (row.isTold === 1) {
-      return this.claim(part, 1, row.stoppedAt);
+      return this.claim(row);
     }
     // Nobody heard of the stop, so nobody needs to hear of its end.
     await this.store.outsideWrites.write([
@@ -112,18 +112,19 @@ export class StoppedPartService {
   /** @returns the part's row, or `null` when it works as far as anybody knows. */
   private async read(part: string): Promise<IStoppedPartRow | null> {
     const [row] = await this.store.reader.readAll<IStoppedPartRow>({
-      sql: 'SELECT part, stoppedAt, isTold FROM stoppedPart WHERE part = ?1',
+      sql: 'SELECT part, stoppedAt, isTold, claimedAt FROM stoppedPart WHERE part = ?1',
       values: [part],
     });
     return row ?? null;
   }
 
   /** Claims a row that is still as it was read; of two callers one gets it. */
-  private async claim(
-    part: string,
-    isTold: 0 | 1,
-    stoppedAtMs: number,
-  ): Promise<IStoppedPartClaim | null> {
+  private async claim({
+    part,
+    stoppedAt,
+    isTold,
+    claimedAt,
+  }: IStoppedPartRow): Promise<IStoppedPartClaim | null> {
     const claimedAtMs = this.clock.now().getTime();
     const statement = this.guardByClaim(
       'UPDATE stoppedPart SET claimedAt = ?4 WHERE part = ?1 AND isTold = ?5',
@@ -132,7 +133,9 @@ export class StoppedPartService {
     const [changedRows] = await this.store.outsideWrites.write([
       { ...statement, values: [...statement.values, claimedAtMs, isTold] },
     ]);
-    return changedRows === 1 ? { stoppedAtMs, claimedAtMs } : null;
+    return changedRows === 1
+      ? { stoppedAtMs: stoppedAt, claimedAtMs, isFirst: claimedAt === null }
+      : null;
   }
 
   /** Limits a statement to a row that nobody has claimed; it adds the placeholders `?2` and `?3`. */
