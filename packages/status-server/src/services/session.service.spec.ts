@@ -166,6 +166,45 @@ describe('SessionService (F50, task 1746)', () => {
     expect(await openScreen(owner)).toBe(200);
   });
 
+  it('trusts no session of a clock that ran fast and was set back', async () => {
+    access.clock.advance(dayMs);
+    const cookie = await access.signIn('owner');
+    expect(await openScreen(cookie)).toBe(200);
+    access.clock.advance(-60_000);
+    expect(await openScreen(cookie)).toBe(200);
+
+    access.clock.advance(-1);
+    expect(await openScreen(cookie)).toBe(401);
+  });
+
+  it('takes no sign-in in the future for a recent one', async () => {
+    const cookie = await access.signIn('owner');
+    const setFreshAt = (freshAt: number): Promise<number[]> =>
+      access.server.database.writeBatch([
+        { sql: 'UPDATE session SET freshAt = ?1', values: [freshAt] },
+      ]);
+    const nowMs = access.clock.now().getTime();
+
+    await setFreshAt(nowMs + hourMs - 1);
+    expect((await access.readMember(cookie)).hasRecentSignIn).toBe(true);
+    await setFreshAt(nowMs + hourMs);
+    expect((await access.readMember(cookie)).hasRecentSignIn).toBe(false);
+  });
+
+  it('ends the sessions of a person in the same batch as another change to them', async () => {
+    const cookie = await access.signIn('editor');
+    const { sessions, store } = access.server;
+    const disable = { sql: "UPDATE member SET disabledAt = 1 WHERE id = 'editor'", values: [] };
+    const fail = { sql: "INSERT INTO member (id) VALUES ('editor')", values: [] };
+    const end = sessions.buildMemberSessionsEnd('editor');
+
+    await expect(store.outsideWrites.write([disable, end, fail])).rejects.toThrow();
+    expect(await openScreen(cookie)).toBe(200);
+    await store.outsideWrites.write([disable, end]);
+    await changeEditor('disabledAt = NULL');
+    expect(await openScreen(cookie)).toBe(401);
+  });
+
   it('ends the session of the browser at sign-out, and takes its cookie away', async () => {
     const laptop = await access.signIn('reader');
     const phone = await access.signIn('reader');
