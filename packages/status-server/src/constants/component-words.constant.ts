@@ -39,6 +39,7 @@ export const componentWords = {
     dayToCome: (day: string): string =>
       `${day} is still to come. Write a day that has passed, with its year.`,
     dayTwoReadings: 'This date can be read in two ways. Write it like 10 Jan 2027.',
+    yearOutOfRange: 'Write a year from 2000 to 2100.',
     dayAfterDowntime:
       'There is downtime on record before this day. Choose a day before that downtime.',
   },

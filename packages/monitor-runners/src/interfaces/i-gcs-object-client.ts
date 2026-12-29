@@ -38,6 +38,23 @@ export interface IGcsObjectClient {
   write(object: IGcsObjectWrite): Promise<IGcsWriteResult>;
 
   /**
+   * Writes one object that is too large to hold in memory, piece by piece (F50, task 1769). It is there whole once the last
+   * piece is, and not before.
+   *
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @param pieces - its bytes, each piece but the last of `uploadPieceBytes`.
+   * @param contentType - the object's media type.
+   * @returns once the object is in place; rejects otherwise, with whatever was there before untouched.
+   */
+  writePieces(
+    bucket: string,
+    name: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void>;
+
+  /**
    * Lists the names of the objects under a prefix.
    *
    * @param bucket - the bucket.

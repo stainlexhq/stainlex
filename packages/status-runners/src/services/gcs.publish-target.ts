@@ -1,5 +1,6 @@
 import type { IGcsObjectClient, IGcsObjectRead } from '@stainlex/monitor-runners';
 import type {
+  IBackupStore,
   IListedFile,
   IPublishedFile,
   IPublishOptions,
@@ -34,7 +35,7 @@ function resolveExpectedGeneration(options: IPublishOptions): string | null {
  * Google's own credentials are present (X-2); `StoreCredentialsService` says so. Keys are those a folder takes, so a page
  * can move from one store to another.
  */
-export class GcsPublishTarget implements IPublishTarget {
+export class GcsPublishTarget implements IPublishTarget, IBackupStore {
   /**
    * @param client - opens the store.
    * @param location - the bucket, and the folder in it.
@@ -84,6 +85,18 @@ export class GcsPublishTarget implements IPublishTarget {
       throw this.buildFailure(`write "${key}"`, reason);
     }
     return outcome.generation;
+  }
+
+  /** @inheritdoc */
+  async writePieces(
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const name = toObjectName(this.location, key);
+    await this.call(`write "${key}"`, () =>
+      this.client.writePieces(this.location.bucket, name, pieces, contentType),
+    );
   }
 
   /** @inheritdoc */

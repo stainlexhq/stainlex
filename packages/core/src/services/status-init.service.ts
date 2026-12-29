@@ -14,12 +14,6 @@ import type { IStatusInitRequest } from '../interfaces/i-status-init-request.js'
 import type { IStoreKey } from '../interfaces/i-store-key.js';
 
 /**
- * Where a store of Amazon's is asked first. The SDK refuses to start without a region, and follows a bucket to its own
- * from any.
- */
-const firstAmazonRegion = 'us-east-1';
-
-/**
  * Sets up a status page in one run (F50, design part 1 §0.1): checks what was typed, asks for the store's key, tries the
  * store and the address, and writes the files.
  *
@@ -80,19 +74,14 @@ export class StatusInitService {
     publishTo: string,
   ): Promise<Readonly<Record<string, string>>> {
     const { storeVariables } = this.parts;
-    const { accessKeyId, endpoint, region, secretAccessKey } = s3StoreVariables.page;
+    const { accessKeyId, secretAccessKey } = s3StoreVariables.page;
     if (!publishTo.startsWith('s3://')) {
       return storeVariables;
     }
     const isKeyKnown = accessKeyId in storeVariables || secretAccessKey in storeVariables;
-    const variables =
-      isKeyKnown || askStoreKey === null
-        ? { ...storeVariables }
-        : { ...storeVariables, ...this.toKeyVariables(await askStoreKey(), publishTo) };
-    if (!(endpoint in variables) && !(region in variables)) {
-      variables[region] = firstAmazonRegion;
-    }
-    return variables;
+    return isKeyKnown || askStoreKey === null
+      ? storeVariables
+      : { ...storeVariables, ...this.toKeyVariables(await askStoreKey(), publishTo) };
   }
 
   /** The variables of the answers that are not empty. */

@@ -97,6 +97,22 @@ be told, and presses **Publish**.
 | Someone dismisses it | Nothing more for this outage. A later one starts fresh |
 | It recovers after publishing | The incident shows "all checks pass since 03:40" to the team, with a one-click "resolved" text. A person decides |
 
+**As built (task 1764, 2026-12-29).**
+
+- **"Within 10 minutes" is counted between the first failures,** not between the moments they were confirmed. A minute that
+  the server missed then changes nothing.
+- **Downtime covers a component from its start to its end,** or to its planned end when nobody has ended it. So downtime that
+  goes on because checks fail (§8.2) still gets its draft, five minutes after the planned end. A window that has begun counts
+  even when nobody pressed "Start now".
+- **A draft says how bad it was at its worst,** and says of a component that has recovered that it works. It is withdrawn when
+  none is left. The end is then the first pass after the failure, which a past incident needs.
+- **Dismissing lasts until the checks are clear,** also over a silence of the monitor. Publishing after all, or opening the
+  incident again, takes it back. Resolving counts as dismissing only while a check fails in that minute.
+- **A new draft never begins before the incident ended that came before it.**
+- **The monitor leaves a draft alone that a person has changed,** and so does not withdraw it.
+- **The suggestion to resolve** goes only to incidents of components whose checks failed while the incident was open. That
+  other checks pass says nothing about a problem they never saw.
+
 ### 6.6 Automatic, per component
 
 One switch: "Publish without asking". A second one, off by default: "and email subscribers". Telling 10,000 people on a
@@ -106,6 +122,22 @@ machine's word should be a choice of its own.
 - **A person who touches it owns it.** After any human update the automation only adds private notes.
 - **A brake.** After three automatic incidents on a component in 24 hours, it goes back to drafts until midnight, and
   the team is told why.
+
+**As built (task 1765, 2026-12-29).**
+
+- **An automatic failure never joins a draft, and a draft never joins a published incident.** So a component that asks first
+  is never on the page because of one that does not. Failures of automatic components that are found in the same minute and
+  began within ten minutes are one incident; a later one is an incident of its own, since the monitor adds nothing to a
+  public incident but its end (appendix 2 §I).
+- **Before the catch-up** (part 1 §5.4) it is a draft, and the team hears why. After it, the draft is published by itself,
+  unless a person has changed it, its components are no longer on automatic, or its checks do not fail in that minute.
+- **A draft that waits already is not published** when somebody turns the switch on, nor at midnight after the brake.
+- **"In 24 hours" is the day in the page's time zone,** which is what `automaticDay` and `automaticCount` keep. Opening the
+  same incident again within 30 minutes does not count, and does not happen while the brake is on.
+- **Turning the switch off** also stops the automatic end of an incident that is open: the team is asked to resolve it. The
+  brake does not stop that end.
+- **The end is the minute in which it is resolved,** as with a person's one press; the text says since when the checks pass.
+- **An editor may turn the switch,** as everything else on the component's screen (§9.3).
 
 ## 7. Incidents
 

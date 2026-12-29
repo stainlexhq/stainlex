@@ -78,7 +78,9 @@ describe('TickService (F50, task 1748)', () => {
 
     expect(ranParts.sort()).toEqual([LeaseName.feed, LeaseName.mail]);
     expect(logLines).toEqual([
-      'internalFault: the part publishing failed. An internal fault: Error.',
+      expect.stringMatching(
+        /^internalFault: the part publishing failed\. An internal fault: Error at .*\(?tick\.service\.spec\.ts:\d+\)?\.$/,
+      ),
     ]);
     expect(httpRequester.count(heartbeatUrl)).toBe(0);
 
@@ -94,7 +96,7 @@ describe('TickService (F50, task 1748)', () => {
     const createPass = vi.fn();
     const publishing = new PublishingPartService(
       store,
-      createPass,
+      { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
       access.clock,
       access.parts.random,
     );

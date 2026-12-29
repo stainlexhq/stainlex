@@ -10,6 +10,7 @@ import { toPageAddress } from './page-address.function.js';
 import type { PageEventsService } from './page-events.service.js';
 import type { PageHeadlineService } from './page-headline.service.js';
 import { renderPageHero } from './page-hero.function.js';
+import { renderPageIcon } from './page-icon.function.js';
 import type { PageShellService } from './page-shell.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -94,12 +95,13 @@ function renderHeadline(headline: IPageHeadline, page: ISitePage): SafeHtml {
 /** @returns the ways to hear of a change. Sign-up by email joins them with the emails themselves. */
 function renderFeeds(page: ISitePage): SafeHtml {
   const feeds = [
-    ['history.rss', pageWords.feeds.rss],
-    ['history.atom', pageWords.feeds.atom],
-    ['api/v2/summary.json', pageWords.feeds.json],
+    ['history.rss', 'feed', pageWords.feeds.rss],
+    ['history.atom', 'feed', pageWords.feeds.atom],
+    ['api/v2/summary.json', 'json', pageWords.feeds.json],
   ] as const;
   const links = feeds.map(
-    ([key, label]) => safeHtml`<a href="${toPageAddress(page, key)}">${label}</a> `,
+    ([key, icon, label]) =>
+      safeHtml`<a href="${toPageAddress(page, key)}">${renderPageIcon(icon)}${label}</a> `,
   );
   return safeHtml`<section class="panel updates-panel" id="get-updates" data-status-key="get-updates" aria-labelledby="updates">
 <div class="panel-header"><h2 class="panel-title" id="updates">${pageWords.shell.getUpdates}</h2></div>

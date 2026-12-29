@@ -14,6 +14,9 @@ import { buildGcsUpload } from './gcs-upload.function.js';
 const preconditionFailedStatus = 412;
 const notFoundStatus = 404;
 
+/** What Cloud Storage answers to a piece that is not the last; it names no other address, so it is no redirect. */
+const moreExpectedStatus = 308;
+
 /**
  * The Cloud Storage JSON API over `IHttpRequester` (F48, M16 task 1040, G17), with the Cloud Run service account's
  * token; the Google SDK is not used.
@@ -116,6 +119,46 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
   }
 
   /**
+   * Writes one object piece by piece: a resumable upload, whose size is told with the last piece
+   * (https://docs.cloud.google.com/storage/docs/performing-resumable-uploads, retrieved 2026-12-29). One that is not finished
+   * ends by itself after a week.
+   *
+   * @param bucket - the bucket.
+   * @param name - the object's name.
+   * @param pieces - its bytes, each piece but the last of `uploadPieceBytes`.
+   * @param contentType - the object's media type.
+   * @returns once the object is in place; rejects otherwise.
+   */
+  async writePieces(
+    bucket: string,
+    name: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const query = new URLSearchParams({ uploadType: 'resumable', name });
+    const opening = await this.send(
+      'POST',
+      `${this.origin}/upload/storage/v1/b/${encodeURIComponent(bucket)}/o?${query.toString()}`,
+      { 'x-upload-content-type': contentType },
+      null,
+    );
+    const sessionUrl = opening.headers.location;
+    const problem = this.describeProblem(opening, 'write');
+    if (problem !== null || sessionUrl === undefined) {
+      throw new Error(problem ?? 'Cloud Storage named no address for the upload');
+    }
+    let sentBytes = 0;
+    let waiting: Uint8Array | null = null;
+    for await (const piece of pieces) {
+      // Only the last piece may say the size of the whole, so each waits until the next one is there.
+      if (waiting !== null) sentBytes += await this.sendPiece(sessionUrl, waiting, sentBytes, '*');
+      waiting = piece;
+    }
+    const last = waiting ?? new Uint8Array();
+    await this.sendPiece(sessionUrl, last, sentBytes, String(sentBytes + last.byteLength));
+  }
+
+  /**
    * Lists the names of the objects under a prefix.
    *
    * @param bucket - the bucket.
@@ -194,6 +237,34 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
       pageToken = page.nextPageToken ?? undefined;
     } while (pageToken !== undefined);
     return pages;
+  }
+
+  /**
+   * Sends one piece of an upload.
+   *
+   * @param sessionUrl - the address Cloud Storage gave the upload.
+   * @param piece - its bytes.
+   * @param startByte - where they begin in the object.
+   * @param totalSize - the object's size with the last piece, `*` with any other.
+   * @returns how many bytes were sent; rejects when Cloud Storage did not keep them all.
+   */
+  private async sendPiece(
+    sessionUrl: string,
+    piece: Uint8Array,
+    startByte: number,
+    totalSize: string,
+  ): Promise<number> {
+    const lastByte = startByte + piece.byteLength - 1;
+    const range = piece.byteLength === 0 ? '*' : `${String(startByte)}-${String(lastByte)}`;
+    const headers = { 'content-range': `bytes ${range}/${totalSize}` };
+    const exchange = await this.send('PUT', sessionUrl, headers, piece);
+    const isKept =
+      exchange.failure === null &&
+      exchange.status === moreExpectedStatus &&
+      exchange.headers.range === `bytes=0-${String(lastByte)}`;
+    const problem = totalSize === '*' && isKept ? null : this.describeProblem(exchange, 'write');
+    if (problem !== null) throw new Error(problem);
+    return piece.byteLength;
   }
 
   /** Runs the two reads of one object; rejects only with a fault whose message names no token or body. */

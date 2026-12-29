@@ -28,6 +28,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 .status-nav { display: flex; gap: var(--status-space-1); }
 .status-nav a { display: inline-flex; align-items: center; min-height: var(--status-target); padding: 0 var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease); }
 .status-nav a:hover, .status-nav a[aria-current] { color: var(--status-text); }
+.status-nav a[aria-current] { font-weight: 500; }
 
 /* Notices about the page itself: it is old, or written by hand */
 .status-notice { border-bottom: 1px solid var(--status-line); background: var(--status-panel); font-size: var(--status-size-small); }
@@ -97,7 +98,7 @@ body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: va
 .uptime-axis { display: flex; justify-content: space-between; color: var(--status-text-muted); }
 .uptime-legend { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
 .uptime-legend li { display: flex; align-items: center; gap: var(--status-space-2); }
-.uptime-legend li::before { width: 3px; height: 1rem; background: var(--state-color); content: ''; }
+.uptime-legend li::before { forced-color-adjust: none; width: 3px; height: 1rem; background: var(--state-color); content: ''; }
 .uptime-legend .is-good::before { height: 0.75rem; margin-top: 0.25rem; background: var(--status-bar); }
 .uptime-legend .is-unknown::before { height: 0.25rem; margin-top: 0.75rem; background: var(--status-bar-none); }
 .uptime-foot { display: grid; gap: var(--status-space-3); }
@@ -134,7 +135,7 @@ ${dayClasses}
 
 /* Get updates */
 .feeds { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
-.feeds a { display: inline-flex; align-items: center; min-height: var(--status-target); color: var(--status-text); }
+.feeds a { display: inline-flex; align-items: center; gap: var(--status-space-2); min-height: var(--status-target); color: var(--status-text); }
 
 /* Footer */
 .status-footer { border-top: 1px solid var(--status-line); color: var(--status-text-muted); font-size: var(--status-size-small); }
@@ -146,6 +147,11 @@ ${dayClasses}
 .status-links a { display: inline-flex; align-items: center; }
 .powered-by { display: inline-flex; align-items: center; gap: 0.375rem; }
 .powered-by svg { width: 1rem; height: 1rem; }
+
+/* A title that is a link takes a finger too, without moving a line */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .event-title a, .past h3 a { padding-block: 0.75rem; }
+}
 
 @media (max-width: 47.99rem) {
   .status-header .button { display: none; }

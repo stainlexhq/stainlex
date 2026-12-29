@@ -41,7 +41,14 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Until something was published, it tests at every start that the store keeps the conditions of a write, and refuses a store that does not.
 - It publishes when it starts, within a second of a change in the database, and once a minute. When publishing fails, readers keep the last page, and the next minute tries again. The log says why, and so do your `teamAlerts`: once when it stops, and once when it is back.
 - Once a minute it starts and ends planned downtime whose time has come, unless you switched that off for it. After a stop, it records the steps it missed with their planned times, and tells your `teamAlerts`. Downtime whose checks still fail at its planned end stays in progress, and your team is asked.
+- With `monitorHistory`, it reads the monitor's feed once a minute. When a check that watches a component keeps failing, it prepares a draft and tells your `teamAlerts` which check fails, with a link to the draft. It tells them again after 10, 30 and 60 minutes. Readers see nothing until somebody presses "Publish". When the checks pass for five minutes first, it withdraws the draft and says so.
+- During planned downtime, failing checks prepare no draft. A failure that is still there five minutes after the planned end does.
 - It reminds your `teamAlerts` three hours before downtime starts, and of an incident that is still open after 3, 6, 12 and 24 hours, then daily.
+- With `backupTo`, it copies the database to that private store: every hour in which something changed, and once a day in any case. [`status backup`](status-backup.md) has the rules, and says who may read a backup.
+- When a newer stainlex has to change the database, it first keeps a copy beside it, such as `status.sqlite.schema-1`. Without room for the copy it changes nothing and does not start. Delete the copy once you no longer want to go back: it holds everything the database holds.
+- When such a change fails, nothing of it stays. The server stops with `Status/SchemaStepFailed`, readers keep the page as it was, and the message names the version to go back to, which runs on the database as it is.
+- To go back later, stop the server, and with the older version run [`status restore`](status-restore.md) on that copy. What became public since then is taken back from the page; drafts and changes to people and keys are lost.
+- It deletes old rows, at most 500 of a kind a minute: sessions and sign-in links that are over, the hashed addresses of the request limits after 24 hours, and lines of the change log after 400 days. A line stays while its incident is open or its change is not public yet. Incidents, their updates and uptime are never deleted. To keep the whole log, run [`status export`](status-export.md) now and then.
 - `GET /healthz` answers 200 when the work of a minute was finished in the last three minutes, and 503 otherwise. A store that is down does not make it unhealthy.
 - With `heartbeatUrl`, it calls that address after each minute in which nothing failed. Use a service that tells you when the calls stop.
 - It listens on every address of the machine with plain HTTP. Put a proxy with HTTPS in front, as `compose.yml` does, because browsers keep a session only over HTTPS, or on `localhost`. Set `trustedProxies` to the number of your proxies.
@@ -79,5 +86,6 @@ $ stainlex status sign-in-link --email ada@example.com --state ./status.sqlite
 ## See also
 
 - [`stainlex status`](status.md)
+- [`stainlex status backup`](status-backup.md)
 - [`stainlex status init`](status-init.md)
 - [`stainlex status sign-in-link`](status-sign-in-link.md)

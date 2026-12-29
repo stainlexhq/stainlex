@@ -137,7 +137,8 @@ export function parseManifest(text: string): IPublishManifest | null {
   if (typeof document !== 'object' || document === null) return null;
   if (!('schemaVersion' in document) || typeof document.schemaVersion !== 'number') return null;
   if (document.schemaVersion > publishManifestVersion) {
-    throw new ModelTooNewException(document.schemaVersion, publishManifestVersion);
+    const generator = 'generator' in document ? String(document.generator) : null;
+    throw new ModelTooNewException(document.schemaVersion, publishManifestVersion, generator);
   }
   return isManifest(document) ? document : null;
 }

@@ -80,6 +80,21 @@ describe('StoreCredentialsService (F50, task 1732)', () => {
     expect(signatures).toEqual(['standard-key auto']);
   });
 
+  it('opens a history without any region set, as on a laptop', async () => {
+    vi.stubEnv('AWS_REGION', undefined);
+    vi.stubEnv('AWS_PROFILE', undefined);
+    vi.stubEnv('AWS_CONFIG_FILE', 'no-such-file');
+    const service = createService({
+      STAINLEX_MONITOR_S3_ENDPOINT: endpoint,
+      STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'monitor-key',
+      STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'monitor-secret',
+    });
+
+    await service.createS3Client('monitorHistory').listKeys('acme', '');
+
+    expect(signatures).toEqual(['monitor-key auto']);
+  });
+
   it.each([
     [pageKeyId, pageSecret],
     [pageSecret, pageKeyId],

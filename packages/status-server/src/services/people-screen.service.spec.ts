@@ -124,7 +124,8 @@ describe('PeopleScreenService (F50, task 1759)', () => {
   });
 
   it('changes what somebody is called', async () => {
-    await browser.open('/people?person=reader');
+    // The name is somebody else's, so the browser offers the person's own nowhere.
+    expect(await browser.open('/people?person=reader')).not.toContain('autocomplete="name"');
 
     const answer = await browser.submit('/people', {
       action: 'rename',

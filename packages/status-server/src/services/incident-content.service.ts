@@ -1,7 +1,9 @@
 import type { IIncident } from '@stainlex/status';
 
 import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IIncidentContentParts } from '../interfaces/i-incident-content-parts.js';
 import type { IIncidentDeletion } from '../interfaces/i-incident-deletion.js';
+import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
 import {
@@ -11,10 +13,6 @@ import {
   toIncidentPath,
 } from './incident-facts.function.js';
 import { rebaseForm, startForm } from './incident-form-state.function.js';
-import type { IncidentDeletionService } from './incident-deletion.service.js';
-import type { IncidentLogService } from './incident-log.service.js';
-import type { IncidentPanelService } from './incident-panel.service.js';
-import type { IncidentReportFormService } from './incident-report-form.service.js';
 import { toIncidentValues } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -22,18 +20,8 @@ const { update: updateWords } = incidentWords;
 
 /** Puts the panels of the screen of an incident together (F50, design appendix §D, screen 3). */
 export class IncidentContentService {
-  /**
-   * @param panels - draws what the person came to do.
-   * @param reports - draws the form of a draft.
-   * @param log - tells what the team did.
-   * @param deletions - draws the question before an incident is deleted.
-   */
-  constructor(
-    private readonly panels: IncidentPanelService,
-    private readonly reports: IncidentReportFormService,
-    private readonly log: IncidentLogService,
-    private readonly deletions: IncidentDeletionService,
-  ) {}
+  /** @param parts - what draws the panels, and what is read for them. */
+  constructor(private readonly parts: IIncidentContentParts) {}
 
   /**
    * Draws an incident as it is now, with what its state asks for.
@@ -43,20 +31,39 @@ export class IncidentContentService {
    * @param deletion - the question before it is deleted, when that was answered already.
    * @returns the panels.
    */
-  renderIncident(
+  async renderIncident(
     view: IIncidentScreenView,
     incident: IIncident,
     deletion?: IIncidentDeletion,
   ): Promise<SafeHtml> {
     if (view.isEditor && isOpenIncident(incident)) {
       const state = startForm(view, toIncidentValues(incident, view.zone.zoneId));
-      const form = this.panels.renderUpdateForm(view, incident, state);
-      return this.renderBeside(view, incident, form, deletion);
+      const checks = await this.parts.checks.read(incident.id);
+      const form = this.parts.panels.renderUpdateForm(view, incident, state, checks.failingNames);
+      const offer = this.parts.recoveries.renderOffer(view, incident, checks);
+      return safeHtml`${offer}${await this.renderBeside(view, incident, form, deletion)}`;
     }
     if (isPublicIncident(incident)) {
       return this.renderFacts(view, incident, deletion);
     }
-    return this.renderBeside(view, incident, this.panels.renderDraft(view, incident));
+    return this.renderBeside(view, incident, this.parts.panels.renderDraft(view, incident));
+  }
+
+  /**
+   * Draws the form for an update alone, with a warning while the checks fail.
+   *
+   * @param view - who looks, and the page.
+   * @param incident - the incident, which readers see already.
+   * @param state - the form.
+   * @returns the panel.
+   */
+  async renderUpdateForm(
+    view: IIncidentScreenView,
+    incident: IIncident,
+    state: IIncidentFormState,
+  ): Promise<SafeHtml> {
+    const { failingNames } = await this.parts.checks.read(incident.id);
+    return this.parts.panels.renderUpdateForm(view, incident, state, failingNames);
   }
 
   /**
@@ -79,10 +86,10 @@ export class IncidentContentService {
 ${panel}
 <div class="stack">
 ${onPage}
-${await this.log.renderLog(view, incident)}
+${await this.parts.log.renderLog(view, incident)}
 </div>
 </div>
-${this.deletions.renderDeletion(view, incident, deletion)}`;
+${this.parts.deletions.renderDeletion(view, incident, deletion)}`;
   }
 
   /**
@@ -93,19 +100,19 @@ ${this.deletions.renderDeletion(view, incident, deletion)}`;
    * @param sent - the person's form.
    * @returns the panels. The text is there whatever the incident has become.
    */
-  renderBothVersions(
+  async renderBothVersions(
     view: IIncidentScreenView,
     incident: IIncident,
     sent: ISentIncidentForm,
-  ): Promise<SafeHtml> | SafeHtml {
+  ): Promise<SafeHtml> {
     const state = rebaseForm(view, incident, sent);
     const path = toIncidentPath(incident);
     if (!isPublicIncident(incident)) {
       const wayOut = safeHtml`<a class="button button-quiet" href="${path}">${updateWords.leaveMineOut}</a>`;
-      return this.reports.renderReport(view, { path, state, action: 'publishText', wayOut });
+      return this.parts.reports.renderReport(view, { path, state, action: 'publishText', wayOut });
     }
     return safeHtml`<div class="columns columns-even">
-${this.panels.renderUpdateForm(view, incident, state)}
+${await this.renderUpdateForm(view, incident, state)}
 ${renderOnPage(view, incident)}
 </div>`;
   }
@@ -118,8 +125,8 @@ ${renderOnPage(view, incident)}
   ): Promise<SafeHtml> {
     return safeHtml`<div class="columns columns-even">
 ${renderOnPage(view, incident)}
-${await this.log.renderLog(view, incident)}
+${await this.parts.log.renderLog(view, incident)}
 </div>
-${this.deletions.renderDeletion(view, incident, deletion)}`;
+${this.parts.deletions.renderDeletion(view, incident, deletion)}`;
   }
 }

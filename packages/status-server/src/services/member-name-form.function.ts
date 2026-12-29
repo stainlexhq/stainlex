@@ -29,6 +29,7 @@ export function renderNameForm(
     value: typed.values.get('name') ?? name,
     maxLength: peopleTextLimits.name,
     isRequired: true,
+    ...(id === member.id ? { purpose: 'name' as const } : {}),
   };
   return safeHtml`<details class="panel-footer"${typed.errors.has('name') ? ' open' : ''}><summary>${renderIcon('chevron')}${words.rename}</summary>
 <form class="name-form" method="post" action="${path}" autocomplete="off">${forms.renderToken(member)}${forms.renderHiddenFields(fields)}${forms.renderTextField(field)}<button class="button button-secondary">${words.renameButton}</button></form></details>`;

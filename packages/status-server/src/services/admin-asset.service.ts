@@ -28,6 +28,13 @@ async function createAsset(
   return { path: `/assets/${hash.join('')}.${extension}`, mediaType, body };
 }
 
+/** @returns the answer with an asset. */
+function serveAsset({ body, mediaType }: IAdminAsset): Response {
+  return new Response(body, {
+    headers: { 'Content-Type': mediaType, 'Cache-Control': assetCacheControl },
+  });
+}
+
 /**
  * The admin's own style, script and typefaces (F50, design appendix §D): made from constants when the server starts and
  * served from memory. No address of a request ever becomes a path on the disk. The team's images are served beside them, out
@@ -93,11 +100,19 @@ export class AdminAssetService {
   buildRoutes(images: TeamImageService, brands: PageBrandService): readonly IOpenRoute[] {
     const access = { role: 'none', limit: RouteLimit.open, scope: RouteScope.none } as const;
     return [
+      // A whole office behind one address must not lose the look of the admin, so these are not counted.
+      ...[this.style, this.script, ...this.fonts].map((asset): IOpenRoute => ({
+        method: 'GET',
+        path: asset.path,
+        ...access,
+        isUncounted: true,
+        handle: () => serveAsset(asset),
+      })),
       {
         method: 'GET',
         path: '/assets/<hash>.<ext>',
         ...access,
-        handle: (request) => this.serveAsset(new URL(request.url).pathname, images),
+        handle: (request) => images.serve(new URL(request.url).pathname.slice(1)),
       },
       {
         method: 'GET',
@@ -106,16 +121,6 @@ export class AdminAssetService {
         handle: () => this.serveIcon(images, brands),
       },
     ];
-  }
-
-  /** @returns the file at the address, which must be one of ours to the letter, or an image of the team. */
-  private serveAsset(path: string, images: TeamImageService): Response | Promise<Response> {
-    const asset = [this.style, this.script, ...this.fonts].find((file) => file.path === path);
-    return asset === undefined
-      ? images.serve(path.slice(1))
-      : new Response(asset.body, {
-          headers: { 'Content-Type': asset.mediaType, 'Cache-Control': assetCacheControl },
-        });
   }
 
   /** @returns the team's own icon, or the first letter of its name. */

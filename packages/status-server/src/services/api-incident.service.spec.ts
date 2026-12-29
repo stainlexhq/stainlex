@@ -197,6 +197,22 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     expect(manual).toMatchObject({ status: 'scheduled', scheduled_auto_in_progress: false });
   });
 
+  it('gives downtime without a text the same message as the screen, and a check its own', async () => {
+    const usual = 'We are doing planned work on Refunds. It may be unavailable during this time.';
+    for (const body of [undefined, '', ' ']) {
+      expect((await planDowntime({ body })).incident_updates).toMatchObject([{ body: usual }]);
+    }
+    const running = await planDowntime({ body: undefined, status: 'in_progress' });
+    expect(running.incident_updates).toMatchObject([{ status: 'in_progress', body: usual }]);
+
+    const checked = await send('PATCH', `/incidents/${running.id}`, { status: 'verifying' });
+    expect(checked.status).toBe(200);
+    expect(checked.body.incident_updates[0]).toMatchObject({
+      status: 'verifying',
+      body: 'The work is done, and we are checking it.',
+    });
+  });
+
   it('cancels and extends', async () => {
     const { id } = await planDowntime();
     const longer = await send('POST', `/incidents/${id}/extend`, {
@@ -423,6 +439,21 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     });
   });
 
+  it('answers a repeated change of a downtime as the first time, whatever came between', async () => {
+    const [refunds, sandbox] = [await findId('Refunds'), await findId('Sandbox')];
+    const { id } = await planDowntime({ component_ids: [refunds, sandbox] });
+    const path = `/incidents/${id}`;
+    const headers = { 'Idempotency-Key': 'once' };
+    const change = { name: 'Longer', components: { [sandbox]: 'operational' } };
+    expect((await send('PATCH', path, change, headers)).status).toBe(200);
+    await send('PATCH', path, { component_ids: [refunds] });
+
+    const repeated = await send('PATCH', path, change, headers);
+
+    expect(repeated).toMatchObject({ status: 200, body: { components: [{ id: refunds }] } });
+    expect((await send('PATCH', path, change)).status).toBe(422);
+  });
+
   it('writes a name and an update together, or neither', async () => {
     const { body } = await openIncident();
     const path = `/incidents/${body.id}`;
@@ -512,5 +543,44 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     }
     expect(await readContent()).toEqual(before);
     expect((await api.screens.find('Refunds')).shownStatus).toBe(ComponentStatus.operational);
+  });
+});
+
+describe('the times that the API for incidents takes (F50, task 1761)', () => {
+  it('refuses a time no page can be drawn with, and says which key it is in', async () => {
+    const downtime = `/incidents/${(await planDowntime()).id}`;
+    const { body: opened } = await openIncident();
+    const incident = `/incidents/${opened.id}`;
+    const before = await readContent();
+    const goEmptyTime = '0001-01-01T00:00:00Z';
+    const window = { scheduled_for: goEmptyTime, scheduled_until: '2026-01-02T00:00:00Z' };
+    const past = { name: 'x', body: 'x', backfilled: true };
+    const wrong: ReadonlyArray<readonly [string, string, object, string]> = [
+      ['POST', '/incidents', { name: 'x', body: 'x', started_at: goEmptyTime }, 'started_at'],
+      ['POST', '/incidents', { ...past, backfill_date: '0999-01-01' }, 'backfill_date'],
+      ['POST', '/incidents', { ...past, backfill_date: '1970-01-01' }, 'backfill_date'],
+      ['POST', '/incidents', { name: 'x', body: 'x', ...window }, 'scheduled_for'],
+      ['PATCH', downtime, { scheduled_until: '9999-12-31T23:59:59Z' }, 'scheduled_until'],
+      [
+        'POST',
+        `${downtime}/extend`,
+        { scheduled_until: '2101-01-01T00:00:00Z' },
+        'scheduled_until',
+      ],
+      ['PATCH', incident, { started_at: '1999-12-31T23:59:59Z' }, 'started_at'],
+    ];
+    for (const [method, path, body, key] of wrong) {
+      const answer = await send(method, path, body);
+      expect(answer.status, JSON.stringify(body)).toBe(422);
+      expect(answer.body).toEqual({
+        message: expect.stringMatching(new RegExp(`\`${key}\`.*2000 to 2100`)) as string,
+      });
+    }
+    const path = `${incident}/incident_updates/${opened.incident_updates[0]?.id ?? ''}`;
+    const incident_update = { display_at: goEmptyTime };
+    expect(await api.call({ method: 'PATCH', path, body: { incident_update } })).toMatchObject({
+      ...{ status: 422, body: { message: expect.stringMatching(/`display_at`/) as string } },
+    });
+    expect(await readContent()).toEqual(before);
   });
 });

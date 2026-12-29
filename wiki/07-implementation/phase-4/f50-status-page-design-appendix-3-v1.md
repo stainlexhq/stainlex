@@ -25,7 +25,7 @@ stores; a folder target writes `<name>/index.html`.
 | `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
 | `embed.js`, `badge.svg` (R2) | For the team's own site |
 | `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `passes/<serial>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
+| `live.json`, `publish.json`, `site/<hash>.json`, `passes/<serial>.json`, `emergency/<id>.json`, `drill.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
 
 **What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
 since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
@@ -78,6 +78,8 @@ site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay 
                           waits in conflict is not in it; an id leaves when its file is deleted) }
 emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
                   incidentId (made by the CLI for the two actions that open something), action, fields }
+drill.json      { at, generator }            the last `--drill`; replaced by the next one. No page, pass or sweep reads
+                                             it, only `doctor` for DrillDue (ruled 2026-12-29)
 ```
 
 | Action | Fields it may hold, and no other |
@@ -90,4 +92,12 @@ emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its wri
 | `setComponent` | `componentId`, `status` |
 
 An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
-is made from the file's id, so it is the same in the CLI's page and in the admin.
+is the file's id, so it is the same in the CLI's page and in the admin.
+
+**Settled in task 1738.** `emergency-fields.function.ts` says what each file does, for the CLI and the admin alike.
+- Times are UTC, like `2026-12-29T14:44:00.000Z`. `at` is the time of writing, but always later than all its writer had
+  read, whatever its clock says. So a file comes after those it names, and the order is `at`, then `id`.
+- An `addDowntime` whose `scheduledFor` is not after `at` is running.
+- A file put in its place late sends the files after it through the rules once more: a text without a state, written half
+  a second after somebody else's `resolve`, does not reopen the incident.
+- An impact that does not follow from the components was set by hand, and stays. Any other follows them.

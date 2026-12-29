@@ -23,6 +23,7 @@ async function openHealth({
     publishTarget: target,
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
+    generator: '0.0.0-test',
     trustedProxies: 0,
     catchUpGate: new NothingToTakeInService(),
     reportFailure: () => undefined,

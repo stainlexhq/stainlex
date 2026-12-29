@@ -36,11 +36,12 @@ export function readChangeId(form: FormData): string {
 }
 
 /** @returns what stands above a form that was not done, because its fields and its button can be far down on a phone. */
-export function renderHeldDowntime({ errors, reading }: IDowntimeCheck): SafeHtml {
+export function renderHeldDowntime({ errors, reading, isTimeAsked }: IDowntimeCheck): SafeHtml {
   const isMarked = errors.size > 0 || reading.question !== null;
   return renderMessage({
     tone: errors.size > 0 ? 'bad' : 'ask',
     title: incidentWords.errors.title,
     text: isMarked ? incidentWords.errors.text : downtimeWords.confirm.above,
+    isQuiet: isMarked || isTimeAsked,
   });
 }

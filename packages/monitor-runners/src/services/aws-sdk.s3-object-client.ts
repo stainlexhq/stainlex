@@ -1,4 +1,8 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  type CompletedPart,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
@@ -8,8 +12,10 @@ import {
   S3ServiceException,
   type S3Client,
   type _Object as S3Object,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 
+import type { IS3CallLimits } from '../interfaces/i-s3-call-limits.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
@@ -20,6 +26,12 @@ const preconditionFailedStatus = 412;
 
 /** The status S3 answers a conditional write with when a concurrent request got in its way. */
 const conditionalConflictStatus = 409;
+
+/**
+ * The slowest line a limited write still succeeds on, in bytes a millisecond: 2 KB a second for each of the few files that are
+ * sent at a time.
+ */
+const slowestBytesPerMs = 2;
 
 /** The error code of a write with `If-Match` whose key no longer exists; a missing bucket has another code. */
 const missingKeyErrorName = 'NoSuchKey';
@@ -102,8 +114,15 @@ function requireSize(size: number | undefined, key: string): number {
  * answers 403 (raw 12 G3), so a 403 is an access failure and rejects, never a missing object.
  */
 export class AwsSdkS3ObjectClient implements IS3ObjectClient {
-  /** @param client - the SDK client, built once per cold start with the function's region and role. */
-  constructor(private readonly client: S3Client) {}
+  /**
+   * @param client - the SDK client, built once per cold start with the function's region and role.
+   * @param limits - the limits the client was built with, if any. The SDK counts the sending of a body as waiting for the
+   *   answer, so a write needs a longer one.
+   */
+  constructor(
+    private readonly client: S3Client,
+    private readonly limits?: Pick<IS3CallLimits, 'requestTimeoutMs'>,
+  ) {}
 
   /** @inheritdoc */
   async getObject(bucket: string, key: string): Promise<string | null> {
@@ -191,6 +210,43 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
     }
   }
 
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * A multipart upload (https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html, retrieved 2026-12-29). One
+   * that fails is aborted, so that nobody pays for its parts; one whose process was killed stays until a rule of the bucket
+   * ends it.
+   */
+  async writePieces(
+    bucket: string,
+    key: string,
+    pieces: AsyncIterable<Uint8Array>,
+    contentType: string,
+  ): Promise<void> {
+    const target = { Bucket: bucket, Key: key };
+    const { UploadId } = await this.client.send(
+      new CreateMultipartUploadCommand({ ...target, ContentType: contentType }),
+    );
+    const upload = { ...target, UploadId };
+    try {
+      const parts: CompletedPart[] = [];
+      for await (const piece of pieces) {
+        const PartNumber = parts.length + 1;
+        const { ETag } = await this.client.send(
+          new UploadPartCommand({ ...upload, PartNumber, Body: piece }),
+        );
+        parts.push({ PartNumber, ETag: requireEntityTag(ETag, key) });
+      }
+      await this.client.send(
+        new CompleteMultipartUploadCommand({ ...upload, MultipartUpload: { Parts: parts } }),
+      );
+    } catch (error) {
+      await this.client.send(new AbortMultipartUploadCommand(upload)).catch(() => undefined);
+      throw error;
+    }
+  }
+
   /** @inheritdoc */
   async listKeys(bucket: string, prefix: string): Promise<string[]> {
     return (await this.listContents(bucket, prefix)).flatMap((object) =>
@@ -236,6 +292,11 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
         IfMatch: options.ifMatch,
         IfNoneMatch: options.ifNoneMatch,
       }),
+      this.limits === undefined
+        ? {}
+        : {
+            requestTimeout: this.limits.requestTimeoutMs + body.length / slowestBytesPerMs,
+          },
     );
   }
 

@@ -176,6 +176,7 @@ details[open] > summary .icon-chevron { rotate: 90deg; }
 .status-nav { display: flex; gap: var(--status-space-1); }
 .status-nav a { display: inline-flex; align-items: center; min-height: var(--status-target); padding: 0 var(--status-space-2); color: var(--status-text-muted); font-size: var(--status-size-small); text-decoration: none; transition: color var(--status-ease); }
 .status-nav a:hover, .status-nav a[aria-current] { color: var(--status-text); }
+.status-nav a[aria-current] { font-weight: 500; }
 
 /* Notices about the page itself: it is old, or written by hand */
 .status-notice { display: none; border-bottom: 1px solid var(--status-line); background: var(--status-panel); font-size: var(--status-size-small); }
@@ -258,7 +259,7 @@ body:has(#out-of-date:target) { --status-highlight-from: var(--status-text-muted
 .uptime-axis { display: flex; justify-content: space-between; color: var(--status-text-muted); }
 .uptime-legend { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
 .uptime-legend li { display: flex; align-items: center; gap: var(--status-space-2); }
-.uptime-legend li::before { width: 3px; height: 1rem; background: var(--state-color); content: ''; }
+.uptime-legend li::before { forced-color-adjust: none; width: 3px; height: 1rem; background: var(--state-color); content: ''; }
 .uptime-legend .is-good::before { height: 0.75rem; margin-top: 0.25rem; background: var(--status-bar); }
 .uptime-legend .is-unknown::before { height: 0.25rem; margin-top: 0.75rem; background: var(--status-bar-none); }
 .uptime-foot { display: grid; gap: var(--status-space-3); }
@@ -325,7 +326,7 @@ body:has(#out-of-date:target) { --status-highlight-from: var(--status-text-muted
 .subscribe-sent { display: none; }
 .subscribe-sent:target { display: block; }
 .feeds { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
-.feeds a { display: inline-flex; align-items: center; min-height: var(--status-target); color: var(--status-text); }
+.feeds a { display: inline-flex; align-items: center; gap: var(--status-space-2); min-height: var(--status-target); color: var(--status-text); }
 
 /* Footer */
 .status-footer { border-top: 1px solid var(--status-line); color: var(--status-text-muted); font-size: var(--status-size-small); }
@@ -341,6 +342,8 @@ body:has(#out-of-date:target) { --status-highlight-from: var(--status-text-muted
 /* Fingers need 44 pixels */
 @media (max-width: 47.99rem), (pointer: coarse) {
   :root { --status-control: 2.75rem; --status-target: 2.75rem; }
+  /* A title that is a link takes a finger too, without moving a line */
+  .event-title a, .past h3 a { padding-block: 0.75rem; }
 }
 
 @media (max-width: 47.99rem) {
@@ -373,6 +376,13 @@ body:has(#out-of-date:target) { --status-highlight-from: var(--status-text-muted
   .part-with-uptime { grid-template-columns: minmax(0, 1fr) 11rem 537px 3.5rem; grid-template-areas: 'name state bars figure'; column-gap: var(--status-space-6); }
   .part-with-uptime .state { justify-self: start; }
   .uptime-head { display: grid; padding-block: var(--status-space-2); border-top: 0; color: var(--status-text-muted); }
+}
+
+/* Forced colours take every background away, so what is chosen is in the reader's own colour for it */
+@media (forced-colors: active) {
+  .choice input:checked { border-color: Highlight; background: Highlight; forced-color-adjust: none; }
+  .choice input:checked::before { background: HighlightText; }
+  nav a[aria-current] { text-decoration: underline; }
 }
 
 @media (prefers-reduced-motion: reduce) {

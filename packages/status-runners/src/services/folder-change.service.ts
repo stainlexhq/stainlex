@@ -23,6 +23,12 @@ const looksBeforeTakingAway = 300;
 /** How often a turn is asked for before the write fails: over half a minute, in which others may go first. */
 const mostLooks = 3000;
 
+/** What a new file is made with; the system takes from it what this user does not give. */
+const readableByAll = 0o666;
+
+/** The bytes of a new file, whole or in pieces. */
+type FileBody = Uint8Array | AsyncIterable<Uint8Array>;
+
 /** How often a write starts again after it lost its turn. */
 const mostRounds = 5;
 
@@ -60,14 +66,20 @@ export class FolderChangeService {
    * Puts a whole file in its place, if a condition holds at that moment.
    *
    * @param path - the file's absolute path, inside the folder.
-   * @param body - the bytes to keep.
+   * @param body - the bytes to keep, or their pieces, which may be asked for again from the start.
    * @param isAllowed - checks the condition while no other writer can change anything; it may be asked again.
+   * @param mode - who may read the file: everybody the system lets, unless a caller says otherwise.
    * @returns whether the file was written; rejects, with the file as it was, when it cannot be.
    */
-  replace(path: string, body: Uint8Array, isAllowed: () => Promise<boolean>): Promise<boolean> {
+  replace(
+    path: string,
+    body: FileBody,
+    isAllowed: () => Promise<boolean>,
+    mode = readableByAll,
+  ): Promise<boolean> {
     return this.runInOrder(async () => {
       for (let round = 1; ; round += 1) {
-        const newFile = await this.takeTurn(body);
+        const newFile = await this.takeTurn(body, mode);
         try {
           if (!(await isAllowed())) {
             return false;
@@ -98,7 +110,7 @@ export class FolderChangeService {
    */
   remove(path: string): Promise<void> {
     return this.runInOrder(async () => {
-      const marker = await this.takeTurn(new Uint8Array());
+      const marker = await this.takeTurn(new Uint8Array(), readableByAll);
       try {
         await accessWhenFree(() => rm(path, { force: true }));
         await this.removeEmptyFolders(dirname(path));
@@ -122,10 +134,11 @@ export class FolderChangeService {
    * Waits until this writer alone may change the folder.
    *
    * @param body - what its new file holds.
+   * @param mode - who may read it.
    * @returns the path of the new file, in `turn`.
    */
-  private async takeTurn(body: Uint8Array): Promise<string> {
-    const prepared = await this.prepare(body);
+  private async takeTurn(body: FileBody, mode: number): Promise<string> {
+    const prepared = await this.prepare(body, mode);
     const turn = join(this.controlFolder, turnName);
     let owner: ITurnOwner = { name: null, looks: 0 };
     for (let looks = 1; ; looks += 1) {
@@ -161,13 +174,13 @@ export class FolderChangeService {
   }
 
   /** Writes the new file to a folder of its own; both have one name, which nobody else has. */
-  private async prepare(body: Uint8Array): Promise<string> {
+  private async prepare(body: FileBody, mode: number): Promise<string> {
     await mkdir(this.controlFolder, { recursive: true });
     const prepared = await mkdtemp(join(this.controlFolder, preparedPrefix));
     try {
       await this.clearAbandoned(prepared);
       // On the disk before the rename, so that a power cut cannot leave a file that has its name and not its bytes.
-      await writeFile(join(prepared, basename(prepared)), body, { flush: true });
+      await writeFile(join(prepared, basename(prepared)), body, { flush: true, mode });
       return prepared;
     } catch (error) {
       await rm(prepared, { recursive: true, force: true });

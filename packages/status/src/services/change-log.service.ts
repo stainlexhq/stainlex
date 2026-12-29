@@ -46,6 +46,24 @@ export class ChangeLogService {
   }
 
   /**
+   * Tells whether a change was made to a thing.
+   *
+   * @param change - the change's id, the page and the thing.
+   * @returns whether the log has it. It reads one row, however long the thing's history is.
+   */
+  async hasChange({
+    id,
+    pageId,
+    target,
+  }: Pick<IChange, 'id' | 'pageId' | 'target'>): Promise<boolean> {
+    const rows = await this.reader.readAll<Pick<IChangeRow, 'id'>>({
+      sql: 'SELECT id FROM change WHERE id = ?1 AND pageId = ?2 AND targetKind = ?3 AND targetId = ?4',
+      values: [id, pageId, target.kind, target.id],
+    });
+    return rows.length > 0;
+  }
+
+  /**
    * Lists what was done to one thing after a revision of its page.
    *
    * @param change - a change to the same thing, which names the page and the target.
@@ -158,6 +176,37 @@ export class ChangeLogService {
    */
   toUnguardedInsert(record: IChangeRecord): IStatusStatement {
     return this.toInsert(record, '1', []);
+  }
+
+  /**
+   * Makes the statement that deletes old lines of a page's log, with those from before its set-up.
+   *
+   * @remarks
+   * Some old lines are still needed, and stay:
+   * - a change that is not public yet: the publisher finds in the log which old files it has to draw again;
+   * - the newest change of the content: its time is the page's own;
+   * - what was done to an incident, a draft or downtime that is not over: its screen and the clock go by it;
+   * - an emergency text that joined an event and is in conflict: only its line says that readers have it.
+   *
+   * @param pageId - the page.
+   * @param untilMs - the time of the youngest line that may go.
+   * @param maxCount - the most lines to delete.
+   * @returns the statement.
+   */
+  toDeletion(pageId: string, untilMs: number, maxCount: number): IStatusStatement {
+    return {
+      sql: `DELETE FROM change WHERE id IN (
+  SELECT id FROM change
+  WHERE pageId IN (?1, '') AND at <= ?2
+    AND COALESCE(json_extract(detailJson, '$.revision'), 0)
+      <= COALESCE((SELECT publishedRevision FROM publication WHERE pageId = ?1), 0)
+    AND id <> COALESCE((SELECT id FROM change
+      WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') IS NOT NULL ORDER BY at DESC LIMIT 1), '')
+    AND NOT EXISTS (SELECT 1 FROM incident WHERE incident.id = change.targetId AND resolvedAt IS NULL)
+    AND NOT EXISTS (SELECT 1 FROM emergencyEntry WHERE emergencyEntry.id = change.id)
+  LIMIT ?3)`,
+      values: [pageId, untilMs, maxCount],
+    };
   }
 
   /**

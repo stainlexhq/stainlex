@@ -58,7 +58,11 @@ describe('the least a person must give (F50, task 1752)', () => {
 
     const answer = await screens.send(path, form);
 
-    expect(readWords(await answer.text())).toContain('Tick at least one component.');
+    const asked = await answer.text();
+    expect(readWords(asked)).toContain('Tick at least one component.');
+    // The keyboard goes on at the first box, whose group says what is missing.
+    expect(asked).toMatch(/<input type="checkbox" name="part" value="\w+" autofocus>/);
+    expect(asked.match(/ autofocus/g)).toHaveLength(1);
   });
 
   it('takes "Everything" for every component, and names them', async () => {
@@ -155,6 +159,14 @@ describe('the time of new downtime (F50, task 1752)', () => {
     const asked = readWords(await answer.text());
     expect(asked).toContain('Your time: New York');
     expect(asked).toContain('22:00 to 23:00. 03:00 UTC on Monday.');
+  });
+
+  it('says beside the day that its year cannot be', async () => {
+    const asked = await sendDowntime(screens, { startDate: '10 Jan 9999', startTime: '22:00' });
+    const answer = await screens.submit(await asked.text(), newDowntimeMarker, {});
+
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('Write a year from 2000 to 2100.');
   });
 
   it('offers the second 01:30 on the day it happens twice', async () => {

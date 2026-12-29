@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -144,5 +145,38 @@ describe('LazyAwsSdkS3ObjectClient endpoint (F48 M17, task 1250)', () => {
     await client.listKeys('site', '');
 
     expect(store.signingKeyIds).toEqual(['standard-key']);
+  });
+
+  it('gives a slow write longer than a store that does not answer (F50, task 1741)', async () => {
+    const answerAfterMs = 1_000;
+    const slowServer = createServer((request, response) => {
+      if (request.method === 'PUT') {
+        request.resume();
+        setTimeout(() => response.writeHead(200, { etag: '"a"' }).end(), answerAfterMs);
+      }
+    });
+    server = slowServer;
+    await new Promise<void>((resolve) => {
+      slowServer.listen(0, '127.0.0.1', resolve);
+    });
+    const { port } = slowServer.address() as AddressInfo;
+    const client = new LazyAwsSdkS3ObjectClient(
+      {
+        read: (): Record<string, string> => ({
+          STAINLEX_STATUS_S3_ENDPOINT: `http://127.0.0.1:${String(port)}`,
+          STAINLEX_STATUS_S3_ACCESS_KEY_ID: 'page-key',
+          STAINLEX_STATUS_S3_SECRET_ACCESS_KEY: 'page-secret',
+        }),
+      },
+      s3StoreVariables.page,
+      { requestTimeoutMs: 200, maxAttempts: 1 },
+    );
+
+    const body = new Uint8Array(20_000);
+    await expect(client.writeObject('b', 'k', body, { contentType: 'text/plain' })).resolves.toBe(
+      '"a"',
+    );
+    await expect(client.readObject('b', 'k')).rejects.toThrow('200 ms');
+    slowServer.closeAllConnections();
   });
 });

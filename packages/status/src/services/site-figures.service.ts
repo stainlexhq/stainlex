@@ -2,7 +2,7 @@ import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteFigures } from '../interfaces/i-site-figures.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteFiguresSource } from '../interfaces/i-site-figures-source.js';
 import type { ISiteUptimeRun } from '../interfaces/i-site-uptime-run.js';
 import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
 import type { OverallStatusService } from './overall-status.service.js';
@@ -31,7 +31,7 @@ export class SiteFiguresService {
    * @returns the figures of every component on the page. One without an open span has none, and the mapper refuses it:
    *   nobody may guess what is shown to readers.
    */
-  workOutFigures(rows: ISiteRows, days: readonly ILocalDay[]): ISiteFigures {
+  workOutFigures(rows: ISiteFiguresSource, days: readonly ILocalDay[]): ISiteFigures {
     const spansById = Map.groupBy(rows.spans, ({ componentId }) => componentId);
     const importedDaysById = Map.groupBy(rows.importedDays, ({ componentId }) => componentId);
     const components = new Map<string, ISiteComponentFigures>();

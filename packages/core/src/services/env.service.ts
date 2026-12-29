@@ -2,10 +2,15 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
-import { runnerEnvironmentVariables, s3StoreVariables } from '@stainlex/monitor-runners';
+import {
+  awsRegionVariable,
+  runnerEnvironmentVariables,
+  s3StoreVariables,
+} from '@stainlex/monitor-runners';
 import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/postman';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
+import { statusAdminKeyVariable } from '../constants/status-admin-client.constant.js';
 
 /** The port `monitor serve` listens on when `PORT` is not set: Cloud Run's default (G16). */
 const defaultServePort = 8080;
@@ -182,36 +187,47 @@ export class EnvService {
   }
 
   /**
-   * Reads the variables of the S3 history store's endpoint and keys (`STAINLEX_MONITOR_S3_ENDPOINT` and the key pair,
+   * Reads the variables of the S3 history store's endpoint, keys and region (`STAINLEX_MONITOR_S3_ENDPOINT` and the key pair,
    * M17 design 2 §7.4): how the S3 client reaches an S3-compatible store.
    *
-   * @returns each of the three that is set and not empty, by name; none when the default AWS endpoint is used.
+   * @returns each of the four that is set and not empty, by name; none when the default AWS endpoint is used.
    */
   resolveMonitorS3Variables(): Readonly<Record<string, string>> {
     return this.readSetVariables([
       runnerEnvironmentVariables.s3Endpoint,
       runnerEnvironmentVariables.s3AccessKeyId,
       runnerEnvironmentVariables.s3SecretAccessKey,
+      runnerEnvironmentVariables.s3Region,
     ]);
   }
 
   /**
-   * Reads the variables the status page's three stores are opened with (F50, appendix §B, X-1): the endpoint and key pair
-   * of the page's store, of the backup store and of the monitor's history, and the `AWS_REGION` they share.
+   * Reads the variables the status page's three stores are opened with (F50, appendix §B, X-1): the endpoint, key pair and region
+   * of the page's store, of the backup store and of the monitor's history, and the `AWS_REGION` for those without one.
    *
    * @returns each one that is set and not empty, by name.
    */
   resolveStatusStoreVariables(): Readonly<Record<string, string>> {
-    return this.readSetVariables(
-      Object.values(s3StoreVariables).flatMap(
+    return this.readSetVariables([
+      awsRegionVariable,
+      ...Object.values(s3StoreVariables).flatMap(
         ({ endpoint, accessKeyId, secretAccessKey, region }) => [
           endpoint,
           accessKeyId,
           secretAccessKey,
-          ...(region === null ? [] : [region]),
+          region,
         ],
       ),
-    );
+    ]);
+  }
+
+  /**
+   * Reads the API key that a `status` command calls the admin with (`STAINLEX_STATUS_TOKEN`, F50, appendix §C).
+   *
+   * @returns the key, or `null` when it is unset or empty. It is a secret: never print it.
+   */
+  resolveStatusAdminKey(): string | null {
+    return this.readSetVariable(statusAdminKeyVariable);
   }
 
   /**

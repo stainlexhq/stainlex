@@ -8,4 +8,6 @@ import type { IDowntimeUpdateFields } from './i-downtime-update-fields.js';
 export interface IDowntimeChange extends Partial<IDowntimeFields>, IDowntimeUpdateFields {
   /** The team's own data about it, a JSON object; `null` for none. */
   metadataJson?: string | null;
+  /** Components its maker speaks of. The downtime must be about each of them, once the change is made. */
+  spokenOfIds?: readonly string[];
 }

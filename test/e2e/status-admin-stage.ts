@@ -5,21 +5,22 @@ import type { AdminAccess } from '../../packages/status-server/src/test-support/
 import { ComponentScreens } from '../../packages/status-server/src/test-support/component-screens.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
 
-/** An admin that listens on this machine. */
+/** An admin that answers on a port of this machine. */
 export interface IServedAdmin {
   /** Where it is, without a slash at the end. */
   readonly address: string;
   /** What answers. */
   readonly handler: RequestHandlerService;
-  /** Stops the server. */
+  /** Stops it. The database stays. */
   readonly close: () => Promise<void>;
 }
 
 /**
- * Serves the admin of a database on a free port.
+ * Serves the admin over a database on a free port.
  *
- * @param access - the database.
+ * @param access - the database with its members.
  * @param options - what the host sets otherwise.
+ * @returns where it is.
  */
 export async function serveAdmin(
   access: AdminAccess,
@@ -33,7 +34,7 @@ export async function serveAdmin(
   }).listen(0, '127.0.0.1');
   // Browsers keep a secure cookie without HTTPS for this name only.
   const address = `http://localhost:${String(server.port)}`;
-  handler = await access.buildAdminHandler({ ...options, adminUrl: address });
+  handler = await access.buildAdminHandler({ adminUrl: address, ...options });
   return { address, handler, close: () => server.close() };
 }
 
@@ -72,10 +73,14 @@ export class StatusAdminStage {
     readonly close: () => Promise<void>,
   ) {}
 
-  /** Opens it on a free port. */
-  static async open(): Promise<StatusAdminStage> {
+  /**
+   * Opens it on a free port.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<StatusAdminStage> {
     const screens = await ComponentScreens.open();
-    const { address, close } = await serveAdmin(screens.access);
+    const { address, close } = await serveAdmin(screens.access, options);
     return new StatusAdminStage(screens, address, async () => {
       await close();
       await screens.close();

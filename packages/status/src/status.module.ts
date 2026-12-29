@@ -4,12 +4,14 @@ import { PageScriptService } from './services/page-script.service.js';
 import { SiteDocumentService } from './services/site-document.service.js';
 import { createStatusClockServices } from './status-clock.module.js';
 import { createStatusContentServices } from './status-content.module.js';
+import { createChangeRehearsal, createEmergencyPublisher } from './status-emergency.module.js';
 import {
   createPagePreview,
   createPublishPass,
   createStorePublish,
 } from './status-publish.module.js';
 import { createStatusPageServices } from './status-page.module.js';
+import { createRestoreCatchUp } from './status-restore.module.js';
 import { createStatusStore } from './status-store.module.js';
 
 /**
@@ -27,6 +29,10 @@ export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
     createClockServices: (store, gate) => createStatusClockServices(store, gate, parts),
     createPublishPass: (pass) => createPublishPass(pass, documentSource, parts),
     createStorePublish: () => createStorePublish(documentSource, parts),
+    createEmergencyPublisher: (emergency) =>
+      createEmergencyPublisher(emergency, documentSource, parts),
+    createChangeRehearsal: (generator) => createChangeRehearsal(generator, parts),
+    createRestoreCatchUp: (catchUp) => createRestoreCatchUp(catchUp, parts),
     createPageServices: createStatusPageServices,
     createPagePreview: (store) => createPagePreview(store, pages, parts.clock),
   };

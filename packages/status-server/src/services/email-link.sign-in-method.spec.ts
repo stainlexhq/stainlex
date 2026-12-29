@@ -31,6 +31,7 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
     publishTarget: access.publishTarget,
     adminUrl: adminOrigin,
     publicUrl: null,
+    generator: '0.0.0-test',
     trustedProxies: 0,
     catchUpGate: new NothingToTakeInService(),
     signIn: { emailLink: true },
@@ -404,7 +405,7 @@ If it was not you, ignore this mail. Nobody was signed in.
 
     expect(reports).toEqual([
       'A sign-in mail was not sent: 550 no such mailbox',
-      'A sign-in mail was not sent: TypeError',
+      expect.stringMatching(/^A sign-in mail was not sent: TypeError at .+\.ts:\d+\)?$/),
     ]);
   });
 });

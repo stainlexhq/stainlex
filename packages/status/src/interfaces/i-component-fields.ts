@@ -16,4 +16,6 @@ export interface IComponentFields {
   isUptimeShown: boolean;
   /** Whether the page hides it while it works. */
   isShownOnlyWhenDegraded: boolean;
+  /** Whether its incidents are published and resolved without a person (design part 2 §6.6). */
+  isAutomatic: boolean;
 }

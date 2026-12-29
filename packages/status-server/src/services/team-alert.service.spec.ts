@@ -267,6 +267,24 @@ describe('TeamAlertService (F50, task 1755)', () => {
     expect(logLines[0]).toContain('what the team knows of publishing could not be read or kept');
   });
 
+  it('logs what is wrong with a part once, although time passes between two looks at the clock', async () => {
+    const teamAlerts = await startServer('slack');
+    const now = clock.now;
+    clock.now = (): Date => new Date((nowMs += 7));
+    const troubles = [{ subject: 'the feed', code: 'Status/FeedQuiet', reason: 'There is none.' }];
+    slackStatus = 500;
+    try {
+      await teamAlerts.tellTroubles(StatusConfigPart.monitorHistory, troubles, []);
+      advanceMinutes(claimMinutes);
+      await teamAlerts.tellTroubles(StatusConfigPart.monitorHistory, troubles, []);
+    } finally {
+      clock.now = now;
+    }
+
+    const lines = logLines.filter((line) => line.startsWith('Status/FeedQuiet'));
+    expect(lines).toEqual(['Status/FeedQuiet: the feed. There is none.']);
+  });
+
   it('names neither the webhook nor a person in the log', async () => {
     const teamAlerts = await startServer();
     slackServer.closeAllConnections();

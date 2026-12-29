@@ -17,7 +17,10 @@ export class DatabaseUnusableException extends DomainException {
    * @param databasePath - the database file as given.
    * @param reason - what is wrong with it, as the end of a sentence without its full stop.
    */
-  constructor(databasePath: string, reason: string) {
+  constructor(
+    databasePath: string,
+    readonly reason: string,
+  ) {
     super(`The status database ${databasePath} cannot be used: ${reason}.`, [databasePath]);
   }
 }

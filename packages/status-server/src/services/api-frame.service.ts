@@ -68,7 +68,8 @@ export class ApiFrameService {
     { parameters, apiKey }: IApiRouteContext,
   ): Promise<IApiCall> {
     const page = await readPage(this.reader);
-    if (page === null || page.id !== parameters.get('pageId')) {
+    const pageId = parameters.get('pageId') ?? '';
+    if (page === null || ![page.id, apiRules.ownPageId].includes(pageId)) {
       throw new RequestRefusedException(404);
     }
     const actor = { kind: ChangeActorKind.token, id: apiKey.id };
@@ -77,6 +78,7 @@ export class ApiFrameService {
       parameters,
       query: new URL(request.url).searchParams,
       body: await this.readBody(request),
+      headers: request.headers,
       request: {
         seenRevision: null,
         change: { id: this.readChangeId(request), pageId: page.id, actor },

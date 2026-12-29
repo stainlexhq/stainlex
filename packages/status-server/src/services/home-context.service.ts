@@ -17,12 +17,12 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 /** Draws the second column of Home (F50, look guide §4): what is planned, what is left to set up, and how the server does. */
 export class HomeContextService {
   /**
-   * @param reader - reads the change log.
+   * @param parts - what Home is built from.
    * @param checklist - draws what is left of the set-up.
    * @param pageTime - writes days and times.
    */
   constructor(
-    private readonly reader: IHomeScreenParts['reader'],
+    private readonly parts: Pick<IHomeScreenParts, 'reader' | 'hasBackups' | 'lastBackup'>,
     private readonly checklist: HomeChecklistService,
     private readonly pageTime: PageTimeService,
   ) {}
@@ -42,7 +42,17 @@ export class HomeContextService {
     return safeHtml`${this.renderPlanned(view, context)}
 ${linkUses}
 ${checklist}
-${renderSystem(view, context)}`;
+${this.renderSystem(view, context)}`;
+  }
+
+  /** @returns when the server last did what it does by itself. */
+  private renderSystem(view: IHomeView, { publication }: IHomeContext): SafeHtml {
+    const { hasBackups, lastBackup } = this.parts;
+    const backup = hasBackups ? renderDeed(view, words.system.backedUp, lastBackup.madeAtMs) : '';
+    return renderPanel(
+      words.system.title,
+      safeHtml`<ul class="panel-body system">${renderDeed(view, words.system.published, publication.publishedAt)}${backup}</ul>`,
+    );
   }
 
   private renderPlanned(view: IHomeView, { planned, hasDue }: IHomeContext): SafeHtml {
@@ -72,7 +82,7 @@ ${renderSystem(view, context)}`;
       return '';
     }
     // The first owner came in before there was a page, so that row has no page's id.
-    const uses = await this.reader.readAll<ILinkUseRow>({
+    const uses = await this.parts.reader.readAll<ILinkUseRow>({
       sql: `SELECT member.name, change.at FROM change JOIN member ON member.id = change.targetId
   WHERE change.pageId IN (?1, '') AND change.action = ?2 AND change.at > ?3
   ORDER BY change.at DESC, change.rowid DESC LIMIT ?4`,
@@ -96,17 +106,13 @@ ${renderSystem(view, context)}`;
   }
 }
 
-/** @returns when the server last did what it does by itself. */
-function renderSystem({ nowMs, zone }: IHomeView, { publication }: IHomeContext): SafeHtml {
-  const { publishedAt } = publication;
+/** @returns one line of what the server does by itself, with when it last did it. */
+function renderDeed({ nowMs, zone }: IHomeView, name: string, atMs: number | null): SafeHtml {
   const time =
-    publishedAt === null
+    atMs === null
       ? safeHtml`<span>${words.system.never}</span>`
-      : renderTime(publishedAt, formatClockBeside(publishedAt, nowMs, zone.zoneId));
-  return renderPanel(
-    words.system.title,
-    safeHtml`<ul class="panel-body system"><li>${words.system.published}${time}</li></ul>`,
-  );
+      : renderTime(atMs, formatClockBeside(atMs, nowMs, zone.zoneId));
+  return safeHtml`<li>${name}${time}</li>`;
 }
 
 function renderTime(atMs: number, text: string): SafeHtml {

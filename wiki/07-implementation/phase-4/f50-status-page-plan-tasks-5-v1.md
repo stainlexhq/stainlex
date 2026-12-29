@@ -249,6 +249,23 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** High: hostile or careless HTML. It is part of the review of 1779.
 - **SP rows.** SP-154.
 
+### Task 1783: the API's documentation in the admin (M)
+- **Goal.** Anybody who is signed in finds out how to call the API, and tries it, without leaving the admin.
+- **Files.** Create `V/constants/api-document.constant.ts` and the parts beside it, `V/services/api-screen.service.ts`,
+  `api-screen-content.service.ts`, `V/browser/api-trial.ts`, `tools/generate-status-api-reference.mjs`,
+  `docs/cli/guides/status-page-api.md`; change `V/constants/admin-menu.constant.ts`, `security-headers.constant.ts`.
+- **Depends on.** 1761, 1782.
+- **Build.** D264. One OpenAPI 3.1 document; the screen, its download and the public page are made from it. The key that a
+  person pastes stays in the field.
+- **Failing tests first.** `it('has every call of the route table, with its scope, and no other')`; `it('describes every
+  field a call reads, and no other')`; `it('describes every field of every real answer')`; `it('opens for every role, and
+  for no key')`; `it('allows calls to our own host on this page alone')`; `it('sends nothing but reading calls from the
+  document, without the session')`; `it('keeps the key in the field')`; `it('shows an answer as text')`; `it('is named
+  nowhere on the public page')`; `it('is read by stainlex without a diagnostic')`.
+- **Done when.** Every example is taken by the real API as it stands, but for `YOUR_KEY` and the ids.
+- **Risk.** A place to paste keys is a place to steal them: it is part of the review of 1779.
+- **SP rows.** SP-173.
+
 ### Task 1779: security review by a person (S, a person)
 - **Goal.** Gate G3: a named person signs, or Preview does not ship.
 - **Files.** Change `wiki/07-implementation/phase-4/preview-security-evidence-v1.md` (findings and signature).
@@ -258,11 +275,23 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Done when.** The person has signed, with the commit they reviewed.
 - **Risk.** Finding the person takes longer than the review. Ask when M23 ends.
 
+### Tasks 1815, 1816, 1817: the README and the website (M, S, M)
+- **Goal.** A stranger learns from the README and from stainlex.dev what the status page is, and what it cannot do yet.
+- **1815, the plan.** All texts, pictures, keywords and the proof of every claim. The user approves it before anything is built.
+- **1816, the README.** Its part and picture, on the release branch, so it is public with the release. Depends on 1777, 1815.
+- **1817, the website.** The product page with its looping story, "Statuspage alternative", menu, home page, docs, changelog.
+  Depends on 1777, 1815. Merged on the day of the release.
+- **Build.** Nothing reads as if it were there before it is: subscribers and the import come with Core. Every named tool has its
+  logo, every comparison a source.
+- **Done when.** Every command was run, links and keywords are checked, both walks of a UI review pass at 390 and 1440 (by
+  keyboard and with reduced motion too), and the user has seen it.
+- **Risk.** Low. A claim whose task does not land comes out.
+
 ### Task 1780: the Preview gate (S)
 - **Goal.** Release Preview.
 - **Files.** Create `wiki/07-implementation/phase-4/preview-proof-v1.md`; change `wiki/02-spec/f50-status-page.md`
   (dated note).
-- **Depends on.** 1711, 1770, 1776, 1778, 1779.
+- **Depends on.** 1711, 1770, 1776, 1778, 1779, 1816, 1817.
 - **Build.** Acceptance 1 to 23 of [F50][f50], one line each with its test, run and date.
 - **Failing tests first.** None new: every acceptance line names a test that exists.
 - **Done when.** The full gate is green and the user says release.

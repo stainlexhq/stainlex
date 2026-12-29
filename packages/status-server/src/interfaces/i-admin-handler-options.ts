@@ -3,11 +3,13 @@ import type {
   IPublishTarget,
   IStatusSignInConfig,
   IStatusStore,
+  RestoreCatchUpService,
   StatusConfigPart,
 } from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
+import type { IDoctorSources } from './i-doctor-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
 
 /** What the admin needs to know of the host it runs on (F50, design part 1 §3). */
@@ -20,6 +22,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   adminUrl: string;
   /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */
   publicUrl: string | null;
+  /** The version of stainlex, which `GET P/preview` names. */
+  generator: string;
   /** `signIn` of `status.yml`, the parts that are on; without it only the link of the host signs in. */
   signIn?: IStatusSignInConfig | undefined;
   /** `monitorHistory` of `status.yml`, for what the screens say about the monitor; without it none is read. */
@@ -32,6 +36,12 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   offParts?: readonly StatusConfigPart[];
   /** Whether the team is told on any channel when something stops, for the checklist on Home; not, when left out. */
   hasTeamAlerts?: boolean;
+  /** Whether `backupTo` names a store, for the checklist on Home; not, when left out. */
+  hasBackups?: boolean;
+  /** Finds what a restored page lacks, for Home; without it Home only says that the page was restored. */
+  restoreCatchUp?: Pick<RestoreCatchUpService, 'readFindings'>;
+  /** What `GET P/doctor` looks at; without it there is no such call. */
+  doctor?: IDoctorSources;
   /** Another `fetch` than the platform's for the calls to the sign-in providers, for a test. */
   fetchFromProvider?: CustomFetch;
 }
