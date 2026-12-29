@@ -116,7 +116,16 @@ export const statusCommandGroup: ICliCommandGroup = {
       effect: CommandEffect.unservable,
       unservedReason: notServedYet,
       optionEffects: readOptions(
-        ...['--to', '--dry-run', '--plain', '--state', '--without-admin', '--store', '--drill'],
+        ...[
+          '--to',
+          '--allow-older',
+          '--dry-run',
+          '--plain',
+          '--state',
+          '--without-admin',
+          '--store',
+          '--drill',
+        ],
       ),
     },
     {

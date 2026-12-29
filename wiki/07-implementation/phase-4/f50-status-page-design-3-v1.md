@@ -177,11 +177,11 @@ check names of components are not in it yet.
   comparison of numbers ever starts one. So an ordinary return after CLI writes, when the page is rightly ahead, is the
   catch-up of §5.4 and nothing else.
 - **After a restore** the admin first takes back from `site.json` every public incident and update it does not know,
-  then catches up with `emergency/`. So the page never goes back in time. An incident the database has and the page no
-  longer shows was perhaps deleted since, so it waits for a person. Until an owner has looked, the clock, automatic
+  then catches up with `emergency/`. So the page never goes back in time. An incident the database has and the page does
+  not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the clock, automatic
   incidents and email stay off.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
-  content change an admin published, and our change log lacks it, however high our revision is. The admin then publishes
+  content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The admin then publishes
   nothing, leaves the page as it is, and says on every screen that nothing saved now is published, and to run
   `status restore` on the file in place. This does not end by itself.
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also

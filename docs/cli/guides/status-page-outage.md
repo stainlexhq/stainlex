@@ -116,7 +116,17 @@ If there is more than one, the command lists them. Add the id after `start`, `fi
 | The change is on record, but readers do not see it yet | Do not make it again. Run the line that it prints |
 | A newer stainlex published this page | Use that version: write `npx @stainlex/cli@<version>` in place of `npx @stainlex/cli` |
 | The page has no such component | Take one of the names that it lists |
+| The clock of this machine is more than a day behind, or ahead | Nothing was saved. Set the clock right, and run the command again |
 | Name the incident by its id | Several are open. Put the id from its list after `update` or `resolve` |
+
+## When the admin is back
+
+**You need not do anything first.** Start the server, and open Home after a minute or two.
+
+- **By itself,** the server reads what you did without it, adds it to its database, and publishes the page again. Readers see no difference. Nobody is emailed. Until it has read all of it, planned downtime neither starts nor ends.
+- **A change that did not fit waits on Home** as a conflict, with what it says and why. This happens when two people did different things at the same moment, or when a computer's clock was wrong. Nothing is lost, and nothing else waits for it.
+- **For each conflict,** press **Look at it**. If the change is still needed, make it in the admin. Then press **I did it by hand**. If it is not needed, press **Discard**.
+- **Home says "What you save now is not published":** somebody has put an old copy of the database in place. Stop the server, and run [`stainlex status restore`](../commands/status-restore.md) on that file. Then start the server, and do what Home says.
 
 ## The page's store is down too
 
@@ -133,8 +143,10 @@ Move the page to a second store. It is best to have that store and its key befor
 - **Not even the page's address answers:** publish from a [backup](status-page-care.md#bring-a-backup-back), on any computer:
 
   ```sh
-  $ npx @stainlex/cli status publish --to s3://acme-status-2 --state ./backup.sqlite --config ./status.yml
+  $ npx @stainlex/cli status publish --to s3://acme-status-2 --state ./backup.sqlite --config ./status.yml --allow-older
   ```
+
+  `--allow-older` says that you know: what was published after this backup is not on the page.
 
 Then point the page's name at the new store.
 

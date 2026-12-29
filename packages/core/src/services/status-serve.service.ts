@@ -3,6 +3,7 @@ import {
   type ICatchUpGate,
   type IPublishTarget,
   type IStatusStore,
+  type RestoreCatchUpService,
   RestoredGateService,
   SchemaStepService,
 } from '@stainlex/status';
@@ -82,7 +83,7 @@ export class StatusServeService {
     signal: AbortSignal,
   ): Promise<void> {
     const { config, offParts, adminPort, onListening, reportFailure } = request;
-    const { serverModule, runnersModule, statusModule, httpRequester, generator } = this.parts;
+    const { serverModule, runnersModule, httpRequester, generator } = this.parts;
     const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
       config;
     const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
@@ -90,9 +91,7 @@ export class StatusServeService {
       ...{ store, config, httpRequester, mailer, reportFailure },
     });
     const catchUpGate = this.createGate(store);
-    const restoreCatchUp = statusModule.createRestoreCatchUp({
-      ...{ store, target, isSiteModel: this.parts.isSiteModel },
-    });
+    const restoreCatchUp = this.createCatchUp(store, target);
     const afterAnswer = new AfterAnswerService();
     const handler = await serverModule.createAdminHandler({
       store,
@@ -125,9 +124,7 @@ export class StatusServeService {
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
       ...{ adminUrl, alerts, catchUpGate, restoreCatchUp },
-      isEmergencyFile: this.parts.isEmergencyFile,
-      httpRequester,
-      reportFailure,
+      ...{ isEmergencyFile: this.parts.isEmergencyFile, httpRequester, reportFailure },
     });
     const server = await new NodeHttpServerService(handler, afterAnswer).listen(
       adminPort,
@@ -137,6 +134,12 @@ export class StatusServeService {
     onListening(server.port);
     await this.waitForStop(signal);
     await Promise.all([server.close(), loop.stop()]);
+  }
+
+  /** @returns what brings a restored database up to the public page. */
+  private createCatchUp(store: IStatusStore, target: IPublishTarget): RestoreCatchUpService {
+    const { isSiteModel, statusModule } = this.parts;
+    return statusModule.createRestoreCatchUp({ store, target, isSiteModel });
   }
 
   /** @returns the one gate of this start: it opens once `emergency/` is taken in and, after a restore, an owner has looked. */

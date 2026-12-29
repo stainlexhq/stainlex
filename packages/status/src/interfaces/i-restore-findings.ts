@@ -12,12 +12,24 @@ export interface IVanishedEvent extends IVanishedThing {
   isDowntime: boolean;
 }
 
+/** A change that was made in an old copy of the database, before it was restored. */
+export interface IOwnChange {
+  /** Its id in the change log. */
+  id: string;
+  /** What somebody wrote, without what the public page says too; empty for a change without a text. */
+  texts: readonly string[];
+}
+
 /** What an owner has to decide before a restored page is published. */
 export interface IRestoreFindings {
-  /** Public incidents and planned downtime that somebody has perhaps deleted since the backup. */
+  /** Incidents and planned downtime that are not on the page: somebody has perhaps deleted them since, or wrote them in an old copy. */
   incidents: readonly IVanishedEvent[];
-  /** Components that somebody has perhaps archived since. */
+  /** Groups of components of which the same is so. */
+  groups: readonly IVanishedThing[];
+  /** Components of which the same is so. */
   components: readonly IVanishedThing[];
   /** How many old pages of incidents the store has that this database knows nothing of. Publishing deletes them. */
   unknownPageCount: number;
+  /** What was changed in an old copy and is not on the page, which wins. The change log has all of it. Nothing waits for it. */
+  ownChanges: readonly IOwnChange[];
 }

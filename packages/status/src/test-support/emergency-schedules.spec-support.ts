@@ -153,11 +153,11 @@ async function expectWhole(world: IntakeWorld, incidentCount: number): Promise<v
     events.map(() => 'takenIn'),
   );
   expect(await world.listFileIds()).toEqual([]);
-  const { adminChangeId, serial } = await readManifest(world.target);
+  const { adminChangeMark, serial } = await readManifest(world.target);
   expect((await readLive(world.target)).serial).toBe(serial);
   const known = await world.page.store.reader.readAll({
-    sql: 'SELECT id FROM change WHERE id = ?1',
-    values: [adminChangeId],
+    sql: 'SELECT id FROM change WHERE mark = ?1',
+    values: [adminChangeMark],
   });
   expect(known).toHaveLength(1);
 }

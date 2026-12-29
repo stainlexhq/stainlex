@@ -1,6 +1,7 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { PageUnreadableException } from '../exceptions/page-unreadable.exception.js';
 import { StatusPageMissingException } from '../exceptions/status-page-missing.exception.js';
 import type { IOldPageCopy } from '../interfaces/i-old-page-copy.js';
 import type { IOldPageStore } from '../interfaces/i-page-move.js';
@@ -23,6 +24,9 @@ const missingCode = 'Status/OldPagesMissing';
 
 /** How many files the warning names. */
 const namedFileCount = 5;
+
+/** What decides whether a page may move. */
+type MoveGuard = Pick<IStorePublishRequest, 'isDryRun' | 'isOlderAllowed' | 'oldStore' | 'store'>;
 
 /** The page of the database. */
 interface IPageIdRow {
@@ -61,6 +65,7 @@ export class StorePublishService {
    * @throws {PublishFailedException} when the store failed.
    * @throws {ModelTooNewException} when a newer stainlex published the page.
    * @throws {DatabaseBehindException} when the page has changes that are not in this database.
+   * @throws {PageUnreadableException} when nobody can tell, and nobody has allowed it.
    */
   async publish(request: IStorePublishRequest): Promise<IStorePublishOutcome> {
     const pageId = await this.requirePageId(request.store.reader);
@@ -91,7 +96,7 @@ export class StorePublishService {
     }
     // A preview shows what is in the database, whatever that is.
     if (request.isEmergencyFile !== null) {
-      await this.assertNotBehind({ store, isDryRun: request.isDryRun }, pageId, source);
+      await this.assertNotBehind({ ...request, oldStore, store }, pageId, source);
     }
     const recorded = await this.copyRecorded(oldStore, target);
     const isTakingIn = isEmergencyFile !== null;
@@ -116,14 +121,20 @@ export class StorePublishService {
     };
   }
 
-  /** Refuses to move a page that has changes this database lacks. */
+  /** Refuses to move a page that has changes this database lacks, or may have. */
   private async assertNotBehind(
-    { isDryRun, store }: Pick<IStorePublishRequest, 'isDryRun' | 'store'>,
+    { isDryRun, isOlderAllowed, oldStore, store }: MoveGuard,
     pageId: string,
     source: IPageFileSource,
   ): Promise<void> {
-    const standings = new DatabaseStandingService(store, this.clock, !isDryRun);
-    await standings.assertNotBehind(pageId, await readSourceManifest(source));
+    const manifest =
+      (await readSourceManifest(source)) ??
+      (oldStore === null ? null : await readSourceManifest(oldStore));
+    if (manifest !== null || !isOlderAllowed) {
+      const standings = new DatabaseStandingService(store, this.clock, !isDryRun);
+      await standings.assertNotBehind(pageId, manifest);
+      if (manifest === null) throw new PageUnreadableException(source.address);
+    }
   }
 
   /** Copies the changes that are on record in the old store. */
@@ -194,8 +205,7 @@ export function buildMissingWarning(
 }
 
 /**
- * @returns the `publish.json` that readers get now; `null` when it cannot be read, as when its store is down. Then only what the
- *   database has noted before tells that it is an old copy.
+ * @returns the `publish.json` of a place; `null` when it cannot be read, as when its store is down.
  */
 async function readSourceManifest(source: IPageFileSource): Promise<IPublishManifest | null> {
   const bytes = await source.readBytes('publish.json').catch(() => null);

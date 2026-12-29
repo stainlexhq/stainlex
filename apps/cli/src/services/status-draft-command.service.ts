@@ -1,6 +1,7 @@
 import {
   cliResultSchemaVersion,
   CryptoRandom,
+  type IApiChangeResult,
   type IApiIncident,
   type IStatusAdminCall,
   type StatusAdminClientService,
@@ -139,9 +140,12 @@ export class StatusDraftCommandService {
       const body = await buildBody(client);
       const path = `/drafts/${encodeURIComponent(draft.id)}/${verb}`;
       const call: IStatusAdminCall = { method: 'POST', path, body };
-      const incident = isDryRun
+      const incident: IApiIncident & Partial<IApiChangeResult> = isDryRun
         ? draft
-        : await client.write<IApiIncident>(call, createStatusId(new CryptoRandom()));
+        : await client.write<IApiIncident & IApiChangeResult>(
+            call,
+            createStatusId(new CryptoRandom()),
+          );
       const report: IStatusDraftChangeJsonReport = {
         ...{ schemaVersion: cliResultSchemaVersion, adminAddress: client.adminAddress },
         isRecorded: !isDryRun,

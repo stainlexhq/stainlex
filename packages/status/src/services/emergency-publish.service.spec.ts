@@ -99,7 +99,11 @@ describe('writing without the admin (F50, task 1738)', () => {
       failure: null,
     });
     const after = await readManifest(store.target);
-    expect(after).toMatchObject({ writer: 'cli', generator: '9.9.9', adminRevision: 7 });
+    expect(after).toMatchObject({
+      writer: 'cli',
+      generator: '9.9.9',
+      adminChangeMark: 'lastchange01',
+    });
     expect(after.files['incidents/oldincident1']).toEqual(oldFile);
     expect(after.files['history/2025-01']).toEqual(oldFile);
     expect(after.dropped).toHaveProperty([`site/${before.site}.json`]);

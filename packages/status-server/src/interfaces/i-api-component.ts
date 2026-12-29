@@ -1,5 +1,11 @@
 import type { ComponentStatus } from '@stainlex/status';
 
+/** What the answer of every call that changes the page has beside the thing itself (F50, design part 3 §16.2). */
+export interface IApiChangeResult {
+  /** Why readers do not get what was saved, and what helps; `null` when it is published as usual. */
+  publishing_problem: string | null;
+}
+
 /**
  * A component as the API gives it: `Component` of the [REST API reference](https://developer.statuspage.io/) (version
  * 1.0.0, retrieved 2026-12-29).

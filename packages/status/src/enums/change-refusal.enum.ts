@@ -36,6 +36,8 @@ export enum ChangeRefusal {
   timeOutOfOrder = 'timeOutOfOrder',
   /** The clock of this machine is so far behind that a change made on it could not count. */
   clockBehind = 'clockBehind',
+  /** The clock of this machine is so far ahead that a change made on it could not count. */
+  clockAhead = 'clockAhead',
   /** A downtime does not end after it starts. */
   windowBackwards = 'windowBackwards',
   /** A downtime has begun, so its start, its components and what happens at the start are settled. */

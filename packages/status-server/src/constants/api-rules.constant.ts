@@ -15,6 +15,8 @@ export const apiRules = {
    * readable in the log.
    */
   idempotencyKeyPattern: /^[\x20-\x7e]{1,255}$/,
+  /** Says in an answer without a body what `publishing_problem` says in the others. */
+  problemHeader: 'Publishing-Problem',
   /** The most levels of a name in a form-encoded body; `incident[metadata][<app>][<key>]` has four. */
   maxFormDepth: 5,
   /** The most names in a form-encoded body, one for each entry of a list. */

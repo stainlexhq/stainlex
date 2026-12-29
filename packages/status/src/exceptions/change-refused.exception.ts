@@ -31,6 +31,8 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the time does not fit the other times of the incident. An incident starts before its first update, and a changed update keeps its place among the others.',
   [ChangeRefusal.clockBehind]:
     'the clock of this machine is more than a day behind the page. Set it right, then try again.',
+  [ChangeRefusal.clockAhead]:
+    'the clock of this machine is more than a day ahead of the store. Set it right, then try again.',
   [ChangeRefusal.windowBackwards]:
     'the downtime ends before it starts, or at the same moment. Choose a later end.',
   [ChangeRefusal.downtimeBegun]:

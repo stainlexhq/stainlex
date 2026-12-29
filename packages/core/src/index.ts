@@ -131,6 +131,7 @@ export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
 export type {
+  IApiChangeResult,
   IApiComponent,
   IApiIncident,
   IApiPreview,

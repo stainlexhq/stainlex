@@ -44,11 +44,12 @@ function countTries({ page: { database } }: IntakeWorld): ITryCount {
  */
 export function defineLimitTests(openDatabase: OpenDatabase): void {
   defineDateTests(openDatabase);
+  defineSlowClockTests(openDatabase);
   defineForeignFileTests(openDatabase);
   defineRetryTests(openDatabase);
 }
 
-/** Files dated far ahead, and clocks far behind. */
+/** Files dated far ahead. */
 function defineDateTests(openDatabase: OpenDatabase): void {
   it('lets a file that is dated far ahead stop nobody', async () => {
     const world = await IntakeWorld.open(await openDatabase());
@@ -69,6 +70,44 @@ function defineDateTests(openDatabase: OpenDatabase): void {
       ['farfuture001', expect.stringContaining('dated more than a day ahead')],
     ]);
     expect(await world.listFileIds()).toEqual(['farfuture001']);
+  });
+
+  it('takes a change off the record when the clock of the machine is more than a day ahead', async () => {
+    const world = await IntakeWorld.open(await openDatabase());
+    const before = [...world.target.files.keys()];
+    await expect(world.write(openRequest, 2 * dayMs)).rejects.toMatchObject({
+      refusal: ChangeRefusal.clockAhead,
+    });
+    expect([...world.target.files.keys()]).toEqual(before);
+    await world.write(openRequest, dayMs - minuteMs);
+  });
+
+  it('leaves a change dated far ahead to a person, also when its time has come', async () => {
+    const world = await IntakeWorld.open(await openDatabase());
+    const at = new Date(world.page.clock.nowMs + 2 * dayMs).toISOString();
+    const file = { ...(await world.write(openRequest)), id: 'daysahead001', at };
+    await world.putFile({ ...file, incidentId: 'aheadinciden' }, file.id);
+    await world.publish();
+    world.wait(3 * dayMs);
+    expect((await world.createLaptop().publish()).waitingFileIds).toEqual([file.id]);
+    await world.publish();
+    const ids = (await world.readModel()).events.map(({ id }) => id);
+    expect(ids).not.toContain('aheadinciden');
+    expect((await world.readEntries()).find(({ id }) => id === file.id)?.state).toBe('conflict');
+  });
+}
+
+/** Clocks that are behind, and what tells that they are. */
+function defineSlowClockTests(openDatabase: OpenDatabase): void {
+  it('minds the time of no file that is not from stainlex', async () => {
+    const world = await IntakeWorld.open(await openDatabase());
+    await world.target.write('robots.txt', new Uint8Array([1]), {
+      ...{ contentType: 'text/plain', cacheControl: '' },
+    });
+    const foreign = world.target.files.get('robots.txt');
+    if (foreign === undefined) throw new Error('The file was written.');
+    foreign.modifiedAt = new Date(world.page.clock.nowMs + 3 * dayMs);
+    await expect(world.write(openRequest)).resolves.toBeDefined();
   });
 
   it('refuses to write from a machine whose clock is more than a day behind', async () => {

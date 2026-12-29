@@ -109,9 +109,9 @@ interface IPublishedNow {
 
 async function readPublished(): Promise<IPublishedNow> {
   const text = await readFile(join(folder, 'page', 'publish.json'), 'utf8');
-  const { adminChangeId, files } = JSON.parse(text) as IPublishManifest;
+  const { adminChangeMark, files } = JSON.parse(text) as IPublishManifest;
   const keys = Object.keys(files).filter((key) => !key.startsWith('site/'));
-  return { changeId: adminChangeId, keys };
+  return { changeId: adminChangeMark, keys };
 }
 
 function listBackups(): Promise<string[]> {

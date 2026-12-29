@@ -4,8 +4,8 @@ export interface IPublishNote {
   serial: number;
   /** The page's revision that was last known to be public; 0 before the first. */
   publishedRevision: number;
-  /** The change that `publish.json` names; `null` before the first. */
-  publishedChangeId: string | null;
+  /** The mark of the change that `publish.json` names; `null` before the first. */
+  publishedChangeMark: string | null;
   /** When a pass began that did not get to its end, in milliseconds since 1970; `null` when the last one did. */
   passStartedAt: number | null;
 }

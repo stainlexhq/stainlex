@@ -2,7 +2,9 @@ import { ChangeActorKind, createStatusId, type IStatusReader } from '@stainlex/s
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { apiRules } from '../constants/api-rules.constant.js';
+import { behindWords } from '../constants/behind-words.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
+import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiCall, IApiCallLine } from '../interfaces/i-api-call.js';
 import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
@@ -12,6 +14,11 @@ import { isJsonObject } from './api-body.function.js';
 import { readApiForm } from './api-form-body.function.js';
 import { createApiRefusal, toApiRefusal } from './api-refusal.function.js';
 import { readPage } from './read-page.function.js';
+
+/** Since when the database is known to be an old copy. */
+interface IBehindRow {
+  behindSince: number;
+}
 
 /** Reads JSON that a stranger sent; `undefined` for what is none. */
 function parseJson(text: string): JsonValue | undefined {
@@ -24,7 +31,8 @@ function parseJson(text: string): JsonValue | undefined {
 
 /**
  * What every call of the API has in common (F50, design part 3 §12 and appendix §D): it finds the page, reads the body and
- * the `Idempotency-Key`, and turns what goes wrong into an answer in Statuspage's shape.
+ * the `Idempotency-Key`, turns what goes wrong into an answer in Statuspage's shape, and says in the answer of every change
+ * when it is saved and not published.
  *
  * @remarks
  * The key, its scope and its limit are checked before, by the guard and the handler, from the line of the route table.
@@ -54,12 +62,33 @@ export class ApiFrameService {
       scope,
       handle: async (request, context): Promise<Response> => {
         try {
-          return await answer(await this.readCall(request, context));
+          const response = await answer(await this.readCall(request, context));
+          const isChange = method !== 'GET' && scope !== RouteScope.read;
+          return isChange ? await this.addProblem(response) : response;
         } catch (error) {
           throw toApiRefusal(error, resource);
         }
       },
     };
+  }
+
+  /**
+   * Says in the answer of a change when readers will not get it. A change that has no answer says so in a header: what is gone has
+   * no body, as at Statuspage.
+   */
+  private async addProblem(response: Response): Promise<Response> {
+    const [note] = await this.reader.readAll<IBehindRow>({
+      sql: 'SELECT behindSince FROM publication WHERE behindSince IS NOT NULL LIMIT 1',
+      values: [],
+    });
+    const problem = note === undefined ? null : `${behindWords.title} ${behindWords.text}`;
+    const { status } = response;
+    if (response.body === null) {
+      const headers = problem === null ? {} : { [apiRules.problemHeader]: problem };
+      return new Response(null, { status, headers });
+    }
+    const answer = (await response.json()) as IJsonObject;
+    return Response.json({ ...answer, publishing_problem: problem }, { status });
   }
 
   /** @returns the call; rejects with 404 for a page that is not this one. */

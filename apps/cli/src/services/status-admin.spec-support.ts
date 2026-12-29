@@ -55,6 +55,11 @@ export interface IRowCounts {
   changes: number;
 }
 
+/** Since when a database is known to be an old copy. */
+interface IBehindRow {
+  behindSince: number | null;
+}
+
 /** A page with its server, `status serve`, behind a proxy that can lose requests and answers. */
 export class ServedPage {
   readonly core: IStainlexCore = createStainlexCore({
@@ -151,6 +156,14 @@ export class ServedPage {
       }),
     );
     return { incidents: row?.incidents ?? 0, changes: row?.changes ?? 0 };
+  }
+
+  /** Reads since when the server knows that its database is an old copy; `null` when it is none. */
+  async readBehindSince(): Promise<number | null> {
+    const [row] = await this.withContent((_content, { reader }) =>
+      reader.readAll<IBehindRow>({ sql: 'SELECT behindSince FROM publication', values: [] }),
+    );
+    return row?.behindSince ?? null;
   }
 
   /** Reads every file of a folder by its path. */

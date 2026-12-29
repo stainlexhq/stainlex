@@ -104,13 +104,19 @@ export class OldFileService {
 
 /**
  * Decides up to which revision the old files of the store are right. The note says what this database last published, which may
- * have been to another store: `publishTo` can change, and `publish --to` notes nothing. Then only `publish.json` knows.
+ * have been to another store: `publishTo` can change, and `publish --to` notes nothing. Then only the change that `publish.json`
+ * names knows. It counts by its revision in this database. After a restore it is not here: then the old files are those of the page,
+ * which may be newer, and only what was changed here since this database last published is drawn again.
  */
-function readTrustedRevision({ note, state: { manifest } }: IPublishStart): number {
+function readTrustedRevision({
+  editionRevision,
+  note,
+  state: { manifest },
+}: IPublishStart): number {
   const isLastPassHere = manifest === null || manifest.serial === note.serial;
-  return isLastPassHere
+  return isLastPassHere || editionRevision === null
     ? note.publishedRevision
-    : Math.min(note.publishedRevision, manifest.adminRevision);
+    : Math.min(note.publishedRevision, editionRevision);
 }
 
 /**

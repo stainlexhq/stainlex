@@ -97,7 +97,7 @@ export class ApiPreviewService {
     const { missingKeys } = await statusModule.createStorePublish().publish({
       ...{ store, target, settings: { publicUrl, generator }, isDryRun: false },
       source: { address: publicUrl, readBytes: (key) => publishTarget.readBytes(key) },
-      ...{ oldStore: null, isEmergencyFile: null },
+      ...{ oldStore: null, isEmergencyFile: null, isOlderAllowed: false },
     });
     const { writtenKeys } = await target.listChanges();
     const files = await Promise.all(writtenKeys.map((key) => readFile(target, key)));

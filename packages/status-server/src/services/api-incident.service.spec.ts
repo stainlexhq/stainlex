@@ -38,6 +38,9 @@ const documentedUpdate = {
 
 const hourMs = 3_600_000;
 
+/** What the answer of every change says beside Statuspage's fields while the server publishes. */
+const noProblem = { publishing_problem: null };
+
 let api: ApiCalls;
 
 beforeEach(async () => {
@@ -140,7 +143,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     });
 
     expect(status).toBe(200);
-    expect(describeTypes(body)).toEqual(documentedIncident);
+    expect(describeTypes(body)).toEqual({ ...documentedIncident, ...describeTypes(noProblem) });
     expect(body).toMatchObject({ status: 'resolved', resolved_at: '2026-01-01T02:00:00.000Z' });
     expect(body.components).toMatchObject([{ id, status: 'operational' }]);
     expect(describeTypes(body.incident_updates[0] ?? {})).toEqual(documentedUpdate);
@@ -159,7 +162,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
         ...{ old_status: 'major_outage', new_status: 'degraded_performance' },
       },
     ]);
-    expect((await api.call({ path })).body).toEqual(body);
+    expect({ ...(await api.call({ path })).body, ...noProblem }).toEqual(body);
     const makers = await api.screens.access.server.store.reader.readAll({
       sql: 'SELECT DISTINCT actorKind, actorId FROM change WHERE targetId = ?1',
       values: [made.body.id],
@@ -461,7 +464,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     expect(refused).toMatchObject({
       ...{ status: 422, body: { message: expect.stringMatching(/cannot become/) as string } },
     });
-    expect((await api.call({ path })).body).toEqual(body);
+    expect({ ...(await api.call({ path })).body, ...noProblem }).toEqual(body);
 
     const fields = { name: 'Renamed', impact_override: 'minor', status: 'investigating' };
     const renamed = (await send('PATCH', path, fields)).body;
@@ -505,7 +508,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
 
     expect(await api.call(call)).toMatchObject({ status: 200, body });
     const { id, name, status, page_id } = body;
-    expect((await api.call(call)).body).toEqual({ id, name, status, page_id });
+    expect((await api.call(call)).body).toEqual({ id, name, status, page_id, ...noProblem });
     expect((await api.call({ ...call, headers: {} })).status).toBe(404);
     expect((await api.call({ path: `/incidents/${body.id}` })).status).toBe(404);
   });

@@ -28,16 +28,20 @@ export const schemaStep1: ISchemaStep = {
   takenInAt INTEGER,                     -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
   restoredAt INTEGER,                    -- set only by \`status restore\`; cleared when an owner has looked (§16.2)
   failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER,
-  publishedChangeId TEXT,                -- the change that publish.json names (adminChangeId); the clean-up keeps its row
+  publishedChangeMark TEXT,              -- the change that publish.json names (adminChangeMark); the clean-up keeps its row
+  takenBackChangeMark TEXT,              -- the one it named when a restore took back what is public; it may publish over that alone
+  ownAfterRevision INTEGER,              -- after a restore: what was changed here after it was changed in an old copy
   behindSince INTEGER,                   -- since when the page is known to hold changes that are not here (§16.2)
   strayFileCount INTEGER NOT NULL DEFAULT 0  -- how many files in emergency/ are not from stainlex
 )`,
     `CREATE TABLE change (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, guard INTEGER NOT NULL, at INTEGER NOT NULL,
   actorKind TEXT NOT NULL CHECK (actorKind IN ('member','token','monitor','clock','emergency','import','host')),
-  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL
+  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL,
+  mark TEXT                              -- random, made here for each content change; publish.json names it, so never the id
 )`,
     `CREATE INDEX changeByTime ON change (pageId, at)`,
+    `CREATE INDEX changeByMark ON change (mark) WHERE mark IS NOT NULL`,
     `CREATE TABLE componentGroup (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL,
   createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL

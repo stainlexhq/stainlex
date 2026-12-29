@@ -25,7 +25,7 @@ export type { ISignInLink } from './interfaces/i-sign-in-link.js';
 export type { ISignInLinkRequest } from './interfaces/i-sign-in-link-request.js';
 export type { ISecretSource } from './ports/secret-source.port.js';
 export { WebCryptoSecretSource } from './services/web-crypto.secret-source.js';
-export type { IApiComponent } from './interfaces/i-api-component.js';
+export type { IApiChangeResult, IApiComponent } from './interfaces/i-api-component.js';
 export type { IApiError } from './interfaces/i-api-error.js';
 export type { IApiIncident, IApiIncidentUpdate } from './interfaces/i-api-incident.js';
 export type { IApiPreview, IApiPreviewFile } from './interfaces/i-api-preview.js';

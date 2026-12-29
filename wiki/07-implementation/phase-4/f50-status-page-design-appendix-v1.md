@@ -31,21 +31,21 @@ CREATE TABLE page (
 CREATE TABLE publication (
   pageId TEXT PRIMARY KEY REFERENCES page(id), publisherId TEXT NOT NULL, publishedRevision INTEGER NOT NULL,
   serial INTEGER NOT NULL DEFAULT 0, publishedAt INTEGER, passStartedAt INTEGER,
-  takenInAt INTEGER,                     -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
-  restoredAt INTEGER,                    -- set only by `status restore`; cleared when an owner has looked (§16.2)
-  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER,
-  publishedChangeId TEXT,                -- the change that publish.json names (adminChangeId); the clean-up keeps its row
+  takenInAt INTEGER,  -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
+  restoredAt INTEGER, -- set only by `status restore`; cleared when an owner has looked (§16.2)
+  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER, publishedChangeMark TEXT, -- change.mark that publish.json names
+  takenBackChangeMark TEXT, ownAfterRevision INTEGER, -- what a restore took back, and what is of the old copy (appendix 3 §F)
   behindSince INTEGER, strayFileCount INTEGER NOT NULL DEFAULT 0 -- an old copy since (§16.2); files not ours in emergency/
 );
 
 -- Every write a person, a key, the clock or the monitor makes to the page starts with one row here (design §4.2). It is
--- the audit log. Nothing refers to it, so old rows can be deleted.
+-- the audit log. Nothing refers to it, so old rows can be deleted. `mark` is random; publish.json names it, never the id.
 CREATE TABLE change (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, guard INTEGER NOT NULL, at INTEGER NOT NULL,
   actorKind TEXT NOT NULL CHECK (actorKind IN ('member','token','monitor','clock','emergency','import','host')),
-  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL
+  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL, mark TEXT
 );
-CREATE INDEX changeByTime ON change (pageId, at);
+CREATE INDEX changeByTime ON change (pageId, at); CREATE INDEX changeByMark ON change (mark) WHERE mark IS NOT NULL;
 
 CREATE TABLE componentGroup (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL,
@@ -283,7 +283,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
-| `status publish [--to <store>] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
+| `status publish [--to <store> [--allow-older]] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
 | `status export` | H | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
@@ -360,9 +360,7 @@ scope: `read`, `write` or `admin`, each holding the one before.
 | `page_access_*` | Statuspage's | admin | R5 |
 
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
-many calls answers 429 with `Retry-After`.
-
-As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
+many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
 their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
 if that was deleted since, it answers 404 and says so. The same key for another call answers 422.

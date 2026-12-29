@@ -36,7 +36,7 @@ export class PublishStartService {
   async readStart(pageId: string, ownSerials: ReadonlySet<number>): Promise<IPublishStart> {
     const { contents, intakes, manifests, notes, standings, writes } = this.services;
     const state = await manifests.readState();
-    const isOwnEdition = await standings.assertNotBehind(pageId, state.manifest);
+    const editionRevision = await standings.assertNotBehind(pageId, state.manifest);
     const listedAtMs = this.clock.now().getTime();
     const listing = await writes.listStore();
     await intakes.takeIn(pageId, listing);
@@ -50,7 +50,7 @@ export class PublishStartService {
       listing,
       content,
       note,
-      isOwnEdition,
+      editionRevision,
       ...resolveStoreStanding(state.manifest, listing, context),
       isLastPassEnded: note.passStartedAt === null,
     };

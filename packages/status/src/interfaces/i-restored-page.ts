@@ -5,12 +5,14 @@ import type { ISiteModel } from './i-site-model.js';
 export interface IRestoredRow {
   /** The page's name. */
   name: string;
-  /** Its revision now. */
-  revision: number;
   /** When it was restored. */
   restoredAt: number;
   /** When it was caught up with the public page; `null` when it was not yet. */
   takenInAt: number | null;
+  /** The change that `publish.json` named when what is public was taken back; `null` before that. */
+  takenBackChangeMark: string | null;
+  /** What was changed here after this revision, and before the restore, was changed in an old copy; `null` when nothing was. */
+  ownAfterRevision: number | null;
 }
 
 /** What is public now. */
@@ -19,4 +21,6 @@ export interface IPublishedPage {
   manifest: IPublishManifest;
   /** The model it names. */
   model: ISiteModel;
+  /** The revision here of the change that `publish.json` names; `null` when this database does not have it. */
+  editionRevision: number | null;
 }

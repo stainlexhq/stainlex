@@ -4,6 +4,9 @@ import { ApiCalls, type ITestAnswer } from '../test-support/api-calls.spec-suppo
 
 const hourMs = 3_600_000;
 
+/** What the answer of every change says beside Statuspage's fields while the server publishes. */
+const noProblem = { publishing_problem: null };
+
 let api: ApiCalls;
 
 beforeEach(async () => {
@@ -77,6 +80,28 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect(answer.status).toBe(401);
   });
 
+  it('says in the answer of every change that an old copy of the database publishes nothing', async () => {
+    const made = await api.call(toMake('Search', 'first'));
+    expect(made.body.publishing_problem).toBeNull();
+    const { store } = api.screens.access.server;
+    await store.outsideWrites.write([
+      {
+        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, behindSince)
+  SELECT id, 'p', 0, 1 FROM page WHERE true ON CONFLICT (pageId) DO UPDATE SET behindSince = 1`,
+        values: [],
+      },
+    ]);
+    const change = { method: 'PATCH', body: { component: { name: 'Find' } } };
+    const path = `/components/${String(made.body.id)}`;
+    const changed = await api.call({ ...change, path });
+    expect([changed.status, changed.body.name]).toEqual([200, 'Find']);
+    expect(changed.body.publishing_problem).toContain('stainlex status restore');
+    expect((await api.call({ path })).body).not.toHaveProperty('publishing_problem');
+    const deleted = await api.call({ method: 'DELETE', path });
+    expect(deleted.status).toBe(204);
+    expect(deleted.headers.get('Publishing-Problem')).toContain('stainlex status restore');
+  });
+
   it('gives the first result for a repeated Idempotency-Key', async () => {
     const first = await api.call(toMake('Search', 'deploy 42'));
     const again = await api.call(toMake('Search', 'deploy 42'));
@@ -114,7 +139,7 @@ describe('the frame of the API (F50, task 1760)', () => {
     const again = await api.call(group);
     expect(again.status).toBe(200);
     const { id, page_id, name, description, components } = first.body;
-    expect(again.body).toEqual({ id, page_id, name, description, components });
+    expect(again.body).toEqual({ id, page_id, name, description, components, ...noProblem });
   });
 
   it('says of a repeated create that what it made was deleted since', async () => {

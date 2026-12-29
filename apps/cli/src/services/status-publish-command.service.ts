@@ -52,6 +52,10 @@ export class StatusPublishCommandService {
         'Publish your status page once from its database. The server does this by itself, so you need it only while the server is stopped, or to move the page: `--to` publishes the whole page to another store, with its old pages and images. With `--without-admin` it needs neither the database nor the host.',
       )
       .option('--to <store>', 'another store than publishTo: s3://bucket, gs://bucket or a folder')
+      .option(
+        '--allow-older',
+        'with --to: publish also when the page of today cannot be read, so that nobody can tell whether this database is older',
+      )
       .option('--dry-run', 'list what would change in the store, and write nothing')
       .option('--plain', 'leave out your own CSS, header and footer, when they hide the news')
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath);
@@ -85,7 +89,7 @@ export class StatusPublishCommandService {
 
   /** Puts together what to publish, and where to. */
   private async buildRequest(
-    { dryRun = false, plain = false, state, to }: IStatusPublishCommandOptions,
+    { allowOlder, dryRun = false, plain = false, state, to }: IStatusPublishCommandOptions,
     configPath: string | undefined,
     commandRun: ICommandRun,
   ): Promise<IStatusPublishRequest> {
@@ -107,6 +111,7 @@ export class StatusPublishCommandService {
       directory: to === undefined ? directory : startDirectory,
       isOtherStore: to !== undefined,
       ownStore: to === undefined ? null : toOwnStore(config.publishTo, directory),
+      isOlderAllowed: allowOlder === true,
       isDryRun: dryRun,
       isPlain: plain,
     };

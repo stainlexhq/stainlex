@@ -47,7 +47,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 The page never goes back in time. When the server starts, it first takes back from the public store what the backup does not know: incidents, planned downtime, their updates, components, and the page's name and look. Then it publishes.
 
-**What the page no longer shows waits for an owner.** Perhaps somebody deleted that incident after the backup. While there is any, the server publishes nothing, and Home lists it: delete what should be gone, and press the button for the rest. Until then, [`status publish`](status-publish.md) refuses to publish the page too.
+**What the page does not show waits for an owner.** Perhaps somebody deleted that incident after the backup, or wrote it while an old copy was in place. While there is any, the server publishes nothing, and Home lists it: delete what should be gone, and press the button for the rest. Until then, [`status publish`](status-publish.md) refuses to publish the page too.
+
+**What was changed in an old copy is not published by itself.** The page went on without that database, so the page wins, and Home lists what somebody wrote there: write again what is still needed.
 
 ## What an old database cannot know
 

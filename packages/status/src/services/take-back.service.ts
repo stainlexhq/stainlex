@@ -76,15 +76,17 @@ export class TakeBackService {
    *
    * @param pageId - the page.
    * @param model - the public model.
+   * @param isPageRight - whether the page wins also over what was changed here later.
    */
-  async takeBackComponents(pageId: string, model: ISiteModel): Promise<void> {
+  async takeBackComponents(pageId: string, model: ISiteModel, isPageRight: boolean): Promise<void> {
     const { reader } = this.store;
-    if ((await planComponents({ reader, atMs: 0 }, pageId, model)).length === 0) return;
+    const wanted = { pageId, model, isPageRight };
+    if ((await planComponents({ reader, atMs: 0 }, wanted)).length === 0) return;
     await this.store.contentWrites.write({
       ...this.createWrite(pageId, ChangeTargetKind.page, pageId),
       plan: async (context) => ({
         statements: [
-          ...(await planComponents(context, pageId, model)),
+          ...(await planComponents(context, wanted)),
           ...this.services.statuses.toSpanStatements(pageId, context.atMs),
         ],
         replacedTexts: [],
@@ -93,19 +95,45 @@ export class TakeBackService {
   }
 
   /**
-   * Takes one incident or downtime back, with the updates the database lacks.
+   * Takes incidents and downtimes back, with the updates the database lacks.
    *
    * @param pageId - the page.
-   * @param event - the public event. Its components must be in the database.
+   * @param model - the public model. Its components must be in the database.
+   * @param isPageRight - whether the page wins also over what was changed here later. If not, what was deleted here is only not
+   *   published yet, and stays deleted.
    */
-  async takeBackEvent(pageId: string, event: ISiteEvent): Promise<void> {
+  async takeBackEvents(
+    pageId: string,
+    { events }: ISiteModel,
+    isPageRight: boolean,
+  ): Promise<void> {
+    const deletedIds = isPageRight ? new Set<string>() : await this.readDeletedIds(pageId);
+    for (const event of events) {
+      if (!deletedIds.has(event.id)) await this.takeBackEvent(pageId, event, isPageRight);
+    }
+  }
+
+  private async readDeletedIds(pageId: string): Promise<ReadonlySet<string>> {
+    const rows = await this.store.reader.readAll<Pick<ISiteEvent, 'id'>>({
+      sql: "SELECT targetId AS id FROM change WHERE pageId = ?1 AND targetKind = ?2 AND action = 'delete'",
+      values: [pageId, ChangeTargetKind.incident],
+    });
+    return new Set(rows.map(({ id }) => id));
+  }
+
+  /** Takes one of them back. */
+  private async takeBackEvent(
+    pageId: string,
+    event: ISiteEvent,
+    isPageRight: boolean,
+  ): Promise<void> {
     const known = await readEvent(this.store.reader, pageId, event);
-    if (mergePublicEvent(event, known) === null) return;
+    if (mergePublicEvent(event, known, isPageRight) === null) return;
     await this.store.contentWrites.write({
       ...this.createWrite(pageId, ChangeTargetKind.incident, event.id),
       plan: async (context) => {
         const present = await readEvent(context.reader, pageId, event);
-        const merged = mergePublicEvent(event, present);
+        const merged = mergePublicEvent(event, present, isPageRight);
         const statements =
           merged === null
             ? []

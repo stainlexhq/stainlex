@@ -215,6 +215,11 @@ function defineDeadWriterTest(openNew: OpenRig, openPublished: OpenRig): void {
     await changePage(other, 'other', renameIncident('outage000001', otherName));
     await changePage(other, 'past', renameIncident(deletedId, otherName));
     await runUntilStopped(other, processSwitch);
+    // As after a restore that has taken back what the other one published.
+    const { adminChangeMark } = await readManifest(rig.target);
+    await rig.store.outsideWrites.write([
+      { sql: 'UPDATE publication SET takenBackChangeMark = ?1', values: [adminChangeMark] },
+    ]);
   };
 
   it('starts from a clean base when another writer died halfway', async () => {

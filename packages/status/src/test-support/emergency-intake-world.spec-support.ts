@@ -1,3 +1,5 @@
+import type { IClock } from '@stainlex/writer-kit';
+
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IPublishOutcome } from '../interfaces/i-publish-outcome.js';
@@ -10,6 +12,7 @@ import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
 import { resolvePublishHeaders } from '../services/publish-headers.function.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
+import type { RestoreCatchUpService } from '../services/restore-catch-up.service.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createEmergencyPublisher } from '../status-emergency.module.js';
 import { createPublishPass, createStorePublish } from '../status-publish.module.js';
@@ -93,10 +96,13 @@ export class IntakeWorld {
     await database.writeBatch([
       {
         sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson)
-  VALUES ('restore', 'page', 1, ?1, 'host', 'restore', 'page', 'page', '{"revision":null}')`,
+  VALUES ('restore ' || ?1, 'page', 1, ?1, 'host', 'restore', 'page', 'page', '{"revision":null}')`,
         values: [nowMs],
       },
-      { sql: 'UPDATE publication SET restoredAt = ?1, takenInAt = NULL', values: [nowMs] },
+      {
+        sql: 'UPDATE publication SET restoredAt = ?1, takenInAt = NULL, takenBackChangeMark = NULL, ownAfterRevision = NULL, behindSince = NULL',
+        values: [nowMs],
+      },
     ]);
     return world;
   }
@@ -116,6 +122,15 @@ export class IntakeWorld {
       publish: async (): Promise<IPublishOutcome | null> =>
         (await catchUp.prepare('page')) ? pass.publish() : null,
     };
+  }
+
+  /** Makes what tells Home what an owner has to look at. */
+  createCatchUp(): RestoreCatchUpService {
+    const { siteModel: isSiteModel } = emergencyValidators;
+    return createRestoreCatchUp(
+      { store: this.page.store, target: this.target, isSiteModel },
+      { clock: this.page.clock, random: this.createRandom() },
+    );
   }
 
   /** Makes a process of the admin that can run a pass, and dies where the switch says. */
@@ -146,10 +161,14 @@ export class IntakeWorld {
   }
 
   /** Publishes to another store from the database, as `publish --to` does. */
-  moveTo(target: IPublishTarget, isDryRun: boolean): Promise<IStorePublishOutcome> {
+  moveTo(
+    target: IPublishTarget,
+    isDryRun: boolean,
+    isOlderAllowed = false,
+  ): Promise<IStorePublishOutcome> {
     const parts = { clock: this.page.clock, random: this.createRandom() };
     return createStorePublish(plainDocumentSource, parts).publish({
-      ...{ store: this.page.store, target, isDryRun },
+      ...{ store: this.page.store, target, isDryRun, isOlderAllowed },
       settings: { publicUrl: 'https://status.example.com', generator: '9.9.9' },
       source: {
         address: 'https://status.example.com',
@@ -165,27 +184,26 @@ export class IntakeWorld {
   }
 
   /** Makes one command on a laptop. */
-  createLaptop(target: IPublishTarget = this.target): EmergencyPublishService {
+  createLaptop(
+    target: IPublishTarget = this.target,
+    clock: IClock = this.page.clock,
+  ): EmergencyPublishService {
     return createEmergencyPublisher(
       {
         ...{ target, validators: emergencyValidators },
         settings: { generator: '9.9.9', commandArguments: [], publishArguments: [] },
       },
       plainDocumentSource,
-      { clock: this.page.clock, random: this.createRandom() },
+      { clock, random: this.createRandom() },
     );
   }
 
   /** Changes the page from a laptop, whose clock may be wrong. */
   async write(request: IEmergencyRequest, clockErrorMs = 0): Promise<EmergencyFile> {
-    this.wait(clockErrorMs);
-    try {
-      const { failure, file } = await this.createLaptop().write(request);
-      if (failure !== null) throw failure;
-      return file;
-    } finally {
-      this.wait(-clockErrorMs);
-    }
+    const clock = { now: (): Date => new Date(this.page.clock.nowMs + clockErrorMs) };
+    const { failure, file } = await this.createLaptop(this.target, clock).write(request);
+    if (failure !== null) throw failure;
+    return file;
   }
 
   /** Puts a file into the store, as a command that died right after it. */

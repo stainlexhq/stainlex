@@ -1,6 +1,7 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { emergencyFaults } from '../constants/emergency-faults.constant.js';
 import { EmergencyEntryState } from '../enums/emergency-entry-state.enum.js';
 import type {
   IEmergencyDocument,
@@ -177,9 +178,18 @@ export class EmergencyIntakeService {
   }
 }
 
-/** @returns whether a file is still to be tried: it is new, or waits and was never written. */
+/**
+ * @returns whether a file is still to be tried: it is new, or waits and was never written. One that was dated far ahead needs a
+ *   person from then on, or it would get on the page by itself once its time has come.
+ */
 function isOpen(row: IKnownEntryRow | undefined): boolean {
-  return row === undefined || (row.state === EmergencyEntryState.conflict && row.isWritten === 0);
+  if (row === undefined) return true;
+  const { isWritten, reason, state } = row;
+  return (
+    state === EmergencyEntryState.conflict &&
+    isWritten === 0 &&
+    reason !== emergencyFaults.tooFarAhead
+  );
 }
 
 /** @returns the note that changes were added. */

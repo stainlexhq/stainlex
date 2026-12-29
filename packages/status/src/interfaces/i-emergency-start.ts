@@ -21,7 +21,7 @@ export interface ILiveState {
 
 /** All that is read before a page is made without the admin (F50, design part 1 §5.4, step 2). */
 export interface IEmergencyStart
-  extends IEmergencyView, Omit<IPublishStart, 'content' | 'isOwnEdition' | 'note' | 'state'> {
+  extends IEmergencyView, Omit<IPublishStart, 'content' | 'editionRevision' | 'note' | 'state'> {
   /** What is live. Without a page nobody could tell what to add a change to. */
   state: ILiveState;
 }

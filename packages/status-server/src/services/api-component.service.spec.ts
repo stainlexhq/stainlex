@@ -20,6 +20,9 @@ const documentedGroup = {
   ...{ components: 'list', position: 'string', created_at: 'string', updated_at: 'string' },
 };
 
+/** What the answer of every change says beside Statuspage's fields while the server publishes. */
+const noProblem = { publishing_problem: null };
+
 let api: ApiCalls;
 
 beforeEach(async () => {
@@ -63,19 +66,23 @@ describe('the API for components (F50, task 1760)', () => {
     });
 
     expect([made.status, group.status]).toEqual([201, 201]);
-    expect(describeTypes(made.body)).toEqual(documentedComponent);
+    expect(describeTypes(made.body)).toEqual({
+      ...documentedComponent,
+      ...describeTypes(noProblem),
+    });
     expect(made.body).toMatchObject({ ...component, page_id: 'page', group: false, position: 3 });
     expect(made.body.created_at).toBe('2026-01-01T00:00:00.000Z');
-    expect(describeTypes(group.body)).toEqual(documentedGroup);
+    expect(describeTypes(group.body)).toEqual({ ...documentedGroup, ...describeTypes(noProblem) });
     expect(group.body).toMatchObject({
       ...{ page_id: 'page', name: 'Front', description: 'What people see' },
       components: [made.body.id],
     });
     const read = await api.call({ path: `/components/${made.body.id}` });
-    expect(read.body).toEqual({ ...made.body, group_id: group.body.id, position: 0 });
-    expect((await api.call({ path: `/component-groups/${group.body.id}` })).body).toEqual(
-      group.body,
-    );
+    expect({ ...read.body, ...noProblem }).toEqual({
+      ...{ ...made.body, group_id: group.body.id, position: 0 },
+    });
+    const readGroup = await api.call({ path: `/component-groups/${group.body.id}` });
+    expect({ ...readGroup.body, ...noProblem }).toEqual(group.body);
   });
 
   it('lists the groups among the components, in the order of the page', async () => {
@@ -122,7 +129,7 @@ describe('the API for components (F50, task 1760)', () => {
     });
 
     expect(code).toBe(200);
-    expect(body).toEqual({ ...before, status });
+    expect(body).toEqual({ ...before, ...noProblem, status });
     const changes = await api.screens.access.server.store.reader.readAll({
       sql: 'SELECT actorKind, actorId, action FROM change WHERE targetId = ?1 ORDER BY rowid DESC LIMIT 1',
       values: [id],
@@ -135,14 +142,17 @@ describe('the API for components (F50, task 1760)', () => {
     const before = (await api.call({ path })).body;
     const body = { component: { status: 'partial_outage' } };
     const put = await api.call({ method: 'PUT', path, body });
-    expect([put.status, put.body]).toEqual([200, { ...before, status: 'partial_outage' }]);
+    expect([put.status, put.body]).toEqual([
+      200,
+      { ...before, ...noProblem, status: 'partial_outage' },
+    ]);
 
     const groupPath = `/component-groups/${await api.screens.findGroupId('Payments')}`;
     const group = (await api.call({ path: groupPath })).body;
     const named = await api.call({
       ...{ method: 'PUT', path: groupPath, body: { component_group: { name: 'Paying' } } },
     });
-    expect([named.status, named.body]).toEqual([200, { ...group, name: 'Paying' }]);
+    expect([named.status, named.body]).toEqual([200, { ...group, ...noProblem, name: 'Paying' }]);
   });
 
   it('takes a component out of its group for the word null as for null', async () => {
@@ -175,7 +185,7 @@ describe('the API for components (F50, task 1760)', () => {
     const groupPath = `/component-groups/${await api.screens.findGroupId('Payments')}`;
     const group = (await api.call({ path: groupPath })).body;
     const gone = await api.call({ method: 'DELETE', path: groupPath });
-    expect([gone.status, gone.body]).toEqual([200, group]);
+    expect([gone.status, gone.body]).toEqual([200, { ...group, ...noProblem }]);
     expect((await api.call({ path: groupPath })).status).toBe(404);
     expect((await api.screens.find('Refunds')).groupId).toBeNull();
   });
@@ -187,7 +197,7 @@ describe('the API for components (F50, task 1760)', () => {
     const described = await api.call({
       ...{ method: 'PATCH', path, body: { description: 'Money', component_group: {} } },
     });
-    expect(described.body).toEqual({ ...before, description: 'Money' });
+    expect(described.body).toEqual({ ...before, ...noProblem, description: 'Money' });
     const changed = await api.call({
       ...{ method: 'PATCH', path },
       body: { component_group: { name: 'Paying', components: [sandboxId] } },

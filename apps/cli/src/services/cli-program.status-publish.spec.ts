@@ -85,8 +85,8 @@ async function withStore<T>(work: (store: IStatusStore) => Promise<T>): Promise<
 function describeIncidentChange(id: string, revision: number): IStatusStatement[] {
   return [
     {
-      sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson)
-  VALUES (?1, 'acme', 1, ?2, 'member', 'test', 'incident', ?3, ?4)`,
+      sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson, mark)
+  VALUES (?1, 'acme', 1, ?2, 'member', 'test', 'incident', ?3, ?4, 'mark of ' || ?1)`,
       values: [id, clock.now().getTime(), pastId, JSON.stringify({ revision })],
     },
     { sql: 'UPDATE page SET revision = ?1', values: [revision] },
@@ -308,7 +308,8 @@ describe('stainlex status publish (F50, task 1740)', () => {
 
     expect(exitCode).toBe(ExitCode.usage);
     expect(stderr).toContain('publishTo');
-    expect((await publishAsJson('--to', './new', '--dry-run'))[0]).toBe(ExitCode.success);
+    const moved = await publishAsJson('--to', './new', '--dry-run', '--allow-older');
+    expect(moved[0]).toBe(ExitCode.success);
   });
 });
 
@@ -326,11 +327,12 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
     // The admin stores the images itself.
     await writeFile(join(folder, 'page', logoKey), logo);
     await copyFile(join(folder, 'backup.sqlite'), join(folder, 'status.sqlite'));
-    // `status restore` put the backup there, and an owner has looked.
+    // `status restore` put the backup there, the server took back what is public, and an owner has looked.
     await writeDatabase({
-      sql: `INSERT INTO change (id, pageId, guard, at, actorKind, action, targetKind, targetId, detailJson)
-  VALUES ('restore', 'acme', 1, ?1, 'host', 'restore', 'page', 'acme', '{"revision":null}')`,
-      values: [clock.now().getTime()],
+      sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, takenBackChangeMark)
+  VALUES ('acme', 'p', 0, 'mark of opened')
+  ON CONFLICT (pageId) DO UPDATE SET takenBackChangeMark = excluded.takenBackChangeMark`,
+      values: [],
     });
     return logoKey;
   }
@@ -352,7 +354,9 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
     expect(images).toEqual([logoKey]);
     // Nothing is said of the page's own store.
     await expect(
-      withStore(({ reader }) => reader.readAll({ sql: 'SELECT * FROM publication', values: [] })),
+      withStore(({ reader }) =>
+        reader.readAll({ sql: 'SELECT pageId FROM publication WHERE serial > 0', values: [] }),
+      ),
     ).resolves.toEqual([]);
 
     const before = await readFolder('new');
@@ -389,7 +393,7 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
 
   it('forgets an incident that was deleted before the server moved to the new store', async () => {
     await addPastIncident();
-    await publishAsJson('--to', './new');
+    await publishAsJson('--to', './new', '--allow-older');
     await writeDatabase(
       { sql: 'DELETE FROM incident', values: [] },
       ...describeIncidentChange('deleted', 3),
@@ -422,6 +426,20 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
     expect(restoredExitCode).toBe(ExitCode.failed);
     expect(restored.stderr).toContain('no owner has looked at it yet');
     expect((await readFolder('new')).size).toBe(0);
+  });
+
+  it('refuses when nobody can read the page of today, unless --allow-older says that a person knows', async () => {
+    await addPastIncident();
+    await run('publish');
+    brokenKeys = new Set(['publish.json']);
+    await rm(join(folder, 'page', 'publish.json'));
+    const [exitCode, { stderr }] = await run('publish', '--to', './new');
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stderr).toContain('--allow-older');
+    expect((await readFolder('new')).size).toBe(0);
+    const [allowedExitCode, allowed] = await run('publish', '--to', './new', '--allow-older');
+    expect(allowedExitCode).toBe(ExitCode.success);
+    expect(allowed.stdout).toContain('The page is published to ./new.');
   });
 
   it('takes along a change that is only on record in the old store', async () => {

@@ -12,6 +12,7 @@ import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ChangeLogService } from './change-log.service.js';
 import { findWrittenTable } from './find-written-table.function.js';
+import { createStatusId } from './status-id.function.js';
 
 /** How often a write is tried again after another one came first. */
 const maximumRetries = 3;
@@ -43,7 +44,7 @@ export class ContentWriteService {
    * @param database - the database.
    * @param reader - reads for the plans, and only reads.
    * @param changeLog - makes and reads the log's rows.
-   * @param parts - the clock, for when a change was made, and the randomness that spreads the retries.
+   * @param parts - the clock, for when a change was made, and the randomness that spreads the retries and makes the marks.
    */
   constructor(
     private readonly database: IStatusDatabase,
@@ -137,8 +138,10 @@ export class ContentWriteService {
   ): Promise<IChangeRecord> {
     const record = this.changeLog.toRecord(change, { ...moment, replacedTexts });
     statements.forEach(assertLeavesLogAlone);
+    // The change's id may be a text of whoever sent it, such as an `Idempotency-Key`, so what is published has another name.
+    const mark = createStatusId(this.parts.random);
     await this.database.writeBatch([
-      this.changeLog.toGuardedInsert(record),
+      this.changeLog.toGuardedInsert(record, mark),
       ...conditions.map((condition) => this.changeLog.toConditionCheck(record.id, condition)),
       { sql: 'UPDATE page SET revision = revision + 1 WHERE id = ?1', values: [record.pageId] },
       ...statements,

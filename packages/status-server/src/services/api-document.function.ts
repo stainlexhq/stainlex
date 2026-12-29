@@ -4,11 +4,12 @@ import { apiDoctorDocs } from '../constants/api-doctor-docs.constant.js';
 import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.constant.js';
 import { apiPreviewDocs } from '../constants/api-preview-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
+import { apiRules } from '../constants/api-rules.constant.js';
 import { requestRates } from '../constants/request-rates.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IApiCallDoc, IApiResourceDoc } from '../interfaces/i-api-call-doc.js';
-import type { JsonValue } from '../interfaces/i-json-value.js';
+import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
 import type {
   IOpenApiDocument,
   IOpenApiMedia,
@@ -80,7 +81,19 @@ export function resolveApiSchema(schema: IOpenApiSchema): IOpenApiSchema {
   return name === undefined ? schema : (named[name] ?? {});
 }
 
-/** @returns one value of a schema, made of the examples of its parts. */
+/** The field that only the answer of a change has. */
+const problemKey = 'publishing_problem';
+
+/** What a change without an answer says in place of that field. */
+const problemHeaders: IOpenApiResponse['headers'] = {
+  [apiRules.problemHeader]: {
+    description:
+      'Only there when readers do not get what was saved: why, and what helps. The other changes say so in `publishing_problem`.',
+    schema: { type: 'string' },
+  },
+};
+
+/** @returns one value of a schema, made of the examples of its parts. Without the field that only a change answers. */
 function buildExample(schema: IOpenApiSchema): JsonValue {
   const { examples, properties, items } = resolveApiSchema(schema);
   if (examples !== undefined) {
@@ -88,7 +101,9 @@ function buildExample(schema: IOpenApiSchema): JsonValue {
   }
   if (properties !== undefined) {
     return Object.fromEntries(
-      Object.entries(properties).map(([key, part]) => [key, buildExample(part)]),
+      Object.entries(properties)
+        .filter(([key]) => key !== problemKey)
+        .map(([key, part]) => [key, buildExample(part)]),
     );
   }
   return items === undefined ? null : [buildExample(items)];
@@ -139,24 +154,26 @@ function listRefusals({
   );
 }
 
+/** Describes the answer of a call that did its work. */
+function toAnswer(
+  { schema, text: description }: IApiCallDoc['answer'],
+  isChange: boolean,
+): IOpenApiResponse {
+  if (schema === undefined) return { description, headers: problemHeaders };
+  const example = buildExample(schema);
+  const value = isChange ? { ...(example as IJsonObject), [problemKey]: null } : example;
+  return { description, content: { 'application/json': toMedia(schema, value) } };
+}
+
 function toOperation(call: IApiCallDoc, tag: string): IOpenApiOperation {
   const { answer, scope } = call;
-  const answered: IOpenApiResponse = {
-    description: answer.text,
-    ...(answer.schema === undefined
-      ? {}
-      : { content: { 'application/json': toMedia(answer.schema) } }),
-  };
+  const isChange = scope !== RouteScope.read && call.method !== 'get';
   return {
     ...{ operationId: call.id, tags: [tag], summary: call.title, description: call.text },
     'x-key-scope': scope,
-    parameters: [
-      pageParameter,
-      ...(call.parameters ?? []),
-      ...(scope === RouteScope.read || call.method === 'get' ? [] : [repeatParameter]),
-    ],
+    parameters: [pageParameter, ...(call.parameters ?? []), ...(isChange ? [repeatParameter] : [])],
     ...toRequestBody(call),
-    responses: { [String(answer.status)]: answered, ...listRefusals(call) },
+    responses: { [String(answer.status)]: toAnswer(answer, isChange), ...listRefusals(call) },
   };
 }
 

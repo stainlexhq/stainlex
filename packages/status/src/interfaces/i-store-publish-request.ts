@@ -20,6 +20,8 @@ export interface IStorePublishRequest {
   source: IPageFileSource | null;
   /** The page's own store when `target` is another one, to take the changes along that are on record there; else `null`. */
   oldStore: IOldPageStore | null;
+  /** Whether a person takes it on them that the database may be an old copy, when nobody can read what is published. */
+  isOlderAllowed: boolean;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
   /**

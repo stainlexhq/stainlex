@@ -34,6 +34,7 @@ describe('createStatusMethods (F50, task 1720)', () => {
           directory: tmpdir(),
           isOtherStore: false,
           ownStore: null,
+          isOlderAllowed: false,
           isDryRun: false,
           isPlain: false,
         },

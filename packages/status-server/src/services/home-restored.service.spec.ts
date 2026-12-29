@@ -14,7 +14,9 @@ import { IncidentScreens } from '../test-support/incident-screens.spec-support.j
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import { RestoreMarkService } from './restore-mark.service.js';
 
-const nothingFound: IRestoreFindings = { incidents: [], components: [], unknownPageCount: 0 };
+const nothingFound: IRestoreFindings = {
+  ...{ incidents: [], groups: [], components: [], unknownPageCount: 0, ownChanges: [] },
+};
 
 let screens: IncidentScreens;
 let marks: RestoreMarkService;
@@ -140,8 +142,13 @@ describe('HomeRestoredService (F50, task 1769)', () => {
         { id: 'incident0001', name: 'Card <payments>', isDowntime: false },
         { id: 'downtime0001', name: 'Upgrade', isDowntime: true },
       ],
+      groups: [{ id: 'groupoftwo01', name: 'Front' }],
       components: [{ id: 'component001', name: 'Reports' }],
       unknownPageCount: 3,
+      ownChanges: [
+        { id: 'one', texts: ['Written <here>'] },
+        { id: 'two', texts: [] },
+      ],
     };
 
     const [html] = await openHome(MemberRole.owner);
@@ -149,7 +156,11 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(html).toContain('href="/incidents/incident0001">Card &lt;payments&gt;</a>');
     expect(html).toContain('href="/downtime/downtime0001">Upgrade</a>');
     expect(html).toContain('href="/components/component001">Reports</a>');
+    expect(html).toContain('href="/components">Front</a>');
     expect(readWords(html)).toContain('nothing of 3 older pages');
+    expect(readWords(html)).toContain('2 changes were made here');
+    expect(html).toContain('“Written &lt;here&gt;”');
+    expect(html).toContain('href="/log">Open the change log</a>');
   });
 
   it('says nothing about a page that was not restored', async () => {

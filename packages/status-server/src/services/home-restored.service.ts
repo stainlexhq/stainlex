@@ -82,10 +82,12 @@ function renderLine(text: string): SafeHtml {
 `;
 }
 
-/** @returns the rows about what nobody but a person can decide; none when the page shows all that the backup has. */
+/** @returns the rows about what a person has to decide or to know; none when the page shows all that the backup has. */
 function listFindings({
   components,
+  groups,
   incidents,
+  ownChanges,
   unknownPageCount,
 }: IRestoreFindings): readonly SafeHtml[] {
   const links = [
@@ -93,6 +95,7 @@ function listFindings({
       name: one.name,
       path: one.isDowntime ? toDowntimePath(one) : toIncidentPath(one),
     })),
+    ...groups.map(({ name }) => ({ name, path: '/components' })),
     ...components.map((one) => ({ name: one.name, path: toComponentPath(one) })),
   ];
   return [
@@ -102,5 +105,17 @@ function listFindings({
 `,
     ),
     ...(unknownPageCount === 0 ? [] : [renderLine(words.unknownPages(unknownPageCount))]),
+    ...listOwnChanges(ownChanges),
+  ];
+}
+
+/** @returns what somebody wrote in an old copy of the database, for an owner to write again what is still needed. */
+function listOwnChanges(ownChanges: IRestoreFindings['ownChanges']): readonly SafeHtml[] {
+  if (ownChanges.length === 0) return [];
+  return [
+    renderLine(words.ownChanges(ownChanges.length)),
+    ...ownChanges.flatMap(({ texts }) => texts).map((text) => renderLine(`“${text}”`)),
+    safeHtml`<li><a class="row-title" href="/log">${words.changeLog}</a></li>
+`,
   ];
 }

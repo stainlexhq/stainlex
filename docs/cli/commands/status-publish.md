@@ -22,6 +22,10 @@ stainlex status publish [flags]
 
   another store than publishTo: s3://bucket, gs://bucket or a folder
 
+- `--allow-older`
+
+  with --to: publish also when the page of today cannot be read, so that nobody can tell whether this database is older
+
 - `--dry-run`
 
   list what would change in the store, and write nothing
@@ -61,6 +65,9 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--dry-run` lists each file it would write or delete, and writes nothing, neither to the store nor to the database.
 - `--plain` publishes the page with our look, without your own CSS, header and footer. Use it when a style hides the news. It deletes nothing: while the server runs, its next publish within a minute brings them back, so clear the fields under Look and settings in the admin too. When you cannot sign in, stop the server first. It works with `--without-admin` too: they then stay out, also after your next change with `--without-admin`, until the admin publishes again.
 - `--to` opens the new store with the `STAINLEX_STATUS_S3_*` variables. Set them to the new store's key for this one command. It tests first that the store keeps the conditions of a write.
+- `--to` refuses an old copy of the database: one that lacks changes which readers have. Run [`status restore`](status-restore.md) on it first. It also refuses a restored database until an owner has looked at it in the admin.
+- When the page of today can be read neither at `publicUrl` nor in its old store, nobody can tell whether the database is an old copy, and `--to` refuses too. Add `--allow-older` if you know that it is the newest one, or that its page is better than none.
+- Changes that were made with `--without-admin` are taken into the database, those in the new store and those on record in the old one. When the old store cannot be read, a warning says so: look into its folder `emergency/` when it answers again. `--dry-run` takes nothing in.
 - `--to` draws all pages the database knows. It copies the rest from `publicUrl`, which needs no key: your logo and icon, and old pages of incidents that the database does not know. It never copies the page of an incident that was deleted.
 - When a file cannot be copied, the page is published all the same, and `Status/OldPagesMissing` says how many are missing. Run the command again when `publicUrl` answers.
 - `--without-admin` publishes with the key of the store alone, from any computer. It needs neither the database nor the host. It puts on the page the changes on record that the page lacks, for example after a lost connection. The store is `--store`, or `publishTo` of `status.yml`.

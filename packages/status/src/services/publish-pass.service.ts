@@ -98,10 +98,10 @@ export class PublishPassService {
     ownSerials: ReadonlySet<number>,
   ): Promise<IPublishRoundOutcome> {
     const { revision } = start.content.rows.page;
-    const { publishedChangeId, publishedRevision } = start.note;
-    const { adminChangeId = null } = manifest;
-    if (revision !== publishedRevision || adminChangeId !== publishedChangeId) {
-      await this.services.notes.noteEnd(this.settings.pageId, revision, adminChangeId);
+    const { publishedChangeMark, publishedRevision } = start.note;
+    const { adminChangeMark = null } = manifest;
+    if (revision !== publishedRevision || adminChangeMark !== publishedChangeMark) {
+      await this.services.notes.noteEnd(this.settings.pageId, revision, adminChangeMark);
     }
     await this.finish(start, manifest, model, ownSerials);
     const { serial } = manifest;
@@ -143,11 +143,10 @@ export class PublishPassService {
     const { revision } = start.content.rows.page;
     const plan = await plans.drawPlan(model, old);
     await notes.noteStart(pageId, model.serial);
-    const { lastChangeId: adminChangeId } = start.content;
-    const admin = { adminChangeId, adminRevision: revision };
-    const maker = { writer: 'admin', generator, ...admin } as const;
+    const { lastChangeMark: adminChangeMark } = start.content;
+    const maker = { writer: 'admin', generator, adminChangeMark } as const;
     const manifest = await editions.writeEdition(start, plan, { ...maker, model });
-    if (manifest !== null) await notes.noteEnd(pageId, revision, adminChangeId);
+    if (manifest !== null) await notes.noteEnd(pageId, revision, adminChangeMark);
     return manifest;
   }
 
@@ -203,7 +202,7 @@ export class PublishPassService {
  */
 function isOfThisDatabase(
   { writer }: IPublishManifest,
-  { isOwnEdition }: Pick<IPublishStart, 'isOwnEdition'>,
+  { editionRevision }: Pick<IPublishStart, 'editionRevision'>,
 ): boolean {
-  return writer === 'admin' && isOwnEdition;
+  return writer === 'admin' && editionRevision !== null;
 }

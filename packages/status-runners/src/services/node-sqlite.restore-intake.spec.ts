@@ -207,13 +207,13 @@ describe('a restored page that catches up (F50, tasks 1742 and 1769)', () => {
     const { store, services } = world.page;
     world.wait(500 * dayMs);
     await world.publish();
-    const { adminChangeId } = await readManifest(world.target);
+    const { adminChangeMark } = await readManifest(world.target);
     // Nobody sees a draft, so the page and its publish.json stay as they are.
     await services.incidents.open(requestAs('monitor', 'draft'), {
       ...{ state: IncidentState.draft, name: 'Draft', message: 'Not public.' },
     });
     await world.publish();
-    expect((await readManifest(world.target)).adminChangeId).toBe(adminChangeId);
+    expect((await readManifest(world.target)).adminChangeMark).toBe(adminChangeMark);
 
     await store.outsideWrites.deleteOldChanges('page', world.page.clock.nowMs, 500);
     world.wait(minuteMs);

@@ -268,21 +268,31 @@ const doctorReport = describeWhole('What the server found out about itself.', {
   },
 });
 
+/** @returns the shape of a thing, with what only the answer of a call that changed it has. */
+function withProblem(schema: IOpenApiSchema): IOpenApiSchema {
+  const { properties } = schema;
+  const publishing_problem = optionalText(
+    'Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. `null` when it is published as usual.',
+    null,
+  );
+  return { ...schema, properties: { ...properties, publishing_problem } };
+}
+
 /** The shapes of what the API answers, by name (F50, D264): those of `IApiComponent`, `IApiIncident` and their neighbours. */
 export const apiAnswerSchemas = {
-  Component: component,
-  ComponentGroup: group,
+  Component: withProblem(component),
+  ComponentGroup: withProblem(group),
   DeletedComponentGroup: {
-    ...group,
+    ...withProblem(group),
     description:
       'A group as it was. For a repeated `Idempotency-Key` only the keys that are always there come back.',
     required: ['id', 'page_id', 'name', 'description', 'components'],
   },
-  Incident: incident,
-  IncidentUpdate: incidentUpdate,
+  Incident: withProblem(incident),
+  IncidentUpdate: withProblem(incidentUpdate),
   AffectedComponent: affectedComponent,
   DeletedIncident: {
-    ...incident,
+    ...withProblem(incident),
     description:
       'An incident as it was. For a repeated `Idempotency-Key` only the keys that are always there come back.',
     required: ['id', 'page_id', 'name', 'status'],

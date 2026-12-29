@@ -18,14 +18,13 @@ import {
 import { readFiles, readManifest, toBody } from './publish-pass-fixture.spec-support.js';
 import { readEverything } from './status-store-fixture.spec-support.js';
 
-/** Opens a page whose `publish.json` says that an admin has published a later revision than the database has. */
+/** Opens a page whose `publish.json` names a change that the database does not have. */
 async function openBehind(openDatabase: OpenDatabase): Promise<IntakeWorld> {
   const world = await IntakeWorld.open(await openDatabase());
   await world.write(openRequest);
   const manifest = {
     ...(await readManifest(world.target)),
-    adminRevision: 40,
-    adminChangeId: 'later0000001',
+    adminChangeMark: 'later0000001',
   };
   const headers = resolvePublishHeaders('publish.json');
   await world.target.write('publish.json', toBody(JSON.stringify(manifest)), headers);
@@ -123,11 +122,11 @@ export function defineStandingTests(openDatabase: OpenDatabase): void {
     expect(await readFiles(world.target)).toEqual(before);
     expect(await world.readEntries()).toEqual([]);
 
-    // `status restore` marks the database, and then it may publish.
+    // `status restore` takes back what this edition has, and then the database may publish over it.
     await world.page.store.outsideWrites.write([
-      { sql: 'UPDATE publication SET restoredAt = 1', values: [] },
+      { sql: "UPDATE publication SET takenBackChangeMark = 'later0000001'", values: [] },
     ]);
     expect((await world.publish()).result).toBe(PublishResult.published);
-    expect((await readManifest(world.target)).adminRevision).toBeLessThan(40);
+    expect((await readManifest(world.target)).adminChangeMark).not.toBe('later0000001');
   });
 }

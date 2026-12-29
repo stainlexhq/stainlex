@@ -44,7 +44,14 @@ const previewTables = [
 
 /** The indexes appendix §A names on those tables. */
 const previewIndexes = [
-  ...['changeByTime', 'claimByMaker', 'claimByTime', 'incidentByStart', 'incidentByState'],
+  ...[
+    'changeByMark',
+    'changeByTime',
+    'claimByMaker',
+    'claimByTime',
+    'incidentByStart',
+    'incidentByState',
+  ],
   ...['memberByEmail', 'openClaim', 'openSpan', 'spanByTime', 'updateByIncident'],
 ];
 

@@ -140,7 +140,9 @@ export class SteppedPublisher extends SteppedWriter {
       ...services,
       contents: this.createContents(services.contents),
       intakes: this.createIntake(target),
-      standings: { assertNotBehind: (): Promise<boolean> => Promise.resolve(true) },
+      standings: {
+        assertNotBehind: (): Promise<number> => Promise.resolve(0),
+      },
       notes: this.createNotes(),
     };
     const starts = new PublishStartService(stepped, this.clock);

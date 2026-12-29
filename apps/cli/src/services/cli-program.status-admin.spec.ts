@@ -1,4 +1,8 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { cliResultSchemaVersion } from '@stainlex/core';
+import type { IPublishManifest } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -77,6 +81,31 @@ Next:
     expect(incident?.updates.map(({ isTellingWanted }) => isTellingWanted)).toEqual([
       ...[true, true, false],
     ]);
+  });
+
+  it('says after a change that the server publishes nothing from an old copy of the database', async () => {
+    const path = join(page.folder, 'page', 'publish.json');
+    const manifest = await vi.waitFor(
+      async () => JSON.parse(await readFile(path, 'utf8')) as IPublishManifest,
+      60_000,
+    );
+    await writeFile(path, JSON.stringify({ ...manifest, adminChangeMark: 'ofanotherone' }));
+    await runAsJson('component', 'set', 'webhooks', 'degraded');
+    // The server finds out when it wants to publish this.
+    await vi.waitFor(async () => {
+      expect(await page.readBehindSince()).not.toBeNull();
+    }, 60_000);
+
+    const told = 'Saved, but readers do not see it';
+    const opened = await page.run(['incident', 'open', 'Card payments fail']);
+    expect(opened.exitCode).toBe(ExitCode.success);
+    expect(opened.stdout).toContain(told);
+    expect(opened.stdout).toContain('stainlex status restore');
+    expect(opened.stdout).not.toContain('The admin publishes it now');
+    const { notes } = await runAsJson('incident', 'resolve');
+    expect(notes[0]).toContain(told);
+    const draftId = await page.addDraft('Checks fail');
+    expect((await page.run(['draft', 'publish', draftId])).stdout).toContain(told);
   });
 
   it('plans, moves, starts, finishes and cancels a downtime, and sets a component', async () => {

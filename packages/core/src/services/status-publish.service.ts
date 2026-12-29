@@ -45,7 +45,8 @@ export class StatusPublishService {
    * @throws {DatabaseBehindException} when the page has changes that are not in this database.
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
-    const { directory, isDryRun, isOtherStore, isPlain, publicUrl, storeAddress } = request;
+    const { directory, isDryRun, isOlderAllowed, isOtherStore, isPlain, publicUrl } = request;
+    const { storeAddress } = request;
     const { generator, httpRequester, isEmergencyFile, pageStoreService } = this.parts;
     const notes: IDiagnostic[] = [];
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
@@ -58,7 +59,7 @@ export class StatusPublishService {
         await pageStoreService.assertFirstStoreFits(store, target, storeAddress);
       }
       return this.parts.statusModule.createStorePublish().publish({
-        ...{ store, target, source, isDryRun, isEmergencyFile },
+        ...{ store, target, source, isDryRun, isOlderAllowed, isEmergencyFile },
         oldStore: isOtherStore ? this.openOldStore(request) : null,
         settings: { publicUrl, generator, isPlain },
       });
@@ -87,7 +88,7 @@ export class StatusPublishService {
         settings: { publicUrl, generator: this.parts.generator },
         source: this.openOwnStore(request),
         oldStore: null,
-        isDryRun: false,
+        ...{ isDryRun: false, isOlderAllowed: false },
         isEmergencyFile: null,
       }),
     );

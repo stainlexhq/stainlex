@@ -285,8 +285,9 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     expect(readText('publish.json')).toBe(before);
     expect(await readFindings(admin)).toEqual({
       incidents: [{ id: deleted, name: 'Deleted since', isDowntime: false }],
+      groups: [],
       components: [{ id: webhooks, name: expect.any(String) as string }],
-      unknownPageCount: 0,
+      ...{ unknownPageCount: 0, ownChanges: [] },
     });
 
     await admin.content.incidents.delete(next(), deleted);

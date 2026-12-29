@@ -25,6 +25,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { isFarAhead } from './emergency-fields.function.js';
 import { toNpxLine } from './npx-line.function.js';
 import { selectOldFiles } from './old-file.service.js';
+import { isOwnKey } from './publish-key.function.js';
 import { stagesInOrder } from './publish-write.service.js';
 import { resolveNextSerial } from './resolve-next-serial.function.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
@@ -93,7 +94,7 @@ export class EmergencyPublishService {
     return this.nameNewerVersion(commandArguments, async () => {
       const { file, merge, run } = await this.prepare(request);
       const publicAddress = toPublicAddress(file, merge.model);
-      await this.services.files.recordFile(file);
+      await this.recordFile(file);
       run.knownFiles.set(file.id, file);
       try {
         // The command itself, run again with another version, would make the change a second time.
@@ -158,6 +159,15 @@ export class EmergencyPublishService {
     return this.nameNewerVersion(this.settings.commandArguments, () =>
       this.runRounds(createRun(), isPlain),
     );
+  }
+
+  /** Puts the change on record. It is taken off again when its time shows that this machine's clock is far ahead. */
+  private async recordFile(file: EmergencyFile): Promise<void> {
+    const { files } = this.services;
+    await files.recordFile(file);
+    if (!(await files.isDatedAhead(file))) return;
+    await files.withdrawFile(file);
+    throw new ChangeRefusedException(ChangeRefusal.clockAhead);
   }
 
   /** Reads the page, makes the file, and finds out whether it fits. Nothing is written. */
@@ -247,9 +257,8 @@ export class EmergencyPublishService {
   private async commit(start: IEmergencyStart, model: ISiteModel): Promise<boolean> {
     const plan = await this.drawPlan(start, model);
     const { generator } = this.settings;
-    const { adminChangeId, adminRevision } = start.state.manifest;
-    const admin = { adminChangeId, adminRevision };
-    const edition = { writer: 'cli', generator, ...admin, model } as const;
+    const { adminChangeMark } = start.state.manifest;
+    const edition = { writer: 'cli', generator, adminChangeMark, model } as const;
     return (await this.services.editions.writeEdition(start, plan, edition)) !== null;
   }
 
@@ -275,9 +284,14 @@ export class EmergencyPublishService {
   }
 }
 
-/** Refuses a machine whose clock is more than a day behind that of the store: nobody would know when the change was made. */
-function assertClockRight({ listing }: IEmergencyStart, nowMs: number): void {
-  const storedMs = [...listing.files.values()].map(({ modifiedAt }) => modifiedAt.getTime());
+/**
+ * Refuses a machine whose clock is more than a day behind that of the store: nobody would know when the change was made. Only
+ * files of stainlex count. In a folder anybody can give a file any time.
+ */
+function assertClockRight({ listing, state }: IEmergencyStart, nowMs: number): void {
+  const storedMs = [...listing.files.values()]
+    .filter(({ key }) => key in state.manifest.files || isOwnKey(key))
+    .map(({ modifiedAt }) => modifiedAt.getTime());
   if (storedMs.some((atMs) => isFarAhead(atMs, nowMs))) {
     throw new ChangeRefusedException(ChangeRefusal.clockBehind);
   }

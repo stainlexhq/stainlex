@@ -200,8 +200,7 @@ async function publishAsAdmin(
   const edition = {
     writer: 'admin',
     generator: '9.9.9',
-    adminRevision: 7,
-    adminChangeId: 'lastchange01',
+    adminChangeMark: 'lastchange01',
   } as const;
   await editions.writeEdition(start, plan, { ...edition, model: published });
   await editions.announceEdition(serial, 'admin', start, ownSerials);

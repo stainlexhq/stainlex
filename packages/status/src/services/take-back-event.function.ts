@@ -7,20 +7,23 @@ import { type EventRecord, isDowntimeRecord, toEventRecord } from './site-event-
  * §16.2).
  *
  * @remarks
- * Whichever was changed last is right about everything that is public. What the team kept for itself is only in the database,
+ * Whichever was changed last is right about everything that is public, or the page whatever the times say. What the team kept for itself is only in the database,
  * and stays: the updates of a draft, its own data, and the switches of a downtime.
  *
  * @param event - the public event.
  * @param present - the event in the database; `null` when it has none.
+ * @param isPageRight - whether the page wins also over what was changed in the database later.
  * @returns the event as it is to be; `null` when the database has it as new as the page.
  */
 export function mergePublicEvent(
   event: ISiteEvent,
   present: EventRecord | null,
+  isPageRight: boolean,
 ): EventRecord | null {
   const published = toEventRecord(event);
   if (present === null) return published;
-  if (event.updatedAtMs <= present.updatedAt) return null;
+  const isAsNew = event.updatedAtMs === present.updatedAt;
+  if (isAsNew || (!isPageRight && event.updatedAtMs < present.updatedAt)) return null;
   const { createdAt, isBackfilled, metadataJson, origin } = present;
   const merged = {
     ...published,

@@ -84,7 +84,7 @@ describe('what a publishing pass reads (F50, task 1735)', () => {
 
     // The newest row of the log is that of a clock that was behind.
     rig.clock.nowMs = changedAtMs - 5 * minuteMs;
-    await database.writeBatch([{ sql: 'DELETE FROM change', values: [] }]);
+    await database.writeBatch([{ sql: 'UPDATE change SET at = 0', values: [] }]);
     await changeIncident(rig, openId, 'It is over soon');
     rig.clock.nowMs = changedAtMs + minuteMs;
     await buildPass(rig).publish();

@@ -26,9 +26,9 @@ function defineFailingBatchTests(databases: IStatusStoreDatabases): void {
     // The guard is alone here: in a content write, the check at the end would fail such a batch as well.
     for (const revision of [seededRevision, seededRevision + 2]) {
       const record = { ...describeChange('c1'), atMs: startMs, revision, replacedTexts: [] };
-      await expect(database.writeBatch([changeLog.toGuardedInsert(record), work])).rejects.toThrow(
-        'NOT NULL constraint failed: change.guard',
-      );
+      await expect(
+        database.writeBatch([changeLog.toGuardedInsert(record, 'mark'), work]),
+      ).rejects.toThrow('NOT NULL constraint failed: change.guard');
     }
 
     expect(await readEverything(first)).toEqual(before);

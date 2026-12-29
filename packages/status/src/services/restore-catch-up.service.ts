@@ -9,6 +9,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import type { PublishManifestService } from './publish-manifest.service.js';
 import { readSiteModel, toSiteModelKey } from './read-site-model.function.js';
+import { readMarkedRevision } from './read-marked-revision.function.js';
 import type { RestoreFindingService } from './restore-finding.service.js';
 import type { TakeBackService } from './take-back.service.js';
 
@@ -40,7 +41,10 @@ interface ICatchUpServices {
  * - **What the page no longer shows** may have been deleted since the backup, and nobody but a person knows. While there is any
  *   of it, nothing is published until an owner has looked.
  *
- * Only the mark of `status restore` starts this. No comparison of numbers does.
+ * Only the mark of `status restore` starts this. No comparison of numbers does. What the database may keep is decided by the
+ * change that `publish.json` names. **When the log has it,** the database is that of the page, and as new: what was changed after
+ * it is news. **When it has not,** the page went on without this database, and is right about all it shows. What somebody changed
+ * here meanwhile, in an old copy, is shown to an owner.
  */
 export class RestoreCatchUpService {
   /**
@@ -66,11 +70,15 @@ export class RestoreCatchUpService {
     const restored = await this.readRestored(pageId);
     if (restored === null) return true;
     const published = await this.readPublished(pageId, restored);
-    if (restored.takenInAt === null) await this.takeBack(pageId, published, restored);
+    if (restored.takenInAt === null) {
+      await this.takeBack(pageId, published);
+      return this.prepare(pageId);
+    }
+    // The page has gone on since: this is an old copy of a restored database, which the pass refuses.
+    if (isOvertaken(published, restored)) return true;
     const found = await this.services.findings.find(pageId, published, restored);
-    return (
-      found.components.length === 0 && found.incidents.length === 0 && found.unknownPageCount === 0
-    );
+    const missing = [...found.incidents, ...found.groups, ...found.components];
+    return missing.length === 0 && found.unknownPageCount === 0;
   }
 
   /**
@@ -89,7 +97,7 @@ export class RestoreCatchUpService {
 
   private async readRestored(pageId: string): Promise<IRestoredRow | null> {
     const [row] = await this.parts.store.reader.readAll<IRestoredRow>({
-      sql: `SELECT page.name, page.revision, restoredAt, takenInAt FROM publication JOIN page ON page.id = pageId
+      sql: `SELECT page.name, restoredAt, takenInAt, takenBackChangeMark, ownAfterRevision FROM publication JOIN page ON page.id = pageId
   WHERE pageId = ?1 AND restoredAt IS NOT NULL`,
       values: [pageId],
     });
@@ -115,29 +123,31 @@ export class RestoreCatchUpService {
       throw new PublishFailedException(action, 'there is no such file.');
     }
     if (model.page.id !== pageId) throw new OtherPagePublishedException(name, model.page.name);
-    return { manifest, model };
+    const { reader } = this.parts.store;
+    const editionRevision = await readMarkedRevision(reader, pageId, manifest.adminChangeMark);
+    return { manifest, model, editionRevision };
   }
 
   /** Takes back all that is public and unknown here, and then notes that it is done. */
-  private async takeBack(
-    pageId: string,
-    published: IPublishedPage | null,
-    { revision }: IRestoredRow,
-  ): Promise<void> {
+  private async takeBack(pageId: string, published: IPublishedPage | null): Promise<void> {
     if (published !== null) {
-      const { manifest, model } = published;
+      const { editionRevision, model } = published;
       const { takeBacks } = this.services;
-      // When publishing had failed for a while before the backup, the settings here are the newer ones. They have no time.
-      if (manifest.adminRevision > revision) await takeBacks.takeBackSettings(pageId, model);
-      await takeBacks.takeBackComponents(pageId, model);
-      for (const event of model.events) await takeBacks.takeBackEvent(pageId, event);
+      const isPageRight = editionRevision === null;
+      if (isPageRight) await takeBacks.takeBackSettings(pageId, model);
+      await takeBacks.takeBackComponents(pageId, model, isPageRight);
+      await takeBacks.takeBackEvents(pageId, model, isPageRight);
       await this.noteEmergencyFiles(model);
     }
     await this.parts.store.outsideWrites.write([
       {
         // No time yet: nobody has read what is in `emergency/` and not on the page. The next pass does, and notes when.
-        sql: 'UPDATE publication SET takenInAt = 0 WHERE pageId = ?1',
-        values: [pageId],
+        sql: `UPDATE publication SET takenInAt = 0, takenBackChangeMark = ?2,
+  ownAfterRevision = CASE WHEN ?3 = 1 THEN publishedRevision END WHERE pageId = ?1`,
+        values: [
+          ...[pageId, published?.manifest.adminChangeMark ?? null],
+          Number(published?.editionRevision === null),
+        ],
       },
     ]);
   }
@@ -159,4 +169,15 @@ export class RestoreCatchUpService {
       ]);
     }
   }
+}
+
+/** Tells whether the page was published by another database after this one took back what was public. */
+function isOvertaken(
+  published: IPublishedPage | null,
+  { takenBackChangeMark }: IRestoredRow,
+): boolean {
+  return (
+    published?.editionRevision === null &&
+    published.manifest.adminChangeMark !== takenBackChangeMark
+  );
 }

@@ -49,8 +49,7 @@ serial          the larger of the highest known + 1 and the seconds since 1970, 
 live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
                   changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
-                  adminRevision,            the page revision an admin last published; the CLI copies it over
-                  adminChangeId,            the last content change in that database; the CLI copies it over too
+                  adminChangeMark,          the last content change an admin published; the CLI copies it over
                   site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day,
                                              or at once when an incident was deleted: they still hold it
                   files: { "<key>": { sha256, entityTag } },
@@ -120,18 +119,27 @@ is the file's id, so it is the same in the CLI's page and in the admin.
   they are only recorded there. If it cannot list the old store, `Status/OldPagesMissing` says to look there. A preview and a
   dry run take nothing in, since they write nothing.
 - `publish --to` refuses an old copy of the database, by the `publish.json` of the store it leaves, and a restored one that no
-  owner has looked at.
+  owner has looked at. When no `publish.json` can be read, neither at the public address nor in the old store, it refuses too,
+  unless somebody says `--allow-older`.
 - An update taken in never asks for people to be told (`isTellingWanted` is 0).
 - **After a restore:** first what is public comes back from the model, then the first pass takes in `emergency/`. In between
   `publication.takenInAt` is 0: caught up with the page, and nobody has read these files yet. So the one gate, which also
   waits for an owner, does not open early.
-- **An old copy** is a database whose change log lacks `adminChangeId`, whatever its revision: an edited copy soon has the higher
-  number. The clean-up of the log keeps that change. The state is noted in `publication.behindSince`, does not end by itself, also
-  not when `publish.json` is damaged or gone, and every screen says that nothing saved now is published. A restored database lacks
-  the change until it has published; it is not `DatabaseBehind` while its log has a restore later than all it has published.
+- **An old copy** is a database whose change log lacks `adminChangeMark`, whatever its revision: two databases count on from
+  the same number, so revisions are compared only within one log. The mark is random and made by the server for each content
+  change, because a change's id may be a client's `Idempotency-Key`, which is no public text and can be sent again to the copy.
+  The clean-up of the log keeps the marked row. The state is noted in `publication.behindSince`, does not end by itself, also not
+  when `publish.json` is damaged or gone. Every screen says that nothing saved now is published, and so does the answer of every
+  change through the API, in `publishing_problem` (the header `Publishing-Problem` where there is no body).
+- **A restored database** may publish over the very edition whose content it took back (`takenBackChangeMark`), and over no
+  other. So a copy of it that is put in place later is an old copy like any other.
+- **What a restore keeps** is decided by the mark. When the log has it, what was changed after it is news, deletions included.
+  When it has not, the page is right about all it shows, settings included, and an owner is asked about every incident, group and
+  component that is not on it. What was changed in the old copy after its last publish is listed on Home until an owner has looked.
 - `live.json` never goes back: who confirms an edition reads it first, and stops when its number is higher.
 - **A file nobody can use** is kept, stops nobody, and is not taken in: one over 256 KB (`emergencyLimits`; the largest stainlex
   writes is under 220 KB), one with another page's `pageId`, and one dated more than a day ahead. The size is looked at before
   reading. A command line refuses to write when its clock is more than a day behind the store's. One whose clock is a day
-  ahead cannot be told before it writes, since nothing it reads has the time; its file is then one nobody can use.
+  ahead learns it from the time the store gives its file: it deletes the file, publishes nothing and says so. The store's time also
+  counts for everybody else, so such a file never gets on the page when its day has come; it needs a person.
 - A key in `emergency/` whose name is not an id of ours is not read. Home has one line with their number.

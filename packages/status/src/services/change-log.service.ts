@@ -143,14 +143,15 @@ export class ChangeLogService {
    * Makes the first statement of a content write: the log row that lets the rest of the batch through.
    *
    * @param record - the change, with the revision it makes.
+   * @param mark - what `publish.json` calls the change: random, and never anything a caller sent.
    * @returns an insert whose `guard` is NULL, which the column refuses, unless the page is one revision before that. A page
    *   that does not exist counts as revision 0, so the write that creates it goes the same way.
    */
-  toGuardedInsert(record: IChangeRecord): IStatusStatement {
+  toGuardedInsert(record: IChangeRecord, mark: string): IStatusStatement {
     return this.toInsert(
       record,
-      'CASE WHEN COALESCE((SELECT revision FROM page WHERE id = ?2), 0) = ?10 - 1 THEN 1 END',
-      [record.revision],
+      'CASE WHEN COALESCE((SELECT revision FROM page WHERE id = ?2), 0) = ?10 - 1 THEN 1 END, ?11',
+      [record.revision, mark],
     );
   }
 
@@ -175,7 +176,7 @@ export class ChangeLogService {
    * @returns an insert that only a repeated id refuses.
    */
   toUnguardedInsert(record: IChangeRecord): IStatusStatement {
-    return this.toInsert(record, '1', []);
+    return this.toInsert(record, '1, NULL', []);
   }
 
   /**
@@ -185,6 +186,7 @@ export class ChangeLogService {
    * Some old lines are still needed, and stay:
    * - a change that is not public yet: the publisher finds in the log which old files it has to draw again;
    * - the newest change of the content: its time is the page's own;
+   * - the change that `publish.json` names, which tells this database from an old copy of it;
    * - what was done to an incident, a draft or downtime that is not over: its screen and the clock go by it;
    * - an emergency text that joined an event and is in conflict: only its line says that readers have it.
    *
@@ -202,7 +204,7 @@ export class ChangeLogService {
       <= COALESCE((SELECT publishedRevision FROM publication WHERE pageId = ?1), 0)
     AND id <> COALESCE((SELECT id FROM change
       WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') IS NOT NULL ORDER BY at DESC LIMIT 1), '')
-    AND id <> COALESCE((SELECT publishedChangeId FROM publication WHERE pageId = ?1), '')
+    AND COALESCE(mark, '-') <> COALESCE((SELECT publishedChangeMark FROM publication WHERE pageId = ?1), '')
     AND NOT EXISTS (SELECT 1 FROM incident WHERE incident.id = change.targetId AND resolvedAt IS NULL)
     AND NOT EXISTS (SELECT 1 FROM emergencyEntry WHERE emergencyEntry.id = change.id)
   LIMIT ?3)`,
@@ -214,7 +216,7 @@ export class ChangeLogService {
    * Makes the insert of a change's row.
    *
    * @param record - the change to log.
-   * @param guardSql - the expression for `guard`; it may use `?2`, the page's id, and `?10` on.
+   * @param guardSql - the expressions for `guard` and `mark`; they may use `?2`, the page's id, and `?10` on.
    * @param guardValues - the values from `?10` on.
    * @returns the statement.
    */
@@ -226,7 +228,7 @@ export class ChangeLogService {
     const { revision, writtenTexts, replacedTexts } = record;
     const detail: IChangeDetail = { revision, writtenTexts, replacedTexts };
     return {
-      sql: `INSERT INTO change (${rowColumns}, guard) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ${guardSql})`,
+      sql: `INSERT INTO change (${rowColumns}, guard, mark) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ${guardSql})`,
       values: [
         ...[record.id, record.pageId, record.atMs, record.actor.kind, record.actor.id],
         ...[record.action, record.target.kind, record.target.id, JSON.stringify(detail)],

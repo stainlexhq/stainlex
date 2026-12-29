@@ -7,6 +7,7 @@ export { ConflictDecision } from './enums/conflict-decision.enum.js';
 export { EmergencyAction } from './enums/emergency-action.enum.js';
 export { DatabaseBehindException } from './exceptions/database-behind.exception.js';
 export { EmergencyFieldRefusedException } from './exceptions/emergency-field-refused.exception.js';
+export { PageUnreadableException } from './exceptions/page-unreadable.exception.js';
 export { TypedTimeRefusedException } from './exceptions/typed-time-refused.exception.js';
 export type * from './interfaces/i-command-time.js';
 export type { IDrillRecord } from './interfaces/i-drill-record.js';

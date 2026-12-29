@@ -177,15 +177,44 @@ export class EmergencyFileService {
     const isReadable =
       this.isEmergencyFile(document) && document.id === id && listTimes(document).every(isTime);
     if (!isReadable) return { id, text, file: null, fault: emergencyFaults.unreadable };
-    const fault = this.findFault(document, pageId);
+    const fault = this.findFault(document, pageId, files.get(key)?.modifiedAt);
     return { id, text, file: fault === '' ? document : null, fault };
   }
 
-  /** @returns why a file that can be read does not count; empty when it does. */
-  private findFault(file: EmergencyFile, pageId: string): string {
+  /**
+   * Tells whether a file is dated more than a day after the store got it: then the clock of this machine is far ahead. Only now
+   * can that be found out, since nothing a command reads before has the time.
+   *
+   * @param file - a file that was just recorded.
+   * @returns whether nobody will count it. Not when the store does not say when it got the file.
+   */
+  async isDatedAhead(file: EmergencyFile): Promise<boolean> {
+    const key = toEmergencyKey(file.id);
+    const files = await this.target.list('emergency/').catch(() => []);
+    const stored = files.find((one) => one.key === key);
+    return stored !== undefined && isFarAhead(readFileTime(file), stored.modifiedAt.getTime());
+  }
+
+  /**
+   * Deletes a file that its own writer has just recorded, and that nobody counts.
+   *
+   * @param file - the file.
+   * @throws {PublishFailedException} when the store fails.
+   */
+  async withdrawFile(file: EmergencyFile): Promise<void> {
+    const key = toEmergencyKey(file.id);
+    await callPublishStore(`delete "${key}"`, () => this.target.delete(key));
+  }
+
+  /**
+   * @returns why a file that can be read does not count; empty when it does. One dated more than a day after the store got it
+   *   never does, also when that day has come: a change nobody saw must not get on the page days later by itself.
+   */
+  private findFault(file: EmergencyFile, pageId: string, storedAt?: Date): string {
     if (file.pageId !== pageId) return emergencyFaults.otherPage;
     const nowMs = this.parts.clock.now().getTime();
-    return isFarAhead(readFileTime(file), nowMs) ? emergencyFaults.tooFarAhead : '';
+    const knownMs = Math.min(nowMs, storedAt?.getTime() ?? nowMs);
+    return isFarAhead(readFileTime(file), knownMs) ? emergencyFaults.tooFarAhead : '';
   }
 
   /** Refuses what is not a file, and names the field that has no place in it. */

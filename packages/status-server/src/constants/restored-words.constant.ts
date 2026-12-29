@@ -7,8 +7,11 @@ export const restoredWords = {
   tellOwner: 'Ask an owner to look at it.',
   waiting: 'The public page has not been read yet. This panel has the button once it was.',
   vanished:
-    'The public page no longer shows these. Somebody may have deleted them after the backup. Nothing is published until you decide: open and delete what should be gone, and the rest is shown again after your press.',
+    'The public page does not show these. Somebody may have deleted them after the backup, or wrote them here while the page went on without this database. Nothing is published until you decide: open and delete what should be gone, and readers see the rest after your press.',
+  ownChanges: (count: number): string =>
+    `${count === 1 ? 'A change was' : `${String(count)} changes were`} made here while the page went on without this database. The page has won, and does not show ${count === 1 ? 'it' : 'them'}. Look whether something is still needed, and write it again. The change log has the time and the person.`,
+  changeLog: 'Open the change log',
   unknownPages: (count: number): string =>
-    `The backup knows nothing of ${String(count)} older pages of incidents in the public store. They are deleted after your press. A newer backup may have them.`,
+    `The backup knows nothing of ${String(count)} older pages of incidents in the public store, or they were deleted in an old copy. They are deleted after your press. A newer backup may have them.`,
   button: 'I have looked. Go on',
 } as const;

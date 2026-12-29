@@ -18,13 +18,12 @@ export interface IPublishManifest {
   writer: ILiveDocument['writer'];
   /** The version of stainlex that wrote it. */
   generator: string;
-  /** The page's revision an admin last published. */
-  adminRevision: number;
   /**
-   * The id of the last content change of that revision, in the change log of the database it was published from. A database
-   * whose log does not have it is an old copy, whatever its revision. `null` when the log had none.
+   * The mark of the last content change in the database that an admin published from (`change.mark`). A database whose log does
+   * not have it is an old copy, whatever its revision. It is random and made by the server: a change's id may be a text of
+   * whoever made it, and this file is public. `null` when nobody had changed the page.
    */
-  adminChangeId: string | null;
+  adminChangeMark: string | null;
   /** The hash that names the live `site/<hash>.json`. */
   site: string;
   /** Every published file by its key, in the order of the keys; this file and `live.json` are not among them. */

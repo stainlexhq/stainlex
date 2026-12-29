@@ -33,12 +33,12 @@ export class PublicationNoteService {
    */
   async readNote(pageId: string): Promise<IPublishNote> {
     const [note] = await this.reader.readAll<IPublishNote>({
-      sql: `SELECT serial, publishedRevision, publishedChangeId, passStartedAt FROM publication
+      sql: `SELECT serial, publishedRevision, publishedChangeMark, passStartedAt FROM publication
   WHERE pageId = ?1`,
       values: [pageId],
     });
     return (
-      note ?? { serial: 0, publishedRevision: 0, publishedChangeId: null, passStartedAt: null }
+      note ?? { serial: 0, publishedRevision: 0, publishedChangeMark: null, passStartedAt: null }
     );
   }
 
@@ -82,14 +82,14 @@ export class PublicationNoteService {
    *
    * @param pageId - the page.
    * @param revision - the page's revision that is now public.
-   * @param changeId - the change that `publish.json` names, which must stay in the log.
+   * @param changeMark - the mark of the change that `publish.json` names, which must stay in the log.
    */
-  async noteEnd(pageId: string, revision: number, changeId: string | null): Promise<void> {
+  async noteEnd(pageId: string, revision: number, changeMark: string | null): Promise<void> {
     await this.outsideWrites.write([
       {
-        sql: `UPDATE publication SET publishedRevision = ?2, publishedAt = ?3, publishedChangeId = ?4, passStartedAt = NULL
+        sql: `UPDATE publication SET publishedRevision = ?2, publishedAt = ?3, publishedChangeMark = ?4, passStartedAt = NULL
   WHERE pageId = ?1`,
-        values: [pageId, revision, this.clock.now().getTime(), changeId],
+        values: [pageId, revision, this.clock.now().getTime(), changeMark],
       },
     ]);
   }

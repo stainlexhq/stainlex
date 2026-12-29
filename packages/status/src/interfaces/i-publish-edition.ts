@@ -9,7 +9,7 @@ import type { ISiteModel } from './i-site-model.js';
 /** One edition of the page and who makes it (F50, design part 1 §5.1): what `publish.json` says besides the files. */
 export interface IPublishEdition extends Pick<
   IPublishManifest,
-  'writer' | 'generator' | 'adminRevision' | 'adminChangeId'
+  'writer' | 'generator' | 'adminChangeMark'
 > {
   /** The model the files were drawn from. */
   model: Pick<ISiteModel, 'serial' | 'changedAtMs' | 'page'>;

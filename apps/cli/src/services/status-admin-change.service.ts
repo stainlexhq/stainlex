@@ -1,4 +1,9 @@
-import type { IApiComponent, IApiIncident, StatusAdminClientService } from '@stainlex/core';
+import type {
+  IApiChangeResult,
+  IApiComponent,
+  IApiIncident,
+  StatusAdminClientService,
+} from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
 import { EmergencyAction, type EmergencyFile, type ISiteModel } from '@stainlex/status';
 import type { Command } from 'commander';
@@ -19,8 +24,11 @@ import { describeAdminChange, toAdminChangeJsonReport } from './report-admin-cha
 import type { StatusAdminService } from './status-admin.service.js';
 import { toAdminCall } from './to-admin-call.function.js';
 
+/** What the admin answers to a change. */
+type ChangeAnswer = (IApiIncident | IApiComponent) & IApiChangeResult;
+
 /** What became of a change. */
-type ChangeOutcome = Pick<IAdminStatusChange, 'change' | 'page' | 'updateId'>;
+type ChangeOutcome = Pick<IAdminStatusChange, 'change' | 'isPublishing' | 'page' | 'updateId'>;
 
 /**
  * Runs the commands that change the status page through its admin (F50, design part 3 §12): it reads the page, lets the
@@ -71,7 +79,7 @@ export class StatusAdminChangeService {
         isBackfilled ? rehearsals.rehearsePast(change, model) : rehearsals.rehearse(change, model);
       const outcome = isSaved
         ? await this.send(session.client, change, { isBackfilled, isTold }, model)
-        : { change, page: rehearse(), updateId: change.id };
+        : { change, isPublishing: true, page: rehearse(), updateId: change.id };
       this.report(
         { ...outcome, isSaved, readBack, ...describePlace(session, outcome, model) },
         isJson,
@@ -87,7 +95,7 @@ export class StatusAdminChangeService {
     before: ISiteModel,
   ): Promise<ChangeOutcome> {
     const call = toAdminCall(planned, options);
-    const answer = await client.write<IApiIncident | IApiComponent>(call, planned.id);
+    const answer = await client.write<ChangeAnswer>(call, planned.id);
     // The admin chooses the id of what is new.
     const isIncident = planned.action !== EmergencyAction.setComponent;
     const change = { ...planned, incidentId: isIncident ? answer.id : null };
@@ -95,7 +103,7 @@ export class StatusAdminChangeService {
     const knownIds = new Set(before.events.flatMap(({ updates }) => updates.map(({ id }) => id)));
     const event = page?.events.find(({ id }) => id === change.incidentId);
     const updateId = event?.updates.find(({ id }) => !knownIds.has(id))?.id ?? null;
-    return { change, page, updateId };
+    return { change, isPublishing: answer.publishing_problem === null, page, updateId };
   }
 
   private report(change: IAdminStatusChange, isJson: boolean): void {

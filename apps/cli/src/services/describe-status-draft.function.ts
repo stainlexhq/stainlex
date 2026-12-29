@@ -1,4 +1,4 @@
-import type { IApiIncident } from '@stainlex/core';
+import type { IApiChangeResult, IApiIncident } from '@stainlex/core';
 import { toShellLine } from '@stainlex/status';
 
 import { statusAdminWords } from '../constants/status-admin-words.constant.js';
@@ -38,15 +38,16 @@ export function describeDraftPlan(
  */
 export function describeDraftDecision(
   verb: DraftVerb,
-  incident: IApiIncident,
+  incident: IApiIncident & Partial<IApiChangeResult>,
   adminArguments: readonly string[],
 ): string[] {
   if (verb === 'dismiss') return [statusAdminWords.dismissed];
-  const { id, name, shortlink } = incident;
+  const { id, name, publishing_problem: problem = null, shortlink } = incident;
   const toLine = (...words: readonly string[]): string =>
     `  ${toShellLine('stainlex', 'status', 'incident', ...words, ...adminArguments)}`;
   return [
-    ...[statusAdminWords.saved(shortlink ?? ''), `  ${name}`, ...listDraftText(incident)],
+    problem === null ? statusAdminWords.saved(shortlink ?? '') : statusAdminWords.savedOnly,
+    ...[`  ${name}`, ...listDraftText(incident)],
     ...[statusAdminWords.notTold, statusCommandWords.next],
     toLine('update', id, '--message', 'What readers should know now'),
     toLine('resolve', id),

@@ -4,6 +4,7 @@ import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { apiBodySchemas } from '../constants/api-body-schemas.constant.js';
+import { RouteScope } from '../enums/route-scope.enum.js';
 import type { JsonValue } from '../interfaces/i-json-value.js';
 import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { adminOrigin } from '../test-support/admin-access.spec-support.js';
@@ -155,6 +156,10 @@ describe('the OpenAPI document of the API (F50, task 1783)', () => {
         const { status, body } = await world.make(call, format);
         expect(status, `${call.name}: ${JSON.stringify(body)}`).toBeLessThan(300);
         assertDescribed(findAnswerSchema(call, status), body, call.name);
+        // Every change says whether readers get it, and nothing else does.
+        const isChange = call.method !== 'GET' && call.operation['x-key-scope'] !== RouteScope.read;
+        const isSaid = JSON.stringify(body).includes('"publishing_problem":null');
+        expect(isSaid, call.name).toBe(isChange && status !== 204);
         answered.add(call.operation.operationId);
       }
     }

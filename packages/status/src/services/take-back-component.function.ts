@@ -5,10 +5,21 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 
-/** When a group or a component was changed last. */
-interface IUpdatedAtRow {
+/** What readers see of a group or a component, as the database has it. */
+interface IPresentRow {
   id: string;
   updatedAt: number;
+  /** The fields that people set, as JSON: the same text as {@link describeGroup} or {@link describeComponent} gives. */
+  fieldsJson: string;
+}
+
+/** What is to be taken back. */
+interface IWantedComponents {
+  pageId: string;
+  /** The public model. */
+  model: ISiteModel;
+  /** Whether the page wins also over what was changed in the database later. */
+  isPageRight: boolean;
 }
 
 /**
@@ -19,27 +30,33 @@ interface IUpdatedAtRow {
  * is in neither has left the page since, so it comes back as an archived one, for the event to have its name.
  *
  * @param context - the content write's reader and time.
- * @param pageId - the page.
- * @param model - the public model.
+ * @param wanted - the page, the public model and which of the two is right.
  * @returns the statements; none when the database lacks nothing.
  */
 export async function planComponents(
   { atMs, reader }: IContentWriteContext,
-  pageId: string,
-  model: ISiteModel,
+  { isPageRight, model, pageId }: IWantedComponents,
 ): Promise<IStatusStatement[]> {
-  const [groupTimes, componentTimes] = await Promise.all([
-    readTimes(reader, 'componentGroup', pageId),
-    readTimes(reader, 'component', pageId),
+  const [groups, components] = await Promise.all([
+    readPresent(reader, pageId, groupSql),
+    readPresent(reader, pageId, componentSql),
   ]);
-  const knownIds = new Set([...model.components.map(({ id }) => id), ...componentTimes.keys()]);
+  const isLacking = (
+    present: IPresentRow | undefined,
+    updatedAtMs: number,
+    fieldsJson: string,
+  ): boolean =>
+    present === undefined ||
+    updatedAtMs > present.updatedAt ||
+    (isPageRight && (updatedAtMs !== present.updatedAt || fieldsJson !== present.fieldsJson));
+  const knownIds = new Set([...model.components.map(({ id }) => id), ...components.keys()]);
   const gone = [...listNamedComponents(model)].filter(([id]) => !knownIds.has(id));
   return [
     ...model.groups
-      .filter(({ id, updatedAtMs }) => updatedAtMs > (groupTimes.get(id) ?? -Infinity))
+      .filter((group) => isLacking(groups.get(group.id), group.updatedAtMs, describeGroup(group)))
       .map((group) => toGroupUpsert(pageId, group)),
     ...model.components
-      .filter(({ id, updatedAtMs }) => updatedAtMs > (componentTimes.get(id) ?? -Infinity))
+      .filter((one) => isLacking(components.get(one.id), one.updatedAtMs, describeComponent(one)))
       .map((component) => toComponentUpsert(pageId, component)),
     ...gone.map(([id, name]) => ({
       sql: `INSERT INTO component (id, pageId, name, position, createdAt, updatedAt, archivedAt)
@@ -49,17 +66,32 @@ export async function planComponents(
   ];
 }
 
-/** Reads when each group or component was changed last, archived ones included. */
-async function readTimes(
+const groupSql = `SELECT id, updatedAt, json_array(name, description, position) AS fieldsJson
+  FROM componentGroup WHERE pageId = ?1`;
+
+const componentSql = `SELECT id, updatedAt, json_array(groupId, name, description, position, ownStatus, isUptimeShown,
+    isShownOnlyWhenDegraded, archivedAt) AS fieldsJson
+  FROM component WHERE pageId = ?1`;
+
+function describeGroup({ description, name, position }: ISiteGroup): string {
+  return JSON.stringify([name, description, position]);
+}
+
+function describeComponent(component: ISiteComponent): string {
+  const { description, groupId, isShownOnlyWhenDegraded, name, ownStatus, position, uptime } =
+    component;
+  const switches = [Number(uptime !== null), Number(isShownOnlyWhenDegraded)];
+  return JSON.stringify([groupId, name, description, position, ownStatus, ...switches, null]);
+}
+
+/** Reads what the database has, archived ones included, by the ids. */
+async function readPresent(
   reader: IStatusReader,
-  table: 'component' | 'componentGroup',
   pageId: string,
-): Promise<ReadonlyMap<string, number>> {
-  const rows = await reader.readAll<IUpdatedAtRow>({
-    sql: `SELECT id, updatedAt FROM ${table} WHERE pageId = ?1`,
-    values: [pageId],
-  });
-  return new Map(rows.map(({ id, updatedAt }) => [id, updatedAt]));
+  sql: string,
+): Promise<ReadonlyMap<string, IPresentRow>> {
+  const rows = await reader.readAll<IPresentRow>({ sql, values: [pageId] });
+  return new Map(rows.map((row) => [row.id, row]));
 }
 
 /** @returns the name of every component that an event speaks of, by its id. */

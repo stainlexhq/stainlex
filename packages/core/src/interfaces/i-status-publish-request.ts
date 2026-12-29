@@ -20,6 +20,8 @@ export interface IStatusPublishRequest {
   isOtherStore: boolean;
   /** The page's own store when it is another one than {@link storeAddress}: `publishTo`; `null` when it is not named. */
   ownStore: IStatusOwnStore | null;
+  /** Whether a person takes it on them that the database may be an old copy, when nobody can read what is published. */
+  isOlderAllowed: boolean;
   /** Whether to find out only what would be written. */
   isDryRun: boolean;
   /** Whether to leave out the team's own CSS, header and footer (D263). */
