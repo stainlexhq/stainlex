@@ -1,15 +1,10 @@
 import { targetDependencies } from '@stainlex/config';
 import { isSdkTargetWriter, type ITargetWriter } from '@stainlex/writer-kit';
 
-import type { IBuildParts } from './interfaces/i-build-parts.js';
 import type { IBuildPipeline } from './interfaces/i-build-pipeline.js';
-import type { IBuildSourceParts } from './interfaces/i-build-source-parts.js';
 import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
-import { BuildInputService } from './services/build-input.service.js';
-import { BuildOutcomeService } from './services/build-outcome.service.js';
-import { BuildSourceService } from './services/build-source.service.js';
-import { BuildService } from './services/build.service.js';
-import type { WorkspaceRelativePathService } from './services/workspace-relative-path.service.js';
+import type { BuildService } from './services/build.service.js';
+import { createBuildService } from './build-service.wiring.js';
 import { createIntegrationService } from './integration.wiring.js';
 import { createTargetBuildWiring } from './target-build.wiring.js';
 
@@ -58,7 +53,15 @@ export function createBuildPipeline(
       }),
     },
     parts.workspaceRelativePathService,
-    writers,
+    {
+      shippedTargets: writers.map((writer) => writer.target),
+      // A writer with no language profile declares no type names, so it reserves none.
+      reservedTypeNamesByTarget: new Map(
+        writers
+          .filter(isSdkTargetWriter)
+          .map((writer) => [writer.target, writer.reservedTypeNames]),
+      ),
+    },
   );
   return { ...targetBuildWiring, buildService };
 }
@@ -85,56 +88,4 @@ export function createConformanceBuildServices(
       return [writer.target, createBuildPipeline(parts, pipelineWriters).buildService];
     }),
   );
-}
-
-/**
- * Wires the pipeline runner and the source stages it runs first.
- *
- * @param sourceParts - the config and openapi modules and the version.
- * @param buildParts - the collector factory, the SDK-model builder, the target builds and the
- *   integration over them (`build --integrate`).
- * @param workspaceRelativePathService - builds each run's path scope; shared with the workspace
- *   commands.
- * @param writers - the registered writers: their targets are the shipped ones, and each reserves
- *   type names in its own idiom.
- * @returns the build service.
- */
-function createBuildService(
-  sourceParts: Omit<
-    IBuildSourceParts,
-    | 'workspaceRelativePathService'
-    | 'buildInputService'
-    | 'shippedTargets'
-    | 'reservedTypeNamesByTarget'
-  >,
-  buildParts: Pick<
-    IBuildParts,
-    'diagnosticsModule' | 'sdkModelBuilderService' | 'targetBuildService' | 'integrationService'
-  >,
-  workspaceRelativePathService: WorkspaceRelativePathService,
-  writers: readonly ITargetWriter[],
-): BuildService {
-  const buildInputService = new BuildInputService();
-  return new BuildService({
-    ...buildParts,
-    referenceResolverService: sourceParts.openapiModule.referenceResolverService,
-    buildSourceService: new BuildSourceService({
-      ...sourceParts,
-      shippedTargets: writers.map((writer) => writer.target),
-      // A writer with no language profile declares no type names, so it reserves none.
-      reservedTypeNamesByTarget: new Map(
-        writers
-          .filter(isSdkTargetWriter)
-          .map((writer) => [writer.target, writer.reservedTypeNames]),
-      ),
-      workspaceRelativePathService,
-      buildInputService,
-    }),
-    workspaceRelativePathService,
-    buildOutcomeService: new BuildOutcomeService(
-      buildParts.diagnosticsModule,
-      workspaceRelativePathService,
-    ),
-    buildInputService,
-  });
 }

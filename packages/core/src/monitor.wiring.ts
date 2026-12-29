@@ -29,13 +29,14 @@ import {
   RoutingRunReportStore,
   S3RunReportStore,
 } from '@stainlex/monitor-runners';
+import { specPointerService } from '@stainlex/openapi';
 import type { YamlSourceService } from '@stainlex/source-positions';
 
 import type { IBuildRequest } from './interfaces/i-build-request.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
-import type { IPipelineParts } from './interfaces/i-pipeline-parts.js';
+import type { IModelInspector } from './interfaces/i-model-inspector.js';
+import type { ICommonParts } from './interfaces/i-common-parts.js';
 import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
-import type { BuildService } from './services/build.service.js';
 import { EnvService } from './services/env.service.js';
 import { ToolchainService } from './services/toolchain.service.js';
 
@@ -43,7 +44,7 @@ import { ToolchainService } from './services/toolchain.service.js';
  * Binds `monitor` (F48, design §3.3): the monitor module over its ports, the shared services and an SDK-model loader
  * that wraps the one build service.
  *
- * @param pipelineParts - the shared clock, the openapi module (its one `SpecPointerService`), diagnostics module and generator version.
+ * @param pipelineParts - the shared clock, HTTP requester, child-process service, diagnostics module and generator version.
  * @param buildService - builds the SDK model the monitor's `call` steps, `matchesSchema` and `generate` read.
  * @param yamlSourceService - parses the check and environments files with source positions.
  * @param options - the front end's clock and the spec-only `monitorPartOverrides`.
@@ -54,8 +55,8 @@ import { ToolchainService } from './services/toolchain.service.js';
  * final parts, so an overriding Slack notifier reaches it.
  */
 export function createMonitorMethods(
-  pipelineParts: IPipelineParts,
-  buildService: BuildService,
+  pipelineParts: ICommonParts,
+  buildService: IModelInspector,
   yamlSourceService: YamlSourceService,
   options: ICoreOptions,
 ): Pick<IStainlexCore, 'monitor'> {
@@ -99,7 +100,7 @@ export function createMonitorMethods(
     fileSource: new NodeMonitorFileSource(options.startDirectory),
     timer: new GlobalTimer(),
     yamlSourceService,
-    specPointerService: pipelineParts.openapiModule.specPointerService,
+    specPointerService,
     diagnosticsModule: pipelineParts.diagnosticsModule,
     generatorVersion: pipelineParts.generatorVersion,
     startDirectory: options.startDirectory,
@@ -118,7 +119,7 @@ export function createMonitorMethods(
  * @returns the script parts of the monitor module.
  */
 function createScriptParts(
-  pipelineParts: IPipelineParts,
+  pipelineParts: ICommonParts,
   envService: EnvService,
 ): Pick<IMonitorModuleParts, 'processRunner' | 'denoSetupEnvironment' | 'scriptSandbox'> {
   return {
@@ -145,7 +146,7 @@ function createScriptParts(
  * @returns the model and the loaded spec, or `null` when the run stopped before either (`Monitor/ApiModelUnavailable`).
  */
 export async function loadApiModel(
-  buildService: BuildService,
+  buildService: IModelInspector,
   source: IMonitorBuildSource,
 ): Promise<IMonitorApiModel | null> {
   const { loaded, model } = await buildService.inspectModel(toBuildRequest(source));

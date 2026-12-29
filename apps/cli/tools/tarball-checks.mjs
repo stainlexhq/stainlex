@@ -9,8 +9,8 @@
 // The hosted-name rule is decision D-10. Every file but the bundle is scanned as that guard's
 // `--sdk-output` mode scans generated output: any hosted identifier is a problem. The bundle inlines
 // `hosted-stainless-identifiers.constant.ts`, which adopt, migrate and the action need to DETECT the
-// names, so in `dist/stainlex.mjs` each identifier is allowed exactly as often as that constant's code
-// (its comments stripped by esbuild, as the bundle strips them) spells it, and no more.
+// names, so in `dist/stainlex.mjs` and its chunks together each identifier is allowed exactly as often as that
+// constant's code (its comments stripped by esbuild, as the bundle strips them) spells it, and no more.
 //
 // `tools/pack-cli.mjs` runs `checkTarball` on every tarball it packs.
 
@@ -37,8 +37,8 @@ export const cliTarballBudgetBytes = 13 * 1024 * 1024;
 /** Every path in an npm tarball sits under this directory. */
 const tarballRoot = 'package/';
 
-/** The bundle, the one file allowed to carry the detection constant's identifiers (D-10). */
-const bundlePath = `${tarballRoot}dist/stainlex.mjs`;
+/** The bundle, `stainlex.mjs` and its chunks: together they may carry the detection constant's identifiers once (D-10). */
+const bundlePathPattern = /^package\/dist\/[^/]+\.mjs$/;
 
 /** The fixture directories the CLI ships on purpose: those among the workspace paths it reads. */
 const shippedFixtureDirectories = actionWorkspacePaths
@@ -239,19 +239,22 @@ function readBundleAllowance() {
 }
 
 /**
- * Finds hosted-Stainless names (D-10): any in a file but the bundle, and any in the bundle beyond what
- * the detection constant contributes.
+ * Finds hosted-Stainless names (D-10): any in a file but the bundle's, and any in the bundle's files beyond what
+ * the detection constant contributes to all of them together.
  *
  * @param {readonly import('./tarball-checks.mjs').ITarballEntry[]} entries the tarball's files
  * @returns {readonly string[]} one problem per identifier found where it may not be
  */
 export function findHostedNames(entries) {
-  const allowance = readBundleAllowance();
+  const allowance = new Map(readBundleAllowance());
   return entries.flatMap((entry) => {
     const text = readText(entry) ?? '';
     return hostedStainlessIdentifiers.flatMap((identifier) => {
       const count = countOccurrences(text, identifier);
-      const allowed = entry.path === bundlePath ? (allowance.get(identifier) ?? 0) : 0;
+      const allowed = bundlePathPattern.test(entry.path) ? (allowance.get(identifier) ?? 0) : 0;
+      if (allowed > 0) {
+        allowance.set(identifier, Math.max(0, allowed - count));
+      }
       return count > allowed
         ? [`${entry.path}: contains '${identifier}' ${count} time(s), ${allowed} allowed`]
         : [];

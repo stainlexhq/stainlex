@@ -13,6 +13,7 @@ export { GcpMetadataTokenProvider } from './services/gcp-metadata-token-provider
 export { GcsMonitorStateStore } from './services/gcs.monitor-state-store.js';
 export { GcsRunHistoryStore } from './services/gcs.run-history-store.js';
 export { GcsRunReportStore } from './services/gcs.run-report-store.js';
+export { isS3Path } from './services/s3-location.function.js';
 export { S3RunReportStore } from './services/s3.run-report-store.js';
 export { JsonApiGcsObjectClient } from './services/json-api.gcs-object-client.js';
 export { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
@@ -20,5 +21,8 @@ export { RoutingMonitorStateStore } from './services/routing.monitor-state-store
 export { RoutingRunReportStore } from './services/routing.run-report-store.js';
 export { RoutingRunHistoryStore } from './services/routing.run-history-store.js';
 export { requireRunHistoryLocation } from './services/run-history-location.function.js';
-export { LazyAwsSdkS3ObjectClient } from './services/lazy.aws-sdk.s3-object-client.js';
+export {
+  LazyAwsSdkS3ObjectClient,
+  loadAwsS3Adapter,
+} from './services/lazy.aws-sdk.s3-object-client.js';
 export type { IRunHistoryStoreSources } from './interfaces/i-run-history-store-sources.js';

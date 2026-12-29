@@ -1,3 +1,4 @@
+export { reservedTypeNames as pythonReservedTypeNames } from './constants/python-keywords.constant.js';
 export { pythonTarget } from './constants/python-target.constant.js';
 export { pythonCheckUnneededPackages } from './constants/python-check-commands.constant.js';
 export { pythonRefusalRegistry } from './constants/python-refusal-registry.constant.js';
