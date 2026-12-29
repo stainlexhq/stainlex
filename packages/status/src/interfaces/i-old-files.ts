@@ -7,4 +7,6 @@ export interface IOldFiles {
   files: IPlannedFile[];
   /** Those that stay as they are, with their entries in `publish.json`. */
   keptFiles: IPublishManifest['files'];
+  /** Whether they are other files than the published ones: one is new, changed or gone. */
+  isChanged: boolean;
 }

@@ -12,6 +12,7 @@ import type { IPublishSettings } from '../interfaces/i-publish-settings.js';
 import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
+import { listImageKeys } from './list-image-keys.function.js';
 
 /** How many files an alert names. */
 const namedFileCount = 5;
@@ -66,7 +67,8 @@ export class PublishPassService {
     const isLeft =
       manifest !== null &&
       isStoreRight(start, manifest, ownSerials) &&
-      plans.isPublished(await plans.drawPlan(model, old), manifest);
+      !old.isChanged &&
+      (await plans.isPublished(model, manifest));
     return isLeft ? this.confirm(start, manifest, ownSerials) : this.write(start, old, ownSerials);
   }
 
@@ -133,7 +135,7 @@ export class PublishPassService {
   ): Promise<IPublishManifest> {
     const { deletes, manifests, plans, writes } = this.services;
     const { content, listing, state } = start;
-    const images = [page.logoKey, page.faviconKey].filter((key) => key !== null);
+    const images = listImageKeys(page);
     const nextKeys = Object.fromEntries(
       plan.files.map(({ key, sha256 }) => [key, { sha256, entityTag: '' }]),
     );
@@ -189,12 +191,13 @@ export class PublishPassService {
 
   /**
    * Works out when the data last changed. It comes from the change log and not from the pass, so a pass that runs again
-   * draws the same page, and it never goes back.
+   * draws the same page. It never goes back, but for a time that is yet to come, which only a wrong clock can have written.
    */
   private resolveChangedAt({ content, state }: IPublishStart): number {
     const publishedMs = state.manifest?.changedAtMs ?? null;
-    const writtenMs = content.lastWrittenAtMs ?? publishedMs ?? this.clock.now().getTime();
-    return Math.max(writtenMs, publishedMs ?? 0);
+    const nowMs = this.clock.now().getTime();
+    const writtenMs = content.lastWrittenAtMs ?? publishedMs ?? nowMs;
+    return Math.min(Math.max(writtenMs, publishedMs ?? 0), nowMs);
   }
 }
 

@@ -60,7 +60,7 @@ export class OldFileService {
       changedIds.size === 0 &&
       lostKeys.size === 0 &&
       !hasOldOpenEvent(model, start.content.days);
-    if (isAsItWas) return { files: [], keptFiles: publishedFiles };
+    if (isAsItWas) return { files: [], keptFiles: publishedFiles, isChanged: false };
 
     const events = this.mapper.mapEvents(await this.rows.readHistory(start.content.rows));
     const documents = await this.documentSource.createOldDocuments({
@@ -79,10 +79,11 @@ export class OldFileService {
       const recordId = readRecordId(key);
       return recordId === null || eventIds.has(recordId);
     };
-    return {
-      files: await planDocuments(documents),
-      keptFiles: selectFiles(publishedFiles, isKept),
-    };
+    const files = await planDocuments(documents);
+    const isChanged =
+      files.some(({ key, sha256 }) => publishedFiles[key]?.sha256 !== sha256) ||
+      !Object.keys(publishedFiles).every(isKept);
+    return { files, keptFiles: selectFiles(publishedFiles, isKept), isChanged };
   }
 
   /** Reads which incidents changed, or were deleted, since the revision that is public. */

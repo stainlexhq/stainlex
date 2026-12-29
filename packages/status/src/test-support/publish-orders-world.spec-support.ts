@@ -149,7 +149,7 @@ export class SteppedPublisher {
     };
     const store = createStatusStore(this.createDatabase(), parts);
     const services = createPublishPassServices(
-      { store, target: this.createTarget() },
+      { store, target: this.createTarget(), settings },
       smallDocumentSource,
       parts,
     );

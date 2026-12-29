@@ -12,8 +12,14 @@ import { toSiteModelText } from './site-model-text.function.js';
 
 /** Draws the files of a model, and compares them with what is published (F50, design part 1 §5.1, steps 3 and 4). */
 export class PublishPlanService {
-  /** @param documentSource - draws the files readers get. */
-  constructor(private readonly documentSource: ISiteDocumentSource) {}
+  /**
+   * @param documentSource - draws the files readers get.
+   * @param generator - the version of stainlex. Another one may draw the same model in another way.
+   */
+  constructor(
+    private readonly documentSource: ISiteDocumentSource,
+    private readonly generator: string,
+  ) {}
 
   /**
    * Draws every file of the page.
@@ -38,17 +44,17 @@ export class PublishPlanService {
   }
 
   /**
-   * Tells whether a plan is exactly what is published.
+   * Tells whether a model is the published one. Every file is drawn from the model alone, so nothing need be drawn to know
+   * it: with 1,100 components a page takes seconds and much memory.
    *
-   * @param plan - the files, drawn with the published serial number and time of change.
+   * @param model - the page as it is, with the published serial number and time of change.
    * @param manifest - what is published.
-   * @returns true when no file is new, changed or gone.
+   * @returns true when the same stainlex published the same model.
    */
-  isPublished({ files, keptFiles }: IPublishPlan, manifest: IPublishManifest): boolean {
-    const fileCount = files.length + Object.keys(keptFiles).length;
+  async isPublished(model: ISiteModel, { generator, site }: IPublishManifest): Promise<boolean> {
     return (
-      fileCount === Object.keys(manifest.files).length &&
-      files.every(({ key, sha256 }) => manifest.files[key]?.sha256 === sha256)
+      generator === this.generator &&
+      site === (await hashBytes(new TextEncoder().encode(toSiteModelText(model))))
     );
   }
 

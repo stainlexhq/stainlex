@@ -47,6 +47,8 @@ export interface IPublishRig {
   clock: SettableClock;
   /** Draws the files: the small page of the tests, or the real one. */
   documentSource: ISiteDocumentSource;
+  /** The version of stainlex. */
+  generator: string;
 }
 
 /** Opens a page for one test. */
@@ -94,7 +96,10 @@ export async function openPublishRig(
   await fillFullDatabase(database);
   const store = createStatusStore(database, { clock, random: new CountingRandom() });
   await setLastSerial(store, serialBefore);
-  return { database, store, target, clock, documentSource: testDocumentSource };
+  return {
+    ...{ database, store, target, clock },
+    ...{ documentSource: testDocumentSource, generator: '9.9.9' },
+  };
 }
 
 /** Sets the highest serial number, as after a pass that got to its end. */
@@ -109,7 +114,7 @@ export async function setLastSerial(
 
 /** Makes a process that can run a pass, and dies where the switch says. */
 export function buildPass(
-  { clock, database, documentSource, target }: IPublishRig,
+  { clock, database, documentSource, generator, target }: IPublishRig,
   processSwitch = new ProcessSwitch(),
 ): PublishPassService {
   const parts = { clock, random: new CountingRandom() };
@@ -120,7 +125,7 @@ export function buildPass(
       settings: {
         pageId: fullDatabasePageId,
         publicUrl: 'https://status.example.com',
-        generator: '9.9.9',
+        generator,
       },
     },
     documentSource,

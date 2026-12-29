@@ -42,13 +42,13 @@ export function createPublishPass(
 /**
  * Builds the services whose steps a publishing pass puts in order.
  *
- * @param pass - the database and the public store.
+ * @param pass - the database, the public store and the page.
  * @param documentSource - draws the files.
  * @param parts - the clock and the randomness.
  * @returns the services.
  */
 export function createPublishPassServices(
-  { store, target }: Pick<IPublishPassParts, 'store' | 'target'>,
+  { settings, store, target }: IPublishPassParts,
   documentSource: ISiteDocumentSource,
   { clock, random }: IStatusModuleParts,
 ): IPublishPassServices {
@@ -70,7 +70,7 @@ export function createPublishPassServices(
     ...sources,
     starts: new PublishStartService(sources, clock),
     mapper,
-    plans: new PublishPlanService(documentSource),
+    plans: new PublishPlanService(documentSource, settings.generator),
     oldFiles: new OldFileService(reader, rows, mapper, documentSource),
     contention: new PublishContentionService(),
     numbers: new PublishNumberService(target, clock),

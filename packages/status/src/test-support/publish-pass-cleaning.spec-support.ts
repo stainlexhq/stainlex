@@ -238,6 +238,64 @@ function defineDeadWriterTest(openNew: OpenRig, openPublished: OpenRig): void {
   });
 }
 
+/** Defines the test of a pass that outlives its lease: one of its writes hangs, and lands on top of a later pass. */
+function defineLateWriteTest(openPublished: OpenRig): void {
+  /** Publishes while one write hangs, lets another pass publish a change meanwhile, and then lets the write land. */
+  const landLate = async (rig: IPublishRig, lateKey: string, isDead: boolean): Promise<void> => {
+    let land: () => void = () => undefined;
+    const isLanding = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    let noteHanging: () => void = () => undefined;
+    const isHanging = new Promise<void>((resolve) => {
+      noteHanging = resolve;
+    });
+    const target: IPublishTarget = {
+      ...new ProcessSwitch().wrapTarget(rig.target),
+      write: async (key, body, options): Promise<string | null> => {
+        if (key !== lateKey) return rig.target.write(key, body, options);
+        noteHanging();
+        await isLanding;
+        const entityTag = await rig.target.write(key, body, options);
+        if (isDead) throw new Error('The process was killed.');
+        return entityTag;
+      },
+    };
+    const hanging = buildPass({ ...rig, target })
+      .publish()
+      .catch(() => null);
+    await isHanging;
+    await waitSinceNewestFile(rig, 3 * minuteMs);
+    await changePage(rig, 'newer', renameIncident('outage000001', 'The newest words'));
+    await changePage(rig, 'undone', renameIncident(deletedId, 'The right words'));
+    expect((await buildPass(rig).publish()).result).toBe(PublishResult.published);
+    land();
+    await hanging;
+  };
+
+  it('puts right what a write that was held up brings back, its writer alive or dead', async () => {
+    for (const lateKey of ['index.html', 'history/2026-11']) {
+      for (const isDead of [true, false]) {
+        const rig = await openPublished();
+        await changePage(rig, 'old', renameIncident('outage000001', 'Old words'));
+        await changePage(rig, 'mistake', renameIncident(deletedId, 'Old words'));
+        await landLate(rig, lateKey, isDead);
+        await waitSinceNewestFile(rig, minuteMs);
+        await buildPass(rig).publish();
+
+        await expectAsListed(rig.target);
+        const { files } = await readManifest(rig.target);
+        const texts = await readFiles(rig.target, (key) => key in files);
+        expect(JSON.stringify([...texts]), `${lateKey} ${String(isDead)}`).not.toContain(
+          'Old words',
+        );
+        expect(texts.get('index.html')).toContain('The newest words');
+        expect(texts.get('history/2026-11')).toContain('The right words');
+      }
+    }
+  });
+}
+
 /**
  * Defines the tests of what a pass deletes, puts back and leaves alone (F50, task 1736).
  *
@@ -249,4 +307,5 @@ export function defineCleaningTests(openNew: OpenRig, openPublished: OpenRig): v
   defineUnlistedTest(openNew);
   defineOthersTests(openPublished);
   defineDeadWriterTest(openNew, openPublished);
+  defineLateWriteTest(openPublished);
 }

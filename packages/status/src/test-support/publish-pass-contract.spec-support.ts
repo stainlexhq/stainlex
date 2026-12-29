@@ -122,6 +122,15 @@ function defineChangeTests(openPublished: OpenRig): void {
     expect((await readManifest(rig.target)).files).toHaveProperty(['history/2026-11']);
   });
 
+  it('publishes again after an upgrade, and writes only what the new version draws in another way', async () => {
+    const rig = await openPublished();
+    const processSwitch = new ProcessSwitch();
+    const outcome = await buildPass({ ...rig, generator: '10.0.0' }, processSwitch).publish();
+    expect(outcome.result).toBe(PublishResult.published);
+    expect(processSwitch.writtenKeys).not.toContain('history/2026-11');
+    expect((await readManifest(rig.target)).generator).toBe('10.0.0');
+  });
+
   it('says when the data changed, not when it was published', async () => {
     const rig = await openPublished();
     rig.clock.nowMs += minuteMs;
