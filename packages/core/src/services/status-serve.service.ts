@@ -86,6 +86,10 @@ export class StatusServeService {
       hasTeamAlerts: alerts.hasChannels,
       reportFailure,
       catchUpGate,
+      doctor: {
+        ...this.parts.createDoctorSources(request),
+        openReader: () => Promise.resolve(store.reader),
+      },
     });
     const loop = serverModule.createTickLoop({
       store,

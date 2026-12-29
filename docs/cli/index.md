@@ -117,6 +117,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status component`](commands/status-component.md) | List the components of the page, and set the status of one. |
 | [`stainlex status component list`](commands/status-component-list.md) | List the components with what they show. |
 | [`stainlex status component set`](commands/status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status doctor`](commands/status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](commands/status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status export`](commands/status-export.md) | Print everything as JSON, without secrets. |

@@ -24,6 +24,7 @@ stainlex status <command>
 - [`stainlex status incident`](status-incident.md): Put an incident on the page, update it and resolve it.
 - [`stainlex status downtime`](status-downtime.md): Plan downtime, move it, start it and end it.
 - [`stainlex status component`](status-component.md): List the components of the page, and set the status of one.
+- [`stainlex status doctor`](status-doctor.md): Say what is wrong with your page, and what to do.
 - [`stainlex status publish`](status-publish.md): Publish the page once, also to another store.
 - [`stainlex status preview`](status-preview.md): Write the whole page to a folder, and publish nothing.
 - [`stainlex status export`](status-export.md): Print everything as JSON, without secrets.
@@ -40,6 +41,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - The settings of your host are in one file, `status.yml`. [`status init`](status-init.md) writes it, and [`status schema`](status-schema.md) prints its schema.
 - [`status serve`](status-serve.md) is the server: it runs the admin and publishes the page.
+- [`status doctor`](status-doctor.md) says what is wrong and what to do, also when the server is down.
 - [`status preview`](status-preview.md) writes the page to a folder to look at, and [`status publish`](status-publish.md) publishes it once, also to another store.
 - [`status export`](status-export.md) prints everything as JSON, without secrets.
 - [`status incident`](status-incident.md), [`status downtime`](status-downtime.md) and [`status component`](status-component.md) change the page. For now they need `--without-admin`: they write to the page's store directly, also while the admin is down.
@@ -69,6 +71,7 @@ $ stainlex status schema > status.schema.json
 
 - [`stainlex status component`](status-component.md)
 - [`stainlex status downtime`](status-downtime.md)
+- [`stainlex status doctor`](status-doctor.md)
 - [`stainlex status export`](status-export.md)
 - [`stainlex status incident`](status-incident.md)
 - [`stainlex status init`](status-init.md)

@@ -55,7 +55,7 @@ To try it on a laptop you need only Docker.
 - With an `s3://` store it asks for the endpoint, the access key ID and the secret access key. The endpoint is empty for Amazon S3; Cloudflare R2 and others show it beside the key. The secret is not shown while you type.
 - It asks nothing when `STAINLEX_STATUS_S3_ACCESS_KEY_ID` or `STAINLEX_STATUS_S3_SECRET_ACCESS_KEY` is set, or when there is no terminal. It then uses the variables, or else the standard AWS credentials.
 - It tries the store before it writes anything. It creates, replaces, lists and deletes a test file. When the store cannot be used, nothing is written and you can run the same command again.
-- It opens the page's address and looks for the store's `index.html` there. When there is none, it puts a test page there and deletes it again. A wrong address is a warning, because a new name can take a while to work.
+- It opens the page's address and looks for the store's `index.html` there. When there is none, it puts a test page there and deletes it again. A wrong address is a warning, because a new name can take a while to work. [`status doctor`](status-doctor.md) tests it again.
 - A `gs://` store opens only on Google's machines, so it warns: you cannot publish from a laptop when the admin is down. An S3 or Cloudflare R2 store works from everywhere.
 - A folder must be inside the current one, such as `./page`. Its address is not tried, because nothing serves it before the containers run.
 - With a folder on Linux, `compose.yml` runs the admin as the user who ran `init`, who owns the folder. Nothing is written when that is user 1000, the one the image has already.
@@ -119,5 +119,6 @@ $ stainlex status init --store ./page
 ## See also
 
 - [`stainlex status`](status.md)
+- [`stainlex status doctor`](status-doctor.md)
 - [`stainlex status schema`](status-schema.md)
 - [`monitor daemon`](monitor-daemon.md), which `compose.yml` runs

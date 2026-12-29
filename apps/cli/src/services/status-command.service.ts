@@ -5,6 +5,7 @@ import type { DiagnosticsReporterService } from './diagnostics-reporter.service.
 import type { ExitCodeService } from './exit-code.service.js';
 import { MonitorReporterService } from './monitor-reporter.service.js';
 import { StatusComponentCommandService } from './status-component-command.service.js';
+import { StatusDoctorCommandService } from './status-doctor-command.service.js';
 import { StatusDowntimeCommandService } from './status-downtime-command.service.js';
 import { StatusEmergencyService } from './status-emergency.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
@@ -56,6 +57,10 @@ export class StatusCommandService {
     new StatusIncidentCommandService(emergencyService).register(status, commandRun);
     new StatusDowntimeCommandService(emergencyService).register(status, commandRun);
     new StatusComponentCommandService(this.diagnosticsReporterService, emergencyService).register(
+      status,
+      commandRun,
+    );
+    new StatusDoctorCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
       status,
       commandRun,
     );

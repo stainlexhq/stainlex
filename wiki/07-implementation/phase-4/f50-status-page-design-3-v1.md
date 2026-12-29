@@ -159,6 +159,13 @@ address, index file, caching, cross-origin header, monitor feed age, mail login 
 records of the sending domain, each store with its own key, whether the feed can be read without one, sign-in addresses,
 backup age, last drill, shared providers, disk, clock. DKIM is checked from the headers of the test email (§10.2).
 
+**As built (task 1774, 2026-12-29).** All checks run at once, each for 18 seconds at most. The page and the admin are
+compared with the hosts in the feed by their name servers and by the network of their addresses (/24 or /48), since the
+DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-Forwarded-For` shows to the running
+server. Always Online is asked about each time: there is no place yet to keep the answer. A full disk, a wrong clock and
+a check that could not be made have no code, and `code` is `null`. Backup age (1769), last drill, mail (1793) and the
+check names of components are not in it yet.
+
 ### 16.2 Backup and restore
 
 - `IStatusDatabase.backUp`, which is SQLite's own online `backup()` in `node:sqlite` (N-SQL24), every hour if something
