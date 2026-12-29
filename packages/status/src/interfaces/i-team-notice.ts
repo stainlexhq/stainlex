@@ -1,6 +1,7 @@
 import type { DowntimeStep } from '../enums/downtime-step.enum.js';
 import type { TeamNoticeKind } from '../enums/team-notice-kind.enum.js';
 import type { IDowntimeWindow } from './i-downtime-window.js';
+import type { IFailingComponent } from './i-failing-component.js';
 import type { ITeamReminders } from './i-team-reminders.js';
 
 /** What every notice has. */
@@ -66,10 +67,40 @@ export interface IStepsWaitingNotice extends INoticeBase {
   steps: ReadonlyArray<Pick<ITakenStep, 'step' | 'dueAt'>>;
 }
 
-/** Something the team should hear once (F50, design part 2 §7 and §8.2). Who tells it chooses the words. */
+/** A draft waits for a decision. */
+export interface IDraftWaitingNotice extends INoticeBase {
+  kind: TeamNoticeKind.draftWaiting;
+  /** Whether the team was told of it before. */
+  isRepeated: boolean;
+  /** When it began, in milliseconds since 1970. */
+  startedAt: number;
+  /** What fails. */
+  failing: readonly IFailingComponent[];
+}
+
+/** A draft was withdrawn. */
+export interface IDraftWithdrawnNotice extends INoticeBase {
+  kind: TeamNoticeKind.draftWithdrawn;
+  /** When the failure began, in milliseconds since 1970. */
+  startedAt: number;
+  /** When it was over. */
+  endedAt: number;
+}
+
+/** All checks of an open incident pass again. */
+export interface IChecksPassingNotice extends INoticeBase {
+  kind: TeamNoticeKind.checksPassing;
+  /** Since when, in milliseconds since 1970; `null` when that is not known. */
+  passingSince: number | null;
+}
+
+/** Something the team should hear once (F50, design part 2 §6.5, §7 and §8.2). Who tells it chooses the words. */
 export type TeamNotice =
   | IOpenIncidentNotice
   | IDowntimeSoonNotice
   | IDowntimeHeldNotice
   | IDowntimeMissedNotice
-  | IStepsWaitingNotice;
+  | IStepsWaitingNotice
+  | IDraftWaitingNotice
+  | IDraftWithdrawnNotice
+  | IChecksPassingNotice;

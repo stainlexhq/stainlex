@@ -13,6 +13,7 @@ import { DowntimeService } from './services/downtime.service.js';
 import { DowntimeOverlapService } from './services/downtime-overlap.service.js';
 import { EventReadService } from './services/event-read.service.js';
 import { IncidentService } from './services/incident.service.js';
+import { IncidentCheckReadingService } from './services/incident-check-reading.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
@@ -40,6 +41,7 @@ export function createStatusContentServices(
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, random),
+    incidentChecks: new IncidentCheckReadingService(store.reader),
     events: new EventReadService(store),
     changeLog: new ChangeLogService(store.reader),
     downtimes: new DowntimeService(store, records, random),

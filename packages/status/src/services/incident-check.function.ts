@@ -9,7 +9,7 @@ import type { IStatusReader } from '../ports/status-reader.port.js';
 import { readComponents } from './read-components.function.js';
 
 /** Statuspage's limits (raw 15 §1, https://developer.statuspage.io/, retrieved 2026-12-28; appendix §A). */
-const [maximumNameLength, maximumMessageLength] = [255, 25_000];
+export const [maximumNameLength, maximumMessageLength] = [255, 25_000];
 
 /** Refuses a name that is empty or too long (F50, SP-29). */
 export function assertIncidentName(name: string): void {

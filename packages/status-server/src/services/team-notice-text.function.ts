@@ -11,6 +11,7 @@ import {
 
 import { teamNoticeWords } from '../constants/team-notice-words.constant.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
+import { describeDraftNotice, isDraftNotice } from './draft-notice-text.function.js';
 import { formatMoment } from './format-moment.function.js';
 
 const { steps: stepNames, waiting, soon, held, missed, open } = teamNoticeWords;
@@ -30,12 +31,14 @@ type AlertWords = Pick<ITeamAlert, 'title' | 'text'>;
  * @returns the message. It leads to the screen where the buttons are.
  */
 export function toTeamAlert(notice: TeamNotice, adminUrl: string | null): ITeamAlert {
-  const screen = notice.kind === TeamNoticeKind.incidentOpen ? 'incidents' : 'downtime';
+  const screen =
+    notice.kind === TeamNoticeKind.incidentOpen || isDraftNotice(notice) ? 'incidents' : 'downtime';
   const link = adminUrl === null ? null : new URL(`/${screen}/${notice.incidentId}`, adminUrl).href;
   return { ...describeNotice(notice), link };
 }
 
 function describeNotice(notice: TeamNotice): AlertWords {
+  if (isDraftNotice(notice)) return describeDraftNotice(notice);
   switch (notice.kind) {
     case TeamNoticeKind.stepsWaiting:
       return describeWaiting(notice);

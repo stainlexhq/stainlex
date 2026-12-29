@@ -1,5 +1,5 @@
 /**
- * What the page does by itself as time goes by, as part of `@stainlex/status`'s public surface (F50, design part 2 §7 and
+ * What the page does by itself as time goes by and as the checks say, as part of `@stainlex/status`'s public surface (F50, design part 2 §7 and
  * §8.2), re-exported whole by `index.ts`.
  */
 export { clockTimes } from './constants/clock-times.constant.js';
@@ -8,10 +8,16 @@ export { TeamNoticeKind } from './enums/team-notice-kind.enum.js';
 export type { IDowntimeStanding, IDueStep } from './interfaces/i-downtime-standing.js';
 export type { IStatusClockServices } from './interfaces/i-status-clock-services.js';
 export type { IStepReading } from './interfaces/i-step-reading.js';
+export { draftWords } from './constants/draft-words.constant.js';
+export type { IFailingComponent } from './interfaces/i-failing-component.js';
+export type { IIncidentChecks } from './interfaces/i-incident-checks.js';
 export type {
+  IChecksPassingNotice,
   IDowntimeHeldNotice,
   IDowntimeMissedNotice,
   IDowntimeSoonNotice,
+  IDraftWaitingNotice,
+  IDraftWithdrawnNotice,
   IOpenIncidentNotice,
   IStepsWaitingNotice,
   ITakenStep,

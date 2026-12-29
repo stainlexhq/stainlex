@@ -38,9 +38,14 @@ export class ComponentScreens {
    * Opens an admin whose page has the mockups' components; close it after the test.
    *
    * @param options - what the host sets otherwise.
+   * @param startMs - when the people sign in; without it, at the clock's own start.
    */
-  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<ComponentScreens> {
+  static async open(
+    options: Partial<IAdminHandlerOptions> = {},
+    startMs?: number,
+  ): Promise<ComponentScreens> {
     const access = await AdminAccess.open();
+    if (startMs !== undefined) access.clock.advance(startMs - access.clock.now().getTime());
     const { store } = access.server;
     await store.contentWrites.write({
       seenRevision: null,

@@ -126,7 +126,7 @@ export class IncidentUpdateService {
     message: SafeHtml | string = '',
     status = 200,
   ): Promise<Response> {
-    const panel = this.tools.panels.renderUpdateForm(view, incident, state);
+    const panel = await this.tools.contents.renderUpdateForm(view, incident, state);
     const content = await this.tools.contents.renderBeside(view, incident, panel);
     return this.tools.pages.toIncidentResponse(view, incident, {
       content: safeHtml`${message}${content}`,

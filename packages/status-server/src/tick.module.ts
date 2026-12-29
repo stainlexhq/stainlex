@@ -5,6 +5,7 @@ import type { IStatusServerModuleParts } from './interfaces/i-status-server-modu
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
@@ -33,10 +34,10 @@ export function createTickLoop(
 ): TickLoopService {
   const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure, store, target } =
     options;
+  const clockServices = statusModule.createClockServices(store, options.catchUpGate);
+  const adminUrl = options.adminUrl ?? null;
   const time = new TimePartService({
-    ...{ reader: store.reader, alerts, reportFailure },
-    clockServices: statusModule.createClockServices(store, options.catchUpGate),
-    adminUrl: options.adminUrl ?? null,
+    ...{ reader: store.reader, alerts, reportFailure, clockServices, adminUrl },
   });
   const publishing = new PublishingPartService(
     store,
@@ -56,6 +57,8 @@ export function createTickLoop(
     feeds: new FeedReaderService(feedStores),
     sources: new FeedSourceService(store, clock),
     signals: new ComponentSignalService(store, clock),
+    drafts: clockServices.drafts,
+    draftAlerts: new DraftAlertService({ alerts, adminUrl, clockServices }),
     troubles: new FeedTroubleService(clock),
     alerts,
   });
