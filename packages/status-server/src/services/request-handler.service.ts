@@ -14,6 +14,7 @@ import type { IRouteMatch } from '../interfaces/i-route-match.js';
 import type { IApiRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
+import { toApiError } from './api-refusal.function.js';
 import { resolveClientAddress } from './client-address.function.js';
 import type { RefusalPageService } from './refusal-page.service.js';
 import { readRequestBody } from './request-body.function.js';
@@ -211,12 +212,11 @@ export class RequestHandlerService {
       const routeName = route === undefined ? 'A request' : `${route.method} ${route.path}`;
       this.options.reportFailure(logLine`${routeName} failed: ${this.describeFailure(error)}`);
     }
-    const { words } = refusal;
     const headers = new Headers([...refusal.headers]);
     const isApi = new URL(request.url).pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
-      ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
+      ? JSON.stringify(toApiError(refusal))
       : await this.renderRefusal(refusal, request);
     return new Response(body, { status: refusal.status, headers });
   }

@@ -2,6 +2,7 @@ import { WebhookSlackNotifier } from '@stainlex/monitor';
 import type { IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { createApiRoutes } from './api.module.js';
 import { createComponentRoutes } from './component-screens.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
@@ -23,6 +24,7 @@ import { AdminFormService } from './services/admin-form.service.js';
 import { AdminHealthService } from './services/admin-health.service.js';
 import { AdminPageService } from './services/admin-page.service.js';
 import { AdminShellService } from './services/admin-shell.service.js';
+import { ApiKeyService } from './services/api-key.service.js';
 import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
@@ -138,12 +140,13 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const shell = new AdminShellService(assets, forms, brands);
       const members = createMembers(store);
       const sessions = new SessionService(store, secretSource, clock);
-      const guard = new AccessGuardService(
+      const guard = new AccessGuardService({
         sessions,
-        new RequestForgeryGuardService(adminUrl),
-        new RateLimitService(store, clock),
+        keys: new ApiKeyService(store, parts),
+        forgeryGuard: new RequestForgeryGuardService(adminUrl),
+        rateLimits: new RateLimitService(store, clock),
         members,
-      );
+      });
       const signInParts: ISignInRoutesParts = {
         links: createSignInLinkService(store),
         emailLinks: createEmailLinks(options, sessions, members, parts),
@@ -163,6 +166,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
         ...createContentRoutes(parts, options, { ...tools, members, shell }),
+        ...createApiRoutes(store, tools.content, random),
       ]);
       const refusals = new RefusalPageService({
         ...{ shell, forms, sessions, publicUrl },

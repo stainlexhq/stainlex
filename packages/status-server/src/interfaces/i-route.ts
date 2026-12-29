@@ -73,7 +73,7 @@ export interface IScreenPostRoute {
 /** A call of the API (F50, design appendix §D). */
 export interface IApiRoute {
   /** The HTTP method; a GET also answers HEAD, and never changes anything. */
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** The path, with `<name>` for each part that varies. */
   path: string;
   /** The role is the scope of the key. */

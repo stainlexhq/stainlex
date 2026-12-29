@@ -79,6 +79,7 @@ export { IncidentImpact } from './enums/incident-impact.enum.js';
 export { IncidentOrigin } from './enums/incident-origin.enum.js';
 export { MoveRefusedException } from './exceptions/move-refused.exception.js';
 export { ComponentStatus } from './enums/component-status.enum.js';
+export { componentStatusesFromWorst } from './constants/component-statuses.constant.js';
 export { OverallStatus } from './enums/overall-status.enum.js';
 export { OverallStatusService } from './services/overall-status.service.js';
 export { ChangeRefusal } from './enums/change-refusal.enum.js';

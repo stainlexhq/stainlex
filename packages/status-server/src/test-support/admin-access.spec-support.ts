@@ -25,6 +25,7 @@ import { AccessGuardService } from '../services/access-guard.service.js';
 import { AdminAssetService } from '../services/admin-asset.service.js';
 import { AdminFormService } from '../services/admin-form.service.js';
 import { AdminShellService } from '../services/admin-shell.service.js';
+import { ApiKeyService } from '../services/api-key.service.js';
 import { MemberService } from '../services/member.service.js';
 import { PageBrandService } from '../services/page-brand.service.js';
 import { RateLimitService } from '../services/rate-limit.service.js';
@@ -281,12 +282,14 @@ export class AdminAccess {
     const brands = new PageBrandService(store.reader);
     const handler = new RequestHandlerService(
       new RouteTableService(createRoutes(sessions)),
-      new AccessGuardService(
-        sessions,
-        forgeryGuard,
-        rateLimits,
-        new MemberService(store.reader, this.parts.random),
-      ),
+      new AccessGuardService({
+        ...{ sessions, forgeryGuard, rateLimits },
+        keys: new ApiKeyService(store, {
+          ...this.parts,
+          secretSource: new WebCryptoSecretSource(),
+        }),
+        members: new MemberService(store.reader, this.parts.random),
+      }),
       new RefusalPageService({
         shell: new AdminShellService(await AdminAssetService.create(), forms, brands),
         ...{ forms, sessions, brands, publicUrl: null },

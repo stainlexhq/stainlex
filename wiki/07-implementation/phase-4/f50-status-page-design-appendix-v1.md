@@ -334,7 +334,7 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
-| Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
 | + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
@@ -345,6 +345,11 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`.
+
+As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
+form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
+if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
 
 ## E. Public files
 
