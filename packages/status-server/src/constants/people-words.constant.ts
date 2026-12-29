@@ -29,7 +29,7 @@ export const peopleWords = {
   people: 'People',
   you: '(you)',
   switchedOff: 'Switched off',
-  daysAreIn: "Days are in the page's time:",
+  daysAreIn: (zone: string): string => `Days are in ${zone}.`,
   signInAgain: {
     title: 'You signed in more than an hour ago.',
     link: 'Sign in again',
@@ -56,6 +56,8 @@ export const peopleWords = {
     onlyOwner:
       'This is the only owner, so the role stays. Make somebody else an owner first, then you can change it.',
     account: 'Account',
+    rename: 'Change the name',
+    renameButton: 'Save name',
     signsInWith: 'Signs in with',
     noMethod: 'Nothing yet.',
     noMethodYet: 'Nothing yet. The first sign-in with this email makes the account theirs.',
@@ -112,6 +114,10 @@ export const peopleWords = {
     add: 'Add',
     added: 'Added',
     off: 'Not set up here any more',
+    renamedMessage: {
+      title: 'Saved.',
+      text: 'Everybody sees your new name, also in the change log.',
+    },
     addedMessage: { title: 'Added.', text: 'You can sign in this way from now on.' },
     you: 'You',
     role: 'Role',
@@ -128,6 +134,7 @@ export const peopleWords = {
 /** What a screen says after it did something, by the word in its address; the person's name goes before it. */
 export const peopleDoneWords: ReadonlyMap<string, string> = new Map([
   ['add', 'was added.'],
+  ['rename', 'is the name now.'],
   ['changeRole', 'has a new role.'],
   ['switchOff', 'was switched off, and is signed out everywhere.'],
   [

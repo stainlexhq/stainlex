@@ -6,6 +6,7 @@ import {
   WindowReadBackService,
 } from '@stainlex/status';
 
+import type { IDowntimeClock } from './interfaces/i-downtime-clock.js';
 import type { IDowntimeScreenTools } from './interfaces/i-downtime-screen-tools.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
 import type { Route } from './interfaces/i-route.js';
@@ -29,6 +30,7 @@ import { IncidentPageService } from './services/incident-page.service.js';
 /** @returns what every screen of the downtime works with. */
 function createTools(
   { pages, content, forms, changeForms, setbacks, clock }: IIncidentScreenParts,
+  downtimeClock: IDowntimeClock,
   taps: DowntimeTapService,
   pageTime: PageTimeService,
 ): IDowntimeScreenTools {
@@ -45,14 +47,14 @@ function createTools(
   const heads = new DowntimeHeadService(windows, pageTime, taps);
   const formParts = {
     whens: new DowntimeWhenService(fields, pageTime),
-    previews: new DowntimePreviewService(pageTime),
+    previews: new DowntimePreviewService(pageTime, downtimeClock.hasTeamAlerts),
   };
   return {
     ...{ content, changeForms, windows },
     pages: new DowntimePageService(pages, views, content, heads),
     checks: new DowntimeCheckService(windows, content),
     forms: new DowntimeFormService({ ...formParts, forms, changeForms, fields, content }),
-    contents: new DowntimeContentService(taps, fields, pageTime),
+    contents: new DowntimeContentService(taps, fields, pageTime, downtimeClock),
     setbacks: new DowntimeSetbackService(setbacks),
   };
 }
@@ -61,13 +63,17 @@ function createTools(
  * Builds the downtime screens (F50, design appendix §D, screens 4 and 5).
  *
  * @param parts - what every screen of the admin is built from.
+ * @param downtimeClock - what they know of what happens by itself.
  * @returns their lines for the route table.
  */
-export function createDowntimeRoutes(parts: IIncidentScreenParts): readonly Route[] {
+export function createDowntimeRoutes(
+  parts: IIncidentScreenParts,
+  downtimeClock: IDowntimeClock,
+): readonly Route[] {
   const { forms, changeForms, content } = parts;
   const pageTime = new PageTimeService();
   const taps = new DowntimeTapService(forms, changeForms, content);
-  const tools = createTools(parts, taps, pageTime);
+  const tools = createTools(parts, downtimeClock, taps, pageTime);
   const additions = new DowntimeNewScreenService(tools);
   const changes = new DowntimeChangeService(tools);
   const updates = new DowntimeUpdateService(tools);

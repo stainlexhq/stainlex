@@ -1,3 +1,5 @@
+import { customTextStyle } from './custom-text-style.constant.js';
+import { adminDoorStyle } from './admin-door-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
 
 /**
@@ -11,7 +13,7 @@ import { checkPanelStyle } from './check-panel-style.constant.js';
  */
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
-.admin-bar { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
+.admin-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--status-space-2); min-height: 3.5rem; padding-inline: var(--status-space-4); border-bottom: 1px solid var(--status-line); }
 .admin-bar .status-brand { flex: 1; flex-wrap: wrap; min-width: 0; padding-block: var(--status-space-2); }
 .admin-bar .status-name { flex: 1 1 6rem; }
 .admin-main { min-width: 0; padding: var(--status-space-6) var(--status-space-4) var(--status-space-16); }
@@ -67,6 +69,10 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
 .way svg { flex: none; width: 1rem; height: 1rem; }
 .key-row .confirm { margin-top: var(--status-space-2); }
+/* A list of keys is no list of alarms: the red comes with the question. */
+.key-row .confirm > summary { color: var(--status-text-muted); }
+.name-form { display: grid; justify-items: start; gap: var(--status-space-3); margin-top: var(--status-space-3); color: var(--status-text); }
+.name-form > div { width: 100%; }
 .keys-over ul { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-3); }
 .keys-over b { margin-right: var(--status-space-1); color: var(--status-text); font-weight: 500; }
 .key-row .message b { color: var(--status-text); }
@@ -84,12 +90,16 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 .row-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--status-space-2); }
 .row-wide[draggable='true'] { cursor: grab; }
 .row-wide > .actions .button { flex: 1; }
+.button[aria-busy] { opacity: 0.6; cursor: progress; }
+.key-hint { color: var(--status-text-muted); }
 .button:disabled { opacity: 0.45; cursor: default; }
 
 /* The monitor's checks: what a failure means is asked once a check is ticked */
 ${checkPanelStyle}
 
 /* Form */
+.form-fold:not([open]) > summary { border-bottom: 0; }
+.form-fold > .panel { border: 0; background: none; }
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
 .form-section > * + * { margin-top: var(--status-space-4); }
@@ -153,6 +163,8 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .segments label:hover span { color: var(--status-text); }
 .segments input:checked + span { border-color: var(--status-control-line); background: var(--status-panel); color: var(--status-text); font-weight: 500; }
 .segments input:focus-visible + span { outline: 2px solid var(--status-focus); outline-offset: 1px; }
+.list-filter { margin-bottom: var(--status-space-3); }
+.stack > .list-filter { max-width: 21rem; margin-bottom: 0; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(13.5rem, 1.3fr); align-items: center; gap: var(--status-space-3); font-size: var(--status-size-small); }
 .pair + .pair, .pair + details, details > .pair { margin-top: var(--status-space-2); }
 
@@ -230,9 +242,11 @@ figure { min-width: 0; margin: 0; }
 .settings-facts > div { grid-template-columns: 8rem minmax(0, 1fr); }
 .settings-facts dd { overflow-wrap: anywhere; }
 
-/* The script shows this line, and only a mouse can do what it says. */
+${customTextStyle}
+
+/* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {
-  .drag-hint { display: none; }
+  .drag-hint, .key-hint { display: none; }
 }
 /* On a phone a sentence needs the whole width, so its state stands under it. */
 @media (max-width: 39.99rem) {
@@ -240,6 +254,7 @@ figure { min-width: 0; margin: 0; }
   .rows > .row-long > div { flex: 1 0 100%; }
 }
 @media (max-width: 63.99rem) {
+  .admin-report-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .page-head > .actions { flex: 1 0 100%; }
   .page-head > .actions .button { flex: 1; }
   .form-send > .button { width: 100%; }
@@ -260,7 +275,9 @@ figure { min-width: 0; margin: 0; }
 @media (min-width: 64rem) {
   .admin { grid-template: 1fr / 15rem minmax(0, 1fr); }
   .admin-side { position: sticky; top: 0; height: 100vh; overflow: auto; }
-  .admin-bar { padding-inline: var(--status-space-5); border-bottom: 0; }
+  .admin-bar { flex-wrap: wrap; padding: 0 var(--status-space-2) var(--status-space-2); border-bottom: 0; }
+  .admin-bar .status-brand { flex: 1 0 100%; min-height: 3.5rem; padding-inline: var(--status-space-3); }
+  .admin-report { flex: 1; }
   .admin-menu-button { display: none; }
   .admin-nav { position: static; display: block; max-height: none; padding: var(--status-space-2); border: 0; background: none; }
   .admin-nav :is(a, button) { min-height: 2rem; }
@@ -272,6 +289,7 @@ figure { min-width: 0; margin: 0; }
   .admin .panel-header { min-height: 2.75rem; }
   .admin .panel-title { font-size: 0.9375rem; }
   .admin .input { font-size: 0.9375rem; }
+  .admin .code-input { font-size: var(--status-size-figure); }
   /* The fields and the button are one panel, with the preview beside them. In the page the preview stands between the two. */
   .admin .report { grid-template-rows: auto 1fr; row-gap: 0; }
   .report-fields { border-bottom: 0; border-radius: var(--status-radius-panel) var(--status-radius-panel) 0 0; }
@@ -294,29 +312,4 @@ figure { min-width: 0; margin: 0; }
 }
 .report-send > .form-send { border-top: 0; }
 
-/* A page that says no, and what it keeps */
-.refusal { max-width: 36rem; }
-.refusal .panel-body > * + * { margin-top: var(--status-space-4); }
-.held-texts .preview { margin-top: var(--status-space-3); color: var(--status-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.held-texts .preview > p:first-child { margin-top: 0; }
-
-/* Sign in */
-.door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
-.door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
-.door .lead { margin-top: var(--status-space-2); color: var(--status-text-muted); }
-.door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
-.door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
-.door form > .label { margin: 0; }
-.door .door-next > form { margin: 0; }
-.door .door-next > form > .button { justify-content: center; }
-.door .button svg { width: 1rem; height: 1rem; }
-.door details { margin-top: var(--status-space-6); color: var(--status-text-muted); font-size: var(--status-size-small); }
-.door details p { margin-top: var(--status-space-3); }
-.door pre { margin: var(--status-space-3) 0 0; padding: var(--status-space-3) var(--status-space-4); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-panel); color: var(--status-text); font: var(--status-size-figure) / 1.6 var(--status-font-mono); white-space: pre-wrap; }
-.door .set-up-form { gap: var(--status-space-5); }
-.set-up-form textarea.input { min-height: 10rem; }
-.set-up-form details { margin: 0; }
-.set-up-form details > div { margin-top: var(--status-space-2); color: var(--status-text); }
-.set-up-form > .button + .hint { margin-top: calc(-1 * var(--status-space-3)); }
-.door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
-`;
+${adminDoorStyle}`;

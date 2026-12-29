@@ -1,4 +1,5 @@
 import type {
+  ICatchUpGate,
   IPublishTarget,
   IStatusSignInConfig,
   IStatusStore,
@@ -25,6 +26,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   monitorHistory?: readonly string[] | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
+  /** Says whether the clock may change the page now, for what the screens say about downtime. */
+  catchUpGate: ICatchUpGate;
   /** The parts of `status.yml` that a fault switches off, for Home to say so; none when left out. */
   offParts?: readonly StatusConfigPart[];
   /** Whether the team is told on any channel when something stops, for the checklist on Home; not, when left out. */

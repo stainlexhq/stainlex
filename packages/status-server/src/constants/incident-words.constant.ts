@@ -1,10 +1,5 @@
 import { IncidentState, pageWords } from '@stainlex/status';
 
-/** @returns whose time the screen shows, such as `Times are in London time.` */
-function describeZone(place: string): string {
-  return place === 'UTC' ? 'Times are in UTC.' : `Times are in ${place} time.`;
-}
-
 /** What the states of an incident are called that readers never see. */
 const privateStates: Partial<Record<IncidentState, string>> = {
   [IncidentState.draft]: 'Draft',
@@ -17,7 +12,6 @@ const soon = 'It is on the page in about a minute.';
 /** Every fixed word of the incidents' screens (F50, design appendix §D, screens 2 and 3; look guide §9). */
 export const incidentWords = {
   states: { ...pageWords.eventStates, ...privateStates },
-  describeZone,
   soon,
   readersSee: 'Readers will see',
   readersSeeNow: 'Show what readers will see',
@@ -86,6 +80,12 @@ export const incidentWords = {
     past: 'Past',
     nothingPast: 'There are no past incidents.',
     older: 'Older incidents',
+    find: 'Find an incident by its title',
+    findButton: 'Find',
+    found: (text: string): string => `Incidents with "${text}" in the title`,
+    nothingFound: 'No incident has this in its title.',
+    showAll: 'Show all incidents',
+    andMore: (count: number): string => ` and ${count} more`,
     openFor: 'Open for',
     lastUpdate: (time: string): string => `Last update ${time}.`,
     span: (start: string, end: string): string => `${start} to ${end}`,
@@ -94,6 +94,7 @@ export const incidentWords = {
   head: {
     started: (time: string): string => `Started ${time}`,
     ago: 'ago',
+    noImpact: 'No',
     impactWorkedOut: (impact: string): string =>
       `${impact} impact, based on the affected components.`,
     impactByHand: (impact: string): string => `${impact} impact, set by hand.`,
@@ -137,7 +138,7 @@ export const incidentWords = {
     byMonitor: 'A draft from the monitor',
     byPerson: 'A draft',
     waiting: 'Waiting for you',
-    preview: 'This is what readers will see',
+    preview: (zone: string): string => `This is what readers will see, in ${zone}`,
     dismiss: 'Dismiss',
     changeText: 'Change the text',
     publish: 'Publish',

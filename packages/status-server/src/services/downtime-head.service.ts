@@ -45,11 +45,7 @@ export class DowntimeHeadService {
     const window = toShownWindow(downtime);
     const windowText = formatWindow(this.pageTime, window, view.zone.zoneId, view.nowMs);
     const planned = state === IncidentState.cancelled ? words.wasPlanned(windowText) : windowText;
-    const lasted =
-      state === IncidentState.completed
-        ? ` ${words.lasted(formatLength(window[1] - window[0]))}.`
-        : '';
-    return safeHtml`<p class="big">${planned}</p><p class="muted">${this.describeZones(view, window)}${lasted}</p>`;
+    return safeHtml`<p class="big">${planned}</p><p class="muted">${this.describeZones(view, window)}${describeEnd(downtime)}</p>`;
   }
 
   /**
@@ -76,9 +72,8 @@ export class DowntimeHeadService {
     const { scheduledUntil, startedAt } = downtime;
     const end = formatClockBeside(scheduledUntil, nowMs, zoneId);
     const isOver = scheduledUntil <= nowMs;
-    const ends = isOver
-      ? words.wasToEnd(end)
-      : words.endsIn(end, formatLength(scheduledUntil - nowMs));
+    const endsIn = downtime.steps.end.isOn ? words.endsByItselfIn : words.endsIn;
+    const ends = isOver ? words.wasToEnd(end) : endsIn(end, formatLength(scheduledUntil - nowMs));
     const started = words.started(formatClockBeside(startedAt, nowMs, zoneId));
     const now = isOver ? `. ${words.itIs(this.pageTime.formatClock(nowMs, zoneId))}` : '';
     return safeHtml`<p class="big">${ends}</p><p class="muted">${started}${now}, ${describeZoneInSentence(view.zone)}.</p>`;
@@ -91,4 +86,15 @@ export class DowntimeHeadService {
     const elsewhere = this.windows.describeElsewhere(startMs, endMs, zone.zoneId, page.timeZone);
     return `${words.zone(describeZoneInSentence(zone))} ${elsewhere}`;
   }
+}
+
+/** @returns how a completed downtime went: how long it lasted, or that nobody ever started it. */
+function describeEnd(downtime: IDowntime): string {
+  if (downtime.state !== IncidentState.completed) {
+    return '';
+  }
+  const [startMs, endMs] = toShownWindow(downtime);
+  return downtime.steps.start.doneAt === null
+    ? ` ${words.neverStarted}`
+    : ` ${words.lasted(formatLength(endMs - startMs))}.`;
 }

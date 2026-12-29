@@ -2,6 +2,8 @@
 export interface IPageAssetKeys {
   /** The stylesheet's key. */
   styleKey: string;
+  /** The key of the team's own stylesheet; `null` when they have none. */
+  customStyleKey: string | null;
   /** The key of the icon in the browser's tab. */
   iconKey: string;
   /** The key of the script; `null` for a page without one, which works in full. */

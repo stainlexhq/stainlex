@@ -192,6 +192,11 @@ function describeAccount(change: IChangeRecord): IChangeDeed {
   if (change.action === memberActions.add) {
     return memberDeeds.addMember(role);
   }
+  if (change.action === memberActions.rename) {
+    const describe =
+      change.actor.id === change.target.id ? memberDeeds.renameSelf : memberDeeds.rename;
+    return describe(readWritten(change, 'oldName'));
+  }
   return change.action === memberActions.changeRole
     ? memberDeeds.changeRole(role)
     : (accountDeeds.get(change.action) ?? words.savedAsItWas);

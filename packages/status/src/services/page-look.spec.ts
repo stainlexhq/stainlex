@@ -38,14 +38,12 @@ describe('the look of the page (F50, task 1753)', () => {
   it('has our mark in the "Powered by" line alone', async () => {
     const model = createGoodDayModel();
     const { assets, frontPage } = createStatusPageServices();
-    const { files, iconKey, styleKey } = await assets.createAssets(model.page);
-    const page = frontPage
-      .renderFrontPage(model, { iconKey, styleKey, scriptKey: null })
-      .toString();
+    const { files, ...keys } = await assets.createAssets(model.page);
+    const page = frontPage.renderFrontPage(model, { ...keys, scriptKey: null }).toString();
 
     expect(page.match(/viewBox="217 241 540 540"/g)).toHaveLength(1);
     expect(page).toMatch(/class="powered-by"[^>]*><svg viewBox="217 241/);
-    const icon = new TextDecoder().decode(files.find(({ key }) => key === iconKey)?.body);
+    const icon = new TextDecoder().decode(files.find(({ key }) => key === keys.iconKey)?.body);
     expect(icon).toBe(renderLetterIcon('Larkmoor').toString());
   });
 

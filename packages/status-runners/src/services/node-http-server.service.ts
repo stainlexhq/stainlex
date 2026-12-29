@@ -1,7 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 
-import { type RequestHandlerService, securityHeaders } from '@stainlex/status-server';
+import type { RequestHandlerService } from '@stainlex/status-server';
+// By its own path: the commands that need no admin load this package too.
+import { securityHeaders } from '@stainlex/status-server/security-headers';
 
 import type { IRunningHttpServer } from '../interfaces/i-running-http-server.js';
 import { AfterAnswerService } from './after-answer.service.js';

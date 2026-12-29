@@ -31,7 +31,7 @@ export interface IPublishPassServices {
   /** Gives each pass a serial number of its own. */
   readonly numbers: PublishNumberService;
   /** Looks after the files of what has left the model. */
-  readonly oldFiles: OldFileService;
+  readonly oldFiles: Pick<OldFileService, 'resolveOldFiles'>;
   /** Deletes what is not published any more. */
   readonly deletes: PublishDeleteService;
 }

@@ -123,6 +123,20 @@ describe('PeopleScreenService (F50, task 1759)', () => {
     ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod' });
   });
 
+  it('changes what somebody is called', async () => {
+    await browser.open('/people?person=reader');
+
+    const answer = await browser.submit('/people', {
+      action: 'rename',
+      memberId: 'reader',
+      name: 'Rui Alves',
+    });
+
+    const html = await browser.open(answer.headers.get('Location') ?? '');
+    expect(html).toContain('Rui Alves is the name now.');
+    expect(await browser.open('/people')).toContain('>Rui Alves</a>');
+  });
+
   it('changes a role, and says who did it', async () => {
     const answer = await act('reader', 'changeRole', 'editor');
 

@@ -46,40 +46,40 @@ function withStatuses(...statuses: ComponentStatus[]): ISiteModel {
 
 describe('PageHeadlineService (F50, task 1733, look §5)', () => {
   it.each([
-    [[ok, ok], 'All systems [operational]', 'All 2 parts of Larkmoor are working.', 'ok'],
+    [[ok, ok], 'All systems [operational]', 'All 2 components of Larkmoor are working.', 'ok'],
     [[ok], 'All systems [operational]', 'Larkmoor is working.', 'ok'],
     [[], 'All systems [operational]', undefined, 'ok'],
-    [[partial, ok, ok], 'A: [partial outage]', 'The other 2 parts are working.', 'partial'],
-    [[ok, partial], 'B: [partial outage]', 'The other part is working.', 'partial'],
+    [[partial, ok, ok], 'A: [partial outage]', 'The other 2 components are working.', 'partial'],
+    [[ok, partial], 'B: [partial outage]', 'The other component is working.', 'partial'],
     [[major], 'A: [major outage]', undefined, 'major'],
     [
       [degraded, major, ok],
-      'B and one more part are [affected]',
-      'B: major outage. A: degraded performance. The other part is working.',
+      'B and one more component are [affected]',
+      'B: major outage. A: degraded performance. The other component is working.',
       'major',
     ],
     [
       [degraded, degraded, partial, major, partial, ok],
-      'D and 4 more parts are [affected]',
-      'D: major outage. C: partial outage. E: partial outage, and 2 more. The other part is working.',
+      'D and 4 more components are [affected]',
+      'D: major outage. C: partial outage. E: partial outage, and 2 more. The other component is working.',
       'major',
     ],
     [
       [degraded, degraded, degraded],
-      'All 3 parts are [affected]',
+      'All 3 components are [affected]',
       'A: degraded performance. B: degraded performance. C: degraded performance.',
       'degraded',
     ],
     [
       [degraded, maintenance, ok],
       'A: [degraded performance]',
-      'A: degraded performance. B: under maintenance. The other part is working.',
+      'A: degraded performance. B: under maintenance. The other component is working.',
       'degraded',
     ],
     [
       [maintenance, maintenance, ok],
-      '[Planned maintenance]: A and one more part',
-      'The other part is working.',
+      '[Planned maintenance]: A and one more component',
+      'The other component is working.',
       'maintenance',
     ],
   ] as const)('says what is affected when the parts are %j', (statuses, title, lede, state) => {
@@ -92,7 +92,7 @@ describe('PageHeadlineService (F50, task 1733, look §5)', () => {
 
     expect(read(downtime)).toEqual([
       '[Planned maintenance]: Payments API',
-      'Planned work until 18:00. The other 6 parts are working.',
+      'Planned work until 18:00. The other 6 components are working.',
       'maintenance',
     ]);
     expect(read({ ...downtime, events: [incident, ...downtime.events] })[0]).toBe(

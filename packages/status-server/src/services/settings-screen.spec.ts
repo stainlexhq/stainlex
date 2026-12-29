@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ComponentScreens } from '../test-support/component-screens.spec-support.js';
 import { readSentForm, readWords } from '../test-support/sent-page.spec-support.js';
+import { type SettingsChanges, SettingsForm } from '../test-support/settings-form.spec-support.js';
 
 const png = Uint8Array.from([
   ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d],
@@ -15,13 +16,12 @@ const svg = new TextEncoder().encode('<?xml version="1.0"?><svg onload="alert(1)
 const owner = 'owner';
 const hourMs = 60 * 60_000;
 
-/** What a person changes in the form; `null` takes a tick away. */
-type Changes = Readonly<Record<string, string | File | null>>;
-
 let screens: ComponentScreens;
+let settings: SettingsForm;
 
 beforeEach(async () => {
   screens = await ComponentScreens.open();
+  settings = new SettingsForm(screens);
 });
 
 afterEach(async () => {
@@ -34,29 +34,13 @@ function createFile(bytes: Uint8Array<ArrayBuffer>, name = 'logo.png', type = 'i
 }
 
 /** Fills in the form of an open page, and sends it as a browser without the script does. */
-function submit(html: string, changes: Changes): Promise<Response> {
-  const form = new FormData();
-  for (const [name, value] of readSentForm(html, 'name="linkUrl"').form) {
-    form.append(name, value);
-  }
-  for (const [name, value] of Object.entries(changes)) {
-    if (value === null) {
-      form.delete(name);
-    } else {
-      form.set(name, value);
-    }
-  }
-  return screens.send('/settings', form, owner);
-}
+const submit = (html: string, changes: SettingsChanges): Promise<Response> =>
+  settings.submit(html, changes);
 
 /** Opens the screen, fills in its form and sends it. */
-async function save(changes: Changes): Promise<Response> {
-  return submit(await screens.openScreen('/settings', owner), changes);
-}
+const save = (changes: SettingsChanges): Promise<Response> => settings.save(changes);
 
-function readSettings(): Promise<PageFields> {
-  return screens.content.pageSettings.read('page');
-}
+const readSettings = (): Promise<PageFields> => settings.readSettings();
 
 /** @returns the keys of the images in the public store. */
 async function listStoredKeys(): Promise<string[]> {
@@ -64,10 +48,7 @@ async function listStoredKeys(): Promise<string[]> {
 }
 
 /** @returns the page in the frame of an open screen. */
-async function openFrame(html: string): Promise<Response> {
-  const path = /<iframe[^>]* src="([^"]+)"/.exec(html)?.[1] ?? '';
-  return screens.request(path, owner, { 'Sec-Fetch-Dest': 'iframe' });
-}
+const openFrame = (html: string): Promise<Response> => settings.openFrame(html);
 
 describe('the screen "Look and settings" (F50, task 1753)', () => {
   it('saves the name, the words, the links and the look, and logs it', async () => {
@@ -98,6 +79,9 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
       isNameInLogo: false,
       faviconKey: null,
       isHiddenFromSearch: false,
+      customCss: null,
+      customHeaderHtml: null,
+      customFooterHtml: null,
     });
     const [change] = await screens.access.server.store.reader.readAll<{ detailJson: string }>({
       sql: 'SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1',

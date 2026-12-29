@@ -137,16 +137,19 @@ export class PublishPassService {
     const { content, listing, state } = start;
     const images = listImageKeys(page);
     const nextKeys = Object.fromEntries(
-      plan.files.map(({ key, sha256 }) => [key, { sha256, entityTag: '' }]),
+      plan.files.map(({ key, sha256 }) => {
+        const entityTag = state.manifest?.files[key]?.entityTag ?? '';
+        return [key, { sha256, entityTag }];
+      }),
     );
     const next = { images, files: { ...plan.keptFiles, ...nextKeys } };
     // Before the first write: a page written now loads none of the files that are dropped.
     const dropped = deletes.noteDropped(state.manifest, next, listing);
     const writtenTags = await writes.writeFiles(plans.selectWrites(plan, state.manifest, listing));
-    const files = Object.entries(next.files).map(([key, { sha256 }]) => {
-      const entityTag = writtenTags.get(key) ?? state.manifest?.files[key]?.entityTag ?? '';
-      return [key, { sha256, entityTag }] as const;
-    });
+    const files = Object.entries(next.files).map(
+      ([key, { entityTag, sha256 }]) =>
+        [key, { sha256, entityTag: writtenTags.get(key) ?? entityTag }] as const,
+    );
     return manifests.createManifest({
       serial,
       changedAtMs,

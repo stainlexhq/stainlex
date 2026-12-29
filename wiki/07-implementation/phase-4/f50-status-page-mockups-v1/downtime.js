@@ -101,7 +101,7 @@ function update(form) {
   const show = (name, text) => (view.querySelector(`[data-show=${name}]`).textContent = text);
   const names = [...form.querySelectorAll('[name=part]:checked')].map((box) => box.value);
   show('title', field.title.value || 'Your title');
-  show('parts', names.length ? names.join(', ') : 'No parts yet');
+  show('parts', names.length ? names.join(', ') : 'No components yet');
   show('message', field.message.value || 'Your message');
 
   const typedDate = readDate(field.date.value);
@@ -144,7 +144,7 @@ function update(form) {
     isOn('tellEnd') && 'at the end',
   ].filter(Boolean);
   const will = form.querySelector('[data-will]');
-  if (names.length === 0) will.textContent = 'Tick a part to see how many people will be told.';
+  if (names.length === 0) will.textContent = 'Tick a component to see how many people will be told.';
   else will.textContent = moments.length ? `${people} people will be told ${joined(moments)}.` : 'Nobody will be told by email.';
 }
 

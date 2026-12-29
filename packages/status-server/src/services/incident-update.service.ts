@@ -36,7 +36,7 @@ export class IncidentUpdateService {
    */
   showReopening(request: Omit<IIncidentRequest, 'form'>): Promise<Response> {
     const { view, incident } = request;
-    const seen = toIncidentValues(incident, view.page.timeZone);
+    const seen = toIncidentValues(incident, view.zone.zoneId);
     const values = { ...seen, state: IncidentState.investigating };
     return this.showForm(request, startForm(view, seen, values));
   }
@@ -98,7 +98,7 @@ export class IncidentUpdateService {
   ): Promise<Response> {
     const { pages, contents, setbacks } = this.tools;
     const setback = await setbacks.describe(error, request.view.member, true);
-    const view = await pages.readView(request.view.member);
+    const view = await pages.refreshView(request.view);
     const incident = await pages.requireIncident(view, request.incident.id);
     if (setback.errors.size > 0 && isPublicIncident(incident)) {
       return this.showFaults({ ...request, view, incident }, sent, setback.errors);

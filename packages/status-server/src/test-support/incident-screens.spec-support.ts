@@ -10,6 +10,7 @@ import {
 } from '@stainlex/status';
 
 import { MemberRole } from '../enums/member-role.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
 import { readSentForm } from './sent-page.spec-support.js';
 
@@ -34,8 +35,8 @@ export class IncidentScreens {
     private readonly cookies: ReadonlyMap<string, string>,
   ) {}
 
-  /** Opens the admin; close it after the test. */
-  static async open(): Promise<IncidentScreens> {
+  /** Opens the admin, with what its host sets otherwise; close it after the test. */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<IncidentScreens> {
     const access = await AdminAccess.open();
     access.clock.advance(Date.parse('2026-12-29T14:12:30Z') - access.clock.now().getTime());
     const { store } = access.server;
@@ -63,7 +64,7 @@ export class IncidentScreens {
       cookies.set(role, await access.signIn(role));
     }
     const content = createStatusModule(access.parts).createContentServices(store);
-    const screens = new IncidentScreens(access, content, await access.openAdmin(), cookies);
+    const screens = new IncidentScreens(access, content, await access.openAdmin(options), cookies);
     for (const name of componentNames) {
       await content.components.create(screens.asMember('owner'), { name });
     }

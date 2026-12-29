@@ -64,13 +64,13 @@ export class SettingsScreenService {
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const view = await this.readView(member);
     if (!member.hasRecentSignIn) {
-      return this.toResponse(view, { content: this.content.renderReadOnly(view) });
+      return this.toResponse(view, { content: await this.content.renderReadOnly(view) });
     }
     const isDone = new URL(request.url).searchParams.get('done') === 'saved';
     const message = isDone
       ? renderMessage({ tone: 'done', title: settingsWords.saved, text: componentWords.soon })
       : '';
-    return this.toResponse(view, { content: this.content.renderForms(view), message });
+    return this.toResponse(view, { content: await this.content.renderForms(view), message });
   }
 
   private async change(request: Request, { member }: IMemberRouteContext): Promise<Response> {
@@ -109,17 +109,17 @@ export class SettingsScreenService {
     return this.tools.pages.toRedirect(settingsPath, { done: 'saved' });
   }
 
-  private showErrors(view: ISettingsView, reading: ISettingsReading): Response {
+  private async showErrors(view: ISettingsView, reading: ISettingsReading): Promise<Response> {
     return this.toResponse(view, {
-      content: this.content.renderForms(view, reading),
+      content: await this.content.renderForms(view, reading),
       status: 422,
     });
   }
 
-  private showPreview(view: ISettingsView, reading: ISettingsReading): Response {
+  private async showPreview(view: ISettingsView, reading: ISettingsReading): Promise<Response> {
     const { notSavedYetTitle: title, notSavedYetText: text } = settingsWords;
     return this.toResponse(view, {
-      content: this.content.renderForms(view, reading),
+      content: await this.content.renderForms(view, reading),
       message: renderMessage({ tone: 'ask', title, text }),
     });
   }
@@ -132,7 +132,7 @@ export class SettingsScreenService {
   ): Promise<Response> {
     const setback = await this.tools.setbacks.describe(error, settingsWords.subject, member);
     const view = await this.readView(member);
-    const content = this.content.renderBothVersions(view, fields, setback);
+    const content = await this.content.renderBothVersions(view, fields, setback);
     return this.toResponse(view, { content, status: 409 });
   }
 

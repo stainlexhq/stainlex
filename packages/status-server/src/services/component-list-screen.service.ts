@@ -54,8 +54,9 @@ export class ComponentListScreenService {
       const moved = id === null || direction === null ? null : { id, direction };
       return this.orderScreen.showOrder(view, moved);
     }
-    const message = this.renderDone(view, searchParams.get('done'), searchParams.get('id'));
-    return this.showList(view, message, null);
+    const done = searchParams.get('done');
+    const message = this.renderDone(view, done, searchParams.get('id'));
+    return this.showList(view, message, null, done === 'added');
   }
 
   /** Does what the pressed button says: a status, a move, or something new. */
@@ -108,17 +109,15 @@ export class ComponentListScreenService {
     view: IComponentScreenView,
     message: SafeHtml | string,
     fault: IShortFormFault | null,
+    isAdding = false,
   ): Response {
-    const canOrder = view.isEditor && view.components.length + view.groups.length > 1;
     const screen = {
       title: words.title,
       menuPath: listPath,
       member: view.member,
-      actions: canOrder
-        ? safeHtml`<a class="button button-secondary" href="/components?view=order">${words.changeOrder}</a>`
-        : null,
+      actions: null,
       message,
-      content: this.content.renderContent(view, fault),
+      content: this.content.renderContent(view, fault, isAdding),
     };
     const faultStatus = fault?.error === undefined ? 409 : 422;
     return this.tools.pages.toResponse(view.page, screen, fault === null ? 200 : faultStatus);

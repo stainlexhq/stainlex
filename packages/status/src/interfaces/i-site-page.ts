@@ -31,4 +31,10 @@ export interface ISitePage {
   faviconKey: string | null;
   /** Whether search engines are asked to stay away. */
   isHiddenFromSearch: boolean;
+  /** The team's own stylesheet, which is loaded after ours; `null` when they wrote none. */
+  customCss: string | null;
+  /** The team's own header in place of ours, as HTML; `null` for ours. */
+  customHeaderHtml: string | null;
+  /** The team's own footer in place of ours, as HTML; `null` for ours. */
+  customFooterHtml: string | null;
 }

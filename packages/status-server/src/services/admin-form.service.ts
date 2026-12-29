@@ -47,6 +47,19 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
   }
 
   /**
+   * Draws a form that is folded away under its heading until somebody has use for it.
+   *
+   * @param title - the heading.
+   * @param form - the form.
+   * @param isOpen - whether it is open now.
+   * @returns the form.
+   */
+  renderFoldedForm(title: string, form: Omit<IAdminForm, 'title'>, isOpen: boolean): SafeHtml {
+    return safeHtml`<details class="panel form-fold"${isOpen ? ' open' : ''}><summary class="panel-header"><h2 class="panel-title">${title}</h2>${renderIcon('chevron')}</summary>
+${this.renderForm(form)}</details>`;
+  }
+
+  /**
    * Draws fields the person does not see.
    *
    * @param fields - the values by name.
@@ -87,7 +100,8 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
    */
   renderTextArea(field: ITextField): SafeHtml {
     // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
+    const isCode = field.isCode === true;
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="${isCode ? 'input code-input' : 'input'}"${isCode ? safeHtml` spellcheck="false"` : ''} id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
 ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   }
 
@@ -124,7 +138,7 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   renderCheckboxes(field: IChoiceField): SafeHtml {
     const choices = field.options.map(
       ({ value, label }) =>
-        safeHtml`<label class="choice"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
+        safeHtml`<label class="choice" data-filter-item="${label}"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
   }
@@ -159,7 +173,8 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
 
   /** @returns the attributes that hold for one line and for several. */
   private renderTextRules(field: ITextField): SafeHtml {
-    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}`;
+    const limit = field.maxLength === undefined ? '' : safeHtml`maxlength="${field.maxLength}"`;
+    return safeHtml`${limit}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
   }
 
   /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */

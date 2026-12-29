@@ -25,7 +25,7 @@ CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER
 
 CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 );
 CREATE TABLE publication (
@@ -194,6 +194,10 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 `change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
+`incident.teamRemindersJson` also holds (task 1754): `openSince`, from which the hours in `open` count, since an incident can
+be opened again; and for downtime the planned times of which the team was told, `startToldFor`, `endHeldFor`, `endAskedFor`
+and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part keeps the keys of the others.
 
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.

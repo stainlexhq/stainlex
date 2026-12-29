@@ -11,7 +11,6 @@ import {
   runningStates,
 } from '../constants/downtime-choices.constant.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
-import { incidentWords } from '../constants/incident-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
@@ -56,7 +55,7 @@ export class DowntimeListScreenService {
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const view = await this.pages.readView(request, member);
     const after = readCursor(new URL(request.url).searchParams.get('after'));
-    const links = safeHtml`<a class="button button-secondary" href="/incidents/new">${incidentWords.report.title}</a><a class="button button-secondary" href="/downtime/new">${addWords.title}</a>`;
+    const links = safeHtml`<a class="button" href="/downtime/new">${addWords.title}</a>`;
     return this.pages.toResponse(view, {
       title: words.title,
       note: safeHtml`<p class="muted">${words.zone(describeZoneInSentence(view.zone))}</p>`,

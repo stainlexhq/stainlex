@@ -116,6 +116,14 @@ describe('the list of components (F50, task 1750)', () => {
     expect(group.headers.get('Location')).toContain('/components/groups/');
   });
 
+  it('folds the short forms away, and keeps one open that is in use', async () => {
+    const isOpen = (html: string): boolean =>
+      html.includes('<details class="panel form-fold" open>');
+
+    expect(isOpen(await screens.openScreen('/components'))).toBe(false);
+    expect(isOpen(await screens.openScreen('/components?done=added'))).toBe(true);
+  });
+
   it('keeps what was typed and says what does not fit', async () => {
     const list = await screens.openScreen('/components');
 
@@ -351,7 +359,7 @@ describe("a component's own screen (F50, task 1750)", () => {
     expect((await screens.submit(screen, 'value="archive"', {})).status).toBe(401);
     expect((await screens.find('Refunds')).archivedAt).toBeNull();
     const later = await screens.openScreen(`/components/${id}`);
-    expect(readWords(later)).toContain('This needs a sign-in from the last hour.');
+    expect(readWords(later)).toContain('You signed in more than an hour ago. Sign in again');
     expect(later).not.toContain('button-destructive');
   });
 });

@@ -19,7 +19,8 @@ import {
   listOfferedComponents,
   toSeenFields,
 } from './downtime-values.function.js';
-import { renderZoneMarker } from './person-zone.function.js';
+import { renderZoneData, renderZoneMarker } from './person-zone.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = downtimeWords;
@@ -42,15 +43,14 @@ export class DowntimeFormService {
       downtime === null
         ? safeHtml` data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`
         : '';
-    const zones = safeHtml` data-zone="${view.zone.zoneId}" data-page-zone="${view.page.timeZone}"`;
     const isBegun = downtime !== null && isRunning(downtime);
     return safeHtml`${isFresh ? renderZoneMarker() : ''}<div class="columns">
-<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${zones}${draft}>
+<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${draft}>
 ${this.renderHidden(view, state)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}
 ${this.parts.whens.renderWhen(view, state, isBegun)}
-${isBegun ? safeHtml`<div class="form-section">${this.renderReleasing(state.values)}</div>` : this.renderMore(view, state)}
+${isBegun ? safeHtml`<div class="form-section">${this.renderSwitches(state.values, isBegun)}</div>` : this.renderMore(view, state)}
 ${renderDowntimeEnd(view, state)}
 </form>
 <div class="stack">${state.aside ?? this.parts.previews.renderBeside(view, state)}</div>
@@ -75,7 +75,12 @@ ${renderDowntimeEnd(view, state)}
         ...(changeId === undefined ? {} : { changeId }),
         // What is settled is sent all the same, so that the window reads as a whole.
         ...(isBegun
-          ? { part: values.parts, startDate: values.startDate, startTime: values.startTime }
+          ? {
+              part: values.parts,
+              startDate: values.startDate,
+              startTime: values.startTime,
+              isStarting: values.isStarting,
+            }
           : {}),
       },
     );
@@ -117,7 +122,7 @@ ${renderDowntimeEnd(view, state)}
     }
     const ticked = new Set(values.parts.split(' '));
     const renderChoice = ({ id, name }: IComponent): SafeHtml =>
-      safeHtml`<label class="choice"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}>${name}</label>
+      safeHtml`<label class="choice" data-filter-item="${name}"><input type="checkbox" name="part" value="${id}"${ticked.has(id) ? ' checked' : ''}>${name}</label>
 `;
     const isAll = offered.every(({ id }) => ticked.has(id));
     const everything =
@@ -131,9 +136,9 @@ ${renderDowntimeEnd(view, state)}
         ? ''
         : safeHtml`<details class="form-more"${isUnfolded ? ' open' : ''}><summary class="hint">${renderIcon('chevron')}${labels.moreParts(folded.length)}</summary><div class="part-choices">${folded.map(renderChoice)}</div></details>`;
     const error = check.errors.get('part');
-    return safeHtml`<fieldset class="form-section"${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
+    return safeHtml`<fieldset class="form-section" data-filter-scope${error === undefined ? '' : safeHtml` aria-describedby="part-error"`}><legend class="hidden-text">${labels.parts}</legend>
 <div><p class="label" aria-hidden="true">${labels.parts}</p>
-<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;
+${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slice(0, componentsToTick).map(renderChoice)}${everything}</div>${more}${this.parts.fields.renderError('part', error)}</div></fieldset>`;
   }
 
   /** @returns the text for readers and what happens at the end, folded away: both have a good default. */
@@ -153,15 +158,20 @@ ${renderDowntimeEnd(view, state)}
     });
     return safeHtml`<details class="form-section form-more"${error === undefined ? '' : ' open'}><summary>${renderIcon('chevron')}${labels.more}</summary>
 <div class="form-more-body">${message}
-${this.renderReleasing(values)}</div></details>`;
+${this.renderSwitches(values, false)}</div></details>`;
   }
 
-  /** @returns the switch for the end. Off, a person sets the components back. */
-  private renderReleasing({ isReleasing }: IDowntimeValues): SafeHtml {
-    const field = {
-      ...{ name: 'isReleasing', label: labels.isReleasing },
-      isOn: isReleasing !== '',
-    };
-    return safeHtml`<div>${this.parts.forms.renderSwitch(field)}<p class="hint">${labels.isReleasingHint}</p></div>`;
+  /** @returns what happens by itself, each with its switch. Once it has begun, only the end is left. */
+  private renderSwitches(values: IDowntimeValues, isBegun: boolean): SafeHtml {
+    const renderSwitch = (name: 'isStarting' | 'isEnding' | 'isReleasing'): SafeHtml =>
+      this.parts.forms.renderSwitch({ name, label: labels[name], isOn: values[name] !== '' });
+    const start = isBegun
+      ? ''
+      : safeHtml`<div><p class="sub-label">${labels.atStart}</p>${renderSwitch('isStarting')}</div>
+`;
+    return safeHtml`<fieldset><legend class="label">${labels.byItself}</legend>
+<div class="switches">
+${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}${renderSwitch('isReleasing')}<p class="hint">${labels.isReleasingHint}</p></div>
+</div></fieldset>`;
   }
 }

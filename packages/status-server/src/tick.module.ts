@@ -11,6 +11,7 @@ import { HeartbeatService } from './services/heartbeat.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
+import { TimePartService } from './services/time-part.service.js';
 
 /**
  * Builds the work the server does by itself (F50, design part 1 §1). Every part of the tick joins the one list here.
@@ -27,6 +28,11 @@ export function createTickLoop(
 ): TickLoopService {
   const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure, store, target } =
     options;
+  const time = new TimePartService({
+    ...{ reader: store.reader, alerts, reportFailure },
+    clockServices: statusModule.createClockServices(store, options.catchUpGate),
+    adminUrl: options.adminUrl ?? null,
+  });
   const publishing = new PublishingPartService(
     store,
     (pageId) =>
@@ -46,7 +52,7 @@ export function createTickLoop(
     heartbeatUrl === undefined
       ? null
       : new HeartbeatService(heartbeatUrl, options.httpRequester, alerts, reportFailure);
-  const ticks = new TickService([publishing, feeds], {
+  const ticks = new TickService([publishing, feeds, time], {
     leases: store.leases,
     alerts,
     health,

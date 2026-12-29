@@ -68,7 +68,7 @@ export function rebaseForm(
   incident: IIncident,
   sent: ISentIncidentForm,
 ): IIncidentFormState {
-  const seen = toIncidentValues(incident, view.page.timeZone);
+  const seen = toIncidentValues(incident, view.zone.zoneId);
   const notes = { ...noNotes, readBack: sent.readBack };
   return { ...startForm(view, seen, rebaseValues(sent, seen)), notes, isConflict: true };
 }

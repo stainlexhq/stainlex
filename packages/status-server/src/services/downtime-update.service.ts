@@ -66,7 +66,7 @@ export class DowntimeUpdateService {
     const present = await pages.requireDowntime(viewNow, downtime.id);
     if (!isRunning(present)) {
       const kept = contents.renderKeptText(values.message);
-      const content = safeHtml`<div class="stack">${kept}${contents.renderDowntime(viewNow, present)}</div>`;
+      const content = safeHtml`<div class="stack">${kept}${await contents.renderDowntime(viewNow, present)}</div>`;
       return pages.toDowntimeResponse(viewNow, present, { content, message, status: 409 });
     }
     const started = startUpdate(viewNow, present);
@@ -76,13 +76,13 @@ export class DowntimeUpdateService {
     return this.toResponse(viewNow, present, form, { message, status: 409 });
   }
 
-  private toResponse(
+  private async toResponse(
     view: IDowntimeScreenView,
     downtime: IDowntime,
     state: IIncidentFormState,
     answer: Omit<IDowntimeAnswer, 'content'> = {},
-  ): Response {
-    const content = this.tools.contents.renderDowntime(view, downtime, state);
+  ): Promise<Response> {
+    const content = await this.tools.contents.renderDowntime(view, downtime, state);
     return this.tools.pages.toDowntimeResponse(view, downtime, { ...answer, content });
   }
 }

@@ -12,7 +12,7 @@ import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IDowntimeFormState } from '../interfaces/i-downtime-form-state.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import { renderDowntimeState } from './downtime-facts.function.js';
-import { renderSteps } from './downtime-steps.function.js';
+import { formatTeamTime, renderSteps } from './downtime-steps.function.js';
 import { listChosenNames } from './downtime-values.function.js';
 import { renderTextSlot } from './incident-preview.function.js';
 import { formatPlace } from './incident-time.function.js';
@@ -20,8 +20,14 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** Draws what stands beside the form of a downtime: what readers will see, and what happens next (F50, look guide §4). */
 export class DowntimePreviewService {
-  /** @param pageTime - writes days and times. */
-  constructor(private readonly pageTime: PageTimeService) {}
+  /**
+   * @param pageTime - writes days and times.
+   * @param hasTeamAlerts - whether the team is told of downtime on any channel.
+   */
+  constructor(
+    private readonly pageTime: PageTimeService,
+    private readonly hasTeamAlerts: boolean,
+  ) {}
 
   /**
    * Draws both panels. The script of the admin keeps them in step with the form.
@@ -38,12 +44,26 @@ export class DowntimePreviewService {
     // What may be running already has no start to come.
     const times =
       window === null || state.check.isPerhapsRunning
-        ? { start: '', end: '' }
-        : { start: toClock(window.start.moment), end: toClock(window.end.moment) };
-    const isNew = state.downtime === null;
-    const isReleasing = state.values.isReleasing !== '';
+        ? { start: '', end: '', team: '' }
+        : {
+            start: toClock(window.start.moment),
+            end: toClock(window.end.moment),
+            team: formatTeamTime(
+              this.pageTime,
+              Date.parse(window.start.moment),
+              zone.zoneId,
+              view.nowMs,
+            ),
+          };
+    const { isStarting, isEnding, isReleasing } = state.values;
+    const shown = {
+      ...times,
+      ...{ isStarting: isStarting !== '', isEnding: isEnding !== '' },
+      ...{ isReleasing: isReleasing !== '', isNew: state.downtime === null },
+      zoneText: personZoneWords.short(zone.place),
+    };
     return safeHtml`${this.renderPreview(view, state)}
-${renderSteps(times, isReleasing, personZoneWords.short(zone.place), isNew)}`;
+${renderSteps(shown, this.hasTeamAlerts)}`;
   }
 
   /** @returns the downtime as readers will see it, with the window in the page's time. */
