@@ -18,8 +18,18 @@ export interface IPublicPageSettings {
   accentColour?: string | null;
   /** See `ISitePage.logoKey`. */
   logoKey?: string | null;
+  /** See `ISitePage.darkLogoKey`. */
+  darkLogoKey?: string | null;
+  /** See `ISitePage.isNameInLogo`. */
+  isNameInLogo?: boolean;
   /** See `ISitePage.faviconKey`. */
   faviconKey?: string | null;
   /** See `ISitePage.isHiddenFromSearch`. */
   isHiddenFromSearch?: boolean;
+  /** See `ISitePage.customCss`. */
+  customCss?: string | null;
+  /** See `ISitePage.customHeaderHtml`. */
+  customHeaderHtml?: string | null;
+  /** See `ISitePage.customFooterHtml`. */
+  customFooterHtml?: string | null;
 }

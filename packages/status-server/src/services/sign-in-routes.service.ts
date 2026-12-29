@@ -6,7 +6,6 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { ISignInRoutesParts } from '../interfaces/i-sign-in-routes-parts.js';
-import { readPage } from './read-page.function.js';
 import { buildSignedInAnswer, readReturnPath } from './return-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -85,8 +84,7 @@ export class SignInRoutesService {
   }
 
   private async drawDoor(title: string, content: SafeHtml): Promise<Response> {
-    const page = await readPage(this.parts.reader);
-    const door = this.parts.shell.renderDoor(title, content, { pageName: page?.name });
+    const door = await this.parts.shell.renderDoor(title, content);
     return new Response(door.toString(), {
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     });

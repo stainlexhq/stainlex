@@ -83,16 +83,15 @@ export function copyStore(
 /**
  * Describes all of a store that can matter to whoever comes next.
  *
- * @remarks
- * The models are left out. Each is there before `publish.json` names it, and stays for a day. One that is not named was
- * written in a round that was overtaken, or by a writer that died, and nobody ever reads it.
- *
  * @param store - the store.
+ * @param isAdminThere - whether an admin may delete models. Without one they are left out: each is there before `publish.json`
+ *   names it, and one that is not named was written in a round that was overtaken, or by a writer that died, and is never
+ *   read.
  * @returns the keys with their tags.
  */
-export function describeStore(store: InMemoryPublishTarget): string[] {
+export function describeStore(store: InMemoryPublishTarget, isAdminThere = true): string[] {
   return [...store.files]
-    .filter(([key]) => !key.startsWith('site/'))
+    .filter(([key]) => isAdminThere || !key.startsWith('site/'))
     .map(([key, { entityTag }]) => `${key} ${entityTag}`)
     .sort();
 }
@@ -162,6 +161,14 @@ export class ReaderView {
     expect(liveSerial).toBeLessThanOrEqual(readStoredManifest(this.store).serial);
     expect(liveSerial).toBeGreaterThanOrEqual(this.liveSerial);
     this.liveSerial = liveSerial;
+  }
+
+  /** Expects that no file holds the past incident once it is deleted, the older models included. */
+  expectNothingDeleted(): void {
+    if (this.store.files.has(`incidents/${pastIncidentId}`)) return;
+    for (const { bytes } of this.store.files.values()) {
+      expect(new TextDecoder().decode(bytes)).not.toContain(pastIncidentId);
+    }
   }
 
   /** Expects that every file is of one pass, that this shows one of some truths, and that no tab stays behind. */
@@ -309,6 +316,7 @@ class OrderWorld implements IOrderWorld {
       const belief = { note, truth, taken: new Map() };
       await runToEnd(view, new SteppedPublisher(view.store, belief, clock));
       view.expectWhole([truth]);
+      view.expectNothingDeleted();
       clock.nowMs += minuteMs;
       const next = new SteppedPublisher(view.store, belief, clock);
       expect(await runToEnd(view, next)).toBe(PublishResult.unchanged);

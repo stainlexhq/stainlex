@@ -19,6 +19,7 @@ import {
 /** The files a drawn page names in tests. */
 export const exampleAssets = {
   styleKey: 'assets/0a.css',
+  customStyleKey: null,
   iconKey: 'assets/0b.svg',
   scriptKey: 'assets/0c.js',
 };
@@ -134,8 +135,13 @@ export function createGoodDayModel(): ISiteModel {
       theme: PageTheme.dark,
       accentColour: null,
       logoKey: null,
+      darkLogoKey: null,
+      isNameInLogo: false,
       faviconKey: null,
       isHiddenFromSearch: false,
+      customCss: null,
+      customHeaderHtml: null,
+      customFooterHtml: null,
     },
     groups: ['Payments', 'Your account', 'Connections'].map((name, position) => ({
       id: ['payments', 'account', 'connections'][position] ?? '',

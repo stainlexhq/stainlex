@@ -1,8 +1,12 @@
+import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { EmergencyPublishService } from '../services/emergency-publish.service.js';
+import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
+import type { StorePublishService } from '../services/store-publish.service.js';
 import type { IEmergencyParts } from './i-emergency-parts.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
+import type { IStatusClockServices } from './i-status-clock-services.js';
 import type { IStatusContentServices } from './i-status-content-services.js';
 import type { IStatusPageServices } from './i-status-page-services.js';
 import type { IStatusStore } from './i-status-store.js';
@@ -31,12 +35,28 @@ export interface IStatusModule {
   createContentServices(store: IStatusStore): IStatusContentServices;
 
   /**
+   * Makes the services that change the page and tell the team as time goes by (F50, design part 2 §7 and §8.2).
+   *
+   * @param store - the store of the open database.
+   * @param gate - says whether the clock may change the page now.
+   * @returns the services, to use once a minute.
+   */
+  createClockServices(store: IStatusStore, gate: ICatchUpGate): IStatusClockServices;
+
+  /**
    * Makes the publisher of one page (F50, design part 1 §5.1).
    *
    * @param pass - the store of the open database, the public store and the page.
    * @returns the publishing pass, to run after a change and once a minute.
    */
   createPublishPass(pass: IPublishPassParts): PublishPassService;
+
+  /**
+   * Makes what publishes the page once for a command on the host (F50, design appendix §C).
+   *
+   * @returns the service.
+   */
+  createStorePublish(): StorePublishService;
 
   /**
    * Makes what puts changes on the page without the admin (F50, design part 1 §5.4). It needs the public store and nothing
@@ -54,4 +74,12 @@ export interface IStatusModule {
    * @returns the services.
    */
   createPageServices(): IStatusPageServices;
+
+  /**
+   * Makes what draws the front page with settings that are not saved (F50, design appendix §D, screen 8).
+   *
+   * @param store - the store of the open database.
+   * @returns the preview.
+   */
+  createPagePreview(store: IStatusStore): PagePreviewService;
 }

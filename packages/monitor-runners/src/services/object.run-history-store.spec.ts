@@ -204,7 +204,7 @@ describe.each([
     const newest = await rig.store.readFailureDetails('eu-west', 'cards', 2);
     expect(newest.map((entry) => entry.runId)).toEqual(['c', 'b']);
 
-    await rig.store.prune('eu-west', '2026-12-17', 2);
+    await rig.store.prune('eu-west', '2026-12-17', 2, '2025-11-13');
     expect(rig.keys().sort()).toEqual(
       [
         'monitor/history/failures/eu-west/cards/2026-12-17T10-00-00.000Z-b.json',

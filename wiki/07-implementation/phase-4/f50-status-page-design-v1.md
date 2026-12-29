@@ -51,7 +51,7 @@ Cloudflare's object store is always "the R2 store".
    ```sh
    docker compose up -d --wait && docker compose exec status stainlex status sign-in-link --email <your address>
    ```
-5. **Open the link.** One screen asks for the page's name and its parts, one on each line. Press **Publish**. The page
+5. **Open the link.** One screen asks for the page's name and its components, one on each line. Press **Publish**. The page
    is live. (From Core on, the same screen can import a Statuspage page instead.)
 
 The first version of this design needed eleven: the bucket, the server, `init`, editing `status.yml`, editing `.env`,
@@ -236,8 +236,9 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
    front page and `summary.json`.
 5. **Commit:** write `publish.json` with the next serial number, **only if its entity tag is still the one read in step
    1**.
-6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, old assets after
-   a day, and emergency files that are taken in.
+6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, with every older
+   `site/<hash>.json`, since those still hold it; after any other change old models and old assets after a day; and
+   emergency files that are taken in. A model that was never committed goes too, once no other writer is at work.
 7. **Confirm:** write `live.json`, with the serial number and the time.
 
 - **Current files** are the front page, open and planned events and those that ended in this pass, the latest `history`,

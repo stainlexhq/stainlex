@@ -27,8 +27,9 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { renderTextSlot } from './incident-preview.function.js';
-import { formatPlace } from './incident-time.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { isComponentStatus, toPartField, toSeenFields } from './incident-values.function.js';
+import { describeZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels } = incidentWords;
@@ -60,13 +61,13 @@ export class IncidentFormService {
    * @returns the fields.
    */
   renderHidden(
-    { page, member }: IIncidentScreenView,
+    { page, member, zone }: IIncidentScreenView,
     { seen, notes, seenRevision }: IIncidentFormState,
     others: Readonly<Record<string, string>>,
   ): SafeHtml {
     const fields = this.changeForms.createFields(
       { ...page, revision: seenRevision },
-      { ...toSeenFields(seen), readBack: notes.readBack, ...others },
+      { ...toSeenFields(seen), zone: zone.zoneId, readBack: notes.readBack, ...others },
     );
     return safeHtml`${this.forms.renderToken(member)}${this.forms.renderHiddenFields(fields)}`;
   }
@@ -74,8 +75,9 @@ export class IncidentFormService {
   /** @returns the field for the title. */
   renderName({ values, notes }: IIncidentFormState): SafeHtml {
     const field = { name: 'name', label: labels.name, value: values.name, isRequired: true };
+    const isFirst = values.name === '';
     return this.forms.renderTextField(
-      this.withError({ ...field, maxLength: incidentTextLimits.name }, notes),
+      this.withError({ ...field, isFirst, maxLength: incidentTextLimits.name }, notes),
     );
   }
 
@@ -146,8 +148,8 @@ export class IncidentFormService {
       isAllShownWide,
       folded.length === 0 ? null : renderPairs(folded),
     );
-    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`}><legend class="label">${labels.parts}</legend>
-${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
+    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`} data-filter-scope><legend class="label">${labels.parts}</legend>
+${renderComponentFilter(named.length + others.length)}${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
   }
 
   /** @returns components that are folded away; on a wide screen they can be shown all the same. */
@@ -199,7 +201,7 @@ ${pairs}</details>`;
         safeHtml`<option value="${status}"${String(status) === chosen ? safeHtml` selected` : ''} data-state="${stateByStatus[status]}">${pageWords.statuses[status].label}</option>`,
     );
     const field = toPartField(id);
-    return safeHtml`<div class="pair"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
+    return safeHtml`<div class="pair" data-filter-item="${name}"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
 `;
   }
 
@@ -226,8 +228,16 @@ ${pairs}</details>`;
     return safeHtml`<div><div class="field-row field-row-two">${this.renderTimeField(dateName, dateLabel, typed.dateText, dateError)}${this.renderTimeField(timeName, labels.at, typed.timeText, timeError)}</div>${this.renderError(dateName, dateError)}${this.renderError(timeName, timeError)}${isAsked && notes.question !== null ? this.renderQuestion(prefix, notes.question.text, notes.question.days) : ''}</div>`;
   }
 
-  /** @returns one field of a typed time. It is plain text: a browser's own date field has the device's format. */
-  private renderTimeField(name: string, label: string, value: string, error?: string): SafeHtml {
+  /**
+   * Draws one field of a typed time. It is plain text: a browser's own date field has the device's format.
+   *
+   * @param name - the name it is sent by.
+   * @param label - what to type, with an example.
+   * @param value - what was typed.
+   * @param error - what is wrong with it.
+   * @returns the field; its error is drawn by {@link renderError}.
+   */
+  renderTimeField(name: string, label: string, value: string, error?: string): SafeHtml {
     const invalid =
       error === undefined
         ? ''
@@ -235,8 +245,15 @@ ${pairs}</details>`;
     return safeHtml`<div><label class="sub-label" for="${name}">${label}</label><input class="input" id="${name}" name="${name}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${incidentTextLimits.time}" value="${value}"${invalid}></div>`;
   }
 
-  /** @returns the question about a date with two readings. */
-  private renderQuestion(prefix: string, text: string, days: readonly IPossibleDay[]): SafeHtml {
+  /**
+   * Draws the question about a date with two readings.
+   *
+   * @param prefix - which date it is; the answer is sent as this with `Day`.
+   * @param text - the question.
+   * @param days - the days to choose from.
+   * @returns the question.
+   */
+  renderQuestion(prefix: string, text: string, days: readonly IPossibleDay[]): SafeHtml {
     const choices = days.map(
       ({ day, label }) =>
         safeHtml`<label class="choice"><input type="radio" name="${prefix}Day" value="${day}" required>${label}</label>`,
@@ -244,9 +261,9 @@ ${pairs}</details>`;
     return safeHtml`<div class="message message-ask">${renderIcon('degraded')}<fieldset class="message-body"><legend><b>${text}</b></legend><div>${choices}</div></fieldset></div>`;
   }
 
-  /** @returns whose time the fields take. */
-  renderZone({ page }: IIncidentScreenView): SafeHtml {
-    return safeHtml`<p class="hint">${incidentWords.describeZone(formatPlace(page.timeZone))}</p>`;
+  /** @returns whose time the fields take, and room for what the script understood while somebody types. */
+  renderZone({ zone }: IIncidentScreenView): SafeHtml {
+    return safeHtml`<p class="hint">${describeZone(zone)}. <span data-read-back aria-live="polite"></span></p>`;
   }
 
   /** @returns the text of the message as readers will see it, inside the form. */

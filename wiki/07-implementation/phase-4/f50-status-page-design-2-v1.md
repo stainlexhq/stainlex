@@ -31,8 +31,9 @@ signed webhook to the admin, was rejected: the monitor's webhook is not queued, 
 open for ever (survey §4), and it needs the admin to be reachable from the monitor. A file read again each minute heals
 by itself. Cost: up to a minute of delay.
 
-A feed that is older than three intervals (at least five minutes) is **quiet**: its checks count as unknown, the team is
-told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
+A feed says by when its next run is due (`nextRunBy`: the schedule's next time, with room for a missed run, at least five
+minutes), so a check that rests at night wakes nobody. After that time it is **quiet**; one that does not say is quiet after
+three intervals. Its checks count as unknown, the team is told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
 cannot write it, and goes quiet instead of reporting every service down.
 
 ### 6.3 From checks to a component
@@ -112,8 +113,9 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 
 - **Four public states,** as Statuspage: investigating, identified, monitoring, resolved. Any order is allowed, since
   real incidents go backwards. A resolved incident can be reopened.
-- **Impact** follows Statuspage's documented rules, and can be overridden. Once every component works again it keeps its last
-  value, so that the history does not call an outage harmless; what Statuspage does then is UNCONFIRMED.
+- **Impact** follows Statuspage's documented rules, and can be overridden. While it is open, an incident has the impact of
+  what it says now. Once it is over, or all its components work again, it has the worst it had, so that the history does not call an
+  outage harmless; what Statuspage does then is UNCONFIRMED.
 - **Backfill** never notifies, and may name components, which changes uptime for those hours.
 - **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
 - **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
@@ -186,6 +188,11 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **The server was down at the start time.** On return the admin first catches up (§5.4). Then each missed step is
   recorded with its planned time. Notices more than 15 minutes late are not sent: "starts in one hour" after the start
   is worse than nothing.
+- **As built (task 1754, 2026-12-29).** Only the state `failing` holds the end back. An end that waited for the checks has the
+  time at which it came, and no other step does. A step more than 15 minutes late, and the end of downtime that nobody
+  started, says on the page only that the planned time has passed. Downtime that somebody starts by hand after its planned
+  end goes on until it is given a new end or finished. The team's reminders are not public, so they do not wait for the
+  catch-up of §5.4. In each minute the monitor is read first, so that a server that was off ends nothing over old states.
 - **Meanwhile the page is still right,** because it prints the window, and its script marks a window that has begun as
   "planned window now".
 

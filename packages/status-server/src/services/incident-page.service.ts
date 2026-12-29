@@ -7,9 +7,11 @@ import { RequestRefusedException } from '../exceptions/request-refused.exception
 import type { IAdminScreen } from '../interfaces/i-admin-screen.js';
 import type { IIncidentAnswer } from '../interfaces/i-incident-answer.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import type { IPersonZone } from '../interfaces/i-person-zone.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminPageService } from './admin-page.service.js';
 import { renderHeadNote, renderIncidentState, toIncidentPath } from './incident-facts.function.js';
+import { resolvePersonZone } from './person-zone.function.js';
 import { isRoleEnough } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -31,15 +33,35 @@ export class IncidentPageService {
   /**
    * Reads the page as it is now. Read it before the incident, so that its revision is never newer than what is shown.
    *
+   * @param request - the request, which tells the person's zone.
    * @param member - who looks.
    * @returns the view.
    * @throws {RequestRefusedException} 404 before there is a status page.
    */
-  async readView(member: ISignedInMember): Promise<IIncidentScreenView> {
+  async readView(request: Request, member: ISignedInMember): Promise<IIncidentScreenView> {
     const page = await this.pages.requirePage();
+    return this.buildView(page, member, resolvePersonZone(request, page.timeZone));
+  }
+
+  /**
+   * Reads the page again after a change that was not made.
+   *
+   * @param view - the page as it was, and the person's zone.
+   * @returns the page as it is now, for the same person in the same zone.
+   */
+  async refreshView({ member, zone }: IIncidentScreenView): Promise<IIncidentScreenView> {
+    return this.buildView(await this.pages.requirePage(), member, zone);
+  }
+
+  private async buildView(
+    page: IIncidentScreenView['page'],
+    member: ISignedInMember,
+    zone: IPersonZone,
+  ): Promise<IIncidentScreenView> {
     return {
       page,
       member,
+      zone,
       isEditor: isRoleEnough(member.role, MemberRole.editor),
       components: await this.content.components.listWithArchived(page.id),
       nowMs: this.clock.now().getTime(),
@@ -72,7 +94,7 @@ export class IncidentPageService {
    */
   toResponse(
     { page, member }: IIncidentScreenView,
-    screen: Omit<IAdminScreen, 'pageName' | 'publicUrl' | 'menuPath' | 'member'>,
+    screen: Omit<IAdminScreen, 'brand' | 'publicUrl' | 'menuPath' | 'member'>,
     status = 200,
   ): Response {
     return this.pages.toResponse(page, { ...screen, menuPath, member }, status);

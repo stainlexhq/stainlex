@@ -1,17 +1,23 @@
-import {
-  logLine,
-  type StatusConfigPart,
-  statusConfigPartRules,
-  toSafeText,
-} from '@stainlex/status';
+import { logLine, statusConfigPartRules, toSafeText } from '@stainlex/status';
 
-import { teamAlertWords } from '../constants/team-alert-words.constant.js';
+import { serverJobLabels, teamAlertWords } from '../constants/team-alert-words.constant.js';
+import type { ServerPart } from '../interfaces/i-server-part.js';
+import type { IPartTrouble } from '../interfaces/i-part-trouble.js';
 import type { IStoppedPartClaim } from '../interfaces/i-stopped-part-claim.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertDelivery } from '../interfaces/i-team-alert-delivery.js';
 import type { ITeamAlertOptions } from '../interfaces/i-team-alert-options.js';
 import type { ITeamAlerter } from '../ports/team-alerter.port.js';
+import { formatMoment } from './format-moment.function.js';
 import type { StoppedPartService } from './stopped-part.service.js';
+
+/** The most lines of one message, so that it stays one that is read. */
+const mostLines = 10;
+
+/** @returns the name under which one thing about a part is remembered. */
+function toTroubleName(part: ServerPart, subject: string): string {
+  return `${part}: ${subject}`;
+}
 
 /**
  * Tells the team what it should know, on every channel it has (F50, design part 1 §2 and part 3 §16.1).
@@ -35,6 +41,11 @@ export class TeamAlertService {
     private readonly reportFailure: ITeamAlertOptions['reportFailure'],
   ) {}
 
+  /** Whether there is any channel at all to tell the team on. */
+  get hasChannels(): boolean {
+    return this.alerters.length > 0;
+  }
+
   /**
    * Sends one message on every channel, one attempt each.
    *
@@ -55,7 +66,7 @@ export class TeamAlertService {
    * @remarks
    * Call it each time the part is found not working. That repeats a message that no channel took.
    */
-  async tellStopped(part: StatusConfigPart, reason: string): Promise<void> {
+  async tellStopped(part: ServerPart, reason: string): Promise<void> {
     await this.noteChannels(await this.announceStop(part, reason, this.alerters));
   }
 
@@ -66,13 +77,94 @@ export class TeamAlertService {
    * @remarks
    * Call it each time the part is found working; without a stop it costs one read.
    */
-  async tellBack(part: StatusConfigPart): Promise<void> {
+  async tellBack(part: ServerPart): Promise<void> {
     await this.noteChannels(await this.announceBack(part));
+  }
+
+  /**
+   * Tells the team what is wrong with a part that works on the whole, such as a monitor that is silent at one location:
+   * once of each thing, and once when it is over.
+   *
+   * @param part - the part.
+   * @param troubles - everything that is wrong now.
+   * @param undecided - what may still be wrong although nobody can say so now: the team is not told that it is over.
+   * @remarks
+   * Call it each time the part was looked at. What is new since the last time goes out in one message, so that a hundred
+   * checks that lack the same variable are not a hundred messages.
+   */
+  async tellTroubles(
+    part: ServerPart,
+    troubles: readonly IPartTrouble[],
+    undecided: ReadonlyArray<Pick<IPartTrouble, 'subject'>>,
+  ): Promise<void> {
+    await this.noteChannels(await this.guard(part, () => this.announceTroubles(part, troubles)));
+    const open = new Set([...troubles, ...undecided].map(({ subject }) => subject));
+    await this.noteChannels(await this.guard(part, () => this.announceEnds(part, open)));
+  }
+
+  /** Tells every channel of the troubles the team does not know, in one message. */
+  private async announceTroubles(
+    part: ServerPart,
+    troubles: readonly IPartTrouble[],
+  ): Promise<ITeamAlertDelivery[]> {
+    const news: IPartTrouble[] = [];
+    for (const trouble of troubles) {
+      const claim = await this.stoppedParts.claimStop(toTroubleName(part, trouble.subject));
+      if (claim === null) continue;
+      news.push(trouble);
+      if (claim.stoppedAtMs === claim.claimedAtMs) {
+        this.reportFailure(logLine`${trouble.code}: ${trouble.subject}. ${trouble.reason}`);
+      }
+    }
+    const lines = news.map(
+      ({ subject, reason }) => `${toSafeText(subject)}: ${toSafeText(reason)}`,
+    );
+    return this.announceLines(teamAlertWords.troubled, part, lines, () =>
+      Promise.all(
+        news.map(({ subject }) => this.stoppedParts.confirmStopTold(toTroubleName(part, subject))),
+      ),
+    );
+  }
+
+  /** Tells every channel which troubles are over, in one message. */
+  private async announceEnds(
+    part: ServerPart,
+    open: ReadonlySet<string>,
+  ): Promise<ITeamAlertDelivery[]> {
+    const start = toTroubleName(part, '');
+    const names = await this.stoppedParts.listStopped(start);
+    const overNames: string[] = [];
+    const lines: string[] = [];
+    for (const name of names.filter((one) => !open.has(one.slice(start.length)))) {
+      const claim = await this.stoppedParts.claimBack(name);
+      if (claim === null) continue;
+      overNames.push(name);
+      lines.push(`${toSafeText(name.slice(start.length))}: ${this.describeOutage(claim)}`);
+    }
+    return this.announceLines(teamAlertWords.untroubled, part, lines, () =>
+      Promise.all(overNames.map((name) => this.stoppedParts.confirmBackTold(name))),
+    );
+  }
+
+  /** Sends some lines as one message, and notes that the team was told once somebody took it. */
+  private async announceLines(
+    state: string,
+    part: ServerPart,
+    lines: readonly string[],
+    confirm: () => Promise<unknown>,
+  ): Promise<ITeamAlertDelivery[]> {
+    if (lines.length === 0) return [];
+    const shown = lines.slice(0, mostLines);
+    const rest = lines.length > mostLines ? [teamAlertWords.andMore(lines.length - mostLines)] : [];
+    const alert = this.buildPartAlert(state, part, [...shown, ...rest].join('\n'));
+    const deliveries = await this.deliver(alert, this.alerters);
+    if (this.isHeard(deliveries)) await confirm();
+    return deliveries;
   }
 
   /** Tells some channels of a stop, and gives their answers; none when there was nothing to tell. */
   private announceStop(
-    part: StatusConfigPart,
+    part: ServerPart,
     reason: string,
     alerters: readonly ITeamAlerter[],
   ): Promise<ITeamAlertDelivery[]> {
@@ -81,7 +173,7 @@ export class TeamAlertService {
       if (claim === null) {
         return [];
       }
-      const text = `Since ${this.formatTime(claim.stoppedAtMs)}.\n${toSafeText(reason)}`;
+      const text = `Since ${formatMoment(claim.stoppedAtMs)}.\n${toSafeText(reason)}`;
       const alert = this.buildPartAlert(teamAlertWords.stopped, part, text);
       const deliveries = await this.deliver(alert, alerters);
       if (this.isHeard(deliveries)) {
@@ -92,7 +184,7 @@ export class TeamAlertService {
   }
 
   /** Tells every channel that a part is back, and gives their answers; none when there was nothing to tell. */
-  private announceBack(part: StatusConfigPart): Promise<ITeamAlertDelivery[]> {
+  private announceBack(part: ServerPart): Promise<ITeamAlertDelivery[]> {
     return this.guard(part, async () => {
       const claim = await this.stoppedParts.claimBack(part);
       if (claim === null) {
@@ -147,7 +239,7 @@ export class TeamAlertService {
 
   /** Runs what needs the database. When it fails, that is logged, and there is nothing more to follow. */
   private async guard(
-    part: StatusConfigPart,
+    part: ServerPart,
     announce: () => Promise<ITeamAlertDelivery[]>,
   ): Promise<ITeamAlertDelivery[]> {
     try {
@@ -166,19 +258,14 @@ export class TeamAlertService {
   }
 
   /** @returns the message about a part, with the way to the admin. */
-  private buildPartAlert(state: string, part: StatusConfigPart, text: string): ITeamAlert {
-    const label = statusConfigPartRules.find((rule) => rule.part === part)?.label ?? part;
-    return { title: `${state}: ${label}`, text, link: this.adminUrl };
+  private buildPartAlert(state: string, part: ServerPart, text: string): ITeamAlert {
+    const label = [...statusConfigPartRules, ...serverJobLabels].find((rule) => rule.part === part);
+    return { title: `${state}: ${label?.label ?? part}`, text, link: this.adminUrl };
   }
 
   /** @returns from when to when a part did not work. */
   private describeOutage({ stoppedAtMs, claimedAtMs }: IStoppedPartClaim): string {
-    return `It did not work from ${this.formatTime(stoppedAtMs)} to ${this.formatTime(claimedAtMs)}.`;
-  }
-
-  /** @returns an instant as `2026-12-29 03:12 UTC`: the team may sit in several time zones. */
-  private formatTime(atMs: number): string {
-    return `${new Date(atMs).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    return `It did not work from ${formatMoment(stoppedAtMs)} to ${formatMoment(claimedAtMs)}.`;
   }
 
   /** @returns the name of an error, and never its text, which can hold a secret. */

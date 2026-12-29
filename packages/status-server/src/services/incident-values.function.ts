@@ -156,7 +156,7 @@ export function isComponentStatus(text: string): text is ComponentStatus {
 }
 
 /** Reads a typed time. A day that was chosen of a date with two readings takes the place of the date. */
-function readTypedTime(form: FormData, prefix: 'start' | 'end'): ITypedTime {
+export function readTypedTime(form: FormData, prefix: 'start' | 'end'): ITypedTime {
   const chosenDay = readText(form, `${prefix}Day`);
   const isDay = /^\d{4}-\d{2}-\d{2}$/.test(chosenDay) && !Number.isNaN(Date.parse(chosenDay));
   return {

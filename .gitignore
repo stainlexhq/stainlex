@@ -17,8 +17,9 @@ test/benchmark/.tmp/
 packages/conformance/.fixtures/
 # The CLI's publish staging directory, written by its `pnpm bundle` (release 0.1, D-2).
 apps/cli/release/
-# The packed CLI tarball copied into the monitor image's build context (release 0.1, R4).
+# The packed CLI tarball copied into the build context of each image (release 0.1, R4; F50).
 docker/monitor/*.tgz
+docker/status/*.tgz
 
 __pycache__/
 

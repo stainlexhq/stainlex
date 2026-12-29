@@ -302,8 +302,9 @@ function defineRealPageTests(openNew: OpenRig): void {
     expect(frontPage).toContain('Some card payments are failing');
     // The full database names a logo and an icon of the team's own, which only the admin puts in the store.
     const loadedKeys = [...frontPage.matchAll(/assets\/[\w.]+/g)].map(([key]) => key);
-    const ownKeys = loadedKeys.filter((key) => !/logo1|icon1/.test(key));
-    expect(ownKeys).toHaveLength(2);
+    const ownKeys = loadedKeys.filter((key) => !/logo1|logo2|icon1/.test(key));
+    // Our style, the one of the team, and the script.
+    expect(ownKeys).toHaveLength(3);
     expect([...files.keys()]).toEqual(
       expect.arrayContaining([
         ...ownKeys,

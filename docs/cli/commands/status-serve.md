@@ -1,0 +1,83 @@
+---
+title: stainlex status serve
+description: "Run the admin and publish the page, until stopped."
+order: 4
+group: Status
+---
+
+# stainlex status serve
+
+<!-- generated:start -->
+Run the admin of your status page, and publish the page to its store: at once after a change, and once a minute. `docker compose up` runs this command for you. It runs until SIGINT or SIGTERM, and finishes what it is publishing before it stops.
+
+**Usage**
+
+```sh
+stainlex status serve [flags]
+```
+
+**Flags**
+
+- `--admin-port <n>`
+
+  the port of the admin (default: `8080`)
+
+- `--state <file>`
+
+  the database of the status page, which is made when it is not there (default: `/state/status.sqlite`)
+
+**Global flags**
+
+Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
+
+**Agent access:** not served over MCP, because it runs until it is stopped.
+<!-- generated:end -->
+
+## Rules
+
+- It needs `publicUrl`, `adminUrl` and `publishTo` in `status.yml`. `--config` names the file. Without it, the command reads `status.yml` in the folder where you run it. A folder in `publishTo` is relative to the file.
+- Any other setting that is wrong, or whose secret is not set, switches off its own part only. The command prints which part and why when it starts.
+- It makes the database when there is none, in a folder that must exist, on a local disk. It needs Node.js 24.15 or newer.
+- Until something was published, it tests at every start that the store keeps the conditions of a write, and refuses a store that does not.
+- It publishes when it starts, within a second of a change in the database, and once a minute. When publishing fails, readers keep the last page, and the next minute tries again. The log says why, and so do your `teamAlerts`: once when it stops, and once when it is back.
+- Once a minute it starts and ends planned downtime whose time has come, unless you switched that off for it. After a stop, it records the steps it missed with their planned times, and tells your `teamAlerts`. Downtime whose checks still fail at its planned end stays in progress, and your team is asked.
+- It reminds your `teamAlerts` three hours before downtime starts, and of an incident that is still open after 3, 6, 12 and 24 hours, then daily.
+- `GET /healthz` answers 200 when the work of a minute was finished in the last three minutes, and 503 otherwise. A store that is down does not make it unhealthy.
+- With `heartbeatUrl`, it calls that address after each minute in which nothing failed. Use a service that tells you when the calls stop.
+- It listens on every address of the machine with plain HTTP. Put a proxy with HTTPS in front, as `compose.yml` does, because browsers keep a session only over HTTPS, or on `localhost`. Set `trustedProxies` to the number of your proxies.
+- Two servers on one database by mistake do no harm: each job runs on one of them at a time.
+- On SIGINT or SIGTERM it takes no more requests, finishes the requests and the publishing under way, and stops. A second signal stops it at once. The next start repairs whatever was left half done.
+
+## Examples
+
+Start it by hand on a laptop, beside a `status.yml` that `stainlex status init --store ./page` wrote:
+
+```sh
+$ stainlex status serve --state ./status.sqlite --admin-port 8480
+The admin listens on port 8480. Open it at http://localhost:8480
+```
+
+Then print the link for the first owner, in another terminal:
+
+```sh
+$ stainlex status sign-in-link --email ada@example.com --state ./status.sqlite
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 1 | The database or the store cannot be used, or Node.js is too old. |
+| 2 | Invalid usage: a wrong port, no `status.yml`, or one without the three settings it needs. |
+| 3 | An internal fault in stainlex, or the port could not be opened. |
+| 130, 143 | Stopped by SIGINT or SIGTERM. |
+
+## JSON output
+
+`--format json` prints `{schemaVersion, adminUrl, adminPort}` once, when the admin answers. Failures go to stderr, one line each, in either format. There is no published schema.
+
+## See also
+
+- [`stainlex status`](status.md)
+- [`stainlex status init`](status-init.md)
+- [`stainlex status sign-in-link`](status-sign-in-link.md)

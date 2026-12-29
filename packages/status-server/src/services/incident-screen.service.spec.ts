@@ -238,7 +238,7 @@ describe('the screen of an incident (F50, task 1751)', () => {
     expect((await screens.send(path, form)).status).toBe(401);
     const html = await screens.open(path);
     expect(html).not.toContain('name="typedName"');
-    expect(readWords(html)).toContain('This needs a sign-in from the last hour.');
+    expect(readWords(html)).toContain('You signed in more than an hour ago. Sign in again');
     await screens.read(path);
   });
 
@@ -257,7 +257,7 @@ describe('the screen of a draft (F50, task 1751)', () => {
     const path = await screens.openDraft();
     const html = await screens.open(path);
     expect(readWords(html)).toContain(
-      'This is what readers will see Investigating Problem with Payments API',
+      'This is what readers will see, in London time Investigating Problem with Payments API',
     );
 
     const answer = await screens.submit(html, forms.draft, { action: 'publish' });
@@ -293,7 +293,7 @@ describe('the screen of a draft (F50, task 1751)', () => {
 
     const answer = await screens.submit(html, forms.draft, { action: 'dismiss' });
 
-    expect(answer.headers.get('Location')).toBe('/incidents?done=dismissed');
+    expect(answer.headers.get('Location')).toBe(`${path}?done=dismissed`);
     expect((await screens.read(path)).state).toBe('dismissed');
     screens.wait(5);
     const dismissed = await screens.open(path);

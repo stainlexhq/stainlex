@@ -1,4 +1,5 @@
 import type { IPublishTarget } from '../ports/publish-target.port.js';
+import type { IPublishManifest } from './i-publish-manifest.js';
 import type { IPublishSettings } from './i-publish-settings.js';
 import type { IStatusStore } from './i-status-store.js';
 
@@ -10,4 +11,11 @@ export interface IPublishPassParts {
   target: IPublishTarget;
   /** Which page, and where it is read. */
   settings: IPublishSettings;
+  /**
+   * Whether the database notes what the pass publishes; it does when left out. Not for another store than the page's own: the
+   * notes say what is public there.
+   */
+  isNoted?: boolean;
+  /** Pages that were copied into the store from another one, to publish as they are; none when left out. */
+  carriedFiles?: IPublishManifest['files'];
 }

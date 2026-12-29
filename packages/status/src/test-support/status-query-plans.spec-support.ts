@@ -2,8 +2,11 @@ import { expect, it } from 'vitest';
 
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
+import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { createStatusClockServices } from '../status-clock.module.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createStatusStore } from '../status-store.module.js';
 import { describeRequest, openComponentServers } from './status-components-fixture.spec-support.js';
@@ -64,7 +67,7 @@ async function useComponents(content: IStatusContentServices): Promise<string> {
 
 /** Uses every method of the incidents' service. */
 async function useIncidents(
-  { incidents }: IStatusContentServices,
+  { events, incidents }: IStatusContentServices,
   componentId: string,
 ): Promise<void> {
   const components = [say(componentId, 'major_outage')];
@@ -77,6 +80,9 @@ async function useIncidents(
   await incidents.update(describeRequest('i3'), other, end);
   await incidents.change(describeRequest('i4'), other, { startedAt });
   await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', { message: 'New.' });
+  await incidents.preview(describeRequest('p'), past, startMs);
+  await events.read('page', other);
+  await events.list('page', { states: [end.state], text: 'over', offset: 0, limit: 9 });
   await incidents.delete(describeRequest('i6'), id);
   await incidents.delete(describeRequest('i7'), other);
 }
@@ -98,6 +104,32 @@ async function useDowntime(
   await downtimes.update(describeRequest('d4'), id, end);
   await downtimes.editUpdate(describeRequest('d5'), id, 'endofdowntim', { message: 'Done.' });
   await downtimes.delete(describeRequest('d6'), id);
+}
+
+/** Uses every method of the clock's services, on downtime whose start is due. */
+async function useClock(
+  store: IStatusStore,
+  content: IStatusContentServices,
+  parts: IStatusModuleParts,
+  componentId: string,
+): Promise<void> {
+  const window = { scheduledFor: startMs - 2000, scheduledUntil: startMs - 1000 };
+  const opening = {
+    name: 'Late',
+    message: 'Planned work.',
+    ...window,
+    componentIds: [componentId],
+  };
+  await content.downtimes.open(describeRequest('t1'), opening);
+  const gate = { isCaughtUp: (): Promise<boolean> => Promise.resolve(true) };
+  const clockwork = createStatusClockServices(store, gate, parts);
+  const { downtimeNotices, incidentReminders, timeSteps, waitingSteps } = clockwork;
+  await timeSteps.takeDueSteps('page');
+  await waitingSteps.listNotices('page');
+  await downtimeNotices.listSoon('page');
+  await downtimeNotices.listHeld('page');
+  await downtimeNotices.listMissed('page');
+  await incidentReminders.listNotices('page');
 }
 
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
@@ -132,6 +164,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
     const componentId = await useComponents(content);
     await useIncidents(content, componentId);
     await useDowntime(content, componentId);
+    await useClock(store, content, parts, componentId);
 
     const scans: string[] = [];
     for (const sql of texts) {

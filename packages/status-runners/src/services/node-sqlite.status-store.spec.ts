@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach } from 'vitest';
 
+import { describeStatusClockContract } from '@stainlex/status/test-support/status-clock-contract';
 import { describeStatusComponentsContract } from '@stainlex/status/test-support/status-components-contract';
 import { describeStatusDowntimesContract } from '@stainlex/status/test-support/status-downtimes-contract';
 import { describeStatusIncidentsContract } from '@stainlex/status/test-support/status-incidents-contract';
@@ -47,3 +48,4 @@ describeStatusStoreContract('NodeSqliteStatusDatabase', databases);
 describeStatusComponentsContract('NodeSqliteStatusDatabase', databases);
 describeStatusIncidentsContract('NodeSqliteStatusDatabase', databases);
 describeStatusDowntimesContract('NodeSqliteStatusDatabase', databases);
+describeStatusClockContract('NodeSqliteStatusDatabase', databases);

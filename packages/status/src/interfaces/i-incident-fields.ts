@@ -8,4 +8,6 @@ export interface IIncidentFields {
   impactOverride: IncidentImpact | null;
   /** When the trouble began. When it ended is the time of the update that resolved it. */
   startedAt: number;
+  /** The team's own data about it, a JSON object; `null` for none. */
+  metadataJson: string | null;
 }

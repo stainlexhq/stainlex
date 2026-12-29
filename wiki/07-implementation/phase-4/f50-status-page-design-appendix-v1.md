@@ -25,7 +25,7 @@ CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER
 
 CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 );
 CREATE TABLE publication (
@@ -100,6 +100,7 @@ CREATE TABLE incidentComponent (         -- the status an open incident claims f
 CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
+  isTellingWanted INTEGER NOT NULL DEFAULT 1,                        -- whether its maker wants people told
   isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 );
 CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
@@ -111,10 +112,13 @@ CREATE TABLE template (
 CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
   componentId TEXT PRIMARY KEY REFERENCES component(id), state TEXT NOT NULL, failingSince INTEGER, passingSince INTEGER,
   dismissedSince INTEGER,                -- the failingSince a person waved away; nothing opens for it again
-  lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
+  incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
   automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE feedSource (location TEXT PRIMARY KEY, writtenAt INTEGER, readAt INTEGER, isQuietTold INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE feedSource (                -- the last good feed of each location (design §6.2); private, as the feed is
+  store TEXT NOT NULL, location TEXT NOT NULL, writtenAt INTEGER NOT NULL, readAt INTEGER NOT NULL,
+  feedJson TEXT NOT NULL, PRIMARY KEY (store, location)
+);
 CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/; a conflict stays until a person decides
   id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('takenIn','conflict','decided')), reason TEXT,
   documentJson TEXT NOT NULL, seenAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0
@@ -191,8 +195,15 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
 
+`incident.teamRemindersJson` also holds (task 1754): `openSince`, from which the hours in `open` count, since an incident can
+be opened again; and for downtime the planned times of which the team was told, `startToldFor`, `endHeldFor`, `endAskedFor`
+and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part keeps the keys of the others.
+
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.
+
+`incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
+Core, which sends the first mail. `isTold` says something else, that people were told.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
@@ -311,8 +322,8 @@ Screens have `read` for a GET and `write` for a POST.
 
 | Route | Does | Role | Limit | Scope |
 |---|---|---|---|---|
-| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style, scripts and icon; nothing else is served from a file | none | `open` | none |
-| `GET, POST /set-up` | The first screen; 404 once there is a page | owner | `read`, `write` | session |
+| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style and scripts, and the team's logos and icon out of the public store; nothing else is served from a file | none | `open` | none |
+| `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
 | `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
@@ -334,7 +345,7 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
-| Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
 | + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
@@ -345,6 +356,34 @@ scope: `read`, `write` or `admin`, each holding the one before.
 
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`.
+
+As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
+form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
+if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+
+As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
+
+- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
+  switches about telling people are taken, not kept, and come back as `false`. So are
+  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
+- **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
+  (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
+  update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
+  its offset.
+- **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
+  JSON at most. A new one takes the place of the old. It is on no public file.
+- **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
+  all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
+  with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
+- **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
+- **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
+  in uptime. One created as `resolved` without any time is over now, and has no length.
+- **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
+- **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
+  a decision, not the dismissed and the withdrawn ones.
+- **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
+  a `read` key may ask. It does not preview downtime.
 
 ## E. Public files
 

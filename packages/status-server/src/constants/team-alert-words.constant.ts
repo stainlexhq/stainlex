@@ -1,3 +1,10 @@
+import { ServerJob } from '../enums/server-job.enum.js';
+
+/** What the team calls the jobs of the server, beside the parts of `status.yml`. */
+export const serverJobLabels = [
+  { part: ServerJob.clock, label: 'starting and ending downtime' },
+] as const;
+
 /** The words of the messages to the team (F50, design part 1 §2). */
 export const teamAlertWords = {
   /** Before every title, so that a phone shows at a glance what is speaking. */
@@ -6,6 +13,12 @@ export const teamAlertWords = {
   stopped: 'Not working',
   /** Before the name of a part that is back. */
   back: 'Working again',
+  /** Before the name of a part that works, but not all of it. */
+  troubled: 'Look at this',
+  /** Before the name of such a part, when some of that is over. */
+  untroubled: 'Over',
+  /** The last line of a message with many lines. */
+  andMore: (count: number): string => `And ${count} more.`,
   /** The text of the link in Slack. */
   openLink: 'Open the admin',
 } as const;

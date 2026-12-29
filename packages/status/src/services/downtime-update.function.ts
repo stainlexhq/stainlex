@@ -27,7 +27,8 @@ const usualTexts: ReadonlyMap<IncidentState, string> = new Map([
 ]);
 
 /** An update still to be put into the timeline of a downtime. */
-type NewUpdate = IDowntimeUpdateFields & Required<Pick<IDowntimeUpdateFields, 'updateId'>>;
+export type NewDowntimeUpdate = IDowntimeUpdateFields &
+  Required<Pick<IDowntimeUpdateFields, 'updateId'>>;
 
 /**
  * Changes the fields of a downtime itself (F50, SP-53, SP-59).
@@ -65,7 +66,7 @@ export function describeChangedDowntime(
 export function addDowntimeUpdate(
   maker: ChangeActorKind,
   present: IDowntime,
-  fields: NewUpdate,
+  fields: NewDowntimeUpdate,
   atMs: number,
 ): IIncidentUpdate[] {
   const fitting = withFittingTime(maker, present, fields);
@@ -82,7 +83,11 @@ export function addDowntimeUpdate(
  * @returns what a maker says. A late step of the clock, dated before something that was said since, takes the time of that:
  *   the clock can choose no other, and must not be stuck.
  */
-function withFittingTime(maker: ChangeActorKind, present: IDowntime, fields: NewUpdate): NewUpdate {
+function withFittingTime(
+  maker: ChangeActorKind,
+  present: IDowntime,
+  fields: NewDowntimeUpdate,
+): NewDowntimeUpdate {
   const lastTime = present.updates.at(-1)?.displayAt;
   const { displayAt } = fields;
   const isTooEarly = displayAt !== undefined && lastTime !== undefined && displayAt < lastTime;

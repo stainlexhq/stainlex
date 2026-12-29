@@ -50,22 +50,26 @@ function listParts(
  *
  * @param view - the page.
  * @param values - the fields.
- * @returns the preview.
+ * @param startedAtMs - the typed start, as it was read; `null` when there is none that can be read.
+ * @returns the preview, its times in the page's zone.
  */
 export function describeValues(
   view: IIncidentScreenView,
   values: IIncidentValues,
+  startedAtMs: number | null,
 ): IIncidentPreview {
   const { dateText, timeText } = values.start;
   const state = values.isOver ? IncidentState.resolved : (values.state as IncidentState);
   const parts = listParts(view.components, values.statuses);
   const typedStart = [dateText, timeText].filter((text) => text !== '').join(', ');
-  const now = formatDayAndClock(view.nowMs, view.nowMs, view.page.timeZone);
+  const toText = (atMs: number): string => formatDayAndClock(atMs, view.nowMs, view.page.timeZone);
+  const now = toText(view.nowMs);
+  const unread = typedStart === '' ? now : typedStart;
   return {
     mark: chooseMark(state, { components: parts, impact: IncidentImpact.none }),
     stateLabel: incidentWords.states[state] ?? '',
     name: values.name,
-    started: typedStart === '' ? now : typedStart,
+    started: startedAtMs === null ? unread : toText(startedAtMs),
     now,
     message: values.message,
     parts,
@@ -73,7 +77,7 @@ export function describeValues(
 }
 
 /**
- * Says what readers will see of a draft that is published as it is.
+ * Says what readers will see of a draft that is published as it is, or of an incident that a call of the API would make.
  *
  * @param view - the page.
  * @param incident - the draft.
@@ -81,7 +85,7 @@ export function describeValues(
  * @returns the preview.
  */
 export function describeDraft(
-  view: IIncidentScreenView,
+  view: Pick<IIncidentScreenView, 'page' | 'components' | 'nowMs'>,
   incident: IIncident,
   state: IncidentState,
 ): IIncidentPreview {

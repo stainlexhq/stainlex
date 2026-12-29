@@ -1,6 +1,4 @@
 import { siteModelVersion } from '../constants/site-model-version.constant.js';
-import { PageTheme } from '../enums/page-theme.enum.js';
-import type { IPublicPageSettings } from '../interfaces/i-public-page-settings.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
@@ -16,12 +14,13 @@ import type { ISiteRows } from '../interfaces/i-site-rows.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
+import { readPageFields } from './read-page-fields.function.js';
 
-/** What the team wrote about its page. */
-type PageWords = Pick<ISitePage, 'headline' | 'description' | 'links' | 'isHiddenFromSearch'>;
-
-/** The page's colours and images. */
-type PageLook = Pick<ISitePage, 'theme' | 'accentColour' | 'logoKey' | 'faviconKey'>;
+/** The rows of the 90 days by the component they are of, each list in the order of the rows. */
+interface IComponentHistory {
+  spans: ReadonlyMap<string, ISiteRows['spans']>;
+  importedDays: ReadonlyMap<string, ISiteRows['importedDays']>;
+}
 
 /**
  * Makes the public model from the page's rows (F50, design part 1 §5.3): the one door through which anything becomes
@@ -43,6 +42,11 @@ export class SiteModelMapperService {
    */
   mapSiteModel({ rows, days, figures, edition }: ISiteModelSource): ISiteModel {
     const storedFileIds = new Set(edition.emergencyFileIds);
+    // Looked up once for each component, of which there can be 1,100.
+    const history: IComponentHistory = {
+      spans: Map.groupBy(rows.spans, ({ componentId }) => componentId),
+      importedDays: Map.groupBy(rows.importedDays, ({ componentId }) => componentId),
+    };
     return {
       schemaVersion: siteModelVersion,
       serial: edition.serial,
@@ -60,7 +64,7 @@ export class SiteModelMapperService {
       })),
       components: rows.components
         .filter(({ archivedAtMs }) => archivedAtMs === null)
-        .map((component) => this.mapComponent(component, rows, figures.components)),
+        .map((component) => this.mapComponent(component, history, figures.components)),
       events: this.mapEvents(rows),
       emergencyIds: rows.heldEmergencyIds.filter((id) => storedFileIds.has(id)),
     };
@@ -68,41 +72,14 @@ export class SiteModelMapperService {
 
   /** Makes the page's name and look, with the default of each setting nobody made. */
   private mapPage(row: ISitePageRow, publicUrl: string): ISitePage {
-    const settings = JSON.parse(row.settingsJson) as IPublicPageSettings;
-    return {
-      id: row.id,
-      name: row.name,
-      url: publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl,
-      timeZone: row.timeZone,
-      ...this.mapWords(settings),
-      ...this.mapLook(settings),
-    };
-  }
-
-  /** Copies the settings that are words, by name. */
-  private mapWords(settings: IPublicPageSettings): PageWords {
-    return {
-      headline: settings.headline ?? null,
-      description: settings.description ?? null,
-      links: (settings.links ?? []).map(({ label, url }) => ({ label, url })),
-      isHiddenFromSearch: settings.isHiddenFromSearch ?? false,
-    };
-  }
-
-  /** Copies the settings of the look, by name. */
-  private mapLook(settings: IPublicPageSettings): PageLook {
-    return {
-      theme: settings.theme ?? PageTheme.dark,
-      accentColour: settings.accentColour ?? null,
-      logoKey: settings.logoKey ?? null,
-      faviconKey: settings.faviconKey ?? null,
-    };
+    const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
+    return { id: row.id, url, ...readPageFields(row) };
   }
 
   /** Makes one component on the page. */
   private mapComponent(
     row: ISiteComponentRow,
-    rows: ISiteRows,
+    history: IComponentHistory,
     figuresById: ISiteFigures['components'],
   ): ISiteComponent {
     const figures = figuresById.get(row.id);
@@ -119,25 +96,27 @@ export class SiteModelMapperService {
       shownStatus: figures.shownStatus,
       ownStatus: row.ownStatus,
       isShownOnlyWhenDegraded: row.isShownOnlyWhenDegraded === 1,
-      uptime: row.isUptimeShown === 1 ? this.mapUptime(row.id, rows, figures) : null,
+      uptime: row.isUptimeShown === 1 ? this.mapUptime(row.id, history, figures) : null,
     };
   }
 
   /** Makes a component's 90 days. */
   private mapUptime(
     componentId: string,
-    { spans, importedDays }: ISiteRows,
+    { spans, importedDays }: IComponentHistory,
     { uptimePercent, runs }: ISiteComponentFigures,
   ): ISiteUptime {
     return {
       uptimePercent,
       runs: runs.map(({ firstDay, dayCount, status }) => ({ firstDay, dayCount, status })),
-      spans: spans
-        .filter((span) => span.componentId === componentId)
-        .map(({ status, startedAtMs, endedAtMs }) => ({ status, startedAtMs, endedAtMs })),
-      importedDays: importedDays
-        .filter((imported) => imported.componentId === componentId)
-        .map(({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds })),
+      spans: (spans.get(componentId) ?? []).map(({ status, startedAtMs, endedAtMs }) => ({
+        status,
+        startedAtMs,
+        endedAtMs,
+      })),
+      importedDays: (importedDays.get(componentId) ?? []).map(
+        ({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds }),
+      ),
     };
   }
 

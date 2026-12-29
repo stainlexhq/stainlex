@@ -10,6 +10,7 @@ import {
 } from '@stainlex/status';
 
 import { MemberRole } from '../enums/member-role.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
 import { readSentForm } from './sent-page.spec-support.js';
 
@@ -20,6 +21,9 @@ const componentNames = ['Payments API', 'Webhooks', 'Dashboard'];
 
 /** The admin over a page with components, and people of each role who are signed in, at half a minute past 14:12. */
 export class IncidentScreens {
+  /** The zone the browser has told, as the admin's script does; `null` for a browser without a script. */
+  zoneCookie: string | null = null;
+
   private changeCount = 0;
 
   private constructor(
@@ -31,8 +35,8 @@ export class IncidentScreens {
     private readonly cookies: ReadonlyMap<string, string>,
   ) {}
 
-  /** Opens the admin; close it after the test. */
-  static async open(): Promise<IncidentScreens> {
+  /** Opens the admin, with what its host sets otherwise; close it after the test. */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<IncidentScreens> {
     const access = await AdminAccess.open();
     access.clock.advance(Date.parse('2026-12-29T14:12:30Z') - access.clock.now().getTime());
     const { store } = access.server;
@@ -60,7 +64,7 @@ export class IncidentScreens {
       cookies.set(role, await access.signIn(role));
     }
     const content = createStatusModule(access.parts).createContentServices(store);
-    const screens = new IncidentScreens(access, content, await access.openAdmin(), cookies);
+    const screens = new IncidentScreens(access, content, await access.openAdmin(options), cookies);
     for (const name of componentNames) {
       await content.components.create(screens.asMember('owner'), { name });
     }
@@ -134,7 +138,7 @@ export class IncidentScreens {
 
   /** Opens a screen and gives the answer. */
   request(path: string, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ path, cookie: this.cookies.get(role) ?? '' });
+    return this.sendRequest({ path, cookie: this.buildCookie(role) });
   }
 
   /** Opens a screen and gives its HTML. */
@@ -144,7 +148,7 @@ export class IncidentScreens {
 
   /** Sends a form as it is. */
   send(path: string, form: URLSearchParams, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ method: 'POST', path, form, cookie: this.cookies.get(role) ?? '' });
+    return this.sendRequest({ method: 'POST', path, form, cookie: this.buildCookie(role) });
   }
 
   /**
@@ -171,6 +175,12 @@ export class IncidentScreens {
       throw new Error(`answered with ${String(response.status)}`);
     }
     return this.open(path);
+  }
+
+  /** @returns the cookies of the browser of somebody with a role. */
+  private buildCookie(role: string): string {
+    const session = this.cookies.get(role) ?? '';
+    return this.zoneCookie === null ? session : `${session}; stainlex_zone=${this.zoneCookie}`;
   }
 }
 

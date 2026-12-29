@@ -1,7 +1,4 @@
-import {
-  dashboardFailureDetailKept,
-  dashboardUptimeWindowDays,
-} from '../constants/dashboard.constant.js';
+import { dashboardFailureDetailKept } from '../constants/dashboard.constant.js';
 import { historyRecentKept } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { IDashboardAlertRun } from '../interfaces/i-dashboard-alert-run.js';
@@ -10,23 +7,19 @@ import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-lo
 import type { IDashboardLastFailure } from '../interfaces/i-dashboard-last-failure.js';
 import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
 import type { IDashboardPresentCheck } from '../interfaces/i-dashboard-present-check.js';
+import type { IDashboardSources } from '../interfaces/i-dashboard-sources.js';
 import type { IDashboardSummarySource } from '../interfaces/i-dashboard-summary-source.js';
 import type { IDashboardUnavailableHistory } from '../interfaces/i-dashboard-unavailable-history.js';
-import type { IDashboardUptime } from '../interfaces/i-dashboard-uptime.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheckSummary } from '../interfaces/i-run-history-check-summary.js';
-import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryResult } from '../interfaces/i-run-history-result.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { applyDashboardClaims, readDashboardClaims } from './dashboard-claims.function.js';
 import { checkNamePattern } from '../schemas/monitor-step.schema.js';
-import { RunHistorySummaryService } from './run-history-summary.service.js';
-
-/** One UTC day in milliseconds. */
-const dayMs = 86_400_000;
+import { DashboardDaysService } from './dashboard-days.service.js';
 
 /** A check name that is safe as a page path (the check file's own pattern): nothing can leave `--out`. */
 const checkNameExpression = new RegExp(checkNamePattern);
@@ -50,7 +43,7 @@ function compareNewestFirst(
 
 /**
  * Reads the run history the dashboard shows and merges it per check and location (F48 M17, design §4.7, appendix
- * §A.4): each location's summary, each failed check's newest failure details, and each check's newest quorum claims
+ * §A.4): each location's summary and daily files (F50, appendix 2 §G), each failed check's newest failure details, and each check's newest quorum claims
  * (design 2 §7.5).
  *
  * @remarks
@@ -60,7 +53,7 @@ function compareNewestFirst(
  * but in neither `failures` nor `latencyBuckets`, so passed runs are the buckets' total less the failures.
  */
 export class DashboardModelService {
-  constructor(private readonly summaries = new RunHistorySummaryService()) {}
+  constructor(private readonly days = new DashboardDaysService()) {}
 
   /**
    * Reads every history and builds the dashboard's model.
@@ -73,6 +66,27 @@ export class DashboardModelService {
     histories: readonly string[],
     createStore: (history: string) => IRunHistoryStore & IAlertClaimStore,
   ): Promise<IDashboardModel> {
+    const listed = await this.listSources(histories, createStore);
+    const withDays = await this.days.readDays(this.keepNewestPerLocation(listed.sources));
+    const newestSources = withDays.sources;
+    const unavailable = [...listed.unavailable, ...withDays.unavailable];
+    const failures = await this.readFailures(newestSources);
+    const built = this.buildChecks(newestSources, failures);
+    const claims = await readDashboardClaims(
+      newestSources,
+      built.checks.map(({ name }) => name),
+    );
+    const checks = built.checks.map((check) =>
+      applyDashboardClaims(check, claims.get(check.name) ?? []),
+    );
+    return { histories, unavailable, ...built, checks };
+  }
+
+  /** Lists every history's summaries, without what cannot be read. */
+  private async listSources(
+    histories: readonly string[],
+    createStore: (history: string) => IRunHistoryStore & IAlertClaimStore,
+  ): Promise<IDashboardSources> {
     const unavailable: IDashboardUnavailableHistory[] = [];
     const sources: IDashboardSummarySource[] = [];
     const reads = await Promise.all(
@@ -94,17 +108,7 @@ export class DashboardModelService {
         }
       }
     }
-    const newestSources = this.keepNewestPerLocation(sources);
-    const failures = await this.readFailures(newestSources);
-    const built = this.buildChecks(newestSources, failures);
-    const claims = await readDashboardClaims(
-      newestSources,
-      built.checks.map(({ name }) => name),
-    );
-    const checks = built.checks.map((check) =>
-      applyDashboardClaims(check, claims.get(check.name) ?? []),
-    );
-    return { histories, unavailable, ...built, checks };
+    return { sources, unavailable };
   }
 
   /**
@@ -222,8 +226,8 @@ export class DashboardModelService {
       facts: this.pickNewestFacts(present),
       isFailing: locations.some(({ status }) => status === MonitorCheckStatus.failed),
       locations,
-      uptime: this.measureUptime(allDays, referenceDay),
-      p95Ms: this.readNewestDayPercentile(allDays, referenceDay, 0.95),
+      uptime: this.days.measureUptime(allDays, referenceDay),
+      p95Ms: this.days.readNewestDayPercentile(allDays, referenceDay, 0.95),
       lastFailure: lastFailures.sort(compareNewestFirst)[0] ?? null,
       openClaim: present.find(({ check }) => check.openClaim !== null)?.check.openClaim ?? null,
       claims: [],
@@ -283,9 +287,9 @@ export class DashboardModelService {
       streak,
       streakSince: recent[recent.length - streak]?.startedAt ?? null,
       isStreakOpenEnded: streak === historyRecentKept,
-      uptime: this.measureUptime(days, referenceDay),
-      p50Ms: this.readNewestDayPercentile(days, referenceDay, 0.5),
-      p95Ms: this.readNewestDayPercentile(days, referenceDay, 0.95),
+      uptime: this.days.measureUptime(days, referenceDay),
+      p50Ms: this.days.readNewestDayPercentile(days, referenceDay, 0.5),
+      p95Ms: this.days.readNewestDayPercentile(days, referenceDay, 0.95),
     };
   }
 
@@ -297,50 +301,5 @@ export class DashboardModelService {
       streak += 1;
     }
     return streak;
-  }
-
-  /** The uptime of every window over the days of one or more locations. */
-  private measureUptime(
-    dayLists: readonly IRunHistoryDay[][],
-    referenceDay: number,
-  ): IDashboardUptime {
-    const measure = (windowDays: number): number | null => {
-      const days = this.selectWindow(dayLists, referenceDay, windowDays);
-      const runs = days.reduce((sum, day) => sum + day.runs, 0);
-      const passed = days.reduce(
-        (sum, day) =>
-          sum + day.latencyBuckets.reduce((total, count) => total + count, 0) - day.failures,
-        0,
-      );
-      return runs === 0 ? null : passed / runs;
-    };
-    return {
-      lastDay: measure(dashboardUptimeWindowDays.lastDay),
-      lastWeek: measure(dashboardUptimeWindowDays.lastWeek),
-      lastMonth: measure(dashboardUptimeWindowDays.lastMonth),
-    };
-  }
-
-  /** A latency percentile over the newest UTC day, the buckets of every location summed. */
-  private readNewestDayPercentile(
-    dayLists: readonly IRunHistoryDay[][],
-    referenceDay: number,
-    fraction: number,
-  ): number | null {
-    const buckets = this.selectWindow(dayLists, referenceDay, 1).reduce<number[]>(
-      (sums, day) => day.latencyBuckets.map((count, index) => count + (sums[index] ?? 0)),
-      [],
-    );
-    return this.summaries.readLatencyPercentile(buckets, fraction);
-  }
-
-  /** The days of every list inside the window of `windowDays` UTC days ending with the reference day. */
-  private selectWindow(
-    dayLists: readonly IRunHistoryDay[][],
-    referenceDay: number,
-    windowDays: number,
-  ): IRunHistoryDay[] {
-    const oldestKept = new Date(referenceDay - (windowDays - 1) * dayMs).toISOString().slice(0, 10);
-    return dayLists.flat().filter((day) => day.date >= oldestKept);
   }
 }

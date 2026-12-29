@@ -91,7 +91,7 @@ describe.each([
     }
 
     expect((await store.readClaims('cards', 3)).map(({ seq }) => seq)).toEqual([12, 11, 10]);
-    await store.prune('eu-west', '2026-01-01', 100);
+    await store.prune('eu-west', '2026-01-01', 100, '2024-11-28');
     const kept = await store.readClaims('cards', 100);
     expect(kept).toHaveLength(keptAfterPrune);
     expect(kept[0]?.seq).toBe(alertClaimsKept + 2);

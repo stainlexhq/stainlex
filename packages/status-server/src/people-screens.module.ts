@@ -22,15 +22,17 @@ export function createPeopleRoutes(
 ): readonly Route[] {
   const { store, adminUrl, sessions, pages, members, forms, signInScreen } = sources;
   const changeForms = new ChangeFormService(parts.random);
+  const memberChanges = new MemberChangeService(store, members, sessions, parts);
   const people = new PeopleScreenService({
     pages,
     members,
-    memberChanges: new MemberChangeService(store, members, sessions, parts),
+    memberChanges,
     keys: new ApiKeyService(store, parts),
     changeForms,
     peopleContent: new PeopleContentService(forms, changeForms, signInScreen.providers, adminUrl),
     keyContent: new ApiKeyContentService(forms, changeForms),
     clock: parts.clock,
   });
-  return [...people.buildRoutes(), ...new OwnAccountScreenService(sources).buildRoutes()];
+  const ownAccount = new OwnAccountScreenService({ ...sources, changeForms, memberChanges });
+  return [...people.buildRoutes(), ...ownAccount.buildRoutes()];
 }

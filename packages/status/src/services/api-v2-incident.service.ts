@@ -1,9 +1,8 @@
-import { pageWords } from '../constants/page-words.constant.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IApiV2AffectedComponent } from '../interfaces/i-api-v2-affected-component.js';
 import type { IApiV2Component } from '../interfaces/i-api-v2-component.js';
-import type { ApiV2EventStatus, IApiV2Event } from '../interfaces/i-api-v2-event.js';
+import type { IApiV2Event } from '../interfaces/i-api-v2-event.js';
 import type { IApiV2EventContext } from '../interfaces/i-api-v2-event-context.js';
 import type { IApiV2Incident } from '../interfaces/i-api-v2-incident.js';
 import type { IApiV2Maintenance } from '../interfaces/i-api-v2-maintenance.js';
@@ -12,6 +11,7 @@ import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteStatusChange } from '../interfaces/i-site-status-change.js';
+import { toApiV2Body, toApiV2PartName, toApiV2Status } from './api-v2-event.function.js';
 import type { TimeWriter } from './offset-time.function.js';
 
 /** Turns the model's events into the incidents and maintenances of the `/api/v2` files (F50, task 1766, raw 15 §9.2). */
@@ -64,7 +64,7 @@ export class ApiV2IncidentService {
     return {
       id: event.id,
       name: event.name,
-      status: hasPostmortem ? 'postmortem' : toStatus(event.state),
+      status: hasPostmortem ? 'postmortem' : toApiV2Status(event.state),
       created_at: writeTime(event.publishedAtMs),
       updated_at: writeTime(event.updatedAtMs),
       monitoring_at: writeOptionalTime(event.monitoringAtMs, writeTime),
@@ -89,8 +89,8 @@ export class ApiV2IncidentService {
     const { writeTime } = context;
     return {
       id: update.id,
-      status: toStatus(update.state),
-      body: toBody(update),
+      status: toApiV2Status(update.state),
+      body: toApiV2Body(update),
       incident_id: eventId,
       created_at: writeTime(update.createdAtMs),
       updated_at: writeTime(update.editedAtMs ?? update.createdAtMs),
@@ -105,7 +105,7 @@ export class ApiV2IncidentService {
     };
   }
 
-  /** @returns what an update changed about a component. UNCONFIRMED: the ` - ` between the group's name and its own. */
+  /** @returns what an update changed about a component. */
   private mapChange(
     { componentId, name, oldStatus, newStatus }: ISiteStatusChange,
     { componentsById }: IApiV2EventContext,
@@ -114,7 +114,7 @@ export class ApiV2IncidentService {
     const group = groupId === null ? undefined : componentsById.get(groupId);
     return {
       code: componentId,
-      name: group === undefined ? name : `${group.name} - ${name}`,
+      name: toApiV2PartName(name, group?.name),
       old_status: oldStatus,
       new_status: newStatus,
     };
@@ -132,17 +132,6 @@ function createContext(
     componentsById: new Map(components.map((component) => [component.id, component])),
     writeTime,
   };
-}
-
-/** @returns the state as Statuspage has it. It has none for "cancelled" (F50, design part 2 §8.3). */
-function toStatus(state: PublicEventState): ApiV2EventStatus {
-  return state === PublicEventState.cancelled ? PublicEventState.completed : state;
-}
-
-/** @returns the text of an update. One that cancels says so first, because its state no longer does. */
-function toBody({ state, text }: ISiteEventUpdate): string {
-  if (state !== PublicEventState.cancelled) return text;
-  return [pageWords.events.wasCancelled, text].filter((part) => part !== '').join('\n\n');
 }
 
 /** @returns a time that may not have come. */

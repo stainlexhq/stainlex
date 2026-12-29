@@ -113,6 +113,11 @@ function d1Rig(): Promise<IHistoryRig> {
           ({ location, checkName, startedAt, runId }) =>
             `history/failures/${location}/${checkName}/${runName(startedAt, runId)}`,
         ),
+        ...database.dayTable
+          .select<{ location: string; day: string }>(
+            'SELECT DISTINCT location, day FROM _stainlex_monitor_day',
+          )
+          .map(({ location, day }) => `history/days/${location}/${day}.json`),
         ...database.summaries.map(({ location }) => `history/summary/${location}.json`),
       ].sort(),
   });
@@ -199,6 +204,7 @@ describe('RoutingRunHistoryStore (F48 M17, task 1213)', () => {
       check: passedCheck,
     });
     const keys = [
+      'history/days/eu-west/2026-12-18.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r1.json',
       'history/summary/eu-west.json',
     ];
@@ -233,7 +239,7 @@ describe('status feed (F50 task 1707)', () => {
       }
       expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
       expect((await rig.store.readFeed(specLocation)).feed, name).toEqual(buildFeed('r2'));
-      await rig.store.prune(specLocation, '2027-12-29', 0);
+      await rig.store.prune(specLocation, '2027-12-29', 0, '2027-12-29');
       expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
     }
   });
@@ -257,6 +263,7 @@ describe.each([
       }),
     ).toEqual([]);
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-01.json',
       'history/failures/eu-west/cards/2026-12-01T10-00-00.000Z-r1.json',
       'history/runs/eu-west/2026-12-01/2026-12-01T10-00-00.000Z-r1.json',
       'history/summary/eu-west.json',
@@ -276,8 +283,10 @@ describe.each([
     ]);
     expect(summary?.updatedAt).toBe('2026-12-18T10:00:00.900Z');
 
-    await rig.store.prune('eu-west', '2026-12-18', 100);
+    await rig.store.prune('eu-west', '2026-12-18', 100, '2025-11-14');
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-01.json',
+      'history/days/eu-west/2026-12-18.json',
       'history/failures/eu-west/cards/2026-12-01T10-00-00.000Z-r1.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r2.json',
       'history/summary/eu-west.json',
@@ -303,6 +312,8 @@ describe.each([
     ]);
     expect(written).toEqual([[], []]);
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-18.json',
+      'history/days/us-east/2026-12-18.json',
       'history/failures/eu-west/cards/2026-12-18T10-00-00.000Z-r1.json',
       'history/failures/us-east/cards/2026-12-18T10-00-00.000Z-r2.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r1.json',

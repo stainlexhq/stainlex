@@ -75,11 +75,36 @@ describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
     }
 
     expect(await client.listObjects('site', '')).toEqual([
-      { name: 'a', generation: '2', modifiedAt: new Date('2026-12-28T10:00:02.000Z') },
-      { name: 'b', generation: '3', modifiedAt: new Date('2026-12-28T10:00:03.000Z') },
-      { name: 'c', generation: '1', modifiedAt: new Date('2026-12-28T10:00:01.000Z') },
-      { name: 'd', generation: '4', modifiedAt: new Date('2026-12-28T10:00:04.000Z') },
-      { name: 'e', generation: '5', modifiedAt: new Date('2026-12-28T10:00:05.000Z') },
+      {
+        name: 'a',
+        generation: '2',
+        modifiedAt: new Date('2026-12-28T10:00:02.000Z'),
+        sizeBytes: 1,
+      },
+      {
+        name: 'b',
+        generation: '3',
+        modifiedAt: new Date('2026-12-28T10:00:03.000Z'),
+        sizeBytes: 1,
+      },
+      {
+        name: 'c',
+        generation: '1',
+        modifiedAt: new Date('2026-12-28T10:00:01.000Z'),
+        sizeBytes: 1,
+      },
+      {
+        name: 'd',
+        generation: '4',
+        modifiedAt: new Date('2026-12-28T10:00:04.000Z'),
+        sizeBytes: 1,
+      },
+      {
+        name: 'e',
+        generation: '5',
+        modifiedAt: new Date('2026-12-28T10:00:05.000Z'),
+        sizeBytes: 1,
+      },
     ]);
     expect(server.requests).toHaveLength(3);
     expect(await client.list('site', '')).toEqual(['a', 'b', 'c', 'd', 'e']);
@@ -92,7 +117,7 @@ describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
       server.listedUpdatedOverride = { updated };
 
       await expect(client.listObjects('site', '')).rejects.toThrow(
-        'Cloud Storage listed an object without a generation or a modification time',
+        'Cloud Storage listed an object without a generation, a modification time or a size',
       );
       expect(await client.list('site', '')).toEqual(['a']);
     },

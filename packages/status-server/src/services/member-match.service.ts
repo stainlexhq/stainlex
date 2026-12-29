@@ -14,8 +14,10 @@ import { memberActions } from '../constants/member-actions.constant.js';
 import { SignInRefusal } from '../enums/sign-in-refusal.enum.js';
 import { SignInRefusedException } from '../exceptions/sign-in-refused.exception.js';
 import type { IKnownMemberRow } from '../interfaces/i-known-member-row.js';
+import type { IMemberNameRow } from '../interfaces/i-member-name-row.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 import { buildPageChange } from './build-page-change.function.js';
+import { toNameTexts } from './member-change.service.js';
 import type { MemberService } from './member.service.js';
 
 /**
@@ -147,15 +149,25 @@ export class MemberMatchService {
    *   no person, which its column refuses.
    */
   private async linkIdentity(
-    { issuer, subject }: ISignInIdentity,
+    { issuer, subject, name }: ISignInIdentity,
     memberId: string,
     condition: string,
   ): Promise<void> {
+    const oldName = await this.readMailboxName(memberId);
+    const isNamed = oldName !== null && name !== oldName;
     await this.writeLogged(
       memberId,
       memberActions.addSignInMethod,
-      [{ name: 'issuer', text: issuer }],
+      [{ name: 'issuer', text: issuer }, ...(isNamed ? toNameTexts({ name, oldName }) : [])],
       [
+        ...(isNamed
+          ? [
+              {
+                sql: 'UPDATE member SET name = ?1 WHERE id = ?2 AND name = ?3',
+                values: [name, memberId, oldName],
+              },
+            ]
+          : []),
         {
           sql: `INSERT INTO memberIdentity (issuer, subject, memberId)
             VALUES (?1, ?2, (SELECT id FROM member WHERE id = ?3 AND disabledAt IS NULL AND ${condition}))`,
@@ -163,6 +175,21 @@ export class MemberMatchService {
         },
       ],
     );
+  }
+
+  /**
+   * Finds out whether nobody has said yet what a person is called. Whoever came in by a link of the host has the name of
+   * their mailbox, until a provider knows a better one.
+   *
+   * @param memberId - the person.
+   * @returns that name; `null` for somebody with a name of their own.
+   */
+  private async readMailboxName(memberId: string): Promise<string | null> {
+    const [row] = await this.store.reader.readAll<IMemberNameRow>({
+      sql: "SELECT id, name FROM member WHERE id = ?1 AND name = substr(email, 1, instr(email, '@') - 1)",
+      values: [memberId],
+    });
+    return row?.name ?? null;
   }
 
   /** Makes a new person. The database takes no second one with the same address or the same way to sign in. */

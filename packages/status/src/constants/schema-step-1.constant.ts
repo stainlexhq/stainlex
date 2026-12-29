@@ -19,7 +19,7 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL)`,
     `CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 )`,
     `CREATE TABLE publication (
@@ -89,16 +89,20 @@ export const schemaStep1: ISchemaStep = {
     `CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
+  isTellingWanted INTEGER NOT NULL DEFAULT 1,                        -- whether its maker wants people told
   isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 )`,
     `CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt)`,
     `CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
   componentId TEXT PRIMARY KEY REFERENCES component(id), state TEXT NOT NULL, failingSince INTEGER, passingSince INTEGER,
   dismissedSince INTEGER,                -- the failingSince a person waved away; nothing opens for it again
-  lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
+  incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
   automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
 )`,
-    `CREATE TABLE feedSource (location TEXT PRIMARY KEY, writtenAt INTEGER, readAt INTEGER, isQuietTold INTEGER NOT NULL DEFAULT 0)`,
+    `CREATE TABLE feedSource (                -- the last good feed of each location (design §6.2); private, as the feed is
+  store TEXT NOT NULL, location TEXT NOT NULL, writtenAt INTEGER NOT NULL, readAt INTEGER NOT NULL,
+  feedJson TEXT NOT NULL, PRIMARY KEY (store, location)
+)`,
     `CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/; a conflict stays until a person decides
   id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('takenIn','conflict','decided')), reason TEXT,
   documentJson TEXT NOT NULL, seenAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0

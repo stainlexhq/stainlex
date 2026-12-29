@@ -45,8 +45,13 @@ const settings = {
   theme: 'auto',
   accentColour: '#0c7552',
   logoKey: 'assets/logo1.png',
+  darkLogoKey: 'assets/logo2.png',
+  isNameInLogo: true,
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
+  customCss: ':root { --status-radius: 2px; }',
+  customHeaderHtml: '<header>Larkmoor</header>',
+  customFooterHtml: '<footer>Bye</footer>',
   reminderHours: `${privateTextMark}ReminderHours`,
 };
 

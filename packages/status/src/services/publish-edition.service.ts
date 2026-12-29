@@ -55,7 +55,10 @@ export class PublishEditionService {
   ): Promise<IPublishManifest | null> {
     const images = listImageKeys(model.page);
     const nextKeys = Object.fromEntries(
-      plan.files.map(({ key, sha256 }) => [key, { sha256, entityTag: '' }]),
+      plan.files.map(({ key, sha256 }) => {
+        const entityTag = state.manifest?.files[key]?.entityTag ?? '';
+        return [key, { sha256, entityTag }];
+      }),
     );
     const next = { images, files: { ...plan.keptFiles, ...nextKeys } };
     // Before the first write: a page written now loads none of the files that are dropped.
@@ -63,10 +66,10 @@ export class PublishEditionService {
     const writtenTags = await this.services.writes.writeFiles(
       this.services.plans.selectWrites(plan, state.manifest, listing),
     );
-    const files = Object.entries(next.files).map(([key, { sha256 }]) => {
-      const entityTag = writtenTags.get(key) ?? state.manifest?.files[key]?.entityTag ?? '';
-      return [key, { sha256, entityTag }] as const;
-    });
+    const files = Object.entries(next.files).map(
+      ([key, { entityTag, sha256 }]) =>
+        [key, { sha256, entityTag: writtenTags.get(key) ?? entityTag }] as const,
+    );
     const manifest = this.services.manifests.createManifest({
       ...{ serial: model.serial, changedAtMs: model.changedAtMs, ...maker, site: plan.site },
       files: Object.fromEntries(files.sort(([first], [second]) => (first < second ? -1 : 1))),

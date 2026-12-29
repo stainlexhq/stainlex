@@ -31,7 +31,7 @@ export interface IPublishPassServices {
   /** Starts again when somebody else was first. */
   readonly contention: PublishContentionService;
   /** Looks after the files of what has left the model. */
-  readonly oldFiles: OldFileService;
+  readonly oldFiles: Pick<OldFileService, 'resolveOldFiles'>;
   /** Deletes what is not published any more. */
   readonly deletes: PublishDeleteService;
 }

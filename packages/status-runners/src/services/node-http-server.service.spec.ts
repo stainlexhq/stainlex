@@ -1,11 +1,13 @@
 import { once } from 'node:events';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
+import { setTimeout } from 'node:timers/promises';
 
 import type { RequestHandlerService } from '@stainlex/status-server';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { IRunningHttpServer } from '../interfaces/i-running-http-server.js';
+import { AfterAnswerService } from './after-answer.service.js';
 import { NodeHttpServerService } from './node-http-server.service.js';
 
 const host = '127.0.0.1';
@@ -94,6 +96,38 @@ describe('NodeHttpServerService (F50, task 1745)', () => {
       const answer = await sendRaw(port, `${line}\r\nConnection: close\r\n\r\n`);
       expect(answer).toMatch(/^HTTP\/1\.1 200 [^]*admin\.invalid$/);
     }
+  });
+
+  it('does what a request leaves for after its answer once that has left, and before it is closed', async () => {
+    const afterAnswer = new AfterAnswerService();
+    const steps: string[] = [];
+    let finishWork: () => void = () => undefined;
+    const worked = new Promise<void>((resolve) => (finishWork = resolve));
+    const server = await new NodeHttpServerService(
+      {
+        handle: async (): Promise<Response> => {
+          afterAnswer.run(async () => {
+            steps.push('work begins');
+            await worked;
+            steps.push('work ends');
+          });
+          afterAnswer.run(() => Promise.reject(new Error('a failure nobody caught')));
+          // Time enough for work that would not wait.
+          await setTimeout(50);
+          steps.push('answer');
+          return new Response('sent');
+        },
+      },
+      afterAnswer,
+    ).listen(0, host);
+
+    expect(await (await fetch(`http://${host}:${server.port}/`)).text()).toBe('sent');
+    const closed = server.close().then(() => steps.push('closed'));
+    await setTimeout(50);
+    expect(steps).toEqual(['answer', 'work begins']);
+    finishWork();
+    await closed;
+    expect(steps).toEqual(['answer', 'work begins', 'work ends', 'closed']);
   });
 
   it('lets a request in flight finish before it closes', async () => {

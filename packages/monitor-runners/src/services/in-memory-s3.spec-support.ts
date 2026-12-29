@@ -61,6 +61,14 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  readObjectBytes(bucket: string, key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    return this.run(() => {
+      const upload = this.uploads.get(`${bucket}/${key}`);
+      return upload === undefined ? null : Uint8Array.from(upload.bytes);
+    });
+  }
+
+  /** @inheritdoc */
   putObjectIf(bucket: string, key: string, body: string, options: IS3PutOptions): Promise<boolean> {
     return this.run(() => {
       const stored = `${bucket}/${key}`;
@@ -116,6 +124,9 @@ export class InMemoryS3ObjectClient implements IS3ObjectClient {
       key,
       etag: this.etags.get(`${bucket}/${key}`) ?? '',
       modifiedAt: this.modifiedAt.get(`${bucket}/${key}`) ?? firstWriteAt,
+      sizeBytes:
+        this.uploads.get(`${bucket}/${key}`)?.bytes.byteLength ??
+        Buffer.byteLength(this.objects.get(`${bucket}/${key}`) ?? ''),
     }));
   }
 

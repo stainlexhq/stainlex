@@ -176,6 +176,8 @@ export abstract class SteppedWriter {
           },
           (file) => file?.entityTag ?? '',
         ),
+      // No step: nobody who publishes reads one, only lists it.
+      readBytes: (key) => this.store.readBytes(key),
       list: (prefix) =>
         this.take(
           `list ${prefix}`,
@@ -184,12 +186,7 @@ export abstract class SteppedWriter {
             if (prefix === '') this.noteListing(files);
             return files;
           },
-          // Which models there are changes nothing: the one that counts is named by `publish.json`.
-          (files) =>
-            files
-              .filter(({ key }) => !key.startsWith('site/'))
-              .map(({ entityTag, key }) => `${key} ${entityTag}`)
-              .join(),
+          (files) => files.map(({ entityTag, key }) => `${key} ${entityTag}`).join(),
         ),
       write: (key, body, options) =>
         this.take(`write ${key}`, () => this.writeNow(key, body, options), String),

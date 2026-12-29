@@ -1,0 +1,56 @@
+/** Every fixed word of Home (F50, design appendix §D, screen 1; look guide §9). */
+export const homeWords = {
+  title: 'Home',
+  wrong: {
+    title: 'Wrong now',
+    nothing: 'Nothing is wrong',
+    noIncidents: 'No open incidents',
+    byHand: 'Set by hand. It stays so until somebody sets it back.',
+  },
+  publishing: {
+    title: 'The public page',
+    state: 'Not published yet',
+    failing: (time: string): string => `Publishing has failed since ${time}.`,
+    seen: (time: string): string => `Readers still see the page of ${time}.`,
+    neverSeen: 'Readers cannot see the page yet.',
+    again: 'It is tried again every minute.',
+    reason: 'The last answer:',
+  },
+  parts: {
+    stopped: 'Not working',
+    stoppedSince: (time: string): string => `It has not worked since ${time}.`,
+    stoppedWhy: 'The log of the server says why.',
+    off: 'Switched off',
+    offText: 'Its setting in status.yml is wrong, or its secret is missing.',
+    offWhy: 'The log of the server says which.',
+    tellOwner: 'Tell an owner.',
+  },
+  waiting: {
+    title: 'Waiting for you',
+    titleForReader: 'Waiting for an editor',
+    nothing: 'Nothing is waiting.',
+  },
+  planned: {
+    title: 'Planned',
+    nothing: 'Nothing is planned.',
+    nothingElse: 'Nothing else is planned.',
+    all: 'All downtime',
+  },
+  links: {
+    title: 'Signed in with a link from the server',
+    text: 'Whoever can open a terminal on the server can make such a link. If you do not know of one, ask who did.',
+    log: 'Change log',
+  },
+  checklist: {
+    title: 'Finish setting up',
+    left: (left: number, count: number): string => `${String(left)} of ${String(count)} left`,
+    owner: 'Add one more owner',
+    ownerText: 'So that you are not the only one who can let people in.',
+    ownerDone: 'A second owner',
+    alerts: 'Get alerts for the team',
+    alertsText:
+      'By Slack or email, when something here stops working. Write teamAlerts into status.yml on the server, then start it again.',
+    alertsDone: 'Alerts to the team',
+  },
+  system: { title: 'System', published: 'Page published', never: 'Not yet' },
+} as const;

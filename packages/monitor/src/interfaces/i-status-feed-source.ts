@@ -1,3 +1,4 @@
+import type { ILoadedSchedule } from './i-loaded-schedule.js';
 import type { IMonitorRunReport } from './i-monitor-run-report.js';
 import type { IMonitorState } from './i-monitor-state.js';
 import type { IRedactionSet } from './i-redaction-set.js';
@@ -18,6 +19,8 @@ export interface IStatusFeedSource {
   isStateUnreadable: boolean;
   /** The names of the checks the directory holds now: a check that is gone leaves the feed. */
   loadedCheckNames: readonly string[];
+  /** The schedules of those checks, by name; a check without one is not in it. */
+  schedulesByCheck: ReadonlyMap<string, ILoadedSchedule>;
   /** Locations that must fail a check; `null` when `config.yml` has an Error, and the feed keeps what it said. */
   minFailingLocations: number | null;
   /** How often the runner starts a run; `null` when it is not known. */

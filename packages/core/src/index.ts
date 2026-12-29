@@ -94,6 +94,10 @@ export type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 export type { IStatusCore } from './interfaces/i-status-core.js';
 export type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 export type { IStatusInitRequest } from './interfaces/i-status-init-request.js';
+export type { IRunnableStatusConfig } from './interfaces/i-runnable-status-config.js';
+export type { IStatusPreviewRequest } from './interfaces/i-status-preview-request.js';
+export type { IStatusPublishRequest } from './interfaces/i-status-publish-request.js';
+export type { IStatusServeRequest } from './interfaces/i-status-serve-request.js';
 export type { IStoreKey } from './interfaces/i-store-key.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWorkspaceStatus } from './interfaces/i-workspace-status.js';
@@ -109,7 +113,7 @@ export { EnvService } from './services/env.service.js';
 export { SystemClock } from './services/system.clock.js';
 export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
-export type { ISignInLink } from '@stainlex/status-server';
+export type { ISignInLink, IStatusExport } from '@stainlex/status-server';
 // `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
 export {
   AdoptionCheckOutcome,

@@ -5,6 +5,7 @@
  * Exports `createStatusRunnersModule`, which core's `status.wiring.ts` calls, and its type. The vendor SDKs and the Node
  * built-ins stay in this package.
  */
+export { AfterAnswerService } from './services/after-answer.service.js';
 export { FolderPublishTarget } from './services/folder.publish-target.js';
 export { NodeHttpServerService } from './services/node-http-server.service.js';
 export type { IRunningHttpServer } from './interfaces/i-running-http-server.js';
@@ -12,6 +13,7 @@ export { GcsPublishTarget } from './services/gcs.publish-target.js';
 export { SmtpStatusMailer } from './services/smtp.status-mailer.js';
 export { RoutingPublishTarget } from './services/routing.publish-target.js';
 export { S3PublishTarget } from './services/s3.publish-target.js';
+export { parseStoreAddress } from './services/store-address.function.js';
 export { StoreCredentialsService, type StoreRole } from './services/store-credentials.service.js';
 export type { IObjectPrefix } from './interfaces/i-object-prefix.js';
 export type { IPublishTargetSources } from './interfaces/i-publish-target-sources.js';

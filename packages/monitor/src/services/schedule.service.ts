@@ -9,6 +9,12 @@ import type { IScheduleInterval } from '../interfaces/i-schedule-interval.js';
 /** Slack that `isDue` allows, so a 5-minute CI cron that runs at 4 min 50 s does not skip a 5-minute check. */
 const dueSlackMs = 30_000;
 
+/** The most a run may be late before its monitor counts as silent (F50, design part 2 §6.2). */
+const longestGraceMs = 2 * 60 * 60_000;
+
+/** No monitor counts as silent sooner than this after its last word. */
+const shortestSilenceMs = 5 * 60_000;
+
 /** A cron expression has five fields: minute, hour, day of month, month, day of week. */
 const cronFieldCount = 5;
 
@@ -87,6 +93,34 @@ export class ScheduleService {
     }
     const first = this.nextFireAfter(schedule, after);
     return this.nextFireAfter(schedule, first).getTime() - first.getTime();
+  }
+
+  /**
+   * The latest time by which a check's next run should have been made (F50, design part 2 §6.2): until then a monitor that
+   * says nothing is only waiting, over a cron's night too.
+   *
+   * @param schedule - the check's schedule.
+   * @param after - the moment to look after: the check's last run, or now.
+   * @param runnerIntervalMs - how often the runner starts a run; `null` when it is not known.
+   * @returns the next fire time, with room for one run that is missed and a slow one: twice the gap between runs, at
+   *   most two hours unless the runner itself comes less often, and never less than five minutes after `after`.
+   * @remarks
+   * The gap is the shorter of the two that follow the next run, so that of the day, also when a night is one of them.
+   */
+  latestNextRun(schedule: ILoadedSchedule, after: Date, runnerIntervalMs: number | null): Date {
+    const runnerGapMs = runnerIntervalMs ?? 0;
+    const next = this.nextFireAfter(schedule, after);
+    // The gap from the next run to the one after it, and the gap that follows.
+    const shorterGapMs = Math.min(
+      this.intervalMs(schedule, after),
+      this.intervalMs(schedule, next),
+    );
+    const graceMs = Math.max(
+      Math.min(2 * Math.max(shorterGapMs, runnerGapMs), longestGraceMs),
+      2 * runnerGapMs,
+    );
+    const waitMs = Math.max(next.getTime() - after.getTime(), runnerGapMs) + graceMs;
+    return new Date(after.getTime() + Math.max(waitMs, shortestSilenceMs));
   }
 
   /**

@@ -56,8 +56,14 @@ export class FolderPublishTarget implements IPublishTarget {
 
   /** @inheritdoc */
   async read(key: string): Promise<IPublishedFile | null> {
-    const bytes = await this.readBytes(this.resolvePath(key));
+    const bytes = await this.readWhole(this.resolvePath(key));
     return bytes === null ? null : { text: bytes.toString('utf8'), entityTag: toEntityTag(bytes) };
+  }
+
+  /** @inheritdoc */
+  async readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const bytes = await this.readWhole(this.resolvePath(key));
+    return bytes === null ? null : Uint8Array.from(bytes);
   }
 
   /** @inheritdoc */
@@ -90,7 +96,7 @@ export class FolderPublishTarget implements IPublishTarget {
   /** @inheritdoc */
   async delete(key: string): Promise<void> {
     const path = this.resolvePath(key);
-    if ((await this.readBytes(path)) !== null) {
+    if ((await this.readWhole(path)) !== null) {
       await this.changes.remove(path);
     }
   }
@@ -105,14 +111,14 @@ export class FolderPublishTarget implements IPublishTarget {
     if (options.ifMatch === undefined && options.ifNoneMatch === undefined) {
       return true;
     }
-    const bytes = await this.readBytes(path);
+    const bytes = await this.readWhole(path);
     return options.ifMatch === undefined
       ? bytes === null
       : bytes !== null && toEntityTag(bytes) === options.ifMatch;
   }
 
   /** @returns the file's bytes; `null` when there is no file. */
-  private async readBytes(path: string): Promise<Buffer | null> {
+  private async readWhole(path: string): Promise<Buffer | null> {
     try {
       return await accessWhenFree(() => readFile(path));
     } catch (error) {
@@ -130,7 +136,13 @@ export class FolderPublishTarget implements IPublishTarget {
       const file = await accessWhenFree(() => open(this.resolvePath(key), 'r'));
       try {
         const { mtime } = await file.stat();
-        return { key, entityTag: toEntityTag(await file.readFile()), modifiedAt: mtime };
+        const bytes = await file.readFile();
+        return {
+          key,
+          entityTag: toEntityTag(bytes),
+          modifiedAt: mtime,
+          sizeBytes: bytes.byteLength,
+        };
       } finally {
         await file.close();
       }

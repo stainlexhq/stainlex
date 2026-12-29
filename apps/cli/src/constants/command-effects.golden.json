@@ -779,6 +779,70 @@
     "optionEffects": []
   },
   {
+    "path": "status serve",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin-port",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status publish",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--to",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status preview",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--out",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status export",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status sign-in-link",
     "effect": "unservable",
     "optionEffects": [

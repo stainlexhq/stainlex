@@ -54,8 +54,10 @@ export class EmergencyStandingService {
       return { event: toSiteEvent(downtime, pageComponents, replaced), claims };
     }
     const timeline = resolveIncidentTimeline(record.startedAt, record.updates);
-    const { claims, troubledStatuses, ...standing } = timeline;
-    const impact = this.findImpactByHand(replaced) ?? this.impacts.resolveImpact(troubledStatuses);
+    const { claims, saidStatuses, ...standing } = timeline;
+    const impact =
+      this.findImpactByHand(replaced) ??
+      this.impacts.resolveIncidentImpact(saidStatuses, standing.resolvedAt !== null);
     const incident: IIncident = { ...record, ...standing, impact };
     return { event: toSiteEvent(incident, pageComponents, replaced), claims };
   }
@@ -69,7 +71,8 @@ export class EmergencyStandingService {
   private findImpactByHand(event: ISiteEvent | null): IncidentImpact | null {
     if (event === null) return null;
     const { startedAt, updates } = toEventRecord(event);
-    const { troubledStatuses } = resolveIncidentTimeline(startedAt, updates);
-    return this.impacts.resolveImpact(troubledStatuses) === event.impact ? null : event.impact;
+    const { resolvedAt, saidStatuses } = resolveIncidentTimeline(startedAt, updates);
+    const impact = this.impacts.resolveIncidentImpact(saidStatuses, resolvedAt !== null);
+    return impact === event.impact ? null : event.impact;
   }
 }

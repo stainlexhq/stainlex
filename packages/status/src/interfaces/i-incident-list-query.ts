@@ -5,6 +5,8 @@ import type { IIncidentListEntry } from './i-incident-list-entry.js';
 export interface IIncidentListQuery {
   /** The states they may be in. */
   states: readonly IncidentState[];
+  /** What their titles have in them, in any mix of capitals; left out for every title. */
+  titlePart?: string;
   /** The most there may be. */
   limit: number;
   /** The last one of the list before this one, to go on after it; left out for the first list. */

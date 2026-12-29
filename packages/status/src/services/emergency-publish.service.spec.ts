@@ -8,7 +8,11 @@ import { EmergencyFieldRefusedException } from '../exceptions/emergency-field-re
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
-import { EmergencyStore } from '../test-support/emergency-store.spec-support.js';
+import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
+import {
+  createBrokenDayModel,
+  EmergencyStore,
+} from '../test-support/emergency-store.spec-support.js';
 import { PublishTargetFault } from '../test-support/in-memory-publish-target.spec-support.js';
 import { type IStop, ProcessSwitch } from '../test-support/process-switch.spec-support.js';
 import {
@@ -109,6 +113,30 @@ describe('writing without the admin (F50, task 1738)', () => {
     expect(components.map(({ shownStatus }) => shownStatus)).toEqual([
       ...[ComponentStatus.partialOutage, majorOutage],
     ]);
+  });
+
+  it('keeps the own style, header, footer and images of the team as they were published', async () => {
+    const model = createBrokenDayModel();
+    const look = {
+      ...{ logoKey: 'assets/logo1.png', darkLogoKey: 'assets/dark1.png' },
+      ...{ customCss: 'h1 { color: teal }', customHeaderHtml: '<p>Our header</p>' },
+      customFooterHtml: '<p>Our footer</p>',
+    };
+    const store = await EmergencyStore.open({ ...model, page: { ...model.page, ...look } });
+    const before = await readManifest(store.target);
+    await store.createPublisher().write(openRequest);
+
+    const after = await readManifest(store.target);
+    expect(after.images).toEqual(['assets/logo1.png', 'assets/dark1.png']);
+    expect((await store.readModel()).page).toMatchObject(look);
+    const listAssets = ({ files }: IPublishManifest): string[] =>
+      Object.keys(files).filter((key) => key.startsWith('assets/'));
+    expect(listAssets(after)).toEqual(listAssets(before));
+    const pages = await readFiles(store.target);
+    const styles = [...pages].filter(([key]) => key.endsWith('.css')).map(([, text]) => text);
+    expect(styles).toContain('h1 { color: teal }');
+    expect(pages.get('index.html')).toContain('Our header');
+    expect(pages.get('index.html')).toContain('Our footer');
   });
 
   it('refuses a private field by name with EmergencyFieldRefused', async () => {

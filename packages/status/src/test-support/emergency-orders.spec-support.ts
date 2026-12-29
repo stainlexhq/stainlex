@@ -114,19 +114,20 @@ class SteppedLaptop extends SteppedWriter {
   }
 
   /**
-   * Reads files that never change without waiting to be told, and writes models so. What such a read gives does not depend on
-   * when it is made, and nobody can see a model before `publish.json` names it. So an order in which only that moment differs
-   * is no other order. It is so for a model, which stays for a day, and for reading the files in `emergency/` as long as no
-   * admin deletes them.
+   * Reads files that never change without waiting to be told: what such a read gives does not depend on when it is made, so an
+   * order in which only that moment differs is no other order. It is so for the live model, which stays for a day. Without an
+   * admin, who deletes both, it is so for the files in `emergency/` too, and for writing a model, which nobody sees before
+   * `publish.json` names it.
    */
   private createTargetOfFixedFiles(): IPublishTarget {
     const target = this.createTarget();
     const isFixed = (key: string): boolean =>
       key.startsWith('site/') || (!this.isAdminThere && key.startsWith('emergency/'));
     return {
+      readBytes: (key) => target.readBytes(key),
       list: (prefix) => target.list(prefix),
       write: (key, body, options) =>
-        key.startsWith('site/')
+        key.startsWith('site/') && !this.isAdminThere
           ? this.writeNow(key, body, options)
           : target.write(key, body, options),
       delete: (key) => target.delete(key),
@@ -204,7 +205,11 @@ class EmergencyOrderWorld implements IOrderWorld {
 
   describe(): string {
     const writers = this.writers.map(({ historyKey }) => historyKey);
-    return JSON.stringify([describeStore(this.view.store), writers, this.describeBelief()]);
+    return JSON.stringify([
+      describeStore(this.view.store, this.belief !== null),
+      writers,
+      this.describeBelief(),
+    ]);
   }
 
   expectGoodEnd(): void {
@@ -222,7 +227,11 @@ class EmergencyOrderWorld implements IOrderWorld {
   async expectMendedAfterDeath(knownDeaths: Set<string>): Promise<void> {
     for (const isAdminNext of this.belief === null ? [false] : [false, true]) {
       const death = JSON.stringify([
-        ...[isAdminNext, describeStore(this.view.store), this.view.highestSerial],
+        ...[
+          isAdminNext,
+          describeStore(this.view.store, this.belief !== null),
+          this.view.highestSerial,
+        ],
         isAdminNext ? this.describeBelief() : null,
       ]);
       if (knownDeaths.has(death)) continue;

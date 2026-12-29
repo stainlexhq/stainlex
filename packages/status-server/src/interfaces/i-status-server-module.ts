@@ -1,10 +1,13 @@
 import type { IStatusStore } from '@stainlex/status';
 
+import type { ExportService } from '../services/export.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import type { SignInLinkService } from '../services/sign-in-link.service.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
+import type { TickLoopService } from '../services/tick-loop.service.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
+import type { ITickLoopOptions } from './i-tick-loop-options.js';
 
 /** What `createStatusServerModule` gives (F50, design part 1 §3). */
 export interface IStatusServerModule {
@@ -25,10 +28,26 @@ export interface IStatusServerModule {
   createTeamAlertService(options: ITeamAlertOptions): TeamAlertService;
 
   /**
+   * Builds the work the server does by itself: publishing, once a minute and after a change.
+   *
+   * @param options - the stores, the page's addresses and what tells the team.
+   * @returns the loop, for the host to start and stop. `GET /healthz` of the handler that this module makes answers for it.
+   */
+  createTickLoop(options: ITickLoopOptions): TickLoopService;
+
+  /**
    * Builds the maker of sign-in links, for the command on the host.
    *
    * @param store - the store of the open status database.
    * @returns the service. It needs no running admin.
    */
   createSignInLinkService(store: IStatusStore): SignInLinkService;
+
+  /**
+   * Builds what gives a team everything it has but the secrets, for the command on the host.
+   *
+   * @param store - the store of the open status database.
+   * @returns the service. It needs no running admin.
+   */
+  createExportService(store: IStatusStore): ExportService;
 }

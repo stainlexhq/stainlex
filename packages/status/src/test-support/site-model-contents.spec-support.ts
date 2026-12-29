@@ -32,7 +32,11 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
         { label: 'Mail us', url: 'mailto:help@example.com' },
       ],
       ...{ theme: 'auto', accentColour: '#0c7552', logoKey: 'assets/logo1.png' },
-      ...{ faviconKey: 'assets/icon1.ico', isHiddenFromSearch: true },
+      ...{ darkLogoKey: 'assets/logo2.png', faviconKey: 'assets/icon1.ico' },
+      ...{ isNameInLogo: true, isHiddenFromSearch: true },
+      customCss: ':root { --status-radius: 2px; }',
+      customHeaderHtml: '<header>Larkmoor</header>',
+      customFooterHtml: '<footer>Bye</footer>',
     });
     expect(model.groups).toEqual([
       {
@@ -52,7 +56,9 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
 
     expect(page).toMatchObject({
       ...{ headline: null, description: null, links: [], theme: 'dark', accentColour: null },
-      ...{ logoKey: null, faviconKey: null, isHiddenFromSearch: false },
+      ...{ logoKey: null, darkLogoKey: null, faviconKey: null, isHiddenFromSearch: false },
+      ...{ isNameInLogo: false, customCss: null },
+      ...{ customHeaderHtml: null, customFooterHtml: null },
     });
   });
 

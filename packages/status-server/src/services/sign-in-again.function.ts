@@ -1,6 +1,6 @@
 import { peopleWords } from '../constants/people-words.constant.js';
-import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import { renderMessage } from './admin-message.function.js';
+import { toSignInAddress } from './return-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { title, link, end } = peopleWords.signInAgain;
@@ -13,10 +13,14 @@ const { title, link, end } = peopleWords.signInAgain;
  * @returns the message, with the way to a new sign-in.
  */
 export function renderSignInAgain(path: string): SafeHtml {
-  const query = new URLSearchParams({ [returnPathRules.fieldName]: path }).toString();
   return renderMessage({
     tone: 'ask',
     title,
-    text: safeHtml`<a href="/sign-in?${query}">${link}</a> ${end}`,
+    text: safeHtml`<a href="${toSignInAddress(path)}">${link}</a> ${end}`,
   });
+}
+
+/** @returns the same, in a question that such a person has opened, in the place of its button. */
+export function renderSignInAgainLine(path: string): SafeHtml {
+  return safeHtml`<p>${title} <a href="${toSignInAddress(path)}">${link}</a> ${end}</p>`;
 }

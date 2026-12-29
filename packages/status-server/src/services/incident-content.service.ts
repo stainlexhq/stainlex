@@ -49,7 +49,7 @@ export class IncidentContentService {
     deletion?: IIncidentDeletion,
   ): Promise<SafeHtml> {
     if (view.isEditor && isOpenIncident(incident)) {
-      const state = startForm(view, toIncidentValues(incident, view.page.timeZone));
+      const state = startForm(view, toIncidentValues(incident, view.zone.zoneId));
       const form = this.panels.renderUpdateForm(view, incident, state);
       return this.renderBeside(view, incident, form, deletion);
     }

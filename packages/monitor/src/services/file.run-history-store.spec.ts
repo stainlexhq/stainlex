@@ -135,7 +135,7 @@ describe('FileRunHistoryStore (F48 M17, task 1210)', () => {
     expect(
       (await store.readFailureDetails('eu-west', 'cards', 2)).map((kept) => kept.runId),
     ).toEqual(['r2', 'r1']);
-    await store.prune('eu-west', '2026-12-17', 1);
+    await store.prune('eu-west', '2026-12-17', 1, '2025-11-13');
     expect(readdirSync(join(directory, 'history', 'runs', 'eu-west'))).toEqual([
       '2026-12-17',
       '2026-12-18',

@@ -14,6 +14,7 @@ export const englishDateTimeWords: IDateTimeWords = {
   weekdayAndDay: ({ weekday, dayOfMonth, month, year }) =>
     `${weekday} ${dayOfMonth} ${month} ${year}`,
   weekdayAndDayOfSameYear: ({ weekday, dayOfMonth, month }) => `${weekday} ${dayOfMonth} ${month}`,
+  dayOfSameYear: ({ dayOfMonth, month }) => `${dayOfMonth} ${month}`,
   timeWithOffset: (time, offset) => `${time} (${offset})`,
   timeOnDay: (time, day) => `${time} on ${day}`,
   moment: (day, time) => `${day}, ${time}.`,
@@ -26,6 +27,13 @@ export const englishDateTimeWords: IDateTimeWords = {
   unreadableLength: (text) => quote(text, 'is not a length we can read.', 'Write it like 1 hour.'),
   whichDay: (text) => `Which day is ${text.trim()}?`,
   twoReadings: 'This date can be read in two ways.',
+  skippedTime: (time, day) => `${time} does not exist on ${day}.`,
+  movedStart: (from, to, start) =>
+    `The clocks go from ${from} to ${to} that night, so the start moved to ${start}.`,
+  repeatedTime: (time, day) => `${time} happens twice on ${day}. Which one?`,
+  firstOfTwo: (time) => `The first ${time}, before the clocks go back`,
+  secondOfTwo: (time, minutesLater) =>
+    `The second ${time}, ${minutesLater === 60 ? 'an hour' : `${minutesLater} minutes`} later`,
   endNotAfterStart: 'The end is not after the start.',
   unknownZone: (zoneId) => `"${zoneId}" is not a time zone we know.`,
 };

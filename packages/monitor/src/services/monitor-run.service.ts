@@ -148,6 +148,11 @@ export class MonitorRunService {
       request,
       selected,
       loadedCheckNames: load.checks.map(({ file }) => file.name),
+      schedulesByCheck: new Map(
+        load.checks.flatMap(({ file, schedule }) =>
+          schedule === null ? [] : [[file.name, schedule]],
+        ),
+      ),
       previous: stateRead.state,
       previousRevision: stateRead.revision,
       isStateUnreadable: stateRead.isAccessFailure === true,

@@ -6,6 +6,7 @@ import { ApiV2IncidentService } from './services/api-v2-incident.service.js';
 import { ApiV2SummaryService } from './services/api-v2-summary.service.js';
 import { AtomFeedService } from './services/atom-feed.service.js';
 import { ComponentListService } from './services/component-list.service.js';
+import { CustomHtmlService } from './services/custom-html.service.js';
 import { EventBlockService } from './services/event-block.service.js';
 import { EventListService } from './services/event-list.service.js';
 import { FeedDocumentService } from './services/feed-document.service.js';
@@ -40,7 +41,7 @@ export function createStatusPageServices(): IStatusPageServices {
   const markdown = new IncidentMarkdownService();
   const blocks = new EventBlockService(time, markdown);
   const lists = new EventListService(time, blocks, markdown);
-  const shell = new PageShellService(time);
+  const shell = new PageShellService(time, new CustomHtmlService());
   return {
     assets: new PageAssetService(),
     frontPage: new FrontPageService(

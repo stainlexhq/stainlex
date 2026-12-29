@@ -1,20 +1,26 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
+import type { IncidentState } from '../enums/incident-state.enum.js';
 import { TargetMissingException } from '../exceptions/target-missing.exception.js';
 import type { IChange } from '../interfaces/i-change.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWrite } from '../interfaces/i-content-write.js';
+import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
+import type { IDecidedUpdate } from '../interfaces/i-decided-update.js';
 import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeChange } from '../interfaces/i-downtime-change.js';
 import type { IDowntimeFields } from '../interfaces/i-downtime-fields.js';
+import type { IDowntimeListEntry } from '../interfaces/i-downtime-list-entry.js';
+import type { IDowntimeListQuery } from '../interfaces/i-downtime-list-query.js';
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fields.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { toChangeTexts } from './change-texts.function.js';
 import {
   assertDowntimeFields,
   toDowntimeFields,
@@ -25,6 +31,7 @@ import { describeNewDowntime, resolveOpeningFields } from './downtime-opening.fu
 import {
   addDowntimeUpdate,
   describeChangedDowntime,
+  type NewDowntimeUpdate,
   orderDowntimeUpdates,
 } from './downtime-update.function.js';
 import { assertComponentsKnown, assertUpdateText } from './incident-check.function.js';
@@ -32,7 +39,13 @@ import type { IncidentRecordService } from './incident-record.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { applyUpdateEdit } from './incident-update.function.js';
 import { readDowntime } from './read-downtime.function.js';
+import { readDowntimeList } from './read-downtime-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
+
+/** An update that is decided inside its write. */
+interface IDecidedNewUpdate extends IDecidedUpdate {
+  fields: NewDowntimeUpdate;
+}
 
 /**
  * Plans, starts, extends, finishes, cancels, corrects and deletes the downtime of a page (F50, design part 2 §8; SP-33, SP-34, SP-52, SP-53, SP-59,
@@ -64,6 +77,17 @@ export class DowntimeService {
    */
   read(pageId: string, downtimeId: string): Promise<IDowntime | null> {
     return readDowntime(this.store.reader, pageId, downtimeId);
+  }
+
+  /**
+   * Lists some planned downtime of a page, without the timelines.
+   *
+   * @param pageId - the page.
+   * @param query - which ones, and in which order.
+   * @returns the downtime, by its planned start.
+   */
+  list(pageId: string, query: IDowntimeListQuery): Promise<IDowntimeListEntry[]> {
+    return readDowntimeList(this.store.reader, pageId, query);
   }
 
   /**
@@ -121,18 +145,34 @@ export class DowntimeService {
     fields: IDowntimeUpdateFields,
   ): Promise<IChangeRecord> {
     const updateId = fields.updateId ?? createStatusId(this.random);
-    const { pageId, actor } = request.change;
-    const change = {
-      ...{ action: 'addUpdate', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
-      writtenTexts: toDowntimeTexts(fields),
-    };
-    return this.write(request, change, async (context) => {
-      const present = await requireDowntime(context.reader, pageId, downtimeId);
-      await assertIdsFree(context.reader, [updateId]);
-      const updates = addDowntimeUpdate(actor.kind, present, { ...fields, updateId }, context.atMs);
-      const changed = { ...present, updates };
-      const statements = await this.records.planDowntime(context, pageId, changed, present);
-      return { statements, replacedTexts: [] };
+    const decided = { fields: { ...fields, updateId }, conditions: [] };
+    return this.writeUpdate(request, downtimeId, toDowntimeTexts(fields), () =>
+      Promise.resolve(decided),
+    );
+  }
+
+  /**
+   * Moves a downtime to a state, when what it is at that moment asks for it: the step of the clock (F50, design part 2 §8.2).
+   *
+   * @param request - who asks.
+   * @param downtimeId - the downtime.
+   * @param state - the state to go to, which the change log names before anything is decided.
+   * @param decide - reads what it needs through the write's own reader, and says what the update is; it rejects when the move
+   *   is not to be made. It runs again for each attempt.
+   * @returns the change as logged.
+   * @throws {ChangeRefusedException} when the move is not in the table.
+   * @throws {TargetMissingException} when the downtime is not there.
+   */
+  moveAsDecided(
+    request: IContentRequest,
+    downtimeId: string,
+    state: IncidentState,
+    decide: (context: IContentWriteContext) => Promise<IDecidedUpdate>,
+  ): Promise<IChangeRecord> {
+    const updateId = createStatusId(this.random);
+    return this.writeUpdate(request, downtimeId, toDowntimeTexts({ state }), async (context) => {
+      const { fields, conditions } = await decide(context);
+      return { fields: { ...fields, state, updateId }, conditions };
     });
   }
 
@@ -156,7 +196,10 @@ export class DowntimeService {
     downtimeId: string,
     fields: IDowntimeChange,
   ): Promise<IChangeRecord> {
-    const { message, displayAt, updateId = createStatusId(this.random), ...parts } = fields;
+    const { message, state, displayAt, isTellingWanted, updateId, ...others } = fields;
+    const { metadataJson, ...parts } = others;
+    const said = { message, state, displayAt, isTellingWanted };
+    const newUpdateId = updateId ?? createStatusId(this.random);
     const { pageId, actor } = request.change;
     const change = {
       ...{ action: 'change', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
@@ -164,16 +207,22 @@ export class DowntimeService {
     };
     return this.write(request, change, async (context) => {
       const present = await requireDowntime(context.reader, pageId, downtimeId);
-      const changed = describeChangedDowntime(actor.kind, present, parts);
+      const changed = {
+        ...describeChangedDowntime(actor.kind, present, parts),
+        metadataJson: metadataJson === undefined ? present.metadataJson : metadataJson,
+      };
       await assertComponentsKnown(context.reader, pageId, changed.components, present.components);
-      if (message !== undefined) {
-        await assertIdsFree(context.reader, [updateId]);
-        const update = { message, displayAt, updateId };
+      if (message !== undefined || (state ?? present.state) !== present.state) {
+        await assertIdsFree(context.reader, [newUpdateId]);
+        const update = { ...said, updateId: newUpdateId };
         changed.updates = addDowntimeUpdate(actor.kind, present, update, context.atMs);
       }
       return {
         statements: await this.records.planDowntime(context, pageId, changed, present),
-        replacedTexts: toReplacedTexts(toDowntimeFields(present), parts),
+        replacedTexts: [
+          ...toReplacedTexts(toDowntimeFields(present), parts),
+          ...toChangeTexts(present, { metadataJson }),
+        ],
       };
     });
   }
@@ -231,6 +280,26 @@ export class DowntimeService {
       const { scheduledFor, scheduledUntil } = present;
       const windowTexts = toDowntimeTexts({ scheduledFor, scheduledUntil });
       return this.records.planDeletion(context, pageId, present, windowTexts);
+    });
+  }
+
+  /** Writes an update that is worked out inside the write. */
+  private writeUpdate(
+    request: IContentRequest,
+    downtimeId: string,
+    writtenTexts: readonly IChangeText[],
+    decide: (context: IContentWriteContext) => Promise<IDecidedNewUpdate>,
+  ): Promise<IChangeRecord> {
+    const { pageId, actor } = request.change;
+    const target = { kind: ChangeTargetKind.incident, id: downtimeId };
+    return this.write(request, { action: 'addUpdate', target, writtenTexts }, async (context) => {
+      const { fields, conditions } = await decide(context);
+      const present = await requireDowntime(context.reader, pageId, downtimeId);
+      await assertIdsFree(context.reader, [fields.updateId]);
+      const updates = addDowntimeUpdate(actor.kind, present, fields, context.atMs);
+      const changed = { ...present, updates };
+      const statements = await this.records.planDowntime(context, pageId, changed, present);
+      return { statements, replacedTexts: [], conditions };
     });
   }
 

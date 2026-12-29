@@ -36,7 +36,8 @@ export function isDowntimeRecord(record: EventRecord): record is IDowntime {
  * goes through the same rules as one with it.
  *
  * @remarks
- * What is not public is not known: an impact somebody set by hand, the switches of a downtime, and the updates of a draft.
+ * What is not public is not known: an impact somebody set by hand, the switches of a downtime, the updates of a draft, and
+ * what the team keeps for itself.
  * The merge does without the first, the usual switches stand for the second, and the last decide nothing once an incident is
  * public.
  *
@@ -74,7 +75,7 @@ function toIncidentRecord(event: ISiteEvent): IIncident {
     ...{ isAutomatic: false, isBackfilled: false, startedAt: event.startedAtMs },
     ...{ createdAt: event.publishedAtMs, updatedAt: event.updatedAtMs },
     ...{ publishedAt: event.publishedAtMs, monitoringAt: event.monitoringAtMs },
-    resolvedAt: event.resolvedAtMs,
+    ...{ resolvedAt: event.resolvedAtMs, metadataJson: null },
     components: event.components.map(({ componentId: id, status }) => ({ id, status })),
     updates: toUpdateRecords(event.updates.toReversed()),
   };
@@ -93,7 +94,7 @@ function toUpdateRecords(updates: readonly ISiteEventUpdate[]): IIncidentUpdate[
     return {
       ...{ id: update.id, state: toIncidentState(update.state), body: update.text },
       ...{ displayAt: update.displayAtMs, createdAt: update.createdAtMs },
-      ...{ editedAt: update.editedAtMs, isPublic: true, components },
+      ...{ editedAt: update.editedAtMs, isPublic: true, isTellingWanted: true, components },
     };
   });
 }

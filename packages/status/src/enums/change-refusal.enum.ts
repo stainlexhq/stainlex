@@ -10,6 +10,10 @@ export enum ChangeRefusal {
   orderOutdated = 'orderOutdated',
   /** The name is longer than Statuspage's limit. */
   nameTooLong = 'nameTooLong',
+  /** The time zone is not one this server knows. */
+  timeZoneUnknown = 'timeZoneUnknown',
+  /** There is a page already, and a database holds one. */
+  pageExists = 'pageExists',
   /** An update readers will see has no text. */
   messageMissing = 'messageMissing',
   /** An update is longer than Statuspage's limit. */
@@ -32,6 +36,12 @@ export enum ChangeRefusal {
   windowBackwards = 'windowBackwards',
   /** A downtime has begun, so its start, its components and what happens at the start are settled. */
   downtimeBegun = 'downtimeBegun',
+  /** The status a check's failure is to mean is not one of trouble. */
+  checkStatusInvalid = 'checkStatusInvalid',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
+  /** The page's own CSS cannot be on the page. */
+  customCssUnusable = 'customCssUnusable',
+  /** The page's own header or footer cannot be on the page. */
+  customHtmlUnusable = 'customHtmlUnusable',
 }

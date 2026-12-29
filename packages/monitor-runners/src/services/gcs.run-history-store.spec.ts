@@ -168,7 +168,7 @@ describe('GcsRunHistoryStore (F48 M17, task 1212)', () => {
     }
     await store.writeSummary(buildSummary(['cards']), null);
 
-    await store.prune(specLocation, '2026-12-01', 1);
+    await store.prune(specLocation, '2026-12-01', 1, '2025-11-14');
 
     expect(server.namesUnder(bucket, 'monitor/history/runs/')).toHaveLength(1);
     expect(server.namesUnder(bucket, 'monitor/history/failures/')).toEqual([

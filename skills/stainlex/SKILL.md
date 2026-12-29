@@ -37,7 +37,7 @@ The commands below say `stainlex`. Without a global install, put the `npx` line 
 - **Test**: `stainlex conformance`
 - **Monitor**: `stainlex monitor setup`, `stainlex monitor import runscope`, `stainlex monitor generate`, `stainlex monitor run`, `stainlex monitor daemon`, `stainlex monitor serve`, `stainlex monitor init`, `stainlex monitor bundle`, `stainlex monitor explain`, `stainlex monitor schema`, `stainlex monitor dashboard`
 - **Postman**: `stainlex postman setup`, `stainlex postman generate`, `stainlex postman push`
-- **Status**: `stainlex status init`, `stainlex status schema`, `stainlex status sign-in-link`
+- **Status**: `stainlex status init`, `stainlex status schema`, `stainlex status serve`, `stainlex status publish`, `stainlex status preview`, `stainlex status export`, `stainlex status sign-in-link`
 - **Agents**: `stainlex mcp`
 
 ## Work with it

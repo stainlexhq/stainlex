@@ -11,10 +11,17 @@ import { toChangeTexts } from './change-texts.function.js';
 import { assertIncidentName } from './incident-check.function.js';
 import { toTimeText } from './incident-texts.function.js';
 
-/** What a person can no longer change once the downtime has begun, because its record would no longer be true. */
-const settledAtStart = [
-  ...(['scheduledFor', 'componentIds', 'isStartAutomatic', 'isClaimingComponents'] as const),
-];
+/** @returns what a person can no longer change once the downtime has begun: its record would no longer be true. */
+function describeSettled({
+  scheduledFor,
+  componentIds,
+  isStartAutomatic,
+  isClaimingComponents,
+}: IDowntimeFields): string {
+  // The same components in another order are the same.
+  const ids = [...new Set(componentIds)].toSorted();
+  return [scheduledFor, isStartAutomatic, isClaimingComponents, ...ids].join(' ');
+}
 
 /** @returns the fields a maker sets, as a downtime has them (F50, SP-52). */
 export function toDowntimeFields({
@@ -82,7 +89,7 @@ export function assertSettledFieldsKept(
   present: IDowntimeFields,
   changed: IDowntimeFields,
 ): void {
-  const isChanged = settledAtStart.some((name) => String(present[name]) !== String(changed[name]));
+  const isChanged = describeSettled(present) !== describeSettled(changed);
   if (state !== IncidentState.scheduled && isChanged) {
     throw new ChangeRefusedException(ChangeRefusal.downtimeBegun);
   }

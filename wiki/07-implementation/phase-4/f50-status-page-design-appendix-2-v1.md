@@ -25,14 +25,23 @@ is [part 1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.
 | Escaping, bars and theme are not exported | Exported |
 
 ```text
-history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
+history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, nextRunBy, isRunFinished, minFailingLocations,
   hosts: [ "api.example.com" ],     the host names the checks called, each once, at most 50
   checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs,
-                         recent: "pfppsppknp" (the last ten runs, newest last) } },
+                         nextRunBy, recent: "pfppsppknp" (the last ten runs, newest last) } },
   outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
 history/days/<location>/<yyyy-mm-dd>.json
-  { schemaVersion, checks: { "<name>": { passed, failed, skipped, missed, latencyBuckets[16] } } }
+  { schemaVersion, countedRuns: [ { runId, write } ], movedFromSummaryAt?,
+    checks: { "<name>": { passed, failed, skipped, missed, latencyBuckets[16] } } }
+history/summary/<location>.json   gains keepDays and daysUpdatedAt?; each check's `days` stays, as an empty list
 ```
+
+| Field (added while building, 2026-12-29) | What it is for |
+|---|---|
+| `countedRuns` | The newest 20 runs the day counts, and which of its writes each is counted by. A run that writes again, whose answer was lost, or that another run overlapped, is counted once |
+| `movedFromSummaryAt` | Which summary's figures of the day were moved in, so that they are moved once |
+| `keepDays` | `history.keepDays` of the newest run: how many days the dashboard shows |
+| `daysUpdatedAt` | While the summary still holds days: when they last changed, which is what `movedFromSummaryAt` names |
 
 | State | Letter | The run |
 |---|---|---|
@@ -66,8 +75,10 @@ All rows of a location's day are replaced in one batch, so a check added at noon
 | Rows written: 100,000 a day free | One write a minute, one row and its key entry: 2,880 a day for up to 200 checks and one location; up to four times that with a write every 15 s | 11,520 at worst |
 | 500 MB a database on the free plan | 25 KB x 400 days = 10 MB for 200 checks and one location | 1,000 checks in three locations: 152 MB |
 
-A database made before M22 lacks this table. Until its owner applies the schema file again, the days stay in the summary
-and each run says so (`Monitor/HistoryUnwritable`).
+A database made before M22 lacks this table. Until its owner creates it, the days stay in the summary and nothing is
+lost. The first run of each UTC day at a location says so, with the command to run, in the Note
+`Monitor/UpgradeStepNeeded`. An upgrade alarms nobody: the Note is no impairment, so the heartbeat goes on and the exit
+code stays (ruled 2026-12-29). That D1 has no status feed is said the same way.
 
 ## H. Diagnostic codes
 
@@ -101,7 +112,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number |
 | `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use |
 | `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` |
-| `Status/FeedQuiet` | Warning | The monitor's feed is older than three intervals |
+| `Status/FeedQuiet` | Warning | The monitor's feed says nothing after `nextRunBy`, the time by which its next run was due |
 | `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run |
 | `Status/MailPaused` | Error | The provider refused the login or the rate; the queue waits |
 | `Status/MailLimitLow` | Warning | One update to everyone would pass `email.perDay` |

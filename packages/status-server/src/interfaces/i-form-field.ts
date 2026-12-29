@@ -14,12 +14,16 @@ export interface IFormField {
 export interface ITextField extends IFormField {
   /** The text in it. */
   value: string;
-  /** The most characters it takes. */
-  maxLength: number;
+  /** The most characters it takes; left out where the browser must not cut off what somebody pastes. */
+  maxLength?: number;
   /** Whether it may not stay empty. */
   isRequired: boolean;
+  /** Whether the person begins here. A screen has one such field at most. */
+  isFirst?: boolean;
   /** How many lines a field for several lines shows; three when left out. */
   rowCount?: number;
+  /** Whether it holds code, which is easier to read in a face where every character is as wide as the next. */
+  isCode?: boolean;
 }
 
 /** A box to tick that stands by itself. */
@@ -56,4 +60,16 @@ export interface IChoiceField extends IFormField {
   options: readonly IFormOption[];
   /** The value or values chosen. */
   chosen: readonly string[];
+  /** Whether a list may not stay at its empty value. */
+  isRequired?: boolean;
+}
+
+/** A field for a file from the person's device. */
+export interface IFileField extends IFormField {
+  /** The kinds the browser offers, such as `image/png,image/jpeg`. What is sent is checked again by its bytes. */
+  accept: string;
+  /** The most bytes of the file. */
+  maxBytes: number;
+  /** What the script says about a larger one before it is sent. */
+  tooLargeText: string;
 }

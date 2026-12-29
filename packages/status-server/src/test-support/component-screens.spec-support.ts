@@ -10,6 +10,7 @@ import {
 } from '@stainlex/status';
 
 import { MemberRole } from '../enums/member-role.enum.js';
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
 import { readSentForm } from './sent-page.spec-support.js';
 
@@ -33,8 +34,12 @@ export class ComponentScreens {
     private readonly cookies: ReadonlyMap<string, string>,
   ) {}
 
-  /** Opens an admin whose page has the mockups' components; close it after the test. */
-  static async open(): Promise<ComponentScreens> {
+  /**
+   * Opens an admin whose page has the mockups' components; close it after the test.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<ComponentScreens> {
     const access = await AdminAccess.open();
     const { store } = access.server;
     await store.contentWrites.write({
@@ -61,7 +66,7 @@ export class ComponentScreens {
       cookies.set(role, await access.signIn(role));
     }
     const content = createStatusModule(access.parts).createContentServices(store);
-    const screens = new ComponentScreens(access, content, await access.openAdmin(), cookies);
+    const screens = new ComponentScreens(access, content, await access.openAdmin(options), cookies);
     await screens.addParts();
     return screens;
   }
@@ -122,8 +127,12 @@ export class ComponentScreens {
   }
 
   /** Opens a screen and gives the answer. */
-  request(path: string, role: string = MemberRole.editor): Promise<Response> {
-    return this.sendRequest({ path, cookie: this.cookies.get(role) ?? '' });
+  request(
+    path: string,
+    role: string = MemberRole.editor,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    return this.sendRequest({ path, headers, cookie: this.cookies.get(role) ?? '' });
   }
 
   /** Opens a screen and gives its HTML. */
@@ -132,7 +141,11 @@ export class ComponentScreens {
   }
 
   /** Sends a form as it is. */
-  send(path: string, form: URLSearchParams, role: string = MemberRole.editor): Promise<Response> {
+  send(
+    path: string,
+    form: URLSearchParams | FormData,
+    role: string = MemberRole.editor,
+  ): Promise<Response> {
     return this.sendRequest({ method: 'POST', path, form, cookie: this.cookies.get(role) ?? '' });
   }
 

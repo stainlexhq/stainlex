@@ -72,6 +72,14 @@ export class S3PublishTarget implements IPublishTarget {
   }
 
   /** @inheritdoc */
+  async readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const name = toObjectName(this.location, key);
+    return this.call(`read "${key}"`, () =>
+      this.client.readObjectBytes(this.location.bucket, name),
+    );
+  }
+
+  /** @inheritdoc */
   async write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     const name = toObjectName(this.location, key);
     if (options.ifMatch === '') {
@@ -88,9 +96,9 @@ export class S3PublishTarget implements IPublishTarget {
     const objects = await this.call('list the files', () =>
       this.client.listObjects(this.location.bucket, toListedNameStart(this.location, prefix)),
     );
-    return objects.flatMap(({ key: name, etag, modifiedAt }) => {
+    return objects.flatMap(({ key: name, etag, modifiedAt, sizeBytes }) => {
       const key = toListedKey(this.location, name);
-      return key === null ? [] : [{ key, entityTag: etag, modifiedAt }];
+      return key === null ? [] : [{ key, entityTag: etag, modifiedAt, sizeBytes }];
     });
   }
 

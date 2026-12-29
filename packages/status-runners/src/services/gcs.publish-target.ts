@@ -56,6 +56,12 @@ export class GcsPublishTarget implements IPublishTarget {
   }
 
   /** @inheritdoc */
+  async readBytes(key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    const name = toObjectName(this.location, key);
+    return this.call(`read "${key}"`, () => this.client.readBytes(this.location.bucket, name));
+  }
+
+  /** @inheritdoc */
   async write(key: string, body: Uint8Array, options: IPublishOptions): Promise<string | null> {
     const name = toObjectName(this.location, key);
     if (options.ifMatch === '') {
@@ -85,9 +91,9 @@ export class GcsPublishTarget implements IPublishTarget {
     const objects = await this.call('list the files', () =>
       this.client.listObjects(this.location.bucket, toListedNameStart(this.location, prefix)),
     );
-    return objects.flatMap(({ name, generation, modifiedAt }) => {
+    return objects.flatMap(({ name, generation, modifiedAt, sizeBytes }) => {
       const key = toListedKey(this.location, name);
-      return key === null ? [] : [{ key, entityTag: generation, modifiedAt }];
+      return key === null ? [] : [{ key, entityTag: generation, modifiedAt, sizeBytes }];
     });
   }
 

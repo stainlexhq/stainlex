@@ -1,7 +1,7 @@
 ---
 title: stainlex status sign-in-link
 description: "Print a link that signs one person in to the admin."
-order: 4
+order: 8
 group: Status
 ---
 

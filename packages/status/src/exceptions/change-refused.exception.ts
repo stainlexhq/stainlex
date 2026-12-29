@@ -12,6 +12,9 @@ const reasonTexts: Record<ChangeRefusal, string> = {
   [ChangeRefusal.orderOutdated]:
     'the new order names something that is no longer in this list. Look at the list as it is now, then order it again.',
   [ChangeRefusal.nameTooLong]: 'the name is longer than 255 characters. Shorten it.',
+  [ChangeRefusal.timeZoneUnknown]: 'the time zone is not known. Write it like Europe/London.',
+  [ChangeRefusal.pageExists]:
+    'this database has a status page already. Change that one instead of making another.',
   [ChangeRefusal.messageMissing]: 'the update has no text. Write what readers should know.',
   [ChangeRefusal.messageTooLong]:
     'the text of the update is longer than 25,000 characters. Shorten it.',
@@ -29,7 +32,13 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the downtime ends before it starts, or at the same moment. Choose a later end.',
   [ChangeRefusal.downtimeBegun]:
     'the downtime has begun. Its start, its components and what happens at its start cannot change any more; its title and its end can.',
+  [ChangeRefusal.checkStatusInvalid]:
+    'a check that fails can only mean degraded performance, a partial outage or a major outage.',
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
+  [ChangeRefusal.customCssUnusable]:
+    'your own CSS is longer than 100 KB, has a tag of HTML in it, or loads a file from another host.',
+  [ChangeRefusal.customHtmlUnusable]:
+    'your own header or footer is longer than 20 KB, or has something in it that cannot be there, such as a script, a form or a tag that is never closed.',
 };
 
 /**

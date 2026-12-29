@@ -50,7 +50,8 @@ live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
                   changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
                   adminRevision,            the page revision an admin last published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
+                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day,
+                                             or at once when an incident was deleted: they still hold it
                   files: { "<key>": { sha256, entityTag } },
                   images: ["<key>"],         the team's logo and icon, which the admin stores itself; not in files
                   dropped: { "<key>": <ms> } } what left files or images and is still stored, and when it left (1736)
@@ -59,7 +60,8 @@ passes/<serial> { serial, startedAt }        create-only, before a pass writes i
                                              ended, so one that is there is under way or was stopped (1736)
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
-                          accentColour, logoKey, faviconKey, isHiddenFromSearch },
+                          accentColour, logoKey, darkLogoKey, isNameInLogo, faviconKey,
+                          isHiddenFromSearch },
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

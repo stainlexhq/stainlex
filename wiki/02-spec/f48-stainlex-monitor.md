@@ -330,6 +330,16 @@ and as the image `ghcr.io/stainlexhq/stainlex-monitor` with them preinstalled (R
 runner bundle no longer carries `--no-lock`. Nothing is published yet: the image and the npm package are the
 maintainer's R8 launch in the [release 0.1 plan](../07-implementation/release-0.1/release-0.1-plan-v1.md).
 
+
+*Note 2026-12-29, M22, the monitor groundwork for the status page ([F50](f50-status-page.md)):* a run executes 16 checks at
+once, stops starting checks before its host's time limit (a check not reached is `notRun`, no failure and no alert) and
+stores its finished checks every 15 seconds. The state keeps the newest 500 outages of each check. Daily figures have files
+of their own, kept 400 days, and the run history summary no longer holds days. A private status feed per location names
+the failing checks and since when (D1 keeps none). Upgrading from 0.4.3 needs no step but the new D1 table, alarms nobody,
+and going back to 0.4.x shows no uptime until the next upgrade. The proof is
+[the M22 proof](../07-implementation/phase-4/m22-proof-v1.md); the guide's section is "What changes when you upgrade" in
+[history and dashboard](../../docs/cli/guides/monitor-history-and-dashboard.md).
+
 ---
 
 **Depends on:** [F1](f01-openapi-ingestion.md), [F4](f04-diagnostics.md), [F6](f06-resources-and-methods.md),

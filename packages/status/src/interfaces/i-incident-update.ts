@@ -32,6 +32,11 @@ export interface IIncidentUpdate {
   editedAt: number | null;
   /** Whether readers see it. What is said about a draft stays with the team. */
   isPublic: boolean;
+  /**
+   * Whether its maker wants people told of it. Nobody is told of anything before the release that can tell people, and it
+   * says nothing of whether they were: that is the column `isTold`.
+   */
+  isTellingWanted: boolean;
   /** The components it speaks of. */
   components: readonly IIncidentUpdateComponent[];
 }

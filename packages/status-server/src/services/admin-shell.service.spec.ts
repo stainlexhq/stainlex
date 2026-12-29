@@ -1,3 +1,4 @@
+import { type PageBrand, PageTheme } from '@stainlex/status';
 import { describe, expect, it } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -8,7 +9,17 @@ import { AdminShellService } from './admin-shell.service.js';
 import { safeHtml } from './safe-html.function.js';
 
 const forms = new AdminFormService();
-const shell = new AdminShellService(await AdminAssetService.create(), forms);
+const brand: PageBrand = {
+  name: 'Larkmoor & Co',
+  theme: PageTheme.dark,
+  logoKey: null,
+  darkLogoKey: null,
+  isNameInLogo: false,
+  faviconKey: null,
+};
+const shell = new AdminShellService(await AdminAssetService.create(), forms, {
+  readBrand: (): Promise<PageBrand> => Promise.resolve(brand),
+});
 const owner = {
   id: 'member-1',
   name: 'Ines <Falk>',
@@ -18,7 +29,7 @@ const owner = {
 };
 const screen: IAdminScreen = {
   title: 'Home',
-  pageName: 'Larkmoor & Co',
+  brand,
   publicUrl: 'https://status.example.com',
   menuPath: '/',
   member: owner,
@@ -53,16 +64,26 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
     expect(page).toContain('Ines &lt;Falk&gt;<span class="admin-role">Owner</span>');
   });
 
+  it('has the way to report a problem on every screen, for whoever may', () => {
+    const render = (role: MemberRole): string =>
+      shell.renderScreen({ ...screen, member: { ...owner, role } }).toString();
+
+    expect(render(MemberRole.editor)).toContain('admin-report" href="/incidents/new"');
+    expect(render(MemberRole.reader)).not.toContain('/incidents/new');
+    // A group without an entry would leave its line behind.
+    expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(2);
+  });
+
   it('signs out with a post that carries the token, not with a link', () => {
     expect(shell.renderScreen(screen).toString()).toContain(
       '<form method="post" action="/sign-out"><input type="hidden" name="formToken" value="token-1">',
     );
   });
 
-  it('writes no style and no script into a page but the address of our own, so that the policy can refuse them', () => {
+  it('writes no style and no script into a page but the address of our own, so that the policy can refuse them', async () => {
     const pages = [
       shell.renderScreen({ ...screen, content: forms.renderTextField({ ...field, error: 'No' }) }),
-      shell.renderDoor('No', safeHtml`<p>Nothing</p>`),
+      await shell.renderDoor('No', safeHtml`<p>Nothing</p>`),
     ];
 
     for (const page of pages) {
@@ -72,8 +93,8 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
     }
   });
 
-  it('draws only the icons a page uses', () => {
-    const page = shell.renderDoor('No', safeHtml`<p>Nothing</p>`).toString();
+  it('draws only the icons a page uses', async () => {
+    const page = (await shell.renderDoor('No', safeHtml`<p>Nothing</p>`)).toString();
     const screenPage = shell.renderScreen(screen).toString();
 
     expect(page).not.toContain('<symbol');

@@ -18,6 +18,12 @@ export interface IStatusFeed {
   runId: string;
   /** When it was written, ISO 8601 UTC from `IClock`. */
   writtenAt: string;
+  /**
+   * The latest time by which the next run of any check is due, ISO 8601 UTC (`ScheduleService.latestNextRun`): a reader
+   * calls the feed quiet only after that. Absent when no check has a schedule, and in a feed from before this field; a
+   * reader then goes by the intervals.
+   */
+  nextRunBy?: string;
   /** `false` while the run's checks still go: a check that has not finished stands as the run before left it. */
   isRunFinished: boolean;
   /** How many locations must fail a check before it counts as failing: `quorum.minFailingLocations`, else 1. */

@@ -10,6 +10,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./security-headers": {
+      "source": "./src/constants/security-headers.constant.ts",
+      "types": "./dist/constants/security-headers.constant.d.ts",
+      "default": "./dist/constants/security-headers.constant.js"
+    },
     "./test-support/*": {
       "source": "./src/test-support/*.spec-support.ts"
     }
