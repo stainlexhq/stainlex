@@ -1,0 +1,110 @@
+import type { IClock } from '@stainlex/writer-kit';
+import { describe, expect, it } from 'vitest';
+import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
+import type { IUptimeSpan, UptimeSpanStatus } from '../interfaces/i-uptime-span.js';
+import { LocalTimeService } from './local-time.service.js';
+import { UptimeDayService } from './uptime-day.service.js';
+import { UptimeService } from './uptime.service.js';
+
+const MINUTE = 60_000;
+const DAY_MINUTES = 1_440;
+const STATUSES: readonly UptimeSpanStatus[] = [
+  'operational',
+  'underMaintenance',
+  'degradedPerformance',
+  'partialOutage',
+  'majorOutage',
+];
+/** Each zone with a moment a few days after its clocks changed. */
+const WINDOWS: ReadonlyArray<readonly [string, string]> = [
+  ['Europe/London', '2025-04-01T09:17Z'],
+  ['America/New_York', '2025-11-04T21:44Z'],
+  ['Australia/Lord_Howe', '2025-10-07T03:05Z'],
+  ['Australia/Lord_Howe', '2025-04-08T18:31Z'],
+  ['America/Havana', '2025-03-11T04:59Z'],
+  ['Asia/Kolkata', '2025-07-02T18:31Z'],
+];
+
+/** Gives whole numbers below a bound, the same ones for the same seed (a linear congruential generator). */
+function createDice(seed: number): (bound: number) => number {
+  let state = seed;
+  return (bound) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state % bound;
+  };
+}
+
+/** Builds spans that follow each other from about six days before now, in whole minutes; the last one lasts. */
+function buildRandomSpans(roll: (bound: number) => number, now: number): IUptimeSpan[] {
+  const spans: IUptimeSpan[] = [];
+  let startedAt = now - (4 * DAY_MINUTES + roll(3 * DAY_MINUTES)) * MINUTE;
+  while (startedAt < now) {
+    const endedAt = startedAt + (1 + roll(roll(2) === 0 ? 90 : 2_000)) * MINUTE;
+    const status = STATUSES[roll(STATUSES.length)] ?? 'operational';
+    spans.push({ status, startedAt, endedAt: endedAt >= now ? null : endedAt });
+    startedAt = endedAt;
+  }
+  return spans;
+}
+
+/** The slow second calculation: asks of every single minute which day it is in and what was shown. */
+function countMinutes(spans: readonly IUptimeSpan[], zoneId: string, now: number): IUptimeDay[] {
+  const format = new Intl.DateTimeFormat('en-CA', { timeZone: zoneId, dateStyle: 'short' });
+  const minutesByDate = new Map<string, Array<UptimeSpanStatus | null>>();
+  for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now; at += MINUTE) {
+    const date = format.format(at);
+    const span = spans.find((one) => one.startedAt <= at && at < (one.endedAt ?? now));
+    minutesByDate.set(date, [...(minutesByDate.get(date) ?? []), span?.status ?? null]);
+  }
+  return [...minutesByDate].slice(-7).map(([date, minutes]) => {
+    const count = (status: UptimeSpanStatus): number =>
+      minutes.filter((shown) => shown === status).length * MINUTE;
+    const isKnown = minutes.some((shown) => shown !== null);
+    const worst = (['majorOutage', 'partialOutage', 'degradedPerformance'] as const).find(
+      (status) => count(status) > 0,
+    );
+    return {
+      date,
+      state: isKnown ? (worst ?? 'operational') : null,
+      countedMs: isKnown ? minutes.length * MINUTE : 0,
+      majorMs: count('majorOutage'),
+      partialMs: count('partialOutage'),
+    };
+  });
+}
+
+/** The formula as the design words it, in whole minutes so that nothing is rounded before the end. */
+function percentOf(days: readonly IUptimeDay[]): number {
+  let [length, major, partial] = [0, 0, 0];
+  for (const day of days) {
+    length += day.countedMs / MINUTE;
+    major += day.majorMs / MINUTE;
+    partial += day.partialMs / MINUTE;
+  }
+  const upTenths = 10 * length - 10 * major - 3 * partial;
+  return Number((BigInt(upTenths) * 1_000n) / BigInt(length)) / 100;
+}
+
+describe('uptime against a second calculation', () => {
+  it.each(WINDOWS)(
+    'agrees minute by minute with random spans in %s before %s',
+    (zoneId, nowText) => {
+      const now = Date.parse(nowText);
+      const clock: IClock = { now: () => new Date(now) };
+      const days = new LocalTimeService(clock).cutLatestDays(7, now, zoneId);
+      for (let seed = 1; seed <= 8; seed += 1) {
+        const spans = buildRandomSpans(createDice(seed * 7_919), now);
+        const expected = countMinutes(spans, zoneId, now);
+        const actual = new UptimeDayService().workOutDays(
+          { startDate: null, spans, storedDays: [] },
+          days,
+        );
+
+        expect(actual, `seed ${String(seed)}`).toEqual(expected);
+        expect(new UptimeService().workOutPercent(actual), `seed ${String(seed)}`).toBe(
+          percentOf(expected),
+        );
+      }
+    },
+  );
+});
