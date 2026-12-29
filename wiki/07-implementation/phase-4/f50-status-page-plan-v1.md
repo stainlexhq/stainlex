@@ -54,7 +54,7 @@ those tasks go first (§3).
 |---|---|---|---|
 | M22 monitor groundwork | 1700–1711 | — | A monitor release of its own |
 | M23 store, rules, page, publishing | 1720–1743 | 1700 only, not the rest of M22 | A page kept up without an admin, in CI |
-| M24 admin, sign-in, monitor link, API | 1745–1783 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gates G2 and G3 |
+| M24 admin, sign-in, monitor link, API | 1745–1783, 1815–1817 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gates G2 and G3 |
 | M25 email subscribers | 1785–1799 | 1770, so before the Preview gate closes | Mail through a crash and a store outage |
 | M26 the move, load | 1800–1814 | M25 for people; 1766 for postmortems | **Core**, after gates G4 and G5 |
 | M27, M28 | 1820–1850 | Core | **R2** |
@@ -74,7 +74,7 @@ given, and one may start when its dependencies in §4 are merged.
 | 1. Base | Monitor: 1700, 1701, 1702, 1704, 1703, 1705 | 1721, then 1720 (after 1700), 1722, 1723, 1724 | 1730, 1710 | 1800 (spike), 1727 and 1731 after 1720 |
 | 2. First page | Monitor: 1706, 1707, 1708, 1709, 1711 | 1729, 1728, 1733, 1735 | 1745, 1746, 1747, 1748, **1749** | 1739, 1725, 1726, 1732 |
 | 3. Without the admin | 1734, 1737, 1736, 1740, 1738, 1741, 1742, 1743 | 1755, 1754, 1763, 1764, 1765 | 1751, 1752, 1750, 1753, 1768, 1781, 1782, 1783 | 1756, 1757, 1758, 1759, 1760, 1761, 1762 |
-| 4. Preview | 1766, 1767, 1776 | 1769, 1770, 1772 | 1771, 1773, 1774 | 1775, 1777, then the gates 1778, 1779, 1780 |
+| 4. Preview | 1766, 1767, 1776 | 1769, 1770, 1772 | 1771, 1773, 1774 | 1815, 1775, 1777, 1816, 1817, then the gates 1778, 1779, 1780 |
 | 5. Mail | 1785, 1786, 1787, 1788 | 1789, 1790, 1791 | 1792, 1793, 1798 | 1797, 1804, 1801, 1802 |
 | 6. Core | 1794, 1795, 1796, 1799, 1810 | 1803, 1805 | 1806, 1807, 1808 | 1809, 1811, then the gates 1812, 1813, 1814 |
 
@@ -167,7 +167,10 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1777 | Preview's documents | M | 1762, 1771, 1772, 1773, 1774 |
 | 1778 | A real outage drill | S | 1777 |
 | 1779 | Security review by a person | S | 1775, 1777 |
-| 1780 | The Preview gate | S | 1711, 1770, 1776, 1778, 1779 |
+| 1780 | The Preview gate | S | 1711, 1770, 1776, 1778, 1779, 1816, 1817 |
+| 1815 | The plan for the README and the website | M | — |
+| 1816 | The README | S | 1777, 1815 |
+| 1817 | The website | M | 1777, 1815 |
 | 1785 | Core's tables, codes and keys | M | 1770 |
 | 1786 | Signing up | M | 1785 |
 | 1787 | Leaving and changing | M | 1786 |
@@ -265,7 +268,7 @@ the queue pause and go on; leave by one click from two mail programs.
 |---|---:|---:|---:|---:|
 | M22 | 12 | 5 | 7 | 0 |
 | M23 | 24 | 3 | 21 | 0 |
-| M24 | 39 | 12 | 27 | 0 |
+| M24 | 42 | 13 | 29 | 0 |
 | M25 | 15 | 3 | 12 | 0 |
 | M26 | 15 | 7 | 8 | 0 |
 | M27 | 21 | 13 | 8 | 0 |
@@ -273,7 +276,7 @@ the queue pause and go on; leave by one click from two mail programs.
 | M29 | 14 | 6 | 8 | 0 |
 | M30 | 10 | 4 | 6 | 0 |
 | M31 | 10 | 5 | 5 | 0 |
-| **All** | 166 | 59 | 107 | 0 |
+| **All** | 169 | 60 | 109 | 0 |
 
 S is a change in one place with a few tests. M is one service family with its tests, about as much as one agent holds in
 its head at once. No L is left; every one was split. R2 to R5 are rough until their briefs are written.
