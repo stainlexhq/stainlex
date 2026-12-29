@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildLambdaRuntime } from '../../../monitor-runners/tools/bundle-monitor-runtimes.mjs';
 import { PublishKeyInvalidException } from '../exceptions/publish-key-invalid.exception.js';
 import { FolderPublishTarget } from './folder.publish-target.js';
+import { refusedPublishKeys } from './refused-publish-keys.spec-support.js';
 
 const options = { contentType: 'text/html; charset=utf-8', cacheControl: 'no-store' };
 const removal = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 };
@@ -94,33 +95,7 @@ describe('FolderPublishTarget (F50, task 1731)', () => {
     expect([...seen].sort()).toEqual([0, 1]);
   });
 
-  it.each([
-    '../secret.json',
-    'a/../../secret.json',
-    '..',
-    '.',
-    '',
-    '/etc/secret.json',
-    'C:/secret.json',
-    'C:secret.json',
-    '\\\\server\\share\\secret.json',
-    '..\\secret.json',
-    'a//b.json',
-    'a/',
-    './a.json',
-    '.stainlex-publish/turn',
-    '.htaccess',
-    'a.json:stream',
-    'a.json.',
-    'a.json ',
-    'a.json\n',
-    'a\0.json',
-    '%2e%2e/secret.json',
-    'nul',
-    'CON.json',
-    'history/index.html',
-    'a.b/c.json',
-  ])('refuses the key %j in a read, a write and a delete', async (key) => {
+  it.each(refusedPublishKeys)('refuses the key %j in a read, a write and a delete', async (key) => {
     await writeFile(join(directory, 'secret.json'), 'secret');
 
     await expect(target.read(key)).rejects.toThrow(PublishKeyInvalidException);
