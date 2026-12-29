@@ -111,7 +111,11 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     generate: failUncalled,
     push: failUncalled,
   },
-  status: { statusModule: { services: [] }, loadServerModule: failUncalled },
+  status: {
+    statusModule: { services: [] },
+    statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
+    loadServerModule: failUncalled,
+  },
 };
 
 /**

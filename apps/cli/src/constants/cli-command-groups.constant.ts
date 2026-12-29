@@ -2,6 +2,7 @@ import { CommandEffect } from '../enums/command-effect.enum.js';
 import type { ICliCommandEntry } from '../interfaces/i-cli-command-entry.js';
 import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
 import type { ICliOptionEffect } from '../interfaces/i-cli-option-effect.js';
+import { statusCommandGroup } from './status-command-group.constant.js';
 
 /**
  * One option's classification; most options only add `read` on top of their command.
@@ -42,7 +43,7 @@ const offline = classify('--offline', CommandEffect.read, CommandEffect.remote);
  * @remarks
  * - A command with no group, or a group naming a command that is not registered, fails
  *   `cli-reference.spec.ts` and the generator. A parent (`release`, `workspace`, `monitor`,
- *   `monitor import`, `postman`) is listed in its subcommands' group, ahead of them, with a null effect.
+ *   `monitor import`, `postman`, `status`) is listed in its subcommands' group, ahead of them, with a null effect.
  * - **Fails closed (D211).** Every option of every command is listed; an option missing here fails
  *   `cli-reference.spec.ts` and is never served by `stainlex mcp`. Any network I/O is `remote` (D212). The resolved
  *   list is pinned in `command-effects.golden.json`, so a change to a classification is a reviewed diff.
@@ -318,9 +319,10 @@ export const cliCommandGroups: readonly ICliCommandGroup[] = [
       },
     ],
   },
+  statusCommandGroup,
   {
     name: 'Agents',
-    order: 7,
+    order: 8,
     commands: [
       {
         path: 'mcp',

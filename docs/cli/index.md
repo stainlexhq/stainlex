@@ -96,6 +96,13 @@ The CLI needs Node 24.18 or later.
 | [`stainlex postman generate`](commands/postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](commands/postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
 
+### Status
+
+| Command | What it does |
+|---|---|
+| [`stainlex status`](commands/status.md) | Run a status page on your own host. |
+| [`stainlex status schema`](commands/status-schema.md) | Print the JSON schema of status.yml. |
+
 ### Agents
 
 | Command | What it does |

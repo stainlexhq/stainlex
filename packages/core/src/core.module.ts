@@ -133,7 +133,7 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     ...createDocsServeMethod(pipelineParts, shippedWriters),
     ...createReleaseStatusMethod(pipelineParts, buildService, yamlSourceService, options.clock),
     ...createExternalServiceMethods(pipelineParts, buildService, yamlSourceService, options),
-    ...createStatusMethods(options),
+    ...createStatusMethods(options, yamlSourceService),
     ...createProcessControls(childProcessService),
   };
 }
