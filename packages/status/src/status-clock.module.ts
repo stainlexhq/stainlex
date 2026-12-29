@@ -4,6 +4,11 @@ import type { IStatusStore } from './interfaces/i-status-store.js';
 import type { ICatchUpGate } from './ports/catch-up-gate.port.js';
 import { DowntimeNoticeService } from './services/downtime-notice.service.js';
 import { DowntimeStepPlanService } from './services/downtime-step-plan.service.js';
+import { DraftCoverService } from './services/draft-cover.service.js';
+import { DraftNoticeService } from './services/draft-notice.service.js';
+import { DraftRuleService } from './services/draft-rule.service.js';
+import { DraftTextService } from './services/draft-text.service.js';
+import { DraftWriteService } from './services/draft-write.service.js';
 import { IncidentReminderService } from './services/incident-reminder.service.js';
 import { TeamReminderService } from './services/team-reminder.service.js';
 import { TimeStepsService } from './services/time-steps.service.js';
@@ -11,10 +16,10 @@ import { WaitingStepsService } from './services/waiting-steps.service.js';
 import { createStatusContentServices } from './status-content.module.js';
 
 /**
- * Builds what the page does by itself as time goes by (F50, design part 2 §7 and §8.2).
+ * Builds what the page does by itself, as time goes by and as the checks say (F50, design part 2 §6.4, §7 and §8.2).
  *
  * @param store - the open store.
- * @param gate - says whether the clock may change the page now.
+ * @param gate - says whether the clock may change the page now. Drafts do not wait for it: readers do not see them.
  * @param parts - the clock and the randomness.
  * @returns the services.
  */
@@ -25,7 +30,9 @@ export function createStatusClockServices(
 ): IStatusClockServices {
   const { clock } = parts;
   const { reader } = store;
-  const { downtimes } = createStatusContentServices(store, parts);
+  const { downtimes, incidentChecks, incidents } = createStatusContentServices(store, parts);
+  const covers = new DraftCoverService();
+  const rules = new DraftRuleService(covers, new DraftTextService());
   const plans = new DowntimeStepPlanService();
   const reminders = new TeamReminderService(store);
   return {
@@ -33,6 +40,8 @@ export function createStatusClockServices(
     waitingSteps: new WaitingStepsService(reader, plans, gate, clock),
     downtimeNotices: new DowntimeNoticeService(reader, plans, clock),
     incidentReminders: new IncidentReminderService(reader, clock),
+    drafts: new DraftWriteService(store, { ...parts, incidents, covers, rules }),
+    draftNotices: new DraftNoticeService(reader, incidentChecks, clock),
     teamReminders: reminders,
   };
 }

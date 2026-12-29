@@ -161,6 +161,14 @@ describe('the time of new downtime (F50, task 1752)', () => {
     expect(asked).toContain('22:00 to 23:00. 03:00 UTC on Monday.');
   });
 
+  it('says beside the day that its year cannot be', async () => {
+    const asked = await sendDowntime(screens, { startDate: '10 Jan 9999', startTime: '22:00' });
+    const answer = await screens.submit(await asked.text(), newDowntimeMarker, {});
+
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('Write a year from 2000 to 2100.');
+  });
+
   it('offers the second 01:30 on the day it happens twice', async () => {
     const asked = await sendDowntime(screens, { startDate: '31 Oct 2027', startTime: '01:30' });
     const html = await asked.text();

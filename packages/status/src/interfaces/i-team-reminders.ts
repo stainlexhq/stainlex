@@ -17,4 +17,12 @@ export interface ITeamReminders {
   waitingToldFor?: number;
   /** The steps of which the team was told that they were missed. */
   missedTold?: readonly string[];
+  /** The minutes after which the team was told that the draft waits. */
+  draft?: readonly number[];
+  /** Since when the draft waited then, in milliseconds since 1970: after it comes back, the minutes count anew. */
+  draftSince?: number;
+  /** The end of the failure over which the draft was withdrawn, once the team knows. */
+  withdrawnToldFor?: number;
+  /** When it was suggested to resolve the incident, because all checks pass. */
+  suggestedAt?: number;
 }

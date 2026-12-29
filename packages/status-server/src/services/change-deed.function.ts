@@ -20,6 +20,7 @@ const { incidentDeeds, downtimeDeeds, members: memberDeeds } = words;
 
 /** What an update did to an incident that readers did not see before it, by its new state. */
 const draftDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
+  [IncidentState.draft, incidentDeeds.draftChanged],
   [IncidentState.withdrawn, incidentDeeds.withdrawn],
   [IncidentState.dismissed, incidentDeeds.dismissed],
 ]);
@@ -138,7 +139,10 @@ function describeIncident(change: IChangeRecord, thing: IChangedThing | undefine
     case 'delete':
       return incidentDeeds.deleted;
     default:
-      return describeFieldChange(change, words.changed);
+      // The monitor gives a draft another title, and says what else fails, in one change.
+      return state === String(IncidentState.draft)
+        ? incidentDeeds.draftChanged
+        : describeFieldChange(change, words.changed);
   }
 }
 

@@ -9,7 +9,13 @@
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
   },
   "//": "The browser's files are bundled into a constant instead; the server shares these with them.",
-  "files": ["src/browser/format-length.ts", "src/browser/zone-cookie.ts"],
+  "files": [
+    "src/browser/format-day-and-clock.ts",
+    "src/browser/format-length.ts",
+    "src/browser/incident-time-reader.ts",
+    "src/browser/will-name.ts",
+    "src/browser/zone-cookie.ts"
+  ],
   "include": ["src/**/*.ts"],
   "exclude": ["src/browser", "src/**/*.spec.ts", "src/**/*.spec-support.ts"],
   "references": [

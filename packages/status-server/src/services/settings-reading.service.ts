@@ -84,7 +84,8 @@ export class SettingsReadingService {
    * @param fields - what is to be saved.
    * @param view - what is saved now. An image that stays the same is not read, so that a word can be changed while the store
    *   is down.
-   * @returns the fields without the images that are gone, and what to say about those.
+   * @returns the fields without the images that are gone, and what to say about those. While the store is down an image
+   *   stays chosen, so that the form can be sent again.
    */
   async renewImages(fields: PageFields, view: ISettingsView): Promise<ISettingsReading> {
     const errors: Errors = new Map();
@@ -92,9 +93,13 @@ export class SettingsReadingService {
     for (const { fileName, keyName } of imageSlots) {
       const key = fields[keyName];
       const isNew = key !== null && key !== view.fields[keyName];
-      if (isNew && !(await this.tools.images.renew(key))) {
+      const error = isNew ? await this.uploads.renewImage(key) : undefined;
+      if (error === undefined) {
+        continue;
+      }
+      errors.set(fileName, error);
+      if (error === settingsWords.images.gone) {
         kept[keyName] = null;
-        errors.set(fileName, settingsWords.images.gone);
       }
     }
     return { fields: kept, errors };

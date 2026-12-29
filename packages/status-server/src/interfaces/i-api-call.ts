@@ -13,6 +13,8 @@ export interface IApiCall {
   query: URLSearchParams;
   /** What was sent, as JSON or as a form, whose values are all texts; empty for a call without a body. */
   body: IJsonObject;
+  /** The headers of the request. */
+  headers: Headers;
   /** Who asks, for the services that change the page. The change's id is the call's `Idempotency-Key`. */
   request: IContentRequest;
 }
