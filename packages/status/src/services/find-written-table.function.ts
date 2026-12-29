@@ -41,18 +41,63 @@ export function isQuery(sql: string): boolean {
   return toKeyword(readFromVerb(sql)[0]) === 'SELECT';
 }
 
+/**
+ * Finds the columns a plain `UPDATE` sets (F50, design part 1 §4.2).
+ *
+ * @remarks
+ * As with {@link findWrittenTable}, whatever it cannot read counts as unknown, so the caller refuses it.
+ *
+ * @param sql - one statement.
+ * @returns the columns; `null` when the statement is not an `UPDATE table SET column = value, …`.
+ */
+export function findUpdatedColumns(sql: string): string[] | null {
+  const tokens = toTokens(sql);
+  if (toKeyword(tokens[0]) !== 'UPDATE' || toKeyword(tokens[2]) !== 'SET') return null;
+  const outer = dropBrackets(tokens.slice(3));
+  const end = outer.findIndex((token) => ['FROM', 'WHERE', 'RETURNING'].includes(toKeyword(token)));
+  // `IS DISTINCT FROM` is part of a value, so the list goes on behind it.
+  if (toKeyword(outer[end - 1]) === 'DISTINCT') return null;
+  const list = end === -1 ? outer : outer.slice(0, end);
+  const starts = list.flatMap((token, at) => {
+    if (at === 0) return [0];
+    return token.text === ',' ? [at + 1] : [];
+  });
+  const columns = starts.map((at) => {
+    const column = list[at];
+    return column?.kind === 'word' && list[at + 1]?.text === '=' ? column.text : undefined;
+  });
+  return columns.every((column) => column !== undefined) ? columns : null;
+}
+
 /** @returns the statement from the word that says what it does; empty when there is none, or a quote never ends. */
 function readFromVerb(sql: string): ISqlToken[] {
-  const tokens = [...sql.matchAll(pieces)].flatMap(toToken);
-  if (tokens.some(({ kind, text }) => kind === 'other' && /["'`[]/.test(text))) return [];
+  const tokens = toTokens(sql);
   if (toKeyword(tokens[0]) !== 'WITH') return verbs.has(toKeyword(tokens[0])) ? tokens : [];
-  let depth = 0;
-  const start = tokens.findIndex((token) => {
-    if (token.text === '(') depth += 1;
-    if (token.text === ')') depth -= 1;
-    return depth === 0 && verbs.has(toKeyword(token));
-  });
+  const isOwnVerb = createOuterTest();
+  const start = tokens.findIndex((token) => isOwnVerb(token) && verbs.has(toKeyword(token)));
   return start === -1 ? [] : tokens.slice(start);
+}
+
+/** @returns the tokens that stand in no brackets, the brackets left out. */
+function dropBrackets(tokens: ISqlToken[]): ISqlToken[] {
+  return tokens.filter(createOuterTest());
+}
+
+/** @returns a test that, given a statement's tokens in order, says of each whether it stands outside all brackets. */
+function createOuterTest(): (token: ISqlToken) => boolean {
+  let depth = 0;
+  return ({ text }) => {
+    if (text === '(') depth += 1;
+    const isOuter = depth === 0;
+    if (text === ')') depth -= 1;
+    return isOuter;
+  };
+}
+
+/** @returns the pieces of an SQL text; none when a quote never ends, since then nothing in it is sure. */
+function toTokens(sql: string): ISqlToken[] {
+  const tokens = [...sql.matchAll(pieces)].flatMap(toToken);
+  return tokens.some(({ kind, text }) => kind === 'other' && /["'`[]/.test(text)) ? [] : tokens;
 }
 
 /** @returns what follows a verb from the table's name on; empty when the words between are not the ones that belong there. */

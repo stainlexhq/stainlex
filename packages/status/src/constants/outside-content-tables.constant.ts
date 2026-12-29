@@ -11,3 +11,14 @@ export const outsideContentTables: ReadonlySet<string> = new Set([
   ...['lease', 'publication', 'signal', 'feedSource', 'emergencyEntry', 'rateCount'],
   ...['member', 'memberIdentity', 'session', 'signInAttempt', 'apiToken'],
 ]);
+
+/**
+ * The columns of page content tables that hold bookkeeping no reader of the page could see: what the team and the
+ * subscribers were already told (F50, appendix §A). `OutsideWriteService` may update these columns, and no other of these
+ * tables.
+ */
+export const outsideContentColumns: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['incident', new Set(['teamRemindersJson'])],
+  ['component', new Set(['isAutomaticTold'])],
+  ['incidentUpdate', new Set(['isTold'])],
+]);

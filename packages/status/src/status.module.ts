@@ -1,5 +1,6 @@
 import type { IStatusModule } from './interfaces/i-status-module.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+import { createStatusContentServices } from './status-content.module.js';
 import { createStatusStore } from './status-store.module.js';
 
 /**
@@ -9,5 +10,8 @@ import { createStatusStore } from './status-store.module.js';
  * @returns the module; later tasks add the other services.
  */
 export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
-  return { createStore: (database) => createStatusStore(database, parts) };
+  return {
+    createStore: (database) => createStatusStore(database, parts),
+    createContentServices: (store) => createStatusContentServices(store, parts),
+  };
 }

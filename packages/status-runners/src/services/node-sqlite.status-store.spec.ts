@@ -4,16 +4,21 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach } from 'vitest';
 
+import { describeStatusComponentsContract } from '@stainlex/status/test-support/status-components-contract';
 import { describeStatusStoreContract } from '@stainlex/status/test-support/status-store-contract';
+import type { IStatusStoreDatabases } from '@stainlex/status/test-support/status-store-fixture';
 
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
 
 let folder: string;
 const openDatabases: NodeSqliteStatusDatabase[] = [];
 
-/** @returns a connection of its own to the test's file, which the spec closes after the test. */
-async function openConnection(): Promise<NodeSqliteStatusDatabase> {
-  const database = await NodeSqliteStatusDatabase.open(join(folder, 'status.sqlite'), 'create');
+/** @returns a connection of its own to one of the test's files, which the spec closes after the test. */
+async function openConnection(fileNumber: number): Promise<NodeSqliteStatusDatabase> {
+  const database = await NodeSqliteStatusDatabase.open(
+    join(folder, `${String(fileNumber)}.sqlite`),
+    'create',
+  );
   openDatabases.push(database);
   return database;
 }
@@ -29,6 +34,12 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-describeStatusStoreContract('NodeSqliteStatusDatabase', {
-  openTwice: async () => [await openConnection(), await openConnection()],
-});
+const databases: IStatusStoreDatabases = {
+  openTwice: async () => {
+    const fileNumber = openDatabases.length;
+    return [await openConnection(fileNumber), await openConnection(fileNumber)];
+  },
+};
+
+describeStatusStoreContract('NodeSqliteStatusDatabase', databases);
+describeStatusComponentsContract('NodeSqliteStatusDatabase', databases);
