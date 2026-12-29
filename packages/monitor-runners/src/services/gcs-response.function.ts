@@ -19,6 +19,15 @@ function resolveGeneration(resource: unknown): string | null {
     : null;
 }
 
+/** @returns the `updated` instant of an object resource; `null` when it has none that is a date. */
+function resolveModifiedAt(resource: object): Date | null {
+  if (!('updated' in resource) || typeof resource.updated !== 'string') {
+    return null;
+  }
+  const modifiedAt = new Date(resource.updated);
+  return Number.isNaN(modifiedAt.getTime()) ? null : modifiedAt;
+}
+
 /**
  * Reads the generation from an object's metadata (objects.get).
  *
@@ -53,7 +62,7 @@ export function readWrittenGeneration(body: Uint8Array): string | null {
  * Reads one page of an object listing (objects.list).
  *
  * @param body - the response body.
- * @returns the page's object names, its objects with their generations, and the next page's token.
+ * @returns the page's object names, its objects with their generations and modification times, and the next page's token.
  * @throws when the body is not JSON; a fixed message that never carries the body.
  */
 export function readListingPage(body: Uint8Array): IGcsListingPage {
@@ -64,13 +73,19 @@ export function readListingPage(body: Uint8Array): IGcsListingPage {
   const items: unknown[] = 'items' in page && Array.isArray(page.items) ? page.items : [];
   const named = items.flatMap((item) =>
     typeof item === 'object' && item !== null && 'name' in item && typeof item.name === 'string'
-      ? [{ name: item.name, generation: resolveGeneration(item) }]
+      ? [
+          {
+            name: item.name,
+            generation: resolveGeneration(item),
+            modifiedAt: resolveModifiedAt(item),
+          },
+        ]
       : [],
   );
   return {
     names: named.map((item) => item.name),
-    objects: named.flatMap(({ name, generation }) =>
-      generation === null ? [] : [{ name, generation }],
+    objects: named.flatMap(({ name, generation, modifiedAt }) =>
+      generation === null || modifiedAt === null ? [] : [{ name, generation, modifiedAt }],
     ),
     nextPageToken:
       'nextPageToken' in page && typeof page.nextPageToken === 'string' ? page.nextPageToken : null,

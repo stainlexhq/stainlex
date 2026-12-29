@@ -103,16 +103,17 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
   }
 
   /**
-   * Lists the objects under a prefix with their generations.
+   * Lists the objects under a prefix with their generations and modification times.
    *
    * @param bucket - the bucket.
    * @param prefix - the names' common start; empty for the whole bucket.
-   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation.
+   * @returns every object, across pages; rejects when a page cannot be read or names an object without a generation or
+   *   a modification time.
    */
   async listObjects(bucket: string, prefix: string): Promise<IGcsListedObject[]> {
     const pages = await this.readListing(bucket, prefix);
     if (pages.some((page) => page.objects.length !== page.names.length)) {
-      throw new Error('Cloud Storage listed an object without a generation');
+      throw new Error('Cloud Storage listed an object without a generation or a modification time');
     }
     return pages.flatMap((page) => page.objects);
   }

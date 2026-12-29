@@ -10,4 +10,9 @@ export interface IGcsListedObject {
   name: string;
   /** The object's generation, as a read or a write of the object gives it. */
   generation: string;
+  /**
+   * When the object was last changed (`updated`); a change of its metadata alone counts too
+   * (https://docs.cloud.google.com/storage/docs/json_api/v1/objects, retrieved 2026-12-29).
+   */
+  modifiedAt: Date;
 }
