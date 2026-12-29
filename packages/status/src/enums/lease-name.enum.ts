@@ -8,4 +8,6 @@ export enum LeaseName {
   time = 'time',
   /** Sending email. */
   mail = 'mail',
+  /** Copying the database to the private store. */
+  backup = 'backup',
 }

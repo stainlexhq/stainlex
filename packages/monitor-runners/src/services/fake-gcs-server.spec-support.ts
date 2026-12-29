@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
+import { FakeGcsSessions } from './fake-gcs-sessions.spec-support.js';
 import { readFakeGcsUpload } from './fake-gcs-upload.spec-support.js';
 
 /** One object the fake keeps, with the headers it would be served with. */
@@ -56,6 +57,9 @@ export class FakeGcsServer {
   tokenLifetimeSeconds = 3600;
 
   private readonly objects = new Map<string, IFakeGcsObject>();
+  private readonly sessions = new FakeGcsSessions((bucket, name, upload) =>
+    this.store(bucket, name, upload),
+  );
   private generationCounter = 0;
   private readonly server: Server = createServer((request, response) => {
     void this.handle(request, response);
@@ -126,8 +130,8 @@ export class FakeGcsServer {
   }
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const url = new URL(request.url ?? '/', 'http://fake');
-    const method = request.method ?? 'GET';
+    const url = new URL(String(request.url), 'http://fake');
+    const method = String(request.method);
     this.requests.push({
       method,
       path: url.pathname,
@@ -136,7 +140,9 @@ export class FakeGcsServer {
       metadataFlavor: request.headers['metadata-flavor'] as string | undefined,
     });
     const body = await this.readBody(request);
-    if (url.pathname === tokenPath) {
+    if (this.sessions.isPart(url)) {
+      this.answerSession(url, request, body, response);
+    } else if (url.pathname === tokenPath) {
       this.answerToken(request, response);
     } else if (uploadPathPattern.test(url.pathname) && method === 'POST') {
       this.answerUpload(url, request, body, response);
@@ -168,6 +174,23 @@ export class FakeGcsServer {
     return String(this.generationCounter);
   }
 
+  /** @returns whether {@link failNextWriteWith} was set, and is spent now. */
+  private answerFailure(response: ServerResponse): boolean {
+    if (this.failNextWriteWith === null) return false;
+    this.reply(response, this.failNextWriteWith, {});
+    this.failNextWriteWith = null;
+    return true;
+  }
+
+  private answerSession(
+    url: URL,
+    request: IncomingMessage,
+    body: Buffer,
+    response: ServerResponse,
+  ): void {
+    if (!this.answerFailure(response)) this.sessions.answer(url, request, body, response);
+  }
+
   private answerUpload(
     url: URL,
     request: IncomingMessage,
@@ -176,12 +199,7 @@ export class FakeGcsServer {
   ): void {
     const bucket = uploadPathPattern.exec(url.pathname)?.[1] ?? '';
     const name = url.searchParams.get('name') ?? '';
-    if (this.failNextWriteWith !== null) {
-      const status = this.failNextWriteWith;
-      this.failNextWriteWith = null;
-      this.reply(response, status, {});
-      return;
-    }
+    if (this.answerFailure(response)) return;
     const existing = this.objects.get(`${bucket}/${name}`);
     const expected = url.searchParams.get('ifGenerationMatch');
     const currentGeneration = existing === undefined ? '0' : String(existing.generation);

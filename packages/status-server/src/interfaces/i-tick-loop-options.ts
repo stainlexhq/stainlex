@@ -8,6 +8,7 @@ import type {
   LogLine,
 } from '@stainlex/status';
 
+import type { IBackupOptions } from './i-backup-options.js';
 import type { IFeedStore } from './i-feed-store.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 
@@ -22,6 +23,8 @@ export interface ITickLoopOptions
   catchUpGate: ICatchUpGate;
   /** The stores of the monitor's history: `monitorHistory` of `status.yml`; none when it is off. */
   feedStores: readonly IFeedStore[];
+  /** What backups are made from, and the private store; `null` while `backupTo` is empty. */
+  backups: IBackupOptions | null;
   /** Tells the team of a part that stops or is back. */
   alerts: TeamAlertService;
   /** Sends the heartbeat. */

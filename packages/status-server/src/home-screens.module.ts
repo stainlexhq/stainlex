@@ -20,14 +20,14 @@ import { IncidentPanelService } from './services/incident-panel.service.js';
  * @returns their lines for the route table.
  */
 export function createHomeRoutes(parts: IHomeScreenParts): readonly Route[] {
-  const { pages, content, forms, changeForms, clock, reader } = parts;
+  const { pages, content, forms, changeForms, clock } = parts;
   const pageTime = new PageTimeService();
   const drafts = new IncidentPanelService(new IncidentFormService(forms, changeForms));
   const home = new HomeScreenService(parts, {
     views: new IncidentPageService(pages, content, clock),
     troubles: new HomeTroubleService(parts),
     waiting: new HomeWaitingService(content, drafts),
-    context: new HomeContextService(reader, new HomeChecklistService(parts), pageTime),
+    context: new HomeContextService(parts, new HomeChecklistService(parts), pageTime),
   });
   const log = new ChangeLogScreenService(parts, new ChangeThingsService(parts), pageTime);
   return [...home.buildRoutes(), ...log.buildRoutes()];

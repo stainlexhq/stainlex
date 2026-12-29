@@ -1,7 +1,8 @@
 import type { IStatusModule, IStorePublishOutcome, StatusConfigService } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IStatusServerModule } from '@stainlex/status-server';
+import type { IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 
+import type { IStatusBackupRequest } from './i-status-backup-request.js';
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
 import type { IStatusPreviewRequest } from './i-status-preview-request.js';
@@ -56,6 +57,14 @@ export interface IStatusCore {
    * @returns how it ended; rejects when the folder is not one for a preview, or the database cannot be used.
    */
   preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Copies the database to the private store of `backupTo` now (`status backup`).
+   *
+   * @param request - which database, and where to.
+   * @returns the backup, which was checked; rejects when none could be made.
+   */
+  backUp(request: IStatusBackupRequest): Promise<IMadeBackup>;
 
   /**
    * Writes the files of a new status page into the start directory (`status init`), after it has tried the store and the

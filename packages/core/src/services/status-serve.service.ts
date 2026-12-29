@@ -5,13 +5,21 @@ import {
   SchemaStepService,
 } from '@stainlex/status';
 import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
-import type { IFeedStore } from '@stainlex/status-server';
+import type { IBackupOptions, IFeedStore } from '@stainlex/status-server';
 
 import type { IStatusServeParts } from '../interfaces/i-status-serve-parts.js';
 import type { IStatusServeRequest } from '../interfaces/i-status-serve-request.js';
 
 /** Every address of the machine: in a container the proxy comes from outside. */
 const everyAddress = '0.0.0.0';
+
+/** The open stores of a server. */
+interface IServedStores extends Pick<IBackupOptions, 'useCopy'> {
+  /** The status database. */
+  store: IStatusStore;
+  /** The public store. */
+  target: IPublishTarget;
+}
 
 /**
  * Runs the server of a status page in one process (F50, design part 1 §1): the admin, and the work it does by itself.
@@ -35,31 +43,40 @@ export class StatusServeService {
     const { runnersModule, clock, statusModule, pageStoreService } = this.parts;
     const { config, configDirectory, databasePath, onDiagnostic } = request;
     const target = pageStoreService.open(config.publishTo, configDirectory, onDiagnostic);
-    this.checkHistoryCredentials(request);
+    this.checkPrivateStores(request);
     const database = await runnersModule.openStatusDatabase(databasePath, 'create');
     try {
-      await new SchemaStepService(database, clock).applyPendingSteps();
+      const schemaSteps = new SchemaStepService(database, clock);
+      if (await schemaSteps.isUpgradePending()) await database.keepCopyOfSchema();
+      await schemaSteps.applyPendingSteps();
       const store = statusModule.createStore(database);
       await pageStoreService.assertFirstStoreFits(store, target, config.publishTo);
-      await this.run(request, store, target, signal);
+      await this.run(request, { store, target, useCopy: (use) => database.useCopy(use) }, signal);
     } finally {
       database.close();
     }
   }
 
-  /** Passes on what is wrong with a key of the monitor's history. The monitor is one part of many, so it stops nothing else. */
-  private checkHistoryCredentials({ config, onDiagnostic }: IStatusServeRequest): void {
-    for (const address of config.monitorHistory ?? []) {
-      const found = this.parts.storeCredentialsService.checkCredentials('monitorHistory', address);
-      if (found !== null) onDiagnostic(found);
-    }
+  /**
+   * Passes on what is wrong with a key of the monitor's history or of the backups. Each is one part of many, so it stops
+   * nothing else.
+   */
+  private checkPrivateStores({ config, onDiagnostic }: IStatusServeRequest): void {
+    const { storeCredentialsService } = this.parts;
+    const { monitorHistory = [], backupTo } = config;
+    const found = [
+      ...monitorHistory.map((address) =>
+        storeCredentialsService.checkCredentials('monitorHistory', address),
+      ),
+      backupTo === undefined ? null : storeCredentialsService.checkCredentials('backup', backupTo),
+    ];
+    found.filter((diagnostic) => diagnostic !== null).forEach(onDiagnostic);
   }
 
   /** Answers requests and does the work of the tick until the signal comes. */
   private async run(
     request: IStatusServeRequest,
-    store: IStatusStore,
-    target: IPublishTarget,
+    { store, target, useCopy }: IServedStores,
     signal: AbortSignal,
   ): Promise<void> {
     const { config, offParts, adminPort, onListening, reportFailure } = request;
@@ -84,6 +101,7 @@ export class StatusServeService {
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
       hasTeamAlerts: alerts.hasChannels,
+      hasBackups: config.backupTo !== undefined,
       reportFailure,
       catchUpGate,
     });
@@ -91,6 +109,7 @@ export class StatusServeService {
       store,
       target,
       feedStores: this.openFeedStores(request),
+      backups: this.openBackups(request, useCopy),
       publicUrl,
       generator,
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
@@ -114,6 +133,16 @@ export class StatusServeService {
       address,
       files: this.parts.openHistoryStore(address, configDirectory),
     }));
+  }
+
+  /** @returns what backups are made from, and their store; `null` when `status.yml` names none. */
+  private openBackups(
+    { config: { backupTo }, configDirectory }: IStatusServeRequest,
+    useCopy: IBackupOptions['useCopy'],
+  ): IBackupOptions | null {
+    return backupTo === undefined
+      ? null
+      : { files: this.parts.openBackupStore(backupTo, configDirectory), useCopy };
   }
 
   /** @returns once the signal has come. */

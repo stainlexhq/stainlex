@@ -8,6 +8,7 @@
 export type { IRunnerEnvironment } from './ports/runner-environment.port.js';
 export { runnerEnvironmentVariables } from './constants/runner-environment.constant.js';
 export { s3StoreVariables } from './constants/s3-store-variables.constant.js';
+export { uploadPieceBytes } from './constants/upload-piece.constant.js';
 export { ajvRuntimeHelpers } from './constants/ajv-runtime-helpers.constant.js';
 export { monitorRuntimeDirectory } from './constants/monitor-runtime-directory.constant.js';
 export { GcpMetadataTokenProvider } from './services/gcp-metadata-token-provider.service.js';

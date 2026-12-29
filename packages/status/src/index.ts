@@ -15,6 +15,7 @@ export * from './site-model.exports.js';
 export * from './publish.exports.js';
 export * from './page.exports.js';
 export * from './clock.exports.js';
+export type { IBackupStore } from './ports/backup-store.port.js';
 export type { IPublishTarget } from './ports/publish-target.port.js';
 export type { IListedFile } from './interfaces/i-listed-file.js';
 export type { IPublishedFile } from './interfaces/i-published-file.js';
@@ -104,6 +105,7 @@ export { TargetMissingException } from './exceptions/target-missing.exception.js
 export type { IStatusStatement } from './interfaces/i-status-statement.js';
 export { DatabaseUnusableException } from './exceptions/database-unusable.exception.js';
 export { assertSchemaNotNewer } from './services/assert-schema-not-newer.function.js';
+export { readSchemaVersion } from './services/read-schema-version.function.js';
 export { SchemaStepService } from './services/schema-step.service.js';
 export type { IStatusMailer } from './ports/status-mailer.port.js';
 export { StatusMailVerdict } from './enums/status-mail-verdict.enum.js';

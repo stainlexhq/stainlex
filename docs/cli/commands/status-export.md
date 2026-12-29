@@ -1,7 +1,7 @@
 ---
 title: stainlex status export
 description: "Print everything as JSON, without secrets."
-order: 7
+order: 8
 group: Status
 ---
 
@@ -36,7 +36,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It leaves out whatever lets somebody in, and every hash: sessions, sign-ins under way, the hash of each API key, the page's key for hashing addresses, and the counts of requests. You cannot sign in or call the API with what is in it.
 - It holds the names and email addresses of your team, and drafts that readers never saw. Keep the file as you keep other personal data.
 - It is of one moment, also beside `status serve`. The same database gives the same bytes.
-- It is not a backup, because no command reads it back.
+- It is not a backup, because no command reads it back. [`status backup`](status-backup.md) makes one.
 - Images are in the store of `publishTo`, and the document holds their keys.
 - It reads only the database, and no `status.yml`. It never makes a database, and it needs Node.js 24.15 or newer.
 
@@ -71,4 +71,5 @@ The document is `{schemaVersion, tables}`. `tables` holds the rows of each table
 ## See also
 
 - [`stainlex status`](status.md)
+- [`stainlex status backup`](status-backup.md)
 - [`stainlex status publish`](status-publish.md)

@@ -42,6 +42,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It publishes when it starts, within a second of a change in the database, and once a minute. When publishing fails, readers keep the last page, and the next minute tries again. The log says why, and so do your `teamAlerts`: once when it stops, and once when it is back.
 - Once a minute it starts and ends planned downtime whose time has come, unless you switched that off for it. After a stop, it records the steps it missed with their planned times, and tells your `teamAlerts`. Downtime whose checks still fail at its planned end stays in progress, and your team is asked.
 - It reminds your `teamAlerts` three hours before downtime starts, and of an incident that is still open after 3, 6, 12 and 24 hours, then daily.
+- With `backupTo`, it copies the database to that private store: every hour in which something changed, and once a day in any case. [`status backup`](status-backup.md) has the rules, and says who may read a backup.
+- When a newer stainlex has to change the database, it first keeps a copy beside it, such as `status.sqlite.schema-1`. The older version runs on that copy. Delete it once you no longer want to go back: it holds everything the database holds.
 - `GET /healthz` answers 200 when the work of a minute was finished in the last three minutes, and 503 otherwise. A store that is down does not make it unhealthy.
 - With `heartbeatUrl`, it calls that address after each minute in which nothing failed. Use a service that tells you when the calls stop.
 - It listens on every address of the machine with plain HTTP. Put a proxy with HTTPS in front, as `compose.yml` does, because browsers keep a session only over HTTPS, or on `localhost`. Set `trustedProxies` to the number of your proxies.
@@ -79,5 +81,6 @@ $ stainlex status sign-in-link --email ada@example.com --state ./status.sqlite
 ## See also
 
 - [`stainlex status`](status.md)
+- [`stainlex status backup`](status-backup.md)
 - [`stainlex status init`](status-init.md)
 - [`stainlex status sign-in-link`](status-sign-in-link.md)

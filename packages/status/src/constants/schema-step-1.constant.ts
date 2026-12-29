@@ -7,7 +7,7 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
  * One text for SQLite and D1, so it holds no `BEGIN` and no `PRAGMA`. Times are whole milliseconds since 1970, UTC;
  * columns ending in `Json` hold JSON. Once a release has shipped it, it never changes: a new shape is a new step.
  *
- * What the appendix says beside a statement: `lease` has the rows publish, feed, time and mail. Every write a person,
+ * What the appendix says beside a statement: `lease` has the rows publish, feed, time, mail and backup. Every write a person,
  * a key, the clock or the monitor makes to the page starts with one row in `change`; it is the audit log, and nothing
  * refers to it, so old rows can be deleted.
  */

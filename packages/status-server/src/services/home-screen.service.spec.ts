@@ -1,4 +1,5 @@
 import { ComponentStatus, IncidentState, StatusConfigPart } from '@stainlex/status';
+import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
@@ -10,6 +11,7 @@ import {
 } from '../test-support/downtime-screens.spec-support.js';
 import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
+import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 
 /** What the public store answers in these tests, with the address no reader may see. */
 const refusal = 'The store s3://larkmoor-page refused to write index.html: 403.';
@@ -240,15 +242,52 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(words).not.toContain('Publishing');
   });
 
+  it('says when the last backup was made, once there is a store for them', async () => {
+    const { access } = screens;
+    expect(await readHome()).not.toContain('Backup made');
+
+    const { store, database } = access.server;
+    const serverModule = access.buildServerModule();
+    const handler = await serverModule.createAdminHandler({
+      ...{ store, publishTarget: access.publishTarget, adminUrl: 'https://admin.example.com' },
+      ...{ publicUrl: null, trustedProxies: 0, hasBackups: true },
+      catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
+      reportFailure: () => undefined,
+    });
+    const cookie = await access.signIn(MemberRole.reader);
+    const readSystem = async (): Promise<string> => {
+      const request = new Request('https://admin.example.com/', { headers: { Cookie: cookie } });
+      return readWords(await (await handler.handle(request, '192.0.2.1')).text());
+    };
+    expect(await readSystem()).toContain('Backup made Not yet');
+
+    const httpRequester = new FakeHttpRequester();
+    const shared = { store, httpRequester, reportFailure: (): void => undefined };
+    const loop = serverModule.createTickLoop({
+      ...shared,
+      ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
+      publicUrl: 'https://status.example.com',
+      backups: { files: new InMemoryPublishTarget(), useCopy: (use) => database.useCopy(use) },
+      catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
+      alerts: serverModule.createTeamAlertService({ ...shared, config: {}, mailer: null }),
+    });
+    loop.start();
+    await loop.stop();
+    expect(await readSystem()).toContain('Backup made 14:12');
+  });
+
   it('keeps the checklist until it is done, and shows it to owners only', async () => {
     const words = await readHome(MemberRole.owner);
-    expect(words).toContain('Finish setting up 2 of 2 left');
+    expect(words).toContain('Finish setting up 3 of 3 left');
+    expect(words).toContain(
+      'Set up backups There is no copy of your drafts, people and subscribers.',
+    );
     expect(words).toContain('Add one more owner');
 
     await screens.access.server.store.outsideWrites.write([
       { sql: "UPDATE member SET role = 'owner' WHERE id = 'reader'", values: [] },
     ]);
-    const send = await screens.access.openAdmin({ hasTeamAlerts: true });
+    const send = await screens.access.openAdmin({ hasTeamAlerts: true, hasBackups: true });
     const cookie = await screens.access.signIn(MemberRole.owner);
     const done = readWords(await (await send({ path: '/', cookie })).text());
     expect(done).not.toContain('Finish setting up');

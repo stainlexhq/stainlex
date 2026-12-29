@@ -28,6 +28,16 @@ export class SchemaStepService {
   ) {}
 
   /**
+   * Tells whether {@link applyPendingSteps} is about to change a database that is in use, so that it is worth a copy first.
+   *
+   * @returns whether it lacks a step; a new database, which has none at all, holds nothing to copy.
+   */
+  async isUpgradePending(): Promise<boolean> {
+    const appliedVersion = await readSchemaVersion(this.database);
+    return appliedVersion > 0 && this.steps.some(({ version }) => version > appliedVersion);
+  }
+
+  /**
    * Applies the steps the database lacks; does nothing when it lacks none.
    *
    * @throws {SchemaStepFailedException} when a step fails: nothing is changed, and it names the release to return to.
