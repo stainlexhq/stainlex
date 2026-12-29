@@ -77,19 +77,17 @@ components:
 npx @stainlex/cli init --org Bookshop --target go --target cli
 ```
 
-This writes `stainlex.yml`, the config, and `.stainlex/workspace.json`, which says where each target is written. It ends with the error `CLI/GoModuleUnresolved`, because the CLI does not have a repository yet.
+This writes `stainlex.yml`, the config, and `.stainlex/workspace.json`, which says where each target is written. The Go module paths in it are guesses, and a note names each one. They are good enough to build with. Before you publish, [name your repository](../cli/guides/release-a-cli.md).
 
-In `stainlex.yml`, name the repository and the program. The repository does not have to exist before you release.
+In `stainlex.yml`, name the program. Keep the other keys of `cli`:
 
 ```yaml
 targets:
   cli:
-    edition: cli.2025-10-08
-    production_repo: bookshop/bookshop-cli
     binary_name: bookshop
 ```
 
-Without `binary_name`, the program is named like the repository.
+Without `binary_name`, the program is named like the repository, or `<Go package>-cli` when you have not named one.
 
 ### 3. Build
 
@@ -295,7 +293,7 @@ source <(bookshop @completion bash)
 
 ## Settings
 
-All of these are optional but the first:
+All of these are optional, but a release needs `production_repo`:
 
 | Key in `targets.cli` | What it sets |
 |---|---|

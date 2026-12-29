@@ -116,6 +116,38 @@ describe('init --target in a fresh project (task 738)', () => {
     ]);
   });
 
+  it('guesses the module path of the CLI, never its repository, so its first build is not stopped', async () => {
+    const { directory, outcome, config } = await initProject(
+      ['go', 'cli'],
+      ['servers: [{ url: https://api.acme.com }]'],
+    );
+
+    expect(listErrors(outcome.diagnostics)).toEqual([]);
+    expect(outcome.isFailing).toBe(false);
+    expect(config).toContain('go_module_path_override: github.com/acme-payments/acme-payments-cli');
+    expect(config).not.toContain('production_repo');
+    expect(listGuesses(outcome.diagnostics)).toContain(
+      'targets.cli.options.go_module_path_override',
+    );
+    const { diagnostics } = await core.lint(requestFor(directory, []));
+    expect(listErrors(diagnostics)).toEqual([]);
+  });
+
+  it('reports a CLI with no module path once, by the finding that says what to set', async () => {
+    const { directory, config } = await initProject(['go'], []);
+    writeFileSync(
+      join(directory, 'stainlex.yml'),
+      config.replace('targets:\n', 'targets:\n  cli: { binary_name: acme }\n'),
+    );
+
+    const { diagnostics, isFailing } = await core.lint(requestFor(directory, []));
+
+    expect(isFailing).toBe(true);
+    expect(listErrors(diagnostics)).toEqual([
+      expect.stringMatching(/^CLI.GoModuleUnresolved: .*set targets\.cli\.production_repo/u),
+    ]);
+  });
+
   it('guesses an environment when the spec names no server', async () => {
     const { outcome, config } = await initProject(['python', 'go'], []);
 

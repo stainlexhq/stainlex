@@ -33,6 +33,8 @@ export class MockSpecFileService {
    * Builds the bundled spec file.
    *
    * @param spec - the loaded spec, whose bundled document is written.
+   * @param unusedBrokenReferences - the references that point at nothing and that nothing generated
+   *   reads (D240), as the spec writes them.
    * @returns the file, two-space indented with LF endings and a final newline.
    * @remarks
    * Every `x-stainless-*` key is dropped (F8): they steer the generator, not the mock, and a
@@ -47,13 +49,20 @@ export class MockSpecFileService {
    * A `required` list drops the names of its `readOnly` properties (`dropReadOnlyRequirements`),
    * and a `GET` or `HEAD` operation its `requestBody` (`dropBodilessRequestBodies`). A component
    * schema loses its own top-level `readOnly` (`dropTargetReadOnlyMarkers`).
+   *
+   * Each `$ref` in `unusedBrokenReferences` is dropped, because Prism does not start on a spec with one
+   * broken reference anywhere, also in an endpoint no method uses. A broken reference a method uses
+   * stays, so the mock still refuses to start on it.
    */
-  build(spec: ISpecDocument): IOutputFile {
+  build(spec: ISpecDocument, unusedBrokenReferences: readonly string[] = []): IOutputFile {
+    const isDropped = (key: string, value: JsonValue): boolean =>
+      key.startsWith(stainlessExtensionPrefix) ||
+      (key === '$ref' && typeof value === 'string' && unusedBrokenReferences.includes(value));
     const content = JSON.stringify(
       this.dropTargetReadOnlyMarkers(
         this.dropReadOnlyRequirements(this.dropBodilessRequestBodies(spec.bundledDocument), false),
       ),
-      (key, value: JsonValue) => (key.startsWith(stainlessExtensionPrefix) ? undefined : value),
+      (key, value: JsonValue) => (isDropped(key, value) ? undefined : value),
       2,
     );
     return { path: mockSpecPath, content: `${content}\n` };

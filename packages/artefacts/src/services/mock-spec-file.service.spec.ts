@@ -43,6 +43,24 @@ describe('MockSpecFileService', () => {
     expect(content).toContain('"/internal/health"');
   });
 
+  it('drops the broken references nothing uses, and keeps every other one', () => {
+    const reference = (name: string): IJsonObject => ({ $ref: `#/components/schemas/${name}` });
+    const broken = {
+      ...spec,
+      bundledDocument: {
+        components: {
+          schemas: { A: reference('Unused'), B: reference('Used'), C: reference('A') },
+        },
+      },
+    };
+
+    const { content } = service.build(broken, ['#/components/schemas/Unused']);
+
+    expect(JSON.parse(content)).toEqual({
+      components: { schemas: { A: {}, B: reference('Used'), C: reference('A') } },
+    });
+  });
+
   it('the mock spec has no x-stainless keys', () => {
     const decorated = {
       ...spec,
