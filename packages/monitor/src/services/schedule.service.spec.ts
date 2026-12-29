@@ -1,14 +1,53 @@
 import { describe, expect, it } from 'vitest';
 
+import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { ILoadedSchedule } from '../interfaces/i-loaded-schedule.js';
+import type { IMonitorCheckState } from '../interfaces/i-monitor-check-state.js';
 import { ScheduleInvalidException } from '../exceptions/schedule-invalid.exception.js';
+import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
 import { ScheduleService } from './schedule.service.js';
 
 const schedules = new ScheduleService();
 const cron = (expression: string): ILoadedSchedule => ({ everyMs: null, cron: expression });
 const every = (everyMs: number): ILoadedSchedule => ({ everyMs, cron: null });
 
+/** A state entry of a check that last ran at the instant given. */
+const entryOf = (name: string, lastRunAt: string): IMonitorCheckState => ({
+  name,
+  lastRunAt,
+  lastStatus: MonitorCheckStatus.passed,
+  consecutiveFailures: 0,
+  failingSince: null,
+  scheduleIntervalMs: null,
+});
+
 describe('ScheduleService', () => {
+  it('starts the checks that never ran first, then the oldest last run, then by name (F50 task 1705)', () => {
+    const state = {
+      schemaVersion: 1 as const,
+      checks: [
+        entryOf('a', '2026-12-29T10:05:00.000Z'),
+        entryOf('b', '2026-12-29T10:00:00.000Z'),
+        entryOf('c', '2026-12-29T10:00:00.000Z'),
+      ],
+    };
+    const step = '  - request: { method: GET, url: "http://127.0.0.1:1/" }';
+    const directory = writeMonitorDirectory(
+      Object.fromEntries(
+        ['a', 'b', 'c', 'new-y', 'new-z'].map((name) => [
+          `${name}.monitor.yml`,
+          `name: ${name}
+steps:
+${step}
+`,
+        ]),
+      ),
+    );
+    const checks = buildCheckFileLoader().load(directory).checks.toReversed();
+    const ordered = schedules.orderByOldestRun(checks, state).map(({ file }) => file.name);
+    expect(ordered).toEqual(['new-y', 'new-z', 'b', 'c', 'a']);
+  });
+
   it('fires 3-59/5 at minute 3 and 8', () => {
     const first = schedules.nextFireAfter(cron('3-59/5 * * * *'), new Date('2026-12-11T10:00:00Z'));
     const second = schedules.nextFireAfter(cron('3-59/5 * * * *'), first);

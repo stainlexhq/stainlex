@@ -46,7 +46,8 @@ CREATE TABLE change (
 CREATE INDEX changeByTime ON change (pageId, at);
 
 CREATE TABLE componentGroup (
-  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL
 );
 CREATE TABLE component (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, groupId TEXT REFERENCES componentGroup(id), name TEXT NOT NULL,
@@ -66,6 +67,13 @@ CREATE TABLE componentStatusSpan (
 );
 CREATE UNIQUE INDEX openSpan ON componentStatusSpan (componentId) WHERE endedAt IS NULL;
 CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
+CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
+  componentId TEXT NOT NULL REFERENCES component(id),
+  claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+);
+CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL;
+CREATE INDEX claimByTime ON componentClaim (componentId, startedAt);
 CREATE TABLE componentDay (              -- an imported whole day; it wins over the spans of that day
   componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
   partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (componentId, day)
@@ -80,8 +88,7 @@ CREATE TABLE incident (                  -- incidents and planned downtime, as i
   monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
   stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
   postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT,
-  teamRemindersJson TEXT,                -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
-  revision INTEGER NOT NULL DEFAULT 1
+  teamRemindersJson TEXT                 -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
 );
 CREATE INDEX incidentByState ON incident (pageId, kind, state);
 CREATE INDEX incidentByStart ON incident (pageId, startedAt);
@@ -92,7 +99,7 @@ CREATE TABLE incidentComponent (         -- the status an open incident claims f
 CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
-  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus }]
+  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 );
 CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
 CREATE TABLE template (
@@ -182,6 +189,9 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 `change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
+`componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
+component would have shown without that incident, and the spans hold only the worst status of each moment.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
@@ -336,62 +346,8 @@ many calls answers 429 with `Retry-After`.
 
 ## E. Public files
 
-`Cache-Control: public, max-age=30, stale-if-error=86400`, but `assets/` for a year. HTML files have no ending on object
-stores; a folder target writes `<name>/index.html`.
-
-| Key | Holds |
-|---|---|
-| `index.html`, `404.html` | The front page; not found |
-| `incidents/<id>` | One incident or downtime, with its postmortem |
-| `history`, `history/<yyyy-mm>`, `uptime` | Latest three months; one month; uptime by month |
-| `history.rss`, `history.atom` | 25 newest events |
-| `maintenance.ics` (R2) | Upcoming and last 90 days of downtime |
-| `api/v2/summary.json`, `status.json`, `components.json` | As Statuspage |
-| `api/v2/incidents.json`, `incidents/unresolved.json`, `incidents/<id>.json` | As Statuspage |
-| `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
-| `embed.js`, `badge.svg` (R2) | For the team's own site |
-| `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
-
-**What a page carries for its script** (task 1737). These attributes are the contract, never class names; it only grows,
-since an open tab runs yesterday's script on today's page. Times are UTC, like `2026-12-29T14:44:00.000Z`.
-
-| Attribute | On | Says |
-|---|---|---|
-| `data-status-serial` | `<html>`, every HTML file | The serial number; `final` on a page that never asks (a past event, a past month, `404.html`) |
-| `data-status-changed`, `data-status-live`, `data-status-zone` | `<html>` | When the data last changed (never the time of the pass: the same data gives the same bytes); the address of `live.json`; the page's time zone |
-| `data-status-key` | Every child of `<main>`'s grid, each event, update, group, part, tickable part and "Get updates", **and any plain wrapper of these**; the box of the notices | A name unique in the page and the same in every version, such as `part:<id>`. By it an element is kept, with its focus, text and open lists |
-| `data-status-notice="old"`, `"by-hand"` | The two notices, both always there and `hidden`, in a `role="status"` box | Shown by removing `hidden`, so the style must respect `hidden` (and dim the headline by it, not by `:target`). `data-status-time` inside is an empty `<span>` for the time |
-| `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
-| `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
-
-The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
-`'self'`, and no `require-trusted-types-for`. There is one `<main>` and one `<h1>`, and no `style` attribute.
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.
 
 ## F. Documents
 
-```text
-live.json       { serial, checkedAt, writer: admin | cli }
-publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
-                  adminRevision,            the page revision an admin last published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
-                  files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
-                  committed only if its own entity tag has not changed
-site.json       { schemaVersion, serial, page, groups[], components[] (with 90 days of spans and days),
-                  events[] (open, planned, last 90 days, and at least the 50 newest, each with its updates),
-                  emergencyIds[] (the files of emergency/ this model holds; an id leaves when its file is deleted) }
-emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
-                  incidentId (made by the CLI for the two actions that open something), action, fields }
-```
-
-| Action | Fields it may hold, and no other |
-|---|---|
-| `openIncident` | `name`, `state`, `message`, `components: [{ id, status }]`, `startedAt` |
-| `addUpdate`, `resolve` | `state` (not for `resolve`), `message`, `components` |
-| `addDowntime` | `name`, `message`, `componentIds`, `scheduledFor`, `scheduledUntil` |
-| `startDowntime`, `finishDowntime`, `cancelDowntime` | `message` |
-| `changeDowntime` | `scheduledFor`, `scheduledUntil`, `message` |
-| `setComponent` | `componentId`, `status` |
-
-An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
-is made from the file's id, so it is the same in the CLI's page and in the admin.
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md).

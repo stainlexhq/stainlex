@@ -1,0 +1,14 @@
+/**
+ * The drawing part of `@stainlex/status`'s public surface (F50, design part 3 §11), re-exported whole by `index.ts`: what
+ * draws the public page, and the HTML, icons and marks the admin shares with it.
+ */
+export { type HtmlValue, safeHtml, type SafeHtml } from './services/safe-html.function.js';
+export { brandIcon, brandMark } from './constants/brand-mark.constant.js';
+export { pageIcons } from './constants/page-icons.constant.js';
+export type { ApiV2SummaryService } from './services/api-v2-summary.service.js';
+export type { FrontPageService } from './services/front-page.service.js';
+export type { PageAssetService } from './services/page-asset.service.js';
+export type { IPageAssetKeys } from './interfaces/i-page-asset-keys.js';
+export type { IPageAssets } from './interfaces/i-page-assets.js';
+export type { IPageFile } from './interfaces/i-page-file.js';
+export type { IStatusPageServices } from './interfaces/i-status-page-services.js';

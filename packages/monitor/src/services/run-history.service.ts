@@ -8,12 +8,10 @@ import {
   historyUnwritableCode,
   utcDayLength,
 } from '../constants/run-history.constant.js';
-import { matchesSchemaDescription } from '../constants/monitor-defaults.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import { MonitorStepStatus } from '../enums/monitor-step-status.enum.js';
 import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
-import type { IMonitorStepResult } from '../interfaces/i-monitor-step-result.js';
 import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryCheckFacts } from '../interfaces/i-run-history-check-facts.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
@@ -22,11 +20,15 @@ import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import { CheckFileDiagnosticService } from './check-file-diagnostic.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
+import { RunHistoryWriteService } from './run-history-write.service.js';
 import { RunReportService } from './run-report.service.js';
+import { createRunHistoryProgress } from './run-write-progress.function.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
+import { describeStepFailure } from './step-failure-text.function.js';
 
 /**
  * Keeps a run in its history (F48 M17, design §4.4 and §4.5, G-3 (a), G-4 (c)): builds the compact run record and the
@@ -50,13 +52,17 @@ export class RunHistoryService {
 
   private readonly reports = new RunReportService(this.redaction);
 
+  private readonly writes = new RunHistoryWriteService();
+
   /** @param summaries - folds a record into its location's summary. */
   constructor(private readonly summaries = new RunHistorySummaryService()) {}
 
   /**
    * Writes a run's history: the record first, create-only; then the failure details while the summary is read; then
    * the folded summary over the revision read. A record that is not written stops there, so a summary never counts a
-   * run whose record is missing and a repeated run is never counted twice.
+   * run whose record is missing and a repeated run is never counted twice. A run that writes while its checks go calls
+   * this several times with one `scope.progress`: each write replaces the one before it, and the summary is folded anew
+   * from what it was before the run (F50, appendix 2 §G).
    *
    * @param source - the run's report and identity.
    * @param scope - the store, the `--history` value, the summary's `keepDays` and the run's secrets.
@@ -64,7 +70,8 @@ export class RunHistoryService {
    */
   async record(source: IRunHistorySource, scope: IRunHistoryScope): Promise<IDiagnostic[]> {
     try {
-      return await this.writeHistory(source, scope);
+      const progress = scope.progress ?? createRunHistoryProgress();
+      return await this.writeHistory(source, { ...scope, progress });
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
       return [
@@ -135,21 +142,25 @@ export class RunHistoryService {
   /** Writes the record, then the details and the summary; see {@link record}. */
   private async writeHistory(
     source: IRunHistorySource,
-    scope: IRunHistoryScope,
+    scope: IRunHistoryWriteScope,
   ): Promise<IDiagnostic[]> {
-    const record = this.mapToRecord(source, scope.redactionSet);
-    const recordOutcome = await scope.store.writeRecord(record);
+    const record = this.mapToStoredRecord(source, scope);
+    const recordOutcome = await this.writes.writeRecord(record, scope);
     if (!recordOutcome.isWritten) {
       const cause = this.describeProblem(recordOutcome);
       const message = `The run record cannot be written, so this run is not in the history: ${cause}.`;
       return [this.warn(historyUnwritableCode, message, scope)];
     }
-    const details = this.mapToFailureDetails(source, scope.redactionSet);
-    const [detailOutcomes, summaryRead] = await Promise.all([
-      Promise.all(details.map((detail) => scope.store.writeFailureDetail(detail))),
-      scope.store.readSummary(record.location),
+    if (this.isGivenUp(scope)) {
+      return [];
+    }
+    const [detailWarnings, summaryRead] = await Promise.all([
+      this.writeDetails(source, scope),
+      this.writes.readSummaryBefore(record.location, scope),
     ]);
-    const detailWarnings = this.toDetailWarnings(details, detailOutcomes, scope);
+    if (this.isGivenUp(scope)) {
+      return detailWarnings;
+    }
     const summaryWarnings = await this.writeSummary(
       record,
       summaryRead,
@@ -160,11 +171,25 @@ export class RunHistoryService {
     return [...detailWarnings, ...summaryWarnings, ...pruneWarnings];
   }
 
+  /** Writes the detail of each failed check that has none stored yet, and gives the Warning of those that failed. */
+  private async writeDetails(
+    source: IRunHistorySource,
+    scope: IRunHistoryWriteScope,
+  ): Promise<IDiagnostic[]> {
+    const details = this.mapToFailureDetails(source, scope.redactionSet).filter(
+      ({ check }) => scope.progress.isDetailStoredByName.get(check.name) !== true,
+    );
+    const outcomes = await Promise.all(
+      details.map((detail) => this.writes.writeFailureDetail(detail, scope)),
+    );
+    return this.toDetailWarnings(details, outcomes, scope);
+  }
+
   /**
    * Prunes the location's old history (design §4.6, G-5 (a)) on the first run of each UTC day: when the summary this run
    * read was last written on an earlier UTC day, or is missing. A summary that could not be reached says nothing about
-   * the day, so nothing is pruned. The oldest day kept is `keepDays - 1` days before today, today included, as the
-   * summary keeps its days.
+   * the day, so nothing is pruned, nor is anything while the run's checks still go: its last write prunes. The oldest
+   * day kept is `keepDays - 1` days before today, today included, as the summary keeps its days.
    *
    * @returns one `Monitor/HistoryUnwritable` Warning when the prune fails, else none; never rejects.
    */
@@ -175,7 +200,8 @@ export class RunHistoryService {
   ): Promise<IDiagnostic[]> {
     const now = scope.clock.now();
     const today = now.toISOString().slice(0, utcDayLength);
-    if (read.isAccessFailure || read.summary?.updatedAt.slice(0, utcDayLength) === today) {
+    const isPrunedToday = read.summary?.updatedAt.slice(0, utcDayLength) === today;
+    if (scope.partialSignal !== undefined || read.isAccessFailure || isPrunedToday) {
       return [];
     }
     const oldestKept = new Date(now);
@@ -195,6 +221,26 @@ export class RunHistoryService {
     }
   }
 
+  /** Whether this write was given up while the run's checks still go, so it must make no further store call. */
+  private isGivenUp({ partialSignal }: IRunHistoryScope): boolean {
+    return partialSignal?.aborted === true;
+  }
+
+  /**
+   * The record to store now. While the checks still go it says so, and it counts no missed runs: the run has not told
+   * them, so the run that does counts them, and no day holds them twice (F50, appendix 2 §G).
+   */
+  private mapToStoredRecord(source: IRunHistorySource, scope: IRunHistoryScope): IRunHistoryRecord {
+    const record = this.mapToRecord(source, scope.redactionSet);
+    return scope.partialSignal === undefined
+      ? record
+      : {
+          ...record,
+          checks: record.checks.map((check) => ({ ...check, missedRuns: 0 })),
+          isRunFinished: false,
+        };
+  }
+
   /**
    * Folds the record into the summary read and writes it. A summary the store could not reach is left alone; one
    * whose content is unreadable starts afresh, which heals it.
@@ -202,7 +248,7 @@ export class RunHistoryService {
   private async writeSummary(
     record: IRunHistoryRecord,
     read: IRunHistorySummaryRead,
-    scope: IRunHistoryScope,
+    scope: IRunHistoryWriteScope,
     lastClaimSeqs: IRunHistorySource['lastClaimSeqs'],
   ): Promise<IDiagnostic[]> {
     const cause = read.problem ?? 'the store gave no reason';
@@ -226,7 +272,7 @@ export class RunHistoryService {
       scope.keepDays,
       lastClaimSeqs,
     );
-    const outcome = await scope.store.writeSummary(summary, read.revision);
+    const outcome = await this.writes.writeSummary(summary, scope);
     return [...readWarnings, ...this.toSummaryWarnings(outcome, scope)];
   }
 
@@ -308,7 +354,7 @@ export class RunHistoryService {
     if (step === undefined) {
       return { stepIndex: 0, stepLabel: '', summary: 'failed before any step ran' };
     }
-    const summary = this.describeStepFailure(step);
+    const summary = describeStepFailure(step);
     return {
       stepIndex: step.index,
       stepLabel: step.label,
@@ -317,23 +363,6 @@ export class RunHistoryService {
           ? `${summary.slice(0, historyFailureSummaryMaxLength - 1)}…`
           : summary,
     };
-  }
-
-  /** The step's failure, else its first failed assertion, as one line; never its response excerpt. */
-  private describeStepFailure(step: IMonitorStepResult): string {
-    if (step.failure !== null) {
-      return `${step.failure.kind}: ${step.failure.reason}`;
-    }
-    const assertion = step.assertions.find(
-      (candidate) => candidate.status === MonitorStepStatus.failed,
-    );
-    if (assertion === undefined) {
-      return 'the step failed';
-    }
-    if (assertion.description === matchesSchemaDescription) {
-      return `${assertion.description}: ${assertion.actual}`;
-    }
-    return `${assertion.description}: expected ${assertion.expected}, got ${assertion.actual}`;
   }
 
   /** A write's problem, or a stand-in when the store gave none. */

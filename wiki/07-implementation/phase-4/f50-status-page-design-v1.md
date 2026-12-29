@@ -220,7 +220,8 @@ In Statuspage an update sets a component's status directly, so, by our reading, 
 while incident B still says it is down. Here each open incident **claims** a status for each of its components, and the
 shown status is the worst of: the open claims, an active maintenance's "under maintenance", and the status set by hand.
 Resolving an incident gives up its claims. Every change of the shown status closes one row and opens the next in
-`componentStatusSpan`, in the same batch. Uptime is computed from those rows (§8.4).
+`componentStatusSpan`, in the same batch. Uptime is computed from those rows (§8.4). What each incident claimed, and
+when, is kept in `componentClaim`, so that a past incident or a corrected time can change the past spans.
 
 ## 5. Publishing
 

@@ -125,11 +125,11 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 |---|---|---|---|
 | — | `draft` | signal, alert (R3) | Not public. The team is alerted |
 | — | `investigating`, `identified`, `monitoring` | person, API, emergency, signal on an automatic component | Published |
-| — | `resolved` | person (backfill), import | Never tells subscribers |
-| `draft` | `investigating` (or any public state) | person | "Publish". Start is the first failure |
+| — | `resolved` | person, API (backfill), import | Never tells subscribers |
+| `draft` | `investigating` (or any public state) | person, API | "Publish". Start is the first failure |
 | `draft` | `withdrawn` | signal clears | |
 | `withdrawn` | `resolved` | person | "Publish as a past incident". Never tells subscribers |
-| `draft` | `dismissed` | person | No new draft until the signal has cleared |
+| `draft` | `dismissed` | person, API | No new draft until the signal has cleared |
 | `withdrawn` | `draft` | signal, within 30 minutes | The same draft |
 | `investigating`, `identified`, `monitoring` | each other | person, API, emergency | Any order |
 | any public state | `resolved` | person, API, emergency; signal if still automatic | Claims on components end. If checks still fail, the button warns, and counts as dismissing this failure |

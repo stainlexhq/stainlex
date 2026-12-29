@@ -26,6 +26,7 @@ import {
 } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import { selectKeysBeyondKept, selectStaleHistoryKeys } from './run-history-prune.function.js';
 
 /** A stored history object's key suffix. */
@@ -68,13 +69,23 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
    * @param key - the full object key.
    * @param text - the text to keep.
    * @param revision - the ETag read, or `null` when the summary was missing: then the key must still be missing.
-   * @returns `true` once written; `false` when the object changed since it was read. Other failures reject.
+   * @returns whether it was written, not when the object changed since it was read, and its new revision. Other
+   *   failures reject.
    */
   protected abstract replaceObject(
     key: string,
     text: string,
     revision: string | null,
-  ): Promise<boolean>;
+  ): Promise<IObjectReplacement>;
+
+  /**
+   * Writes an object whatever is there.
+   *
+   * @param key - the full object key.
+   * @param text - the text to keep.
+   * @returns once written; a failure rejects.
+   */
+  protected abstract overwriteObject(key: string, text: string): Promise<void>;
 
   /**
    * Reads an object.
@@ -102,6 +113,19 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   /** {@inheritDoc IRunHistoryStore.writeRecord} */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
     return this.create(toRunRecordKey(record), toRunHistoryText(record));
+  }
+
+  /** {@inheritDoc IRunHistoryStore.replaceRecord} */
+  async replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    try {
+      await this.overwriteObject(
+        this.toObjectKey(toRunRecordKey(record)),
+        toRunHistoryText(record),
+      );
+      return { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeFailure(error), isConflict: false };
+    }
   }
 
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
@@ -150,13 +174,13 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   ): Promise<IMonitorStateWriteOutcome> {
     const key = toSummaryKey(summary.location);
     try {
-      const isWritten = await this.replaceObject(
+      const replaced = await this.replaceObject(
         this.toObjectKey(key),
         toRunHistoryText(summary),
         revision,
       );
-      return isWritten
-        ? { isWritten: true, problem: null, isConflict: false }
+      return replaced.isWritten
+        ? { isWritten: true, problem: null, isConflict: false, revision: replaced.revision }
         : { isWritten: false, problem: `${key} changed since it was read`, isConflict: true };
     } catch (error) {
       return { isWritten: false, problem: describeFailure(error), isConflict: false };

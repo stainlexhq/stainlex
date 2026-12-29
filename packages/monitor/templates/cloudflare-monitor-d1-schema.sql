@@ -5,7 +5,8 @@
 --
 -- _stainlex_monitor_state holds the one state document, so a failure or a recovery is reported once. _stainlex_monitor_lease holds the one
 -- run lease, so two overlapping runs never both execute. The row it needs is seeded below, because the runner only
--- updates it. Each run writes 3 rows: the lease taken, the state replaced, the lease given back.
+-- updates it. Each run writes 3 rows: the lease taken, the state replaced, the lease given back. A run longer than 15 s
+-- replaces the state again, 1 row each time, at most every 15 s.
 --
 -- UNCONFIRMED (raw 12 G8): that D1 accepts the runner's `INSERT ... ON CONFLICT(id) DO UPDATE` upsert on
 -- _stainlex_monitor_state. The page says only that D1 is compatible with most of SQLite.
@@ -25,7 +26,7 @@ CREATE TABLE IF NOT EXISTS _stainlex_monitor_lease (
 INSERT OR IGNORE INTO _stainlex_monitor_lease (id, holder, expiresAt) VALUES ('run', '', 0);
 
 -- The run history (F48 M17, `--history`), kept only when a run is given a history. _stainlex_monitor_run holds one
--- immutable record per run and _stainlex_monitor_failure one detail per failed check. A location's summary is compact
+-- record per run, which only that run replaces while it lasts, and _stainlex_monitor_failure one detail per failed check. A location's summary is compact
 -- JSON split into chunk rows of at most 90,000 bytes in _stainlex_monitor_summary_chunk, each stamped with a version,
 -- because a whole summary can pass D1's 2,000,000-byte row limit and a statement is held to 100,000 bytes. A write
 -- inserts the new version's chunks, then commits with a conditional update of the one row of _stainlex_monitor_summary,

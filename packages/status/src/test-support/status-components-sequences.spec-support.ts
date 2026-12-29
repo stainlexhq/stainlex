@@ -14,7 +14,8 @@ import {
   openEvent,
   writeIncident,
 } from './status-components-fixture.spec-support.js';
-import { ComponentModel } from './status-components-model.spec-support.js';
+import { ComponentModel, joinSpans } from './status-components-model.spec-support.js';
+import { RandomIncidents } from './status-incidents-sequences.spec-support.js';
 import {
   CountingRandom,
   type IStatusStoreDatabases,
@@ -22,21 +23,15 @@ import {
 } from './status-store-fixture.spec-support.js';
 
 /** The sequences that are run. To repeat a failed one alone, leave only its seed here. */
-const seeds = [1, 22, 333, 4444, 55_555, 666_666];
+const seeds = [1, 22, 333, 4444, 55_555, 666_666, 197_975];
 
 /** How many changes each sequence makes. */
 const stepsPerSequence = 80;
 
-/** The states an incident or a downtime can be in, and whether it then claims. */
-const statesOfKind = {
-  incident: {
-    ...{ draft: false, investigating: true, identified: true, monitoring: true },
-    ...{ resolved: false, withdrawn: false, dismissed: false },
-  },
-  maintenance: {
-    ...{ scheduled: false, in_progress: true, verifying: true, completed: false, cancelled: false },
-  },
-} as const;
+/** The states a downtime can be in, and whether it then claims. Its service comes with task 1726. */
+const downtimeStates = {
+  ...{ scheduled: false, in_progress: true, verifying: true, completed: false, cancelled: false },
+};
 
 /** A span with the component it belongs to. */
 interface IComponentSpan extends IShownSpan {
@@ -54,6 +49,8 @@ class RandomSequence {
 
   private readonly groupIds: string[] = [];
 
+  private readonly incidents: RandomIncidents;
+
   private store: IStatusStore;
 
   private content: IStatusContentServices;
@@ -69,6 +66,10 @@ class RandomSequence {
     this.random = new CountingRandom(seed);
     this.store = servers.first;
     this.content = servers.firstContent;
+    this.incidents = new RandomIncidents(this.model, {
+      pick: <TItem>(items: readonly TItem[]): TItem => this.pick(items),
+      note: (...words: string[]): string => this.note(...words),
+    });
   }
 
   /** Lets some time pass, changes something through one of the servers, and brings the model up to date. */
@@ -95,6 +96,7 @@ class RandomSequence {
       (): Promise<void> => this.claimForEvent(),
       (): Promise<void> => this.claimForEvent(),
       (): Promise<void> => this.deleteEvent(),
+      ...this.incidents.listSteps(this.content.incidents, clock.nowMs),
     ]);
     await change();
     this.model.settle(clock.nowMs);
@@ -128,11 +130,8 @@ class RandomSequence {
     // The same request again must not make a second component.
     await this.content.components.create(request, fields);
     // With a start date in the past it worked from that day until now.
-    const firstSpan: IShownSpan =
-      startDate === null
-        ? { status: ownStatus, startedAt: nowMs, endedAt: null }
-        : { status: ComponentStatus.operational, startedAt: Date.UTC(2026, 10, 1), endedAt: null };
-    this.model.addComponent(target.id, ownStatus, firstSpan);
+    const workedSinceMs = startDate === null ? null : Date.UTC(2026, 10, 1);
+    this.model.addComponent(target.id, ownStatus, workedSinceMs);
     this.model.settle(nowMs);
   }
 
@@ -181,20 +180,21 @@ class RandomSequence {
   }
 
   private async openEvent(): Promise<void> {
-    const kind = this.pick(['incident', 'maintenance'] as const);
-    const [state, isOpen] = this.pick(Object.entries(statesOfKind[kind]));
-    const id = `${kind} ${String(this.story.length)}`;
+    const [state, isOpen] = this.pick(Object.entries(downtimeStates));
+    const id = `maintenance ${String(this.story.length)}`;
     this.model.events.set(id, { isOpen, claims: new Map() });
     const claims = [this.claimSomething(id), this.claimSomething(id)].flat();
-    await this.write(this.note('open', id, state), [openEvent(id, kind, state), ...claims]);
+    await this.write(this.note('open', id, state), [
+      openEvent(id, 'maintenance', state),
+      ...claims,
+    ]);
   }
 
   private async moveEvent(): Promise<void> {
     const id = this.pick([...this.model.events.keys()]) as string | undefined;
     const event = this.model.events.get(id ?? '');
     if (id === undefined || event === undefined) return;
-    const kind = id.startsWith('incident') ? 'incident' : 'maintenance';
-    const [state, isOpen] = this.pick(Object.entries(statesOfKind[kind]));
+    const [state, isOpen] = this.pick(Object.entries(downtimeStates));
     event.isOpen = isOpen;
     await this.write(this.note('move', id, state), [moveTo(id, state)]);
   }
@@ -242,9 +242,18 @@ async function readAllSpans({ reader }: IStatusStore): Promise<Map<string, IShow
   return spans;
 }
 
+/** Checks that no two spans overlap, and that only the last one is open. */
+function expectInOrder(spans: readonly IShownSpan[], message: string): void {
+  const ends = spans.map(({ endedAt }) => endedAt);
+  const nextStarts = spans.slice(1).map(({ startedAt }) => startedAt);
+  const isInOrder = nextStarts.every((nextStart, at) => (ends[at] ?? Infinity) <= nextStart);
+  expect(isInOrder, message).toBe(true);
+  expect(ends.indexOf(null), message).toBe(ends.length - 1);
+}
+
 /**
  * The test of the invariant (F50, design part 1 §4.3): whatever happens, each component has one open span with the worst
- * claimed status, and spans without a gap before it.
+ * claimed status, and spans that never overlap before it, with a gap only where the model has one. Incidents start, end and are corrected in the past too.
  *
  * @param databases - opens the adapter's databases.
  */
@@ -260,12 +269,10 @@ export function defineComponentSequenceTests(databases: IStatusStoreDatabases): 
         const spans = await readAllSpans(servers.first);
         const message = `seed ${String(seed)}, after: ${sequence.story.join('; ')}`;
         for (const shown of spans.values()) {
-          expect(
-            shown.filter(({ endedAt }) => endedAt === null),
-            message,
-          ).toHaveLength(1);
+          expectInOrder(shown, message);
         }
-        expect(spans, message).toEqual(sequence.model.spans);
+        const joined = new Map([...spans].map(([id, shown]) => [id, joinSpans(shown)]));
+        expect(joined, message).toEqual(sequence.model.listSpans());
       }
     }
   });

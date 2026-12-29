@@ -261,6 +261,24 @@ describe('MonitorRunService deadline (F50 task 1704)', () => {
     expect(Date.parse(report.finishedAt) - startedAt.getTime()).toBe(checksEndMs);
   });
 
+  it('starts with the checks the runs before it did not reach, so none starves (F50 task 1705)', async () => {
+    const stateStore = new RecordingStateStore({ schemaVersion: 1, checks: [] });
+    const reports: IMonitorRunReport[] = [];
+    for (let run = 0; run < 3; run += 1) {
+      reports.push(await runToEnd(hangingChecks(200), new SlowNetwork([]), stateStore));
+    }
+    const [first = [], second = [], third = []] = reports.map((report) =>
+      namesOf(report, MonitorCheckStatus.failed),
+    );
+
+    expect(new Set([...first, ...second])).toHaveLength(192);
+    expect(third).toEqual(expect.arrayContaining(['c192', 'c199']));
+    expect(new Set([...first, ...second, ...third])).toHaveLength(200);
+    for (const { checks } of reports) {
+      expect(checks.map(({ name }) => name)).toEqual(checks.map(({ name }) => name).sort());
+    }
+  });
+
   it('sends alerts and writes state before 300 s when 100 checks hang', async () => {
     const network = new SlowNetwork(['pagerduty.com']);
     const stateStore = new RecordingStateStore({ schemaVersion: 1, checks: [] });

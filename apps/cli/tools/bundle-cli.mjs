@@ -43,7 +43,8 @@ import {
 
 /**
  * The workspace paths the CLI's packages read from `import.meta.url`: the action's, plus the monitor's
- * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, and the pinned
+ * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, the status page's
+ * compose file (F50), and the pinned
  * Postman converter's manifest and lock (F49, D161), the vendored collection schema (F49, D160) and the licences of
  * the fonts the monitor's HTML pages embed (F48, task 1218).
  */
@@ -51,6 +52,7 @@ const cliWorkspacePaths = [
   ...actionWorkspacePaths,
   'packages/monitor/sandbox',
   'packages/monitor/templates',
+  'packages/status/templates',
   'packages/monitor-runners/dist/runtime',
   postmanConverterWorkspacePath,
   postmanSchemasWorkspacePath,
