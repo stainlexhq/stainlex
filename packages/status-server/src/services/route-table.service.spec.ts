@@ -72,6 +72,16 @@ describe('RouteTableService (F50, task 1745)', () => {
     ]);
   });
 
+  it('fails the build for a post that does not say whether it needs a recent sign-in', () => {
+    const wholePost =
+      "method: 'POST', role: MemberRole.owner, limit: RouteLimit.write, scope: RouteScope.session";
+
+    expect(compileRoute(`${wholePost}, isRecentSignInNeeded: true`)).toEqual([]);
+    expect(compileRoute(wholePost)).toEqual([
+      expect.stringContaining("'isRecentSignInNeeded' is missing"),
+    ]);
+  });
+
   it('fails the build for a role, a limit and a scope that do not belong together', () => {
     const wrongRoutes = [
       wholeScreen.replace('MemberRole.reader', "'none'"),

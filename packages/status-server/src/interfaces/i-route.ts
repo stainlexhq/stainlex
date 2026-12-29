@@ -53,6 +53,11 @@ export interface IScreenPostRoute {
   limit: RouteLimit.write;
   /** Only a session may post. */
   scope: RouteScope.session;
+  /**
+   * Whether the person must have signed in within the last hour (F50, design part 2 §9.3), as for people, keys, the export
+   * of subscribers, deletion and settings. Written out on every route, so that nobody leaves it out by mistake.
+   */
+  isRecentSignInNeeded: boolean;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
   handle: (request: Request, context: IMemberRouteContext) => Response | Promise<Response>;
 }

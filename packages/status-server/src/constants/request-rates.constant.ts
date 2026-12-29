@@ -1,0 +1,23 @@
+import { RouteLimit } from '../enums/route-limit.enum.js';
+import type { IRequestRate } from '../interfaces/i-request-rate.js';
+
+const minuteMs = 60_000;
+
+/** The request limits by name (F50, design appendix §D; for sign-ups, design part 2 §10.1). */
+export const requestRates: Readonly<Record<RouteLimit, IRequestRate>> = {
+  /** For a session. */
+  [RouteLimit.read]: { maxRequests: 300, windowMs: minuteMs },
+  /** For a session. */
+  [RouteLimit.write]: { maxRequests: 30, windowMs: minuteMs },
+  /** For an IP address. */
+  [RouteLimit.open]: { maxRequests: 300, windowMs: minuteMs },
+  /** For an IP address; {@link accountSignInRate} is the one for an account. */
+  [RouteLimit.signIn]: { maxRequests: 10, windowMs: 10 * minuteMs },
+  /** For an IP address. */
+  [RouteLimit.signUp]: { maxRequests: 10, windowMs: 60 * minuteMs },
+  /** For an API key. */
+  [RouteLimit.api]: { maxRequests: 60, windowMs: minuteMs },
+};
+
+/** Tries to sign in to one account (F50, design appendix §D). */
+export const accountSignInRate: IRequestRate = { maxRequests: 5, windowMs: 15 * minuteMs };

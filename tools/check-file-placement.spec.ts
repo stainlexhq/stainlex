@@ -101,6 +101,7 @@ describe('check-file-placement', () => {
       { packageName: 'status-server', fileName: 'github.sign-in-method.ts' },
       { packageName: 'status-server', fileName: 'slack.team-alerter.ts' },
       { packageName: 'status-runners', fileName: 'node.dns-lookup.ts' },
+      { packageName: 'status-server', fileName: 'web-crypto.secret-source.ts' },
     ];
 
     for (const { packageName, fileName } of roleNouns) {
