@@ -1,10 +1,13 @@
 import { type IIncidentListEntry, type IIncidentListQuery, IncidentState } from '@stainlex/status';
 
 import {
+  componentsInRow,
   incidentsInList,
+  incidentsToSearch,
   openIncidentStates,
   unpublishedEndStates,
 } from '../constants/incident-choices.constant.js';
+import { incidentTextLimits } from '../constants/incident-text-limits.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -24,6 +27,36 @@ const { list: words } = incidentWords;
 
 /** The incidents that are over for readers, or that readers never saw. */
 const pastStates = [IncidentState.resolved, ...unpublishedEndStates];
+
+/** Every incident there is, for a search. */
+const allStates = [IncidentState.draft, ...openIncidentStates, ...pastStates];
+
+/** @returns what the list asks for: one more than it shows, which tells whether there are older ones. */
+function buildQuery(titlePart: string, after: IIncidentListQuery['after']): IIncidentListQuery {
+  return {
+    ...(titlePart === '' ? { states: pastStates } : { states: allStates, titlePart }),
+    ...(after === undefined ? {} : { after }),
+    limit: incidentsInList + 1,
+  };
+}
+
+/** @returns the field that finds an incident, with the way back to all of them. It works without a script. */
+function renderSearch(titlePart: string): SafeHtml {
+  const all =
+    titlePart === ''
+      ? ''
+      : safeHtml`<a class="button button-quiet" href="/incidents">${words.showAll}</a>`;
+  return safeHtml`<form class="log-filter" method="get" action="/incidents" role="search"><div><label class="label" for="find">${words.find}</label><input class="input" type="search" id="find" name="find" value="${titlePart}" maxlength="${incidentTextLimits.name}" autocomplete="off"></div><button class="button button-secondary">${words.findButton}</button>${all}</form>`;
+}
+
+/** @returns the address of the list that goes on after an incident. */
+function toListAddress(titlePart: string, last: IIncidentListEntry): string {
+  const query = {
+    ...(titlePart === '' ? {} : { find: titlePart }),
+    after: `${last.startedAt}-${last.id}`,
+  };
+  return `/incidents?${new URLSearchParams(query).toString()}`;
+}
 
 /** The list of incidents (F50, design appendix §D, screen 3): what waits, what is wrong now, and what is past. */
 export class IncidentListScreenService {
@@ -47,13 +80,12 @@ export class IncidentListScreenService {
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const { pages, content } = this.tools;
     const view = await pages.readView(request, member);
-    const after = readCursor(new URL(request.url).searchParams.get('after'));
-    // One more than is shown, which tells whether there are older ones.
-    const query = { states: pastStates, limit: incidentsInList + 1 };
-    const past = await content.incidents.list(
-      view.page.id,
-      after === undefined ? query : { ...query, after },
-    );
+    const { searchParams } = new URL(request.url);
+    const after = readCursor(searchParams.get('after'));
+    const titlePart = (searchParams.get('find') ?? '').trim();
+    const listed = await content.incidents.list(view.page.id, buildQuery(titlePart, after));
+    const isSearchable = listed.length > incidentsToSearch || titlePart !== '';
+    const isFirstList = after === undefined && titlePart === '';
     const reportLink = safeHtml`<a class="button" href="/incidents/new">${incidentWords.report.title}</a>`;
     return pages.toResponse(view, {
       title: words.title,
@@ -61,8 +93,9 @@ export class IncidentListScreenService {
       note: safeHtml`<p class="muted">${describeTimes(view.zone)}</p>`,
       actions: view.isEditor ? reportLink : null,
       content: safeHtml`${renderZoneMarker()}<div class="stack">
-${after === undefined ? await this.renderNow(view) : ''}
-${this.renderPast(view, past)}
+${isFirstList ? await this.renderNow(view) : ''}
+${isSearchable ? renderSearch(titlePart) : ''}
+${this.renderPast(view, listed, titlePart)}
 </div>`,
     });
   }
@@ -95,15 +128,22 @@ ${renderRows(words.wrongNow, openRows, nothingWrong)}`;
   }
 
   /** @returns what is past, and the way to what is older. */
-  private renderPast(view: IIncidentScreenView, entries: readonly IIncidentListEntry[]): SafeHtml {
+  private renderPast(
+    view: IIncidentScreenView,
+    entries: readonly IIncidentListEntry[],
+    titlePart: string,
+  ): SafeHtml {
+    const isSearch = titlePart !== '';
     const shown = entries.slice(0, incidentsInList);
     const last = shown.at(-1);
     const rows = shown.map((entry) => renderIncidentRow(entry, this.describePast(view, entry)));
     const older =
       last === undefined || entries.length === shown.length
         ? ''
-        : safeHtml`<p class="panel-footer"><a href="${`/incidents?after=${last.startedAt}-${last.id}`}">${words.older}</a></p>`;
-    return renderRows(words.past, rows, safeHtml`<li><p>${words.nothingPast}</p></li>`, older);
+        : safeHtml`<p class="panel-footer"><a href="${toListAddress(titlePart, last)}">${words.older}</a></p>`;
+    const empty = isSearch ? words.nothingFound : words.nothingPast;
+    const title = isSearch ? words.found(titlePart) : words.past;
+    return renderRows(title, rows, safeHtml`<li><p>${empty}</p></li>`, older);
   }
 
   /** @returns when it was and what it was about, such as `17 Dec, 11:00 to 11:20. Checkout page.` */
@@ -119,7 +159,12 @@ ${renderRows(words.wrongNow, openRows, nothingWrong)}`;
     const names = components
       .filter(({ id }) => claimed.some((one) => one.id === id))
       .map(({ name }) => name);
-    return names.length === 0 ? `${time}.` : `${time}. ${names.join(', ')}.`;
+    if (names.length === 0) {
+      return `${time}.`;
+    }
+    const others = names.length - componentsInRow;
+    const more = others > 0 ? words.andMore(others) : '';
+    return `${time}. ${names.slice(0, componentsInRow).join(', ')}${more}.`;
   }
 }
 

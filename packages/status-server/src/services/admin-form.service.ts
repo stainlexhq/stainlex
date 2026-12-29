@@ -137,7 +137,7 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   renderCheckboxes(field: IChoiceField): SafeHtml {
     const choices = field.options.map(
       ({ value, label }) =>
-        safeHtml`<label class="choice"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
+        safeHtml`<label class="choice" data-filter-item="${label}"><input type="checkbox" name="${field.name}" value="${value}"${field.chosen.includes(value) ? ' checked' : ''}>${label}</label>`,
     );
     return this.renderGroup(field, safeHtml`<div class="part-choices">${choices}</div>`);
   }

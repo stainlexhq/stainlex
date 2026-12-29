@@ -71,6 +71,22 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     expect(shown).toContain('Times are your time (New York). Readers see them in London time.');
   });
 
+  it('finds an incident by a part of its title, also one that is open, and pages on in what was found', async () => {
+    for (let index = 0; index < 12; index += 1) {
+      await screens.openIncident({ name: `Cards 100% down ${String(index)}` });
+    }
+    await screens.openIncident({ name: 'Webhooks <late>' });
+
+    const found = await screens.open('/incidents?find=WEBHOOKS+%3C');
+    expect(readWords(found)).toMatch(/ in the title Webhooks .*late/);
+    expect(found).not.toContain('Cards');
+    expect(found.match(/class="row-title"/g)).toHaveLength(1);
+    expect(readWords(await screens.open('/incidents?find=100%25'))).toContain('Cards 100% down 0');
+    expect(readWords(await screens.open('/incidents?find=nothing'))).toContain(
+      'No incident has this in its title.',
+    );
+  });
+
   it('publishes a report with its parts, and shows its screen', async () => {
     const api = await screens.findPart('Payments API');
 

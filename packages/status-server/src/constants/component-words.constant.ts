@@ -12,6 +12,7 @@ export const componentWords = {
   yours: 'Your version',
   onPageNow: 'On the page now',
   readersSee: 'Readers will see',
+  filter: { label: 'Find a component', none: 'No component is called that.' },
   fields: {
     name: 'Name',
     description: 'Description',

@@ -27,6 +27,7 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { renderTextSlot } from './incident-preview.function.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { isComponentStatus, toPartField, toSeenFields } from './incident-values.function.js';
 import { describeZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -146,8 +147,8 @@ export class IncidentFormService {
       isAllShownWide,
       folded.length === 0 ? null : renderPairs(folded),
     );
-    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`}><legend class="label">${labels.parts}</legend>
-${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
+    return safeHtml`<fieldset${error === undefined ? '' : safeHtml` aria-describedby="parts-error"`} data-filter-scope><legend class="label">${labels.parts}</legend>
+${renderComponentFilter(named.length + others.length)}${renderPairs(inSight)}${more}${this.renderError('parts', error)}</fieldset>`;
   }
 
   /** @returns components that are folded away; on a wide screen they can be shown all the same. */
@@ -199,7 +200,7 @@ ${pairs}</details>`;
         safeHtml`<option value="${status}"${String(status) === chosen ? safeHtml` selected` : ''} data-state="${stateByStatus[status]}">${pageWords.statuses[status].label}</option>`,
     );
     const field = toPartField(id);
-    return safeHtml`<div class="pair"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
+    return safeHtml`<div class="pair" data-filter-item="${name}"><label for="${field}">${name}</label><select class="input" id="${field}" name="${field}" data-part="${name}" data-place="${place}">${notAffected}${options}</select></div>
 `;
   }
 

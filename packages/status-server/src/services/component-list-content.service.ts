@@ -8,6 +8,7 @@ import type { IShortFormFault } from '../interfaces/i-short-form-fault.js';
 import type { ComponentDetailsFormService } from './component-details-form.service.js';
 import { renderStatus, renderTrouble } from './component-facts.function.js';
 import type { ComponentStatusFormService } from './component-status-form.service.js';
+import { renderComponentFilter } from './component-filter.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { list: words } = componentWords;
@@ -70,7 +71,7 @@ export class ComponentListContentService {
         ? safeHtml`<section class="panel"><p class="panel-body muted">${words.empty}</p></section>`
         : safeHtml`${panels}`;
     if (!view.isEditor) {
-      return safeHtml`<div class="stack">${rows}</div>`;
+      return safeHtml`<div class="stack" data-filter-scope>${renderComponentFilter(view.components.length)}${rows}</div>`;
     }
     const isEmpty = view.components.length === 0;
     return safeHtml`<div class="columns">
@@ -84,11 +85,15 @@ ${this.renderOrderLink(view)}
   }
 
   /** @returns one form around all rows: each has its own button, and what every change carries is sent once. */
-  private renderStatusForm({ page, member }: IComponentScreenView, rows: SafeHtml): SafeHtml {
+  private renderStatusForm(
+    { page, member, components }: IComponentScreenView,
+    rows: SafeHtml,
+  ): SafeHtml {
     const { forms, changeForms } = this.tools;
-    return safeHtml`<form class="stack" method="post" action="/components" autocomplete="off">
+    return safeHtml`<form class="stack" method="post" action="/components" autocomplete="off" data-filter-scope>
 <p class="small muted">${words.explanation}<a href="/incidents/new">${words.reportInstead}</a>.</p>
 ${forms.renderToken(member)}${forms.renderHiddenFields(changeForms.createFields(page))}
+${renderComponentFilter(components.length)}
 ${rows}
 </form>`;
   }
@@ -109,7 +114,7 @@ ${rows}
       components.length === 0
         ? safeHtml`<li><p>${words.groupEmpty}</p></li>`
         : safeHtml`${components.map((component) => this.renderRow(view, component))}`;
-    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${title}</h2>${link}</div>
+    return safeHtml`<section class="panel" data-filter-group><div class="panel-header"><h2 class="panel-title">${title}</h2>${link}</div>
 <ul class="rows">${content}</ul></section>
 `;
   }
@@ -119,7 +124,7 @@ ${rows}
     const status = view.isEditor
       ? this.statusForms.renderRowFields(component)
       : renderStatus(component.shownStatus);
-    return safeHtml`<li class="row-wide" data-row="${component.id}"><div><a class="row-title" href="/components/${component.id}">${component.name}</a>${renderTrouble(view, component)}</div>${status}</li>
+    return safeHtml`<li class="row-wide" data-row="${component.id}" data-filter-item="${component.name}"><div><a class="row-title" href="/components/${component.id}">${component.name}</a>${renderTrouble(view, component)}</div>${status}</li>
 `;
   }
 
