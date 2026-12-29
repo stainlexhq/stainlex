@@ -1,8 +1,12 @@
-import { mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 
-import { DatabaseUnusableException, type IStatusStatement } from '@stainlex/status';
+import {
+  assertSchemaNotNewer,
+  DatabaseUnusableException,
+  type IStatusStatement,
+} from '@stainlex/status';
 
 import { NodeTooOldException } from '../exceptions/node-too-old.exception.js';
 import type { IClosableStatusDatabase } from '../interfaces/i-closable-status-database.js';
@@ -36,9 +40,10 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
   ) {}
 
   /**
-   * Opens the file, creating it when there is none, and refuses one that is damaged or that it cannot write.
+   * Opens the file, and refuses one that is damaged, that a newer stainlex wrote, or that it cannot write.
    *
    * @param filePath - the database file; its folder must exist, on a local disk.
+   * @param missingFile - whether a file that does not exist is refused or created.
    * @param nodeVersion - the running Node's version; only a test gives another.
    * @returns the open database, its schema as it was found.
    * @throws {NodeTooOldException} on a Node before 24.15.
@@ -46,14 +51,24 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
    */
   static async open(
     filePath: string,
+    missingFile: 'refuse' | 'create' = 'refuse',
     nodeVersion: string = process.versions.node,
   ): Promise<NodeSqliteStatusDatabase> {
     if (isOlderThanMinimum(nodeVersion)) {
       throw new NodeTooOldException(nodeVersion, minimumNodeVersion);
     }
     const sqlite = await import('node:sqlite');
-    await createPrivateFile(filePath);
-    return new NodeSqliteStatusDatabase(sqlite, openConnection(sqlite, filePath), filePath);
+    await (missingFile === 'create' ? createPrivateFile(filePath) : assertFileExists(filePath));
+    const connection = connect(sqlite, filePath);
+    try {
+      const database = new NodeSqliteStatusDatabase(sqlite, connection, filePath);
+      await assertSchemaNotNewer(database, filePath);
+      prepareConnection(connection, filePath);
+      return database;
+    } catch (error) {
+      connection.close();
+      throw toFailure(filePath, error);
+    }
   }
 
   /** @inheritdoc */
@@ -177,6 +192,30 @@ function isOlderThanMinimum(nodeVersion: string): boolean {
 }
 
 /**
+ * Refuses a path without a file, which SQLite would create.
+ *
+ * @param filePath - the database file.
+ * @throws {DatabaseUnusableException} when there is no file, or it cannot be reached.
+ */
+async function assertFileExists(filePath: string): Promise<void> {
+  try {
+    await access(filePath);
+  } catch (error) {
+    const errorCode = readErrorCode(error);
+    const reason =
+      errorCode === 'ENOENT'
+        ? 'there is no file at that path'
+        : `it cannot be reached (${errorCode})`;
+    throw new DatabaseUnusableException(filePath, reason);
+  }
+}
+
+/** @returns the code of a file system error, such as `ENOENT`. */
+function readErrorCode(error: unknown): string {
+  return error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+}
+
+/**
  * Creates an empty file that only this user can read, which SQLite takes for a new database; the files it puts beside it
  * get the same mode. A file that exists is left alone and not even opened: on POSIX, closing it would drop the locks
  * another connection of this process holds.
@@ -188,7 +227,7 @@ async function createPrivateFile(filePath: string): Promise<void> {
     const file = await open(filePath, 'wx', 0o600);
     await file.close();
   } catch (error) {
-    const errorCode = error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+    const errorCode = readErrorCode(error);
     if (errorCode === 'EEXIST') return;
     const reason =
       errorCode === 'ENOENT' ? 'its folder does not exist' : `it cannot be created (${errorCode})`;
@@ -197,34 +236,40 @@ async function createPrivateFile(filePath: string): Promise<void> {
 }
 
 /**
- * Opens a connection with the adapter's settings and proves that the file is whole and can be written.
+ * Opens a connection, which reads and writes nothing yet.
  *
  * @param sqlite - the loaded `node:sqlite`.
  * @param filePath - the database file.
  * @returns the connection.
  */
-function openConnection(sqlite: typeof NodeSqlite, filePath: string): NodeSqlite.DatabaseSync {
-  let connection: NodeSqlite.DatabaseSync | null = null;
+function connect(sqlite: typeof NodeSqlite, filePath: string): NodeSqlite.DatabaseSync {
   try {
-    connection = new sqlite.DatabaseSync(filePath, {
+    return new sqlite.DatabaseSync(filePath, {
       timeout: busyTimeoutMs,
       enableForeignKeyConstraints: true,
     });
-    const journalMode = connection.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
-    if (journalMode !== 'wal') {
-      throw new DatabaseUnusableException(filePath, 'its disk does not support WAL mode');
-    }
-    connection.exec('PRAGMA synchronous = FULL');
-    const damage = findDamage(connection, 'quick_check');
-    if (damage !== null) {
-      throw new DatabaseUnusableException(filePath, `it is damaged (${damage})`);
-    }
-    connection.exec('BEGIN IMMEDIATE; ROLLBACK');
-    return connection;
   } catch (error) {
-    connection?.close();
     throw toFailure(filePath, error);
   }
+}
+
+/**
+ * Gives a connection the adapter's settings and proves that the file is whole and can be written.
+ *
+ * @param connection - the open file.
+ * @param filePath - the database file.
+ */
+function prepareConnection(connection: NodeSqlite.DatabaseSync, filePath: string): void {
+  const journalMode = connection.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
+  if (journalMode !== 'wal') {
+    throw new DatabaseUnusableException(filePath, 'its disk does not support WAL mode');
+  }
+  connection.exec('PRAGMA synchronous = FULL');
+  const damage = findDamage(connection, 'quick_check');
+  if (damage !== null) {
+    throw new DatabaseUnusableException(filePath, `it is damaged (${damage})`);
+  }
+  connection.exec('BEGIN IMMEDIATE; ROLLBACK');
 }
 
 /**

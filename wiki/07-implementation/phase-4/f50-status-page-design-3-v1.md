@@ -15,6 +15,10 @@ replacement for Atlassian Statuspage in stainlex, an open-source SDK generator w
 
 ## 11. The public page
 
+The approved look (2026-12-29) is in [F50 look v1](f50-status-page-look-v1.md), with its
+[mockups](f50-status-page-mockups-v1/index.html). Where that page and this section differ, the look is newer; its §12
+lists the differences.
+
 - **Front page:** status sentence, open incidents with their full text, planned downtime of the next 7 days, components,
   past 14 days, feeds, and sign-up from Core on. During an incident the incident comes first; bars come last.
 - **Other pages:** `/history`, one per month, `/uptime`, `/incidents/<id>`, a 404. Imported incidents keep their
@@ -136,7 +140,7 @@ is complete, and unsubscribe links from last year still work after a move.
 **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
 A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
-code and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
+JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team
 

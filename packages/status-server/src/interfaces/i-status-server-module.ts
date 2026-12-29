@@ -1,10 +1,13 @@
-/**
- * What `createStatusServerModule` gives (F50, design part 1 §3).
- *
- * @remarks
- * It carries no member of its own yet: the services join it task by task, from 1745.
- */
+import type { RequestHandlerService } from '../services/request-handler.service.js';
+import type { IRequestHandlerOptions } from './i-request-handler-options.js';
+
+/** What `createStatusServerModule` gives (F50, design part 1 §3). */
 export interface IStatusServerModule {
-  /** The module's marker; services replace it as they land. */
-  readonly services: readonly never[];
+  /**
+   * Builds the handler of the admin port, with every route of the admin.
+   *
+   * @param options - what the host sets.
+   * @returns the handler, which a server of the platform calls for each request.
+   */
+  createAdminHandler(options: IRequestHandlerOptions): Promise<RequestHandlerService>;
 }

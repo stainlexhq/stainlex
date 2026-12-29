@@ -395,6 +395,11 @@
         "omittedEffect": null
       },
       {
+        "long": "--concurrency",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
         "long": "--runner-interval",
         "effect": "read",
         "omittedEffect": null
@@ -459,6 +464,11 @@
         "long": "--no-excerpts",
         "effect": "read",
         "omittedEffect": null
+      },
+      {
+        "long": "--concurrency",
+        "effect": "read",
+        "omittedEffect": null
       }
     ]
   },
@@ -508,6 +518,11 @@
       },
       {
         "long": "--no-excerpts",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--concurrency",
         "effect": "read",
         "omittedEffect": null
       }
@@ -731,6 +746,16 @@
         "omittedEffect": null
       }
     ]
+  },
+  {
+    "path": "status",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status schema",
+    "effect": "unservable",
+    "optionEffects": []
   },
   {
     "path": "mcp",

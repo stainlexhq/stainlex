@@ -1,0 +1,37 @@
+/** What every field of a form has (F50, look guide §6). */
+export interface IFormField {
+  /** The name it is sent by, which is also its id: once on a screen. */
+  name: string;
+  /** What to fill in. */
+  label: string;
+  /** A line of help under the field. */
+  hint?: string;
+  /** What is wrong with the value that was sent. */
+  error?: string;
+}
+
+/** A field for one line of text, or for several. */
+export interface ITextField extends IFormField {
+  /** The text in it. */
+  value: string;
+  /** The most characters it takes. */
+  maxLength: number;
+  /** Whether it may not stay empty. */
+  isRequired: boolean;
+}
+
+/** One value to choose. */
+export interface IFormOption {
+  /** What is sent. */
+  value: string;
+  /** What the person reads. */
+  label: string;
+}
+
+/** A field with values to choose from. */
+export interface IChoiceField extends IFormField {
+  /** The values, in the order they show. */
+  options: readonly IFormOption[];
+  /** The value or values chosen. */
+  chosen: readonly string[];
+}

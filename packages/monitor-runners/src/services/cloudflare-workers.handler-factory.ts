@@ -31,7 +31,9 @@ import { bundledBuildSource, bundledReportsPrefix } from '../constants/bundled-r
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
 import {
   workersD1HistoryLocation,
+  workersHostTimeLimitMs,
   workersHistoryLocation,
+  workersMonitorConcurrency,
   workersStatePath,
 } from '../constants/workers-runner.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
@@ -207,6 +209,8 @@ async function runScheduled(
       history: readWorkersHistory(buckets, variables),
       dashboard: readDashboardPrefix(variables),
       includesDashboardExcerpts: readIncludesDashboardExcerpts(variables),
+      concurrency: workersMonitorConcurrency,
+      hostTimeLimitMs: workersHostTimeLimitMs,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

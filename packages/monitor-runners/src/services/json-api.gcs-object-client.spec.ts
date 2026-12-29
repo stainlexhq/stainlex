@@ -19,11 +19,13 @@ const logo: IGcsObjectWrite = {
 
 describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
   let server: FakeGcsServer;
+  let origin: string;
   let client: JsonApiGcsObjectClient;
 
   beforeEach(async () => {
     server = new FakeGcsServer();
-    client = createGcsClient(await server.start());
+    origin = await server.start();
+    client = createGcsClient(origin);
   });
 
   afterEach(async () => {
@@ -95,4 +97,25 @@ describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
       expect(await client.list('site', '')).toEqual(['a']);
     },
   );
+
+  it.each(['replaced', 'deleted'])('says when an object was %s during a read', async (change) => {
+    server.seed('site', 'publish.json', 'old');
+    let tokenCount = 0;
+    const reader = createGcsClient(origin, {
+      getToken: async (): Promise<string> => {
+        tokenCount += 1;
+        if (tokenCount === 2) {
+          await (change === 'replaced'
+            ? Promise.resolve(server.seed('site', 'publish.json', 'new'))
+            : client.delete('site', 'publish.json'));
+        }
+        return 'token';
+      },
+    });
+
+    expect(await reader.read('site', 'publish.json')).toMatchObject({
+      text: null,
+      isChangedMeanwhile: true,
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { mkdtemp, open, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,7 +13,7 @@ const openDatabases: NodeSqliteStatusDatabase[] = [];
 
 /** @returns the open database, which the spec closes after the test. */
 async function openDatabase(filePath: string): Promise<NodeSqliteStatusDatabase> {
-  const database = await NodeSqliteStatusDatabase.open(filePath);
+  const database = await NodeSqliteStatusDatabase.open(filePath, 'create');
   openDatabases.push(database);
   return database;
 }
@@ -66,7 +66,9 @@ describe('NodeSqliteStatusDatabase', () => {
   it('refuses Node 24.14 with NodeTooOld', async () => {
     const filePath = join(folder, 'status.sqlite');
 
-    await expect(NodeSqliteStatusDatabase.open(filePath, '24.14.1')).rejects.toMatchObject({
+    await expect(
+      NodeSqliteStatusDatabase.open(filePath, 'create', '24.14.1'),
+    ).rejects.toMatchObject({
       code: 'Status/NodeTooOld',
       exitCode: 1,
     });
@@ -75,7 +77,11 @@ describe('NodeSqliteStatusDatabase', () => {
   });
 
   it.each(['24.15.0', '24.22.2', '26.0.0'])('opens on Node %s', async (nodeVersion) => {
-    const database = await NodeSqliteStatusDatabase.open(join(folder, 'a.sqlite'), nodeVersion);
+    const database = await NodeSqliteStatusDatabase.open(
+      join(folder, 'a.sqlite'),
+      'create',
+      nodeVersion,
+    );
     database.close();
   });
 
@@ -100,6 +106,45 @@ describe('NodeSqliteStatusDatabase', () => {
     await expect(openDatabase(filePath)).rejects.toMatchObject({
       code: 'Status/DatabaseUnusable',
     });
+  });
+
+  it('refuses a missing file unless the caller asks for a new one, and creates nothing', async () => {
+    const filePath = join(folder, 'status.sqlite');
+
+    await expect(NodeSqliteStatusDatabase.open(filePath)).rejects.toMatchObject({
+      code: 'Status/DatabaseUnusable',
+      message: `The status database ${filePath} cannot be used: there is no file at that path.`,
+    });
+
+    expect(await readdir(folder)).toEqual([]);
+  });
+
+  it('opens a file that exists without being asked to create one', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    await openDatabase(filePath);
+    closeDatabases();
+
+    openDatabases.push(await NodeSqliteStatusDatabase.open(filePath));
+  });
+
+  it('writes nothing to a file with a newer schema', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
+    await database.writeBatch([
+      { sql: 'CREATE TABLE schemaStep (version INTEGER PRIMARY KEY)', values: [] },
+      { sql: 'INSERT INTO schemaStep (version) VALUES (99)', values: [] },
+    ]);
+    // Another journal mode shows that opening stops before it sets its own, which is a write.
+    await database.readAll({ sql: 'PRAGMA journal_mode = DELETE', values: [] });
+    closeDatabases();
+    const bytesBefore = await readFile(filePath);
+
+    await expect(openDatabase(filePath)).rejects.toMatchObject({
+      code: 'Status/DatabaseUnusable',
+    });
+
+    expect((await readFile(filePath)).equals(bytesBefore)).toBe(true);
+    expect(await readdir(folder)).toEqual(['status.sqlite']);
   });
 
   it('refuses a folder that does not exist with DatabaseUnusable', async () => {

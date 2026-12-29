@@ -1,11 +1,10 @@
 import { KeyPathService } from '@stainlex/config';
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
 
-import { defaultRunLabel, maxConcurrentChecks } from '../constants/monitor-defaults.constant.js';
+import { defaultRunLabel } from '../constants/monitor-defaults.constant.js';
 import { settingsFileName } from '../constants/monitor-settings.constant.js';
 import { DeliveryStatus } from '../enums/delivery-status.enum.js';
 import { MonitorCheckUnknownException } from '../exceptions/monitor-check-unknown.exception.js';
-import type { ICheckExecution } from '../interfaces/i-check-execution.js';
 import type { ICheckFileLoad } from '../interfaces/i-check-file-load.js';
 import type { ICheckRunContext } from '../interfaces/i-check-run-context.js';
 import type { ICheckTransition } from '../interfaces/i-check-transition.js';
@@ -32,6 +31,8 @@ import { HeartbeatService } from './heartbeat.service.js';
 import type { NotificationService } from './notification.service.js';
 import { requireMonitorLocation } from './monitor-location.function.js';
 import { QuorumService } from './quorum.service.js';
+import { runChecks } from './run-checks.function.js';
+import { RunDeadlineService } from './run-deadline.service.js';
 import { RunPersistenceService } from './run-persistence.service.js';
 import { RunReportService } from './run-report.service.js';
 import { createRunId } from './run-id.function.js';
@@ -41,8 +42,8 @@ import { SlackRunContextService } from './slack-run-context.service.js';
 
 /**
  * Runs the selected checks once (F48, design §5): load, read the state, select by `names…` and `--due`, the SDK
- * model once and only if needed, pre-flight, at most four checks at once, transitions, the alerts on every channel
- * (M17 design §5.4), the state write, the redacted report and the HTML report file.
+ * model once and only if needed, pre-flight, at most `concurrency` checks at once until the host's deadline is near (F50,
+ * appendix 2 §G), transitions, the alerts on every channel (M17 design §5.4), the state write, the redacted report and the HTML report file.
  *
  * @remarks
  * An interrupted run (its signal aborted) before a channel accepts a message sends nothing and writes neither the state
@@ -121,15 +122,15 @@ export class MonitorRunService {
     const selected = request.isDueOnly
       ? this.schedules.selectDue(named, stateRead.state, request.names, startedAt)
       : named;
-    const scope = await this.buildPreflightScope(selected, load, request);
-    const contexts = this.buildCheckRunContexts(selected, scope);
+    const deadline = this.createDeadline(startedAt, request.hostTimeLimitMs);
+    const contexts = await this.buildCheckRunContexts(selected, load, request, deadline);
     const redactionSet = this.redaction.buildRedactionSet(
       request.environment,
       [...contexts.values()].flatMap(({ preflight }) =>
         preflight.redactionSet.secrets.map(({ name }) => name),
       ),
     );
-    const executions = await this.runChecks(contexts, signal);
+    const executions = await runChecks(this.checkRunner, contexts, request.concurrency, signal);
     const input = this.reports.redact(
       {
         runId,
@@ -164,6 +165,7 @@ export class MonitorRunService {
         settings: load.settings,
         isSettingsInvalid: load.isSettingsInvalid,
         links: this.slackContext.resolveLinks(request, selected, redactionSet),
+        deadline,
       },
       signal,
     );
@@ -337,16 +339,30 @@ export class MonitorRunService {
     return { ...scope, apiModel: await this.parts.loadApiModel.load(request.buildSource) };
   }
 
+  /** When the run must stop its checks and its alerts; `undefined` when its host sets no time limit. */
+  private createDeadline(
+    startedAt: Date,
+    hostTimeLimitMs: number | null,
+  ): RunDeadlineService | undefined {
+    const { clock, timer } = this.parts;
+    return hostTimeLimitMs === null
+      ? undefined
+      : new RunDeadlineService(clock, timer, startedAt, hostTimeLimitMs);
+  }
+
   /**
    * Pre-flights each check and builds its run context; every check shares the validator source and the run's one
    * lookup cache.
    *
    * @returns each check's context, in the order given.
    */
-  private buildCheckRunContexts(
+  private async buildCheckRunContexts(
     selected: readonly ILoadedCheck[],
-    scope: IPreflightScope,
-  ): Map<ILoadedCheck, ICheckRunContext> {
+    load: ICheckFileLoad,
+    request: IMonitorRunRequest,
+    deadline: RunDeadlineService | undefined,
+  ): Promise<Map<ILoadedCheck, ICheckRunContext>> {
+    const scope = await this.buildPreflightScope(selected, load, request);
     const schemaCache: ICheckRunContext['schemaCache'] = new Map();
     return new Map(
       selected.map((check) => [
@@ -358,30 +374,9 @@ export class MonitorRunService {
           apiModel: scope.apiModel,
           validatorSource: this.parts.validatorSource,
           schemaCache,
+          deadline,
         },
       ]),
     );
-  }
-
-  /**
-   * Runs the checks, at most {@link maxConcurrentChecks} at once; an aborted signal ends the steps in flight.
-   *
-   * @returns one execution per check, in the order given.
-   */
-  private async runChecks(
-    contexts: ReadonlyMap<ILoadedCheck, ICheckRunContext>,
-    signal: AbortSignal,
-  ): Promise<ICheckExecution[]> {
-    const executions: ICheckExecution[] = [];
-    const queue = [...contexts].entries();
-    const runQueued = async (): Promise<void> => {
-      for (const [index, [check, context]] of queue) {
-        executions[index] = await this.checkRunner.runCheck(check, context, signal);
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(maxConcurrentChecks, contexts.size) }, runQueued),
-    );
-    return executions;
   }
 }

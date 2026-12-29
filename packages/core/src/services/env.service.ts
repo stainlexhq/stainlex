@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { denoCacheLayout, denoPins } from '@stainlex/monitor';
-import { runnerEnvironmentVariables } from '@stainlex/monitor-runners';
+import { runnerEnvironmentVariables, s3StoreVariables } from '@stainlex/monitor-runners';
 import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/postman';
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
@@ -188,16 +188,29 @@ export class EnvService {
    * @returns each of the three that is set and not empty, by name; none when the default AWS endpoint is used.
    */
   resolveMonitorS3Variables(): Readonly<Record<string, string>> {
-    const names = [
+    return this.readSetVariables([
       runnerEnvironmentVariables.s3Endpoint,
       runnerEnvironmentVariables.s3AccessKeyId,
       runnerEnvironmentVariables.s3SecretAccessKey,
-    ];
-    return Object.fromEntries(
-      names.flatMap((name) => {
-        const value = this.readSetVariable(name);
-        return value === null ? [] : [[name, value]];
-      }),
+    ]);
+  }
+
+  /**
+   * Reads the variables the status page's three stores are opened with (F50, appendix §B, X-1): the endpoint and key pair
+   * of the page's store, of the backup store and of the monitor's history, and the `AWS_REGION` they share.
+   *
+   * @returns each one that is set and not empty, by name.
+   */
+  resolveStatusStoreVariables(): Readonly<Record<string, string>> {
+    return this.readSetVariables(
+      Object.values(s3StoreVariables).flatMap(
+        ({ endpoint, accessKeyId, secretAccessKey, region }) => [
+          endpoint,
+          accessKeyId,
+          secretAccessKey,
+          ...(region === null ? [] : [region]),
+        ],
+      ),
     );
   }
 
@@ -287,6 +300,21 @@ export class EnvService {
       return join(homedir(), 'Library', 'Caches');
     }
     return this.readSetVariable('XDG_CACHE_HOME') ?? join(homedir(), '.cache');
+  }
+
+  /**
+   * Reads several variables of stainlex's own environment.
+   *
+   * @param names - the variables.
+   * @returns each one that is set and not empty, by name.
+   */
+  private readSetVariables(names: readonly string[]): Readonly<Record<string, string>> {
+    return Object.fromEntries(
+      names.flatMap((name) => {
+        const value = this.readSetVariable(name);
+        return value === null ? [] : [[name, value]];
+      }),
+    );
   }
 
   /**

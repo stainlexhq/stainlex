@@ -34,6 +34,8 @@ export interface IMonitorDaemonRequest {
    * page). Read only when `dashboard` is set.
    */
   includesDashboardExcerpts: boolean;
+  /** The most checks the run executes at once (`--concurrency`, default `defaultMonitorConcurrency`), a whole number from 1. */
+  concurrency: number;
   /** The CI runner's interval (`--runner-interval`) in milliseconds, or `null` when there is none. */
   runnerIntervalMs: number | null;
   /** Whether to post to Slack; `false` under `--no-notify`. */

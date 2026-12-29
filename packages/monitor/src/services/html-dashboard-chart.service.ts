@@ -5,6 +5,7 @@ import {
 } from '../constants/html-dashboard.constant.js';
 import { historyLatencyBucketBoundsMs } from '../constants/run-history.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { IChartBar } from '../interfaces/i-chart-bar.js';
 import type { IDashboardCheckLocation } from '../interfaces/i-dashboard-check-location.js';
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistoryResult } from '../interfaces/i-run-history-result.js';
@@ -77,25 +78,25 @@ export class HtmlDashboardChartService {
   }
 
   /**
-   * One row of daily bars per location: the red top is the share of runs that failed, at least a quarter high so a
+   * One row of daily bars per row given: the red top is the share of runs that failed, at least a quarter high so a
    * single failure shows; a ring under a bar marks missed runs; a day with no run is an empty bar.
    *
-   * @param locations - the check at each location.
+   * @param rows - the rows, each named and with its days; the dashboard gives one per location.
    * @param dates - the UTC days shown, oldest first.
    * @returns the rows and the date axis.
    */
-  renderDailyBars(locations: readonly IDashboardCheckLocation[], dates: readonly string[]): string {
-    const rows = locations.map(({ location, summary }) => {
-      const days = new Map((summary?.days ?? []).map((day) => [day.date, day]));
+  renderDailyBars(rows: readonly IChartBar[], dates: readonly string[]): string {
+    const lines = rows.map(({ label, days: rowDays }) => {
+      const days = new Map(rowDays.map((day) => [day.date, day]));
       const failingDays = dates.filter((date) => (days.get(date)?.failures ?? 0) > 0).length;
-      const label = `${location}: ${dates.length} days, ${failingDays} with failures; see the list below.`;
+      const description = `${label}: ${dates.length} days, ${failingDays} with failures; see the list below.`;
       const bars = dates.map((date) => this.renderDayBar(days.get(date)));
       return (
-        `<div class="lrow"><span class="lname">${this.escape(location)}</span>` +
-        `<div class="bars" role="img" aria-label="${this.escape(label)}">${bars.join('')}</div></div>`
+        `<div class="lrow"><span class="lname">${this.escape(label)}</span>` +
+        `<div class="bars" role="img" aria-label="${this.escape(description)}">${bars.join('')}</div></div>`
       );
     });
-    return `<div class="days">${rows.join('')}</div>${this.renderAxis(dates)}`;
+    return `<div class="days">${lines.join('')}</div>${this.renderAxis(dates)}`;
   }
 
   /**
@@ -153,7 +154,7 @@ export class HtmlDashboardChartService {
   }
 
   /** One day's bar. */
-  private renderDayBar(day: IRunHistoryDay | undefined): string {
+  private renderDayBar(day: IChartBar['days'][number] | undefined): string {
     if (day === undefined || day.runs === 0) {
       return '<span class="d"><span class="e"></span></span>';
     }

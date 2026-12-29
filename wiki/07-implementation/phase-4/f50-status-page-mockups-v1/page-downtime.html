@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planned maintenance: Payments API | Larkmoor status</title>
+<link rel="stylesheet" href="status.css">
+<script src="mockup.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+<symbol id="icon-degraded" viewBox="0 0 16 16"><path d="M8 2.4 14 13H2z"/><path d="M8 6.6v2.9M8 11.2v.1"/></symbol>
+<symbol id="icon-maintenance" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.5 6v4M9.5 6v4"/></symbol>
+<symbol id="icon-scheduled" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol>
+<symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+<symbol id="icon-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.5 8.2 1.8 1.8 3.3-3.7"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="status-header"><div class="container">
+<a class="status-brand" href="page-ok.html"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 3v15h14"/><path d="M9 13c0-5 3.5-8.5 9-8.5"/></svg>Larkmoor status</a>
+<nav class="status-nav" aria-label="Page"><a href="page-ok.html" aria-current="page">Now</a><a href="index.html#not-drawn">History</a><a href="index.html#not-drawn">Uptime</a></nav>
+<a class="button button-secondary button-small" href="#get-updates">Get updates</a>
+</div></header>
+<div role="status">
+<div class="status-notice" id="out-of-date"><p class="container"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><span><b>This page may be out of date.</b> Last confirmed 17:20 EST.</span></p></div>
+<div class="status-notice" id="by-hand"><p class="container"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><span><b>Updated by hand at 17:20 EST.</b> Automatic updates are paused.</span></p></div>
+</div>
+<main id="main">
+<section class="status-hero is-maintenance"><div class="container">
+<h1><span class="highlight">Planned maintenance</span>: Payments API</h1>
+<p class="status-lede">Planned work until 18:00. The other 6 parts are working.</p>
+<dl class="status-facts"><div><dt>Started</dt><dd class="figure">17:00 EST</dd></div><div><dt>Ends</dt><dd class="figure">18:00 EST</dd></div></dl>
+</div></section>
+<div class="container status-main">
+<div class="columns columns-even">
+<article class="panel" aria-labelledby="work-now">
+<header class="event-head">
+<span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>In progress</span>
+<h2 class="event-title" id="work-now"><a href="index.html#not-drawn">Database upgrade</a></h2>
+<p class="event-when">Sunday 10 January, 17:00 to 18:00</p>
+</header>
+<ul class="event-parts"><li><b>Payments API</b><span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>Under maintenance</span></li></ul>
+<ol class="timeline">
+<li class="timeline-item">
+<p class="timeline-state">In progress</p><time>10 Jan, 17:00</time>
+<div class="timeline-text"><p>The planned work has started.</p></div>
+</li>
+<li class="timeline-item">
+<p class="timeline-state">Scheduled</p><time>29 Dec, 09:20</time>
+<div class="timeline-text"><p>We are doing planned work on Payments API. It may be unavailable during this time.</p></div>
+</li>
+</ol>
+</article>
+<article class="panel planned-window" id="window-now" aria-labelledby="work-next">
+<header class="event-head">
+<span class="planned-later"><span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span></span><span class="planned-now"><span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Planned window now</span></span>
+<h2 class="event-title" id="work-next"><a href="index.html#not-drawn">New address for webhooks</a></h2>
+<p class="event-when">Wednesday 13 January, 05:00 to 05:30</p>
+</header>
+<ul class="event-parts"><li><b>Webhooks</b></li></ul>
+<ol class="timeline">
+<li class="timeline-item">
+<p class="timeline-state">Scheduled</p><time>8 Jan, 11:02</time>
+<div class="timeline-text"><p>Webhooks will come from a new IP address. If your firewall has a list, <a href="#">add the new address</a> before Wednesday. Messages sent during the work arrive after it.</p></div>
+</li>
+</ol>
+</article>
+</div>
+<section class="panel" aria-labelledby="parts">
+<div class="panel-header"><h2 class="panel-title" id="parts">Parts</h2><span class="small muted">Uptime, last 90 days</span></div>
+<div class="part part-with-uptime uptime-head" aria-hidden="true"><span class="uptime-axis figure"><span>13 Oct</span><span>Today</span></span></div>
+<details class="part-group" open><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg><h3>Payments</h3></summary>
+<ul>
+<li class="part part-with-uptime">
+<h4 class="part-name">Payments API<small>Take and look up card payments</small></h4>
+<span class="uptime-bars" role="img" aria-label="Payments API: 1 day with trouble in the last 90 days."><i class="day-77 state-partial"></i></span>
+<span class="figure">99.99%</span>
+<span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>Under maintenance</span>
+</li>
+<li class="part part-with-uptime">
+<h4 class="part-name">Checkout page<small>The hosted page where people pay</small></h4>
+<span class="uptime-bars" role="img" aria-label="Checkout page: no trouble in the last 90 days."></span>
+<span class="figure">100%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+<li class="part part-with-uptime">
+<h4 class="part-name">Refunds</h4>
+<span class="uptime-bars" role="img" aria-label="Refunds: 1 day with trouble in the last 90 days."><i class="day-1 state-major"></i></span>
+<span class="figure">99.96%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+</ul></details>
+<details class="part-group" open><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg><h3>Your account</h3></summary>
+<ul>
+<li class="part part-with-uptime">
+<h4 class="part-name">Dashboard</h4>
+<span class="uptime-bars" role="img" aria-label="Dashboard: no trouble in the last 90 days."></span>
+<span class="figure">100%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+<li class="part part-with-uptime">
+<h4 class="part-name">Reports<small>Daily and monthly files</small></h4>
+<span class="uptime-bars" role="img" aria-label="Reports: 1 day with trouble in the last 90 days."><i class="day-70 state-degraded"></i></span>
+<span class="figure">100%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+</ul></details>
+<details class="part-group" open><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg><h3>Connections</h3></summary>
+<ul>
+<li class="part part-with-uptime">
+<h4 class="part-name">Webhooks<small>Messages we send to your server</small></h4>
+<span class="uptime-bars" role="img" aria-label="Webhooks: 1 day with trouble in the last 90 days."><i class="day-77 state-degraded"></i></span>
+<span class="figure">100%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+<li class="part part-with-uptime">
+<h4 class="part-name">Sandbox<small>For testing. No real money</small></h4>
+<span class="uptime-bars" role="img" aria-label="Sandbox: no trouble in the last 90 days. No information before 1 November."><i class="day-0 days-19 is-unknown"></i></span>
+<span class="figure">100%</span>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Operational</span>
+</li>
+</ul></details>
+<div class="panel-footer uptime-foot">
+<ul class="uptime-legend"><li class="is-good">No trouble</li><li class="state-degraded">Degraded performance</li><li class="state-partial">Partial outage</li><li class="state-major">Major outage</li><li class="is-unknown">No information</li></ul>
+<details class="uptime-words"><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Days with trouble, in words</summary>
+<ul>
+<li>29 December: <a href="index.html#not-drawn">Payments API, partial outage; Webhooks, degraded performance</a></li>
+<li>22 December: <a href="index.html#not-drawn">Reports, degraded performance</a></li>
+<li>14 October: <a href="index.html#not-drawn">Refunds, major outage</a></li>
+<li>Before 1 November: no information about Sandbox</li>
+</ul></details>
+</div>
+</section>
+<div class="columns columns-even">
+<section class="panel past-panel" aria-labelledby="past">
+<div class="panel-header"><h2 class="panel-title" id="past">Past 14 days</h2><a class="panel-link" href="index.html#not-drawn">Full history</a></div>
+<article class="past">
+<div class="past-head"><h3><a href="index.html#not-drawn">Some card payments are failing</a></h3><time>29 Dec</time></div>
+<p>About one payment in five ended with a timeout, from 09:12 to 10:05. Failed payments were not charged.</p>
+<span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Resolved</span>
+</article>
+</div>
+<p class="panel-footer">Nothing else happened in these 14 days.</p>
+</section>
+<section class="panel" id="get-updates" aria-labelledby="updates">
+<div class="panel-header"><h2 class="panel-title" id="updates">Get updates</h2></div>
+<form class="panel-body subscribe" action="#check-mail">
+<p class="subscribe-sent small" id="check-mail" tabindex="-1"><b>Check your mail.</b> Open the link we sent to confirm your address.</p>
+<div><label class="label" for="email">Email address</label>
+<div class="subscribe-row"><input class="input" id="email" type="email" name="email" autocomplete="email" required><button class="button">Subscribe</button></div></div>
+<fieldset><legend class="hidden-text">Tell me about</legend>
+<label class="choice"><input type="radio" name="what" value="all" checked>The whole page</label>
+<label class="choice"><input type="radio" name="what" value="some" id="only-parts">Only these parts</label>
+<div class="subscribe-parts">
+<label class="choice"><input type="checkbox" name="part" value="Payments API">Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox">Sandbox</label>
+</div></fieldset>
+<p class="small muted">We write about incidents and planned maintenance only. Every email has a link to leave.</p>
+</form>
+<div class="panel-footer feeds"><a href="#">RSS feed</a><a href="#">Atom feed</a><a href="#">JSON for programs</a></div>
+</section>
+</div>
+</div>
+</main>
+<footer class="status-footer"><div class="container">
+<p>Last changed 10 January 2027, 17:00 EST. That is when the text last changed, not when it was last checked. Times are New York time (EST).</p>
+<div class="status-links"><a href="#">larkmoor.example</a><a href="#">Contact support</a><a href="#">Privacy</a><a class="powered-by" href="https://stainlex.dev"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Powered by stainlex</a></div>
+</div></footer>
+</body>
+</html>

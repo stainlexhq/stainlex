@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Some card payments are failing | Larkmoor status admin</title>
+<link rel="stylesheet" href="status.css">
+<link rel="stylesheet" href="admin.css">
+<script src="mockup.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+<symbol id="icon-home" viewBox="0 0 16 16"><path d="M2.5 7 8 2.5 13.5 7v6.5h-11z"/><path d="M6.5 13.5V9.5h3v4"/></symbol>
+<symbol id="icon-incidents" viewBox="0 0 16 16"><path d="M1.75 8.5h2.5l2-5 3 9.5 2-4.5h3"/></symbol>
+<symbol id="icon-scheduled" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol>
+<symbol id="icon-components" viewBox="0 0 16 16"><path d="M2.5 2.5h4.25v4.25H2.5zM9.25 2.5h4.25v4.25H9.25zM2.5 9.25h4.25v4.25H2.5zM9.25 9.25h4.25v4.25H9.25z"/></symbol>
+<symbol id="icon-templates" viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9z"/><path d="M6 8h4M6 10.75h4"/></symbol>
+<symbol id="icon-subscribers" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2z"/><path d="m2.25 4 5.75 5 5.75-5"/></symbol>
+<symbol id="icon-people" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.4-3 2.4-4.5 5.25-4.5s4.85 1.5 5.25 4.5"/></symbol>
+<symbol id="icon-settings" viewBox="0 0 16 16"><path d="M2 5h6M11.5 5H14M2 11h2.5M8 11h6"/><circle cx="9.75" cy="5" r="1.75"/><circle cx="6.25" cy="11" r="1.75"/></symbol>
+<symbol id="icon-import" viewBox="0 0 16 16"><path d="M8 2v8M5 7.25 8 10l3-2.75M2.5 13.5h11"/></symbol>
+<symbol id="icon-log" viewBox="0 0 16 16"><path d="M5.5 4H14M5.5 8H14M5.5 12H14M2.25 4h.1M2.25 8h.1M2.25 12h.1"/></symbol>
+<symbol id="icon-external" viewBox="0 0 16 16"><path d="M6 3H3v10h10v-3M9 2.75h4.25V7M13 3 7.5 8.5"/></symbol>
+<symbol id="icon-signout" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M6 8h7.5M11 5.25 13.75 8 11 10.75"/></symbol>
+<symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+<symbol id="icon-partial" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2v12a6 6 0 0 0 0-12z" fill="currentColor"/></symbol>
+<symbol id="icon-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.5 8.2 1.8 1.8 3.3-3.7"/></symbol>
+<symbol id="icon-degraded" viewBox="0 0 16 16"><path d="M8 2.4 14 13H2z"/><path d="M8 6.6v2.9M8 11.2v.1"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="admin">
+<header class="admin-side">
+<div class="admin-bar"><a class="status-brand" href="admin-home.html"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</a><button class="button button-secondary button-small admin-menu-button" popovertarget="menu">Menu</button></div>
+<nav class="admin-nav" id="menu" popover aria-label="Admin">
+<ul>
+<li><a href="admin-home.html"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Home</a></li>
+<li><a href="admin-incident.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-incidents"/></svg>Incidents</a></li>
+<li><a href="admin-downtime.html#list"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Downtime</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-components"/></svg>Components</a></li>
+</ul>
+<ul>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-templates"/></svg>Templates</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-subscribers"/></svg>Subscribers</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>People and keys</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>Look and settings</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-import"/></svg>Import</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-log"/></svg>Change log</a></li>
+</ul>
+<ul><li><a href="page-incident.html"><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Open the public page</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>Ines Falk<span class="admin-role">Owner</span></a></li>
+<li><a href="admin-sign-in.html"><svg class="icon" aria-hidden="true"><use href="#icon-signout"/></svg>Sign out</a></li></ul>
+</nav>
+</header>
+<main class="admin-main" id="main"><div class="views">
+<div class="view" id="open">
+<a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
+<div class="message"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>All checks pass since 14:54.</b> Post this and close it?</p><p class="preview">This is resolved. Payments API and Webhooks have worked normally since 14:53.</p>
+<form action="#resolved" class="actions"><button class="button">Resolve and tell 469 people</button></form></div></div>
+<div class="columns columns-even">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Write an update</h2></div>
+<form action="#open"><div class="form-section">
+<fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="update-state"><span>Investigating</span></label><label><input type="radio" name="update-state"><span>Identified</span></label><label><input type="radio" name="update-state" checked><span>Monitoring</span></label><label><input type="radio" name="update-state"><span>Resolved</span></label></div></fieldset>
+<div><label class="label" for="update-message">Message</label><textarea class="input" id="update-message" rows="4" maxlength="25000"></textarea><p class="hint">Markdown works. No HTML.</p></div>
+<div><p class="sub-label">Readers will see</p><div class="preview" data-mirror="update-message"><p class="placeholder">Your text appears here.</p></div></div>
+<fieldset><legend class="label">Affected parts</legend>
+<div class="pair"><label for="update-PaymentsAPI">Payments API</label><select class="input" id="update-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="update-Webhooks">Webhooks</label><select class="input" id="update-Webhooks"><option>Not affected</option><option>Operational</option><option selected>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<div class="pair"><label for="update-Checkoutpage">Checkout page</label><select class="input" id="update-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="update-Refunds">Refunds</label><select class="input" id="update-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="update-Dashboard">Dashboard</label><select class="input" id="update-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="update-Reports">Reports</label><select class="input" id="update-Reports"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="update-Sandbox">Sandbox</label><select class="input" id="update-Sandbox"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+</details></fieldset>
+</div><div class="form-send"><label class="choice"><input type="checkbox" checked>Tell subscribers (469 people)</label><button class="button button-secondary">Post update</button></div></form>
+</section>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<ol class="timeline">
+<li class="timeline-item"><p class="timeline-state">Monitoring</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:53</span></a><time>14:53</time></p><div class="timeline-text"><p>Payments now run on the second server and are going through. We are watching them before we close this.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:41</span></a><time>14:41</time></p><div class="timeline-text"><p>We are moving payments to a second server. Webhooks arrive up to ten minutes late, and none are lost.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified <span class="muted">edited</span></p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:26</span></a><time>14:26</time></p><div class="timeline-text"><p>About one payment in five ends with a timeout. A database server stopped answering. Payments that failed were not charged. You can send them again.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Investigating</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:17</span></a><time>14:17</time></p><div class="timeline-text"><p>We are looking into a problem with Payments API.</p></div></li>
+</ol>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Only the team sees this</h2></div>
+<ol class="panel-body steps">
+<li><time>14:54</time><span><b>Monitor</b>: all checks of Payments API and Webhooks pass.</span></li>
+<li><time>14:17</time><span><b>Ines Falk</b> published the draft of the monitor.</span></li>
+<li><time>14:12</time><span><b>Monitor</b>: payments-create failed, first failure.</span></li>
+</ol>
+</section>
+</div>
+</div>
+<details class="form-more quiet-end-block"><summary class="muted"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Delete this incident</summary><form class="delete" action="#"><p class="muted">It leaves the page, the feeds and the history. The text stays in the change log.</p><div><label class="label" for="delete-1">Type the incident's name to delete it</label><input class="input" id="delete-1" type="text"></div><button class="button button-quiet button-danger">Delete incident</button></form></details>
+</div>
+
+<div class="view" id="new">
+<div class="page-head"><h1>Report a problem</h1></div>
+<div class="columns">
+<form class="panel" action="#open">
+<div class="form-section">
+<div><label class="label" for="new-title">What is wrong?</label><input class="input" id="new-title" type="text" maxlength="255" required value="Problem with Payments API"></div>
+<fieldset><legend class="label">Affected parts</legend>
+<div class="pair"><label for="new-PaymentsAPI">Payments API</label><select class="input" id="new-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<div class="pair"><label for="new-Checkoutpage">Checkout page</label><select class="input" id="new-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="new-Refunds">Refunds</label><select class="input" id="new-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="new-Dashboard">Dashboard</label><select class="input" id="new-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="new-Reports">Reports</label><select class="input" id="new-Reports"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="new-Webhooks">Webhooks</label><select class="input" id="new-Webhooks"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="new-Sandbox">Sandbox</label><select class="input" id="new-Sandbox"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+</details></fieldset>
+</div>
+<div class="form-section">
+<fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="new-state" checked><span>Investigating</span></label><label><input type="radio" name="new-state"><span>Identified</span></label><label><input type="radio" name="new-state"><span>Monitoring</span></label></div></fieldset>
+<div><label class="label" for="new-message">Message</label><textarea class="input" id="new-message" rows="4" maxlength="25000">We are looking into a problem with Payments API.</textarea><p class="hint">Markdown works. No HTML.</p></div>
+</div>
+<details class="form-section form-more"><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>It started earlier, or is already over</summary>
+<div class="form-more-body">
+<div class="field-row field-row-two"><div><label class="sub-label" for="new-date">Started on, like 10 Jan 2027</label><input class="input" id="new-date" type="text" autocomplete="off" value="29 Dec 2026"></div><div><label class="sub-label" for="new-time">At, like 22:00</label><input class="input" id="new-time" type="text" autocomplete="off" value="14:12"></div></div>
+<div><label class="choice"><input type="checkbox" id="over">It is already over. Add it to the history.</label>
+<p class="hint">Nobody is told about an incident that is already over. It counts in the uptime of the parts above.</p></div>
+</div></details>
+<div class="form-send"><label class="choice"><input type="checkbox" checked>Tell subscribers (412 people)</label><button class="button">Publish</button></div>
+</form>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Readers will see</h2></div>
+<div class="panel-body"><div class="preview"><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Investigating</span><p class="preview-title">Problem with Payments API</p><p class="muted">Started 29 Dec, 14:12</p><div data-mirror="new-message"><p>We are looking into a problem with Payments API.</p></div><div class="preview-parts"><b>Payments API</b><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Partial outage</span></div></div></div>
+</section>
+</div>
+</div>
+
+<div class="view" id="someone-else">
+<a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Monitoring</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p></div></div>
+<div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>Tomas Reed posted an update while you were writing.</b> Yours is not posted. Your text is kept below.</p></div></div>
+<div class="columns columns-even">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Your update</h2></div>
+<form action="#open"><div class="form-section">
+<fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="mine-state"><span>Investigating</span></label><label><input type="radio" name="mine-state" checked><span>Identified</span></label><label><input type="radio" name="mine-state"><span>Monitoring</span></label><label><input type="radio" name="mine-state"><span>Resolved</span></label></div></fieldset>
+<div><label class="label" for="mine-message">Message</label><textarea class="input" id="mine-message" rows="4" maxlength="25000">The second server is running. We are starting to send payments to it.</textarea><p class="hint">Markdown works. No HTML.</p></div>
+<fieldset><legend class="label">Affected parts</legend>
+<div class="pair"><label for="mine-PaymentsAPI">Payments API</label><select class="input" id="mine-PaymentsAPI"><option>Not affected</option><option>Operational</option><option>Degraded performance</option><option selected>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="mine-Webhooks">Webhooks</label><select class="input" id="mine-Webhooks"><option>Not affected</option><option>Operational</option><option selected>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<details class="form-more"><summary class="hint"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Add another part</summary>
+<div class="pair"><label for="mine-Checkoutpage">Checkout page</label><select class="input" id="mine-Checkoutpage"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="mine-Refunds">Refunds</label><select class="input" id="mine-Refunds"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="mine-Dashboard">Dashboard</label><select class="input" id="mine-Dashboard"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="mine-Reports">Reports</label><select class="input" id="mine-Reports"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+<div class="pair"><label for="mine-Sandbox">Sandbox</label><select class="input" id="mine-Sandbox"><option selected>Not affected</option><option>Operational</option><option>Degraded performance</option><option>Partial outage</option><option>Major outage</option></select></div>
+</details></fieldset>
+</div><div class="form-send"><label class="choice"><input type="checkbox" checked>Tell subscribers (469 people)</label><div class="actions"><a class="button button-quiet" href="#open">Leave mine out</a><button class="button">Post it anyway</button></div></div></form>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<ol class="timeline">
+<li class="timeline-item"><p class="timeline-state">Monitoring</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:53</span></a><time>14:53</time></p><div class="timeline-text"><p>Payments now run on the second server and are going through. We are watching them before we close this.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:41</span></a><time>14:41</time></p><div class="timeline-text"><p>We are moving payments to a second server. Webhooks arrive up to ten minutes late, and none are lost.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified <span class="muted">edited</span></p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:26</span></a><time>14:26</time></p><div class="timeline-text"><p>About one payment in five ends with a timeout. A database server stopped answering. Payments that failed were not charged. You can send them again.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Investigating</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:17</span></a><time>14:17</time></p><div class="timeline-text"><p>We are looking into a problem with Payments API.</p></div></li>
+</ol>
+</section>
+</div>
+</div>
+
+<div class="view" id="resolved">
+<div class="message" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>Resolved.</b> It is on the page in about a minute. 469 people are being told.</p></div></div>
+<a class="back" href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Incidents</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Some card payments are failing</h1><span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Resolved</span></div><p class="muted">Started 29 Dec, 14:12, your time (London). Minor impact, worked out from the parts. <a href="index.html#not-drawn">Change name, start or impact</a></p><p class="big">It lasted 53 minutes</p></div><form action="#open" class="actions"><button class="button button-secondary">Reopen</button><a class="button button-secondary" href="index.html#not-drawn">Write a postmortem</a></form></div>
+<div class="columns columns-even">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<ol class="timeline">
+<li class="timeline-item"><p class="timeline-state">Resolved</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 15:05</span></a><time>15:05</time></p><div class="timeline-text"><p>This is resolved. Payments API and Webhooks have worked normally since 14:53.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Monitoring</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:53</span></a><time>14:53</time></p><div class="timeline-text"><p>Payments now run on the second server and are going through. We are watching them before we close this.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:41</span></a><time>14:41</time></p><div class="timeline-text"><p>We are moving payments to a second server. Webhooks arrive up to ten minutes late, and none are lost.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Identified <span class="muted">edited</span></p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:26</span></a><time>14:26</time></p><div class="timeline-text"><p>About one payment in five ends with a timeout. A database server stopped answering. Payments that failed were not charged. You can send them again.</p></div></li>
+<li class="timeline-item"><p class="timeline-state">Investigating</p><p class="timeline-meta"><a class="timeline-edit" href="index.html#not-drawn">Edit<span class="hidden-text"> the update of 14:17</span></a><time>14:17</time></p><div class="timeline-text"><p>We are looking into a problem with Payments API.</p></div></li>
+</ol>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Only the team sees this</h2></div>
+<ol class="panel-body steps">
+<li><time>14:54</time><span><b>Monitor</b>: all checks of Payments API and Webhooks pass.</span></li>
+<li><time>14:17</time><span><b>Ines Falk</b> published the draft of the monitor.</span></li>
+<li><time>14:12</time><span><b>Monitor</b>: payments-create failed, first failure.</span></li>
+</ol>
+</section>
+</div>
+<details class="form-more quiet-end-block"><summary class="muted"><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Delete this incident</summary><form class="delete" action="#"><p class="muted">It leaves the page, the feeds and the history. The text stays in the change log.</p><div><label class="label" for="delete-2">Type the incident's name to delete it</label><input class="input" id="delete-2" type="text"></div><button class="button button-quiet button-danger">Delete incident</button></form></details>
+</div>
+</div></main>
+</div>
+<script>
+for (const mirror of document.querySelectorAll('[data-mirror]')) {
+  const box = document.getElementById(mirror.dataset.mirror);
+  box.addEventListener('input', () => {
+    const paragraphs = (box.value || 'Your text appears here.').split(/\n{2,}/);
+    mirror.replaceChildren(...paragraphs.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
+  });
+}
+</script>
+</body>
+</html>

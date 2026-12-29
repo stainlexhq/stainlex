@@ -1,0 +1,36 @@
+/* Everything Haverstock Pay changed: a few properties, and the styles of their own header and footer. */
+:root {
+  color-scheme: light;
+  --status-surface: #fbfbfd;
+  --status-panel: #fbfbfd;
+  --status-inset: #ffffff;
+  --status-line: #d5d8e4;
+  --status-line-strong: #b4b9cc;
+  --status-control-line: #7a7f9e;
+  --status-text: #16193b;
+  --status-text-soft: #3a3e61;
+  --status-text-muted: #595d7d;
+  --status-accent: #3b2fb8;
+  --status-focus: #3b2fb8;
+  --status-button: #3b2fb8;
+  --status-bar: #b9b6e6;
+  --status-field: #ffffff;
+  --status-dots: transparent;
+  --status-font: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --status-weight-title: 700;
+  --status-radius: 2px;
+  --status-radius-panel: 0;
+}
+
+.status-hero::before { display: none; }
+.panel { border-width: 2px 0 0; border-top-color: var(--status-text); }
+.status-hero h1 { letter-spacing: -0.02em; }
+
+.haverstock-header { background: #16193b; }
+.haverstock-header .container { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 2rem; padding-block: 1.25rem; }
+.haverstock-header nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.haverstock-header a { display: inline-flex; align-items: center; min-height: var(--status-target); color: #ffffff; font-size: 1rem; text-decoration: none; }
+.haverstock-header [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.4em; }
+.haverstock-name, .haverstock-header .haverstock-name { font-size: 1.5rem; font-weight: 700; }
+.haverstock-footer { background: #e9eaf4; font-size: 1rem; }
+.haverstock-footer .container { display: grid; gap: 0.25rem; padding-block: 2rem; }

@@ -5,18 +5,20 @@ import {
   type IDeliveryResult,
   type IMonitorRunOnceRequest,
   type IMonitorRunReport,
+  serverlessHostTimeLimitMs,
 } from '@stainlex/monitor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MonitorServeService } from './monitor-serve.service.js';
 
-const request: IMonitorRunOnceRequest = {
+const request: Omit<IMonitorRunOnceRequest, 'hostTimeLimitMs'> = {
   checkDirectory: 'monitors',
   statePath: 'gs://bucket/state.json',
   location: 'default',
   history: null,
   dashboard: null,
   includesDashboardExcerpts: true,
+  concurrency: 4,
   reportDirectory: null,
   environment: {},
   runnerLabel: 'Google Cloud Run',
@@ -74,6 +76,28 @@ async function startServing(
 }
 
 describe('MonitorServeService (F48, M16 task 1041)', () => {
+  it('gives each run a deadline under the 300 s limit of Cloud Run (F50 task 1704)', async () => {
+    const limits: number[] = [];
+    const controller = new AbortController();
+    controllers.push(controller);
+    const service = new MonitorServeService(
+      {
+        runOnce: ({ hostTimeLimitMs }): Promise<IMonitorRunReport> => {
+          limits.push(hostTimeLimitMs);
+          return Promise.resolve(emptyReport);
+        },
+      },
+      request,
+      () => undefined,
+      () => undefined,
+    );
+    const port = await new Promise<number>((resolve) => {
+      servers.push(service.serve(0, controller.signal, resolve));
+    });
+    await fetch(`http://127.0.0.1:${port}/run`, { method: 'POST' });
+    expect(limits).toEqual([serverlessHostTimeLimitMs]);
+  });
+
   it('answers 429 while a run is in flight', async () => {
     let finish: (report: IMonitorRunReport) => void = () => undefined;
     const runOnce = vi.fn(

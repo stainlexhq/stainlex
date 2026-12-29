@@ -8,6 +8,10 @@
 export { createStatusServerModule } from './status-server.module.js';
 export type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 export type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
+export { RequestHandlerService } from './services/request-handler.service.js';
+export type { IRequestHandlerOptions } from './interfaces/i-request-handler-options.js';
+export type { IRequestLimits } from './interfaces/i-request-limits.js';
+export { securityHeaders } from './constants/security-headers.constant.js';
 export type { IDnsLookup } from './ports/dns-lookup.port.js';
 export type { ISignInMethod } from './ports/sign-in-method.port.js';
 export type { ISignInAttempt } from './interfaces/i-sign-in-attempt.js';

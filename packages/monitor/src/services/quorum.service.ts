@@ -301,13 +301,19 @@ export class QuorumService {
     }
   }
 
-  /** Tallies one check over the fresh results and claims it; a check with no interval alerts alone. */
+  /**
+   * Tallies one check over the fresh results and claims it; a check with no interval alerts alone. A check this location
+   * did not run is held: it has nothing to say, and the other locations decide without it.
+   */
   private settleCheck(
     result: IMonitorCheckResult,
     now: Date,
     intervals: readonly IScheduleInterval[],
     scope: IQuorumClaimScope,
   ): Promise<IQuorumCheckVerdict> | IQuorumCheckVerdict {
+    if (result.status === MonitorCheckStatus.notRun) {
+      return { checkName: result.name, role: QuorumAlertRole.held, claim: null, problem: null };
+    }
     const intervalMs =
       intervals.find(({ checkName }) => checkName === result.name)?.intervalMs ?? 0;
     const windowMs = missedRunGapFactor * Math.max(intervalMs, scope.runnerIntervalMs ?? 0);

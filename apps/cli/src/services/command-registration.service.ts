@@ -25,6 +25,7 @@ import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanCommandService } from './postman-command.service.js';
 import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
+import { StatusCommandService } from './status-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { WorkspaceCommandService } from './workspace-command.service.js';
@@ -116,6 +117,7 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
+    new StatusCommandService(this.diagnosticsReporterService).register(program);
     new McpCommandService(this.diagnosticsReporterService).register(program, commandRun);
     this.addLaterPhaseCommands(program);
   }

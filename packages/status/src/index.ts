@@ -9,6 +9,7 @@
 export { createStatusModule } from './status.module.js';
 export type { IStatusModule } from './interfaces/i-status-module.js';
 export type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+export * from './status-config.exports.js';
 export type { IPublishTarget } from './ports/publish-target.port.js';
 export type { IListedFile } from './interfaces/i-listed-file.js';
 export type { IPublishedFile } from './interfaces/i-published-file.js';
@@ -36,12 +37,16 @@ export { EditedMeanwhileException } from './exceptions/edited-meanwhile.exceptio
 export { createStatusId } from './services/status-id.function.js';
 export type { IStatusStatement } from './interfaces/i-status-statement.js';
 export { DatabaseUnusableException } from './exceptions/database-unusable.exception.js';
+export { assertSchemaNotNewer } from './services/assert-schema-not-newer.function.js';
 export { SchemaStepService } from './services/schema-step.service.js';
 export type { IStatusMailer } from './ports/status-mailer.port.js';
 export { StatusMailVerdict } from './enums/status-mail-verdict.enum.js';
 export type { IStatusMail } from './interfaces/i-status-mail.js';
 export type { IStatusMailOutcome } from './interfaces/i-status-mail-outcome.js';
+export { resolvePublishHeaders } from './services/publish-headers.function.js';
+export { StoreConditionCheckService } from './services/store-condition-check.service.js';
 export { LocalTimeService } from './services/local-time.service.js';
 export { LocalTimeProblem } from './enums/local-time-problem.enum.js';
 export type { ILocalTimeReading } from './interfaces/i-local-time-reading.js';
 export type { ILocalWindowReading } from './interfaces/i-local-window-reading.js';
+export { statusBaseStyle } from './constants/base-style.constant.js';

@@ -1,0 +1,23 @@
+import { CommandEffect } from '../enums/command-effect.enum.js';
+import type { ICliCommandGroup } from '../interfaces/i-cli-command-group.js';
+
+/** Why no `status` command is a tool yet: the toolset arrives with a later release (F50, design part 3 §12). */
+const notServedYet = 'the status commands have no toolset yet';
+
+/**
+ * The `stainlex status` commands (F50, design appendix §C), one group of `cliCommandGroups`. In a file of its own so that
+ * the table of groups stays under the file-size cap.
+ */
+export const statusCommandGroup: ICliCommandGroup = {
+  name: 'Status',
+  order: 7,
+  commands: [
+    { path: 'status', effect: null, optionEffects: [] },
+    {
+      path: 'status schema',
+      effect: CommandEffect.unservable,
+      unservedReason: notServedYet,
+      optionEffects: [],
+    },
+  ],
+};

@@ -81,7 +81,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key |
 | `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed |
 | `Status/NodeTooOld` | Error | Node is older than 24.15 |
-| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk |
+| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex |
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to |
 | `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept |
 | `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved |

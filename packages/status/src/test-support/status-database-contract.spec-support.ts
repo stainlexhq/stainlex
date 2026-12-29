@@ -11,7 +11,7 @@ import { SchemaStepService } from '../services/schema-step.service.js';
 export interface IStatusDatabaseFactory {
   /** Opens a new database without a table. */
   openEmpty(): Promise<IStatusDatabase>;
-  /** Opens what `backUp` returned as a database of its own. */
+  /** Opens what `backUp` returned as a database of its own; rejects as the adapter does when it refuses to open it. */
   openCopy(bytes: Uint8Array): Promise<IStatusDatabase>;
 }
 
@@ -129,6 +129,20 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
       values: [],
     });
     expect(versions).toEqual([{ version: 1 }]);
+  });
+
+  it('refuses to open a database with a newer schema than this release knows', async () => {
+    const database = await openWithSchema(factory);
+    await database.writeBatch([
+      { sql: 'INSERT INTO schemaStep (version, appliedAt) VALUES (?1, ?1)', values: [99] },
+    ]);
+
+    const opening = factory.openCopy(await database.backUp());
+
+    await expect(opening).rejects.toMatchObject({
+      code: 'Status/DatabaseUnusable',
+      message: expect.stringContaining('was written by a newer stainlex') as string,
+    });
   });
 
   it('lets two servers that start together both finish the schema', async () => {

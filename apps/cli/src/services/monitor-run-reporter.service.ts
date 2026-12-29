@@ -25,6 +25,7 @@ const statusWords: Readonly<Record<MonitorCheckStatus, string>> = {
   [MonitorCheckStatus.passed]: 'PASS',
   [MonitorCheckStatus.failed]: 'FAIL',
   [MonitorCheckStatus.skipped]: 'SKIP',
+  [MonitorCheckStatus.notRun]: 'NOT RUN',
 };
 
 /**
@@ -183,12 +184,17 @@ export class MonitorRunReporterService {
     return excerpt === '' ? [] : excerpt.split('\n').map((text) => `  ${text}`);
   }
 
-  /** `<p> of <n> checks passed, <f> failed, <s> skipped; Slack: <x> sent, <y> failed`. */
+  /**
+   * `<p> of <n> checks passed, <f> failed, <s> skipped; Slack: <x> sent, <y> failed`, with `, <r> not run` after the
+   * skipped when a deadline cut checks off.
+   */
   private renderSummary(report: IMonitorRunReport): string {
     const countOf = (status: MonitorCheckStatus): number =>
       report.checks.filter((check) => check.status === status).length;
     const sentOf = (status: MonitorNotificationStatus): number =>
       report.notifications.filter((notification) => notification.status === status).length;
-    return `${countOf(MonitorCheckStatus.passed)} of ${report.checks.length} checks passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped; Slack: ${sentOf(MonitorNotificationStatus.sent)} sent, ${sentOf(MonitorNotificationStatus.failed)} failed`;
+    const notRun = countOf(MonitorCheckStatus.notRun);
+    const cutOff = notRun === 0 ? '' : `, ${notRun} not run`;
+    return `${countOf(MonitorCheckStatus.passed)} of ${report.checks.length} checks passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped${cutOff}; Slack: ${sentOf(MonitorNotificationStatus.sent)} sent, ${sentOf(MonitorNotificationStatus.failed)} failed`;
   }
 }

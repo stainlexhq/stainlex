@@ -5,7 +5,6 @@ import {
   daemonReportDirectoryName,
   daemonReportsKept,
   daemonRescanIntervalMs,
-  maxConcurrentChecks,
   reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
 import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
@@ -198,7 +197,7 @@ export class MonitorDaemonService {
    * Writes the health file (D-9); a failed write is reported through the listener and the daemon goes on.
    *
    * @param dueCount - how many checks the run about to start has, whose worst case is every batch of
-   *   {@link maxConcurrentChecks} taking the full {@link checkTimeLimitMs}; `0` for a pass that starts none.
+   *   the request's `concurrency` taking the full {@link checkTimeLimitMs}; `0` for a pass that starts none.
    */
   private async recordHealth(
     scope: IDaemonPassScope,
@@ -206,7 +205,7 @@ export class MonitorDaemonService {
     dueCount: number,
   ): Promise<void> {
     const now = this.parts.clock.now();
-    const runWorstCaseMs = Math.ceil(dueCount / maxConcurrentChecks) * checkTimeLimitMs;
+    const runWorstCaseMs = Math.ceil(dueCount / scope.request.concurrency) * checkTimeLimitMs;
     try {
       await this.health.record(scope.request.statePath, {
         writtenAt: now.toISOString(),
@@ -289,7 +288,14 @@ export class MonitorDaemonService {
     const reportDirectory = join(dirname(request.statePath), daemonReportDirectoryName);
     const reportPath = join(reportDirectory, toRunReportName(this.parts.clock.now()));
     const report = await this.runService.run(
-      { ...request, names: dueNames, isDueOnly: false, reportPath, overlapSkippedByName },
+      {
+        ...request,
+        names: dueNames,
+        isDueOnly: false,
+        reportPath,
+        overlapSkippedByName,
+        hostTimeLimitMs: null,
+      },
       signal,
     );
     if (signal.aborted && !(await this.isStateWritten(report, request.statePath))) {

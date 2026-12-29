@@ -20,7 +20,7 @@ describe('createStatusMethods (F50, task 1720)', () => {
     expect(status.statusModule).toHaveProperty('createStore');
     expect(serverLoads.count).toBe(0);
 
-    await expect(status.loadServerModule()).resolves.toEqual({ services: [] });
+    await expect(status.loadServerModule()).resolves.toHaveProperty('createAdminHandler');
     expect(serverLoads.count).toBe(1);
   });
 });

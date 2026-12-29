@@ -8,4 +8,9 @@ export interface IGcsObjectRead {
   generation: string | null;
   /** Why it could not be read, naming the cause and never the content; `null` when it was read or is missing. */
   problem: string | null;
+  /**
+   * `true` when it could not be read because it was replaced or deleted between the two calls of a read, so another read
+   * can work (F50, task 1732).
+   */
+  isChangedMeanwhile?: true;
 }

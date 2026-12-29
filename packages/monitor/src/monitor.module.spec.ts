@@ -155,6 +155,8 @@ describe('createMonitorModule (F48, task 912)', () => {
         history: null,
         dashboard: null,
         includesDashboardExcerpts: true,
+        concurrency: 4,
+        hostTimeLimitMs: 300_000,
         reportDirectory: null,
         environment: {},
         environmentName: null,

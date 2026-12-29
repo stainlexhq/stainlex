@@ -54,7 +54,7 @@ those tasks go first (§3).
 |---|---|---|---|
 | M22 monitor groundwork | 1700–1711 | — | A monitor release of its own |
 | M23 store, rules, page, publishing | 1720–1743 | 1700 only, not the rest of M22 | A page kept up without an admin, in CI |
-| M24 admin, sign-in, monitor link, API | 1745–1780 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gates G2 and G3 |
+| M24 admin, sign-in, monitor link, API | 1745–1782 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gates G2 and G3 |
 | M25 email subscribers | 1785–1799 | 1770, so before the Preview gate closes | Mail through a crash and a store outage |
 | M26 the move, load | 1800–1814 | M25 for people; 1766 for postmortems | **Core**, after gates G4 and G5 |
 | M27, M28 | 1820–1850 | Core | **R2** |
@@ -73,7 +73,7 @@ given, and one may start when its dependencies in §4 are merged.
 |---|---|---|---|---|
 | 1. Base | Monitor: 1700, 1701, 1702, 1704, 1703, 1705 | 1721, then 1720 (after 1700), 1722, 1723, 1724 | 1730, 1710 | 1800 (spike), 1727 and 1731 after 1720 |
 | 2. First page | Monitor: 1706, 1707, 1708, 1709, 1711 | 1729, 1728, 1733, 1735 | 1745, 1746, 1747, 1748, **1749** | 1739, 1725, 1726, 1732 |
-| 3. Without the admin | 1734, 1737, 1736, 1740, 1738, 1741, 1742, 1743 | 1755, 1754, 1763, 1764, 1765 | 1751, 1752, 1750, 1753, 1768 | 1756, 1757, 1758, 1759, 1760, 1761, 1762 |
+| 3. Without the admin | 1734, 1737, 1736, 1740, 1738, 1741, 1742, 1743 | 1755, 1754, 1763, 1764, 1765 | 1751, 1752, 1750, 1753, 1768, 1781, 1782 | 1756, 1757, 1758, 1759, 1760, 1761, 1762 |
 | 4. Preview | 1766, 1767, 1776 | 1769, 1770, 1772 | 1771, 1773, 1774 | 1775, 1777, then the gates 1778, 1779, 1780 |
 | 5. Mail | 1785, 1786, 1787, 1788 | 1789, 1790, 1791 | 1792, 1793, 1798 | 1797, 1804, 1801, 1802 |
 | 6. Core | 1794, 1795, 1796, 1799, 1810 | 1803, 1805 | 1806, 1807, 1808 | 1809, 1811, then the gates 1812, 1813, 1814 |
@@ -138,6 +138,8 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1751 | The incident screens | M | 1725, 1749 |
 | 1752 | The downtime screens | M | 1726, 1727, 1749 |
 | 1753 | Look and settings | M | 1734, 1749 |
+| 1781 | Custom CSS | S | 1753 |
+| 1782 | Custom HTML header and footer | M | 1781 |
 | 1754 | What the clock does | M | 1726, 1742, 1748, 1755 |
 | 1755 | Telling the team, and SMTP | M | 1748 |
 | 1756 | Google, Microsoft, Okta and any OpenID Connect provider | M | 1747 |
@@ -159,7 +161,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1772 | `status export` | S | 1740 |
 | 1773 | The image | M | 1748, 1771 |
 | 1774 | `status doctor` | M | 1743, 1756, 1762, 1763, 1769 |
-| 1775 | Security evidence | M | 1743, 1750, 1752, 1753, 1757, 1758, 1762, 1765, 1766, 1767, 1768 |
+| 1775 | Security evidence | M | 1743, 1750, 1752, 1753, 1757, 1758, 1762, 1765, 1766, 1767, 1768, 1782 |
 | 1776 | Everyone can use it | M | 1734, 1737, 1750, 1752, 1753, 1768 |
 | 1777 | Preview's documents | M | 1762, 1771, 1772, 1773, 1774 |
 | 1778 | A real outage drill | S | 1777 |
@@ -238,7 +240,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | G4 | 1813 | **Second review before Core:** sign-up, the queue, the import | A named person |
 | G5 | 1812 | The drill again, with subscribers | The user and an agent |
 | Core | 1814 | Acceptance 1 to 32 | The user releases |
-| Later | 1840, 1873, 1889, 1904 | A person reviews outgoing webhooks, the alerts door, custom code, and viewer sign-in with SAML | A named person |
+| Later | 1840, 1873, 1889, 1904 | A person reviews outgoing webhooks, the alerts door, custom JavaScript, and viewer sign-in with SAML | A named person |
 
 **The drill (G2).** Real store, real CDN, real server, a phone, a laptop that has only the store's key. A clock runs.
 
@@ -262,7 +264,7 @@ the queue pause and go on; leave by one click from two mail programs.
 |---|---:|---:|---:|---:|
 | M22 | 12 | 5 | 7 | 0 |
 | M23 | 24 | 3 | 21 | 0 |
-| M24 | 36 | 11 | 25 | 0 |
+| M24 | 38 | 12 | 26 | 0 |
 | M25 | 15 | 3 | 12 | 0 |
 | M26 | 15 | 7 | 8 | 0 |
 | M27 | 21 | 13 | 8 | 0 |
@@ -270,7 +272,7 @@ the queue pause and go on; leave by one click from two mail programs.
 | M29 | 14 | 6 | 8 | 0 |
 | M30 | 10 | 4 | 6 | 0 |
 | M31 | 10 | 5 | 5 | 0 |
-| **All** | 163 | 58 | 105 | 0 |
+| **All** | 165 | 59 | 106 | 0 |
 
 S is a change in one place with a few tests. M is one service family with its tests, about as much as one agent holds in
 its head at once. No L is left; every one was split. R2 to R5 are rough until their briefs are written.

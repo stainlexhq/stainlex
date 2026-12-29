@@ -311,7 +311,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key | [F50](f50-status-page.md) |
 | `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed | [F50](f50-status-page.md) |
 | `Status/NodeTooOld` | Error | Node is older than 24.15 | [F50](f50-status-page.md) |
-| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk | [F50](f50-status-page.md) |
+| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex | [F50](f50-status-page.md) |
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to | [F50](f50-status-page.md) |
 | `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept | [F50](f50-status-page.md) |
 | `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved | [F50](f50-status-page.md) |

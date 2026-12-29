@@ -14,7 +14,9 @@ import { missedRunGapFactor } from '../constants/monitor-defaults.constant.js';
  * Compares a run with the state the previous one left, and builds the next state (F48, design §7 and §8.2).
  *
  * @remarks
- * Pure: the run's time arrives as `now`. A skipped check counts as failing, as it fails the run (design §5).
+ * Pure: the run's time arrives as `now`. A skipped check counts as failing, as it fails the run (design §5). A check the
+ * run did not reach (`notRun`) has no transition and keeps its entry, so it is due again on the next run, and the runs
+ * it missed are counted when it runs (F50, appendix 2 §G).
  * PagerDuty incidents (M17 design §5.6, G-11) are opt-in: a state no PagerDuty channel touched has no
  * `openIncidents`, and every other result is as before.
  */
@@ -29,6 +31,7 @@ export class CheckTransitionService {
   computeTransitions(input: ITransitionInput): ICheckTransition[] {
     const previousByName = this.indexByName(input.previous.checks);
     return input.results
+      .filter(({ status }) => status !== MonitorCheckStatus.notRun)
       .map((result) => this.transitionOf(result, previousByName.get(result.name), input))
       .filter(
         ({ isNewlyFailing, isRecovered, missedRuns }) =>
@@ -38,7 +41,7 @@ export class CheckTransitionService {
   }
 
   /**
-   * Folds this run into the state: each result replaces its check's entry, every other entry stays.
+   * Folds this run into the state: each result but a `notRun` one replaces its check's entry, every other entry stays.
    *
    * @param previous - the state the previous run left.
    * @param results - how each check that ran this time ended.
@@ -54,7 +57,7 @@ export class CheckTransitionService {
     intervals: readonly IScheduleInterval[] = [],
   ): IMonitorState {
     const entries = this.indexByName(previous.checks);
-    for (const result of results) {
+    for (const result of results.filter(({ status }) => status !== MonitorCheckStatus.notRun)) {
       const interval = intervals.find((candidate) => candidate.checkName === result.name);
       entries.set(
         result.name,
@@ -70,18 +73,22 @@ export class CheckTransitionService {
   /**
    * Decides which PagerDuty event, if any, one check sends to one channel this run (M17 design §5.6, G-11).
    *
-   * @param result - how the check ended this run; anything but `passed` counts as failing.
+   * @param result - how the check ended this run; `failed` and `skipped` count as failing.
    * @param previous - the check's entry in the state the previous run left; `undefined` when it has none.
    * @param channelName - the PagerDuty channel's name.
    * @returns `trigger` when failing and the channel holds no open incident for the check (the change to failing,
    *   or a trigger the previous run did not deliver, retryable or refused); `resolve` when passing and it holds one
-   *   (a resolve that failed retryably is decided again on the next passing run); otherwise `null`.
+   *   (a resolve that failed retryably is decided again on the next passing run); otherwise `null`,
+   *   as for a check that was not run.
    */
   decideIncidentAction(
     result: IMonitorCheckResult,
     previous: IMonitorCheckState | undefined,
     channelName: string,
   ): PagerDutyEventAction | null {
+    if (result.status === MonitorCheckStatus.notRun) {
+      return null;
+    }
     const isOpen = previous?.openIncidents?.includes(channelName) ?? false;
     const isPassing = result.status === MonitorCheckStatus.passed;
     if (isPassing) {

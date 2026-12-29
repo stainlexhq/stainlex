@@ -75,12 +75,14 @@ function scopeOf(
       isDueOnly: false,
       environmentName: null,
       label: null,
+      concurrency: 4,
       runnerIntervalMs: minuteMs,
       runnerLabel: null,
       isNotifying: true,
       repositoryRoot: '.',
       reportPath: null,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       location,
       history,
       dashboard: null,
@@ -245,6 +247,22 @@ describe('QuorumService (F48 M17, task 1251)', () => {
     ).toEqual({ decision: QuorumDecision.unknown, failingLocations: ['a'], freshLocations: ['a'] });
     expect(roleOf(outcome)).toBe(QuorumAlertRole.held);
     expect(await rig.store.latestClaim('a')).toBeNull();
+  });
+
+  it('holds a check this location did not run: it claims nothing and ends nothing (F50 task 1704)', async () => {
+    const rig = new LocationsRig(new FileRunHistoryStore(createHistory()));
+    await rig.run({ location: 'b', minute: 0, status: failed });
+    const unanswered = await rig.run({
+      location: 'a',
+      minute: 0,
+      status: MonitorCheckStatus.notRun,
+    });
+    expect(roleOf(unanswered)).toBe(QuorumAlertRole.held);
+    expect(await rig.store.latestClaim('a')).toBeNull();
+
+    await rig.run({ location: 'a', minute: 1, status: failed });
+    await rig.run({ location: 'b', minute: 2, status: MonitorCheckStatus.notRun });
+    expect(await listClaims(rig.store)).toEqual([[1, 'open', 'a']]);
   });
 
   it('decides failing at minFailingLocations fresh failures and passing below it with a pass', async () => {
