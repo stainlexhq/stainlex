@@ -4,7 +4,10 @@ import { PublishResult } from '../enums/publish-result.enum.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
+import { PageScriptService } from '../services/page-script.service.js';
 import { resolvePublishHeaders } from '../services/publish-headers.function.js';
+import { SiteDocumentService } from '../services/site-document.service.js';
+import { createStatusPageServices } from '../status-page.module.js';
 import { findPrivateStrings } from './private-strings.spec-support.js';
 import { ProcessSwitch } from './process-switch.spec-support.js';
 import {
@@ -221,6 +224,35 @@ function defineStoreTests(openNew: OpenRig, openPublished: OpenRig): void {
   });
 }
 
+/** Defines the tests of the real page. */
+function defineRealPageTests(openNew: OpenRig): void {
+  const documentSource = new SiteDocumentService(
+    createStatusPageServices(),
+    new PageScriptService(),
+  );
+
+  it('publishes the real page whole, and leaves it alone when nothing changed', async () => {
+    const rig = { ...(await openNew()), documentSource };
+    const { serial } = await buildPass(rig).publish();
+
+    const files = await readFiles(rig.target);
+    const frontPage = files.get('index.html') ?? '';
+    expect(frontPage).toContain(`data-status-serial="${String(serial)}"`);
+    expect(frontPage).toContain('Some card payments are failing');
+    // The full database names a logo and an icon of the team's own, which only the admin puts in the store.
+    const loadedKeys = [...frontPage.matchAll(/assets\/[\w.]+/g)].map(([key]) => key);
+    const ownKeys = loadedKeys.filter((key) => !/logo1|icon1/.test(key));
+    expect(ownKeys).toHaveLength(2);
+    expect([...files.keys()]).toEqual(expect.arrayContaining(ownKeys));
+    expect(findPrivateStrings(JSON.stringify([...files]))).toEqual([]);
+
+    rig.clock.nowMs += minuteMs;
+    const processSwitch = new ProcessSwitch();
+    await buildPass(rig, processSwitch).publish();
+    expect(processSwitch.writtenKeys).toEqual(['live.json']);
+  });
+}
+
 /**
  * What a publishing pass must do on every public store (F50, design part 1 §5.1).
  *
@@ -250,5 +282,6 @@ export function describePublishPassContract(targetName: string, sources: IPublis
     defineOrderTests(openPublished);
     defineChangeTests(openPublished);
     defineStoreTests(openNew, openPublished);
+    defineRealPageTests(openNew);
   });
 }

@@ -39,6 +39,8 @@ export interface IPublishRig {
   target: IPublishTarget;
   /** The clock of every pass. */
   clock: SettableClock;
+  /** Draws the files: the small page of the tests, or the real one. */
+  documentSource: ISiteDocumentSource;
 }
 
 /** Opens a page for one test. */
@@ -85,7 +87,7 @@ export async function openPublishRig(
   await fillFullDatabase(database);
   const store = createStatusStore(database, { clock, random: new CountingRandom() });
   await setLastSerial(store, serialBefore);
-  return { database, store, target, clock };
+  return { database, store, target, clock, documentSource: testDocumentSource };
 }
 
 /** Sets the highest serial number, as after a pass that got to its end. */
@@ -100,7 +102,7 @@ export async function setLastSerial(
 
 /** Makes a process that can run a pass, and dies where the switch says. */
 export function buildPass(
-  { clock, database, target }: IPublishRig,
+  { clock, database, documentSource, target }: IPublishRig,
   processSwitch = new ProcessSwitch(),
 ): PublishPassService {
   const parts = { clock, random: new CountingRandom() };
@@ -108,13 +110,13 @@ export function buildPass(
     {
       store: createStatusStore(processSwitch.wrapDatabase(database), parts),
       target: processSwitch.wrapTarget(target),
-      documentSource: testDocumentSource,
       settings: {
         pageId: fullDatabasePageId,
         publicUrl: 'https://status.example.com',
         generator: '9.9.9',
       },
     },
+    documentSource,
     parts,
   );
 }

@@ -31,7 +31,7 @@ export interface IStatusModule {
   /**
    * Makes the publisher of one page (F50, design part 1 §5.1).
    *
-   * @param pass - the store of the open database, the public store, what draws the files, and the page.
+   * @param pass - the store of the open database, the public store and the page.
    * @returns the publishing pass, to run after a change and once a minute.
    */
   createPublishPass(pass: IPublishPassParts): PublishPassService;

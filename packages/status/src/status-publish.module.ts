@@ -1,4 +1,5 @@
 import type { IPublishPassParts } from './interfaces/i-publish-pass-parts.js';
+import type { ISiteDocumentSource } from './interfaces/i-site-document-source.js';
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OverallStatusService } from './services/overall-status.service.js';
@@ -17,12 +18,14 @@ import { UptimeDayService } from './services/uptime-day.service.js';
 /**
  * Builds the publisher of one page (F50, design part 1 §5.1).
  *
- * @param pass - the database, the public store, what draws the files, and the page.
+ * @param pass - the database, the public store and the page.
+ * @param documentSource - draws the files.
  * @param parts - the clock and the randomness.
  * @returns the publishing pass.
  */
 export function createPublishPass(
-  { documentSource, settings, store, target }: IPublishPassParts,
+  { settings, store, target }: IPublishPassParts,
+  documentSource: ISiteDocumentSource,
   { clock, random }: IStatusModuleParts,
 ): PublishPassService {
   const { outsideWrites, reader } = store;
