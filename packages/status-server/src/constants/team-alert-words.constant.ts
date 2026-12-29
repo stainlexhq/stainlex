@@ -3,6 +3,7 @@ import { ServerJob } from '../enums/server-job.enum.js';
 /** What the team calls the jobs of the server, beside the parts of `status.yml`. */
 export const serverJobLabels = [
   { part: ServerJob.clock, label: 'starting and ending downtime' },
+  { part: ServerJob.retention, label: 'deleting old rows of the database' },
 ] as const;
 
 /** The words of the messages to the team (F50, design part 1 §2). */
