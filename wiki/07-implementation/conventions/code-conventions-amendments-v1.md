@@ -132,3 +132,11 @@ checker has the row. The new package declares `"sideEffects": false`, like the m
 This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`:
 `*.alert-channel.ts` (the monitor's `IAlertChannel`, e.g. `slack.alert-channel.ts`,
 [M17 design §5.4](../phase-3/m17-monitor-gaps-design-v1.md)). The placement checker has the row.
+
+## Amendment, 2026-12-29 (the CLI loads what a command needs)
+
+This amends the M16 amendment above. **Every package under `packages/` declares `"sideEffects": false`** and keeps its
+rule: no module has a top-level side effect. The CLI's bundle is split into chunks, and `tools/lib/barrel-imports.mjs`
+points each import of a workspace package at the file that declares the name. So an `index.ts` re-exports by name or with
+`export *` and declares nothing itself, and a module imports a workspace package by name only; the bundle fails on any
+other form. `generator.wiring.ts` is imported only through `import()`, in `core.module.ts`.

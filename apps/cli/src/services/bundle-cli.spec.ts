@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCliBundle } from '../../tools/bundle-cli.mjs';
 import { releaseDependencyNames } from '../constants/release-package.constant.js';
+import { BundleProject, type ILoadedModules } from './bundle-loading.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -88,6 +89,26 @@ async function serveOnce(prismEntry: string, specPath: string): Promise<number> 
   }
 }
 
+/** What only a build, `mcp` and an S3 store need: each is slow to load and holds megabytes. */
+const partsOnCall = {
+  generators: /packages\/targets\/[^/]+\/src\/services\//,
+  ruff: /ruff-wasm-nodejs/,
+  prettier: /node_modules\/prettier\//,
+  typescript: /node_modules\/typescript\//,
+  mcp: /@modelcontextprotocol/,
+  s3: /@aws-sdk/,
+};
+
+/** Names the parts on call that a command loaded. */
+const listPartsLoaded = ({ sources }: ILoadedModules): string[] =>
+  Object.entries(partsOnCall)
+    .filter(([, pattern]) => sources.some((source) => pattern.test(source)))
+    .map(([name]) => name);
+
+/** Lists the scripts of a bundle, `stainlex.mjs` and its chunks. */
+const listScripts = (directory: string): string[] =>
+  readdirSync(join(directory, 'dist')).filter((name) => /\.[cm]?js$/.test(name));
+
 describe('bundle-cli', () => {
   let outDirectory: string;
   let bundle: string;
@@ -103,12 +124,11 @@ describe('bundle-cli', () => {
     rmSync(outDirectory, { recursive: true, force: true });
   });
 
-  it('writes one dist/stainlex.mjs with a node shebang', () => {
-    const scripts = readdirSync(join(outDirectory, 'dist')).filter((name) =>
-      /\.[cm]?js$/.test(name),
-    );
+  it('writes dist/stainlex.mjs with a node shebang, and its chunks beside it', () => {
+    const scripts = listScripts(outDirectory);
 
-    expect(scripts).toEqual(['stainlex.mjs']);
+    expect(scripts).toContain('stainlex.mjs');
+    expect(scripts.some((name) => /^generator\.wiring-[A-Z0-9]+\.mjs$/.test(name))).toBe(true);
     expect(readFileSync(bundle, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
   });
 
@@ -157,6 +177,53 @@ describe('bundle-cli', () => {
     expect(releaseDependencyNames).not.toContain('@stoplight/prism-cli');
   }, 60_000);
 
+  describe('loads what a command needs', () => {
+    let project: BundleProject;
+
+    beforeAll(async () => {
+      project = new BundleProject(bundle);
+      await project.open();
+    });
+
+    afterAll(() => project.close());
+
+    it.each([
+      { args: ['--version'], loaded: [] },
+      { args: ['--help'], loaded: [] },
+      { args: ['schema'], loaded: [] },
+      { args: ['explain', 'targets.python'], loaded: [] },
+      { args: ['workspace', 'status'], loaded: [] },
+      // The check reads the SDK model, and still no generator is loaded.
+      { args: ['monitor', 'run'], loaded: [] },
+      { args: ['lint'], loaded: ['generators', 'ruff', 'prettier', 'typescript'] },
+    ])('$args loads $loaded', async ({ args, loaded }) => {
+      const loads = await project.run(...args);
+
+      expect(loads.sources).toContain('src/main.ts');
+      expect(listPartsLoaded(loads)).toEqual(loaded);
+    });
+
+    it('loads nothing after monitor daemon has read its first check', async () => {
+      const loads = await project.runUntilHistoryIsWritten(['monitor', 'daemon']);
+
+      expect(project.requests).toContain('GET /cards');
+      expect(listPartsLoaded(loads)).toEqual(['s3']);
+      expect(loads.afterFirstWork).toEqual([]);
+    });
+
+    it('loads nothing after monitor serve has read its first check', async () => {
+      const port = await findFreePort();
+      const loads = await project.runUntilHistoryIsWritten(
+        ['monitor', 'serve', '--port', String(port)],
+        () => fetch(`http://127.0.0.1:${port}/run`, { method: 'POST' }).catch(() => undefined),
+      );
+
+      expect(project.requests).toContain('GET /cards');
+      expect(listPartsLoaded(loads)).toEqual(['s3']);
+      expect(loads.afterFirstWork).toEqual([]);
+    });
+  });
+
   it('runs --version and monitor init --target github from the bundle', () => {
     const projectDirectory = mkdtempSync(join(tmpdir(), 'stainlex-cli-bundle-'));
     try {
@@ -180,7 +247,8 @@ describe('bundle-cli', () => {
     try {
       await buildCliBundle(secondDirectory, releaseDependencyNames);
 
-      for (const script of ['stainlex.mjs', join('tree', 'prism', 'prism.cjs')]) {
+      expect(listScripts(secondDirectory)).toEqual(listScripts(outDirectory));
+      for (const script of [...listScripts(outDirectory), join('tree', 'prism', 'prism.cjs')]) {
         expect(
           readFileSync(join(secondDirectory, 'dist', script)).equals(
             readFileSync(join(outDirectory, 'dist', script)),
