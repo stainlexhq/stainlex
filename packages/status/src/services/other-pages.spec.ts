@@ -121,7 +121,7 @@ describe('the other pages (F50, task 1734)', () => {
     expect(page).toContain('Published 6 October 2026');
     expect(page).toContain('<h3>What happened</h3>');
     expect(page).toContain('<strong>None were lost.</strong>');
-    const places = ['id="postmortem"', '>Affected parts<', 'id="updates"'];
+    const places = ['id="postmortem"', '>Affected components<', 'id="updates"'];
     expect(places.map((text) => page.indexOf(text))).toEqual(
       places.map((text) => page.indexOf(text)).sort((one, other) => one - other),
     );

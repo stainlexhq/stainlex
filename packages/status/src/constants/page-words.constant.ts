@@ -8,7 +8,7 @@ function count(number: number, one: string, more: string): string {
   return `${number} ${number === 1 ? one : more}`;
 }
 
-/** What each status of a part is called: by itself, and inside a sentence. */
+/** What each status of a component is called: by itself, and inside a sentence. */
 const statuses: Record<ComponentStatus, IStatusWords> = {
   [ComponentStatus.operational]: { label: 'Operational', inSentence: 'operational' },
   [ComponentStatus.underMaintenance]: {
@@ -81,20 +81,23 @@ export const pageWords = {
     operational: 'operational',
     affected: 'affected',
     isInState: (name: string): string => `${name}: `,
-    twoAre: (name: string): string => `${name} and one more part are `,
-    severalAre: (name: string, others: number): string => `${name} and ${others} more parts are `,
-    allAre: (parts: number): string => `All ${parts} parts are `,
+    twoAre: (name: string): string => `${name} and one more component are `,
+    severalAre: (name: string, others: number): string =>
+      `${name} and ${others} more components are `,
+    allAre: (parts: number): string => `All ${parts} components are `,
     plannedMaintenance: 'Planned maintenance',
     plannedFor: (name: string): string => `: ${name}`,
-    plannedForTwo: (name: string): string => `: ${name} and one more part`,
+    plannedForTwo: (name: string): string => `: ${name} and one more component`,
     plannedForSeveral: (name: string, others: number): string =>
-      `: ${name} and ${others} more parts`,
+      `: ${name} and ${others} more components`,
     allWorking: (parts: number, name: string): string =>
-      parts === 1 ? `${name} is working.` : `All ${parts} parts of ${name} are working.`,
+      parts === 1 ? `${name} is working.` : `All ${parts} components of ${name} are working.`,
     allPartsWorking: (parts: number): string =>
-      parts === 1 ? 'The only part is working.' : `All ${parts} parts are working.`,
+      parts === 1 ? 'The only component is working.' : `All ${parts} components are working.`,
     othersWorking: (parts: number): string =>
-      parts === 1 ? 'The other part is working.' : `The other ${parts} parts are working.`,
+      parts === 1
+        ? 'The other component is working.'
+        : `The other ${parts} components are working.`,
     andMore: (parts: number): string => `, and ${parts} more`,
     workUntil: (time: string): string => `Planned work until ${time}.`,
     started: 'Started',
@@ -135,7 +138,7 @@ export const pageWords = {
   /** One event's own page. */
   event: {
     ended: 'Ended',
-    affectedParts: 'Affected parts',
+    affectedParts: 'Affected components',
     updates: 'Updates',
     noUpdates: 'There is no update yet.',
     postmortem: 'Postmortem',
@@ -177,7 +180,7 @@ export const pageWords = {
   },
 
   parts: {
-    title: 'Parts',
+    title: 'Components',
     uptimeTitle: 'Uptime, last 90 days',
     today: 'Today',
     noTrouble: 'No trouble',

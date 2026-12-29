@@ -23,7 +23,7 @@ them together. Larkmoor and Haverstock Pay are invented.
 | File | Shows |
 |---|---|
 | [index.html](f50-status-page-mockups-v1/index.html) | Links to every screen and state, dark and light |
-| [page-incident.html](f50-status-page-mockups-v1/page-incident.html), [one part](f50-status-page-mockups-v1/page-incident-one-part.html), [page-ok.html](f50-status-page-mockups-v1/page-ok.html), [page-downtime.html](f50-status-page-mockups-v1/page-downtime.html) | The public page |
+| [page-incident.html](f50-status-page-mockups-v1/page-incident.html), [one component](f50-status-page-mockups-v1/page-incident-one-part.html), [page-ok.html](f50-status-page-mockups-v1/page-ok.html), [page-downtime.html](f50-status-page-mockups-v1/page-downtime.html) | The public page |
 | [admin-home.html](f50-status-page-mockups-v1/admin-home.html), [admin-incident.html](f50-status-page-mockups-v1/admin-incident.html), [admin-downtime.html](f50-status-page-mockups-v1/admin-downtime.html), [admin-sign-in.html](f50-status-page-mockups-v1/admin-sign-in.html) | The admin |
 | [overrides.html](f50-status-page-mockups-v1/overrides.html) | The incident page as another brand, by [one short stylesheet](f50-status-page-mockups-v1/overrides.css) and its own header and footer |
 | [status.css](f50-status-page-mockups-v1/status.css), [admin.css](f50-status-page-mockups-v1/admin.css) | The styles. The public page loads the first; the admin loads both |
@@ -94,7 +94,7 @@ character from the system's fonts.
 | `--status-size-heading` | 20 to 24 px, weight 400 | An incident's name |
 | `--status-size-body` | 16 px, line 1.6 | Text people read; panel titles, weight 500 |
 | `--status-size-small` | 14 px | Rows, buttons, navigation, admin text |
-| `--status-size-label` | 13 px | Hints, labels of one field, a part's description |
+| `--status-size-label` | 13 px | Hints, labels of one field, a component's description |
 | `--status-size-figure` | 12 px | Mono only. **Nothing is smaller than 12 px, on any screen** |
 
 The admin's `h1` is 24 to 28 px, weight 500. Weights are 400, 500 for emphasis and titles, 600 for the brand's name only.
@@ -112,7 +112,7 @@ that can be pressed: 40 and 28 px with a mouse, both 44 px on a phone or any tou
 **Public page.** The order is the same at every width, in the HTML and on the screen:
 
 `.status-header` → `.status-notice` (when needed) → `.status-hero` → open incidents → downtime running or within 7 days
-→ parts with their uptime → planned maintenance → past 14 days → get updates → `.status-footer`
+→ components with their uptime → planned maintenance → past 14 days → get updates → `.status-footer`
 
 During an incident, "Get updates" is therefore last on a phone; on a wide screen the header has a button to it. With
 nothing planned within 7 days, the planned panel says "Nothing in the next 7 days. Later:" and lists what is known. With
@@ -142,16 +142,16 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 
 | When | Headline (highlighted phrase in bold) | Line under it |
 |---|---|---|
-| All well | All systems **operational** | All 7 parts of Larkmoor are working. |
-| One part | Payments API: **partial outage** | The other 6 parts are working. |
-| Two | Payments API and one more part are **affected** | Payments API: partial outage. Webhooks: degraded performance. The other 5 parts are working. |
-| Three or more | Payments API and 2 more parts are **affected** | The first three by name and state, then "and 4 more" |
-| Every part | All 7 parts are **affected** | As above |
-| Downtime running | **Planned maintenance**: Payments API | Planned work until 18:00. The other 6 parts are working. |
-| An open incident with no part | The incident's name, nothing highlighted | All 7 parts are working. |
+| All well | All systems **operational** | All 7 components of Larkmoor are working. |
+| One component | Payments API: **partial outage** | The other 6 components are working. |
+| Two | Payments API and one more component are **affected** | Payments API: partial outage. Webhooks: degraded performance. The other 5 components are working. |
+| Three or more | Payments API and 2 more components are **affected** | The first three by name and state, then "and 4 more" |
+| Every component | All 7 components are **affected** | As above |
+| Downtime running | **Planned maintenance**: Payments API | Planned work until 18:00. The other 6 components are working. |
+| An open incident with no component | The incident's name, nothing highlighted | All 7 components are working. |
 
 - The highlighted phrase is always the state, in the colours of the worst one.
-- The part named first has the worst state; between equals, the first on the page.
+- The component named first has the worst state; between equals, the first on the page.
 - An incident goes before downtime. The page's `<title>` is the headline, then the page's name.
 
 ## 6. Components
@@ -164,17 +164,17 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `.label`, `.sub-label`, `.input`, `.hint` | A field: label above, hint under | Hover: stronger edge. Focus: ring. Error: `aria-invalid="true"` and a `.field-error` under it, tied by `aria-describedby` |
 | `select.input` | Our chevron; the open list is ours too where `appearance: base-select` exists | Elsewhere the system's list opens |
 | `.choice` | A checkbox or radio with its text; the whole row can be pressed | Ticked: the accent |
-| `.part-choices` | Parts to tick, two columns, "Everything" last | A ticked cell is faintly lighter |
+| `.part-choices` | Components to tick, two columns, "Everything" last | A ticked cell is faintly lighter |
 | `.segments` | One of 2 to 4 words, such as an incident's state. Two rows on a phone | Radios underneath |
 | `details` and `summary` with `.icon-chevron` | Anything folded away | The chevron turns down |
 | `.message` | What the last action did (`role="status"`), a question (`.message-ask`) or a problem (`.message-bad`) | Only its mark has a colour. Buttons in `.actions` |
 | `.confirm` | A question before an act that cannot be taken back (§8.3) | A `details`, closed |
-| `.event-head`, `.event-title`, `.event-when`, `.event-parts` | An incident or downtime: state, name, window, parts | `.event-wide` with `.event-side`: from 1024 px the updates stand beside it |
+| `.event-head`, `.event-title`, `.event-when`, `.event-parts` | An incident or downtime: state, name, window, components | `.event-wide` with `.event-side`: from 1024 px the updates stand beside it |
 | `.timeline`, `.timeline-item`, `.timeline-state`, `.timeline-text` | Updates, newest first. The newest has a filled dot and full-strength text; older ones are muted | "edited" after the state |
-| `.part-group`, `.part`, `.part-name` | Parts in groups that fold. A description is one muted line under the name, of a part and of a group alike, 13 px | A group with trouble is open |
+| `.part-group`, `.part`, `.part-name` | Components in groups that fold. A description is one muted line under the name, of a component and of a group alike, 13 px | A group with trouble is open |
 | `.uptime-bars`, `.uptime-axis`, `.uptime-legend`, `.uptime-words` | §7 | |
 | `.past`, `.past-head` | One past event: name, date, text, state | |
-| `.subscribe`, `.feeds` | Sign-up and feeds | The parts appear when "Only these parts" is chosen, by CSS |
+| `.subscribe`, `.feeds` | Sign-up and feeds | The components appear when "Only these components" is chosen, by CSS |
 | `.rows`, `.row-title`, `.details`, `.steps` | Admin lists: rows; label and value; time and what happens | |
 | `.preview`, `.preview-title`, `.preview-parts` | The exact public text before it is published | Always the same words the page will show |
 
@@ -194,7 +194,7 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `scheduled` | Clock | Scheduled; Planned window now |
 | `unknown` | Circle with a dash | Cancelled; No information |
 
-An open incident's state (Investigating, Identified, Monitoring) takes the mark of its worst part.
+An open incident's state (Investigating, Identified, Monitoring) takes the mark of its worst component.
 
 **Icons** are one set: a 16 by 16 grid, no fill, a 1.4 stroke with round ends, `currentcolor`. They are drawn in the
 mockups' `<symbol>` elements. A page carries only the ones it uses, in one sprite at its top. A new icon follows the same
@@ -210,7 +210,7 @@ appear.
 | No information | 4 px, a stub | `--status-bar-none` | `<i class="day-0 days-31 is-unknown"></i>` |
 
 - `day-0` is the oldest day, `day-89` today. Days next to each other with the same state are **one** element with
-  `days-<n>`. So a part without trouble has no element at all, and 1,100 parts stay small.
+  `days-<n>`. So a component without trouble has no element at all, and 1,100 components stay small.
 - A day takes the worst state it had. Maintenance alone is no trouble (design part 2 §8.4).
 - Bar and gap: 3 and 3 px from 1024 px wide, 2 and 1 px below, 1 and 1 px under 390 px. The percentage is always beside
   them, in mono.
@@ -267,7 +267,8 @@ not animate. With reduced motion there are no transitions.
 
 ## 9. Words
 
-- **Parts** on the public page, **Components** in the admin's menu; "Which parts are affected?" in forms.
+- **Component** is the one word for what can fail: on the public page, in the admin, in the feeds and in the API. The class
+  names `part` and `parts` are older than this rule and stay, because customers' stylesheets use them.
 - Sentence case. Short, plain sentences. No exclamation marks, no apology, no "oops".
 - A button says what happens: "Schedule downtime", "Publish", "Post update". The message after it uses the same verb.
 - 24-hour times. A day in a sentence has its weekday and full month; in a list it is `10 Jan`. Each screen says once whose
@@ -287,9 +288,9 @@ not animate. With reduced motion there are no transitions.
 
 | | Raw | Compressed |
 |---|---|---|
-| Front page, 7 parts | 14 KB | 4 KB |
-| Front page, 1,100 parts without descriptions | 467 KB | 16 KB |
-| Front page, 1,100 parts, each with a description and trouble: the worst case | 574 KB | 19 KB |
+| Front page, 7 components | 14 KB | 4 KB |
+| Front page, 1,100 components without descriptions | 467 KB | 16 KB |
+| Front page, 1,100 components, each with a description and trouble: the worst case | 574 KB | 19 KB |
 | `status.css` | 29 KB | 7 KB |
 | Two fonts, cached for a year | 44 KB | 44 KB |
 
@@ -346,9 +347,9 @@ date.
 
 | Design | Now |
 |---|---|
-| Part 3 §11: the page opens with Statuspage's status sentence | The headline names the parts (§5); the sentence is in the JSON only |
-| Part 3 §11: during an incident the bars come last | One table holds parts and bars, after the incident; "Get updates" is last |
-| Part 3 §11 and task 1733: one small SVG for each part's bars; days link to incidents | CSS and one element for each run of other days; the links are in words below (§7) |
+| Part 3 §11: the page opens with Statuspage's status sentence | The headline names the components (§5); the sentence is in the JSON only |
+| Part 3 §11: during an incident the bars come last | One table holds components and bars, after the incident; "Get updates" is last |
+| Part 3 §11 and task 1733: one small SVG for each component's bars; days link to incidents | CSS and one element for each run of other days; the links are in words below (§7) |
 | Part 3 §11: targets of 44 pixels | 44 on touch screens and phones; 28 or more with a mouse, 24 for "Edit" |
 | Part 3 §18: 385 KB with 1,100 components | About 431 KB; the budget of 500 KB holds |
 | Part 2 §8.1: no confirm step is needed | True with the script. Without it, a time typed in another form is read back once (§8.1) |

@@ -27,7 +27,7 @@ const morning = '2026-12-29T14:44:00.000Z';
 const hour = 3600;
 
 const healthy = 'All systems operational';
-const affected = 'Payments API and one more part are affected';
+const affected = 'Payments API and one more component are affected';
 
 /** The part of the announcement a screen reader hears. */
 const announcement = "document.querySelector('[data-status-announce]').textContent";

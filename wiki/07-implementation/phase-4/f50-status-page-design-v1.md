@@ -51,7 +51,7 @@ Cloudflare's object store is always "the R2 store".
    ```sh
    docker compose up -d --wait && docker compose exec status stainlex status sign-in-link --email <your address>
    ```
-5. **Open the link.** One screen asks for the page's name and its parts, one on each line. Press **Publish**. The page
+5. **Open the link.** One screen asks for the page's name and its components, one on each line. Press **Publish**. The page
    is live. (From Core on, the same screen can import a Statuspage page instead.)
 
 The first version of this design needed eleven: the bucket, the server, `init`, editing `status.yml`, editing `.env`,

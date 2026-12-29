@@ -88,7 +88,7 @@ Now start it. Put your own email address in place of <your address>:
 
   docker compose up -d --wait && docker compose exec status stainlex status sign-in-link --email ada@example.com
 
-It prints a link. Open it, name your page and its parts, and press Publish. The page is then at https://status.example.com
+It prints a link. Open it, name your page and its components, and press Publish. The page is then at https://status.example.com
 ```
 
 The same with Docker alone, when the server has no Node:
