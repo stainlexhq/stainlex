@@ -753,6 +753,27 @@
     "optionEffects": []
   },
   {
+    "path": "status init",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--store",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--page",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status schema",
     "effect": "unservable",
     "optionEffects": []

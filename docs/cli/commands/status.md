@@ -18,6 +18,7 @@ stainlex status <command>
 
 **Subcommands**
 
+- [`stainlex status init`](status-init.md): Set up a status page in this folder, never over a file.
 - [`stainlex status schema`](status-schema.md): Print the JSON schema of status.yml.
 
 **Global flags**
@@ -29,10 +30,16 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Rules
 
-- The settings of your host are in one file, `status.yml`. [`status schema`](status-schema.md) prints its schema.
-- Only `status schema` exists so far.
+- The settings of your host are in one file, `status.yml`. [`status init`](status-init.md) writes it, and [`status schema`](status-schema.md) prints its schema.
+- Only `status init` and `status schema` exist so far.
 
 ## Examples
+
+Try it on a laptop, in an empty folder:
+
+```sh
+$ stainlex status init --store ./page
+```
 
 Save the schema for your editor:
 
@@ -49,4 +56,5 @@ $ stainlex status schema > status.schema.json
 
 ## See also
 
+- [`stainlex status init`](status-init.md)
 - [`stainlex status schema`](status-schema.md)

@@ -76,6 +76,7 @@ order: 1
 | Command | What it does |
 |---|---|
 | [`stainlex status`](status.md) | Run a status page on your own host. |
+| [`stainlex status init`](status-init.md) | Set up a status page in this folder, never over a file. |
 | [`stainlex status schema`](status-schema.md) | Print the JSON schema of status.yml. |
 
 ### Agents
