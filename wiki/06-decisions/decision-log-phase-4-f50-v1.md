@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 22
+count: 24
 date: 2026-12-28
 ---
 
@@ -233,3 +233,21 @@ that custom CSS and HTML can override anything.
 
 **Options.** Settings only; CSS; CSS and HTML; everything at once. **Cost if wrong.** Medium: published names are hard to
 take back, and HTML from an owner is one more thing for the review of D260.
+
+### D264 — The API's documentation is a page of the admin
+
+Asked for by the user on 2026-12-29, "so that anyone can easily look at the docs", with a look at security. Ruled by the
+controller (task 1783).
+
+- **It is in the admin, for every signed-in person,** and nowhere on the public status page, which would tell everybody
+  where the admin is. The same reference, with placeholders for addresses, is in stainlex's public docs.
+- **There is one OpenAPI document.** The page, the download and the public docs are made from it, and a test compares it
+  with the route table and with real answers. No viewer such as Swagger UI: nothing is loaded from another host.
+- **Reading calls can be tried with a key that the person pastes.** The key stays in the field: it is not stored, not in an
+  address and not in a form that is sent. The call goes out without the session, so it can do what the key may do and no
+  more. Calls that change something are only copied, because this is a live page.
+- **The Content-Security-Policy of `/api` gets `connect-src 'self'`,** without which no script may call anything. Every
+  other page keeps the policy it had. The security evidence (1775) lists it.
+
+**Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
+go without a change to the API.

@@ -43,6 +43,11 @@ export interface IScreenRoute {
    * says no has the usual ones.
    */
   frameHeaders?: ReadonlyMap<string, string>;
+  /**
+   * Whether the page's script may call our own host, which the policy of every other page forbids (F50, D264). A page that
+   * says no has the usual policy.
+   */
+  isCallingOwnHost?: true;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
   handle: (request: Request, context: IMemberRouteContext) => Response | Promise<Response>;
 }

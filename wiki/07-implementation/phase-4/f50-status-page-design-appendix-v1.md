@@ -329,6 +329,7 @@ Screens have `read` for a GET and `write` for a POST.
 | `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
 | `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
 | `POST /sign-out` | Ends the session | reader | `write` | session |
+| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | reader | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
 **Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.

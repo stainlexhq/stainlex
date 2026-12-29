@@ -36,6 +36,7 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 | Guide | What it covers |
 |---|---|
 | [Sign in to the status page admin with GitHub](status-page-sign-in.md) | the OAuth app, the settings in `status.yml`, who gets in, and what GitHub shows the person |
+| [The status page API](status-page-api.md) | every call for components, incidents, planned downtime and drafts, with a command for each, and the limits |
 
 ## Postman
 
