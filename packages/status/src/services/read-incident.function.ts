@@ -10,7 +10,7 @@ import type { IStatusReader } from '../ports/status-reader.port.js';
 
 /** The columns every query of {@link IIncidentRow} names. */
 export const incidentColumnsSql = `id, state, name, impact, impactOverride, origin, isAutomatic, isBackfilled, startedAt,
-    createdAt, updatedAt, publishedAt, monitoringAt, resolvedAt`;
+    createdAt, updatedAt, publishedAt, monitoringAt, resolvedAt, metadataJson`;
 
 /**
  * Reads one incident with its components and its timeline (F50, appendix §A).

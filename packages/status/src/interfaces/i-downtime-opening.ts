@@ -14,4 +14,6 @@ export interface IDowntimeOpening
   id?: string;
   /** Its first state; without it, `scheduled`. One that is running already counts from its planned start, if that has passed. */
   state?: IncidentState;
+  /** The team's own data about it, a JSON object; `null` for none. */
+  metadataJson?: string | null;
 }

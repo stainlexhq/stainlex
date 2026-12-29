@@ -17,4 +17,11 @@ export interface IIncidentOpening extends IIncidentUpdateFields {
    * `displayAt` as its end. Its components count as down from here on, in uptime too.
    */
   startedAt?: number;
+  /**
+   * That a past incident is over now, and nobody says when it was. It then starts and ends at this moment, so it counts for
+   * nothing in uptime.
+   */
+  isOverNow?: boolean;
+  /** The team's own data about it, a JSON object. */
+  metadataJson?: string | null;
 }

@@ -31,10 +31,10 @@ import { describeDraft, renderPreview } from './incident-preview.function.js';
  * shapes of the [REST API reference](https://developer.statuspage.io/) (version 1.0.0, retrieved 2026-12-29).
  *
  * @remarks
- * What may follow what is for `IncidentService` and `DowntimeService` to say. Three things differ from Statuspage: an update
- * of an incident needs a text; a past incident may name components, which then count in uptime; and **no mail is sent yet**,
+ * What may follow what is for `IncidentService` and `DowntimeService` to say. Three things differ from Statuspage: a state of
+ * an incident that is sent without a text gets a fixed sentence, because readers never see an empty update; a past incident may name components, which then count in uptime; and **no mail is sent yet**,
  * so `deliver_notifications` is only stored with the update, for the release that sends some. The keys that are taken and
- * not kept, such as `metadata` and those for tweets, are in `IApiIncident`.
+ * not kept, such as those for tweets, are in `IApiIncident`.
  */
 export class ApiIncidentService {
   /**

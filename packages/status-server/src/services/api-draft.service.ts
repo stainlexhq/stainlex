@@ -5,7 +5,11 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiCall, IApiCallLine } from '../interfaces/i-api-call.js';
 import type { IApiIncidentTools } from '../interfaces/i-api-incident-tools.js';
-import { readIncidentChange, readOptionalIncident } from './api-event-body.function.js';
+import {
+  findUsualMessage,
+  readIncidentChange,
+  readOptionalIncident,
+} from './api-event-body.function.js';
 import { createApiRefusal } from './api-refusal.function.js';
 
 /**
@@ -57,7 +61,10 @@ export class ApiDraftService {
     }
     const change = readIncidentChange(readOptionalIncident(body));
     const { state = IncidentState.investigating } = change;
-    await content.incidents.change({ ...request, seenRevision }, draft.id, { ...change, state });
+    await content.incidents.change({ ...request, seenRevision }, draft.id, {
+      ...change,
+      ...{ state, usualMessage: findUsualMessage(state) },
+    });
     return Response.json(await reader.readWritten(pageId, draft.id));
   }
 

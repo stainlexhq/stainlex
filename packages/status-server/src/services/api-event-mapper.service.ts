@@ -19,12 +19,13 @@ import type {
   IApiIncident,
   IApiIncidentUpdate,
 } from '../interfaces/i-api-incident.js';
+import type { IJsonObject } from '../interfaces/i-json-value.js';
 import { toApiTime } from './api-time.function.js';
 import { toApiComponent } from './to-api-component.function.js';
 
 /** What we do not have, or not yet; see `IApiIncident`. */
 const absentParts = {
-  ...({ incident_impacts: [], metadata: {} } as const),
+  ...({ incident_impacts: [] } as const),
   ...({ postmortem_body: null, postmortem_body_last_updated_at: null } as const),
   ...({ postmortem_ignored: false, postmortem_notified_subscribers: false } as const),
   ...({ postmortem_notified_twitter: false, postmortem_published_at: null } as const),
@@ -80,6 +81,7 @@ export class ApiEventMapperService {
       id,
       page_id: context.pageId,
       name: event.name,
+      metadata: JSON.parse(event.metadataJson ?? '{}') as IJsonObject,
       status: toApiStatus(event.state),
       impact: event.impactOverride ?? event.impact,
       impact_override: event.impactOverride,

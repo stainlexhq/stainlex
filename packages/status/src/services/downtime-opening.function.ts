@@ -40,6 +40,7 @@ export function describeNewDowntime(
 ): IDowntime {
   const { id, updateId, state = IncidentState.scheduled } = opening;
   const { message = '', displayAt = atMs, scheduledFor, isTellingWanted = true } = opening;
+  const { metadataJson = null } = opening;
   const update: IIncidentUpdate = {
     ...{ id: updateId, state, body: message, displayAt, createdAt: atMs, editedAt: null },
     ...{ isPublic: true, isTellingWanted, components: [] },
@@ -50,6 +51,6 @@ export function describeNewDowntime(
     origin: originOfMaker.get(maker) ?? IncidentOrigin.person,
     ...{ isAutomatic: false, isBackfilled: false, startedAt: scheduledFor },
     ...{ createdAt: atMs, updatedAt: atMs, publishedAt: null },
-    ...{ monitoringAt: null, resolvedAt: null, updates: [update] },
+    ...{ monitoringAt: null, resolvedAt: null, metadataJson, updates: [update] },
   };
 }

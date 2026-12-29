@@ -340,12 +340,95 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     });
   });
 
+  it('says a fixed sentence for a state that is sent without a text, once', async () => {
+    const id = await findId('Refunds');
+    const made = await send('POST', '/incidents', { name: 'Down', status: 'investigating' });
+    const path = `/incidents/${made.body.id}`;
+    for (const status of ['identified', 'monitoring']) {
+      expect((await send('PATCH', path, { name: 'Down', status })).status).toBe(200);
+    }
+    // The same state again says nothing new, unless there is something new about a component.
+    await send('PATCH', path, { name: 'Still down', status: 'monitoring' });
+    await send('PATCH', path, { status: 'monitoring', components: { [id]: 'partial_outage' } });
+    const headers = { 'Idempotency-Key': 'over' };
+    const resolved = await send('PATCH', path, { status: 'resolved' }, headers);
+
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.incident_updates.map(({ body }) => body)).toEqual([
+      'This is resolved.',
+      'It is fixed, and we are watching it.',
+      'It is fixed, and we are watching it.',
+      'We know what is wrong.',
+      'We are looking into this.',
+    ]);
+    expect(await send('PATCH', path, { status: 'resolved' }, headers)).toMatchObject({
+      ...{ status: 200, body: resolved.body },
+    });
+  });
+
+  it('keeps the metadata of either kind and gives it back, and refuses too much of it', async () => {
+    const metadata = { jira: { issue_id: 'OPS-7', labels: ['a', { deep: 1 }] } };
+    const incident = (await openIncident({ metadata })).body;
+    const downtime = await planDowntime({ metadata });
+    expect([incident.metadata, downtime.metadata]).toEqual([metadata, metadata]);
+    for (const { id } of [incident, downtime]) {
+      const path = `/incidents/${id}`;
+      expect((await send('PATCH', path, { name: 'Other' })).body.metadata).toEqual(metadata);
+      const other = { pager: { id: '7' } };
+      const changed = (await send('PATCH', path, { metadata: other })).body;
+      expect(changed.metadata).toEqual(other);
+      expect(changed.incident_updates).toHaveLength(1);
+      expect((await send('PATCH', path, { metadata: {} })).body.metadata).toEqual({});
+    }
+    const path = `/incidents/${incident.id}`;
+    const wrong: ReadonlyArray<readonly [unknown, RegExp]> = [
+      ['text', /`metadata`.*object/],
+      [{ jira: 'OPS-7' }, /`metadata`.*object/],
+      [{ a: { b: { c: { d: { e: {} } } } } }, /`metadata`.*levels/],
+      [{ a: { b: 'x'.repeat(10_000) } }, /`metadata`.*10,000/],
+    ];
+    for (const [sent, message] of wrong) {
+      expect(await send('PATCH', path, { metadata: sent })).toMatchObject({
+        ...{ status: 422, body: { message: expect.stringMatching(message) as string } },
+      });
+    }
+    expect((await api.call({ path })).body).toMatchObject({ metadata: {} });
+  });
+
+  it('takes a resolved incident without a time as one that is over now', async () => {
+    const id = await findId('Refunds');
+    const body = {
+      ...{ name: 'It was down', status: 'resolved', body: 'Over.' },
+      components: { [id]: 'major_outage' },
+    };
+    const headers = { 'Idempotency-Key': 'noted' };
+    const made = await send('POST', '/incidents', body, headers);
+    api.screens.access.clock.advance(hourMs);
+
+    expect(made).toMatchObject({
+      status: 201,
+      body: {
+        ...{ status: 'resolved', started_at: '2026-01-01T00:00:00.000Z' },
+        ...{ resolved_at: '2026-01-01T00:00:00.000Z', components: [{ status: 'operational' }] },
+        incident_updates: [{ body: 'Over.', deliver_notifications: false }],
+      },
+    });
+    const spans = await api.screens.access.server.store.reader.readAll({
+      sql: "SELECT id FROM componentStatusSpan WHERE componentId = ?1 AND status = 'major_outage'",
+      values: [id],
+    });
+    expect(spans).toEqual([]);
+    expect(await send('POST', '/incidents', body, headers)).toMatchObject({
+      ...{ status: 201, body: made.body },
+    });
+  });
+
   it('writes a name and an update together, or neither', async () => {
     const { body } = await openIncident();
     const path = `/incidents/${body.id}`;
-    const refused = await send('PATCH', path, { name: 'Renamed', status: 'identified' });
+    const refused = await send('PATCH', path, { name: 'Renamed', status: 'completed' });
     expect(refused).toMatchObject({
-      ...{ status: 422, body: { message: expect.stringMatching(/no text/) as string } },
+      ...{ status: 422, body: { message: expect.stringMatching(/cannot become/) as string } },
     });
     expect((await api.call({ path })).body).toEqual(body);
 
@@ -404,7 +487,8 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     const window = { scheduled_until: '2026-01-02T00:00:00Z' };
     const wrong: ReadonlyArray<readonly [string, string, object, RegExp]> = [
       ['POST', '/incidents', { body: 'x' }, /name is empty/],
-      ['POST', '/incidents', { name: 'x' }, /no text/],
+      ['PATCH', incident, { components: { [refunds]: 'major_outage' } }, /no text/],
+      ['POST', '/incidents', { name: 'x', backfilled: true }, /the time it started/],
       ['POST', '/incidents', { name: 'x', body: 'x', status: 'open' }, /`status`.*monitoring/],
       ['POST', '/incidents', { name: 'x', body: 'x', components: { [refunds]: 'no' } }, /one of/],
       ['POST', '/incidents', { name: 'x', body: 'x', component_ids: ['no'] }, /component/],

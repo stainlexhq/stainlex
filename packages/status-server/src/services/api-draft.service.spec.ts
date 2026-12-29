@@ -59,14 +59,15 @@ describe('the API for drafts (F50, task 1761)', () => {
     }
     const headers = { 'Idempotency-Key': 'publish-it' };
 
-    const published = await decide(id, 'publish', undefined, headers);
+    // The draft's own text wins over the fixed sentence of the state.
+    const published = await decide(id, 'publish', { status: 'investigating' }, headers);
 
     expect(published.status).toBe(200);
     expect(published.body).toMatchObject({
       ...{ id, status: 'investigating', impact: 'critical' },
       incident_updates: [{ status: 'investigating', body: 'Checks fail.' }],
     });
-    expect(await decide(id, 'publish', undefined, headers)).toMatchObject({
+    expect(await decide(id, 'publish', { status: 'investigating' }, headers)).toMatchObject({
       ...{ status: 200, body: published.body },
     });
     expect(await listDraftIds()).toEqual([]);

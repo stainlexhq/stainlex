@@ -28,7 +28,7 @@ interface IResolvedEvent {
 const incidentColumns = [
   ...['id', 'pageId', 'state', 'name', 'impact', 'impactOverride', 'origin', 'isAutomatic'],
   ...['isBackfilled', 'startedAt', 'createdAt', 'updatedAt', 'publishedAt', 'monitoringAt'],
-  ...['resolvedAt', 'kind'],
+  ...['resolvedAt', 'kind', 'metadataJson'],
 ];
 
 /**
@@ -187,7 +187,7 @@ function toIncidentUpsert(pageId: string, kind: EventKind, incident: IIncident):
       ...[incident.impactOverride, incident.origin, Number(incident.isAutomatic)],
       ...[Number(incident.isBackfilled), incident.startedAt, incident.createdAt],
       ...[incident.updatedAt, incident.publishedAt, incident.monitoringAt, incident.resolvedAt],
-      kind,
+      ...[kind, incident.metadataJson],
     ],
   };
 }

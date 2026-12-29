@@ -8,6 +8,7 @@ import {
   type IIncidentOpening,
   IncidentImpact,
   IncidentState,
+  pageWords,
 } from '@stainlex/status';
 
 import { apiDowntimeStates, apiEventStates } from '../constants/api-incident-states.constant.js';
@@ -21,6 +22,7 @@ import {
   readApiSwitch,
   readApiText,
 } from './api-body.function.js';
+import { readApiMetadata } from './api-metadata.function.js';
 import { readApiMoment } from './api-moment.function.js';
 import { createApiRefusal } from './api-refusal.function.js';
 
@@ -66,6 +68,18 @@ export function readApiUpdate(part: IJsonObject): IDowntimeUpdateFields {
   };
 }
 
+/**
+ * Finds what readers are told when a script sends a state without a text, which `IncidentService` alone would refuse.
+ * Whether Statuspage writes something there is UNCONFIRMED.
+ *
+ * @param state - the state that was sent.
+ * @returns the sentence; `undefined` for a state that no public incident has.
+ */
+export function findUsualMessage(state: IncidentState | undefined): string | undefined {
+  const messages = new Map<string | undefined, string>(Object.entries(pageWords.usualUpdates));
+  return messages.get(state);
+}
+
 /** @returns a name; an empty text for an empty one, which the page refuses. */
 function readName(part: IJsonObject): string | undefined {
   const name = readApiText(part, 'name');
@@ -108,8 +122,11 @@ function readComponents(
  */
 export function readIncidentChange(part: IJsonObject): IIncidentChange {
   const { components, listedIds } = readComponents(part, Object.values(ComponentStatus));
+  const update = readApiUpdate(part);
   return {
-    ...readApiUpdate(part),
+    ...update,
+    usualMessage: findUsualMessage(update.state),
+    metadataJson: readApiMetadata(part),
     name: readName(part),
     impactOverride:
       part.impact_override === null
@@ -128,37 +145,52 @@ export function readIncidentChange(part: IJsonObject): IIncidentChange {
  * @param backfillDate - its `backfill_date`, once read.
  * @returns the incident. One that is `backfilled` or `resolved` is a past one: it began at `started_at`, else at
  *   `backfill_date`, and ended at `resolved_at`, else when it began. The two that Statuspage lacks are what lets its
- *   components count in uptime. UNCONFIRMED: `investigating` without a state.
+ *   components count in uptime. A `resolved` one without any time is over now, and has no length. UNCONFIRMED:
+ *   `investigating` without a state.
  */
 export function readIncidentOpening(
   part: IJsonObject,
   backfillDate: number | undefined,
 ): IIncidentOpening {
-  const { namedComponentIds = [], components = [], ...change } = readIncidentChange(part);
+  const { namedComponentIds = [], components = [], ...others } = readIncidentChange(part);
+  const { usualMessage: _, ...change } = others;
   const { name = '', state = IncidentState.investigating } = change;
   const chosenIds = new Set(components.map(({ id }) => id));
   const listed = namedComponentIds
     .filter((id) => !chosenIds.has(id))
     .map((id) => ({ id, status: ComponentStatus.operational }));
   const opening = { ...change, name, state, components: [...components, ...listed] };
-  const isPast = state === IncidentState.resolved || readApiSwitch(part, 'backfilled') === true;
-  return isPast ? { ...opening, ...readPastTimes(part, backfillDate) } : opening;
+  const isBackfilled = readApiSwitch(part, 'backfilled') === true;
+  const isPast = isBackfilled || state === IncidentState.resolved;
+  const described = isPast
+    ? { ...opening, ...readPastTimes(part, backfillDate, isBackfilled) }
+    : opening;
+  return { ...described, message: described.message ?? findUsualMessage(described.state) };
 }
 
-/** Reads when a past incident was. What is missing stays so, and the page refuses it: a guess would count in uptime. */
+/**
+ * Reads when a past incident was. One that is backfilled must say it, and the page refuses it otherwise; any other is over
+ * now when it has no time.
+ */
 function readPastTimes(
   part: IJsonObject,
   backfillDate: number | undefined,
-): Pick<IIncidentOpening, 'state' | 'startedAt' | 'displayAt'> {
+  isBackfilled: boolean,
+): Pick<IIncidentOpening, 'state' | 'startedAt' | 'displayAt' | 'isOverNow'> {
   const startedAt = readApiMoment(part, 'started_at') ?? backfillDate;
   const displayAt = readApiMoment(part, 'resolved_at') ?? startedAt;
-  return { state: IncidentState.resolved, startedAt, displayAt };
+  const isOverNow = !isBackfilled && startedAt === undefined && displayAt === undefined;
+  return {
+    ...{ state: IncidentState.resolved, startedAt, displayAt },
+    isOverNow: isOverNow ? true : undefined,
+  };
 }
 
 /** Reads what a call sets on a downtime itself, but for its components. */
 function readDowntimeFields(part: IJsonObject): Omit<IDowntimeChange, 'componentIds'> {
   return {
     ...readApiUpdate(part),
+    metadataJson: readApiMetadata(part),
     name: readName(part),
     scheduledFor: readApiMoment(part, 'scheduled_for'),
     scheduledUntil: readApiMoment(part, 'scheduled_until'),

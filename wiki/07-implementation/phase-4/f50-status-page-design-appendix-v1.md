@@ -358,15 +358,20 @@ if that was deleted since, it answers 404 and says so. The same key for another 
 As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 
 - **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
-  switches about telling people are taken, not kept, and come back as `false`. So are `metadata` (`{}`),
+  switches about telling people are taken, not kept, and come back as `false`. So are
   `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
-- **A public update needs a text,** in `body`, unless it starts, completes or cancels downtime. A time needs its offset.
+- **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
+  (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
+  update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
+  its offset.
+- **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
+  JSON at most. A new one takes the place of the old. It is on no public file.
 - **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
   all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
   with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
 - **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
 - **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
-  in uptime.
+  in uptime. One created as `resolved` without any time is over now, and has no length.
 - **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
 - **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
   a decision, not the dismissed and the withdrawn ones.

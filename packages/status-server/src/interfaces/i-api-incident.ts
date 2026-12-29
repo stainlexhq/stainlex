@@ -6,6 +6,7 @@ import type {
 } from '@stainlex/status';
 
 import type { IApiComponent } from './i-api-component.js';
+import type { IJsonObject } from './i-json-value.js';
 
 /** Where a draft stands. Only the calls for drafts have these; Statuspage has no drafts. */
 export type ApiDraftStatus =
@@ -71,8 +72,8 @@ export interface IApiIncident {
   incident_updates: IApiIncidentUpdate[];
   /** What other Atlassian products say of it. */
   incident_impacts: readonly [];
-  /** A free object. One that is sent is not kept before the release that has it (task 1824). */
-  metadata: Record<string, never>;
+  /** The team's own data, as a call sent it; empty when none did. No public file has it. */
+  metadata: IJsonObject;
   /** When it was put under watch, or the work of a downtime was done. */
   monitoring_at: string | null;
   /** Its name. */

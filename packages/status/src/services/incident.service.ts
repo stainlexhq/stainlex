@@ -39,7 +39,9 @@ import { readIncidentList } from './read-incident-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
 
 /** An update still to be put into the timeline of an incident. */
-type NewUpdate = IIncidentUpdateFields & Required<Pick<IIncidentUpdateFields, 'updateId'>>;
+type NewUpdate = IIncidentUpdateFields &
+  Required<Pick<IIncidentUpdateFields, 'updateId'>> &
+  Pick<IIncidentChange, 'usualMessage'>;
 
 /** An incident still to be opened. */
 type NewOpening = IIncidentOpening & Required<Pick<IIncidentOpening, 'id' | 'updateId'>>;
@@ -183,13 +185,12 @@ export class IncidentService {
     fields: IIncidentChange,
   ): Promise<IChangeRecord> {
     const updateId = fields.updateId ?? createStatusId(this.random);
-    const { name: newName, impactOverride: newImpact, startedAt: newStart, ...said } = fields;
-    const newFields = { name: newName, impactOverride: newImpact, startedAt: newStart };
+    const { name, impactOverride, startedAt, metadataJson, ...said } = fields;
+    const newFields = { name, impactOverride, startedAt, metadataJson };
     const change = toIncidentChange(incidentId, 'change', toIncidentTexts(fields));
     return this.write(request, change, async (context) => {
       const present = await requireIncident(context.reader, request.change.pageId, incidentId);
-      const { name, impactOverride, startedAt } = present;
-      const presentFields: IIncidentFields = { name, impactOverride, startedAt };
+      const presentFields = toIncidentFields(present);
       const changed = { ...present, ...mergeFields(presentFields, newFields) };
       assertIncidentName(changed.name);
       const next = nameComponents(present, { ...said, updateId });
@@ -197,13 +198,11 @@ export class IncidentService {
         changed.updates = await addUpdate(context, request, changed, next);
       }
       orderIncidentUpdates(changed, context.atMs, [fields.startedAt]);
-      const replacedTexts = toIncidentTexts({
-        name: fields.name === undefined ? undefined : name,
-        impactOverride: fields.impactOverride === undefined ? undefined : impactOverride,
-        startedAt: fields.startedAt === undefined ? undefined : startedAt,
-      });
-      const statements = await this.planChange(context, request, present, changed);
-      return { statements, replacedTexts };
+      const setNames = new Set(toIncidentTexts(newFields).map((text) => text.name));
+      return {
+        statements: await this.planChange(context, request, present, changed),
+        replacedTexts: toIncidentTexts(presentFields).filter((text) => setNames.has(text.name)),
+      };
     });
   }
 
@@ -309,12 +308,24 @@ async function addUpdate(
   fields: NewUpdate,
 ): Promise<IIncidentUpdate[]> {
   await assertIdsFree(reader, [fields.updateId]);
-  const { update, from } = describeNextUpdate(incident, fields, atMs);
+  const { usualMessage = '', ...said } = fields;
+  const { update: described, from } = describeNextUpdate(incident, said, atMs);
+  const update = described.body === '' ? { ...described, body: usualMessage } : described;
   assertMoveAllowed(actor.kind, incident, [from, update.state], atMs);
   await assertComponentsKnown(reader, pageId, fields.components ?? [], incident.components);
   assertUpdateText(update);
   const updates = [...incident.updates, update];
   return orderIncidentUpdates({ ...incident, updates }, atMs, [fields.displayAt]);
+}
+
+/** @returns the fields a maker sets on an incident itself. */
+function toIncidentFields({
+  name,
+  impactOverride,
+  startedAt,
+  metadataJson,
+}: IIncident): IIncidentFields {
+  return { name, impactOverride, startedAt, metadataJson };
 }
 
 /** @returns what an update says, with the components that are only named: one the incident does not have yet works. */
