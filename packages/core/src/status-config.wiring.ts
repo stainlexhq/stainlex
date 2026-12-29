@@ -1,3 +1,4 @@
+import { s3StoreVariables } from '@stainlex/monitor-runners';
 import type { YamlSourceService } from '@stainlex/source-positions';
 import {
   createStatusConfigService,
@@ -20,8 +21,16 @@ export function createStatusConfigReader(
   yamlSourceService: YamlSourceService,
 ): StatusConfigService {
   const ajv = new Ajv(statusConfigValidatorOptions);
-  return createStatusConfigService(yamlSourceService, {
-    wholeFile: ajv.compile<IStatusConfig>(statusConfigSchema),
-    rightParts: ajv.compile<IStatusConfig>(statusConfigPartsSchema),
-  });
+  return createStatusConfigService(
+    yamlSourceService,
+    {
+      wholeFile: ajv.compile<IStatusConfig>(statusConfigSchema),
+      rightParts: ajv.compile<IStatusConfig>(statusConfigPartsSchema),
+    },
+    {
+      page: s3StoreVariables.page.endpoint,
+      backup: s3StoreVariables.backup.endpoint,
+      monitorHistory: s3StoreVariables.monitorHistory.endpoint,
+    },
+  );
 }

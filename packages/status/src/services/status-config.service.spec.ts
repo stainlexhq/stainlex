@@ -19,6 +19,7 @@ const statusConfigService = createStatusConfigService(
     wholeFile: ajv.compile<IStatusConfig>(statusConfigSchema),
     rightParts: ajv.compile<IStatusConfig>(statusConfigPartsSchema),
   },
+  { page: 'PAGE_ENDPOINT', backup: 'BACKUP_ENDPOINT', monitorHistory: 'HISTORY_ENDPOINT' },
 );
 
 const smallestFile = `publicUrl: https://status.example.com
@@ -199,11 +200,6 @@ email: { smtpUrl: "${secrets[3]}", from: status@example.com }
     ['heartbeatUrl: {{env.STATUS_HEARTBEAT_URL}}', 'heartbeatUrl', [StatusConfigPart.heartbeat]],
     ['signIn: { emailLink: true }', 'signIn.emailLink', [StatusConfigPart.emailLinkSignIn]],
     [
-      'signIn: { google: { clientId: app, clientSecret: "{{env.GOOGLE_CLIENT_SECRET}}" } }',
-      'signIn.google',
-      [StatusConfigPart.googleSignIn],
-    ],
-    [
       'signIn: { github: { organisation: acme, clientId: "{{env.APP}}", clientSecret: "{{env.GITHUB_CLIENT_SECRET}}" } }',
       'signIn.github.clientId',
       [StatusConfigPart.githubSignIn],
@@ -237,6 +233,78 @@ publishTo: s3://acme-status
       publishTo: 's3://acme-status',
       trustedProxies: 0,
     });
+  });
+
+  it.each([
+    ['http://localhost:8082', 'http://localhost:8080'],
+    ['http://127.0.0.1:8082', 'http://127.0.0.1:8080'],
+    ['http://[::1]:8082', 'http://[::1]:8080'],
+  ])('takes a page %s and an admin %s, both on this machine', (publicUrl, adminUrl) => {
+    const loaded = load(`publicUrl: ${publicUrl}\nadminUrl: ${adminUrl}\npublishTo: ./page\n`);
+
+    expect(loaded.diagnostics).toEqual([]);
+    expect(loaded.config).toMatchObject({ publicUrl, adminUrl });
+  });
+
+  it('refuses Google without a domain with SignInMethodInvalid, and that method only', () => {
+    const loaded = load(fullFile.replace('domain: example.com, ', ''));
+
+    expect(summarize(loaded)).toEqual(['Status/SignInMethodInvalid 9 signIn.google']);
+    expect(loaded.offParts).toEqual([StatusConfigPart.googleSignIn]);
+    expect(Object.keys(loaded.config.signIn ?? {})).toEqual([
+      'github',
+      'microsoft',
+      'oidc',
+      'emailLink',
+    ]);
+  });
+
+  it('says what to write for a store with no scheme', () => {
+    const { diagnostics } = readPublishTo('publishTo: acme-status\n');
+
+    expect(diagnostics.map(({ message }) => message)).toEqual([
+      'publishTo has the wrong form. This switches off publishing, and nothing else. Write ./acme-status for a folder, or s3://acme-status for a bucket.',
+    ]);
+  });
+
+  it('never repeats a store address that could hold a key', () => {
+    expect(JSON.stringify(readPublishTo('publishTo: s3://AKIAKEY:hush@acme\n'))).not.toMatch(
+      /AKIAKEY|hush/,
+    );
+  });
+
+  const r2 = 'https://account.r2.example.com';
+  it.each([
+    ['the page at R2, the rest at Amazon', { PAGE_ENDPOINT: r2 }],
+    ['the page at Amazon, the rest at R2', { BACKUP_ENDPOINT: r2, HISTORY_ENDPOINT: r2 }],
+  ])('takes one bucket name at two providers: %s', (_case, environment) => {
+    const loaded = load(
+      `${smallestFile}backupTo: s3://acme-status/backup\nmonitorHistory: s3://acme-status\n`,
+      environment,
+    );
+
+    expect(loaded.diagnostics).toEqual([]);
+  });
+
+  it.each([
+    [
+      'one endpoint',
+      { PAGE_ENDPOINT: r2, BACKUP_ENDPOINT: `${r2.toUpperCase()}/`, HISTORY_ENDPOINT: r2 },
+    ],
+    [
+      'Amazon, once by name',
+      { PAGE_ENDPOINT: 'https://s3.eu-west-1.amazonaws.com', BACKUP_ENDPOINT: '' },
+    ],
+  ])('refuses one bucket at one provider: %s', (_case, environment) => {
+    const loaded = load(
+      `${smallestFile}backupTo: s3://acme-status/backup\nmonitorHistory: s3://acme-status\n`,
+      environment,
+    );
+
+    expect(summarize(loaded)).toEqual([
+      'Status/HostsNotSeparate 4 backupTo',
+      'Status/HostsNotSeparate 5 monitorHistory',
+    ]);
   });
 
   it.each([

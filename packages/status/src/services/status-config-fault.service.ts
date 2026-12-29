@@ -7,18 +7,33 @@ import { statusConfigPartRules } from '../constants/status-config-parts.constant
 import type { IStatusConfigFault } from '../interfaces/i-status-config-fault.js';
 import type { IStatusConfigSource } from '../interfaces/i-status-config-source.js';
 import type { IStatusConfigValidators } from '../interfaces/i-status-config-validators.js';
+import type { IStoreEndpointVariables } from '../interfaces/i-store-endpoint-variables.js';
+import { storeAddressPattern } from '../schemas/status-config.schema.js';
 import { readSetting } from './config-node.function.js';
 import { isStoreInside } from './store-address.function.js';
 
 const configInvalid = 'Status/ConfigInvalid';
 const hostsNotSeparate = 'Status/HostsNotSeparate';
 
+/** The hosts that only this machine can open. */
+const thisMachineHosts: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** The setting without which Google lets in anyone with an account (design part 2 §9.2). */
+const googleDomainKey = 'signIn.google.domain';
+
+/** A bucket's name with an optional folder after it: what is written when `s3://` or `./` is forgotten. */
+const bareStoreNamePattern = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](?:\/[a-z0-9._/-]*)?$/;
+
 /** Finds everything that is wrong in a parsed `status.yml` (F50, design appendix §B). */
 export class StatusConfigFaultService {
   /**
    * @param validators - the compiled schemas of the file.
+   * @param storeEndpointVariables - the variable of each store's S3 endpoint.
    */
-  constructor(private readonly validators: IStatusConfigValidators) {}
+  constructor(
+    private readonly validators: IStatusConfigValidators,
+    private readonly storeEndpointVariables: IStoreEndpointVariables,
+  ) {}
 
   /**
    * Finds what the file's form has wrong: a key written twice, an unknown or missing one, a value of another form.
@@ -62,32 +77,24 @@ export class StatusConfigFaultService {
    * Finds what must be apart and is not: the admin on the page's host, and a private store in the public one.
    *
    * @param document - the file with its wrong parts taken out.
-   * @param directory - the absolute folder that a store such as `./page` is in.
+   * @param source - the folder that a store such as `./page` is in, and the environment that names each store's provider.
    * @returns the `Status/HostsNotSeparate` faults, at the setting that is switched off: never the page's own.
    */
-  listSeparationFaults(document: IJsonObject, directory: string): IStatusConfigFault[] {
-    const { publicUrl, adminUrl, publishTo, backupTo, monitorHistory } = document;
-    const faults: IStatusConfigFault[] = [];
-    if (
-      typeof publicUrl === 'string' &&
-      typeof adminUrl === 'string' &&
-      this.toHost(publicUrl) === this.toHost(adminUrl)
-    ) {
-      faults.push({
-        code: hostsNotSeparate,
-        segments: ['adminUrl'],
-        problem: 'has the same host as publicUrl',
-        remedy: 'Give the admin another host, better on another domain.',
-      });
-    }
-    const isPublic = (store: unknown): boolean =>
-      typeof publishTo === 'string' &&
-      typeof store === 'string' &&
-      isStoreInside(store, publishTo, directory);
-    if (isPublic(backupTo)) {
+  listSeparationFaults(document: IJsonObject, source: IStatusConfigSource): IStatusConfigFault[] {
+    const { page, backup, monitorHistory } = this.storeEndpointVariables;
+    const isPublic = (address: unknown, endpointVariable: string): boolean =>
+      typeof document.publishTo === 'string' &&
+      typeof address === 'string' &&
+      isStoreInside(
+        { address, endpoint: source.environment[endpointVariable] },
+        { address: document.publishTo, endpoint: source.environment[page] },
+        source.directory,
+      );
+    const faults = this.listSharedHostFaults(document);
+    if (isPublic(document.backupTo, backup)) {
       faults.push(this.toPublicStoreFault('backupTo', 'the backups hold subscriber addresses'));
     }
-    if ([monitorHistory].flat().some(isPublic)) {
+    if ([document.monitorHistory].flat().some((address) => isPublic(address, monitorHistory))) {
       faults.push(this.toPublicStoreFault('monitorHistory', 'it names your checks and hosts'));
     }
     return faults;
@@ -133,6 +140,25 @@ export class StatusConfigFaultService {
     ];
   }
 
+  /** The admin on the page's host. This machine is no fault, since a first try has both on it. */
+  private listSharedHostFaults({ publicUrl, adminUrl }: IJsonObject): IStatusConfigFault[] {
+    if (typeof publicUrl !== 'string' || typeof adminUrl !== 'string') {
+      return [];
+    }
+    const host = this.toHost(publicUrl);
+    if (host !== this.toHost(adminUrl) || thisMachineHosts.has(host)) {
+      return [];
+    }
+    return [
+      {
+        code: hostsNotSeparate,
+        segments: ['adminUrl'],
+        problem: 'has the same host as publicUrl',
+        remedy: 'Give the admin another host, better on another domain.',
+      },
+    ];
+  }
+
   /** A private store that readers could open. */
   private toPublicStoreFault(key: string, reason: string): IStatusConfigFault {
     return {
@@ -165,23 +191,42 @@ export class StatusConfigFaultService {
     }
     const missingKey: unknown = error.params.missingProperty;
     if (typeof missingKey === 'string') {
-      return {
-        code: configInvalid,
-        segments: [...segments, missingKey],
-        problem: 'is missing',
-        remedy: 'Add it.',
-      };
+      return this.toMissingFault([...segments, missingKey]);
     }
-    const expected: unknown = error.parentSchema?.description;
     return {
       code: configInvalid,
       segments,
       problem:
         error.keyword === 'pattern' ? 'has the wrong form' : (error.message ?? 'is not valid'),
-      remedy:
-        typeof expected === 'string'
-          ? `Write ${expected}.`
-          : 'Compare it with `stainlex status schema`.',
+      remedy: this.toRemedy(error),
     };
+  }
+
+  /** A setting that must be there. */
+  private toMissingFault(segments: readonly string[]): IStatusConfigFault {
+    return segments.join('.') === googleDomainKey
+      ? {
+          code: 'Status/SignInMethodInvalid',
+          segments,
+          problem: 'is missing, so anyone with a Google account could sign in',
+          remedy: 'Add the one Workspace domain whose people may sign in.',
+        }
+      : { code: configInvalid, segments, problem: 'is missing', remedy: 'Add it.' };
+  }
+
+  /** What to write in place of a value of the wrong form. A bare store name is repeated, since it can hold no key. */
+  private toRemedy({ schema, data, parentSchema }: ErrorObject): string {
+    const value: unknown = data;
+    if (
+      schema === storeAddressPattern &&
+      typeof value === 'string' &&
+      bareStoreNamePattern.test(value)
+    ) {
+      return `Write ./${value} for a folder, or s3://${value} for a bucket.`;
+    }
+    const expected: unknown = parentSchema?.description;
+    return typeof expected === 'string'
+      ? `Write ${expected}.`
+      : 'Compare it with `stainlex status schema`.';
   }
 }

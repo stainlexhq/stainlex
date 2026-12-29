@@ -19,6 +19,7 @@ export type { IStatusConfigValidators } from './interfaces/i-status-config-valid
 export type { IStatusEmailConfig } from './interfaces/i-status-email-config.js';
 export type { IStatusSignInConfig } from './interfaces/i-status-sign-in-config.js';
 export type { IStatusTeamAlertsConfig } from './interfaces/i-status-team-alerts-config.js';
+export type { IStoreEndpointVariables } from './interfaces/i-store-endpoint-variables.js';
 export { statusConfigPartsSchema, statusConfigSchema } from './schemas/status-config.schema.js';
 export type { StatusConfigService } from './services/status-config.service.js';
 export { createStatusConfigService } from './status-config.wiring.js';

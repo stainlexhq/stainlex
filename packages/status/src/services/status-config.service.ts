@@ -58,7 +58,7 @@ export class StatusConfigService {
     faults.push(
       ...this.faultService.listSeparationFaults(
         this.partsService.removeOffParts(document, faults),
-        source.directory,
+        source,
       ),
     );
     const offParts = new Set(

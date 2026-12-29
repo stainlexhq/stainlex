@@ -22,7 +22,7 @@ const textSchema: SchemaObject = {
 /** A web address with no login, query or fragment; plain `http` for a try on this machine only. */
 const webAddressSchema: SchemaObject = {
   type: 'string',
-  pattern: String.raw`^(?:https://[A-Za-z0-9.-]+|http://(?:localhost|127\.0\.0\.1))(?::\d+)?(?:/[^\s?#{}]*)?$`,
+  pattern: String.raw`^(?:https://[A-Za-z0-9.-]+|http://(?:localhost|127\.0\.0\.1|\[::1\]))(?::\d+)?(?:/[^\s?#{}]*)?$`,
   description:
     'an https address with no login, "?" or "#" in it, such as https://status.example.com (http only for localhost)',
 };
@@ -31,7 +31,7 @@ const webAddressSchema: SchemaObject = {
  * A store. A folder must start with `.`, `/` or a drive, so that a bucket's name without `s3://` is not taken for a
  * folder and nothing is published to nowhere.
  */
-const storeAddressPattern = String.raw`^(?:(?:s3|gs)://[A-Za-z0-9._-]+(?:/[^\s?#{}]*)?|(?:\.{1,2}(?=[/\\]|$)|[/\\]|[A-Za-z]:[/\\])[^{}]*)$`;
+export const storeAddressPattern = String.raw`^(?:(?:s3|gs)://[A-Za-z0-9._-]+(?:/[^\s?#{}]*)?|(?:\.{1,2}(?=[/\\]|$)|[/\\]|[A-Za-z]:[/\\])[^{}]*)$`;
 const storeAddressDescription =
   's3://bucket/folder, gs://bucket/folder or a folder such as ./page, with no key in it';
 const storeAddressSchema: SchemaObject = {
