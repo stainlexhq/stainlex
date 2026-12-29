@@ -138,7 +138,10 @@ const contentRows: readonly ITestRow[] = [
   },
   {
     table: 'componentGroup',
-    values: { id: 'payments0001', pageId, name: 'Payments', description: 'Money', position: 2 },
+    values: {
+      ...{ id: 'payments0001', pageId, name: 'Payments', description: 'Money', position: 2 },
+      ...{ createdAt: madeAt, updatedAt: madeAt + 1 },
+    },
   },
   component('paymentsapi1', {
     ...{ groupId: 'payments0001', name: 'Payments API', description: 'Card payments', position: 1 },
@@ -167,6 +170,7 @@ const contentRows: readonly ITestRow[] = [
   },
   { table: 'componentDay', values: { componentId: 'sandbox00001', day: '2026-10-04' } },
   { table: 'componentCheck', values: { componentId: 'paymentsapi1' } },
+  { table: 'componentClaim', values: { componentId: 'paymentsapi1' } },
 ];
 
 const eventRows: readonly ITestRow[] = [

@@ -23,6 +23,6 @@ export function toIncidentTexts({
 }
 
 /** @returns a time as text a person can read. */
-function toTimeText(timeMs: number | undefined): string | undefined {
+export function toTimeText(timeMs: number | undefined): string | undefined {
   return timeMs === undefined ? undefined : new Date(timeMs).toISOString();
 }

@@ -230,11 +230,12 @@ describe('createLambdaHandler (F48, M16 task 1021)', () => {
 
     expect(summary.checks).toBe(1);
     const historyKeys = [...s3Client.objects.keys()].filter((key) => key.includes('history/'));
-    expect(historyKeys).toHaveLength(2);
+    expect(historyKeys).toHaveLength(3);
     expect(
       historyKeys.filter((key) => key.startsWith(`${bucket}/team/history/runs/default/`)),
     ).toHaveLength(1);
     expect(historyKeys).toContain(`${bucket}/team/history/summary/default.json`);
+    expect(historyKeys).toContain(`${bucket}/team/history/feed/default.json`);
   });
 
   it('rewrites the dashboard under STAINLEX_MONITOR_DASHBOARD after the history, and writes none without it', async () => {

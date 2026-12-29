@@ -31,6 +31,12 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 | [Run API monitor checks from several locations and alert once](monitor-locations.md) | one location per runner, one shared history, a quorum of failing locations, claims, and failing open |
 | [Skip API monitor steps with conditions](monitor-conditions.md) | condition blocks, what a false one skips, and the markers the Runscope importer leaves |
 
+## Status page
+
+| Guide | What it covers |
+|---|---|
+| [Sign in to the status page admin with GitHub](status-page-sign-in.md) | the OAuth app, the settings in `status.yml`, who gets in, and what GitHub shows the person |
+
 ## Postman
 
 | Guide | What it does |

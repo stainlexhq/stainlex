@@ -10,19 +10,13 @@ const badness: Record<`${ComponentStatus}`, number> = {
   major_outage: 4,
 };
 
-/** A status by hand or a downtime's: it holds from when it was set until it is changed. */
+/** A status by hand: it holds from when it was set until it is changed. */
 interface IModelHold {
   maker: string;
   componentId: string;
   status: ComponentStatus;
   fromMs: number;
   toMs: number;
-}
-
-/** A downtime of the model. */
-interface IModelEvent {
-  isOpen: boolean;
-  claims: Map<string, ComponentStatus>;
 }
 
 /** One update of the model's incidents: what it says, and from when on. */
@@ -52,10 +46,7 @@ export class ComponentModel {
   /** The components that are archived. */
   readonly archivedIds = new Set<string>();
 
-  /** The planned downtime. */
-  readonly events = new Map<string, IModelEvent>();
-
-  /** The incidents, deleted ones included. */
+  /** The incidents, deleted ones included, and the downtime that has begun. */
   readonly incidents = new Map<string, IModelIncident>();
 
   private readonly holds: IModelHold[] = [];
@@ -86,15 +77,10 @@ export class ComponentModel {
     incident.deletedAt = deletedAt;
   }
 
-  /** Records what is claimed by hand and by downtime from a moment on. */
+  /** Records what is claimed by hand from a moment on. */
   settle(atMs: number): void {
     for (const [componentId, ownStatus] of this.ownStatuses) {
-      const wanted = new Map([['hand', ownStatus]]);
-      for (const [eventId, { isOpen, claims }] of this.events) {
-        const status = claims.get(componentId);
-        if (isOpen && status !== undefined) wanted.set(eventId, status);
-      }
-      this.settleComponent(componentId, wanted, atMs);
+      this.settleComponent(componentId, new Map([['hand', ownStatus]]), atMs);
     }
   }
 

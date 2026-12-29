@@ -4,7 +4,8 @@
  *
  * @remarks
  * Taken over from `admin.css` of the approved mockups. Two things differ: the mockups' `.view` and `.views` are gone, with
- * `.admin-content` for the width, and the menu styles a button too, since a link must not end a session.
+ * `.admin-content` for the width, and the menu styles a button too, since a link must not end a session. `.door-next` is
+ * the link of the page that leads on to a sign-in provider; it has the room of a form.
  */
 export const adminStyle = `/* The admin: the same properties and parts as status.css, calmer and denser. No light, no dots. */
 .admin { display: grid; min-height: 100vh; grid-template-rows: auto 1fr; }
@@ -51,7 +52,8 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 /* A row with something to choose or to press: under each other on a phone */
 .row-wide > div:first-child { min-width: 0; }
 .rows > .row-wide { flex-wrap: wrap; row-gap: var(--status-space-1); }
-.row-wide a.row-title { display: flex; align-items: center; width: fit-content; min-height: var(--status-target); }
+.row-wide a.row-title { display: flex; align-items: center; width: fit-content; min-height: var(--status-target); text-decoration: underline; text-decoration-color: var(--status-text-muted); text-decoration-thickness: 1px; }
+.row-wide a.row-title:hover { text-decoration-color: currentcolor; }
 .row-wide > .row-fields, .row-wide > .actions { flex: 1 0 100%; }
 .row-fields { display: flex; gap: var(--status-space-2); }
 .row-fields .input { flex: 1; min-width: 0; }
@@ -192,7 +194,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .door { display: grid; align-content: center; justify-content: center; grid-template-columns: minmax(0, 23rem); min-height: 100vh; padding: var(--status-space-8) var(--status-space-4); }
 .door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
 .door .lead { margin-top: var(--status-space-2); color: var(--status-text-muted); }
-.door form { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
+.door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }
 .door .button svg { width: 1rem; height: 1rem; }

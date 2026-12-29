@@ -26,7 +26,7 @@ export class StatusAdminStage {
     }).listen(0, '127.0.0.1');
     // Browsers keep a secure cookie without HTTPS for this name only.
     const address = `http://localhost:${String(server.port)}`;
-    handler = await access.buildAdminHandler(address);
+    handler = await access.buildAdminHandler({ adminUrl: address });
     return new StatusAdminStage(screens, address, async () => {
       await server.close();
       await screens.close();

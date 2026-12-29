@@ -1,10 +1,12 @@
 import {
   MonitorCheckStatus,
+  StatusFeedState,
   type IMonitorCheckResult,
   type IRunFailureDetail,
   type IRunHistoryCheckSummary,
   type IRunHistoryRecord,
   type IRunHistorySummary,
+  type IStatusFeed,
 } from '@stainlex/monitor';
 
 /** The location every history spec runs at. */
@@ -125,5 +127,33 @@ export function buildRealisticCheckSummary(
       summary: 'status: expected 200, got 503',
     },
     openClaim: null,
+  };
+}
+
+/**
+ * @param runId - the id of the run that wrote it.
+ * @returns a status feed of the location with one failing check and its outage.
+ */
+export function buildFeed(runId: string): IStatusFeed {
+  const startedAt = '2026-12-29T10:00:00.000Z';
+  return {
+    schemaVersion: 1,
+    location: specLocation,
+    runId,
+    writtenAt: startedAt,
+    isRunFinished: true,
+    minFailingLocations: 1,
+    hosts: ['api.example.com'],
+    checks: {
+      cards: {
+        state: StatusFeedState.failing,
+        since: startedAt,
+        runsInState: 1,
+        lastRunAt: startedAt,
+        intervalMs: 60_000,
+        recent: 'ppf',
+      },
+    },
+    outages: [{ check: 'cards', startedAt, endedAt: null, failedRuns: 1, isSlowOnly: false }],
   };
 }

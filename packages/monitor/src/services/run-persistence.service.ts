@@ -18,8 +18,8 @@ import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-wr
 import type { IPartialRunScope } from '../interfaces/i-partial-run-scope.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IRunCompletionScope } from '../interfaces/i-run-completion-scope.js';
-import type { IRunHistoryScope } from '../interfaces/i-run-history-scope.js';
 import type { IRunHistorySource } from '../interfaces/i-run-history-source.js';
+import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import type { IRunReportInput } from '../interfaces/i-run-report-input.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
@@ -30,7 +30,9 @@ import { replaceOwnedDocument } from './owned-document-write.function.js';
 import { HtmlRunReportService } from './html-run-report.service.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunReportService } from './run-report.service.js';
+import { createRunHistoryProgress } from './run-write-progress.function.js';
 import { SecretRedactionService } from './secret-redaction.service.js';
+import { StatusFeedWriteService } from './status-feed-write.service.js';
 
 /**
  * Keeps what a run decided (F48, design §5 step 8 and the report file; M16 design §10 and §13.9; M17 design §4.5): the
@@ -57,6 +59,8 @@ export class RunPersistenceService {
   private readonly redaction = new SecretRedactionService();
 
   private readonly history = new RunHistoryService();
+
+  private readonly statusFeeds = new StatusFeedWriteService();
 
   private readonly dashboards: MonitorDashboardService;
 
@@ -162,10 +166,14 @@ export class RunPersistenceService {
 
   /** Whether a run whose finished checks are not all stored may try again: not when another run wrote the summary. */
   private toUnstoredOutcome(warnings: readonly IDiagnostic[]): PartialWriteOutcome {
-    return warnings.some(({ code }) => code === historyConflictCode)
+    return warnings.some(this.isHistoryConflict)
       ? PartialWriteOutcome.stopped
       : PartialWriteOutcome.failed;
   }
+
+  /** Whether a Warning says that another run wrote the location's summary. */
+  private readonly isHistoryConflict = ({ code }: IDiagnostic): boolean =>
+    code === historyConflictCode;
 
   /** Replaces the state, over the revision the run read or wrote last. */
   private writeState(
@@ -201,7 +209,8 @@ export class RunPersistenceService {
 
   /**
    * Writes the run's history when the request names where it is kept (M17 design §4.5): the record, the failure details
-   * and the location's summary, through the store `createRunHistoryStore` builds for it.
+   * and the location's summary, then its status feed (F50, appendix 2 §G), through the store `createRunHistoryStore`
+   * builds for it. The feed has no precondition, so it is left alone when another run has written the summary.
    *
    * @param report - the run's report, its state diagnostic included.
    * @param nextState - the state kept, whose `lastClaimSeq` the summary keeps for the other locations.
@@ -239,10 +248,15 @@ export class RunPersistenceService {
         ),
       ];
     }
-    return this.history.record(this.mapToHistorySource(report, runId, location, nextState), {
-      ...this.mapToHistoryScope(store, history, scope),
-      partialSignal,
-    });
+    const source = this.mapToHistorySource(report, runId, location, nextState);
+    const historyScope = { ...this.mapToHistoryScope(store, history, scope), partialSignal };
+    const warnings = await this.history.record(source, historyScope);
+    return warnings.some(this.isHistoryConflict)
+      ? warnings
+      : [
+          ...warnings,
+          ...(await this.statusFeeds.writeFeed(source, nextState, scope, historyScope)),
+        ];
   }
 
   /** Where and how the run's history is written: the store, the settings' retention and the run's secrets. */
@@ -250,7 +264,7 @@ export class RunPersistenceService {
     store: IRunHistoryStore,
     history: string,
     scope: IRunCompletionScope,
-  ): IRunHistoryScope {
+  ): IRunHistoryWriteScope {
     return {
       store,
       history,
@@ -258,7 +272,7 @@ export class RunPersistenceService {
       failureDetailKept: scope.settings.history?.failureDetailKept ?? defaultFailureDetailKept,
       clock: this.parts.clock,
       redactionSet: scope.links.redactionSet,
-      ...(scope.progress === undefined ? {} : { progress: scope.progress.history }),
+      progress: scope.progress?.history ?? createRunHistoryProgress(),
     };
   }
 

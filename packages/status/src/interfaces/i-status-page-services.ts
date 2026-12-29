@@ -1,3 +1,4 @@
+import type { ApiV2SummaryService } from '../services/api-v2-summary.service.js';
 import type { FrontPageService } from '../services/front-page.service.js';
 import type { PageAssetService } from '../services/page-asset.service.js';
 
@@ -7,4 +8,6 @@ export interface IStatusPageServices {
   readonly assets: PageAssetService;
   /** The front page. */
   readonly frontPage: FrontPageService;
+  /** The `/api/v2` files, for tools that read Statuspage's. */
+  readonly apiV2: ApiV2SummaryService;
 }

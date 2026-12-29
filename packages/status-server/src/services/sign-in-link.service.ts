@@ -1,19 +1,13 @@
-import {
-  ChangeActorKind,
-  ChangeTargetKind,
-  createStatusId,
-  type IChange,
-  type IStatusStore,
-} from '@stainlex/status';
+import { ChangeActorKind, ChangeTargetKind, type IStatusStore } from '@stainlex/status';
 
 import { deadSignInLinkWords } from '../constants/refusal-words.constant.js';
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { ILinkHolder } from '../interfaces/i-link-holder.js';
-import type { IPageIdRow } from '../interfaces/i-page-id-row.js';
 import type { ISignInLinkRequest } from '../interfaces/i-sign-in-link-request.js';
 import type { ISignInLink } from '../interfaces/i-sign-in-link.js';
 import type { IStatusServerModuleParts } from '../interfaces/i-status-server-module-parts.js';
+import { buildPageChange } from './build-page-change.function.js';
 import { hashText } from './hash-text.function.js';
 import type { MemberService } from './member.service.js';
 
@@ -49,7 +43,7 @@ export class SignInLinkService {
     const token = this.parts.secretSource.createSecret();
     const nowMs = this.parts.clock.now().getTime();
     const expiresAtMs = nowMs + signInLinkRules.lifetimeMs;
-    const change = await this.buildChange({
+    const change = await buildPageChange(this.store.reader, this.parts.random, {
       actor: { kind: ChangeActorKind.host, id: null },
       action: signInLinkRules.makeAction,
       target: { kind: ChangeTargetKind.member, id: grant.id },
@@ -109,7 +103,7 @@ export class SignInLinkService {
     if (usedLinks !== 1) {
       throw new RequestRefusedException(404, new Map(), deadSignInLinkWords);
     }
-    const change = await this.buildChange({
+    const change = await buildPageChange(this.store.reader, this.parts.random, {
       actor: { kind: ChangeActorKind.member, id: holder.id },
       action: signInLinkRules.useAction,
       target: { kind: ChangeTargetKind.member, id: holder.id },
@@ -117,14 +111,5 @@ export class SignInLinkService {
     });
     await this.store.outsideWrites.writeLogged(change, []);
     return holder;
-  }
-
-  /** @returns the change with its id and its page. Before the set-up there is no page, and its id is empty. */
-  private async buildChange(change: Omit<IChange, 'id' | 'pageId'>): Promise<IChange> {
-    const [page] = await this.store.reader.readAll<IPageIdRow>({
-      sql: 'SELECT id FROM page ORDER BY id LIMIT 1',
-      values: [],
-    });
-    return { id: createStatusId(this.parts.random), pageId: page?.id ?? '', ...change };
   }
 }

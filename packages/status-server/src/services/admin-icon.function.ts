@@ -8,6 +8,7 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
  * @returns the icon, hidden from screen readers, because the word beside it says the same.
  */
 export function renderIcon(name: AdminIconName): SafeHtml {
-  const ownClass = name === 'chevron' ? ' icon-chevron' : '';
-  return safeHtml`<svg class="icon${ownClass}" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+  // The chevron is smaller than the others, and turns when its part of the page opens.
+  const iconClass = name === 'chevron' ? 'icon icon-chevron' : 'icon';
+  return safeHtml`<svg class="${iconClass}" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
 }
