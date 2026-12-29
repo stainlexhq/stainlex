@@ -27,6 +27,7 @@ let waitingWork: Array<() => Promise<void>>;
 async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<void> {
   handler = await access.buildServerModule().createAdminHandler({
     store: access.server.store,
+    publishTarget: access.publishTarget,
     adminUrl: adminOrigin,
     publicUrl: null,
     trustedProxies: 0,

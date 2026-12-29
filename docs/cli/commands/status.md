@@ -20,6 +20,7 @@ stainlex status <command>
 
 - [`stainlex status init`](status-init.md): Set up a status page in this folder, never over a file.
 - [`stainlex status schema`](status-schema.md): Print the JSON schema of status.yml.
+- [`stainlex status serve`](status-serve.md): Run the admin and publish the page, until stopped.
 - [`stainlex status sign-in-link`](status-sign-in-link.md): Print a link that signs one person in to the admin.
 
 **Global flags**
@@ -32,7 +33,8 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - The settings of your host are in one file, `status.yml`. [`status init`](status-init.md) writes it, and [`status schema`](status-schema.md) prints its schema.
-- Only `status init`, `status schema` and `status sign-in-link` exist so far.
+- [`status serve`](status-serve.md) is the server: it runs the admin and publishes the page.
+- Only `status init`, `status schema`, `status serve` and `status sign-in-link` exist so far.
 
 ## Examples
 
@@ -59,4 +61,5 @@ $ stainlex status schema > status.schema.json
 
 - [`stainlex status init`](status-init.md)
 - [`stainlex status schema`](status-schema.md)
+- [`stainlex status serve`](status-serve.md)
 - [`stainlex status sign-in-link`](status-sign-in-link.md)

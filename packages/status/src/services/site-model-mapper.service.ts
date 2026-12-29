@@ -1,6 +1,4 @@
 import { siteModelVersion } from '../constants/site-model-version.constant.js';
-import { PageTheme } from '../enums/page-theme.enum.js';
-import type { IPublicPageSettings } from '../interfaces/i-public-page-settings.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
@@ -16,12 +14,7 @@ import type { ISiteRows } from '../interfaces/i-site-rows.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
-
-/** What the team wrote about its page. */
-type PageWords = Pick<ISitePage, 'headline' | 'description' | 'links' | 'isHiddenFromSearch'>;
-
-/** The page's colours and images. */
-type PageLook = Pick<ISitePage, 'theme' | 'accentColour' | 'logoKey' | 'faviconKey'>;
+import { readPageFields } from './read-page-fields.function.js';
 
 /**
  * Makes the public model from the page's rows (F50, design part 1 §5.3): the one door through which anything becomes
@@ -68,35 +61,8 @@ export class SiteModelMapperService {
 
   /** Makes the page's name and look, with the default of each setting nobody made. */
   private mapPage(row: ISitePageRow, publicUrl: string): ISitePage {
-    const settings = JSON.parse(row.settingsJson) as IPublicPageSettings;
-    return {
-      id: row.id,
-      name: row.name,
-      url: publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl,
-      timeZone: row.timeZone,
-      ...this.mapWords(settings),
-      ...this.mapLook(settings),
-    };
-  }
-
-  /** Copies the settings that are words, by name. */
-  private mapWords(settings: IPublicPageSettings): PageWords {
-    return {
-      headline: settings.headline ?? null,
-      description: settings.description ?? null,
-      links: (settings.links ?? []).map(({ label, url }) => ({ label, url })),
-      isHiddenFromSearch: settings.isHiddenFromSearch ?? false,
-    };
-  }
-
-  /** Copies the settings of the look, by name. */
-  private mapLook(settings: IPublicPageSettings): PageLook {
-    return {
-      theme: settings.theme ?? PageTheme.dark,
-      accentColour: settings.accentColour ?? null,
-      logoKey: settings.logoKey ?? null,
-      faviconKey: settings.faviconKey ?? null,
-    };
+    const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
+    return { id: row.id, url, ...readPageFields(row) };
   }
 
   /** Makes one component on the page. */

@@ -5,11 +5,13 @@ import {
   type IStatusStore,
 } from '@stainlex/status';
 
+import { apiRules } from '../constants/api-rules.constant.js';
 import { memberActions } from '../constants/member-actions.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IApiKey } from '../interfaces/i-api-key.js';
 import type { INewApiKey } from '../interfaces/i-new-api-key.js';
 import type { IStatusServerModuleParts } from '../interfaces/i-status-server-module-parts.js';
+import type { IWorkingApiKey } from '../interfaces/i-working-api-key.js';
 import { hashText } from './hash-text.function.js';
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -26,12 +28,12 @@ export function isKeyAlive({ revokedAt, expiresAt }: IApiKey, nowMs: number): bo
 }
 
 /**
- * Makes, lists and ends the API keys (F50, design part 3 §12), each change with its row in the change log.
+ * Makes, lists, finds and ends the API keys (F50, design part 3 §12), each change with its row in the change log.
  *
  * @remarks
  * A key is shown to whoever makes it, once. The database has its hash, so neither a backup nor an owner can give it again.
  *
- * It does not ask who calls: its route has the role owner and needs a recent sign-in.
+ * Making and ending do not ask who calls: their route has the role owner and needs a recent sign-in.
  */
 export class ApiKeyService {
   /**
@@ -52,6 +54,36 @@ export class ApiKeyService {
         ORDER BY apiToken.createdAt DESC, apiToken.id`,
       values: [],
     });
+  }
+
+  /**
+   * Finds the key that came with a call of the API.
+   *
+   * @param secret - the key as it was sent.
+   * @returns the key; `null` for one that is unknown, over or ended, and nothing says which.
+   */
+  async findWorkingKey(secret: string): Promise<IWorkingApiKey | null> {
+    const [key] = await this.store.reader.readAll<IWorkingApiKey>({
+      sql: `SELECT id, name, scope, lastUsedAt FROM apiToken
+        WHERE tokenHash = ?1 AND revokedAt IS NULL AND expiresAt > ?2`,
+      values: [await hashText(secret), this.parts.clock.now().getTime()],
+    });
+    return key ?? null;
+  }
+
+  /**
+   * Notes that a key was used, once an hour at most, so that a call costs no write for it.
+   *
+   * @param key - the key as it was found.
+   */
+  async noteUse({ id, lastUsedAt }: IWorkingApiKey): Promise<void> {
+    const nowMs = this.parts.clock.now().getTime();
+    if (lastUsedAt !== null && nowMs - lastUsedAt < apiRules.lastUseExactnessMs) {
+      return;
+    }
+    await this.store.outsideWrites.write([
+      { sql: 'UPDATE apiToken SET lastUsedAt = ?1 WHERE id = ?2', values: [nowMs, id] },
+    ]);
   }
 
   /**

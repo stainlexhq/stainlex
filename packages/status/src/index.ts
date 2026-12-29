@@ -45,6 +45,8 @@ export type { IContentRequest } from './interfaces/i-content-request.js';
 export type { ComponentService } from './services/component.service.js';
 export type { ComponentGroupService } from './services/component-group.service.js';
 export type { ComponentOrderService } from './services/component-order.service.js';
+export type { PageSettingsService } from './services/page-settings.service.js';
+export type { INewPage } from './interfaces/i-new-page.js';
 export type { IComponent } from './interfaces/i-component.js';
 export type { IComponentFields } from './interfaces/i-component-fields.js';
 export type { IIncidentClaim } from './interfaces/i-incident-claim.js';
@@ -64,6 +66,8 @@ export type { DowntimeOverlapService } from './services/downtime-overlap.service
 export type { IDowntime } from './interfaces/i-downtime.js';
 export type { IDowntimeChange } from './interfaces/i-downtime-change.js';
 export type { IDowntimeFields } from './interfaces/i-downtime-fields.js';
+export type { IDowntimeListEntry } from './interfaces/i-downtime-list-entry.js';
+export type { IDowntimeListQuery } from './interfaces/i-downtime-list-query.js';
 export type { IDowntimeOpening } from './interfaces/i-downtime-opening.js';
 export type { IDowntimeOverlap } from './interfaces/i-downtime-overlap.js';
 export type { IDowntimeStep, IDowntimeSteps } from './interfaces/i-downtime-steps.js';
@@ -75,6 +79,7 @@ export { IncidentImpact } from './enums/incident-impact.enum.js';
 export { IncidentOrigin } from './enums/incident-origin.enum.js';
 export { MoveRefusedException } from './exceptions/move-refused.exception.js';
 export { ComponentStatus } from './enums/component-status.enum.js';
+export { componentStatusesFromWorst } from './constants/component-statuses.constant.js';
 export { OverallStatus } from './enums/overall-status.enum.js';
 export { OverallStatusService } from './services/overall-status.service.js';
 export { ChangeRefusal } from './enums/change-refusal.enum.js';
@@ -101,6 +106,11 @@ export { readTypedDate } from './services/read-typed-date.function.js';
 export { resolveDateTimeWords } from './services/resolve-date-time-words.function.js';
 export { TypedWindowService } from './services/typed-window.service.js';
 export { WindowReadBackService } from './services/window-read-back.service.js';
+export {
+  describeRepeatedTime,
+  describeSkippedTime,
+} from './services/describe-clock-change.function.js';
+export type { IRepeatedTimeWords, ISkippedTimeWords } from './interfaces/i-clock-change-words.js';
 export { TypedWindowOutcome } from './enums/typed-window-outcome.enum.js';
 export { YearlessDay } from './enums/yearless-day.enum.js';
 export { WindowField } from './enums/window-field.enum.js';
@@ -125,3 +135,15 @@ export type { IUptimeStoredDay } from './interfaces/i-uptime-stored-day.js';
 export type { IUptimeHistory } from './interfaces/i-uptime-history.js';
 export type { IUptimeDay, UptimeDayState } from './interfaces/i-uptime-day.js';
 export type { IUptimeMonth } from './interfaces/i-uptime-month.js';
+export { downtimeFormWords } from './constants/downtime-form-words.constant.js';
+export { downtimeLengths } from './constants/downtime-lengths.constant.js';
+export { DowntimeWindowService } from './services/downtime-window.service.js';
+export {
+  buildUsualMessage,
+  describeOverlap,
+  describePassedStart,
+  formatWindow,
+  joinNames,
+} from './services/downtime-texts.function.js';
+export type { IDowntimeWindowReading } from './interfaces/i-downtime-window-reading.js';
+export type { ITypedDowntimeWindow } from './interfaces/i-typed-downtime-window.js';

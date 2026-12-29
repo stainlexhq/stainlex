@@ -1,4 +1,4 @@
-import type { IStatusReader, LogLine } from '@stainlex/status';
+import type { LogLine } from '@stainlex/status';
 
 import type { AdminShellService } from '../services/admin-shell.service.js';
 import type { EmailLinkScreenService } from '../services/email-link-screen.service.js';
@@ -13,8 +13,6 @@ export interface ISignInScreenParts {
   emailLink: EmailLinkScreenService | null;
   /** Starts and ends a sign-in. */
   signIns: ProviderSignInService;
-  /** Reads the name of the page. */
-  reader: IStatusReader;
   /** Draws the pages. */
   shell: AdminShellService;
   /** Told, in one line, of a sign-in that failed at the provider. */

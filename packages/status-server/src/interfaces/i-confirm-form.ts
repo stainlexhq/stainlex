@@ -19,6 +19,8 @@ export interface IConfirmForm {
   field?: SafeHtml;
   /** What the button does. */
   buttonLabel: string;
+  /** Whether it needs a sign-in of the last hour, as deleting does (F50, design part 2 §9.3); left out, it does. */
+  isRecentSignInNeeded?: boolean;
   /** Whether the question is open already, because it is what the screen is about now. */
   isOpen: boolean;
 }

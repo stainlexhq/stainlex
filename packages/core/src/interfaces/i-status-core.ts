@@ -4,6 +4,7 @@ import type { IStatusServerModule } from '@stainlex/status-server';
 
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
+import type { IStatusServeRequest } from './i-status-serve-request.js';
 
 /** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
 export interface IStatusCore {
@@ -27,6 +28,16 @@ export interface IStatusCore {
    * @returns the admin's module, over {@link statusModule}.
    */
   loadServerModule(): Promise<IStatusServerModule>;
+
+  /**
+   * Runs the admin, and publishes the page after a change and once a minute (`status serve`).
+   *
+   * @param request - the settings, and whom to tell what.
+   * @param signal - ends it; what is under way is finished first.
+   * @returns once the server has stopped; rejects when the database or the public store keeps it from starting, or the port
+   *   is taken.
+   */
+  serve(request: IStatusServeRequest, signal: AbortSignal): Promise<void>;
 
   /**
    * Writes the files of a new status page into the start directory (`status init`), after it has tried the store and the

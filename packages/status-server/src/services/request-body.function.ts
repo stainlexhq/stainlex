@@ -1,5 +1,5 @@
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
-import type { IRequestLimits } from '../interfaces/i-request-limits.js';
+import type { IRequestLimits, IUploadLimits } from '../interfaces/i-request-limits.js';
 import { collectBytes } from './collect-bytes.function.js';
 import { withinTime } from './within-time.function.js';
 
@@ -12,17 +12,22 @@ import { withinTime } from './within-time.function.js';
  *   `RequestRefusedException`: 413 for a body over the limit, without reading the rest of it, 408 for one that is too
  *   slow, 400 for one that breaks off.
  */
-export async function readRequestBody(request: Request, limits: IRequestLimits): Promise<Request> {
+export async function readRequestBody(
+  request: Request,
+  limits: Pick<IRequestLimits, 'maxBodyBytes' | 'bodyTimeoutMs'> & Partial<IUploadLimits>,
+): Promise<Request> {
+  const toLimitError = (): RequestRefusedException =>
+    new RequestRefusedException(413, new Map(), limits.tooLargeWords);
   if (request.body === null) {
     return request;
   }
   if (Number(request.headers.get('Content-Length')) > limits.maxBodyBytes) {
-    throw new RequestRefusedException(413);
+    throw toLimitError();
   }
   const reader = request.body.getReader();
   try {
     const body = await withinTime(
-      collectBytes(reader, limits.maxBodyBytes, () => new RequestRefusedException(413)),
+      collectBytes(reader, limits.maxBodyBytes, toLimitError),
       limits.bodyTimeoutMs,
       () => new RequestRefusedException(408),
     );

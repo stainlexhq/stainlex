@@ -47,6 +47,11 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   }
 
   /** @inheritdoc */
+  async readObjectBytes(bucket: string, key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+    return (await this.load()).readObjectBytes(bucket, key);
+  }
+
+  /** @inheritdoc */
   async putObjectIf(
     bucket: string,
     key: string,

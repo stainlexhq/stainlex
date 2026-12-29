@@ -1,6 +1,7 @@
 import type { MemberRole } from '../enums/member-role.enum.js';
 import type { RouteLimit } from '../enums/route-limit.enum.js';
 import type { RouteScope } from '../enums/route-scope.enum.js';
+import type { IUploadLimits } from './i-request-limits.js';
 import type { IApiRouteContext, IMemberRouteContext, IRouteContext } from './i-route-context.js';
 
 /**
@@ -37,6 +38,11 @@ export interface IScreenRoute {
   limit: RouteLimit.read;
   /** Only a session opens a screen. */
   scope: RouteScope.session;
+  /**
+   * Security headers in place of the usual ones of the same name, for a page that is shown in a frame of ours. A page that
+   * says no has the usual ones.
+   */
+  frameHeaders?: ReadonlyMap<string, string>;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
   handle: (request: Request, context: IMemberRouteContext) => Response | Promise<Response>;
 }
@@ -58,6 +64,8 @@ export interface IScreenPostRoute {
    * of subscribers, deletion and settings. Written out on every route, so that nobody leaves it out by mistake.
    */
   isRecentSignInNeeded: boolean;
+  /** How much its form may send, when that has files in it; without this the limits of every request hold. */
+  uploadLimits?: IUploadLimits;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */
   handle: (request: Request, context: IMemberRouteContext) => Response | Promise<Response>;
 }
@@ -65,7 +73,7 @@ export interface IScreenPostRoute {
 /** A call of the API (F50, design appendix §D). */
 export interface IApiRoute {
   /** The HTTP method; a GET also answers HEAD, and never changes anything. */
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** The path, with `<name>` for each part that varies. */
   path: string;
   /** The role is the scope of the key. */
