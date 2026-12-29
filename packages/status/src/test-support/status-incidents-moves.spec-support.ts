@@ -46,7 +46,7 @@ const allowedMoves: Readonly<Record<string, string>> = {
   'new > monitoring': `${people} emergency monitor`,
   'new > resolved': `${people} import`,
   'draft > draft': `${people} monitor`,
-  'draft > investigating': people,
+  'draft > investigating': `${people} monitor`,
   'draft > identified': people,
   'draft > monitoring': people,
   'draft > resolved': people,

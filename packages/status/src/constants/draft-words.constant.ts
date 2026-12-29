@@ -5,7 +5,8 @@
 export const draftWords = {
   title: (names: string): string => `Problem with ${names}`,
   message: (names: string): string => `We are looking into a problem with ${names}.`,
-  /** The text that is offered to resolve an incident once all checks pass. */
+  returned: (names: string): string => `The problem with ${names} is back. We are looking into it.`,
+  /** The text that is offered to resolve an incident once all checks pass, and that an automatic one is resolved with. */
   resolved: (names: string, isOne: boolean, time: string): string =>
     `This is resolved. ${names} ${isOne ? 'has' : 'have'} worked normally since ${time}.`,
 } as const;

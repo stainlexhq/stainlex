@@ -46,6 +46,19 @@ export const teamNoticeWords = {
       `${component}: the checks ${checks} have failed since ${time}.`,
     noCheck: (component: string, time: string): string => `${component}: failing since ${time}.`,
     choice: 'Nothing is public yet. Open the draft to publish or dismiss it.',
+    dayLimit: (names: string, count: number, isOne: boolean): string =>
+      `${names} ${isOne ? 'has' : 'have each'} had ${String(count)} incidents published by themselves today, so this one waits for you. After midnight, new ones are published by themselves again.`,
+    catchUp:
+      'Changes that were made without the admin are not read yet. It is published by itself once the changes are read, if it still fails then.',
+  },
+  automatic: {
+    title: (name: string): string => `Published by itself: ${name}`,
+    returnedTitle: (name: string): string => `Opened again by itself: ${name}`,
+    resolvedTitle: (name: string): string => `Resolved by itself: ${name}`,
+    choice:
+      'Readers see it now. It is resolved by itself once the checks pass. If you change it, it is yours, and nothing more happens to it by itself.',
+    resolvedText: (start: string, end: string): string =>
+      `It was open from ${start} to ${end}. Readers see that it is over.`,
   },
   withdrawn: {
     title: (name: string): string => `Recovered before it was published: ${name}`,

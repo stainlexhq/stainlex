@@ -123,6 +123,22 @@ machine's word should be a choice of its own.
 - **A brake.** After three automatic incidents on a component in 24 hours, it goes back to drafts until midnight, and
   the team is told why.
 
+**As built (task 1765, 2026-12-29).**
+
+- **An automatic failure never joins a draft, and a draft never joins a published incident.** So a component that asks first
+  is never on the page because of one that does not. Failures of automatic components that are found in the same minute and
+  began within ten minutes are one incident; a later one is an incident of its own, since the monitor adds nothing to a
+  public incident but its end (appendix 2 §I).
+- **Before the catch-up** (part 1 §5.4) it is a draft, and the team hears why. After it, the draft is published by itself,
+  unless a person has changed it, its components are no longer on automatic, or its checks do not fail in that minute.
+- **A draft that waits already is not published** when somebody turns the switch on, nor at midnight after the brake.
+- **"In 24 hours" is the day in the page's time zone,** which is what `automaticDay` and `automaticCount` keep. Opening the
+  same incident again within 30 minutes does not count, and does not happen while the brake is on.
+- **Turning the switch off** also stops the automatic end of an incident that is open: the team is asked to resolve it. The
+  brake does not stop that end.
+- **The end is the minute in which it is resolved,** as with a person's one press; the text says since when the checks pass.
+- **An editor may turn the switch,** as everything else on the component's screen (§9.3).
+
 ## 7. Incidents
 
 States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points that are choices:

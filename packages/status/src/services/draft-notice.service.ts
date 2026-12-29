@@ -4,10 +4,11 @@ import { claimingStates } from '../constants/claiming-states.constant.js';
 import { draftRules } from '../constants/draft-rules.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
+import { DraftHold } from '../enums/draft-hold.enum.js';
 import { TeamNoticeKind } from '../enums/team-notice-kind.enum.js';
 import type { IClaimedStatus } from '../interfaces/i-claimed-status.js';
 import type { IComponentSignal } from '../interfaces/i-component-signal.js';
-import type { IFailingComponent } from '../interfaces/i-failing-component.js';
+import type { INoticeComponent } from '../interfaces/i-notice-component.js';
 import type {
   IChecksPassingNotice,
   IDraftWaitingNotice,
@@ -15,8 +16,11 @@ import type {
   TeamNotice,
 } from '../interfaces/i-team-notice.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import type { AutomaticNoticeService } from './automatic-notice.service.js';
+import { describeFailing } from './describe-failing.function.js';
 import type { IncidentCheckReadingService } from './incident-check-reading.service.js';
 import { parseTeamReminders } from './read-downtime-standing.function.js';
+import { readNoticeComponents } from './read-notice-components.function.js';
 import { componentsJsonSql } from './read-incident-list.function.js';
 
 const minuteMs = 60_000;
@@ -63,11 +67,13 @@ export class DraftNoticeService {
   /**
    * @param reader - reads the incidents.
    * @param checks - reads what the checks say of an incident.
+   * @param automatic - finds what was published or resolved without a person.
    * @param clock - the only source of now.
    */
   constructor(
     private readonly reader: IStatusReader,
     private readonly checks: IncidentCheckReadingService,
+    private readonly automatic: AutomaticNoticeService,
     private readonly clock: IClock,
   ) {}
 
@@ -79,8 +85,10 @@ export class DraftNoticeService {
    * @returns the notices.
    */
   async listNotices(pageId: string, signals: readonly IComponentSignal[]): Promise<TeamNotice[]> {
+    const components = await readNoticeComponents(this.reader, pageId, this.readNow());
     const lists = await Promise.all([
-      this.listWaiting(pageId, signals),
+      this.listWaiting(pageId, signals, components),
+      this.automatic.listNotices(pageId, signals, components),
       this.listWithdrawn(pageId),
       this.listPassing(pageId),
     ]);
@@ -91,22 +99,23 @@ export class DraftNoticeService {
   private async listWaiting(
     pageId: string,
     signals: readonly IComponentSignal[],
+    components: ReadonlyMap<string, INoticeComponent>,
   ): Promise<IDraftWaitingNotice[]> {
     const nowMs = this.readNow();
     const rows = await this.reader.readAll<IWaitingRow>({ sql: waitingSql, values: [pageId] });
-    const names = rows.length === 0 ? new Map<string, string>() : await this.readNames(pageId);
     return rows.flatMap(({ id, draftSince, componentsJson, ...row }): IDraftWaitingNotice[] => {
       const reminders = parseTeamReminders(row.remindersJson);
       const told = reminders.draftSince === draftSince ? (reminders.draft ?? []) : [];
       const waitedMinutes = (nowMs - draftSince) / minuteMs;
       const minutes = draftRules.alertMinutes.findLast((one) => one <= waitedMinutes) ?? 0;
       if (told.some((one) => one >= minutes)) return [];
-      const components = JSON.parse(componentsJson) as IClaimedStatus[];
+      const claimed = JSON.parse(componentsJson) as IClaimedStatus[];
       return [
         {
           ...{ kind: TeamNoticeKind.draftWaiting, incidentId: id, ...row },
           isRepeated: told.length > 0,
-          failing: describeFailing(components, names, signals, row.startedAt),
+          failing: describeFailing(claimed, components, signals, row.startedAt),
+          ...describeHold(claimed, components, reminders.isWaitingForCatchUp === true),
           remindersAfter: { ...reminders, draft: [...told, minutes], draftSince },
         },
       ];
@@ -152,37 +161,25 @@ export class DraftNoticeService {
     return notices;
   }
 
-  private async readNames(pageId: string): Promise<ReadonlyMap<string, string>> {
-    const rows = await this.reader.readAll<Pick<INoticeRow, 'id' | 'name'>>({
-      sql: 'SELECT id, name FROM component WHERE pageId = ?1',
-      values: [pageId],
-    });
-    return new Map(rows.map(({ id, name }) => [id, name]));
-  }
-
   private readNow(): number {
     return this.clock.now().getTime();
   }
 }
 
-/** @returns the components of a draft that do not work, with the checks that say so. */
-function describeFailing(
-  components: readonly IClaimedStatus[],
-  names: ReadonlyMap<string, string>,
-  signals: readonly IComponentSignal[],
-  startedAt: number,
-): IFailingComponent[] {
-  return components
-    .filter(({ status }) => status !== ComponentStatus.operational)
-    .map(({ id }) => {
-      const signal = signals.find(({ componentId }) => componentId === id);
-      const checks = signal?.verdicts.filter(
-        ({ isKnown, isFailingNow, isConfirmed }) => isKnown && (isFailingNow || isConfirmed),
-      );
-      return {
-        name: names.get(id) ?? '',
-        checkNames: checks?.map(({ checkName }) => checkName) ?? [],
-        failingSince: signal?.failingSince ?? startedAt,
-      };
-    });
+/** @returns why a draft was not published by itself, and which components have used up their incidents of the day. */
+function describeHold(
+  claimed: readonly IClaimedStatus[],
+  components: ReadonlyMap<string, INoticeComponent>,
+  isWaitingForCatchUp: boolean,
+): Pick<IDraftWaitingNotice, 'hold' | 'limitedNames'> {
+  const own = claimed.flatMap(({ id, status }) => {
+    const component = components.get(id);
+    return component === undefined || status === ComponentStatus.operational ? [] : [component];
+  });
+  const limitedNames = own
+    .filter(({ isAutomatic, isLimited }) => isAutomatic && isLimited)
+    .map(({ name }) => name);
+  if (limitedNames.length > 0) return { hold: DraftHold.dayLimit, limitedNames };
+  const isHeld = isWaitingForCatchUp && own.every(({ isAutomatic }) => isAutomatic);
+  return { hold: isHeld ? DraftHold.catchUp : null, limitedNames };
 }

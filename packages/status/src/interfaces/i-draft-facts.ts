@@ -13,13 +13,17 @@ export interface IDraftComponent extends ISignal {
   status: ComponentStatus | null;
   /** Whether a person waved this failure away, and it is not over yet. */
   isDismissed: boolean;
+  /** Whether somebody has switched it to automatic. */
+  isAutomatic: boolean;
+  /** How many of its incidents were published by themselves today, in the page's zone. */
+  automaticToday: number;
   /** The incident the signal belongs to; `null` for none. */
   incidentId: string | null;
   /** When that incident was resolved; `null` while it is not. */
   lastResolvedAt: number | null;
 }
 
-/** An incident that is open, or a draft that was withdrawn a short while ago. */
+/** An incident that is open, or one that was withdrawn, or resolved by itself, a short while ago. */
 export interface IDraftIncident extends Pick<
   IIncident,
   'id' | 'state' | 'isAutomatic' | 'startedAt' | 'resolvedAt'
@@ -30,6 +34,8 @@ export interface IDraftIncident extends Pick<
   lastUpdateAt: number;
   /** Whether it was withdrawn before and came back. */
   isReturned: boolean;
+  /** Whether it is a draft only because changes made without the admin were not taken in when it was made. */
+  isWaitingForCatchUp: boolean;
 }
 
 /** Planned downtime of one component, from when to when it explains a failure. */
@@ -46,6 +52,10 @@ export interface IDowntimeCover {
 export interface IDraftFacts {
   /** Now, in milliseconds since 1970. */
   nowMs: number;
+  /** The page's time zone. */
+  timeZone: string;
+  /** Whether all that was written without the admin is taken in, so that something may happen by itself. */
+  isCaughtUp: boolean;
   /** The components that checks watch, in the page's order. */
   components: readonly IDraftComponent[];
   /** The incidents, the one that began first first. */

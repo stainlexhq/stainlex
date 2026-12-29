@@ -8,6 +8,7 @@ import type { IClaimedStatus } from '../interfaces/i-claimed-status.js';
 import type { IDraftComponent, IDraftFacts, IDraftIncident } from '../interfaces/i-draft-facts.js';
 import type { DraftStep, IDraftChange } from '../interfaces/i-draft-step.js';
 import type { IUncoveredFailure } from '../interfaces/i-uncovered-failure.js';
+import type { AutomaticIncidentService } from './automatic-incident.service.js';
 import type { DraftCoverService } from './draft-cover.service.js';
 import type { DraftTextService } from './draft-text.service.js';
 
@@ -33,16 +34,19 @@ interface IPlannedDraft {
  *
  * @remarks
  * Pure, and it looks at states only: the same facts always give the same steps, and after a step has been taken they ask for
- * nothing more. It never touches a draft that a person has changed, nor an incident that readers see.
+ * nothing more. It never touches a draft that a person has changed. What readers see is up to {@link AutomaticIncidentService}, which
+ * goes first.
  */
 export class DraftRuleService {
   /**
    * @param covers - finds the failures that need a draft.
    * @param texts - writes the drafts.
+   * @param automatic - decides what is published without a person.
    */
   constructor(
     private readonly covers: DraftCoverService,
     private readonly texts: DraftTextService,
+    private readonly automatic: AutomaticIncidentService,
   ) {}
 
   /**
@@ -54,12 +58,19 @@ export class DraftRuleService {
   listSteps(facts: IDraftFacts): DraftStep[] {
     const plans = facts.incidents
       .filter(({ state, isAutomatic }) => state === IncidentState.draft && isAutomatic)
+      .filter((incident) => !this.automatic.isPublishable(facts, incident))
       .map((incident) => planPresent(incident, facts));
-    const failures = this.covers.listUncovered(facts);
+    const uncovered = this.covers.listUncovered(facts);
+    const failures = uncovered.filter(
+      ({ component }) => !this.automatic.isPublishing(facts, component),
+    );
     // What comes back goes first, so that whatever fails with it finds its draft.
     const others = failures.filter((failure) => !placeReturning(failure, plans, facts));
     for (const failure of others) placeFailure(failure, plans);
-    return plans.flatMap((plan) => this.toStep(plan, facts) ?? []);
+    return [
+      ...this.automatic.listSteps(facts, uncovered),
+      ...plans.flatMap((plan) => this.toStep(plan, facts) ?? []),
+    ];
   }
 
   /** @returns what makes a draft what it is to be; `null` when it is so already. */
@@ -69,20 +80,25 @@ export class DraftRuleService {
     if (known.length === 0) return null;
     for (const component of known) refreshStatus(plan.statuses, component);
     const { incident } = plan;
-    if (incident === null) return this.planOpening(plan, known);
+    if (incident === null) return this.planOpening(plan, known, facts);
     return known.some(({ componentId }) => isTroubled(plan, componentId))
       ? this.planChange(plan, incident, known)
       : planWithdrawal(incident, known, facts.nowMs);
   }
 
-  private planOpening(plan: IPlannedDraft, known: readonly IDraftComponent[]): DraftStep {
+  private planOpening(
+    plan: IPlannedDraft,
+    known: readonly IDraftComponent[],
+    facts: IDraftFacts,
+  ): DraftStep {
     const componentIds = known.map(({ componentId }) => componentId);
     const { startedAt } = plan;
     const fields = {
       ...{ state: IncidentState.draft, components: listStatuses(plan, componentIds) },
       ...{ ...this.describe(plan, known), startedAt, displayAt: startedAt },
     };
-    return { incidentId: null, componentIds, fields };
+    const isWaitingForCatchUp = this.automatic.isWaitingForCatchUp(facts, known);
+    return { incidentId: null, componentIds, isWaitingForCatchUp, fields };
   }
 
   /** @returns the step that says what is new; `null` when nothing is. */
