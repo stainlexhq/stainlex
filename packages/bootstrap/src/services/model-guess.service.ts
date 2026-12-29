@@ -44,9 +44,11 @@ export class ModelGuessService {
   /**
    * Declares a model for the component schema each resource's `retrieve` (else `create`) response
    * `$ref`s, and for every component schema referenced from three or more JSON-pointer locations. A
-   * model two or more resources use, or no resource uses directly, goes to `$shared`. A component schema
-   * nothing declares is left to `Model/Recommended`, which F7's pass raises, so `init` raises nothing
-   * itself and an inline schema gets no model.
+   * model two or more resources use, or no resource uses directly, goes to `$shared`, and so does every
+   * model a `$shared` model uses, directly or through other components: `Model/SharedUsesUnshared`
+   * refuses a `$shared` model that uses a model of a resource. A component schema nothing declares is
+   * left to `Model/Recommended`, which F7's pass raises, so `init` raises nothing itself and an inline
+   * schema gets no model.
    *
    * Everything beyond F9's text is stainlex's own choice, not Stainless behaviour (F9 note,
    * 2026-11-11):
@@ -68,7 +70,8 @@ export class ModelGuessService {
    *   result: components are visited in code-point order.
    */
   public guessModels(document: IOpenApiDocument, methods: IMethodGuess): IModelGuess {
-    const componentNames = this.specWalkService.listSchemas(document).map(({ name }) => name);
+    const schemas = this.specWalkService.listSchemas(document);
+    const componentNames = schemas.map(({ name }) => name);
     const usage: IModelUsage = {
       resourcePathsByComponent: new Map(),
       selectionByComponent: new Map(),
@@ -80,14 +83,19 @@ export class ModelGuessService {
     };
     this.collectUsage(methods.resources, '', context, usage);
     const referenceCounts = this.countReferences(document);
-    const placement: IModelPlacement = { modelsByResourcePath: new Map(), shared: [] };
-    for (const componentName of componentNames) {
+    const models = componentNames.flatMap((componentName) => {
       const source = this.resolveSource(componentName, referenceCounts, usage);
-      const resourcePaths = [...(usage.resourcePathsByComponent.get(componentName) ?? [])];
-      if (source !== null) {
-        this.placeModel(placement, resourcePaths, this.toModel(componentName, source), context);
-      }
-    }
+      return source === null ? [] : [this.toModel(componentName, source)];
+    });
+    const { shared } = this.placeModels(models, usage.resourcePathsByComponent, context);
+    const usedByShared = this.schemaReferenceService.listUsedComponents(
+      shared.map(({ componentName }) => componentName),
+      schemas,
+    );
+    const ownedPaths = new Map(
+      [...usage.resourcePathsByComponent].filter(([name]) => !usedByShared.has(name)),
+    );
+    const placement = this.placeModels(models, ownedPaths, context);
     return {
       resources: methods.resources.map((resource) =>
         this.toModelResource(resource, '', placement.modelsByResourcePath),
@@ -205,6 +213,23 @@ export class ModelGuessService {
       reference: `#/components/schemas/${componentName}`,
       source,
     };
+  }
+
+  /**
+   * Places every model, in the order given. `guessModels` places them twice: only the first placement
+   * says which models are shared, and so which others must be shared because those use them.
+   */
+  private placeModels(
+    models: readonly IGuessedModel[],
+    resourcePathsByComponent: ReadonlyMap<string, ReadonlySet<string>>,
+    context: IModelContext,
+  ): IModelPlacement {
+    const placement: IModelPlacement = { modelsByResourcePath: new Map(), shared: [] };
+    for (const model of models) {
+      const resourcePaths = [...(resourcePathsByComponent.get(model.componentName) ?? [])];
+      this.placeModel(placement, resourcePaths, model, context);
+    }
+    return placement;
   }
 
   /**
