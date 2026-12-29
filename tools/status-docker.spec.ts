@@ -133,7 +133,7 @@ describe('the status page image smoke test', () => {
       '"$image" init --store ./page',
       'up --detach --wait status proxy',
       'stainlex status sign-in-link --email',
-      "'action=addComponent'",
+      "'timeZone=UTC'",
       'wait_for_component "$page/"',
       'in_compose kill status',
       'wait_for_component "$admin/components"',

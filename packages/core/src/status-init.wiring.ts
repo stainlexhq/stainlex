@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CheckFileWriterService, type IHttpRequester } from '@stainlex/monitor';
 import { s3StoreVariables } from '@stainlex/monitor-runners';
-import { createInitStoreCheckService, InitPlanService } from '@stainlex/status';
+import { createInitStoreCheckService, type IHostUser, InitPlanService } from '@stainlex/status';
 import { RoutingPublishTarget } from '@stainlex/status-runners';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
@@ -34,6 +34,7 @@ export function createStatusInitService(
       stainlexVersion,
       storeKeyVariables: s3StoreVariables,
       regionVariable: s3StoreVariables.page.region,
+      hostUser: findHostUser(),
       checkRenderer: fileWriterService,
     }),
     initStoreCheckService: createInitStoreCheckService(httpRequester, options.random),
@@ -45,4 +46,12 @@ export function createStatusInitService(
         startDirectory,
       }),
   });
+}
+
+/** @returns who runs stainlex; `null` on Windows and macOS, where Docker lets a container write to every shared folder. */
+function findHostUser(): IHostUser | null {
+  const [userId, groupId] = [process.getuid?.(), process.getgid?.()];
+  return process.platform !== 'linux' || userId === undefined || groupId === undefined
+    ? null
+    : { userId, groupId };
 }

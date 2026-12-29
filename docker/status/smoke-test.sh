@@ -8,8 +8,8 @@
 # image's own `status init --store ./page`, and starts the admin and the proxy of the `compose.yml` that it wrote. The
 # monitor of that file is another image, with a smoke test of its own. Then it asserts:
 #   1. the container gets healthy, and the link of `sign-in-link` signs its owner in;
-#   2. a change in the admin gets onto the page;
-#   3. after a kill and a new start the change is still in the admin and on the page;
+#   2. the set-up form in the admin publishes the page;
+#   3. after a kill and a new start the component is still in the admin and on the page;
 #   4. on `docker compose stop` the server ends by itself (143), and is not killed after 10 seconds (137);
 #   5. the image's own user is not root, and the image is under 600 MB.
 set -euo pipefail
@@ -73,17 +73,16 @@ wait_for_component() {
   fail "$address does not show '$component'"
 }
 
-# The user of this machine owns the folder, so the image runs as that user, here and in the compose file.
-user="$(id -u):$(id -g)"
-docker run --rm --user "$user" --volume "$folder:/work" "$image" init --store ./page
+# As the page's documentation says: as the user of this machine, who owns the folder. `init` then writes that user into
+# compose.yml, unless it is the image's own.
+docker run --rm --user "$(id -u):$(id -g)" --volume "$folder:/work" "$image" init --store ./page
 
-# Compose reads this file with compose.yml: the image under test in place of the published one.
+# Compose reads this file with compose.yml. It names the image under test in place of the published one, and no more.
 cat > compose.override.yml <<YAML
 services:
   status:
     image: '$image'
     pull_policy: never
-    user: '$user'
 YAML
 
 # 1. Start, and sign in with the link.
@@ -94,26 +93,17 @@ cookie="$(curl --silent --show-error --request POST --header "Origin: $admin" --
   | sed -nE 's/^set-cookie: (__Host-session=[^;]+).*/\1/Ip')"
 [ -n "$cookie" ] || fail 'the link does not sign in'
 
-# The set-up screen (task 1749) will make the page. Until it is there, the smoke test writes the row that it will write.
-# When it is: replace this statement with a POST of its form, with the cookie from above.
-in_status node --eval "
-  const { DatabaseSync } = require('node:sqlite');
-  const database = new DatabaseSync('/state/status.sqlite', { timeout: 5000 });
-  database.exec(\"INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('acme', 'Acme', 'UTC', '{}', 'k')\");
-  database.close();
-"
-
-# 2. Publish: send the form of the components screen as a browser does, with its hidden fields.
-form="$(curl --silent --show-error --fail --header "Cookie: $cookie" "$admin/components")"
+# 2. Publish: send the form of the set-up screen as a browser does, with its hidden fields.
+form="$(curl --silent --show-error --fail --header "Cookie: $cookie" "$admin/set-up")"
 read_field() {
   sed -nE "s/.*name=\"$1\" value=\"([^\"]*)\".*/\1/p" <<<"$form" | head -n 1
 }
 status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
   --header "Cookie: $cookie" --header "Origin: $admin" \
-  --data-urlencode "formToken=$(read_field formToken)" --data-urlencode "changeId=$(read_field changeId)" \
-  --data-urlencode "seenRevision=$(read_field seenRevision)" --data-urlencode 'action=addComponent' \
-  --data-urlencode "name=$component" "$admin/components")"
-[ "$status" = '303' ] || fail "the admin answered $status to a new component"
+  --data-urlencode "formToken=$(read_field formToken)" --data-urlencode "pageId=$(read_field pageId)" \
+  --data-urlencode 'name=Acme' --data-urlencode "components=$component" --data-urlencode 'timeZone=UTC' \
+  "$admin/set-up")"
+[ "$status" = '303' ] || fail "the admin answered $status to the set-up form"
 wait_for_component "$page/"
 
 # 3. Kill, start, still there. The session is in the database too.

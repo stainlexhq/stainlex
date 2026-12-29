@@ -8,6 +8,7 @@ services:
     image: ghcr.io/stainlexhq/stainlex-status:__STAINLEX_IMAGE_VERSION__
     command: ['serve']
     restart: unless-stopped
+    # __STAINLEX_STATUS_USER__
     # The keys of your stores. No other container gets them.
     env_file:
       - .env

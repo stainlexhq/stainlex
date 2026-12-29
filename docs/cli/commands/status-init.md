@@ -58,6 +58,7 @@ To try it on a laptop you need only Docker.
 - It opens the page's address and looks for the store's `index.html` there. When there is none, it puts a test page there and deletes it again. A wrong address is a warning, because a new name can take a while to work.
 - A `gs://` store opens only on Google's machines, so it warns: you cannot publish from a laptop when the admin is down. An S3 or Cloudflare R2 store works from everywhere.
 - A folder must be inside the current one, such as `./page`. Its address is not tried, because nothing serves it before the containers run.
+- With a folder on Linux, `compose.yml` runs the admin as the user who ran `init`, who owns the folder. Nothing is written when that is user 1000, the one the image has already.
 - It never overwrites a file. When one is there, nothing is asked and nothing is written.
 
 It writes four files:
