@@ -1,6 +1,7 @@
 import { type IStatusStore, NewMemberRole } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { MemberRole } from '../enums/member-role.enum.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
 import { random, SignInWorld } from '../test-support/sign-in-world.spec-support.js';
 import { MemberMatchService } from './member-match.service.js';
@@ -105,6 +106,19 @@ describe('MemberMatchService (F50, task 1756)', () => {
       refusal: 'knownByAnotherMethod',
     });
     expect(await listMethods()).toEqual([`anna ${googleIssuer}`]);
+  });
+
+  it('takes the name of the provider for somebody who is called after their mailbox, once', async () => {
+    const host = { id: 'host-made', role: MemberRole.owner, isUnchanged: false } as const;
+    const members = new MemberService(world.store.reader, random);
+    const statement = members.toSaveStatement({ ...host, email: 'anna@example.com' }, 0);
+    await world.store.outsideWrites.write([statement]);
+
+    expect(await match({ name: 'Anna Berg' })).toBe('host-made');
+    await matches.addMethod(describeIdentity({ issuer: oktaIssuer, name: 'A. Berg' }), 'host-made');
+
+    const people = await world.readTable('member');
+    expect(people.find(({ id }) => id === 'host-made')?.name).toBe('Anna Berg');
   });
 
   it('gives nobody an added person without a verified email', async () => {

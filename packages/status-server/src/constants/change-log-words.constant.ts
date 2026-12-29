@@ -84,6 +84,14 @@ export const changeLogWords = {
       before: 'added',
       after: `as ${rolesInSentence[role]}`,
     }),
+    rename: (oldName: string): IChangeDeed => ({
+      before: 'changed the name of',
+      after: `(before: ${oldName})`,
+    }),
+    renameSelf: (oldName: string): IChangeDeed => ({
+      before: `changed their own name (before: ${oldName})`,
+      isAlone: true,
+    }),
     changeRole: (role: MemberRole): IChangeDeed => ({
       before: 'made',
       after: rolesInSentence[role],

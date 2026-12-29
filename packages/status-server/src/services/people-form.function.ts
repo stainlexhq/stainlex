@@ -64,6 +64,18 @@ export function readMemberForm(form: FormData): IFormReading<INewMember> {
 }
 
 /**
+ * Reads the form that changes what somebody is called.
+ *
+ * @param form - the form as sent.
+ * @returns the name, or that it does not fit.
+ */
+export function readNameForm(form: FormData): IFormReading<string> {
+  const value = readName(form, 'name');
+  const errors = collectErrors([['name', value, words.name]]);
+  return { typed: { values: readTexts(form, ['name']), errors }, value };
+}
+
+/**
  * Reads the form that makes an API key.
  *
  * @param form - the form as sent.

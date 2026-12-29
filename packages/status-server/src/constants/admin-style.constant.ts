@@ -67,6 +67,8 @@ a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; 
 .way { display: flex; align-items: center; gap: var(--status-space-3); min-height: var(--status-target); }
 .way svg { flex: none; width: 1rem; height: 1rem; }
 .key-row .confirm { margin-top: var(--status-space-2); }
+.name-form { display: grid; justify-items: start; gap: var(--status-space-3); margin-top: var(--status-space-3); color: var(--status-text); }
+.name-form > div { width: 100%; }
 .keys-over ul { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-3); }
 .keys-over b { margin-right: var(--status-space-1); color: var(--status-text); font-weight: 500; }
 .key-row .message b { color: var(--status-text); }

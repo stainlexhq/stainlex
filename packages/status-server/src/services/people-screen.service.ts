@@ -20,7 +20,7 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderMessage } from './admin-message.function.js';
 import { isKeyAlive } from './api-key.service.js';
-import { readKeyForm, readMemberForm, readRole } from './people-form.function.js';
+import { readKeyForm, readMemberForm, readNameForm, readRole } from './people-form.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
@@ -47,6 +47,7 @@ export class PeopleScreenService {
   constructor(private readonly tools: IPeopleScreenTools) {
     this.actions = new Map([
       ['add', this.add.bind(this)],
+      ['rename', this.rename.bind(this)],
       ['changeRole', this.changeRole.bind(this)],
       ['switchOff', this.switchOff.bind(this)],
       ['letBackIn', this.letBackIn.bind(this)],
@@ -124,6 +125,17 @@ export class PeopleScreenService {
       const faulty = toFaultyForm(typed.values, 'email', error.message);
       return this.toListResponse(await this.refreshView(view), { status: 422 }, faulty);
     }
+  }
+
+  private async rename({ form, view, request }: IPeopleRequest): Promise<Response> {
+    const person = this.requirePerson(view, readText(form, 'memberId'));
+    const { typed, value } = readNameForm(form);
+    if (value === null) {
+      return this.toPersonResponse(view, person, { status: 422 }, typed);
+    }
+    const names = { name: value, oldName: person.name };
+    await this.tools.memberChanges.rename(request, person.id, names);
+    return this.toDonePerson(person, 'rename');
   }
 
   private async changeRole({ form, view, request }: IPeopleRequest): Promise<Response> {

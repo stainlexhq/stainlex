@@ -14,6 +14,7 @@ import { formatDay } from './format-day.function.js';
 import { isKeyAlive } from './api-key.service.js';
 import { isOnlyOwner } from './only-owner.function.js';
 import { toPersonPath } from './person-path.function.js';
+import { renderNameForm } from './member-name-form.function.js';
 import { describeZoneInSentence } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { toFieldState } from './typed-form.function.js';
@@ -111,10 +112,15 @@ ${this.renderZone(view)}</section>`;
     issuers: readonly string[],
     typed: ITypedForm,
   ): SafeHtml {
-    const account = this.renderAccount(view, person, issuers);
     if (!view.member.hasRecentSignIn) {
-      return account;
+      return this.renderAccount(view, person, issuers);
     }
+    const nameForm = renderNameForm({ forms: this.forms, changeForms: this.changeForms }, view, {
+      person,
+      typed,
+      path: '/people',
+    });
+    const account = this.renderAccount(view, person, issuers, nameForm);
     const role = person.disabledAt === null ? this.renderRoleForm(view, person, typed) : '';
     return safeHtml`<div class="columns columns-even"><div class="stack">${role}${this.renderAccess(view, person)}</div>
 <div class="stack">${account}</div></div>`;
@@ -220,6 +226,7 @@ ${this.renderZone(view)}</section>`;
     view: IPeopleView,
     person: IListedMember,
     issuers: readonly string[],
+    nameForm: SafeHtml | string = '',
   ): SafeHtml {
     const { email, role, createdAt, lastSignInAt } = person;
     const day = (atMs: number): string => formatDay(atMs, view.zone.zoneId);
@@ -230,6 +237,7 @@ ${this.renderZone(view)}</section>`;
 <div><dt>${words.signsInWith}</dt><dd>${labels.length === 0 ? this.explainNoMethod(person) : labels.join(', ')}</dd></div>
 <div><dt>${words.lastSignIn}</dt><dd>${lastSignInAt === null ? words.never : day(lastSignInAt)}</dd></div>
 <div><dt>${words.since}</dt><dd>${day(createdAt)}</dd></div></dl>
+${nameForm}
 ${this.renderZone(view)}</section>`;
   }
 }
