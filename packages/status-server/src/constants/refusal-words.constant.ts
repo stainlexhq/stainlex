@@ -16,5 +16,20 @@ export const refusalWords = {
   500: { title: 'Something went wrong here', text: 'It is not your fault. Try again in a minute.' },
 } satisfies Record<number, IRefusalWords>;
 
+/**
+ * Said instead of the words for 403 when a request does not come from an open page of ours. The honest case is a page left
+ * open over a new sign-in, so it says what helps then.
+ */
+export const forgedRequestWords: IRefusalWords = {
+  title: 'That did not work',
+  text: 'This did not come from an open page of this admin. Open the page again, then try once more.',
+};
+
+/** Said instead of the words for 401 when somebody is signed in, but has been for more than an hour. */
+export const recentSignInWords: IRefusalWords = {
+  title: 'Sign in again first',
+  text: 'This change needs a sign-in from the last hour. Sign in again, then repeat it.',
+};
+
 /** The HTTP statuses the admin refuses with. */
 export type RefusalStatus = keyof typeof refusalWords;

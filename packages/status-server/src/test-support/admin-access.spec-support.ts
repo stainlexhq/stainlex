@@ -1,0 +1,321 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createStatusModule, type IStatusModuleParts, SchemaStepService } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
+
+import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
+import { sessionRules } from '../constants/session-rules.constant.js';
+import { MemberRole } from '../enums/member-role.enum.js';
+import { RouteLimit } from '../enums/route-limit.enum.js';
+import { RouteScope } from '../enums/route-scope.enum.js';
+import type { IOpenRoute, IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
+import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
+import { AccessGuardService } from '../services/access-guard.service.js';
+import { AdminAssetService } from '../services/admin-asset.service.js';
+import { AdminFormService } from '../services/admin-form.service.js';
+import { AdminShellService } from '../services/admin-shell.service.js';
+import { RateLimitService } from '../services/rate-limit.service.js';
+import { RequestForgeryGuardService } from '../services/request-forgery-guard.service.js';
+import { RequestHandlerService } from '../services/request-handler.service.js';
+import { RouteTableService } from '../services/route-table.service.js';
+import { SessionService } from '../services/session.service.js';
+import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
+import { createStatusServerModule } from '../status-server.module.js';
+
+/** `adminUrl` of the test's admin. */
+export const adminOrigin = 'https://admin.example.com';
+
+/** A clock that a spec moves by hand. */
+export class HandClock implements IClock {
+  private nowMs = Date.parse('2026-01-01T00:00:00.000Z');
+
+  /** @returns the time it was moved to. */
+  now(): Date {
+    return new Date(this.nowMs);
+  }
+
+  /** @param durationMs - how far to move it; less than zero sets it back. */
+  advance(durationMs: number): void {
+    this.nowMs += durationMs;
+  }
+}
+
+/** One request, as a browser sends it from a page of ours unless a header says otherwise. */
+export interface ITestRequest {
+  /** The method; `GET` when left out. */
+  method?: string;
+  /** The path. */
+  path: string;
+  /** The session's cookie, `name=value`. */
+  cookie?: string;
+  /** The fields of the form; a post without them has no body. */
+  form?: Record<string, string> | URLSearchParams;
+  /** Headers over the browser's own; `null` takes one away. */
+  headers?: Record<string, string | null>;
+  /** The client's IP address. */
+  address?: string;
+}
+
+/** One admin with its own connection to the database, as a second server or a server after a restart has. */
+export interface ITestServer {
+  /** The connection. */
+  database: NodeSqliteStatusDatabase;
+  /** The sessions. */
+  sessions: SessionService;
+  /** The limits. */
+  rateLimits: RateLimitService;
+  /** Sends a request through the whole handler. */
+  send: (request: ITestRequest) => Promise<Response>;
+}
+
+const session = { scope: RouteScope.session } as const;
+
+/** @returns a screen that answers who the guard found. */
+function createScreen(path: string, role: MemberRole): IScreenRoute {
+  return {
+    method: 'GET',
+    path,
+    role,
+    limit: RouteLimit.read,
+    ...session,
+    handle: (_request, { member }) => Response.json(member),
+  };
+}
+
+/** @returns the text of one field of a form. */
+async function readField(request: Request, name: string): Promise<string> {
+  const value = (await request.formData()).get(name);
+  return typeof value === 'string' ? value : '';
+}
+
+const open = { role: 'none', scope: RouteScope.none } as const;
+const post = { method: 'POST', limit: RouteLimit.write, ...session } as const;
+
+/** @returns the forms, with the calls later tasks make of the session service. */
+function createForms(sessions: SessionService): readonly IScreenPostRoute[] {
+  return [
+    {
+      ...post,
+      path: '/sign-out',
+      role: MemberRole.reader,
+      isRecentSignInNeeded: false,
+      handle: async (request): Promise<Response> =>
+        new Response(null, { headers: { 'Set-Cookie': await sessions.endSession(request) } }),
+    },
+    {
+      ...post,
+      path: '/incidents/new',
+      role: MemberRole.editor,
+      isRecentSignInNeeded: false,
+      handle: async (request): Promise<Response> =>
+        new Response(await readField(request, 'name'), { status: 201 }),
+    },
+    {
+      ...post,
+      path: '/people',
+      role: MemberRole.owner,
+      isRecentSignInNeeded: true,
+      handle: async (request): Promise<Response> => {
+        await sessions.endMemberSessions(await readField(request, 'memberId'));
+        return new Response(null, { status: 204 });
+      },
+    },
+  ];
+}
+
+/** @returns the route that signs in whomever the form names, as a sign-in method does once it has its proof. */
+function createSignIn(sessions: SessionService): IOpenRoute {
+  return {
+    method: 'POST',
+    path: '/sign-in/<method>',
+    limit: RouteLimit.signIn,
+    ...open,
+    handle: async (request, { parameters }): Promise<Response> => {
+      const memberId = await readField(request, 'memberId');
+      const method = parameters.get('method') ?? '';
+      const cookie = await sessions.startSession(request, memberId, method);
+      return new Response(null, { status: 303, headers: { 'Set-Cookie': cookie } });
+    },
+  };
+}
+
+/** @returns the routes of the test, some of each kind. */
+function createRoutes(sessions: SessionService): readonly Route[] {
+  return [
+    createSignIn(sessions),
+    ...createForms(sessions),
+    createScreen('/me', MemberRole.reader),
+    createScreen('/incidents/new', MemberRole.editor),
+    createScreen('/people', MemberRole.owner),
+    {
+      method: 'GET',
+      path: '/sign-in',
+      limit: RouteLimit.signIn,
+      ...open,
+      handle: () => new Response('sign in'),
+    },
+    {
+      method: 'GET',
+      path: '/healthz',
+      limit: RouteLimit.open,
+      ...open,
+      handle: () => new Response('well'),
+    },
+    {
+      method: 'POST',
+      path: '/v1/pages/<page>/components',
+      role: 'apiKey',
+      limit: RouteLimit.api,
+      scope: RouteScope.write,
+      handle: () => new Response(null, { status: 201 }),
+    },
+  ];
+}
+
+/** @returns the headers a browser sends, with the ones the test changes. */
+function toHeaders({ method, cookie, headers, address }: ITestRequest): Headers {
+  const all: Record<string, string | null> = {
+    'Sec-Fetch-Site': 'same-origin',
+    'Sec-Fetch-Dest': 'document',
+    'X-Forwarded-For': address ?? '192.0.2.1',
+    Origin: method === 'POST' ? adminOrigin : null,
+    Cookie: cookie === undefined ? null : `theme=dark; ${cookie}`,
+    ...headers,
+  };
+  return new Headers(
+    Object.entries(all).filter((entry): entry is [string, string] => entry[1] !== null),
+  );
+}
+
+/** @returns the web request, as the server of the platform builds it. */
+function toRequest(request: ITestRequest): Request {
+  const { method = 'GET', path, form } = request;
+  return new Request(`http://admin.invalid${path}`, {
+    method,
+    headers: toHeaders(request),
+    body: form === undefined ? null : new URLSearchParams(form),
+  });
+}
+
+/**
+ * The admin's access rules over a real SQLite file: the guard of `AccessGuardService` behind the whole request handler,
+ * with one member of each role. A spec opens it, sends requests as a browser would, and closes it.
+ */
+export class AdminAccess {
+  /** The time of every server. */
+  readonly clock = new HandClock();
+
+  private readonly servers: ITestServer[] = [];
+
+  private signInCount = 0;
+
+  private constructor(private readonly folder: string) {}
+
+  /** @returns the access rules over a new database that has the members `reader`, `editor` and `owner`. */
+  static async open(): Promise<AdminAccess> {
+    const access = new AdminAccess(await mkdtemp(join(tmpdir(), 'admin-access-')));
+    const { database } = await access.openServer();
+    await new SchemaStepService(database, access.clock).applyPendingSteps();
+    await database.writeBatch(
+      Object.values(MemberRole).map((role) => ({
+        sql: 'INSERT INTO member (id, name, email, role, createdAt) VALUES (?1, ?2, ?3, ?1, 0)',
+        values: [role, `The ${role}`, `${role}@example.com`],
+      })),
+    );
+    return access;
+  }
+
+  /** The first server. */
+  get server(): ITestServer {
+    const [first] = this.servers;
+    if (first === undefined) {
+      throw new Error('AdminAccess.open() starts the first server');
+    }
+    return first;
+  }
+
+  /** @returns one more server on the same file. */
+  async openServer(): Promise<ITestServer> {
+    const filePath = join(this.folder, 'status.sqlite');
+    const database = await NodeSqliteStatusDatabase.open(filePath, 'create');
+    const sessions = new SessionService(database, new WebCryptoSecretSource(), this.clock);
+    const rateLimits = new RateLimitService(database, this.clock);
+    const forgeryGuard = new RequestForgeryGuardService(`${adminOrigin}/`);
+    const handler = new RequestHandlerService(
+      new RouteTableService(createRoutes(sessions)),
+      new AccessGuardService(sessions, forgeryGuard, rateLimits),
+      new AdminShellService(await AdminAssetService.create(), new AdminFormService()),
+      {
+        trustedProxies: 1,
+        reportFailure: (line): never => {
+          throw new Error(line);
+        },
+      },
+    );
+    const send = (request: ITestRequest): Promise<Response> =>
+      handler.handle(toRequest(request), '10.0.0.2');
+    const server: ITestServer = { database, sessions, rateLimits, send };
+    this.servers.push(server);
+    return server;
+  }
+
+  /** @returns the handler of the admin as the module builds it, over the first server's database. */
+  async buildAdminHandler(): Promise<RequestHandlerService> {
+    const parts: IStatusModuleParts = { clock: this.clock, random: { nextFloat: () => 0.5 } };
+    const serverModule = createStatusServerModule({
+      ...parts,
+      statusModule: createStatusModule(parts),
+      secretSource: new WebCryptoSecretSource(),
+    });
+    return serverModule.createAdminHandler({
+      database: this.server.database,
+      adminUrl: adminOrigin,
+      trustedProxies: 0,
+      reportFailure: () => undefined,
+    });
+  }
+
+  /**
+   * Signs a member in, each time from another IP address.
+   *
+   * @param memberId - the member, whose id is their role.
+   * @param cookie - the session the browser has already.
+   * @returns the cookie of the session, `name=value`.
+   */
+  async signIn(memberId: string, cookie?: string): Promise<string> {
+    this.signInCount += 1;
+    const response = await this.server.send({
+      method: 'POST',
+      path: '/sign-in/test',
+      form: { memberId },
+      address: `198.51.100.${String(this.signInCount)}`,
+      ...(cookie === undefined ? {} : { cookie }),
+    });
+    const pair = response.headers.get('Set-Cookie')?.split(';')[0];
+    if (response.status !== 303 || pair?.startsWith(`${sessionRules.cookieName}=`) !== true) {
+      throw new Error(`The sign-in was answered with ${String(response.status)}`);
+    }
+    return pair;
+  }
+
+  /**
+   * Opens a screen, and reads from it what every form of the session carries.
+   *
+   * @param cookie - the session's cookie.
+   * @returns the person of the session.
+   */
+  async readMember(cookie: string): Promise<ISignedInMember> {
+    const response = await this.server.send({ path: '/me', cookie });
+    return (await response.json()) as ISignedInMember;
+  }
+
+  /** Closes every connection and deletes the file. */
+  async close(): Promise<void> {
+    this.servers.splice(0).forEach(({ database }) => {
+      database.close();
+    });
+    await rm(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+}
