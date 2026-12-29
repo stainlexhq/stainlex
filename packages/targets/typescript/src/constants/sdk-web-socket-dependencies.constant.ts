@@ -11,7 +11,7 @@
  */
 export const sdkWebSocketDependencies = {
   '@types/ws': '8.18.2',
-  ws: '8.22.0',
+  ws: '8.23.4',
 };
 
 /** The package a WebSocket SDK declares as a peer dependency: `ws`, which only `ws.ts` imports. */
