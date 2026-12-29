@@ -1,0 +1,9 @@
+import type { IDowntimeFields } from './i-downtime-fields.js';
+import type { IDowntimeUpdateFields } from './i-downtime-update-fields.js';
+
+/**
+ * A change to a planned downtime, such as a later end (F50, design part 2 §8.3). A field left out stays. With a message,
+ * the change also adds an update, which readers see.
+ */
+export interface IDowntimeChange
+  extends Partial<IDowntimeFields>, Omit<IDowntimeUpdateFields, 'state'> {}
