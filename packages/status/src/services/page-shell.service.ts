@@ -18,10 +18,10 @@ const words = pageWords.shell;
  * What a page may load and do: only files of its own host, and no form. An inline style or script is refused.
  *
  * @remarks
- * `data:` is for the small drawings inside the stylesheet.
+ * `data:` is for the small drawings inside the stylesheet, and for a typeface or a picture inside the team's own (D263).
  */
 const contentPolicy =
-  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; " +
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; " +
   "connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 /** The same for a preview, which has its files in itself and loads none. */
@@ -53,6 +53,10 @@ export class PageShellService {
       assets.scriptKey === null
         ? ''
         : safeHtml`<script src="${toPageAddress(page, assets.scriptKey)}" defer></script>\n`;
+    const customStyle =
+      assets.customStyleKey === null
+        ? ''
+        : safeHtml`<link rel="stylesheet" href="${toFileAddress(frame, assets.customStyleKey)}">\n`;
     const body = safeHtml`<a class="skip-link" href="#main">${words.skipLink}</a>
 ${renderHeader(frame)}
 ${renderNotices()}
@@ -68,7 +72,7 @@ ${this.renderFooter(frame)}`;
 <title>${title} | ${toPageTitle(page.name)}</title>
 ${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toFileAddress(frame, assets.iconKey)}">
 <link rel="stylesheet" href="${toFileAddress(frame, assets.styleKey)}">
-${script}${renderLinkTarget(assets)}</head>
+${customStyle}${script}${renderLinkTarget(assets)}</head>
 <body>
 ${renderIconSprite(body)}
 ${body}

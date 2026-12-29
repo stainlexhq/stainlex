@@ -225,6 +225,14 @@ figure { min-width: 0; margin: 0; }
 .settings-facts > div { grid-template-columns: 8rem minmax(0, 1fr); }
 .settings-facts dd { overflow-wrap: anywhere; }
 
+/* Code that somebody writes or copies. A long line scrolls, so that a line stays a line. */
+.code-input, .code-text { font-family: var(--status-font-mono); line-height: 1.6; tab-size: 2; white-space: pre; overflow: auto; }
+.code-text { max-height: 15rem; margin: var(--status-space-2) 0 0; padding: var(--status-space-3); border: 1px solid var(--status-line); border-radius: var(--status-radius); background: var(--status-inset); font-size: var(--status-size-figure); }
+.custom-texts { grid-template-columns: minmax(0, 1fr); }
+.custom-texts > .hint { margin-top: 0; }
+.custom-texts summary { font-size: var(--status-size-small); }
+.custom-texts code { display: inline-block; margin-right: var(--status-space-1); color: var(--status-text); font-family: var(--status-font-mono); font-size: var(--status-size-figure); }
+
 /* The script shows this line, and only a mouse can do what it says. */
 @media (pointer: coarse) {
   .drag-hint { display: none; }
@@ -267,6 +275,7 @@ figure { min-width: 0; margin: 0; }
   .admin .panel-header { min-height: 2.75rem; }
   .admin .panel-title { font-size: 0.9375rem; }
   .admin .input { font-size: 0.9375rem; }
+  .admin .code-input { font-size: var(--status-size-figure); }
   /* The fields and the button are one panel, with the preview beside them. In the page the preview stands between the two. */
   .admin .report { grid-template-rows: auto 1fr; row-gap: 0; }
   .report-fields { border-bottom: 0; border-radius: var(--status-radius-panel) var(--status-radius-panel) 0 0; }

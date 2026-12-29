@@ -38,4 +38,6 @@ export enum ChangeRefusal {
   downtimeBegun = 'downtimeBegun',
   /** The incident has no such update. */
   updateMissing = 'updateMissing',
+  /** The page's own CSS cannot be on the page. */
+  customCssUnusable = 'customCssUnusable',
 }

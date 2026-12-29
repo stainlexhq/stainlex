@@ -87,7 +87,8 @@ ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
    */
   renderTextArea(field: ITextField): SafeHtml {
     // The first line break in a text area is not part of its text, so a text that begins with one keeps it.
-    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="input" id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
+    const isCode = field.isCode === true;
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><textarea class="${isCode ? 'input code-input' : 'input'}"${isCode ? safeHtml` spellcheck="false"` : ''} id="${field.name}" name="${field.name}" rows="${field.rowCount ?? 3}" ${this.renderTextRules(field)}>
 ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   }
 
@@ -159,7 +160,8 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
 
   /** @returns the attributes that hold for one line and for several. */
   private renderTextRules(field: ITextField): SafeHtml {
-    return safeHtml`maxlength="${field.maxLength}"${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}`;
+    const limit = field.maxLength === undefined ? '' : safeHtml`maxlength="${field.maxLength}"`;
+    return safeHtml`${limit}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${this.renderFocus(field)}`;
   }
 
   /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */

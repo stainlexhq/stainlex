@@ -26,6 +26,7 @@
     "page-script": "node tools/generate-page-script.mjs"
   },
   "dependencies": {
+    "@csstools/css-tokenizer": "4.0.3",
     "@stainlex/config": "workspace:*",
     "@stainlex/diagnostics": "workspace:*",
     "@stainlex/monitor": "workspace:*",

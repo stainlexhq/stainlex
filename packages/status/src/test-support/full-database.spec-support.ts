@@ -49,6 +49,7 @@ const settings = {
   isNameInLogo: true,
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
+  customCss: ':root { --status-radius: 2px; }',
   reminderHours: `${privateTextMark}ReminderHours`,
 };
 

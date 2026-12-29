@@ -33,6 +33,8 @@ const reasonTexts: Record<ChangeRefusal, string> = {
   [ChangeRefusal.downtimeBegun]:
     'the downtime has begun. Its start, its components and what happens at its start cannot change any more; its title and its end can.',
   [ChangeRefusal.updateMissing]: 'the incident has no such update. Look at it as it is now.',
+  [ChangeRefusal.customCssUnusable]:
+    'your own CSS is longer than 100 KB, has a tag of HTML in it, or loads a file from another host.',
 };
 
 /**

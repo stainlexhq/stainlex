@@ -32,6 +32,7 @@ const model: ISiteModel = {
     isNameInLogo: false,
     faviconKey: null,
     isHiddenFromSearch: false,
+    customCss: null,
   },
   groups: [],
   components: [],

@@ -1,5 +1,6 @@
 import { type PageFields, PageTheme } from '@stainlex/status';
 
+import { customStyleHelp } from '../constants/custom-style-help.constant.js';
 import { imageSlots } from '../constants/image-slots.constant.js';
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { settingsWords } from '../constants/settings-words.constant.js';
@@ -10,7 +11,7 @@ import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { listTimeZones } from './time-zones.function.js';
 
-const { fields: labels, images: imageWords } = settingsWords;
+const { custom: customWords, fields: labels, images: imageWords } = settingsWords;
 
 /** How many empty rows for a link there are at least, and how many rows together. */
 const emptyLinkRows = 1;
@@ -37,6 +38,7 @@ export class SettingsFormService {
       this.renderLook(reading),
       this.renderLinks(reading),
       this.renderPlace(reading),
+      this.renderCustomTexts(reading),
     ];
   }
 
@@ -182,10 +184,35 @@ ${rows}${problem}<p class="hint" id="links-hint">${labels.linksHint(settingsLimi
     });
     return safeHtml`${timeZone}${search}`;
   }
+
+  /** @returns the team's own CSS, folded away: most teams never need it. It is open while something is wrong with it. */
+  private renderCustomTexts({ fields, errors }: ISettingsReading): SafeHtml {
+    const css = this.tools.forms.renderTextArea({
+      ...{ name: 'customCss', label: customWords.css, hint: customWords.cssHint },
+      ...{ value: fields.customCss ?? '', isRequired: false, isCode: true, rowCount: 10 },
+      ...toError(errors, 'customCss'),
+    });
+    return safeHtml`<details class="form-more"${errors.has('customCss') ? ' open' : ''}><summary>${renderIcon('chevron')}${customWords.title}</summary>
+<div class="form-more-body custom-texts"><p class="hint">${customWords.intro}</p>
+${css}
+${renderStyleHelp()}
+<p class="hint">${customWords.wayBack} <code>${customWords.wayBackCommand}</code>. ${customWords.wayBackResult}</p></div></details>`;
+  }
 }
 
 /** @returns what is wrong with a field, the way a field takes it. */
 function toError(errors: ReadonlyMap<string, string>, name: string): Pick<IFormField, 'error'> {
   const error = errors.get(name);
   return error === undefined ? {} : { error };
+}
+
+/** @returns the names a style can rely on, with an example to begin with. */
+function renderStyleHelp(): SafeHtml {
+  const { classes, example, properties } = customStyleHelp;
+  const renderNames = (label: string, names: readonly string[]): SafeHtml =>
+    safeHtml`<p class="hint">${label} ${names.map((name) => safeHtml`<code>${name}</code> `)}</p>`;
+  return safeHtml`<details><summary>${renderIcon('chevron')}${customWords.names}</summary>
+${renderNames(customWords.properties, properties)}
+${renderNames(customWords.classes, classes)}
+<p class="hint">${customWords.example}</p><pre class="code-text" tabindex="0">${example}</pre></details>`;
 }

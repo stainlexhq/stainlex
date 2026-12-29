@@ -1,4 +1,4 @@
-import { type FixedPageTheme, logoHeight, PageTheme } from '@stainlex/status';
+import { CustomTextFault, type FixedPageTheme, logoHeight, PageTheme } from '@stainlex/status';
 
 import type { IRefusalWords } from '../interfaces/i-refusal-words.js';
 
@@ -88,6 +88,32 @@ export const settingsWords = {
     gone: 'This image was chosen too long ago and is gone. Choose it again.',
   },
 
+  custom: {
+    title: 'Your own CSS',
+    intro:
+      'It changes the public page only, never this admin. Press Show preview and look before you save.',
+    css: 'Your own CSS',
+    cssHint:
+      "It is loaded after ours, so yours wins. Up to 100 KB. It can use files of the page's own host, written like /brand/font.woff2, and none from anywhere else. The preview leaves those files out.",
+    names: 'Names you can rely on, and an example',
+    properties: 'Set these on :root to change the whole page:',
+    classes: 'Use these classes for one part of it:',
+    example: 'Paste this and press Show preview to see how it works:',
+    wayBack: 'Did your CSS hide the news? Clear the field and save. Or run',
+    wayBackCommand: 'stainlex status publish --plain',
+    wayBackResult: 'It publishes the page without your CSS.',
+    showText: 'Show it',
+    place: (line: number, column: number): string =>
+      `Line ${String(line)}, character ${String(column)}:`,
+    faults: {
+      [CustomTextFault.tooLong]: (): string => 'This is longer than 100 KB. Shorten it.',
+      [CustomTextFault.tagInCss]: (): string =>
+        'this is a tag of HTML. Paste only the CSS, without <style> and </style>.',
+      [CustomTextFault.otherHost]: (address: string): string =>
+        `"${address}" is on another host, and the page loads nothing from there. Put the file on the page's own host, and write its address without the host, like /brand/logo.png.`,
+    } satisfies Record<CustomTextFault, (subject: string) => string>,
+  },
+
   errors: {
     nameMissing: 'Give the page a name.',
     tooLong: (most: number): string =>
@@ -115,6 +141,7 @@ export const settingsWords = {
     onLight: 'On a light page',
     onDark: 'On a dark page',
     inTab: "In the browser's tab",
+    notDrawn: 'The preview could not be made just now. Nothing was saved. Try again in a minute.',
   },
 };
 

@@ -1,4 +1,7 @@
 import {
+  CustomStyleService,
+  CustomTextFault,
+  type ICustomTextProblem,
   isColourText,
   isSafeLink,
   measureAccentContrast,
@@ -20,13 +23,14 @@ import { ImageUploadService } from './image-upload.service.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 import { listTimeZones } from './time-zones.function.js';
 
-const { errors: words } = settingsWords;
+const { custom: customWords, errors: words } = settingsWords;
 
 /** What is wrong, by the name of the field, while a form is read. */
 type Errors = Map<string, string>;
 
 /** Reads the sent form of the settings, its images included, and says what does not fit (F50, SP-150 to SP-162). */
 export class SettingsReadingService {
+  private readonly styles = new CustomStyleService();
   private readonly uploads: ImageUploadService;
 
   /** @param tools - what the screen works with. */
@@ -56,11 +60,13 @@ export class SettingsReadingService {
       theme: theme ?? view.fields.theme,
       accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
       isNameInLogo: hasLogo && form.has('isNameInLogo'),
+      customCss: readCode(form, 'customCss'),
       ...images,
     };
     checkTexts(fields, errors);
     checkLinks(fields, errors);
     checkAccent(fields, errors);
+    this.checkCustomTexts(fields, errors);
     if (!listTimeZones(view.fields.timeZone).includes(fields.timeZone)) {
       errors.set('timeZone', words.timeZoneUnknown);
     }
@@ -89,6 +95,14 @@ export class SettingsReadingService {
     return { fields: kept, errors };
   }
 
+  /** Refuses a text of the team's own that cannot be on the page. */
+  private checkCustomTexts({ customCss }: PageFields, errors: Errors): void {
+    const problem = customCss === null ? null : this.styles.findProblem(customCss);
+    if (problem !== null) {
+      errors.set('customCss', describeProblem(problem));
+    }
+  }
+
   private async readImages(form: FormData, errors: Errors): Promise<ImageKeys> {
     const keys: ImageKeys = { logoKey: null, darkLogoKey: null, faviconKey: null };
     for (const slot of imageSlots) {
@@ -100,6 +114,20 @@ export class SettingsReadingService {
     }
     return keys;
   }
+}
+
+/** @returns a field with code, as it was typed: a browser sends each line break as two characters. `null` for a blank one. */
+function readCode(form: FormData, name: string): string | null {
+  const value = form.get(name);
+  return typeof value !== 'string' || value.trim() === '' ? null : value.replaceAll('\r\n', '\n');
+}
+
+/** @returns where the problem is, and what to do about it. */
+function describeProblem({ column, fault, line, subject }: ICustomTextProblem): string {
+  const reason = customWords.faults[fault](subject.slice(0, 80));
+  return fault === CustomTextFault.tooLong
+    ? reason
+    : `${customWords.place(line, column)} ${reason}`;
 }
 
 /** @returns the links of which the text or the address is filled in. */

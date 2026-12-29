@@ -9,12 +9,13 @@ import type {
   ISettingsView,
 } from '../interfaces/i-settings-screen.js';
 import { renderMessage } from './admin-message.function.js';
+import { renderIcon } from './admin-icon.function.js';
 import { renderFact } from './component-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import type { SettingsFormService } from './settings-form.service.js';
 import type { SettingsPreviewService } from './settings-preview.service.js';
 
-const { fields: labels } = settingsWords;
+const { custom: customWords, fields: labels } = settingsWords;
 
 /** The address of the screen. */
 export const settingsPath = '/settings';
@@ -42,15 +43,15 @@ export class SettingsContentService {
    * @param reading - what the form shows, when that is something else.
    * @returns the content. While something is wrong with the form, the preview shows what is saved.
    */
-  renderForms(
+  async renderForms(
     view: ISettingsView,
     reading: ISettingsReading = { fields: view.fields, errors: new Map() },
-  ): SafeHtml {
+  ): Promise<SafeHtml> {
     const isSaved = reading.fields === view.fields || reading.errors.size > 0;
     const form = this.renderForm(view, reading, { buttonLabel: settingsWords.save });
     return safeHtml`<div class="columns columns-even">
 ${form}
-${this.previews.renderPanel(isSaved ? view.fields : reading.fields, isSaved)}
+${await this.previews.renderPanel(isSaved ? view.fields : reading.fields, isSaved)}
 </div>`;
   }
 
@@ -62,11 +63,11 @@ ${this.previews.renderPanel(isSaved ? view.fields : reading.fields, isSaved)}
    * @param setback - why it was not saved. A field that only the other one changed gets the new value.
    * @returns the content.
    */
-  renderBothVersions(
+  async renderBothVersions(
     view: ISettingsView,
     fields: PageFields,
     { title, text, untouchedFields }: IChangeSetback,
-  ): SafeHtml {
+  ): Promise<SafeHtml> {
     const present = Object.entries(view.fields).filter(([name]) => untouchedFields.has(name));
     const merged: PageFields = { ...fields, ...Object.fromEntries(present) };
     const form = this.renderForm(
@@ -77,7 +78,7 @@ ${this.previews.renderPanel(isSaved ? view.fields : reading.fields, isSaved)}
     );
     return safeHtml`${renderMessage({ tone: 'ask', title, text })}<div class="columns columns-even">
 ${form}
-<div class="stack">${this.renderFacts(view)}${this.previews.renderPanel(merged, false)}</div>
+<div class="stack">${this.renderFacts(view)}${await this.previews.renderPanel(merged, false)}</div>
 </div>`;
   }
 
@@ -87,11 +88,11 @@ ${form}
    * @param view - what is saved.
    * @returns the content.
    */
-  renderReadOnly(view: ISettingsView): SafeHtml {
+  async renderReadOnly(view: ISettingsView): Promise<SafeHtml> {
     const { signInFirst: title, signInFirstText: text } = settingsWords;
     return safeHtml`${renderMessage({ tone: 'ask', title, text })}<div class="columns columns-even">
 ${this.renderFacts(view)}
-${this.previews.renderPanel(view.fields, true)}
+${await this.previews.renderPanel(view.fields, true)}
 </div>`;
   }
 
@@ -137,8 +138,16 @@ ${this.previews.renderPanel(view.fields, true)}
         labels.search,
         fields.isHiddenFromSearch ? labels.searchAway : labels.searchWelcome,
       ),
+      renderFact(customWords.css, renderCustomText(fields.customCss)),
     ];
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${settingsWords.onPageNow}</h2></div>
 <dl class="details settings-facts">${facts}</dl></section>`;
   }
+}
+
+/** @returns a text of the team's own, folded away; as text, since nothing of it is ever drawn in the admin. */
+function renderCustomText(text: string | null): SafeHtml | string {
+  return text === null
+    ? settingsWords.nothing
+    : safeHtml`<details><summary>${renderIcon('chevron')}${customWords.showText}</summary><pre class="code-text" tabindex="0">${text}</pre></details>`;
 }

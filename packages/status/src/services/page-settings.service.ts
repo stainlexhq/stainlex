@@ -16,6 +16,7 @@ import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { mergeFields, toChangeTexts } from './change-texts.function.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { CustomStyleService } from './custom-style.service.js';
 import { readPageFields } from './read-page-fields.function.js';
 import { createStatusId } from './status-id.function.js';
 
@@ -33,6 +34,8 @@ const noPageCondition: IContentWriteCondition = {
 
 /** Makes the page, and reads and changes its own name, look and links (F50, design part 1 §0.1, SP-150, SP-151, SP-160 to SP-162). */
 export class PageSettingsService {
+  private readonly styles = new CustomStyleService();
+
   /**
    * @param store - reads and writes the page.
    * @param statuses - keeps the record of what each component shows.
@@ -108,7 +111,8 @@ export class PageSettingsService {
    * @param request - who asks.
    * @param fields - what is to change; a field left out stays as it is, and so does every setting that is not one of them.
    * @returns the change as logged, with the old values.
-   * @throws {ChangeRefusedException} when the name is empty or too long, or the time zone is not known.
+   * @throws {ChangeRefusedException} when the name is empty or too long, the time zone is not known, or a text of the team's
+   *   own cannot be on the page.
    * @throws {TargetMissingException} when there is no such page.
    */
   change(request: IContentRequest, fields: Partial<PageFields>): Promise<IChangeRecord> {
@@ -127,6 +131,7 @@ export class PageSettingsService {
         const { name, timeZone, ...settings } = mergeFields(present, fields);
         assertNamed(name);
         assertKnownTimeZone(timeZone);
+        this.assertUsable(fields);
         const settingsJson = JSON.stringify({ ...readSettings(row), ...settings });
         return {
           statements: [
@@ -140,6 +145,14 @@ export class PageSettingsService {
       },
     });
   }
+
+  /** Refuses a text of the team's own that is new and cannot be on the page, whatever door it comes through. */
+  private assertUsable({ customCss = null }: Partial<PageFields>): void {
+    if (customCss !== null && this.styles.findProblem(customCss) !== null) {
+      throw new ChangeRefusedException(ChangeRefusal.customCssUnusable);
+    }
+  }
+
   /** @returns one statement for all components, however many: a database such as D1 limits how many a request may run. */
   private toComponentsInsert(
     pageId: string,

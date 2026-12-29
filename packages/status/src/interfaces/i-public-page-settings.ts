@@ -26,4 +26,6 @@ export interface IPublicPageSettings {
   faviconKey?: string | null;
   /** See `ISitePage.isHiddenFromSearch`. */
   isHiddenFromSearch?: boolean;
+  /** See `ISitePage.customCss`. */
+  customCss?: string | null;
 }

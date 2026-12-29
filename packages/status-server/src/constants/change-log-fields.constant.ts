@@ -67,6 +67,7 @@ const pageFields: Record<string, IChangeField> = {
     'Search engines are asked to stay away',
     answer,
   ),
+  customCss: toField('the custom CSS', 'Custom CSS'),
   order: toField('the order', 'Order', things),
 };
 

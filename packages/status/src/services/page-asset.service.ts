@@ -25,7 +25,12 @@ export class PageAssetService {
    * @param page - the page's name and look.
    * @returns the keys a page needs and the files to publish.
    */
-  async createAssets({ accentColour, faviconKey, name }: ISitePage): Promise<IPageAssets> {
+  async createAssets({
+    accentColour,
+    customCss,
+    faviconKey,
+    name,
+  }: ISitePage): Promise<IPageAssets> {
     const fonts = await Promise.all(
       monitorThemeFonts.map(({ woff2Base64 }) =>
         createFile(
@@ -37,10 +42,13 @@ export class PageAssetService {
     const fontAddresses = fonts.map(({ key }) => key.slice(assetFolder.length));
     const encoder = new TextEncoder();
     const style = await createFile(encoder.encode(writeStyle(fontAddresses, accentColour)), 'css');
-    const files = [...fonts, style];
-    if (faviconKey !== null) return { styleKey: style.key, iconKey: faviconKey, files };
+    const customStyle =
+      customCss === null ? null : await createFile(encoder.encode(customCss), 'css');
+    const styleKeys = { styleKey: style.key, customStyleKey: customStyle?.key ?? null };
+    const files = [...fonts, style, ...(customStyle === null ? [] : [customStyle])];
+    if (faviconKey !== null) return { ...styleKeys, iconKey: faviconKey, files };
     const icon = await createFile(encoder.encode(renderLetterIcon(name).toString()), 'svg');
-    return { styleKey: style.key, iconKey: icon.key, files: [...files, icon] };
+    return { ...styleKeys, iconKey: icon.key, files: [...files, icon] };
   }
 
   /**
@@ -49,13 +57,16 @@ export class PageAssetService {
    * @param page - the page's look.
    * @returns addresses that hold the files whole.
    */
-  createInlineAssets({ accentColour }: ISitePage): IPageAssetKeys {
+  createInlineAssets({ accentColour, customCss }: ISitePage): IPageAssetKeys {
     const fontAddresses = monitorThemeFonts.map(
       ({ woff2Base64 }) => `data:font/woff2;base64,${woff2Base64}`,
     );
-    const style = new TextEncoder().encode(writeStyle(fontAddresses, accentColour));
+    const encoder = new TextEncoder();
+    const style = encoder.encode(writeStyle(fontAddresses, accentColour));
     return {
       styleKey: toDataAddress('text/css', style),
+      customStyleKey:
+        customCss === null ? null : toDataAddress('text/css', encoder.encode(customCss)),
       iconKey: 'data:,',
       scriptKey: null,
       isInline: true,

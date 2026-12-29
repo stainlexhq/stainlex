@@ -29,6 +29,7 @@ import { ApiKeyService } from './services/api-key.service.js';
 import { ChangeFormService } from './services/change-form.service.js';
 import { ChangeSetbackService } from './services/change-setback.service.js';
 import { ComponentViewService } from './services/component-view.service.js';
+import { CustomTextDraftService } from './services/custom-text-draft.service.js';
 import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { MemberService } from './services/member.service.js';
 import { PageBrandService } from './services/page-brand.service.js';
@@ -112,6 +113,7 @@ function createContentRoutes(
       settings: pageSettings,
       previews: statusModule.createPagePreview(store),
       images: new TeamImageService(publishTarget),
+      customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),
   ];
