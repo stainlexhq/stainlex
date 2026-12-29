@@ -150,6 +150,7 @@ The examples from here on are for a bigger Bookshop API, whose books have tags, 
 - A resource inside another one is joined to it with a colon: `bookshop books:covers create`.
 - The first parameter in the path can be written without its flag: `bookshop books retrieve b1` is `bookshop books retrieve --book-id b1`.
 - `--help` works after the program, a resource and a command. It marks the flags a command requires, and what the spec calls deprecated. It lists the values of a flag that takes only some, as `(one of: open, paid)`: the first ten, and how many more there are. Completion offers them all.
+- A value that is not in that list is sent all the same, because the API may have added it after you built the CLI. A warning on standard error names the flag and the values the spec lists. The fields of a piped body may go without this check.
 
 ### Lists and objects
 
@@ -175,6 +176,16 @@ The CLI does not change your data on the way:
 - A number is sent with the digits you wrote: `9.50` stays `9.50`.
 - Piped data keeps its type: `"1984"` in quotes stays a text.
 - A value of the wrong type is an error that names the flag, and nothing is sent.
+
+Some programs, such as a CI runner, start a command with a standard input that is open but never used. A command waits one second for data to begin, and then reads it to its end, however slowly it comes. When nothing comes:
+
+- A command that only reads (`GET` or `HEAD`) and has its required flags runs without piped data, with a note on standard error.
+- Any other command keeps waiting, and says so on standard error, because without the data it could send an incomplete change. To run it without data, give it an empty input:
+
+| Shell | Command |
+|---|---|
+| bash, zsh | `bookshop books delete b1 < /dev/null` |
+| PowerShell | `$null \| bookshop books delete b1` |
 
 ### Files
 

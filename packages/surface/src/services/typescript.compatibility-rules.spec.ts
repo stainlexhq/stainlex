@@ -5,14 +5,17 @@ import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { ParameterPassing } from '../enums/parameter-passing.enum.js';
 import { SurfaceChangeKind } from '../enums/surface-change-kind.enum.js';
 import { SurfaceSymbolKind } from '../enums/surface-symbol-kind.enum.js';
+import type { IClassifiedSurfaceChange } from '../interfaces/i-classified-surface-change.js';
 import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ISurfaceParameter } from '../interfaces/i-surface-parameter.js';
 import type { ISurfaceSymbol } from '../interfaces/i-surface-symbol.js';
+import { BreakingClassifierService } from './breaking-classifier.service.js';
 import { SurfaceDiffService } from './surface-diff.service.js';
 import { TypeScriptCompatibilityRules } from './typescript.compatibility-rules.js';
 
-const rules = new TypeScriptCompatibilityRules();
-const diffService = new SurfaceDiffService();
+const classifier = new BreakingClassifierService(new SurfaceDiffService(), [
+  new TypeScriptCompatibilityRules(),
+]);
 
 /**
  * Builds a positional parameter.
@@ -80,6 +83,23 @@ function property(path: string, typeText = 'string', isOptional = false): ISurfa
 }
 
 /**
+ * Diffs two surfaces and judges every change.
+ *
+ * @param base - the symbols before.
+ * @param head - the symbols after.
+ * @returns the changes with their verdicts.
+ */
+function judgeAll(
+  base: ISurfaceSymbol[],
+  head: ISurfaceSymbol[],
+): readonly IClassifiedSurfaceChange[] {
+  return classifier.classify(
+    { target: 'typescript', symbols: base },
+    { target: 'typescript', symbols: head },
+  ).changes;
+}
+
+/**
  * Diffs two one-symbol surfaces and judges the one change.
  *
  * @param base - the symbol before.
@@ -87,11 +107,8 @@ function property(path: string, typeText = 'string', isOptional = false): ISurfa
  * @returns the verdict of the only change.
  */
 function judgeOne(base: ISurfaceSymbol, head: ISurfaceSymbol): CompatibilityVerdict | undefined {
-  const [change, ...others] = diffService.diff(
-    { target: 'typescript', symbols: [base] },
-    { target: 'typescript', symbols: [head] },
-  );
-  return change === undefined || others.length > 0 ? undefined : rules.judge(change);
+  const [change, ...others] = judgeAll([base], [head]);
+  return change === undefined || others.length > 0 ? undefined : change.verdict;
 }
 
 const create = (...parameters: ISurfaceParameter[]): ISurfaceSymbol =>
@@ -163,28 +180,23 @@ describe('TypeScriptCompatibilityRules: parameters', () => {
 describe('TypeScriptCompatibilityRules: symbols', () => {
   it('judges an added symbol additive and a removed one breaking', () => {
     const symbol = create(parameter('body'));
-    const base = { target: 'typescript', symbols: [] };
-    const head = { target: 'typescript', symbols: [symbol] };
 
-    expect(diffService.diff(base, head).map((change) => rules.judge(change))).toEqual([
+    expect(judgeAll([], [symbol]).map(({ verdict }) => verdict)).toEqual([
       CompatibilityVerdict.additive,
     ]);
-    expect(diffService.diff(head, base).map((change) => rules.judge(change))).toEqual([
+    expect(judgeAll([symbol], []).map(({ verdict }) => verdict)).toEqual([
       CompatibilityVerdict.breaking,
     ]);
   });
 
   it('judges a renamed method breaking', () => {
-    const [renamed] = diffService.diff(
-      { target: 'typescript', symbols: [create(parameter('body'))] },
-      {
-        target: 'typescript',
-        symbols: [method('Client.messages.send', [parameter('body')])],
-      },
+    const [renamed] = judgeAll(
+      [create(parameter('body'))],
+      [method('Client.messages.send', [parameter('body')])],
     );
 
-    expect(renamed?.kind).toBe(SurfaceChangeKind.renamed);
-    expect(renamed && rules.judge(renamed)).toBe(CompatibilityVerdict.breaking);
+    expect(renamed?.change.kind).toBe(SurfaceChangeKind.renamed);
+    expect(renamed?.verdict).toBe(CompatibilityVerdict.breaking);
   });
 
   it('judges an optional property made required breaking, and the reverse too', () => {
@@ -196,15 +208,45 @@ describe('TypeScriptCompatibilityRules: symbols', () => {
   });
 
   it('judges a new required property breaking and a new optional one additive', () => {
-    const none: ISurfaceSymbol[] = [];
     const judgeAdded = (symbol: ISurfaceSymbol): CompatibilityVerdict[] =>
-      diffService
-        .diff({ target: 'typescript', symbols: none }, { target: 'typescript', symbols: [symbol] })
-        .map((change) => rules.judge(change));
+      judgeAll([], [symbol]).map(({ verdict }) => verdict);
 
     expect(judgeAdded(property('Message#type'))).toEqual([CompatibilityVerdict.breaking]);
     expect(judgeAdded(property('Message#type', 'string', true))).toEqual([
       CompatibilityVerdict.additive,
+    ]);
+  });
+
+  it('judges a resource added to the client or to a resource class additive, and its removal breaking', () => {
+    const owned = (ownerPath: string, name: string): ISurfaceSymbol => ({
+      ...property(`${ownerPath}#${name}`, 'Reviews'),
+      owner: { declaration: ownerPath, path: ownerPath },
+    });
+    const classes = ['Library', 'Library.Books'].map((path) => ({
+      ...property(path, ''),
+      kind: SurfaceSymbolKind.class,
+    }));
+    const added = [owned('Library', 'reviews'), owned('Library.Books', 'reviews')];
+
+    expect(judgeAll(classes, [...classes, ...added]).map(({ verdict }) => verdict)).toEqual([
+      CompatibilityVerdict.additive,
+      CompatibilityVerdict.additive,
+    ]);
+    expect(judgeAll([...classes, ...added], classes).map(({ verdict }) => verdict)).toEqual([
+      CompatibilityVerdict.breaking,
+      CompatibilityVerdict.breaking,
+    ]);
+  });
+
+  it('judges a new required property of an interface breaking where no position is recorded', () => {
+    const options = { ...property('ClientOptions', ''), kind: SurfaceSymbolKind.interface };
+    const token: ISurfaceSymbol = {
+      ...property('ClientOptions#token'),
+      owner: { declaration: 'ClientOptions', path: 'ClientOptions' },
+    };
+
+    expect(judgeAll([options], [options, token]).map(({ verdict }) => verdict)).toEqual([
+      CompatibilityVerdict.breaking,
     ]);
   });
 
@@ -214,14 +256,13 @@ describe('TypeScriptCompatibilityRules: symbols', () => {
       property(`${name}#id`),
     ];
 
-    const changes = diffService.diff(
-      { target: 'typescript', symbols: declared('Message') },
-      { target: 'typescript', symbols: declared('Reply') },
-    );
+    const changes = judgeAll(declared('Message'), declared('Reply'));
 
     expect(changes).toHaveLength(1);
-    expect(changes[0]).toMatchObject({ kind: SurfaceChangeKind.renamed, renamedFrom: 'Message' });
-    expect(changes[0] && rules.judge(changes[0])).toBe(CompatibilityVerdict.breaking);
+    expect(changes[0]).toMatchObject({
+      change: { kind: SurfaceChangeKind.renamed, renamedFrom: 'Message' },
+      verdict: CompatibilityVerdict.breaking,
+    });
   });
 
   it('judges a narrowed type, a widened type and another kind breaking', () => {
@@ -259,7 +300,13 @@ describe('TypeScriptCompatibilityRules: symbols', () => {
       head: null,
     };
 
-    expect(rules.judge(moved)).toBe(CompatibilityVerdict.neutral);
+    const surface = { target: 'typescript', symbols: [] };
+    const verdict = new TypeScriptCompatibilityRules().judge(moved, {
+      base: surface,
+      head: surface,
+    });
+
+    expect(verdict).toBe(CompatibilityVerdict.neutral);
   });
 });
 

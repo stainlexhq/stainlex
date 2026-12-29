@@ -1,6 +1,6 @@
-/** One spec change of the product evaluation's SC set, replayed by `m18-breaking-parity` (task 1360). */
+/** One spec or config change, most from the product evaluation's SC set, replayed by `m18-breaking-parity` (task 1360). */
 export interface IBreakingParityCase {
-  /** The SC case, `10a` to `10i3`. */
+  /** The SC case, `10a` to `10i3`, or a `resource-` case of stainlex's own. */
   readonly name: string;
   /** Edits committed with the baseline before the case, by file path; usually none. */
   readonly baseEdits: Readonly<Record<string, (text: string) => string>>;

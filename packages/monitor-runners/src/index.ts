@@ -13,6 +13,7 @@ export { GcpMetadataTokenProvider } from './services/gcp-metadata-token-provider
 export { GcsMonitorStateStore } from './services/gcs.monitor-state-store.js';
 export { GcsRunHistoryStore } from './services/gcs.run-history-store.js';
 export { GcsRunReportStore } from './services/gcs.run-report-store.js';
+export { S3RunReportStore } from './services/s3.run-report-store.js';
 export { JsonApiGcsObjectClient } from './services/json-api.gcs-object-client.js';
 export { NodemailerMailTransport } from './services/nodemailer.mail-transport.js';
 export { RoutingMonitorStateStore } from './services/routing.monitor-state-store.js';

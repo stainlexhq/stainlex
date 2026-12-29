@@ -1,7 +1,16 @@
 import type { JsonValue } from '@stainlex/config';
-import type { DiagnosticCollector } from '@stainlex/diagnostics';
+import {
+  type DiagnosticCollector,
+  DiagnosticSeverity,
+  type IDiagnosticLocation,
+} from '@stainlex/diagnostics';
 import type { Ajv, ValidateFunction } from 'ajv';
 
+import {
+  extensibleNodeKeys,
+  literalValueKeys,
+  namedNodeKeys,
+} from '../constants/reference-scan-keys.constant.js';
 import type { IOpenApiParameter } from '../interfaces/i-openapi-parameter.js';
 import type { IOpenApiRequestBody } from '../interfaces/i-openapi-request-body.js';
 import type { IOpenApiResponse } from '../interfaces/i-openapi-response.js';
@@ -19,6 +28,54 @@ import type { SpecDiagnosticService } from './spec-diagnostic.service.js';
 import type { SpecPointerService } from './spec-pointer.service.js';
 
 /**
+ * Tells whether a keyword's value is the author's data, in which a `$ref` is no reference.
+ *
+ * @param key - the keyword.
+ * @param value - its value.
+ * @returns `true` for {@link literalValueKeys}, an extension, and a 3.1 schema's list of examples.
+ */
+function isLiteralValue(key: string, value: unknown): boolean {
+  return (
+    literalValueKeys.has(key) ||
+    key.startsWith('x-') ||
+    (key === 'examples' && Array.isArray(value))
+  );
+}
+
+/**
+ * Tells whether to look for references below a node: an object or a list, but not a schema with its
+ * own `$id`, because a `#/…` reference below it starts at that schema, not at the spec.
+ */
+function isSearched(node: unknown): node is object {
+  return (
+    typeof node === 'object' && node !== null && !('$id' in node && typeof node.$id === 'string')
+  );
+}
+
+/** Keeps the `$ref` of a link and leaves out the rest, which holds the data the link sends. */
+function pickLinkReference(link: unknown): unknown {
+  return typeof link === 'object' && link !== null && '$ref' in link ? { $ref: link.$ref } : null;
+}
+
+/**
+ * Picks the part of a node's child that can hold references.
+ *
+ * @param mapKey - the key the node is the value of, when its own keys are names; else `null`.
+ * @param key - the child's key.
+ * @param child - the child.
+ * @returns the child, the `$ref` alone of a link, or `null` for the author's data.
+ */
+function pickSearchedPart(mapKey: string | null, key: string, child: unknown): unknown {
+  if (mapKey === null) {
+    return isLiteralValue(key, child) ? null : child;
+  }
+  if (mapKey === 'links') {
+    return pickLinkReference(child);
+  }
+  return extensibleNodeKeys.has(mapKey) && key.startsWith('x-') ? null : child;
+}
+
+/**
  * Resolves a `$ref` inside the spec, and reports one it cannot resolve.
  *
  * @remarks
@@ -27,6 +84,9 @@ import type { SpecPointerService } from './spec-pointer.service.js';
  * `OAS/ReferenceNotFound` or `Schema/ExternalReference`; they are not reported again (D35).
  */
 export class ReferenceResolverService {
+  /** The not-found messages already reported to each run's collector. */
+  private readonly reportedMessagesByRun = new WeakMap<DiagnosticCollector, Set<string>>();
+
   private readonly validateSchema: ValidateFunction<IOpenApiSchema>;
   private readonly validateParameter: ValidateFunction<IOpenApiParameter>;
   private readonly validateRequestBody: ValidateFunction<IOpenApiRequestBody>;
@@ -126,6 +186,84 @@ export class ReferenceResolverService {
   }
 
   /**
+   * Reports every reference inside the spec that points at nothing and that no lookup has reported:
+   * nothing generated reads it, so it is a Warning and the build carries on (D240).
+   *
+   * @param spec - the loaded spec.
+   * @param collector - holds what the lookups reported, and receives one `OAS/ReferenceNotFound`
+   *   Warning per broken reference, at the first `$ref` that has it.
+   * @remarks
+   * Run it after the SDK model is built, when every reference a method uses has been looked up.
+   * Only a JSON pointer (`#/…`) is checked. An example, a default, an enum, a constant, an `x-`
+   * extension and what a link sends hold data, so a `$ref` inside one is not a reference. Nothing
+   * below a schema with its own `$id` is checked.
+   */
+  reportUnusedBrokenReferences(spec: ISpecDocument, collector: DiagnosticCollector): void {
+    const references: Array<[string, string]> = [];
+    this.collectReferences(spec.bundledDocument, '', null, references);
+    // Reversed, so a reference written several times keeps its first pointer.
+    for (const [reference, jsonPointer] of new Map(references.reverse())) {
+      const segments = reference.startsWith('#/') ? this.parseFragment(reference.slice(1)) : null;
+      if (segments !== null && this.walk(spec.bundledDocument, segments) === null) {
+        this.reportNotFound(
+          collector,
+          this.specPointerService.locateNode(spec.positions, jsonPointer),
+          reference,
+          DiagnosticSeverity.warning,
+        );
+      }
+    }
+  }
+
+  /**
+   * Collects every reference below a node with the pointer of its `$ref`, in document order.
+   *
+   * @param node - the node to search.
+   * @param jsonPointer - its pointer.
+   * @param mapKey - the key the node is the value of, when the node's own keys are names the author
+   *   chose; `null` when they are keywords.
+   * @param references - receives each reference and its pointer.
+   */
+  private collectReferences(
+    node: unknown,
+    jsonPointer: string,
+    mapKey: string | null,
+    references: Array<[string, string]>,
+  ): void {
+    if (!isSearched(node)) {
+      return;
+    }
+    for (const [key, child] of Object.entries(node)) {
+      const childPointer = this.specPointerService.childOf(jsonPointer, key);
+      if (key === '$ref' && typeof child === 'string') {
+        references.push([child, childPointer]);
+      } else {
+        const childMapKey = mapKey === null && namedNodeKeys.has(key) ? key : null;
+        const searchedPart = pickSearchedPart(mapKey, key, child);
+        this.collectReferences(searchedPart, childPointer, childMapKey, references);
+      }
+    }
+  }
+
+  /**
+   * Records a reference that does not resolve, once per run however many `$ref`s have it.
+   */
+  private reportNotFound(
+    collector: DiagnosticCollector,
+    location: IDiagnosticLocation,
+    reference: string,
+    severity: DiagnosticSeverity.error | DiagnosticSeverity.warning,
+  ): void {
+    const message = `The reference '${reference}' points at nothing, or at the wrong kind of node, in this spec.`;
+    const reportedMessages = this.reportedMessagesByRun.get(collector) ?? new Set<string>();
+    this.reportedMessagesByRun.set(collector, reportedMessages);
+    if (!reportedMessages.has(message)) {
+      reportedMessages.add(message);
+      this.specDiagnosticService.reportReferenceNotFound(collector, location, message, severity);
+    }
+  }
+
+  /**
    * Looks a reference up as the node `validate` accepts, and reports it when it points at nothing
    * or at a node of another kind.
    */
@@ -140,10 +278,11 @@ export class ReferenceResolverService {
     }
     const target = this.lookUpAs(spec, reference, validate);
     if (target === null) {
-      this.specDiagnosticService.reportReferenceNotFound(
+      this.reportNotFound(
         collector,
         this.specPointerService.locateNode(spec.positions, this.locateReference(spec, reference)),
-        `The reference '${reference}' points at nothing, or at the wrong kind of node, in this spec.`,
+        reference,
+        DiagnosticSeverity.error,
       );
     }
     return target;
