@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findWrittenTable } from './find-written-table.function.js';
+import { findUpdatedColumns, findWrittenTable } from './find-written-table.function.js';
 
 describe('findWrittenTable (F50, task 1723)', () => {
   it.each([
@@ -26,5 +26,26 @@ describe('findWrittenTable (F50, task 1723)', () => {
 
   it('does not give the table behind a schema name, so no list has it', () => {
     expect(findWrittenTable('UPDATE main.session SET expiresAt = 0')).toBe('main');
+  });
+});
+
+describe('findUpdatedColumns (F50, task 1724)', () => {
+  it.each([
+    ['UPDATE incident SET name = ?1', ['name']],
+    ["UPDATE incident SET a = 'x, b = 1 WHERE', b = MAX(1, (SELECT 2)) WHERE id = ?1", ['a', 'b']],
+    ['update incident\n  set a = 1, b = c\n  where d = 1 and e = 2', ['a', 'b']],
+    ['UPDATE incident SET a = other.a, b = 2 FROM other WHERE other.id = 1', ['a', 'b']],
+  ])('finds the columns of %s', (sql, columns) => {
+    expect(findUpdatedColumns(sql)).toEqual(columns);
+  });
+
+  it.each([
+    'DELETE FROM incident',
+    'UPDATE incident SET (a, b) = (1, 2)',
+    'UPDATE incident SET a = 1, "b" = 2',
+    'INSERT INTO incident (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET a = 1',
+    'WITH old AS (SELECT 1) UPDATE incident SET a = 1',
+  ])('reads none from %s', (sql) => {
+    expect(findUpdatedColumns(sql)).toBeNull();
   });
 });

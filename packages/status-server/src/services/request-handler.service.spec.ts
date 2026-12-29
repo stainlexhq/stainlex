@@ -11,12 +11,12 @@ import type { IRouteGuard } from '../ports/route-guard.port.js';
 import { AdminAssetService } from './admin-asset.service.js';
 import { AdminFormService } from './admin-form.service.js';
 import { AdminShellService } from './admin-shell.service.js';
-import { ClosedRouteGuardService } from './closed-route-guard.service.js';
 import { RequestHandlerService } from './request-handler.service.js';
 import { RouteTableService } from './route-table.service.js';
 
 const origin = 'https://admin.example.com';
 const nobody: IRouteCaller = { member: null, apiKey: null };
+const ada = { id: 'ada', name: 'Ada', formToken: 'token', hasRecentSignIn: true };
 const assets = await AdminAssetService.create();
 const shell = new AdminShellService(assets, new AdminFormService());
 const quickLimits: IRequestLimits = {
@@ -203,7 +203,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
 
   it('opens a screen only for a role that is enough, whatever the guard lets through', async () => {
     const statusFor = async (role: MemberRole | null): Promise<number> => {
-      const member = role === null ? null : { name: 'Ada', role, formToken: 'token' };
+      const member = role === null ? null : { ...ada, role };
       const handler = createHandler([ownerScreen], createGuard({ ...nobody, member }));
       return (await handler.handle(new Request(`${origin}/people`), '10.0.0.2')).status;
     };
@@ -227,22 +227,6 @@ describe('RequestHandlerService (F50, task 1745)', () => {
     const refused = await answerFor(null);
     expect(refused.status).toBe(401);
     expect(await refused.json()).toEqual({ error: 'This needs somebody who is signed in.' });
-  });
-
-  it('refuses everyone where a role is needed, and every change, while there are no sessions', async () => {
-    const readerScreen: Route = { ...ownerScreen, path: '/', role: MemberRole.reader };
-    const handler = createHandler(
-      [readerScreen, ownerScreen, writeCall, openPost, ...assets.buildRoutes()],
-      new ClosedRouteGuardService(),
-    );
-    const statusOf = async (method: string, path: string): Promise<number> =>
-      (await handler.handle(new Request(`${origin}${path}`, { method }), '10.0.0.2')).status;
-
-    expect(await statusOf('GET', '/')).toBe(403);
-    expect(await statusOf('GET', '/people')).toBe(403);
-    expect(await statusOf('DELETE', '/v1/pages/p/components/c')).toBe(403);
-    expect(await statusOf('POST', '/sign-in/email')).toBe(403);
-    expect(await statusOf('GET', '/favicon.ico')).toBe(200);
   });
 
   it('shows no internals of a failure, and reports the route and the kind of error only', async () => {

@@ -179,6 +179,9 @@ Statuspage's: an incident's name has 255 characters, an update 25,000.
 page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
 finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
 
+Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
+no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
+
 ## B. `status.yml`
 
 Only what belongs to the host. A JSON schema validates it (`stainlex status schema`). Unknown keys are errors (P1). A
@@ -268,7 +271,7 @@ scope is the session: no API key opens it.
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
 | `open` | 300 a minute for an IP address |
-| `signIn` | 10 in 10 minutes for an IP address, and 5 in 15 minutes for an account |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 in 15 minutes for an account from one address |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 
