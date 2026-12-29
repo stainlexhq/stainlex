@@ -20,6 +20,16 @@ export interface IFakeIssuerFaults {
   hasNoSignature?: boolean;
   /** Every call fails, as with no network. */
   isDown?: boolean;
+  /** Every call is taken and never answered. */
+  isSilent?: boolean;
+  /** Every answer has this status and a page instead of JSON, as from a proxy with a fault. */
+  brokenStatus?: number;
+  /** How many characters too many the description has. */
+  paddingLength?: number;
+  /** Refuses the app with a 401 and `WWW-Authenticate`, as the standard has it for a secret in the header. */
+  hasChallenge?: boolean;
+  /** Gives an access token and no ID token. */
+  hasNoIdToken?: boolean;
   /** Takes the app's secret in the header only. */
   isSecretInHeader?: boolean;
 }
@@ -152,6 +162,12 @@ export class FakeIssuer {
   private async answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const path = request.url ?? '';
     this.calls.push(path);
+    const { isSilent, brokenStatus } = this.faults;
+    if (isSilent === true) return;
+    if (brokenStatus !== undefined) {
+      response.writeHead(brokenStatus, { 'Content-Type': 'text/html' }).end('<h1>Sorry</h1>');
+      return;
+    }
     if (path.endsWith('/.well-known/openid-configuration')) {
       sendJson(response, 200, this.describe());
     } else if (path.endsWith('/keys')) {
@@ -169,6 +185,7 @@ export class FakeIssuer {
       authorization_endpoint: `${this.issuer}/authorize`,
       token_endpoint: `${this.issuer}/token`,
       jwks_uri: `${this.issuer}/keys`,
+      padding: 'x'.repeat(this.faults.paddingLength ?? 0),
       response_types_supported: ['code'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
@@ -178,14 +195,26 @@ export class FakeIssuer {
     };
   }
 
+  private isOurApp(request: IncomingMessage, form: URLSearchParams): boolean {
+    const isInHeader = request.headers.authorization !== undefined;
+    return (
+      readClient(request, form) === `${testClient.id}:${testClient.secret}` &&
+      isInHeader === (this.faults.isSecretInHeader === true)
+    );
+  }
+
+  private refuseApp(response: ServerResponse): void {
+    if (this.faults.hasChallenge === true) {
+      response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="apps"' }).end();
+    } else {
+      sendJson(response, 400, { error: 'invalid_client' });
+    }
+  }
+
   private async exchangeCode(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const form = await readForm(request);
-    const isInHeader = request.headers.authorization !== undefined;
-    const isOurApp =
-      readClient(request, form) === `${testClient.id}:${testClient.secret}` &&
-      isInHeader === (this.faults.isSecretInHeader === true);
-    if (!isOurApp) {
-      sendJson(response, 400, { error: 'invalid_client' });
+    if (!this.isOurApp(request, form)) {
+      this.refuseApp(response);
       return;
     }
     const code = form.get('code') ?? '';
@@ -196,7 +225,11 @@ export class FakeIssuer {
       return;
     }
     const idToken = await this.signToken(query.get('nonce') ?? '');
-    sendJson(response, 200, { access_token: 'unused', token_type: 'Bearer', id_token: idToken });
+    sendJson(response, 200, {
+      access_token: 'unused',
+      token_type: 'Bearer',
+      ...(this.faults.hasNoIdToken === true ? {} : { id_token: idToken }),
+    });
   }
 
   private async signToken(nonce: string): Promise<string> {

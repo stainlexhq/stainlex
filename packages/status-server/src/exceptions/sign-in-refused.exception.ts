@@ -16,11 +16,13 @@ export class SignInRefusedException extends DomainException {
    * @param refusal - why, which picks the words.
    * @param detail - for the log of the host: the error code of the provider or of the library, such as `invalid_client`
    *   for a secret that has run out. Never a value, a token or a person.
+   * @param knownIssuers - for `knownByAnotherMethod`, the providers the person already signs in with.
    */
   constructor(
     readonly refusal: SignInRefusal,
     readonly detail: string | null = null,
+    readonly knownIssuers: readonly string[] = [],
   ) {
-    super(signInRefusalWords[refusal]);
+    super(signInRefusalWords[refusal].text);
   }
 }
