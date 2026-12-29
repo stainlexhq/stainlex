@@ -7,6 +7,7 @@ import { ApiDoctorService } from './services/api-doctor.service.js';
 import { ApiFrameService } from './services/api-frame.service.js';
 import { DoctorAddressService } from './services/doctor-address.service.js';
 import { DoctorAdminService } from './services/doctor-admin.service.js';
+import { DoctorBackupService } from './services/doctor-backup.service.js';
 import { DoctorFeedService } from './services/doctor-feed.service.js';
 import { DoctorHostService } from './services/doctor-host.service.js';
 import { DoctorPageFileService } from './services/doctor-page-file.service.js';
@@ -19,8 +20,8 @@ import { DoctorService } from './services/doctor.service.js';
  * Builds one run of `status doctor` (F50, design part 3 §16.1).
  *
  * @remarks
- * This is the one list of its checks, in the order they are shown. A new one, such as the age of the last backup, is an
- * `IDoctorPart` that joins it here.
+ * This is the one list of its checks, in the order they are shown. A new one, such as the last rehearsal without the admin, is
+ * an `IDoctorPart` that joins it here.
  *
  * @param options - the settings, the stores, the database and what the checks ask with.
  * @param parts - the clock, and the randomness that names test files.
@@ -37,6 +38,7 @@ export function createDoctor(
     new DoctorHostService(options, requests, clock),
     new DoctorAdminService(options, requests, clock),
     new DoctorStoreService(options, new StoreConditionCheckService(random), random),
+    new DoctorBackupService(options, clock),
     new DoctorAddressService({ options, requests, pageFiles, clock, random }),
     feeds,
     new DoctorProviderService(options, feeds),

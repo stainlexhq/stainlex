@@ -42,6 +42,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | The proxies in front of the admin | A proxy that `trustedProxies` does not count, so that everybody shares one limit for signing in. |
 | The public store | A wrong name or key, half a key, a `gs://` store, and a store that ignores the conditions of a write. |
 | The store of the backups | No `backupTo`, or a store that cannot be written to and read from with its own key. |
+| The last backup | A last backup that is over a day old, with its time, or none at all. |
 | The public address | See below. |
 | The monitor's news, one check for each store | A monitor that has gone quiet, a clock that is ahead, and news that cannot be read. |
 | The monitor's news without a key | News that anybody can read. It names your checks and hosts. |
