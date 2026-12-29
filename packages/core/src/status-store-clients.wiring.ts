@@ -1,7 +1,16 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import { GcpMetadataTokenProvider, JsonApiGcsObjectClient } from '@stainlex/monitor-runners';
-import { type IPublishTargetSources, StoreCredentialsService } from '@stainlex/status-runners';
+import { StoreConditionCheckService } from '@stainlex/status';
+import {
+  type IPublishTargetSources,
+  RoutingPublishTarget,
+  StoreCredentialsService,
+} from '@stainlex/status-runners';
 import type { IClock } from '@stainlex/writer-kit';
+
+import type { ICoreOptions } from './interfaces/i-core-options.js';
+import { EnvService } from './services/env.service.js';
+import { PageStoreService } from './services/page-store.service.js';
 
 /**
  * Binds the clients a status page's public store is opened with (F50, design appendix §B).
@@ -23,4 +32,27 @@ export function createPageStoreClients(
       new GcpMetadataTokenProvider(httpRequester, clock),
     ),
   };
+}
+
+/**
+ * Binds what opens the public store of a status page, with the variables of the environment.
+ *
+ * @param options - the front end's clock and randomness.
+ * @param httpRequester - calls Cloud Storage.
+ * @returns the service.
+ */
+export function createPageStoreService(
+  { clock, random }: Pick<ICoreOptions, 'clock' | 'random'>,
+  httpRequester: IHttpRequester,
+): PageStoreService {
+  const storeVariables = new EnvService().resolveStatusStoreVariables();
+  return new PageStoreService(
+    new StoreCredentialsService({ read: () => storeVariables }),
+    new StoreConditionCheckService(random),
+    (address, startDirectory) =>
+      new RoutingPublishTarget(address, {
+        ...createPageStoreClients(storeVariables, httpRequester, clock),
+        startDirectory,
+      }),
+  );
 }

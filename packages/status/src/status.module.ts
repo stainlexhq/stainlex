@@ -3,7 +3,11 @@ import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import { PageScriptService } from './services/page-script.service.js';
 import { SiteDocumentService } from './services/site-document.service.js';
 import { createStatusContentServices } from './status-content.module.js';
-import { createPagePreview, createPublishPass } from './status-publish.module.js';
+import {
+  createPagePreview,
+  createPublishPass,
+  createStorePublish,
+} from './status-publish.module.js';
 import { createStatusPageServices } from './status-page.module.js';
 import { createStatusStore } from './status-store.module.js';
 
@@ -20,6 +24,7 @@ export function createStatusModule(parts: IStatusModuleParts): IStatusModule {
     createStore: (database) => createStatusStore(database, parts),
     createContentServices: (store) => createStatusContentServices(store, parts),
     createPublishPass: (pass) => createPublishPass(pass, documentSource, parts),
+    createStorePublish: () => createStorePublish(documentSource, parts),
     createPageServices: createStatusPageServices,
     createPagePreview: (store) => createPagePreview(store, pages, parts.clock),
   };

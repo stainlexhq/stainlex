@@ -1,8 +1,10 @@
 import type { IHttpRequester } from '@stainlex/monitor';
-import type { IPublishTarget, IStatusModule, StoreConditionCheckService } from '@stainlex/status';
-import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
+import type { IStatusModule } from '@stainlex/status';
+import type { IStatusRunnersModule } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
+
+import type { PageStoreService } from '../services/page-store.service.js';
 
 /** What the server of the status page is built from. */
 export interface IStatusServeParts {
@@ -12,17 +14,8 @@ export interface IStatusServeParts {
   serverModule: IStatusServerModule;
   /** Opens the database, and makes the mailer. */
   runnersModule: IStatusRunnersModule;
-  /** Finds a key that cannot work. */
-  storeCredentialsService: Pick<StoreCredentialsService, 'checkCredentials'>;
-  /** Tests that the store keeps the conditions of a write. */
-  storeConditionCheckService: Pick<StoreConditionCheckService, 'check'>;
-  /**
-   * Opens the public store.
-   *
-   * @param address - `publishTo` of `status.yml`.
-   * @param directory - the folder that a relative one is in.
-   */
-  openPageStore: (address: string, directory: string) => IPublishTarget;
+  /** Opens the public store, and refuses one that cannot be used. */
+  pageStoreService: PageStoreService;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The only source of now. */

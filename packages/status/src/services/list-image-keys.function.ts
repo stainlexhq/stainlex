@@ -8,6 +8,10 @@ import type { ISitePage } from '../interfaces/i-site-page.js';
  * @param page - the page's look.
  * @returns the keys, such as `assets/<hash>.png`; none for an image the team has not set.
  */
-export function listImageKeys({ logoKey, darkLogoKey, faviconKey }: ISitePage): string[] {
+export function listImageKeys({
+  logoKey,
+  darkLogoKey,
+  faviconKey,
+}: Pick<ISitePage, 'logoKey' | 'darkLogoKey' | 'faviconKey'>): string[] {
   return [logoKey, darkLogoKey, faviconKey].filter((key) => key !== null);
 }

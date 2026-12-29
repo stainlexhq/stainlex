@@ -1,9 +1,11 @@
-import type { IStatusModule, StatusConfigService } from '@stainlex/status';
+import type { IStatusModule, IStorePublishOutcome, StatusConfigService } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 import type { IStatusInitOutcome } from './i-status-init-outcome.js';
 import type { IStatusInitRequest } from './i-status-init-request.js';
+import type { IStatusPreviewRequest } from './i-status-preview-request.js';
+import type { IStatusPublishRequest } from './i-status-publish-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
 
 /** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
@@ -38,6 +40,22 @@ export interface IStatusCore {
    *   is taken.
    */
   serve(request: IStatusServeRequest, signal: AbortSignal): Promise<void>;
+
+  /**
+   * Publishes the page once from the database (`status publish`). It does not load the admin.
+   *
+   * @param request - which page, and where to.
+   * @returns how it ended; rejects when somebody else publishes right now, or when the database or the store cannot be used.
+   */
+  publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome>;
+
+  /**
+   * Writes the whole page to a folder and publishes nothing (`status preview`). It does not load the admin.
+   *
+   * @param request - which page, and the folder.
+   * @returns how it ended; rejects when the folder is not one for a preview, or the database cannot be used.
+   */
+  preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
 
   /**
    * Writes the files of a new status page into the start directory (`status init`), after it has tried the store and the

@@ -53,7 +53,7 @@ export class OldFileService {
   async resolveOldFiles(start: IPublishStart, model: ISiteModel): Promise<IOldFiles> {
     const manifest = start.state.manifest;
     const publishedFiles = selectOldFiles(manifest?.files ?? {});
-    const changedIds = await this.readChangedIncidentIds(start);
+    const changedIds = await this.readChangedIncidentIds(start.content, readTrustedRevision(start));
     const lostKeys = new Set(start.changedKeys.filter(isOldFileKey));
     const isAsItWas =
       manifest !== null &&
@@ -87,19 +87,30 @@ export class OldFileService {
   }
 
   /** Reads which incidents changed, or were deleted, since the revision that is public. */
-  private async readChangedIncidentIds({
-    content,
-    note,
-  }: IPublishStart): Promise<ReadonlySet<string>> {
-    const { id: pageId, revision } = content.rows.page;
-    if (revision === note.publishedRevision) return new Set();
+  private async readChangedIncidentIds(
+    { rows: { page } }: IPublishStart['content'],
+    publishedRevision: number,
+  ): Promise<ReadonlySet<string>> {
+    const { id: pageId, revision } = page;
+    if (revision === publishedRevision) return new Set();
     const rows = await this.reader.readAll<IChangedIncidentRow>({
       sql: `SELECT DISTINCT targetId AS id FROM change
   WHERE pageId = ?1 AND targetKind = ?2 AND json_extract(detailJson, '$.revision') > ?3`,
-      values: [pageId, ChangeTargetKind.incident, note.publishedRevision],
+      values: [pageId, ChangeTargetKind.incident, publishedRevision],
     });
     return new Set(rows.map(({ id }) => id));
   }
+}
+
+/**
+ * Decides up to which revision the old files of the store are right. The note says what this database last published, which may
+ * have been to another store: `publishTo` can change, and `publish --to` notes nothing. Then only `publish.json` knows.
+ */
+function readTrustedRevision({ note, state: { manifest } }: IPublishStart): number {
+  const isLastPassHere = manifest === null || manifest.serial === note.serial;
+  return isLastPassHere
+    ? note.publishedRevision
+    : Math.min(note.publishedRevision, manifest.adminRevision);
 }
 
 /** @returns the published files that may outlive the model. */
