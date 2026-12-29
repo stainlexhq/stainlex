@@ -64,6 +64,21 @@ function requireEntityTag(etag: string | undefined, key: string): string {
 }
 
 /**
+ * Narrows a listed object's modification time, by which publishing decides what is old enough to delete.
+ *
+ * @param lastModified - the instant the store listed.
+ * @param key - the object's key, for the message.
+ * @returns the instant.
+ * @throws Error when the store gave none.
+ */
+function requireModificationTime(lastModified: Date | undefined, key: string): Date {
+  if (lastModified === undefined) {
+    throw new Error(`The store listed ${key} without a modification time`);
+  }
+  return lastModified;
+}
+
+/**
  * The S3 object client over `@aws-sdk/client-s3` (F48, M16 design S-3): the Lambda entry's binding of
  * `IS3ObjectClient`. Nothing on the Workers path imports it.
  *
@@ -160,7 +175,13 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
     return (await this.listContents(bucket, prefix)).flatMap((object) =>
       object.Key === undefined
         ? []
-        : [{ key: object.Key, etag: requireEntityTag(object.ETag, object.Key) }],
+        : [
+            {
+              key: object.Key,
+              etag: requireEntityTag(object.ETag, object.Key),
+              modifiedAt: requireModificationTime(object.LastModified, object.Key),
+            },
+          ],
     );
   }
 

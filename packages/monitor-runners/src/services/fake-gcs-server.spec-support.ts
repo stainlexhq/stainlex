@@ -20,6 +20,9 @@ export interface IFakeGcsRequest {
   metadataFlavor: string | undefined;
 }
 
+/** The instant generation 0 would have; each write is one second after the one before. */
+const firstWriteMs = Date.parse('2026-12-28T10:00:00.000Z');
+
 const tokenPath = '/computeMetadata/v1/instance/service-accounts/default/token';
 const objectPathPattern = /^\/storage\/v1\/b\/([^/]+)\/o\/(.+)$/;
 const listPathPattern = /^\/storage\/v1\/b\/([^/]+)\/o$/;
@@ -45,6 +48,8 @@ export class FakeGcsServer {
   failNextReadWith: number | null = null;
   /** A body the metadata read answers instead of the object's metadata, or `null`. */
   metadataBodyOverride: string | null = null;
+  /** The `updated` a listing gives every object instead of its own, or `null`. */
+  listedUpdatedOverride: { updated: string | null } | null = null;
   /** The most objects one page of a listing holds. */
   listPageSize = 1000;
   /** How many seconds each issued token lives. */
@@ -198,10 +203,15 @@ export class FakeGcsServer {
     const start = Number(url.searchParams.get('pageToken') ?? '0');
     const end = start + this.listPageSize;
     this.reply(response, 200, {
-      items: names.slice(start, end).map((name) => ({
-        name,
-        generation: String(this.objectOf(bucket, name)?.generation),
-      })),
+      items: names.slice(start, end).map((name) => {
+        const generation = this.objectOf(bucket, name)?.generation ?? 0;
+        return {
+          name,
+          generation: String(generation),
+          updated: new Date(firstWriteMs + generation * 1000).toISOString(),
+          ...this.listedUpdatedOverride,
+        };
+      }),
       ...(end < names.length ? { nextPageToken: String(end) } : {}),
     });
   }

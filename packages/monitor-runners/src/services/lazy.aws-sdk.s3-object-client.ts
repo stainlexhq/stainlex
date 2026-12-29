@@ -1,7 +1,9 @@
+import { s3StoreVariables } from '../constants/s3-store-variables.constant.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IS3ListedObject } from '../interfaces/i-s3-listed-object.js';
 import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
+import type { IS3StoreVariables } from '../interfaces/i-s3-store-variables.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
 import { readS3ClientConfig } from './s3-client-config.function.js';
 
@@ -11,7 +13,8 @@ import { readS3ClientConfig } from './s3-client-config.function.js';
  *
  * @remarks
  * The SDK client is built with the credentials and region of the environment, as the Lambda entry builds its own, and
- * with the S3-compatible endpoint when `STAINLEX_MONITOR_S3_ENDPOINT` is set (G-21).
+ * with the S3-compatible endpoint and keys the store's own variables name (G-21; F50, X-1): the monitor's unless another
+ * set of `s3StoreVariables` is given.
  * A half-set key pair is refused the same way, naming the missing variable, before any request is built or sent.
  * When the import fails, the first call rejects and so does every later one, which the history service reads as an
  * unwritable history and fails open.
@@ -19,8 +22,14 @@ import { readS3ClientConfig } from './s3-client-config.function.js';
 export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
   private loaded: Promise<IS3ObjectClient> | null = null;
 
-  /** @param environment - where the client reads the endpoint and keys from, when the SDK first loads. */
-  constructor(private readonly environment: IRunnerEnvironment) {}
+  /**
+   * @param environment - where the client reads the store's variables from, when the SDK first loads.
+   * @param storeVariables - the names of the store's variables; the monitor's when not given.
+   */
+  constructor(
+    private readonly environment: IRunnerEnvironment,
+    private readonly storeVariables: IS3StoreVariables = s3StoreVariables.monitorHistory,
+  ) {}
 
   /** @inheritdoc */
   async getObject(bucket: string, key: string): Promise<string | null> {
@@ -82,7 +91,7 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
       import('@aws-sdk/client-s3'),
       import('./aws-sdk.s3-object-client.js'),
     ]).then(([sdk, adapter]) => {
-      const config = readS3ClientConfig(this.environment.read());
+      const config = readS3ClientConfig(this.environment.read(), this.storeVariables);
       return new adapter.AwsSdkS3ObjectClient(new sdk.S3Client(config));
     });
     return this.loaded;

@@ -4,4 +4,6 @@ export interface IS3ListedObject {
   key: string;
   /** The object's ETag with its quotes, as a read or a write of the object gives it. */
   etag: string;
+  /** When the object was last written (`LastModified`). */
+  modifiedAt: Date;
 }
