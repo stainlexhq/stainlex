@@ -13,12 +13,15 @@ function toPathShape(path: string): string {
   return path.replace(parameterPattern, lastCharacter);
 }
 
-/** @returns an expression that a whole path of a request must match; a varying part never spans a `/`. */
-function toPathExpression(path: string): RegExp {
+/**
+ * @returns an expression that a whole path of a request must match; a varying part never spans a `/`. An address of the API
+ *   may end in `.json`, as those in Statuspage's reference do (https://developer.statuspage.io/, retrieved 2026-12-29).
+ */
+function toPathExpression({ path, role }: Route): RegExp {
   const expression = path
     .replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
-    .replace(parameterPattern, '(?<$1>[^/]+)');
-  return new RegExp(`^${expression}$`);
+    .replace(parameterPattern, '(?<$1>[^/]+?)');
+  return new RegExp(`^${expression}${role === 'apiKey' ? String.raw`(?:\.json)?` : ''}$`);
 }
 
 /**
@@ -44,7 +47,7 @@ export class RouteTableService {
     this.routes = routes.toSorted((left, right) =>
       toPathShape(left.path) < toPathShape(right.path) ? -1 : 1,
     );
-    this.expressions = new Map(routes.map(({ path }) => [path, toPathExpression(path)]));
+    this.expressions = new Map(routes.map((route) => [route.path, toPathExpression(route)]));
   }
 
   /**

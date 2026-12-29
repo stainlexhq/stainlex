@@ -13,6 +13,7 @@ import type { IApiRoute, IScreenPostRoute, IScreenRoute, Route } from '../interf
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
 import type { AdminShellService } from './admin-shell.service.js';
+import { toApiError } from './api-refusal.function.js';
 import { resolveClientAddress } from './client-address.function.js';
 import { readRequestBody } from './request-body.function.js';
 import { resolveReturnPath } from './return-path.function.js';
@@ -168,7 +169,7 @@ export class RequestHandlerService {
     const isApi = new URL(request.url).pathname.startsWith(apiPathPrefix);
     headers.set('Content-Type', isApi ? 'application/json' : 'text/html; charset=utf-8');
     const body = isApi
-      ? JSON.stringify({ error: [words.text, words.command ?? []].flat().join(' ') })
+      ? JSON.stringify(toApiError(refusal))
       : this.shell.renderRefusal(words, this.resolveWantedPath(request)).toString();
     return new Response(body, { status: refusal.status, headers });
   }

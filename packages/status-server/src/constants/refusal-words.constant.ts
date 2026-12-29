@@ -16,6 +16,10 @@ export const refusalWords = {
   405: { title: 'That did not work', text: 'This address does not take that kind of request.' },
   408: { title: 'That took too long', text: 'The request did not arrive in time. Try again.' },
   413: { title: 'That is too large', text: 'Send less at once, and try again.' },
+  422: {
+    title: 'That did not work',
+    text: 'Something in it does not fit. Look again, then try once more.',
+  },
   429: { title: 'Too many requests', text: 'Wait a little, then try again.' },
   500: { title: 'Something went wrong here', text: 'It is not your fault. Try again in a minute.' },
 } satisfies Record<number, IRefusalWords>;

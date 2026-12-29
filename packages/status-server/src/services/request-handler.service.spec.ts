@@ -219,7 +219,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
 
   it('answers an API call only for a key whose scope is enough, and says no in JSON', async () => {
     const answerFor = async (scope: 'read' | 'admin' | null): Promise<Response> => {
-      const apiKey = scope === null ? null : { name: 'ci', scope: RouteScope[scope] };
+      const apiKey = scope === null ? null : { id: 'key', name: 'ci', scope: RouteScope[scope] };
       const guard = createGuard({ member: null, apiKey } as IRouteCaller);
       const request = new Request(`${origin}/v1/pages/p/components/c`, { method: 'DELETE' });
       return createHandler([writeCall], guard).handle(request, '10.0.0.2');
@@ -229,7 +229,9 @@ describe('RequestHandlerService (F50, task 1745)', () => {
     expect((await answerFor('read')).status).toBe(403);
     const refused = await answerFor(null);
     expect(refused.status).toBe(401);
-    expect(await refused.json()).toEqual({ error: 'This needs somebody who is signed in.' });
+    expect(await refused.json()).toEqual({
+      message: expect.stringContaining('Could not authenticate') as string,
+    });
   });
 
   it('shows no internals of a failure, and reports the route and the kind of error only', async () => {

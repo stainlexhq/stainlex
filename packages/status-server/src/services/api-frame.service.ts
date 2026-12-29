@@ -1,0 +1,120 @@
+import { ChangeActorKind, createStatusId, type IStatusReader } from '@stainlex/status';
+import type { IRandom } from '@stainlex/writer-kit';
+
+import { apiRules } from '../constants/api-rules.constant.js';
+import { RouteLimit } from '../enums/route-limit.enum.js';
+import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
+import type { IApiCall, IApiCallLine } from '../interfaces/i-api-call.js';
+import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
+import type { IApiRouteContext } from '../interfaces/i-route-context.js';
+import type { IApiRoute } from '../interfaces/i-route.js';
+import { isJsonObject } from './api-body.function.js';
+import { createApiRefusal, toApiRefusal } from './api-refusal.function.js';
+import { readPage } from './read-page.function.js';
+
+/** Reads JSON that a stranger sent; `undefined` for what is none. */
+function parseJson(text: string): JsonValue | undefined {
+  try {
+    return JSON.parse(text) as JsonValue;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What every call of the API has in common (F50, design part 3 §12 and appendix §D): it finds the page, reads the JSON and
+ * the `Idempotency-Key`, and turns what goes wrong into an answer in Statuspage's shape.
+ *
+ * @remarks
+ * The key, its scope and its limit are checked before, by the guard and the handler, from the line of the route table.
+ */
+export class ApiFrameService {
+  /**
+   * @param reader - reads which page this is.
+   * @param random - for the id of a change whose call brings none.
+   */
+  constructor(
+    private readonly reader: IStatusReader,
+    private readonly random: IRandom,
+  ) {}
+
+  /**
+   * Makes the line of the route table for a call.
+   *
+   * @param line - the call as its resource describes it.
+   * @returns the route, under `/v1/pages/{page_id}`.
+   */
+  buildRoute({ method, path, scope, resource, answer }: IApiCallLine): IApiRoute {
+    return {
+      method,
+      path: `/v1/pages/<pageId>${path}`,
+      role: 'apiKey',
+      limit: RouteLimit.api,
+      scope,
+      handle: async (request, context): Promise<Response> => {
+        try {
+          return await answer(await this.readCall(request, context));
+        } catch (error) {
+          throw toApiRefusal(error, resource);
+        }
+      },
+    };
+  }
+
+  /** @returns the call; rejects with 404 for a page that is not this one. */
+  private async readCall(
+    request: Request,
+    { parameters, apiKey }: IApiRouteContext,
+  ): Promise<IApiCall> {
+    const page = await readPage(this.reader);
+    if (page === null || page.id !== parameters.get('pageId')) {
+      throw new RequestRefusedException(404);
+    }
+    const actor = { kind: ChangeActorKind.token, id: apiKey.id };
+    return {
+      pageId: page.id,
+      parameters,
+      query: new URL(request.url).searchParams,
+      body: await this.readBody(request),
+      request: {
+        seenRevision: null,
+        change: { id: this.readChangeId(request), pageId: page.id, actor },
+      },
+    };
+  }
+
+  /** @returns the JSON of the call. */
+  private async readBody(request: Request): Promise<IJsonObject> {
+    const text = await request.text();
+    if (text === '') {
+      return {};
+    }
+    const type = request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase();
+    if (type !== 'application/json') {
+      throw createApiRefusal(
+        400,
+        'Send the body as JSON, with the header "Content-Type: application/json".',
+      );
+    }
+    const body = parseJson(text);
+    if (!isJsonObject(body)) {
+      throw createApiRefusal(400, 'The body is not a JSON object.');
+    }
+    return body;
+  }
+
+  /**
+   * @returns the id of the change. A repeated one gives the first result through the rule for every write (F50, design part
+   *   1 §4.2), also when both calls come at once.
+   */
+  private readChangeId({ headers }: Request): string {
+    const key = headers.get('Idempotency-Key');
+    if (key === null) {
+      return createStatusId(this.random);
+    }
+    if (!apiRules.idempotencyKeyPattern.test(key)) {
+      throw createApiRefusal(400, 'An Idempotency-Key has 1 to 255 characters, all of them ASCII.');
+    }
+    return key;
+  }
+}

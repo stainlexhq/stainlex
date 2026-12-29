@@ -345,6 +345,10 @@ scope: `read`, `write` or `admin`, each holding the one before.
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`.
 
+As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON only;
+theirs may also be form-encoded. An error is `{ "message": … }`, as their reference has it. A repeated `Idempotency-Key`
+does nothing twice and answers with what it made, as that is now; the same key for another call answers 422.
+
 ## E. Public files
 
 Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.
