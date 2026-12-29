@@ -20,6 +20,8 @@ export interface IDowntimeSteps {
   start: IDowntimeStep;
   /** Its components show "under maintenance" from the start on. */
   claim: IDowntimeStep;
-  /** It goes to "completed", and gives up its claims. */
+  /** It goes to "completed". */
   end: IDowntimeStep;
+  /** Its components no longer show "under maintenance" once it is completed; without it, a person sets them back. */
+  release: IDowntimeStep;
 }

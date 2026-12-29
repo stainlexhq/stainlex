@@ -8,6 +8,7 @@ import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { toKeptStatements } from './downtime-release.function.js';
 import { resolveDowntimeTimeline } from './downtime-timeline.function.js';
 import type { IncidentImpactService } from './incident-impact.service.js';
 import { resolveIncidentTimeline } from './incident-timeline.function.js';
@@ -85,6 +86,7 @@ export class IncidentRecordService {
     const event = { ...downtime, ...standing, impact: IncidentImpact.maintenance };
     const resolved = { kind: EventKind.maintenance, event, claims };
     return [
+      ...toKeptStatements(event, present, context.atMs),
       ...(await this.planEvent(context, pageId, resolved, present)),
       {
         sql: 'UPDATE incident SET scheduledFor = ?2, scheduledUntil = ?3, stepsJson = ?4 WHERE id = ?1',

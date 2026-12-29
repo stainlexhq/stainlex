@@ -46,6 +46,7 @@ function defineOpeningTests(databases: IStatusStoreDatabases): void {
         start: { dueAt: hour(2), isOn: true, doneAt: null },
         claim: { dueAt: hour(2), isOn: true, doneAt: null },
         end: { dueAt: hour(3), isOn: true, doneAt: null },
+        release: { dueAt: hour(3), isOn: true, doneAt: null },
       },
       updates: [
         {
@@ -80,6 +81,7 @@ function defineChangeTests(databases: IStatusStoreDatabases): void {
         start: { dueAt: hour(2), doneAt: hour(2) },
         claim: { dueAt: hour(2), doneAt: hour(2) },
         end: { dueAt: hour(4), isOn: true, doneAt: null },
+        release: { dueAt: hour(4), isOn: true, doneAt: null },
       },
     });
     expect(downtime.updates.at(-1)).toMatchObject({
@@ -130,7 +132,7 @@ function defineRefusalTests(databases: IStatusStoreDatabases): void {
       ['windowBackwards', downtimes.change(request, id, { scheduledUntil: hour(1) })],
       ['nameMissing', open({ name: ' ' })],
       ['messageMissing', open({ message: '' })],
-      ['messageMissing', downtimes.update(request, id, goTo('in_progress', { message: ' ' }))],
+      ['messageMissing', downtimes.update(request, id, goTo('scheduled', { message: ' ' }))],
       ['idTaken', open({ id })],
       ['timeInFuture', open({ displayAt: hour(1) })],
       ['Status/TargetMissing', open({ componentIds: ['absent'] })],
@@ -154,21 +156,21 @@ function defineRefusalTests(databases: IStatusStoreDatabases): void {
   });
 }
 
-/** The test of a cancellation in one tap. */
-function defineCancelTests(databases: IStatusStoreDatabases): void {
-  it('tells readers that it was cancelled, also when the person typed no text', async () => {
+/** The test of what is done in one tap. */
+function defineOneTapTests(databases: IStatusStoreDatabases): void {
+  it('tells readers that it has begun, is finished or was cancelled, also without a text', async () => {
     const { firstContent } = await openComponentServers(databases);
     const { downtimes } = firstContent;
-    const [state, usual] = ['cancelled', 'This maintenance was cancelled.'] as const;
-    const messages = [
-      [undefined, usual],
-      [' ', usual],
-      ['Not needed any more.', 'Not needed any more.'],
+    const taps = [
+      ['a', 'in_progress', undefined, 'The maintenance has begun.'],
+      ['a', 'completed', undefined, 'The maintenance is finished.'],
+      ['b', 'cancelled', ' ', 'This maintenance was cancelled.'],
+      ['c', 'cancelled', 'Not needed any more.', 'Not needed any more.'],
     ] as const;
 
-    for (const [number, [message, body]] of messages.entries()) {
-      const id = await planDowntime(firstContent, { name: String(number) });
-      await downtimes.update(describeRequest(`c${String(number)}`), id, goTo(state, { message }));
+    for (const [name, state, message, body] of taps) {
+      const id = await planDowntime(firstContent, { name, id: name.repeat(12) });
+      await downtimes.update(describeRequest(`${name} ${state}`), id, goTo(state, { message }));
       const { updates } = await requireDowntimeRead(firstContent, id);
       expect(updates.at(-1)).toMatchObject({ state, body, isPublic: true });
     }
@@ -226,6 +228,6 @@ export function defineDowntimeWindowTests(databases: IStatusStoreDatabases): voi
   defineOpeningTests(databases);
   defineChangeTests(databases);
   defineRefusalTests(databases);
-  defineCancelTests(databases);
+  defineOneTapTests(databases);
   defineOverlapTests(databases);
 }

@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 
 import { defineDowntimeClaimTests } from './status-downtimes-claims.spec-support.js';
+import { defineDowntimeCorrectionTests } from './status-downtimes-corrections.spec-support.js';
 import { defineDowntimeMoveTests } from './status-downtimes-moves.spec-support.js';
 import { defineDowntimeWindowTests } from './status-downtimes-window.spec-support.js';
 import type { IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
@@ -20,5 +21,6 @@ export function describeStatusDowntimesContract(
     defineDowntimeMoveTests(databases);
     defineDowntimeClaimTests(databases);
     defineDowntimeWindowTests(databases);
+    defineDowntimeCorrectionTests(databases);
   });
 }

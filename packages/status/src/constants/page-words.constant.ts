@@ -110,6 +110,8 @@ export const pageWords = {
     windowNow: 'Planned window now',
     window: (start: string, end: string): string => `${start} to ${end}`,
     plannedMaintenance: 'Planned maintenance',
+    maintenanceBegun: 'The maintenance has begun.',
+    maintenanceFinished: 'The maintenance is finished.',
     maintenanceCancelled: 'This maintenance was cancelled.',
     nothingPlanned: 'Nothing is planned.',
     nothingSoon: 'Nothing in the next 7 days. Later:',

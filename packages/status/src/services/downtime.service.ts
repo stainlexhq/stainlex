@@ -1,6 +1,7 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { pageWords } from '../constants/page-words.constant.js';
+import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
 import { TargetMissingException } from '../exceptions/target-missing.exception.js';
@@ -16,9 +17,11 @@ import type { IDowntimeFields } from '../interfaces/i-downtime-fields.js';
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fields.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
+import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
-import { mergeFields } from './change-texts.function.js';
+import { mergeFields, toChangeTexts } from './change-texts.function.js';
+import type { ComponentStatusService } from './component-status.service.js';
 import {
   assertDowntimeFields,
   assertSettledFieldsKept,
@@ -34,15 +37,27 @@ import {
   orderIncidentUpdates,
 } from './incident-check.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
-import { describeNextUpdate } from './incident-update.function.js';
+import { toIncidentTexts } from './incident-texts.function.js';
+import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { readDowntime } from './read-downtime.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
+
+/**
+ * What readers are told when a move has no text. `/api/v2` has no state for a cancelled downtime, so there only this text
+ * says it (design part 2 §8.3).
+ */
+const usualTexts: ReadonlyMap<IncidentState, string> = new Map([
+  [IncidentState.inProgress, pageWords.events.maintenanceBegun],
+  [IncidentState.completed, pageWords.events.maintenanceFinished],
+  [IncidentState.cancelled, pageWords.events.maintenanceCancelled],
+]);
 
 /** An update still to be put into the timeline of a downtime. */
 type NewUpdate = IDowntimeUpdateFields & Required<Pick<IDowntimeUpdateFields, 'updateId'>>;
 
 /**
- * Plans, starts, extends, finishes and cancels the downtime of a page (F50, design part 2 §8; SP-52, SP-53, SP-59, SP-60).
+ * Plans, starts, extends, finishes, cancels, corrects and deletes the downtime of a page (F50, design part 2 §8; SP-33, SP-34, SP-52, SP-53, SP-59,
+ * SP-60).
  *
  * @remarks
  * Which states may follow each other is in `downtimeMoves` and nowhere else. While it is going on, a downtime claims "under
@@ -53,11 +68,13 @@ export class DowntimeService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns a downtime as it is to be into statements.
+   * @param statuses - keeps the record of what each component shows.
    * @param random - for the ids of downtime and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
+    private readonly statuses: ComponentStatusService,
     private readonly random: IRandom,
   ) {}
 
@@ -110,8 +127,9 @@ export class DowntimeService {
    * Adds an update: a new text or a new state. This is how a downtime is started, checked, finished and cancelled.
    *
    * @remarks
-   * An update with an earlier time is put in its place, such as a start that was written without the admin. A cancellation
-   * needs no text: without one, it says that the maintenance was cancelled.
+   * An update with an earlier time is put in its place, such as a start that was written without the admin; a step of the
+   * clock never comes before the last update. A start, an end and a cancellation need no text: without one, a usual sentence
+   * says it.
    *
    * @param request - who asks.
    * @param downtimeId - the downtime.
@@ -145,7 +163,7 @@ export class DowntimeService {
    * the steps of the end move with it.
    *
    * @remarks
-   * Once it has begun, only its title, its end and whether it ends by itself can change; once it is over, nothing can.
+   * Once it has begun, only its title and what concerns its end can change; once it is over, nothing can.
    *
    * @param request - who asks.
    * @param downtimeId - the downtime.
@@ -186,6 +204,73 @@ export class DowntimeService {
     });
   }
 
+  /**
+   * Corrects the text or the time of an update, also when the downtime is over. The page then marks it "edited", and the
+   * change log keeps the old text.
+   *
+   * @param request - who asks.
+   * @param downtimeId - the downtime.
+   * @param updateId - the update.
+   * @param edit - its new text or time; what is left out stays.
+   * @returns the change as logged, with the old values.
+   * @throws {ChangeRefusedException} when there is no such update, the text does not fit, or the time is still to come or
+   *   would change the order of the updates.
+   * @throws {TargetMissingException} when the downtime is not there.
+   */
+  editUpdate(
+    request: IContentRequest,
+    downtimeId: string,
+    updateId: string,
+    edit: Partial<IIncidentUpdateEdit>,
+  ): Promise<IChangeRecord> {
+    const { pageId } = request.change;
+    const change = {
+      ...{ action: 'editUpdate', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
+      writtenTexts: toIncidentTexts({ updateId, ...edit }),
+    };
+    return this.write(request, change, async (context) => {
+      const { reader, atMs } = context;
+      const present = await requireDowntime(reader, pageId, downtimeId);
+      const { updates, replaced } = applyUpdateEdit(present.updates, updateId, edit, atMs);
+      updates.forEach(assertUpdateText);
+      const changed = { ...present, updates: orderDowntimeUpdates(updates, atMs, edit.displayAt) };
+      const statements = await this.records.planDowntime(context, pageId, changed, present);
+      return { statements, replacedTexts: toIncidentTexts(replaced) };
+    });
+  }
+
+  /**
+   * Deletes a downtime with its updates. The change log keeps every text, and what its components showed stays on record, as
+   * with an incident.
+   *
+   * @param request - who asks.
+   * @param downtimeId - the downtime.
+   * @returns the change as logged, with the downtime's texts, its oldest update first.
+   * @throws {TargetMissingException} when the downtime is not there.
+   */
+  delete(request: IContentRequest, downtimeId: string): Promise<IChangeRecord> {
+    const { pageId } = request.change;
+    const target = { kind: ChangeTargetKind.incident, id: downtimeId };
+    const change = { action: 'delete', target, writtenTexts: [] };
+    return this.write(request, change, async ({ reader, atMs }) => {
+      const present = await requireDowntime(reader, pageId, downtimeId);
+      const { name, state, scheduledFor, scheduledUntil, updates } = present;
+      return {
+        statements: [
+          { sql: 'DELETE FROM incident WHERE id = ?1', values: [downtimeId] },
+          ...this.statuses.toSpanStatements(pageId, atMs),
+        ],
+        replacedTexts: [
+          ...toChangeTexts({ name, state }),
+          ...toDowntimeTexts({ scheduledFor, scheduledUntil }),
+          ...updates.flatMap(({ body, displayAt }) =>
+            toIncidentTexts({ displayAt, message: body }),
+          ),
+        ],
+      };
+    });
+  }
+
   /** Makes a content write for a request. */
   private write(
     { seenRevision, change }: IContentRequest,
@@ -204,7 +289,9 @@ async function addUpdate(
   fields: NewUpdate,
 ): Promise<IIncidentUpdate[]> {
   await assertIdsFree(reader, [fields.updateId]);
-  const { update, from } = describeNextUpdate(present, withCancelText(fields), atMs);
+  const fitting = withFittingTime(actor.kind, present, fields);
+  const { update: described, from } = describeNextUpdate(present, fitting, atMs);
+  const update = withUsualText(described, from);
   assertDowntimeMoveAllowed(actor.kind, present, [from, update.state]);
   assertUpdateText(update);
   const updates = orderDowntimeUpdates([...present.updates, update], atMs, fields.displayAt);
@@ -213,14 +300,22 @@ async function addUpdate(
 }
 
 /**
- * @returns what a maker says, with a text for a cancellation without one: Statuspage's tools know no such state, so in
- *   `/api/v2` only the last update says it (design part 2 §8.3).
+ * @returns what a maker says. A late step of the clock, dated before something that was said since, takes the time of that:
+ *   the clock can choose no other, and must not be stuck.
  */
-function withCancelText(fields: NewUpdate): NewUpdate {
-  const isWithoutText = (fields.message ?? '').trim() === '';
-  return fields.state === IncidentState.cancelled && isWithoutText
-    ? { ...fields, message: pageWords.events.maintenanceCancelled }
+function withFittingTime(maker: ChangeActorKind, present: IDowntime, fields: NewUpdate): NewUpdate {
+  const lastTime = present.updates.at(-1)?.displayAt;
+  const { displayAt } = fields;
+  const isTooEarly = displayAt !== undefined && lastTime !== undefined && displayAt < lastTime;
+  return maker === ChangeActorKind.clock && isTooEarly
+    ? { ...fields, displayAt: lastTime }
     : fields;
+}
+
+/** @returns the update, with the usual sentence when it moves the downtime and its maker wrote none: one tap is enough. */
+function withUsualText(update: IIncidentUpdate, from: IncidentState): IIncidentUpdate {
+  if (update.body.trim() !== '' || update.state === from) return update;
+  return { ...update, body: usualTexts.get(update.state) ?? '' };
 }
 
 /** @returns the updates in the order of their times; throws when the new one is still to come. */

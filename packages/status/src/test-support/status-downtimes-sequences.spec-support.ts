@@ -12,6 +12,7 @@ const distancesMs = [0, 1, 300_000, 3_600_000, 40 * 86_400_000];
 interface IKnownDowntime {
   componentIds: readonly string[];
   hasBegun: boolean;
+  isReleasingComponents: boolean;
   /** The time of its last update. */
   lastMs: number;
 }
@@ -56,19 +57,24 @@ export class RandomDowntimes {
       ...{ id, name: 'Upgrade', message: 'Planned work.', componentIds },
       ...{ scheduledFor, scheduledUntil: scheduledFor + 1000 },
     });
-    this.known.set(id, { componentIds, hasBegun: false, lastMs: nowMs });
+    const known = { componentIds, hasBegun: false, isReleasingComponents: true, lastMs: nowMs };
+    this.known.set(id, known);
   }
 
   /** Records a downtime that is running already, perhaps since long ago. */
   private async openRunning(service: DowntimeService, nowMs: number): Promise<void> {
     const componentIds = this.chooseComponents();
     const scheduledFor = nowMs - this.tools.pick(distancesMs);
-    const id = this.makeId('running', String(scheduledFor), ...componentIds);
+    const isReleasingComponents = this.tools.pick([true, false]);
+    const words = ['running', String(scheduledFor), String(isReleasingComponents)];
+    const id = this.makeId(...words, ...componentIds);
     await service.open(describeRequest(`running ${id}`), {
       ...{ id, name: 'Upgrade', message: 'It is running.', componentIds },
       ...{ scheduledFor, scheduledUntil: nowMs + 1000, state: IncidentState.inProgress },
+      isReleasingComponents,
     });
-    this.known.set(id, { componentIds, hasBegun: true, lastMs: nowMs });
+    const known = { componentIds, hasBegun: true, isReleasingComponents, lastMs: nowMs };
+    this.known.set(id, known);
     this.beginInModel(id, componentIds, scheduledFor);
   }
 
@@ -95,7 +101,10 @@ export class RandomDowntimes {
   /** Finishes a downtime that is running, now or late with an earlier time. */
   private async finish(service: DowntimeService, nowMs: number): Promise<void> {
     const known = this.pickKnown(({ hasBegun }) => hasBegun);
-    if (known !== undefined) await this.end(service, known, IncidentState.completed, nowMs);
+    if (known === undefined) return;
+    await this.end(service, known, IncidentState.completed, nowMs);
+    const [, { componentIds, isReleasingComponents }] = known;
+    if (!isReleasingComponents) this.keepInModel(componentIds);
   }
 
   /** Cancels a downtime, planned or running. */
@@ -130,6 +139,15 @@ export class RandomDowntimes {
     // Without a time it is now, or the last update's when that comes from a faster clock.
     downtime.lastMs = displayAt ?? Math.max(nowMs, downtime.lastMs);
     return downtime.lastMs;
+  }
+
+  /** Sets the components under maintenance by hand, unless a person said something worse, or they left the page. */
+  private keepInModel(componentIds: readonly string[]): void {
+    const { ownStatuses, archivedIds } = this.model;
+    for (const id of componentIds) {
+      const isWell = ownStatuses.get(id) === ComponentStatus.operational;
+      if (isWell && !archivedIds.has(id)) ownStatuses.set(id, ComponentStatus.underMaintenance);
+    }
   }
 
   private beginInModel(id: string, componentIds: readonly string[], startedAt: number): void {

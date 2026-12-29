@@ -29,6 +29,7 @@ export function toDowntimeFields({
     isStartAutomatic: steps.start.isOn,
     isClaimingComponents: steps.claim.isOn,
     isEndAutomatic: steps.end.isOn,
+    isReleasingComponents: steps.release.isOn,
   };
 }
 
@@ -48,7 +49,8 @@ export function describeDowntimeParts({
   IDowntime,
   'name' | 'scheduledFor' | 'scheduledUntil' | 'components' | 'steps'
 > {
-  const { isStartAutomatic, isClaimingComponents, isEndAutomatic } = switches;
+  const { isStartAutomatic, isClaimingComponents, isEndAutomatic, isReleasingComponents } =
+    switches;
   const status = isClaimingComponents
     ? ComponentStatus.underMaintenance
     : ComponentStatus.operational;
@@ -56,6 +58,7 @@ export function describeDowntimeParts({
     start: { dueAt: scheduledFor, isOn: isStartAutomatic, doneAt: null },
     claim: { dueAt: scheduledFor, isOn: isClaimingComponents, doneAt: null },
     end: { dueAt: scheduledUntil, isOn: isEndAutomatic, doneAt: null },
+    release: { dueAt: scheduledUntil, isOn: isReleasingComponents, doneAt: null },
   };
   const components = [...new Set(componentIds)].map((id) => ({ id, status }));
   return { name, scheduledFor, scheduledUntil, components, steps };
