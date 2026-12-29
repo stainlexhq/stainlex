@@ -220,7 +220,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Status/HostsNotSeparate', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key' },
   { code: 'Status/SharedProvider', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'Page or admin share a provider or name server with a host named in the monitor\'s feed' },
   { code: 'Status/NodeTooOld', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Node is older than 24.15' },
-  { code: 'Status/DatabaseUnusable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Missing, damaged, locked by another server, or on a network disk' },
+  { code: 'Status/DatabaseUnusable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex' },
   { code: 'Status/SchemaStepFailed', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'An upgrade step was rolled back; names the version to return to' },
   { code: 'Status/StoreWithoutConditions', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'The public store ignored a conditional write' },
   { code: 'Status/StoreOnlyFromGoogle', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'A store is `gs://`: it opens only on Google\'s machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store' },
