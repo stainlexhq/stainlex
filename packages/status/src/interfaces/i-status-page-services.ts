@@ -1,4 +1,5 @@
 import type { ApiV2SummaryService } from '../services/api-v2-summary.service.js';
+import type { FeedDocumentService } from '../services/feed-document.service.js';
 import type { FrontPageService } from '../services/front-page.service.js';
 import type { HistoryPageService } from '../services/history-page.service.js';
 import type { IncidentPageService } from '../services/incident-page.service.js';
@@ -6,7 +7,7 @@ import type { NotFoundPageService } from '../services/not-found-page.service.js'
 import type { PageAssetService } from '../services/page-asset.service.js';
 import type { UptimePageService } from '../services/uptime-page.service.js';
 
-/** What draws the public page (F50, design part 3 §11). Later tasks add the feeds. */
+/** What draws the public page (F50, design part 3 §11). */
 export interface IStatusPageServices {
   /** The style, the typefaces and the icon every page loads. */
   readonly assets: PageAssetService;
@@ -22,4 +23,6 @@ export interface IStatusPageServices {
   readonly notFoundPage: NotFoundPageService;
   /** The `/api/v2` files, for tools that read Statuspage's. */
   readonly apiV2: ApiV2SummaryService;
+  /** The RSS and Atom feeds. */
+  readonly feeds: FeedDocumentService;
 }

@@ -11,6 +11,7 @@ import { SignInMethodInvalidException } from './exceptions/sign-in-method-invali
 import type { IOpenIdConnectRule } from './interfaces/i-open-id-connect-rule.js';
 import type { ISignInProvider } from './interfaces/i-sign-in-provider.js';
 import type { IProviderSignInMethod } from './ports/provider-sign-in-method.port.js';
+import { GithubSignInMethod } from './services/github.sign-in-method.js';
 import { GoogleRuleService } from './services/google-rule.service.js';
 import { MicrosoftRuleService } from './services/microsoft-rule.service.js';
 import { OpenIdConnectSignInMethod } from './services/openid-connect.sign-in-method.js';
@@ -25,7 +26,7 @@ import { OtherProviderRuleService } from './services/other-provider-rule.service
  * @returns the providers. One that is set up wrongly is left out, and the others go on.
  */
 export function createSignInProviders(
-  { google, microsoft, oidc }: IStatusSignInConfig,
+  { google, github, microsoft, oidc }: IStatusSignInConfig,
   fetchFromProvider: CustomFetch,
   reportFailure: (line: LogLine) => void,
 ): ISignInProvider[] {
@@ -53,6 +54,11 @@ export function createSignInProviders(
   return [
     ...build(google, { label: 'Google', logo: providerLogos.google }, (config) =>
       createOpenIdConnect(new GoogleRuleService(config), config),
+    ),
+    ...build(
+      github,
+      { label: 'GitHub', logo: providerLogos.github },
+      (config) => new GithubSignInMethod(config, fetchFromProvider),
     ),
     ...build(microsoft, { label: 'Microsoft', logo: providerLogos.microsoft }, (config) =>
       createOpenIdConnect(new MicrosoftRuleService(config), config),
