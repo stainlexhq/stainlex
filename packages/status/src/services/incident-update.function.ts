@@ -1,4 +1,4 @@
-import { publicIncidentStates } from '../constants/incident-moves.constant.js';
+import { publicEventStates } from '../constants/public-event-states.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
@@ -42,7 +42,7 @@ export function toUpdateComponents(
 }
 
 /**
- * Works out the update that a maker adds to an incident (F50, SP-31; design part 1 §5.4).
+ * Works out the update that a maker adds to an incident or a downtime (F50, SP-31, SP-53; design part 1 §5.4).
  *
  * @param incident - the incident as it is.
  * @param fields - what the maker says.
@@ -57,7 +57,7 @@ export function describeNextUpdate(
   fields: IIncidentUpdateFields & Required<Pick<IIncidentUpdateFields, 'updateId'>>,
   atMs: number,
 ): INextUpdate {
-  const isPublic = publicIncidentStates.includes(fields.state ?? incident.state);
+  const isPublic = publicEventStates.includes(fields.state ?? incident.state);
   const earlier = incident.updates.filter((update) => update.isPublic === isPublic);
   const displayAt = fields.displayAt ?? resolveUsualTime(incident, earlier, atMs);
   const from = findStateBefore(incident, earlier, displayAt);

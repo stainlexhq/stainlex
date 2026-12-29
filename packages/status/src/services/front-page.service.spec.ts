@@ -57,6 +57,8 @@ function createLargeModel(
       name: `Region ${position}`,
       description: null,
       position,
+      createdAtMs: 0,
+      updatedAtMs: 0,
     })),
     components: Array.from({ length: partCount }, (_, index) =>
       createComponent(`part${String(index).padStart(8, '0')}`, `Payments API ${index}`, {

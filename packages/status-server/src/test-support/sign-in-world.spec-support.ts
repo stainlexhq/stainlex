@@ -3,9 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { IStatusStore } from '@stainlex/status';
+import { createStatusModule, type IStatusStore } from '@stainlex/status';
 import {
+  interruptBeforeBatch,
   openEmptyServers,
+  type ITwoServers,
   type SettableClock,
 } from '@stainlex/status/test-support/status-store-fixture';
 import type { IRandom } from '@stainlex/writer-kit';
@@ -40,15 +42,24 @@ export interface ITestMember {
 
 /** An empty status database with two connections, as two servers have it. */
 export class SignInWorld {
+  /** The first server's store. */
+  readonly store: IStatusStore;
+
+  /** The second server's. */
+  readonly secondStore: IStatusStore;
+
+  /** The first server's clock. */
+  readonly clock: SettableClock;
+
   private constructor(
-    /** The first server's store. */
-    readonly store: IStatusStore,
-    /** The second server's. */
-    readonly secondStore: IStatusStore,
-    /** The first server's clock. */
-    readonly clock: SettableClock,
+    servers: ITwoServers,
+    private readonly database: NodeSqliteStatusDatabase,
     private readonly closeDatabase: () => Promise<void>,
-  ) {}
+  ) {
+    this.store = servers.first;
+    this.secondStore = servers.second;
+    this.clock = servers.firstClock;
+  }
 
   /** Opens one; close it after the test. */
   static async open(): Promise<SignInWorld> {
@@ -57,11 +68,27 @@ export class SignInWorld {
     const first = await NodeSqliteStatusDatabase.open(file, 'create');
     const second = await NodeSqliteStatusDatabase.open(file, 'create');
     const servers = await openEmptyServers({ openTwice: () => Promise.resolve([first, second]) });
-    return new SignInWorld(servers.first, servers.second, servers.firstClock, async () => {
+    return new SignInWorld(servers, first, async () => {
       first.close();
       second.close();
       await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     });
+  }
+
+  /**
+   * Lets something happen between what a service reads and what it writes, once.
+   *
+   * @param happen - what the other server does at that moment.
+   * @returns the store of the service.
+   */
+  openInterruptedStore(happen: () => Promise<unknown>): IStatusStore {
+    let isDone = false;
+    const database = interruptBeforeBatch(this.database, async () => {
+      if (isDone) return;
+      isDone = true;
+      await happen();
+    });
+    return createStatusModule({ clock: this.clock, random }).createStore(database);
   }
 
   /** Closes the database and deletes it. */
@@ -85,6 +112,13 @@ export class SignInWorld {
         },
       ]);
     }
+  }
+
+  /** Switches a person off, as an owner does. */
+  async disableMember(id: string): Promise<void> {
+    await this.store.outsideWrites.write([
+      { sql: 'UPDATE member SET disabledAt = 1 WHERE id = ?1', values: [id] },
+    ]);
   }
 
   /** Reads every row of a table. */

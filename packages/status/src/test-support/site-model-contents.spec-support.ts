@@ -35,7 +35,10 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
       ...{ faviconKey: 'assets/icon1.ico', isHiddenFromSearch: true },
     });
     expect(model.groups).toEqual([
-      { id: 'payments0001', name: 'Payments', description: 'Money', position: 2 },
+      {
+        ...{ id: 'payments0001', name: 'Payments', description: 'Money', position: 2 },
+        ...{ createdAtMs: madeAt, updatedAtMs: madeAt + 1 },
+      },
     ]);
     expect(model.components.map(({ id }) => id)).toEqual([
       ...['webhooks0001', 'paymentsapi1', 'sandbox00001'],

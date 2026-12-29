@@ -102,7 +102,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:00:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -110,7 +118,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:00:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -226,7 +242,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:20:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -234,7 +258,15 @@
           "lastStatus": "failed",
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:20:00.000Z",
-          "scheduleIntervalMs": 300000
+          "scheduleIntervalMs": 300000,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -471,7 +503,15 @@
           "consecutiveFailures": 2,
           "failingSince": "2026-12-29T10:00:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -480,7 +520,15 @@
           "consecutiveFailures": 2,
           "failingSince": "2026-12-29T10:00:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -683,7 +731,15 @@
           "consecutiveFailures": 2,
           "failingSince": "2026-12-29T10:20:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -692,7 +748,15 @@
           "consecutiveFailures": 2,
           "failingSince": "2026-12-29T10:20:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 2,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -826,7 +890,15 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -838,7 +910,15 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -937,7 +1017,15 @@
           "consecutiveFailures": 3,
           "failingSince": "2026-12-29T10:20:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -946,7 +1034,15 @@
           "consecutiveFailures": 3,
           "failingSince": "2026-12-29T10:20:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": null,
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1051,7 +1147,15 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1063,7 +1167,15 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 1
+          "lastClaimSeq": 1,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": null,
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1240,7 +1352,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1249,7 +1369,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1452,7 +1580,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1461,7 +1597,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1560,7 +1704,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1569,7 +1721,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1668,7 +1828,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1677,7 +1845,15 @@
           "consecutiveFailures": 0,
           "failingSince": null,
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1776,7 +1952,21 @@
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:42:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:42:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1785,7 +1975,21 @@
           "consecutiveFailures": 1,
           "failingSince": "2026-12-29T10:42:00.000Z",
           "scheduleIntervalMs": 300000,
-          "lastClaimSeq": 2
+          "lastClaimSeq": 2,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:20:00.000Z",
+              "endedAt": "2026-12-29T10:32:00.000Z",
+              "failedRuns": 3,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:42:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
@@ -1965,7 +2169,21 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 3
+          "lastClaimSeq": 3,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:46:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         },
         {
           "name": "orders",
@@ -1977,7 +2195,21 @@
           "openIncidents": [
             "oncall"
           ],
-          "lastClaimSeq": 3
+          "lastClaimSeq": 3,
+          "outages": [
+            {
+              "startedAt": "2026-12-29T10:00:00.000Z",
+              "endedAt": "2026-12-29T10:36:00.000Z",
+              "failedRuns": 4,
+              "isSlowOnly": false
+            },
+            {
+              "startedAt": "2026-12-29T10:46:00.000Z",
+              "endedAt": null,
+              "failedRuns": 1,
+              "isSlowOnly": false
+            }
+          ]
         }
       ]
     }
