@@ -1,0 +1,29 @@
+import type { IStatusContentServices } from './interfaces/i-status-content-services.js';
+import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
+import type { IStatusStore } from './interfaces/i-status-store.js';
+import { ComponentService } from './services/component.service.js';
+import { ComponentGroupService } from './services/component-group.service.js';
+import { ComponentOrderService } from './services/component-order.service.js';
+import { ComponentStartDateService } from './services/component-start-date.service.js';
+import { ComponentStatusService } from './services/component-status.service.js';
+import { LocalTimeService } from './services/local-time.service.js';
+
+/**
+ * Builds the services that read and change what the page shows (F50, design part 1 §3).
+ *
+ * @param store - the open store.
+ * @param parts - the clock and the randomness.
+ * @returns the services; later tasks add the incidents and the downtime, which share the `ComponentStatusService`.
+ */
+export function createStatusContentServices(
+  store: IStatusStore,
+  { clock, random }: IStatusModuleParts,
+): IStatusContentServices {
+  const statuses = new ComponentStatusService(random);
+  const startDates = new ComponentStartDateService(new LocalTimeService(clock), random);
+  return {
+    components: new ComponentService(store, statuses, startDates, random),
+    componentGroups: new ComponentGroupService(store, random),
+    componentOrder: new ComponentOrderService(store),
+  };
+}
