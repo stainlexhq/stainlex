@@ -62,7 +62,7 @@ export class DoctorEmergencyService implements IDoctorPart {
     ];
   }
 
-  /** Looks how long ago the last drill was. Before the first publish there is no page that anybody could rehearse with. */
+  /** Looks how long ago writing without the admin was last tried. Before the first publish there is no page that anybody could rehearse with. */
   private async checkDrill(store: IDoctorStore): Promise<IDoctorFinding[]> {
     const { drill, notMade } = doctorWords;
     if (!toCredentialFindings(store.checkCredentials()).isUsable) {
@@ -70,20 +70,41 @@ export class DoctorEmergencyService implements IDoctorPart {
       return [{ code: 'Status/CheckNotMade', severity: note, problem: notMade, nextStep }];
     }
     const target = store.open();
-    const [manifest, record] = await Promise.all([
+    const [manifest, record, takenInAt] = await Promise.all([
       target.read('publish.json'),
       target.read(drillRecordKey),
+      this.readLastTakenInAt(),
     ]);
-    return manifest === null ? [] : this.judgeDrill(store.address, record?.text ?? '');
+    return manifest === null
+      ? []
+      : this.judgeDrill(store.address, [readDrillTime(record?.text ?? ''), takenInAt]);
   }
 
-  /** @returns the reminder, when the drill that a record tells of is long ago or never was. */
-  private judgeDrill(address: string, record: string): IDoctorFinding[] {
+  /** @returns when the admin last took in a change that was written without it; `NaN` when it never did, or cannot be asked. */
+  private async readLastTakenInAt(): Promise<number> {
+    const reader = await this.options.openReader().catch(() => null);
+    const [last] =
+      (await reader?.readAll<Pick<IWaitingConflictRow, 'seenAt'>>({
+        sql: "SELECT seenAt FROM emergencyEntry WHERE state = 'takenIn' ORDER BY seenAt DESC LIMIT 1",
+        values: [],
+      })) ?? [];
+    return last?.seenAt ?? Number.NaN;
+  }
+
+  /**
+   * @param address - the public store, for the advice.
+   * @param attemptsMs - when writing without the admin was last tried: a drill, and a real write that the admin has taken in
+   *   count alike. `NaN` is no time.
+   * @returns the reminder, when the last of them is long ago or there is none.
+   */
+  private judgeDrill(address: string, attemptsMs: readonly number[]): IDoctorFinding[] {
     const { never, nextStep, old, why } = doctorWords.drill;
-    const atMs = readDrillTime(record);
-    const ageMs = this.clock.now().getTime() - atMs;
+    const nowMs = this.clock.now().getTime();
     // Another clock may be somewhat ahead of this one. A record from tomorrow would hide that none was made.
-    const isKnown = !Number.isNaN(atMs) && ageMs > -dayMs;
+    const knownMs = attemptsMs.filter((atMs) => !Number.isNaN(atMs) && nowMs - atMs > -dayMs);
+    const atMs = Math.max(...knownMs);
+    const ageMs = nowMs - atMs;
+    const isKnown = knownMs.length > 0;
     if (isKnown && ageMs <= doctorLimits.drillDueAfterMs) {
       return [];
     }
