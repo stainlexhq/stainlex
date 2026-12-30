@@ -41,6 +41,38 @@ export class SubscriberChangeService {
   }
 
   /**
+   * Changes what somebody hears of. What they agreed to stays as they said it.
+   *
+   * @param request - who changes it.
+   * @param id - the subscriber, who exists.
+   * @param componentIds - components of the page, one at least; `null` for everything on it.
+   */
+  async changeScope(
+    { change }: Pick<IContentRequest, 'change'>,
+    id: string,
+    componentIds: readonly string[] | null,
+  ): Promise<void> {
+    await this.store.outsideWrites.writeLogged(
+      {
+        ...toLoggedChange(change, subscriberActions.changeScope, id),
+        writtenTexts: [{ name: 'componentIds', text: (componentIds ?? []).join(' ') }],
+      },
+      [
+        {
+          sql: 'UPDATE subscriber SET isWholePage = ?2 WHERE id = ?1',
+          values: [id, componentIds === null ? 1 : 0],
+        },
+        { sql: 'DELETE FROM subscriberComponent WHERE subscriberId = ?1', values: [id] },
+        {
+          sql: `INSERT INTO subscriberComponent (subscriberId, componentId)
+            SELECT subscriber.id, value FROM subscriber, json_each(?2) WHERE subscriber.id = ?1`,
+          values: [id, JSON.stringify(componentIds ?? [])],
+        },
+      ],
+    );
+  }
+
+  /**
    * Has status updates sent again to an address that refused one. It makes nobody active who is not put aside.
    *
    * @param request - who does it.

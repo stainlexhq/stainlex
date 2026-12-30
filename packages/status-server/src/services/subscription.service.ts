@@ -16,6 +16,7 @@ interface ISubscriptionRow {
   state: SubscriberState;
   isWholePage: 0 | 1;
   createdAt: number;
+  consentJson: string;
   pageName: string;
 }
 
@@ -43,7 +44,7 @@ export class SubscriptionService {
    */
   async find(linkToken: string): Promise<ISubscription | null> {
     const [row] = await this.store.reader.readAll<ISubscriptionRow>({
-      sql: `SELECT subscriber.id, state, isWholePage, createdAt, page.name AS pageName
+      sql: `SELECT subscriber.id, state, isWholePage, createdAt, consentJson, page.name AS pageName
         FROM subscriber JOIN page ON page.id = pageId WHERE linkToken = ?1`,
       values: [linkToken],
     });
@@ -55,6 +56,7 @@ export class SubscriptionService {
       isActive: row.state === SubscriberState.active,
       isChoiceGone,
       createdAt: row.createdAt,
+      askedSource: this.findSource(row),
       consentText: pageWords.signUp.consent(row.pageName, componentNames),
     };
   }
@@ -72,7 +74,7 @@ export class SubscriptionService {
     const consent: ISubscriberConsent = {
       at: nowMs,
       text: subscription.consentText,
-      source: subscriberWords.confirmedSource(this.publicUrl),
+      source: subscriberWords.confirmedSource(subscription.askedSource),
     };
     const [confirmedCount] = await this.store.outsideWrites.write([
       {
@@ -88,6 +90,13 @@ export class SubscriptionService {
       },
     ]);
     return confirmedCount === 1;
+  }
+
+  /** @returns where they were asked for. Whoever confirmed before and comes back does so by the form, and has the old proof still. */
+  private findSource({ consentJson, state }: ISubscriptionRow): string {
+    return state === SubscriberState.unconfirmed
+      ? (JSON.parse(consentJson) as ISubscriberConsent).source
+      : subscriberWords.formSource(this.publicUrl);
   }
 
   /** @returns the names of the components a person chose that are still on the page, in its order. */

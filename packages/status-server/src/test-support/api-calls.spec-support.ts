@@ -4,6 +4,7 @@ import { hashText } from '../services/hash-text.function.js';
 import { adminOrigin } from './admin-access.spec-support.js';
 import { createDoctorSources } from './doctor-world.spec-support.js';
 import { ComponentScreens } from './component-screens.spec-support.js';
+import { mailSender, passMailTest, subscriberOrigin } from './subscriber-world.spec-support.js';
 
 /** A key as a spec wants it; a write key that works for a day when nothing is said. */
 export interface ITestKey {
@@ -50,13 +51,24 @@ export class ApiCalls {
     readonly key: string,
   ) {}
 
-  /** Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test. */
-  static async open(): Promise<ApiCalls> {
+  /**
+   * Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test.
+   *
+   * @param isMailOn - whether a test email has passed, so that somebody can be asked to confirm.
+   */
+  static async open(isMailOn = false): Promise<ApiCalls> {
     const screens = await ComponentScreens.open();
     const key = await addKey(screens, {});
     const { access } = screens;
     const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
-    return new ApiCalls(screens, await access.buildAdminHandler({ doctor }), key);
+    if (isMailOn) await passMailTest(access.server.store, mailSender);
+    const mail = isMailOn
+      ? {
+          email: { ...mailSender, perSecond: 10, perDay: 50_000 },
+          subscriberUrl: subscriberOrigin,
+        }
+      : {};
+    return new ApiCalls(screens, await access.buildAdminHandler({ doctor, ...mail }), key);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

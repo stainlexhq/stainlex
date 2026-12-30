@@ -250,6 +250,8 @@ function describeTemplate(change: IChangeRecord): IChangeDeed {
 
 /** What was done to a subscriber. */
 const subscriberDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  [subscriberActions.invite, words.invitedSubscriber],
+  [subscriberActions.changeScope, words.changedSubscriber],
   [subscriberActions.delete, words.deletedSubscriber],
   [subscriberActions.putBack, words.putSubscriberBack],
 ]);

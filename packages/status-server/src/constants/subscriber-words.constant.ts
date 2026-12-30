@@ -73,9 +73,11 @@ export const subscriberWords = {
 
   /** Where the person asked, as it is kept until they confirm. */
   formSource: (publicUrl: string): string => `The form on ${publicUrl}`,
+  /** The same for somebody whom a key of the API added. */
+  apiSource: 'The API of the status page',
   /** Where the person agreed, as it is kept with their subscription. */
-  confirmedSource: (publicUrl: string): string =>
-    `The form on ${publicUrl}, confirmed by the link in the email`,
+  confirmedSource: (askedSource: string): string =>
+    `${askedSource}, confirmed by the link in the email`,
 
   /** Where the person agreed to another choice. */
   changedSource: (publicUrl: string): string =>

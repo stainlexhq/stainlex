@@ -2,6 +2,7 @@ import { SuppressionService } from '@stainlex/status';
 
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ISubscriberHandlerOptions } from './interfaces/i-subscriber-handler-options.js';
+import { AddressMailLimitService } from './services/address-mail-limit.service.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { AskForLinkService } from './services/ask-for-link.service.js';
 import { ConfirmPageService } from './services/confirm-page.service.js';
@@ -47,7 +48,10 @@ export async function createSubscriberHandler(
   const limits = new SignUpLimitService({
     ...{ alerts: options.alerts, clock, rateLimits, reportFailure, runAfterAnswer },
   });
-  const linkMails = new LinkMailService({ store, clock, random, limits, reportFailure });
+  const linkMails = new LinkMailService({
+    ...{ store, clock, random, reportFailure },
+    limits: new AddressMailLimitService(rateLimits),
+  });
   const sendSwitch = email === null ? null : new SendSwitchService(store.reader, email);
   const linkQuestions = new AskForLinkService(pages, sendSwitch);
   const routes = new SubscriberRoutesService({

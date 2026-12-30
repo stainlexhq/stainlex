@@ -106,6 +106,15 @@ export class SubscriberWorld {
       component('oldreports01', 'Old reports', 1),
     ]);
     await passMailTest(access.server.store, mailSender);
+    return SubscriberWorld.openBeside(access, isMailOn);
+  }
+
+  /**
+   * @param access - a database with a page.
+   * @param isMailOn - whether the server can send mail.
+   * @returns the port on that database.
+   */
+  static async openBeside(access: AdminAccess, isMailOn = true): Promise<SubscriberWorld> {
     let handler: RequestHandlerService | null = null;
     const world = new SubscriberWorld(access, () => {
       if (handler === null) throw new Error('The port is not built.');

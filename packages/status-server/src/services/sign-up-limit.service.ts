@@ -1,4 +1,4 @@
-import { logLine, type NoticeKind } from '@stainlex/status';
+import { logLine } from '@stainlex/status';
 
 import { requestRates } from '../constants/request-rates.constant.js';
 import { signUpRates } from '../constants/sign-up-rates.constant.js';
@@ -10,7 +10,8 @@ import { toAddressBlock } from './address-block.function.js';
 import { formatMoment } from './format-moment.function.js';
 
 /**
- * Keeps anybody from having us write to thousands of strangers, or to one again and again (F50, design part 2 §10.1).
+ * Keeps anybody from having us write to thousands of strangers (F50, design part 2 §10.1). The limit for one address is with
+ * `AddressMailLimitService`.
  *
  * @remarks
  * The limit for the whole page may show in an answer, since it says nothing of any address. The one for an address never may:
@@ -52,25 +53,6 @@ export class SignUpLimitService {
       }
       throw error;
     }
-  }
-
-  /**
-   * Counts a mail to an address that somebody typed. Ask after the answer, and do not show a no.
-   *
-   * @param kind - what the mail is. The links to confirm and to change count apart, so that whoever has just confirmed can still
-   *   change their choice; a stranger can cause only one of the two.
-   * @param addressHash - the keyed hash of the address.
-   * @returns whether it may go out.
-   */
-  async hasRoomForMail(kind: NoticeKind, addressHash: string): Promise<boolean> {
-    const { rateLimits } = this.parts;
-    const { mailGap, mailOfTheDay, mailsADay } = signUpRates;
-    if (!(await rateLimits.isWithinRate(mailGap, ['mailGap', kind, addressHash]))) return false;
-    for (let place = 1; place <= mailsADay; place += 1) {
-      const bucketParts = ['mailOfTheDay', kind, addressHash, String(place)];
-      if (await rateLimits.isWithinRate(mailOfTheDay, bucketParts)) return true;
-    }
-    return false;
   }
 
   /** Tells the team once an hour, in the log too. It never rejects: nobody waits for it. */

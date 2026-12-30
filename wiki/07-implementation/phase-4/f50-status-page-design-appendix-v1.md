@@ -356,7 +356,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
 | + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
 | + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
-| Subscribers | list, get, create, change, delete, `count` | admin | Core |
+| Subscribers | `GET, POST P/subscribers`, `GET P/subscribers/count`, `GET, PATCH, DELETE P/subscribers/{id}` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
 | `page_access_*` | Statuspage's | admin | R5 |

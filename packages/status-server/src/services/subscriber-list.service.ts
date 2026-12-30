@@ -1,5 +1,6 @@
 import type { IStatusReader } from '@stainlex/status';
 
+import { SubscriberSortField } from '../enums/subscriber-sort-field.enum.js';
 import type { IFoundSubscriber } from '../interfaces/i-found-subscriber.js';
 import type {
   IListedSubscriber,
@@ -7,24 +8,39 @@ import type {
   ISubscriberFilter,
   ISubscriberListPart,
   ISubscriberListQuery,
+  ISubscriberSort,
 } from '../interfaces/i-listed-subscriber.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
 
 /** A subscriber as the database has them. */
-interface IListedSubscriberRow extends Omit<IListedSubscriber, 'isWholePage'> {
+interface IListedSubscriberRow extends Omit<IListedSubscriber, 'componentIds' | 'isWholePage'> {
   isWholePage: 0 | 1;
+  /** The ids of the components they chose, as the text of a JSON array. */
+  componentIdsJson: string;
 }
 
-/** SQL for whether a subscriber of the page `?1` is told by `?2`, stands as `?3` and has `?4` in the address; empty for any. */
+/** The column of each order. */
+const sortColumns: Readonly<Record<SubscriberSortField, string>> = {
+  [SubscriberSortField.address]: 'address',
+  [SubscriberSortField.createdAt]: 'createdAt',
+  [SubscriberSortField.quarantinedAt]: 'quarantinedAt',
+};
+
+const newestFirst: ISubscriberSort = { field: SubscriberSortField.createdAt, isDescending: true };
+
+/**
+ * SQL for whether a subscriber of the page `?1` is told by `?2`, stands as `?3`, has `?4` in the address and is `?5`; empty for
+ * any.
+ */
 const isWantedSql = `pageId = ?1 AND (?2 = '' OR channel = ?2) AND (?3 = '' OR state = ?3)
-  AND (?4 = '' OR instr(lower(address), ?4) > 0)`;
+  AND (?4 = '' OR instr(lower(address), ?4) > 0) AND (?5 = '' OR id = ?5)`;
 
 /** @returns the values of {@link isWantedSql}. */
 function toFilterValues(
   pageId: string,
-  { channel, state, text = '' }: ISubscriberFilter,
+  { channel, id, state, text = '' }: ISubscriberFilter,
 ): readonly string[] {
-  return [pageId, channel ?? '', state ?? '', text.trim().toLowerCase()];
+  return [pageId, channel ?? '', state ?? '', text.trim().toLowerCase(), id ?? ''];
 }
 
 /** Counts and lists the subscribers of a page (F50, SP-89, SP-90; design appendix §D, screen 10). */
@@ -47,7 +63,7 @@ export class SubscriberListService {
   }
 
   /**
-   * Lists subscribers, the newest first.
+   * Lists subscribers.
    *
    * @param pageId - the page.
    * @param query - which of them. A text is looked for as it is: no sign in it means anything else.
@@ -55,11 +71,14 @@ export class SubscriberListService {
    */
   async list(pageId: string, query: ISubscriberListQuery): Promise<ISubscriberListPart> {
     const values = toFilterValues(pageId, query);
+    const { field, isDescending } = query.sort ?? newestFirst;
     const [rows, [size]] = await Promise.all([
       this.reader.readAll<IListedSubscriberRow>({
-        sql: `SELECT id, channel, address, state, isWholePage, createdAt,
-            (SELECT COUNT(*) FROM subscriberComponent WHERE subscriberId = subscriber.id) AS componentCount
-          FROM subscriber WHERE ${isWantedSql} ORDER BY createdAt DESC, id LIMIT ?5 OFFSET ?6`,
+        sql: `SELECT id, channel, address, state, isWholePage, createdAt, quarantinedAt,
+            (SELECT json_group_array(componentId) FROM (SELECT componentId FROM subscriberComponent
+              WHERE subscriberId = subscriber.id ORDER BY componentId)) AS componentIdsJson
+          FROM subscriber WHERE ${isWantedSql} 
+          ORDER BY ${sortColumns[field]} ${isDescending ? 'DESC' : 'ASC'}, id LIMIT ?6 OFFSET ?7`,
         values: [...values, query.count, query.offset],
       }),
       this.reader.readAll<Pick<ISubscriberCount, 'count'>>({
@@ -67,7 +86,11 @@ export class SubscriberListService {
         values,
       }),
     ]);
-    const subscribers = rows.map((row) => ({ ...row, isWholePage: row.isWholePage === 1 }));
+    const subscribers = rows.map(({ componentIdsJson, isWholePage, ...row }) => ({
+      ...row,
+      isWholePage: isWholePage === 1,
+      componentIds: JSON.parse(componentIdsJson) as string[],
+    }));
     return { subscribers, total: size?.count ?? 0 };
   }
 

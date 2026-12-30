@@ -5,6 +5,10 @@ import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { describeText as text, describeWhole } from '../services/describe-api-shape.function.js';
 import { apiEventStates } from './api-incident-states.constant.js';
 import { apiPreviewSchemas } from './api-preview-schemas.constant.js';
+import {
+  apiSubscriberCountSchema,
+  apiSubscriberSchema,
+} from './api-subscriber-schemas.constant.js';
 
 const id = (description: string, example: string): IOpenApiSchema => ({
   ...{ type: 'string', description, examples: [example] },
@@ -298,6 +302,8 @@ export const apiAnswerSchemas = {
     required: ['id', 'page_id', 'name', 'status'],
   },
   IncidentPreview: incidentPreview,
+  Subscriber: withProblem(apiSubscriberSchema),
+  SubscriberCount: apiSubscriberCountSchema,
   ...apiPreviewSchemas,
   DoctorReport: doctorReport,
   DoctorCheck: doctorCheck,

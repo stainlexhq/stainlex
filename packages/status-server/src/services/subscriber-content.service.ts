@@ -144,8 +144,8 @@ ${this.renderPaging(list)}`;
   }
 
   private renderRow({ zone }: ISubscriberView, person: IListedSubscriber): SafeHtml {
-    const { address, componentCount, createdAt, id, isWholePage, state } = person;
-    const scope = isWholePage ? words.list.wholePage : words.list.components(componentCount);
+    const { address, componentIds, createdAt, id, isWholePage, state } = person;
+    const scope = isWholePage ? words.list.wholePage : words.list.components(componentIds.length);
     const since = words.list.since(scope, formatDay(createdAt, zone.zoneId));
     return safeHtml`<li class="row-long"><div><a class="row-title" href="${toSubscriberPath(id)}">${address}</a><p>${since}</p></div>${stateMarks[state] === null ? '' : renderSubscriberState(state)}</li>
 `;

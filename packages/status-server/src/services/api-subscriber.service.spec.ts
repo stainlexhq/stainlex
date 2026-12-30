@@ -1,0 +1,256 @@
+import { DeliveryState } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { IApiSubscriber, IApiSubscriberCount } from '../interfaces/i-api-subscriber.js';
+import {
+  ApiCalls,
+  type ITestAnswer,
+  type ITestCall,
+} from '../test-support/api-calls.spec-support.js';
+import { DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
+import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
+
+/** `Subscriber` of the REST API reference (version 1.0.0, retrieved 2026-12-30), with the types of an email subscriber. */
+const documentedSubscriber = {
+  ...{ id: 'string', skip_confirmation_notification: 'boolean', mode: 'string', email: 'string' },
+  ...{ endpoint: 'null', phone_number: 'null', phone_country: 'null' },
+  ...{ display_phone_number: 'null', obfuscated_channel_name: 'null', workspace_name: 'null' },
+  ...{ quarantined_at: 'null', purge_at: 'null', components: 'list', page_access_user_id: 'null' },
+  created_at: 'string',
+};
+
+/** `SubscriberCountByType` of the same reference. */
+const countKeys = ['email', 'sms', 'webhook', 'integration_partner', 'slack', 'teams'];
+
+const ada = 'ada@example.com';
+
+let api: ApiCalls;
+let adminKey: string;
+
+beforeEach(async () => {
+  api = await ApiCalls.open(true);
+  adminKey = await api.makeKey({ id: 'boss', scope: 'admin' });
+});
+afterEach(async () => {
+  await api.close();
+});
+
+/** Makes a call with the key of an owner. */
+function call<TBody = IApiSubscriber>({
+  headers,
+  ...rest
+}: ITestCall): Promise<ITestAnswer<TBody>> {
+  return api.call<TBody>({ ...rest, headers: { Authorization: `OAuth ${adminKey}`, ...headers } });
+}
+
+/** Adds a subscriber by the API. */
+function create(
+  subscriber: object,
+  headers: Record<string, string> = {},
+): Promise<ITestAnswer<IApiSubscriber>> {
+  return call({ method: 'POST', path: '/subscribers', body: { subscriber }, headers });
+}
+
+/** @returns the rows of a query. */
+function read<TRow>(sql: string): Promise<TRow[]> {
+  return api.screens.access.server.database.readAll<TRow>({ sql, values: [] });
+}
+
+/** Writes as a sign-up, a leave or an import would. */
+async function write(sql: string): Promise<void> {
+  await api.screens.access.server.database.writeBatch([{ sql, values: [] }]);
+}
+
+/** Puts people into the database, each as `channel address state`. */
+async function addPeople(...people: readonly string[]): Promise<void> {
+  for (const [index, line] of people.entries()) {
+    const [channel, address, state] = line.split(' ');
+    await write(`INSERT INTO subscriber
+      (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson, quarantinedAt)
+      VALUES ('person${String(index)}', 'page', '${channel ?? ''}', '${address ?? ''}', 'h${String(index)}', '${state ?? ''}', 1,
+        't${String(index)}', ${String(100 - index)}, '{}', ${state === 'quarantined' ? '86400000' : 'NULL'})`);
+  }
+}
+
+/** @returns what a list has, by its addresses. */
+async function listAddresses(query: string): Promise<Array<string | null>> {
+  const { body } = await call<IApiSubscriber[]>({ path: `/subscribers${query}` });
+  return body.map(({ display_phone_number: phone, email }) => email ?? phone);
+}
+
+describe('the API for subscribers (F50, task 1795)', () => {
+  it('refuses a write key', async () => {
+    await addPeople(`email ${ada} active`);
+    const calls: ITestCall[] = [
+      { path: '/subscribers' },
+      { path: '/subscribers/count' },
+      { path: '/subscribers/person0' },
+      { method: 'POST', path: '/subscribers', body: { subscriber: { email: 'b@example.com' } } },
+      { method: 'PATCH', path: '/subscribers/person0', body: {} },
+      { method: 'DELETE', path: '/subscribers/person0' },
+    ];
+    for (const one of calls) {
+      const answer = await api.call(one);
+      expect([one.method, answer.status]).toEqual([one.method, 403]);
+      expect(JSON.stringify(answer.body)).not.toContain('@');
+    }
+    expect(await read('SELECT 1 FROM subscriber')).toHaveLength(1);
+  });
+
+  it('asks the person to confirm when one is created', async () => {
+    const webhooksId = (await api.screens.find('Webhooks')).id;
+    const made = await create({
+      ...{ email: ' Ada@Example.com ', component_ids: [webhooksId] },
+      // At Statuspage this signs somebody up without their yes.
+      skip_confirmation_notification: true,
+    });
+
+    expect(made.status).toBe(201);
+    expect(made.body).toMatchObject({
+      ...{ email: ada, state: 'unconfirmed', components: [webhooksId] },
+      skip_confirmation_notification: false,
+    });
+    expect(
+      await read('SELECT kind, state FROM delivery JOIN notice ON notice.id = noticeId'),
+    ).toEqual([{ kind: 'confirm', state: DeliveryState.waiting }]);
+    const { access } = api.screens;
+    const queue = new DeliveryWorld(access);
+    await queue.buildSender().run();
+    expect(queue.provider.mails.map(({ to }) => to)).toEqual([ada]);
+
+    // Their own yes says truly where they were asked for.
+    const port = await SubscriberWorld.openBeside(access);
+    const [row] = await port.listSubscribers();
+    await port.confirm(row?.linkToken ?? '');
+    const confirmed = await port.readSubscriber();
+    expect(confirmed.state).toBe('active');
+    expect(JSON.parse(confirmed.consentJson)).toMatchObject({
+      source: 'The API of the status page, confirmed by the link in the email',
+    });
+  });
+
+  it('has every key of the recorded answers', async () => {
+    const { body, status } = await create({ email: ada });
+    const { state, ...made } = body as IApiSubscriber & { publishing_problem?: null };
+    delete made.publishing_problem;
+    const types = Object.entries(made).map(([key, value]: [string, unknown]) => {
+      if (value === null) return [key, 'null'];
+      return [key, Array.isArray(value) ? 'list' : typeof value];
+    });
+
+    expect([status, state]).toEqual([201, 'unconfirmed']);
+    expect(Object.fromEntries(types)).toEqual(documentedSubscriber);
+    const count = await call<IApiSubscriberCount>({ path: '/subscribers/count' });
+    expect(Object.keys(count.body)).toEqual(countKeys);
+  });
+
+  it('lists and counts by channel, state and text, the first page being 0 as at Statuspage', async () => {
+    await addPeople(
+      ...[
+        'email dan@example.com active',
+        `email ${ada} active`,
+        'email cy@example.org unconfirmed',
+      ],
+      ...['email bob@example.com quarantined', 'sms +442079460000 held'],
+    );
+
+    expect(await listAddresses('')).toEqual([ada, 'dan@example.com']);
+    expect(await listAddresses('?sort_field=created_at&sort_direction=desc')).toEqual([
+      ...['dan@example.com', ada],
+    ]);
+    expect(await listAddresses('?state=all&limit=2&page=1')).toEqual([
+      ...['bob@example.com', 'cy@example.org'],
+    ]);
+    expect(await listAddresses('?state=all&type=sms')).toEqual(['+442079460000']);
+    expect(await listAddresses('?q=EXAMPLE.ORG&state=all')).toEqual(['cy@example.org']);
+    const [refused] = (await call<IApiSubscriber[]>({ path: '/subscribers?state=quarantined' }))
+      .body;
+    expect(refused).toMatchObject({
+      quarantined_at: '1970-01-02T00:00:00.000Z',
+      purge_at: '1970-04-02T00:00:00.000Z',
+    });
+
+    const count = async (query: string): Promise<IApiSubscriberCount> =>
+      (await call<IApiSubscriberCount>({ path: `/subscribers/count${query}` })).body;
+    expect(await count('')).toMatchObject({ email: 2, sms: 0, integration_partner: 0 });
+    expect(await count('?state=all')).toMatchObject({ email: 4, sms: 1 });
+    expect(await count('?state=all&type=sms')).toMatchObject({ email: 0, sms: 1 });
+    expect((await call({ path: '/subscribers?state=held' })).status).toBe(400);
+  });
+
+  it('changes what somebody hears of, and everything without a list', async () => {
+    await addPeople(`email ${ada} active`);
+    const webhooksId = (await api.screens.find('Webhooks')).id;
+    const change = (body: object): Promise<ITestAnswer<IApiSubscriber>> =>
+      call({ method: 'PATCH', path: '/subscribers/person0', body });
+
+    expect((await change({ component_ids: [webhooksId] })).body.components).toEqual([webhooksId]);
+    expect(await read('SELECT isWholePage FROM subscriber')).toEqual([{ isWholePage: 0 }]);
+    expect((await change({ component_ids: [] })).status).toBe(422);
+    expect((await change({ component_ids: ['nowhere'] })).status).toBe(422);
+    expect((await change({})).body.components).toEqual([]);
+    expect(await read('SELECT isWholePage FROM subscriber')).toEqual([{ isWholePage: 1 }]);
+    expect(await read('SELECT 1 FROM subscriberComponent')).toEqual([]);
+    expect(
+      await read(
+        "SELECT actorKind, actorId, action, targetId FROM change WHERE targetKind = 'subscriber' ORDER BY rowid",
+      ),
+    ).toEqual([
+      { actorKind: 'token', actorId: 'boss', action: 'changeScope', targetId: 'person0' },
+      { actorKind: 'token', actorId: 'boss', action: 'changeScope', targetId: 'person0' },
+    ]);
+  });
+
+  it('deletes somebody, keeps the hash, and never asks them again', async () => {
+    const { body: made } = await create({ email: ada });
+    const path = `/subscribers/${made.id}`;
+    const deleted = await call({ method: 'DELETE', path });
+
+    expect([deleted.status, deleted.body.email]).toEqual([200, ada]);
+    expect((await call({ path })).status).toBe(404);
+    expect(await read('SELECT reason FROM suppression')).toEqual([{ reason: 'deleted' }]);
+    const again = await create({ email: ada });
+    expect(again.status).toBe(422);
+    expect(JSON.stringify(again.body)).toContain('Only they can sign up again');
+    expect(await read('SELECT reason FROM suppression')).toHaveLength(1);
+    const details = await read<{ detailJson: string }>(
+      "SELECT detailJson FROM change WHERE targetKind = 'subscriber'",
+    );
+    expect(details).toHaveLength(2);
+    expect(JSON.stringify(details)).not.toContain('@');
+  });
+
+  it('adds nobody twice for one Idempotency-Key, and asks an address once in ten minutes', async () => {
+    const headers = { 'Idempotency-Key': 'add ada' };
+    const first = await create({ email: ada }, headers);
+    const repeated = await create({ email: ada }, headers);
+    expect([repeated.status, repeated.body.id]).toEqual([201, first.body.id]);
+
+    const again = await create({ email: ada });
+    expect(again.status).toBe(429);
+    expect(again.headers.get('Retry-After')).toBe('600');
+    expect(await read('SELECT 1 FROM delivery')).toHaveLength(1);
+    await write(`UPDATE subscriber SET state = 'active'`);
+    const present = await create({ email: ada });
+    expect(present.status).toBe(422);
+    expect(JSON.stringify(present.body)).toContain(first.body.id);
+  });
+
+  it('refuses what is no email subscriber, and everybody while no mail goes out', async () => {
+    const bodies = [
+      ...[{}, { email: 'nobody' }, { phone_number: '2025550105', phone_country: 'US' }],
+      ...[
+        { email: ada, endpoint: 'https://example.com/hook' },
+        { email: ada, component_ids: [] },
+      ],
+    ];
+    for (const body of bodies) expect((await create(body)).status).toBe(422);
+    await write('DELETE FROM mailTest');
+    const off = await create({ email: ada });
+    expect([off.status, JSON.stringify(off.body)]).toEqual([
+      422,
+      expect.stringContaining('no status updates go out by email yet'),
+    ]);
+    expect(await read('SELECT 1 FROM subscriber')).toEqual([]);
+  });
+});
